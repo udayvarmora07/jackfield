@@ -35,6 +35,9 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] Fix the intermittent "Copy comparison … recovers after a read failure"
   e2e failure: Retry joined an earlier in-flight failing read. Retry now reads
   afresh in `ensureBodies` and `Domain.api` (2026-11-28).
+- [x] Name each project folder in Advanced. Skill copies and the other
+  Advanced tools list project folders one by one, so each keeps its folder
+  name ("This project · .claude"); the Paper screens keep one "This project".
 - [ ] Maintainer review of S9. Confirm any future change to the approved page
   widths during design acceptance.
 - [ ] Remaining open questions Q6–Q7, Q9–Q11 in

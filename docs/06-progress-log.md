@@ -23,6 +23,17 @@ through `retryBodies`, which issues a fresh read in both layers. The replaced
 read's outcome is ignored, and callers still waiting on it follow the
 replacement. Unit tests cover both layers and both settle orders.
 
+## 2026-11-28 — Project folder names in Advanced
+
+**[NOTE]** A re-review of `3daaa20` found that Skill copies, and through the
+shared `scopeName` change in `d14c572` the other Advanced tools, named every
+project folder "This project". A project can have up to seven skill folders,
+so the Location filter and the Sync place list showed identical entries.
+Advanced now uses `placeName` from `model.js`, which keeps the folder name
+("This project · .claude"). The Paper screens still use `scopeName` and show
+one merged "This project". `tests/test_v2_tool_behaviors.py` covers both
+Advanced components and the merged name.
+
 ## 2026-11-28 — Advanced re-review polish
 
 **[NOTE]** Skill copies now uses clearer copy and place wording and catches duplicate new-profile names before saving. Phone touch targets are scoped to Advanced, including the review dialog. Five focused comparison retries passed under CPU load. The first full-suite attempt was interrupted after malformed inherited Git configuration affected its concurrent unittest run. The centred confirmation remains for Phase 8 review.

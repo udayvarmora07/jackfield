@@ -42,6 +42,25 @@ def run_node(body):
 
 @unittest.skipUnless(shutil.which("node"), "Node is required for frontend behavior checks")
 class ToolBehaviorTests(unittest.TestCase):
+    def test_advanced_tools_name_each_project_folder(self):
+        # A project can have several skill folders. Advanced lists each one on
+        # its own, so the names must stay distinct (Location filter, Sync).
+        out = run_node(r"""
+          const scopes=[{id:'global',label:'Global',kind:'global'},{id:'agents',label:'Agents'},
+            {id:'claude-code',label:'Claude Code'},{id:'project-claude',label:'Project .claude',kind:'project'},
+            {id:'project-agents',label:'Project .agents',kind:'project'},{id:'project-skills',label:'Project skills',kind:'project'},
+            {id:'project-gemini'}];
+          const names=c=>{const h=mount(c,{scopes});return scopes.map(s=>h.scopeLabel(s.id));};
+          return {copies:names(ctx.window.SkillsV2LibraryTools),tools:names(ctx.window.SkillsV2ToolCenter),
+            merged:ctx.window.SkillsV2Model.placeName('project'),table:ctx.window.SkillsV2Model.scopeName('project-claude','Project .claude')};
+        """)
+        expected = ['Your library', 'Shared folder', 'Claude Code', 'This project · .claude',
+                    'This project · .agents', 'This project · skills', 'This project · gemini']
+        self.assertEqual(out['copies'], expected)
+        self.assertEqual(out['tools'], expected)
+        self.assertEqual(out['merged'], 'This project')
+        self.assertEqual(out['table'], 'This project')
+
     def test_recovery_and_catalog_reads_discard_superseded_results(self):
         out = run_node(r"""
           loadJackfield(ctx, V2+'/app.js');

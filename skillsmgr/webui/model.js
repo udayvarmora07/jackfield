@@ -714,6 +714,16 @@
     return label || id;
   }
 
+  /* One folder, for tools that list each folder on its own. A project can
+   * have several skill folders (.claude, .agents, skills…), so each one keeps
+   * its folder name after "This project". */
+  function placeName(id, label, kind) {
+    const name = scopeName(id, label, kind);
+    if (id === "project" || !(kind === "project" || projectScope(id))) return name;
+    const folder = String(label || "").replace(/^Project\s+/i, "").trim() || String(id).replace(/^project-/, "");
+    return folder && folder !== name ? `${name} · ${folder}` : name;
+  }
+
   function agentMark(id, label) {
     const name = scopeName(id, label);
     return { id, name, initials: initialsOf(name), mark: markFor(id) };
@@ -724,7 +734,7 @@
   }
 
   window.SkillsV2Model = Object.freeze({
-    agentMark, scopeName, hasOffCopy, plural, join, words, titleCase, shortPath, build, STATUS, BROKEN_WHY, validName,
+    agentMark, scopeName, placeName, hasOffCopy, plural, join, words, titleCase, shortPath, build, STATUS, BROKEN_WHY, validName,
     tableAgents, squareCamps, squareStatus, squareStatuses, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolItems, toolIds, advancedGroups,
     diffLines, changes, documentPreview, plainLine, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
