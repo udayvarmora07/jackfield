@@ -33,7 +33,7 @@ window.Jackfield.register((app) => {
     data() {
       return { query: "", onlyAttention: false, limit: 50, place: "", sort: "name",
         focusRow: 0, focusCol: 0, menu: null, panelFocus: false, narrow: false,
-        phonePlace: "", phoneTools: false, checked: [], batchPlace: "", campHover: "", campFocus: "" };
+        phonePlace: "", phoneTools: false, sheetOpener: null, restorePending: false, checked: [], batchPlace: "", campHover: "", campFocus: "" };
     },
     computed: {
       filtered() {
@@ -90,18 +90,19 @@ window.Jackfield.register((app) => {
       selected(next, previous) {
         this.campHover = ""; this.campFocus = "";
         if (next) this.phonePlace = next.agent;
+        if (!next && previous && this.route?.selected) this.$emit("close-panel");
         if (!next && previous && this.sheetViewport && this.panel?.state !== "stop-tracking") {
           const index = this.visibleRows.findIndex((row) => row.name === previous.name);
           if (index >= 0) {
             this.focusRow = index;
             this.focusCol = this.columns.findIndex((column) => column.id === previous.agent) + 1;
           }
-          this.focusCell();
+          this.restoreSheetFocus();
         }
       },
     },
     mounted() {
-      this.media = window.matchMedia("(max-width: 640px)");
+      this.media = window.matchMedia("(max-width: 600px)");
       this.setViewport(this.media);
       this.media.addEventListener("change", this.setViewport);
       this.extendToSelection();
@@ -145,16 +146,35 @@ window.Jackfield.register((app) => {
           row.cells[agent.id] || { status: "unknown", label: "Unknown" };
       },
       selectedCell(row, agent) { return this.selected?.name === row.name && this.selected?.agent === agent.id; },
-      choose(row, agent, focusPanel = false, primary = false) {
+      choose(row, agent, opener, focusPanel = false, primary = false) {
+        if (!this.sheet) this.sheetOpener = opener;
         this.panelFocus = false;
         if (focusPanel || this.sheetViewport) this.$nextTick(() => { this.panelFocus = true; });
         this.$emit("select", { name: row.name, agent: agent.id, focusPanel, primary });
       },
-      focusCell() {
+      chooseRow(row, event) {
+        if (!this.narrow || !this.currentAgent || event.target.closest("button, label, input, a")) return;
+        const opener = event.currentTarget.querySelector('[data-grid-col="0"]');
+        this.choose(row, this.currentAgent, opener);
+      },
+      restoreSheetFocus() {
+        if (this.restorePending) return;
+        this.restorePending = true;
+        const opener = this.sheetOpener;
+        this.sheetOpener = null;
         this.$nextTick(() => {
-          const target = this.$el.querySelector('[data-grid-row="' + this.focusRow + '"][data-grid-col="' + this.focusCol + '"]');
-          (target || this.$refs.filter)?.focus();
+          this.restorePending = false;
+          const target = [opener, this.gridControl(), this.$refs.filter, this.$refs.phonePlace, this.$refs.heading]
+            .find((control) => control?.isConnected && !control.matches(":disabled") &&
+              !control.closest("[inert]") && control.getClientRects().length);
+          target?.focus();
         });
+      },
+      gridControl() {
+        return this.$el.querySelector('[data-grid-row="' + this.focusRow + '"][data-grid-col="' + this.focusCol + '"]');
+      },
+      focusCell() {
+        this.$nextTick(() => (this.gridControl() || this.$refs.filter)?.focus());
       },
       keyGrid(event, row, agent, ri, ci) {
         if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -177,13 +197,13 @@ window.Jackfield.register((app) => {
         }
         if (!row) return;
         if (event.key === "Enter" && agent) {
-          event.preventDefault(); this.choose(row, agent, true);
+          event.preventDefault(); this.choose(row, agent, event.currentTarget, true);
         } else if (event.key === " " && event.shiftKey) {
           event.preventDefault();
           if (!event.repeat) this.toggleRow(row.name);
         } else if (event.key === " " && agent && !event.ctrlKey && !event.metaKey && !event.altKey) {
           event.preventDefault();
-          if (!event.repeat) this.choose(row, agent, false, this.cell(row, agent).actionable);
+          if (!event.repeat) this.choose(row, agent, event.currentTarget, false, this.cell(row, agent).actionable);
         }
       },
       moveGrid(key, movement, row, column) {
@@ -197,7 +217,7 @@ window.Jackfield.register((app) => {
       toggleRow(name) {
         this.checked = this.checked.includes(name) ? this.checked.filter((row) => row !== name) : [...this.checked, name];
       },
-      closePanel() { this.$emit("close-panel"); this.panelFocus = false; this.focusCell(); },
+      closePanel() { this.$emit("close-panel"); this.panelFocus = false; this.restoreSheetFocus(); },
       dismissOutside(event) {
         if (!(event.target instanceof Element)) return;
         if (event.target.closest(".jf-grid-menu")?.dataset.agent !== this.menu) this.menu = null;
@@ -248,7 +268,7 @@ window.Jackfield.register((app) => {
     template: `<section class="jf-skills-screen" aria-labelledby="h1">
       <div :inert="sheet">
         <div class="jf-skills-title-row">
-          <div><h1 id="h1" tabindex="-1">Skills</h1><span v-if="loaded" class="jf-skills-subtitle">{{ rows.length }}{{ narrow ? '' : ' skills' }} in {{ agents.length }} places</span></div>
+          <div><h1 id="h1" ref="heading" tabindex="-1">Skills</h1><span v-if="loaded" class="jf-skills-subtitle">{{ rows.length }}{{ narrow ? '' : ' skills' }} in {{ agents.length }} places</span></div>
           <a class="sm-btn sm-btn--page" href="#/new"><ic name="plus" cls="i-s"></ic>New skill</a>
         </div>
         <div class="jf-skills-notices">
@@ -285,7 +305,7 @@ window.Jackfield.register((app) => {
           <jf-attention-banner :count="attentionCount" :detail="attentionDetail" :pressed="onlyAttention" @toggle="onlyAttention = !onlyAttention"></jf-attention-banner>
           <div v-if="narrow" class="jf-skills-toolbar jf-skills-phone-tools">
             <label class="jf-skills-phone-agent">Showing
-              <select class="sm-btn" aria-label="Showing place" :value="currentAgent?.id" @change="selectPlace">
+              <select ref="phonePlace" class="sm-btn" aria-label="Showing place" :value="currentAgent?.id" @change="selectPlace">
                 <option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.name }}</option>
               </select>
             </label>
@@ -369,12 +389,13 @@ window.Jackfield.register((app) => {
               </th>
             </tr></thead>
             <tbody><tr v-for="(row, ri) in visibleRows" :key="row.name" :aria-rowindex="ri + (narrow ? 1 : 2)"
-              :aria-selected="checked.includes(row.name)" :class="{ 'is-changed': changedRows.includes(row.name) }">
+              :aria-selected="checked.includes(row.name)" :class="{ 'is-changed': changedRows.includes(row.name) }"
+              @click="chooseRow(row, $event)">
               <th scope="row" class="jf-grid-skill">
                 <label class="jf-grid-checkbox"><input type="checkbox" tabindex="-1" v-model="checked" :value="row.name" :aria-label="'Select ' + row.name"></label>
                 <button type="button" :tabindex="focusRow === ri && focusCol === 0 ? 0 : -1" :data-grid-row="ri" data-grid-col="0"
                   :aria-keyshortcuts="'Shift+Space'" @focus="focusRow = ri; focusCol = 0" @keydown="keyGrid($event, row, null, ri, 0)"
-                  @click="$emit('open-skill', row.name)">{{ row.name }}</button>
+                  @click="narrow && currentAgent ? choose(row, currentAgent, $event.currentTarget) : $emit('open-skill', row.name)">{{ row.name }}</button>
                 <span class="jf-grid-description">{{ row.description }}</span><span class="jf-grid-verdict" :class="{ 'has-attention': row.attention }">{{ row.verdict }}</span>
               </th>
               <td v-for="(agent, ai) in columns" :key="agent.id" class="jf-grid-phone-current">
@@ -383,7 +404,7 @@ window.Jackfield.register((app) => {
                   :accessible-label="row.name + ' in ' + agent.name + ': ' + cell(row, agent).label" :selected="selectedCell(row, agent)"
                   :tabindex="focusRow === ri && focusCol === ai + 1 ? 0 : -1" :data-grid-row="ri" :data-grid-col="ai + 1"
                   @focus="focusRow = ri; focusCol = ai + 1" @keydown="keyGrid($event, row, agent, ri, ai + 1)"
-                  @select="choose(row, agent)"></jf-square>
+                  @select="choose(row, agent, $event.currentTarget)"></jf-square>
               </td>
             </tr></tbody>
           </table>

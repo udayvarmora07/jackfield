@@ -40,7 +40,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   name ("This project · .claude"); the Paper screens keep one "This project".
 - [ ] Maintainer review of S9. Confirm any future change to the approved page
   widths during design acceptance.
-- [ ] Remaining open questions Q6–Q7, Q9–Q11 in
+- [ ] Remaining open questions Q6–Q7, Q9 and Q11–Q12 in
   @docs/redesign-build/09-open-questions-and-risks.md.
 - [x] Phase 0 implementation and local checks · Foundations: tokens pipeline, `system.css`, fonts + OFL, logo,
   agent marks, rewritten token gate, `var()` reference test, `DESIGN.md`; the
@@ -67,10 +67,11 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] Phase 4 · Upkeep: S7 Needs attention and S8 Trash & backups approved.
   Trash & backups uses a merged Trash list, library archives and checked
   archive previews. Commit `382364b` passed all 17 GitHub CI jobs.
-- [/] Phase 5 · Advanced S9 passed local verification and is ready for
-  screen review. Tool pages S10, Settings S11, and What to track S14–S19
-  follow.
-- [ ] Phase 6 · Phone layouts.
+- [x] Phase 5 · Advanced, Settings and What to track shipped. The
+  remaining S9 maintainer review is tracked above.
+- [x] Phase 6 · Phone layouts. Q10 sets the 600px cut-over. Skills row
+  sheets, sticky draft actions and phone confirmations are covered by the
+  browser scenarios. See @docs/62-redesign-review-2026-11-28.md.
 - [ ] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
 - [ ] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.

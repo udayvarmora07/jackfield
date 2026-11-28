@@ -213,8 +213,8 @@ background interval (e.g. 60 s while visible) is optional and must use
 | Where | Keys |
 |---|---|
 | Anywhere | `/` focus search; Ctrl/Cmd+K palette; Esc closes the top overlay |
-| Skills table | APG data-grid model: one tab stop into the grid, roving `tabindex`; ↑ ↓ ← → move between squares (and to the skill-name cell at column 0); Home / End row start/end; Space runs the panel's primary when it is a toggle or add; Enter opens the skill (on a name) or focuses the panel's primary (on a square) |
-| Side panel | Tab order follows the fixed panel order; Esc returns focus to the square |
+| Skills table | APG data-grid model with one tab stop and roving `tabindex`. Arrow keys move between squares and the skill-name cell at column 0. Home and End move to the row edges. Space on a square runs its toggle or add action when available. Enter opens the skill from its name at wider widths and opens the selected place’s sheet on phone. Enter on a square opens the panel. |
+| Side panel | Tab order follows the panel order. Esc returns focus to the opener or to a visible control if the opener has disappeared. |
 | Needs attention | J / K next and previous item; F fix (A08 hint line) |
 | Palette | ↑ ↓ move, Enter open, Esc close (A13 hint line) |
 | Editor | Ctrl/Cmd+S save to the ticked places (only when valid) |
@@ -256,8 +256,8 @@ screen is built and checked in both themes in the same change.
 | 900–1279 | Same, narrower table; the side panel stays beside the table |
 | < 900 | Side panel content opens as a Sheet |
 | ≤ 640 | ListGrid folds number columns into the status line |
-| ≤ 600 (phone, design 390) | 56px header, bottom tab bar, the table shows one agent ("Showing: Codex ▾"), tapping a row opens the skill page, every target ≥ 44px |
+| ≤ 600 (phone, design 390) | 56px header, bottom tab bar, the table shows one agent ("Showing: Codex ▾"), tapping a row opens the skill sheet, every target ≥ 44px |
 
-**[NOTE]** The DS gives 900px (Sheet) and 640px (ListGrid). The phone cut-over
-at 600px is this spec's choice; adjust only if a phone board breaks at a real
-device width between 600 and 900.
+**[NOTE]** Q10 records the 600px phone cut-over. Between 601px and 899px,
+the shell keeps top navigation and Skills keeps its table columns. The
+Sheet and ListGrid use their own component breakpoints.

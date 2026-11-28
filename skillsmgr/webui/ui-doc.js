@@ -45,14 +45,8 @@ window.Jackfield.register((app) => {
       <p v-if="panel.line" class="jf-panel-line">{{ panel.line }}</p>
       <template v-if="panel.state === 'stop-tracking'">
         <p v-for="line in panel.confirm.lines" :key="line">{{ line }}</p>
-        <div v-if="panel.confirm.columns.length" class="trk-mini">
-          <table class="trk-mini-t" :aria-label="'Table preview for ' + panel.agent">
-            <thead><tr><th v-for="column in panel.confirm.columns" :key="column.id" scope="col"
-              :class="{ leaving: column.leaving }">{{ column.name }}<span v-if="column.leaving" class="sr-only"> (leaves the table)</span></th></tr></thead>
-            <tbody><tr><td v-for="column in panel.confirm.columns" :key="column.id"
-              :class="{ leaving: column.leaving }">{{ column.count }}</td></tr></tbody>
-          </table>
-        </div>
+        <jf-tracking-preview v-if="panel.confirm.columns.length" :columns="panel.confirm.columns"
+          :label="'Table preview for ' + panel.agent"></jf-tracking-preview>
         <p v-if="panel.confirm.preview">{{ panel.confirm.preview }}</p>
         <details v-if="panel.confirm.names.length" class="jf-panel-details">
           <summary>See the skills that leave</summary>

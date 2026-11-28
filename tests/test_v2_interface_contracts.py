@@ -300,7 +300,7 @@ class RenderSafetyTests(unittest.TestCase):
     def test_markdown_structure_and_changed_table_row(self):
         doc = (
             "## Steps\r\n\r\n- [x] Ready\r\n\r\n  3. Nested\r\n\r\n"
-            "Name | Result\r\n:--- | ---:\r\n"
+            "Name & Tools | Result\r\n:--- | ---:\r\n"
             "`a\\|b` | **passed**\r\n"
             "other | ~~skipped~~\r\n\r\n"
             "> one line\r\n> continued\r\n\r\n"
@@ -312,8 +312,12 @@ class RenderSafetyTests(unittest.TestCase):
         self.assertIn("<h2>Steps</h2>", html)
         self.assertIn('type="checkbox" disabled checked', html)
         self.assertIn('<ol start="3">', html)
-        self.assertIn('<th scope="col" class="md-align-right">Result</th>', html)
-        self.assertIn('<tr class="md-marked">', html)
+        self.assertIn('<th scope="col" role="columnheader" class="md-align-right">Result</th>', html)
+        self.assertIn('<tr class="md-marked" role="row">', html)
+        self.assertIn(
+            '<div class="md-column-label" aria-hidden="true">Name &amp; Tools</div><code>a|b</code>',
+            html,
+        )
         self.assertEqual(html.count("md-marked"), 1)
         self.assertIn("<code>a|b</code>", html)
         self.assertIn("<strong>passed</strong>", html)

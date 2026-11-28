@@ -46,6 +46,11 @@ window.Jackfield.register((app) => {
       },
       payloadKey() { return this.payload ? JSON.stringify(this.payload) : ""; },
       ready() { return !this.loading && !this.inventoryError && !this.writing && !this.pendingStarter && this.targets.length > 0 && this.preview?.key === this.payloadKey; },
+      submitLabel() {
+        if (this.writing) return "Creating…";
+        const count = this.targets.length;
+        return count ? "Create in " + count + (count === 1 ? " place" : " places") : "Create";
+      },
       skillHref() { return window.Jackfield.router.skillHref(this.name); },
       canOpen() { return this.existing.size > 0 || [...this.results.values()].some((result) => result.created); },
     },
@@ -224,10 +229,14 @@ window.Jackfield.register((app) => {
           <p v-else-if="previewError" class="state-note err" role="alert">{{ previewError }} <button type="button" class="sm-btn" @click="queuePreview">Retry preview</button></p>
           <p v-else class="sm-hint" role="status">{{ payloadKey ? 'Preparing file preview…' : 'Enter a valid name and description to see the file.' }}</p>
           <p v-if="submitError" class="state-note err" role="alert">{{ submitError }}</p>
-          <div class="jf-create-layouts"><button type="button" class="sm-btn" :disabled="writing" @click="cancel">Cancel</button>
-            <button class="sm-btn sm-btn--accent" type="submit" form="jf-create-form" :disabled="!ready">{{ writing ? 'Creating…' : targets.length ? 'Create in ' + targets.length + (targets.length === 1 ? ' place' : ' places') : 'Create' }}</button>
+          <div class="jf-create-layouts jf-create-desktop-actions"><button type="button" class="sm-btn" :disabled="writing" @click="cancel">Cancel</button>
+            <button class="sm-btn sm-btn--accent" type="submit" form="jf-create-form" :disabled="!ready">{{ submitLabel }}</button>
           </div>
         </aside>
+      </div>
+      <div class="jf-create-phone-actions" role="region" aria-label="Create skill">
+        <button type="button" class="sm-btn" :disabled="writing" @click="cancel">Cancel</button>
+        <button class="sm-btn sm-btn--accent" type="submit" form="jf-create-form" :disabled="!ready">{{ submitLabel }}</button>
       </div>
     </div>`,
     setup() { return { layouts, shortPath }; },

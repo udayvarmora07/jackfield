@@ -17,6 +17,25 @@ window.Jackfield.register((app) => {
     emits: ["hold", "undo", "dismiss"],
     template: "#jf-undo-template",
   });
+  app.component("jf-tracking-preview", {
+    props: { columns: Array, label: String, formatCount: { type: Function, default: String } },
+    template: `<div class="trk-mini trk-mini-responsive">
+      <table class="trk-mini-t" :aria-label="label">
+        <thead><tr><th v-for="column in columns" :key="column.id" scope="col" :class="{ leaving: column.leaving }">
+          {{ column.name }}<span v-if="column.leaving" class="sr-only"> (leaves the table)</span>
+        </th></tr></thead>
+        <tbody><tr><td v-for="column in columns" :key="column.id" :class="['num', { leaving: column.leaving }]">
+          {{ formatCount(column.count) }}
+        </td></tr></tbody>
+      </table>
+      <dl class="trk-mini-list" :aria-label="label">
+        <div v-for="column in columns" :key="column.id" :class="{ leaving: column.leaving }">
+          <dt>{{ column.name }}<span v-if="column.leaving" class="sr-only"> (leaves the table)</span></dt>
+          <dd class="num">{{ formatCount(column.count) }}</dd>
+        </div>
+      </dl>
+    </div>`,
+  });
   app.component("jf-title-row", {
     props: ["title", "breadcrumb"],
     template: '<header class="jf-title-row"><p v-if="breadcrumb" class="sm-hint">{{ breadcrumb }}</p><h1 id="h1" tabindex="-1">{{ title }}</h1><slot></slot></header>',

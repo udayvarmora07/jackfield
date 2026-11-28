@@ -306,6 +306,7 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
 .doc .md-align-left { text-align: left; }
 .doc .md-align-center { text-align: center; }
 .doc .md-align-right { text-align: right; }
+.doc .md-column-label { display: none; }
 .margin { display: flex; flex-direction: column; gap: 24px; padding-top: 112px; font-size: var(--fs-ui); }
 .note { border-left: 2px solid var(--line); padding-left: 16px; }
 .note > b { display: block; font-size: var(--fs-small); color: var(--ink-2); font-weight: 600; margin-bottom: 6px; }
@@ -514,6 +515,21 @@ button.map-state:hover { border-color: currentColor; }
 .dlg-h { padding: 24px 24px 0; } .dlg-h h2 { font-size: var(--fs-title); font-weight: 650; }
 .dlg-b { padding: 12px 24px; display: grid; gap: 12px; color: var(--ink-2); }
 .dlg-f { padding: 16px 24px 24px; display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 600px) {
+  .scrim:not(.jf-palette-backdrop) { place-items: end stretch; padding: 0; }
+  .scrim:not(.jf-palette-backdrop) > .dlg {
+    width: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    overflow-wrap: anywhere;
+  }
+  .dlg-f { flex-direction: column; }
+  .dlg-f button, .dlg-b :is(button, summary, .field, .ed-input, label:has(input)) { min-height: var(--touch); }
+  .dlg-f button { width: 100%; }
+}
 .pick { display: grid; grid-template-columns: auto auto 1fr; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; color: var(--ink); }
 .pick:hover { border-color: var(--line-strong); }
 .pick input { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
@@ -697,6 +713,7 @@ button.map-state:hover { border-color: currentColor; }
 .bottomnav { display: none; }
 @media (max-width: 600px) {
   html { scroll-padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  html:has(.jf-create) { scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
   .top .tabs { display: none; }
   .gsearch { display: block; flex: 1 1 auto; width: auto; min-width: 0; }
   .gsearch kbd { display: none; }
@@ -706,8 +723,8 @@ button.map-state:hover { border-color: currentColor; }
   .bottomnav .i { width: 20px; height: 20px; }
   .bn-ic { position: relative; display: inline-flex; }
   .bn-ic .badge { position: absolute; top: -6px; right: -14px; min-width: 18px; height: 18px; font-size: var(--fs-caption); }
-  body { padding-bottom: 72px; }
-  .toasts { bottom: 84px; }
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 /* Progress bars shrink to fit, so the count beside them is never pushed off-screen. */
 .prog { flex-wrap: wrap; row-gap: 8px; }
@@ -774,7 +791,18 @@ button.map-state:hover { border-color: currentColor; }
   .bottomnav a { font-size: var(--fs-caption); }
   .instance-row { align-items: flex-start; flex-direction: column; }
   .instance-fields { grid-template-columns: 1fr; }
-  .instance-dialog { padding: 20px; }
+  .instance-dialog {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 100dvh;
+    margin: 0;
+    padding: var(--space-5);
+    padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  .instance-dialog .instance-actions { flex-direction: column; align-items: stretch; }
   .instance-list { padding: 0 18px; }
   .v2-tools.page button, .v2-tools.page select,
   .v2-tools.page input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
@@ -1056,9 +1084,27 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .trk-mini-t th, .trk-mini-t td { padding: 6px 10px; text-align: center; white-space: nowrap; border-left: 1px solid var(--line); }
 .trk-mini-t th:first-child, .trk-mini-t td:first-child { border-left: 0; }
 .trk-mini-t th { font-weight: 600; color: var(--ink-2); }
-.trk-mini-t .leaving { color: var(--muted); text-decoration: line-through; background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px); }
+.trk-mini-t .leaving, .trk-mini-list .leaving { color: var(--muted); text-decoration: line-through; background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px); }
+.trk-mini-list { display: none; }
 @media (max-width: 760px) {
   .trk-form-grid { grid-template-columns: 1fr; }
   .trk-fold { margin-left: 28px; }
   .trk-menu { left: auto; right: 0; }
+}
+
+/* What to track: full-height controls and label hit areas on phones. */
+.trk-choice { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+@media (max-width: 600px) {
+  .trk button, .trk .btn, .trk input:not([type="checkbox"]):not([type="radio"]),
+  .trk label:has(input), .trk summary, .trk-back a { min-height: var(--touch); }
+  .trk-back a { display: inline-flex; align-items: center; }
+  .trk-choice { max-width: 100%; }
+  .trk-choice .trk-name { min-width: 0; }
+  .trk-choice code { overflow-wrap: anywhere; }
+  .trk-mini-responsive { overflow: visible; }
+  .trk-mini-responsive .trk-mini-t { display: none; }
+  .trk-mini-list { display: block; margin: 0; }
+  .trk-mini-list > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; }
+  .trk-mini-list > div + div { border-block-start: 1px solid var(--line); }
+  .trk-mini-list dd { margin: 0; }
 }

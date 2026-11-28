@@ -256,3 +256,33 @@ the repository. The fidelity comparison therefore used the board source
     rule.
   - `check_package_data.py` does not exclude `handoff/`, `designs/` or
     `branding/` from the wheel or sdist. They are not in the package today.
+
+## Phase 6 audit
+
+**[NOTE]** The audit used the isolated browser fixture and the approved
+A02/D02, ATA-02/ATD-02 and ATA-06/ATD-06 boards. The baseline was
+`62ae199`. A DOM script measured 30 routes at 320 × 568, 375 × 812 and
+390 × 844 in both themes. It measured controls below the fold and treated
+an associated checkbox or radio label as its hit area. It checked
+document width and active inner scrollers. After the layout fixes, all 180
+route snapshots met the 44px height minimum and had no horizontal
+scrolling outside File text. The Chromium scenarios extend those
+measurements to opened controls, dialogs and repair flows.
+
+| Screen and state | Baseline finding | Phase 6 disposition |
+| --- | --- | --- |
+| Skills welcome, populated, filters, no agents, inventory error and batch selection | The Skills mode switched at 640px while the tab bar switched at 600px. Tapping a skill name opened the Reader directly. | At 600px and below, a row opens the displayed place’s sheet. The Manage agents link stays beside the Showing picker as on ATA-02/ATD-02. The sweep measures the table, filters, selection and sheet. |
+| Skills sheet and Undo | Closing depended on the current grid coordinates. The filter fallback could be hidden on phone. | Focus returns to the opening control or to a visible control if the opener disappears. Primary and secondary sheet actions fill the available width. |
+| Skill page, copy picker, comparison, File text and Why | The copy selectors, comparison controls and disclosure actions included targets from 22px to 40px. Why and wide Markdown tables scrolled horizontally on phone. | The controls meet 44px. Why lists each place beside its result in check order. Formatted Markdown table cells show their column labels and code blocks wrap. File text keeps its own scroll behavior. |
+| Editor and New skill | The Editor had sticky Save. New skill’s Create was at the end of the file preview, and short fields were 38px. | Editor Save stays under the header. New skill’s Create stays above the tabs throughout the form. Both draft confirmations open as full-width sheets. |
+| Needs attention and Trash & backups | Trash’s history and snapshot controls were 30px to 40px. The width for the compact Trash layout differed from the shell. | Trash uses the 600px cut-over and 44px controls. The phone scenarios open a repair, page long Attention and Trash lists and restore a fixture folder. |
+| Advanced, Skill copies, Profiles, Doctor, Settings and AI tools | The tool-navigation link was 40px. Profiles and Quality scrolled inside their picker and severity controls at 320px. | Tool navigation and action links meet 44px. The picker fits its scroll area and the segmented controls wrap. Skill copies keeps its native confirmation with phone-width actions. |
+| What to track, agent details and folder forms | Some checkbox and label targets were 18px to 24px. Disclosure, back and form actions were also short. | The labels wrap the inputs, with 44px hit areas. Form and navigation actions reach 44px. The stop-tracking sheet pairs each agent with its count in a vertical list. |
+| Shell, tabs, palette, help and Not found | The home mark and skip link had short hit areas. Search presentation varied by screen, and some Not found actions were 38px. | Header search and New skill are icon actions. The tab bar and Create action account for the bottom safe area. The sweep includes the palette and keyboard help. |
+| Confirmations | The shared dialog had a centered narrow panel and a horizontal action row. | At phone widths, confirmations align to the bottom edge and stack full-width actions. The layout is measured for draft, trash, permanent removal, tracking and Skill copies confirmations. |
+
+**[NOTE]** Physical phones, screen readers and headed browser zoom are
+outside this pass. The fixture emulates viewport dimensions and checks the
+geometry that can be measured in Chromium. The draft scenario checks a
+24px top inset and a 20px bottom inset in dark mode. It measures the
+actions at the start, middle and end of each form.

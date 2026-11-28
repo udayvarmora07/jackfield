@@ -398,13 +398,29 @@ function configureMarkdown(md) {
     const alt = renderer.renderInlineAsText(tokens[i].children, options, env);
     return esc(alt || "Image");
   };
-  rules.table_open = () => '<div class="tablewrap" role="region" aria-label="Markdown table" tabindex="0"><table>\n';
+  rules.table_open = (_tokens, _i, _options, env) => {
+    env.tableLabels = [];
+    return '<div class="tablewrap" role="region" aria-label="Markdown table" tabindex="0"><table role="table">\n';
+  };
   rules.table_close = () => "</table></div>\n";
+  rules.tr_open = (tokens, i, options, env, renderer) => {
+    env.tableColumn = 0;
+    tokens[i].attrSet("role", "row");
+    return renderer.renderToken(tokens, i, options);
+  };
+  for (const group of ["thead", "tbody"]) rules[group + "_open"] = () => `<${group} role="rowgroup">\n`;
   for (const cell of ["th", "td"]) {
-    rules[cell + "_open"] = (tokens, i) => {
+    rules[cell + "_open"] = (tokens, i, options, env, renderer) => {
       const alignment = tokens[i].attrGet("style")?.match(/^text-align:(left|center|right)$/)?.[1];
-      const attrs = (cell === "th" ? ' scope="col"' : "") + (alignment ? ` class="md-align-${alignment}"` : "");
-      return `<${cell}${attrs}>`;
+      const align = alignment ? ` class="md-align-${alignment}"` : "";
+      if (cell === "th") {
+        const label = renderer.renderInlineAsText(tokens[i + 1].children, options, env);
+        // Bound repeated labels. The original column header retains its full text.
+        env.tableLabels.push(esc(label.length > 120 ? label.slice(0, 119) + "…" : label));
+        return `<th scope="col" role="columnheader"${align}>`;
+      }
+      const label = env.tableLabels[env.tableColumn++];
+      return `<td role="cell"${align}>${label ? `<div class="md-column-label" aria-hidden="true">${label}</div>` : ""}`;
     };
   }
   rules.skill_checkbox = (tokens, i) => tokens[i].meta ?

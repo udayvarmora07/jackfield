@@ -365,3 +365,15 @@
 .tp-pick-rows li button.tp-builtin { font-style: normal; }
 .tp-partial { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--r-md); background: var(--sunken); border: 1px solid var(--line); color: var(--ink-2); font-size: var(--fs-small); }
 .tp-partial .i { color: var(--ink-2); width: 16px; height: 16px; }
+
+/* Phone targets and wrapping for the Advanced tools. */
+@media (max-width: 600px) {
+  .v2-tools.page .v2-tool-nav-home, .v2-tools.page a.btn,
+  .v2-tools.page .tp-more summary, .v2-tools.page .tp-hist-group summary { min-height: var(--touch); }
+  .v2-tools.page .tp-more summary { align-items: center; }
+  .v2-tools.page .tp-hist-group summary { align-content: center; }
+  .v2-tools.page .tp-fine a { display: inline-flex; align-items: center; min-height: var(--touch); }
+  .v2-tools.page .tp-pick-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); min-width: 0; }
+  .v2-tools.page .tp-toolbar .seg, .v2-tools.page .tp-tabs, .v2-tools.page .seg { flex-wrap: wrap; overflow-x: visible; }
+  .v2-tools.page .seg button { max-width: 100%; height: auto; white-space: normal; }
+}

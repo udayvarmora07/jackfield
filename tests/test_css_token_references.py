@@ -12,6 +12,26 @@ PAGE_FILES = (WEBUI / "index.html", *sorted(WEBUI.glob("*.js")))
 
 
 class CssTokenReferenceTests(unittest.TestCase):
+    def test_phone_screens_use_the_same_cutover_as_skills_table_mode(self):
+        script = (WEBUI / "screen-skills.js").read_text(encoding="utf-8")
+        media = re.search(r'window\.matchMedia\("(\(max-width: \d+px\))"\)', script)
+        self.assertIsNotNone(media)
+        self.assertEqual(media[1], "(max-width: 600px)")
+        phone_rules = {
+            "layout.css": ("#app .jf-phone {\n", ".jf-skills-toolbar button,",
+                           ".jf-grid thead, .jf-skills-hint", ".jf-trash-screen .sm-btn,",
+                           ".jf-advanced { padding-inline:"),
+            "styles.css": ("html { scroll-padding-bottom: calc(68px",),
+            "tools.css": (".v2-tools.page .v2-tool-nav-home,",),
+        }
+        for stylesheet, selectors in phone_rules.items():
+            css = (WEBUI / stylesheet).read_text(encoding="utf-8")
+            blocks = re.findall(r"@media\s+([^{}]+)\{((?:[^{}]|\{[^{}]*\})*)\}", css)
+            for selector in selectors:
+                with self.subTest(stylesheet=stylesheet, selector=selector):
+                    queries = [query.strip() for query, rules in blocks if selector in rules]
+                    self.assertEqual(queries, [media[1]])
+
     def test_all_loaded_stylesheets_resolve_their_token_names(self):
         html = (WEBUI / "index.html").read_text(encoding="utf-8")
         self.assertEqual(tuple(re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)), SHEETS)

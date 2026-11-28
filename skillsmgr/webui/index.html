@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F6F6F3" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
   <title>Jackfield</title>
@@ -234,8 +234,8 @@
           <ul class="trk-list">
             <li v-for="a in tracking.agents" :key="a.id" :class="['trk-row', { off: !a.tracked }]">
               <div class="trk-line">
-                <input type="checkbox" :id="'trk-' + a.id" :checked="a.tracked" :disabled="busy || trackLastAgent(a)" @change="$event.target.checked = a.tracked; trackToggle(a, !a.tracked)" :aria-describedby="'trk-st-' + a.id">
-                <label :for="'trk-' + a.id" class="trk-name"><logo :agent="agentMark(a.id, a.name)" size="xs"></logo><b>{{ a.name }}</b></label>
+                <label class="trk-choice"><input type="checkbox" :id="'trk-' + a.id" :checked="a.tracked" :disabled="busy || trackLastAgent(a)" @change="$event.target.checked = a.tracked; trackToggle(a, !a.tracked)" :aria-describedby="'trk-st-' + a.id">
+                  <span class="trk-name"><logo :agent="agentMark(a.id, a.name)" size="xs"></logo><b>{{ a.name }}</b></span></label>
                 <span class="trk-status" :id="'trk-st-' + a.id">{{ trackLastAgent(a) ? 'At least one agent stays tracked.' : trackStatus(a) }}</span>
                 <button type="button" class="link trk-fold" :aria-expanded="trackOpen === a.id ? 'true' : 'false'" :aria-controls="'trk-d-' + a.id" @click="trackOpen = trackOpen === a.id ? '' : a.id">Details</button>
               </div>
@@ -262,8 +262,8 @@
           <fieldset class="trk-list trk-radios" v-if="tracking.projects.length" :key="'p' + trackFailSeq"><legend class="sr-only">Showing in the table</legend>
             <label class="trk-row trk-line"><input type="radio" name="trk-show" :checked="!tracking.showing" :disabled="busy" @change="trackShow(null)"><span class="trk-name">None</span></label>
             <div v-for="p in tracking.projects" :key="p.path" class="trk-row">
-              <div class="trk-line"><input type="radio" name="trk-show" :id="'trk-p-' + p.path" :checked="tracking.showing === p.path" :disabled="busy || p.status !== 'ok'" @change="trackShow(p.path)">
-                <label :for="'trk-p-' + p.path" class="trk-name"><code translate="no">{{ p.path }}</code></label>
+              <div class="trk-line"><label class="trk-choice"><input type="radio" name="trk-show" :id="'trk-p-' + p.path" :checked="tracking.showing === p.path" :disabled="busy || p.status !== 'ok'" @change="trackShow(p.path)">
+                <span class="trk-name"><code translate="no">{{ p.path }}</code></span></label>
                 <span class="trk-status">{{ p.status !== 'ok' ? 'Folder not found' : tracking.showing === p.path ? 'Showing in the table' : p.skill_folders && p.skill_folders.length ? plural(p.skill_count || 0, 'skill') : 'No skill folders yet' }}</span>
                 <button type="button" class="link" :disabled="busy" @click="trackRemoveProject(p.path)" :aria-label="'Remove ' + p.path">Remove</button></div>
               <p v-if="trackingNotes[p.path]" class="ed-err trk-note" role="alert">{{ trackingNotes[p.path] }}</p>
@@ -692,7 +692,8 @@
       <div class="dlg-b" v-if="dialog.createDiscard"><p>Your draft will be lost.</p></div>
       <div v-else class="dlg-b" :class="{ 'jf-palette-body': dialog.commands }">
         <p v-for="(line, i) in dialog.lines" :key="i">{{ line }}</p>
-        <div class="trk-mini" v-if="dialog.columns && dialog.columns.length" role="group" :aria-label="'Table after the change: the ' + dialog.columnsAgent + ' column leaves'"><table class="trk-mini-t"><thead><tr><th v-for="c in dialog.columns" :key="c.id" scope="col" :class="{ leaving: c.leaving }">{{ c.name }}<span v-if="c.leaving" class="sr-only"> (leaves the table)</span></th></tr></thead><tbody><tr><td v-for="c in dialog.columns" :key="c.id" :class="['num', { leaving: c.leaving }]">{{ fmt(c.count) }}</td></tr></tbody></table></div>
+        <jf-tracking-preview v-if="dialog.columns?.length" :columns="dialog.columns" :format-count="fmt"
+          :label="'Table after the change: the ' + dialog.columnsAgent + ' column leaves'"></jf-tracking-preview>
         <p v-if="dialog.preview" class="trk-preview num">{{ dialog.preview }}</p>
         <details v-if="dialog.names && dialog.names.length" class="trk-more"><summary>{{ dialog.namesLabel }}</summary><ul class="trk-names"><li v-for="n in dialog.names" :key="n" translate="no">{{ n }}</li><li v-if="dialog.namesMore">and {{ dialog.namesMore }} more</li></ul></details>
         <p v-if="dialog.safe" class="trk-safe"><b>{{ dialog.safe }}</b></p>
@@ -890,7 +891,7 @@
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true" v-html="themeIcon"></svg>
     </button>
     <button type="button" class="themebtn help sm-btn sm-btn--icon" @click="$emit('help')" aria-label="Keyboard shortcuts"><ic name="info"></ic></button>
-    <a v-if="skillsHero" href="#/new" class="jf-mobile-create sm-btn sm-btn--icon" aria-label="New skill"><ic name="plus"></ic></a>
+    <a href="#/new" class="jf-mobile-create sm-btn sm-btn--icon" aria-label="New skill"><ic name="plus"></ic></a>
   </header>
   <nav class="bottomnav sm-tabs jf-phone" aria-label="Main" :inert="blocked">
     <a v-for="place in places" class="sm-tab" :key="place.path" :href="place.path"

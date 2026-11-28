@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-28 — Paper phone layouts
+
+**[NOTE]** Phase 6 aligns the Skills table, shell and Advanced at the 600px
+phone breakpoint. Phone row taps open the selected place's sheet, and
+closing it restores focus even when the selected row has left the table.
+New skill keeps Create above the bottom tabs, and app confirmations open
+as full-width sheets. The Reader, Why, Trash and Advanced fixes cover
+touch areas and narrow layouts. Formatted Markdown tables and diagnosis
+results wrap by label and value on phone. See the [Phase 6 audit](62-redesign-review-2026-11-28.md#phase-6-audit).
+
 ## 2026-11-28 — Retry reads afresh
 
 **[NOTE]** Root cause of the intermittent e2e failure "Copy comparison wraps

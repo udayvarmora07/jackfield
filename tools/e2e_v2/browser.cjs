@@ -28,10 +28,32 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
   page.on('pageerror', e => exceptions.push(e.message));
   let navigation = 0;
   async function go(route, target = page) {
-    await target.goto(base + '/?fixture-step=' + (++navigation) + '#/' + route);
-    await target.locator('main').waitFor();
-    await target.waitForLoadState('networkidle');
-    if (route.startsWith('skill/')) await target.locator('.jf-reader-heading').waitFor();
+    // Wait for fixture reads and the render they trigger. A fixed network
+    // quiet period on each navigation adds up across the full route matrix.
+    const requests = new Set();
+    const start = request => {
+      if (request.url().startsWith(base + '/api/')) requests.add(request);
+    };
+    const finish = request => requests.delete(request);
+    target.on('request', start);
+    target.on('requestfinished', finish);
+    target.on('requestfailed', finish);
+    try {
+      await target.goto(base + '/?fixture-step=' + (++navigation) + '#/' + route);
+      await target.locator('main').waitFor();
+      do {
+        await Promise.all([...requests].map(async request => (await request.response())?.finished()));
+        await target.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
+      } while (requests.size);
+      if (route.startsWith('skill/')) await target.locator('.jf-reader-heading').waitFor();
+    } finally {
+      target.off('request', start);
+      target.off('requestfinished', finish);
+      target.off('requestfailed', finish);
+    }
   }
   async function theme(t) { for (let i=0;i<3 && await page.locator('html').getAttribute('data-theme')!==t;i++) { const button = page.locator('.themebtn:visible').first(); if (await button.count()) await button.click(); else { await page.keyboard.press('Control+k'); await page.getByRole('combobox', {name:'Search skills, actions and pages'}).fill('Switch theme'); await page.getByRole('option', {name:/Switch theme/}).click(); } } assert.equal(await page.locator('html').getAttribute('data-theme'),t); }
   const file=(scope,name='same-everywhere')=>path.join(home,scope,'skills',name,'SKILL.md');
@@ -1898,10 +1920,10 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
         assert(overflow <= 1, `Page overflow of ${overflow}px at ${width}px`);
         if (width===320) {
           const wrapper = page.locator('.doc').getByRole('region',{name:'Markdown table'});
-          assert(await wrapper.evaluate(e=>e.scrollWidth>e.clientWidth));
-          await wrapper.focus();
-          await page.keyboard.press('ArrowRight');
-          await page.waitForFunction(()=>document.activeElement.scrollLeft>0);
+          assert(await wrapper.evaluate(e=>e.scrollWidth <= e.clientWidth));
+          assert.deepEqual(await table.locator('tbody .md-column-label').allInnerTexts(),
+            ['Input','Result','Notes','Owner','Date','Status']);
+          await phoneAudit('320px Markdown Reader');
         }
       }
     } finally {
@@ -1942,8 +1964,10 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
       const checks = page.getByRole('region', {name:'Checks in each place'});
       const loaded = checks.getByRole('row').filter({hasText:'Actually loaded'});
       assert.equal(await loaded.getByRole('cell', {name:'Unknown', exact:true}).count(), 4);
-      assert(await checks.evaluate(element => element.scrollWidth > element.clientWidth));
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      assert(await checks.evaluate(element => element.scrollWidth <= element.clientWidth));
+      assert.deepEqual(await loaded.locator('.jf-why-place').allInnerTexts(),
+        ['Claude Code','Codex','OpenCode','Shared folder']);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       fs.writeFileSync(settings, '{}');
       await page.getByRole('button', {name:'Check again', exact:true}).click();
       await page.getByRole('heading', {name:/OpenCode.s own settings turn this skill off/}).waitFor();
@@ -2382,7 +2406,18 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
       await filter.fill('fixture-09999');
       assert.equal(await table.locator('tbody tr').count(), 1);
       assert.match(await table.locator('tbody tr').innerText(), /fixture-09999/);
-    } finally { await page.unrouteAll({behavior:'wait'}); }
+      await page.setViewportSize({width:320,height:568});
+      await page.getByRole('combobox',{name:'Showing place'}).waitFor();
+      await page.getByRole('button',{name:'Filters on'}).click();
+      await filter.clear();
+      await table.locator('tbody tr').first().waitFor();
+      assert.equal(await table.locator('tbody tr').count(), 50);
+      assert.equal(await table.locator('tbody tr').first().getByRole('gridcell').count(), 1);
+      await phoneAudit('320px Skills with 10,000 records');
+    } finally {
+      await page.setViewportSize({width:1280,height:900});
+      await page.unrouteAll({behavior:'wait'});
+    }
   });
   await test('Skills clears selected rows without changing files', async () => {
     await go('skills');
@@ -2525,18 +2560,36 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
   await test('Empty and one-record Skills tables render without stale rows',async()=>{
     const response=await page.request.get(base+'/api/skills?scope=all'),records=await response.json();
     const selected=records.find(r=>r.name==='same-everywhere' && r.scope==='codex');assert(selected);
-    for(const fixture of [[],[selected]]){
-      await page.route(/[/]api[/]skills[?]scope=all(?:&body=0)?$/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(fixture)}));
-      try {
-        await go('skills');
-        const welcome = page.getByRole('button', {name:'Show my skills'});
-        if (await welcome.isVisible()) await welcome.click();
-        assert.equal(await page.locator('.jf-grid tbody tr').count(),fixture.length);
-        if (fixture.length) assert(await page.getByRole('button',{name:/^same-everywhere in Codex:/}).isVisible());
-        else assert(await page.getByRole('heading', {name:'No skills yet'}).isVisible());
-      } finally {
-        await page.unrouteAll({behavior:'wait'});
+    const inventory = /[/]api[/]skills[?]scope=all(?:&body=0)?$/;
+    const name = 'long-' + 'skill-name-'.repeat(5) + 'fixture';
+    let fixture = [];
+    await page.route(inventory, route => route.fulfill({json:fixture}));
+    try {
+      for (const [width,height] of [[1280,900],[320,568]]) {
+        await page.setViewportSize({width,height});
+        for (fixture of [[],[{...selected, name, content_hash:''}]]) {
+          await go('skills');
+          const welcome = page.getByRole('button', {name:'Show my skills'});
+          if (await welcome.isVisible()) await welcome.click();
+          assert.equal(await page.locator('.jf-grid tbody tr').count(),fixture.length);
+          if (fixture.length) assert(await page.getByRole('button',{name,exact:true}).isVisible());
+          else assert(await page.getByRole('heading', {name:'No skills yet'}).isVisible());
+          if (width === 320) await phoneAudit(`320px Skills with ${fixture.length} record`);
+        }
       }
+      await page.getByRole('combobox',{name:'Showing place'}).selectOption('codex');
+      await page.getByRole('button',{name,exact:true}).click();
+      const sheet = page.getByRole('dialog',{name,exact:true});
+      await sheet.waitFor();
+      fixture = [];
+      await sheet.getByRole('button',{name:'Look again',exact:true}).click();
+      await sheet.waitFor({state:'hidden'});
+      const picker = page.getByRole('combobox',{name:'Showing place'});
+      assert(await picker.evaluate(el => el === document.activeElement), 'missing row should return focus to the place picker');
+      assert(!new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('sel'), 'missing row should clear selection');
+    } finally {
+      await page.setViewportSize({width:1280,height:900});
+      await page.unrouteAll({behavior:'wait'});
     }
   });
   await test('Forced colors focus indicator',async()=>{await page.emulateMedia({forcedColors:'active'});await go('skills');await page.keyboard.press('Tab');assert(await page.evaluate(()=>matchMedia('(forced-colors: active)').matches && document.activeElement!==document.body && getComputedStyle(document.activeElement).outlineStyle!=='none'));await page.screenshot({path:path.join(root,'forced-colors.png')});await page.emulateMedia({forcedColors:'none'});});
@@ -3595,6 +3648,332 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
       assert.deepEqual(fs.readFileSync(path.join(agent, 'SKILL.md')), original);
       assert.equal(await page.locator('.toast').getByRole('button', {name:'Undo', exact:true}).count(), 0);
     } finally { page.off('request', observe); }
+  });
+  // Phase 6: measure actual rendered hit areas and scroll containers, including
+  // controls below the fold. Associated labels are the hit area for checks.
+  async function phoneAudit(label, collected = null) {
+    const issues = await page.evaluate(() => {
+      const selector = element => {
+        const parts = [];
+        for (let e = element; e && e !== document.documentElement; e = e.parentElement) {
+          if (e.id) { parts.unshift('#' + CSS.escape(e.id)); break; }
+          let part = e.localName;
+          if (e.classList.length) part += '.' + [...e.classList].map(c => CSS.escape(c)).join('.');
+          if (e.parentElement) part += `:nth-child(${[...e.parentElement.children].indexOf(e) + 1})`;
+          parts.unshift(part);
+        }
+        return parts.join(' > ');
+      };
+      const visible = e => {
+        if (e.closest('[inert], [hidden], [aria-hidden="true"]')) return false;
+        const style = getComputedStyle(e), rect = e.getBoundingClientRect();
+        return style.display !== 'none' && style.visibility === 'visible' && rect.width > 0 && rect.height > 0 && e.getClientRects().length > 0;
+      };
+      const issues = [];
+      const candidates = document.querySelectorAll('button, a[href], select, input:not([type=hidden]), textarea, summary, [role=button], label');
+      for (const e of candidates) {
+        if (!visible(e) || e.matches('.doc input[type=checkbox]:disabled')) continue;
+        const labelControl = 'input[type=checkbox], input[type=radio], input[type=file]';
+        if ((e.matches('label') && !e.control?.matches(labelControl)) ||
+          (e.matches(labelControl) && [...e.labels || []].some(visible))) continue;
+        const rect = e.getBoundingClientRect();
+        if (rect.height < 43.99) issues.push(`target ${selector(e)} (${rect.width.toFixed(1)}×${rect.height.toFixed(1)}): ${(e.getAttribute('aria-label') || e.textContent || e.getAttribute('name') || '').trim().slice(0,80)}`);
+      }
+      if (document.documentElement.scrollWidth > innerWidth) issues.push(`document overflow ${document.documentElement.scrollWidth}px > ${innerWidth}px`);
+      for (const e of document.querySelectorAll('body *')) {
+        if (!visible(e) || e.closest('.sm-filetext') || e.matches('input, textarea, select')) continue;
+        const style = getComputedStyle(e);
+        if (/(auto|scroll)/.test(style.overflowX) && e.scrollWidth > e.clientWidth + 1)
+          issues.push(`scroll container ${selector(e)} (${e.scrollWidth}px > ${e.clientWidth}px)`);
+      }
+      return issues;
+    });
+    if (collected) collected.push(...issues.map(issue => `${label}: ${issue}`));
+    else assert.deepEqual(issues, [], `${label}\n${issues.join('\n')}`);
+  }
+  await test('Phase 6 phone tabs, Skills sheet and focus in both themes', async () => {
+    try {
+      await page.setViewportSize({width:390,height:844});
+      for (const mode of ['light','dark']) {
+        await go('skills'); await theme(mode);
+        const welcome = page.getByRole('button',{name:'Show my skills'});
+        if (await welcome.isVisible()) await welcome.click();
+        const tabs = page.locator('.bottomnav');
+        for (const route of ['skills','attention','trash','advanced']) {
+          const tab = tabs.locator(`a[href="#/${route}"]`);
+          if (mode === 'dark') await tab.press('Enter');
+          else await tab.click();
+          await page.waitForURL(url => url.hash === '#/' + route);
+          await tabs.locator(`a[href="#/${route}"][aria-current="page"]`).waitFor();
+          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${mode} ${route}`);
+        }
+        await tabs.locator('a[href="#/skills"]').click();
+        const picker = page.getByRole('combobox',{name:'Showing place'});
+        await picker.selectOption({label:'Claude Code'}); await picker.selectOption({label:'Codex'});
+        const square = page.getByRole('button',{name:'same-everywhere in Codex: On'});
+        const name = page.getByRole('button', {name:'same-everywhere', exact:true});
+        await name.locator('..').locator('.jf-grid-description').click();
+        const panel = page.getByRole('dialog',{name:'same-everywhere'}); await panel.waitFor();
+        assert(await panel.evaluate(e => e.contains(document.activeElement)), 'sheet should receive focus');
+        await panel.getByRole('button',{name:/^Turn off in Codex/}).click();
+        const undo = page.getByRole('button',{name:'Undo',exact:true}).last(); await undo.waitFor(); await undo.click();
+        await page.getByRole('button',{name:'same-everywhere in Codex: On'}).waitFor();
+        // Reopen after the action, which closes the sheet, to verify Escape and focus return.
+        await square.focus(); await page.keyboard.press('Enter'); await panel.waitFor();
+        for (const width of [600, 601, 640, 641, 900, 390]) {
+          await page.setViewportSize({width,height:844});
+          const modal = width < 900 ? '[role="dialog"]' : ':not([role])';
+          await page.locator('.jf-panel' + modal).waitFor();
+        }
+        await page.keyboard.press('Escape'); await panel.waitFor({state:'hidden'});
+        assert(await square.evaluate(e => e === document.activeElement), 'sheet must return focus to the opener');
+        for (const width of [600,601,640,641,390]) {
+          await page.setViewportSize({width,height:844});
+          await picker.waitFor({state:width <= 600 ? 'visible' : 'hidden'});
+          assert.equal(await picker.isVisible(), width <= 600, `place picker at ${width}px`);
+          assert.equal(await tabs.isVisible(), width <= 600, `phone tabs at ${width}px`);
+        }
+      }
+    } finally { await page.setViewportSize({width:1280,height:900}); await theme('light'); }
+  });
+  await test('Phase 6 phone draft actions stay visible and discard uses a sheet', async () => {
+    const cdp = engine === 'chromium' ? await context.newCDPSession(page) : null;
+    try {
+      for (const mode of ['light','dark']) {
+        const insets = cdp && mode === 'dark' ? {top:24,bottom:20} : {};
+        await cdp?.send('Emulation.setSafeAreaInsetsOverride', {insets});
+        for (const route of ['skills/sole-copy/edit','new']) {
+          await page.setViewportSize({width:390,height:844});
+          await go(route); await theme(mode);
+          const create = route === 'new';
+          const form = page.locator(create ? '.jf-create' : '.jf-editor');
+          if (create) {
+            await form.getByLabel('Name', {exact:true}).fill('phone-draft');
+            await form.getByLabel('What it does and when to use it').fill('Use this to verify the phone draft.');
+          }
+          const body = form.getByLabel('Instructions',{exact:true}); await body.fill('A changed phone draft.\n'.repeat(80));
+          const save = form.getByRole('button',{name:create ? /^Create in / : /^Save to /});
+          await save.waitFor();
+          for (const [width, height] of [[390,844], [320,568]]) {
+            await page.setViewportSize({width,height});
+            for (const fraction of [0,0.5,1]) {
+              await page.evaluate(part => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part), fraction);
+              const box = await save.boundingBox(), nav = await page.locator('.bottomnav').boundingBox();
+              assert.equal(nav.height, 64 + (insets.bottom || 0), 'tabs reserve the bottom safe area');
+              assert(box && box.y >= 0 && box.y + box.height <= nav.y + 1,
+                `${mode} ${width}px ${route} at ${fraction}: action is outside the visible area above tabs`);
+            }
+          }
+          await form.getByRole('button',{name:'Cancel',exact:true}).click();
+          const dialog = page.getByRole('dialog',{name:/Discard/}); await dialog.waitFor();
+          await page.waitForFunction(() => {
+            const box = document.querySelector('.scrim > .dlg')?.getBoundingClientRect();
+            return box && box.width === innerWidth && box.x === 0 && Math.abs(box.bottom - innerHeight) < 1;
+          });
+          await phoneAudit(`${mode} ${route} discard`);
+          await dialog.getByRole('button',{name:/Discard/}).click();
+          await page.waitForURL(url => url.hash === (create ? '#/skills' : '#/skills/sole-copy'));
+        }
+      }
+    } finally {
+      await cdp?.send('Emulation.setSafeAreaInsetsOverride', {insets:{}});
+      await cdp?.detach();
+      await page.setViewportSize({width:1280,height:900}); await theme('light');
+    }
+  });
+  await test('Phase 6 phone Attention and Trash paginate and restore in both themes', async () => {
+    const target = libraryFile('library-fixture'), original = fs.readFileSync(target);
+    const trashRoute = url => url.pathname === '/api/trash' && !url.searchParams.has('scope');
+    const agentTrashRoute = url => url.pathname === '/api/trash' && url.searchParams.has('scope');
+    const inventoryRoute = url => url.pathname === '/api/skills' && url.searchParams.get('scope') === 'all';
+    try {
+      await page.setViewportSize({width:390,height:844});
+      const inventory = await (await page.request.get(base + '/api/skills?scope=all&body=0')).json();
+      const sample = inventory.filter(record => record.name === 'majority-minor');
+      assert(sample.length > 0, 'attention fixture missing');
+      const issues = Array.from({length:74}, (_, index) => {
+        const name = 'phone-problem-' + String(index).padStart(2,'0');
+        return sample.map(record => ({...record, name, path:record.path?.replace('majority-minor',name),
+          physical_path:record.physical_path?.replace('majority-minor',name)}));
+      }).flat();
+      const trashRows = Array.from({length:103}, (_, i) => ({name:`phone-trash-${i}`, trash_path:`/fixture/phone/${i}`, trashed_at:new Date().toISOString()}));
+      for (const mode of ['light','dark']) {
+        await go('advanced/settings'); await theme(mode);
+        await page.route(inventoryRoute, route => route.fulfill({json:issues}));
+        try {
+          await openAttention();
+          const group = attention.getByRole('region',{name:'To fix · 74'});
+          assert.equal(await group.getByRole('listitem').count(),50);
+          await group.getByRole('button',{name:'Show more in To fix'}).click();
+          assert.equal(await group.getByRole('listitem').count(),74);
+        } finally { await page.unroute(inventoryRoute); }
+        await page.route(trashRoute, route => route.fulfill({json:trashRows}));
+        await page.route(agentTrashRoute, route => route.fulfill({json:[]}));
+        try {
+          await go('trash'); await trashList.getByRole('heading',{name:'Trash · 103'}).waitFor();
+          assert.equal(await trashList.locator('.jf-trash-entry').count(),50);
+          await trashList.getByRole('button',{name:'Show 50 more trash items'}).click();
+          assert.equal(await trashList.locator('.jf-trash-entry').count(),100);
+        } finally { await page.unroute(trashRoute); await page.unroute(agentTrashRoute); }
+        await go('skill/library-fixture');
+        await page.getByRole('button',{name:'Move to Trash',exact:true}).click();
+        await page.locator('.dlg-f .btn-danger').click();
+        await page.waitForURL(url => url.hash === '#/skills');
+        assert(!fs.existsSync(target));
+        await go('trash'); await restoreButton('library-fixture','Your library').click();
+        const dialog = page.getByRole('dialog',{name:'Restore library-fixture?',exact:true});
+        await dialog.getByRole('button',{name:'Restore folder'}).click();
+        await restoreButton('library-fixture','Your library').waitFor({state:'hidden'});
+        assert.deepEqual(fs.readFileSync(target), original);
+      }
+    } finally {
+      await page.unroute(inventoryRoute); await page.unroute(trashRoute); await page.unroute(agentTrashRoute);
+      if (!fs.existsSync(target)) { fs.mkdirSync(path.dirname(target),{recursive:true}); fs.writeFileSync(target,original); }
+      await page.setViewportSize({width:1280,height:900}); await theme('light');
+    }
+  });
+  await test('Phase 6 phone target and overflow sweep', async () => {
+    const findings = [];
+    const widths = [[320,568],[375,812],[390,844]];
+    const toolIds = ['install','instances','profiles','templates','quality','workspaces','source-update','doctor',
+      'ai-settings','ai-ask','ai-draft','ai-concise','ai-profile','ai-trigger','ai-improve','ai-budget',
+      'ai-evals','ai-ablate','ai-conflicts','ai-overlap','ai-explain','ai-port'];
+    const routes = ['skills','skills/markdown-reader','skills/same-everywhere','skills/same-everywhere/why','skills/same-everywhere/edit',
+      'skills/split-even','new','attention','trash','advanced','settings','settings/tracking',
+      'settings/tracking/add-agent','settings/tracking/add-project','not-a-real-page',
+      ...toolIds.map(id => 'advanced/' + id)];
+    const scopes = url => url.pathname === '/api/scopes';
+    await go('settings');
+    const oldFirstTable = await page.evaluate(() => localStorage.getItem('jackfield-first-table'));
+    const audit = async state => {
+      for (const [width,height] of widths) {
+        await page.setViewportSize({width,height});
+        await phoneAudit(`${mode} ${width}px ${state}`, findings);
+      }
+    };
+    const closeDialog = async () => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({state:'hidden'});
+    };
+    let mode = 'light';
+    try {
+      for (mode of ['light','dark']) {
+        await page.setViewportSize({width:390,height:844});
+        await go('settings'); await theme(mode);
+
+        // Each route loads once per theme; resize the settled state for all three widths.
+        for (const route of routes) {
+          await go(route);
+          const welcome = page.getByRole('button',{name:'Show my skills'});
+          if (await welcome.isVisible()) await welcome.click();
+          await audit(route);
+          if (route === 'skills') {
+            await page.getByRole('button',{name:'Filter and sort'}).click();
+            await audit('Skills filters');
+            const filter = page.getByRole('searchbox',{name:'Filter skills'});
+            await filter.fill('no-phone-fixture-matches');
+            await page.getByText(/No .*match/i).first().waitFor();
+            await audit('Skills no filter matches');
+            await filter.clear();
+            await page.locator('.jf-grid-checkbox').first().click();
+            await audit('Skills batch selection');
+            await page.getByRole('button',{name:'Clear selection'}).click();
+            await page.getByRole('combobox',{name:'Showing place'}).selectOption({label:'Codex'});
+            await page.getByRole('button',{name:'same-everywhere in Codex: On'}).click();
+            await page.getByRole('dialog',{name:'same-everywhere'}).waitFor();
+            await audit('Skills status sheet'); await closeDialog();
+            await page.getByRole('button',{name:'Search skills, actions and pages'}).click();
+            await page.getByRole('combobox',{name:'Search skills, actions and pages'}).fill('skill');
+            await audit('command palette with results'); await closeDialog();
+            await page.locator('main').focus(); await page.keyboard.press('?');
+            await page.getByRole('dialog',{name:'Keyboard shortcuts'}).waitFor();
+            await audit('keyboard help'); await closeDialog();
+          }
+          if (route === 'skills/same-everywhere') {
+            const picker = page.getByLabel('Read copy');
+            await picker.selectOption({label:'Codex'});
+            await audit('Reader copy picker');
+            for (const summary of await page.locator('.jf-reader-details details > summary').all()) {
+              if (await summary.isVisible() && !(await summary.evaluate(e => e.parentElement.open))) await summary.click();
+            }
+            await audit('Reader disclosures');
+            await page.getByRole('button',{name:'File text',exact:true}).click();
+            await page.locator('.jf-reader-document .sm-filetext').waitFor();
+            await audit('Reader File text');
+            await page.getByRole('button',{name:'Move to Trash',exact:true}).click();
+            await page.getByRole('dialog').waitFor();
+            await audit('Move to Trash confirmation'); await closeDialog();
+            await page.getByRole('button',{name:'Delete permanently',exact:true}).click();
+            await page.getByRole('dialog').waitFor();
+            await audit('permanent removal confirmation'); await closeDialog();
+          }
+          if (route === 'skills/split-even') {
+            await page.getByLabel('Read copy').selectOption({index:1});
+            await audit('Reader comparison');
+          }
+          if (route === 'skills/same-everywhere/edit') {
+            await page.locator('.instance-metadata > summary').click();
+            await audit('Editor metadata');
+          }
+          if (route === 'settings/tracking') {
+            await page.locator('.trk-fold').first().click();
+            await audit('What to track agent details');
+            const tracked = page.locator('.trk-choice input:checked:not(:disabled)').first();
+            await tracked.locator('..').click();
+            await page.getByRole('dialog',{name:/Stop tracking/}).waitFor();
+            await audit('Stop tracking confirmation'); await closeDialog();
+          }
+          if (route === 'settings/tracking/add-agent') {
+            await page.locator('.instance-metadata > summary').click();
+            await audit('What to track agent options');
+          }
+          if (route === 'attention') {
+            await attentionItem('majority-minor:codex:different').click();
+            await attentionHeading.waitFor();
+            await audit('Needs attention detail');
+            await attention.getByRole('button',{name:/^The shared version/}).click();
+            await page.getByRole('region',{name:'Document comparison'}).waitFor();
+            await audit('Needs attention repair choice and comparison');
+          }
+          if (route === 'advanced/instances') {
+            await page.locator('.instance-row input:not(:disabled)').first().check();
+            for (const operation of ['Enable','Disable','Sync','Move to trash','Edit tags','Save as profile']) {
+              await page.getByRole('button',{name:operation,exact:true}).click();
+              const dialog = page.locator('.instance-dialog[open]');
+              await dialog.waitFor();
+              assert(await dialog.evaluate(e => e.getBoundingClientRect().width === innerWidth));
+              await audit('Skill copies ' + operation);
+              await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+              await dialog.waitFor({state:'hidden'});
+            }
+          }
+        }
+
+        // Fresh first launch is controlled by the same key the application reads.
+        await page.evaluate(() => localStorage.removeItem('jackfield-first-table'));
+        await go('skills');
+        await page.getByRole('button',{name:'Show my skills'}).waitFor();
+        await audit('Skills first launch');
+        await page.getByRole('button',{name:'Show my skills'}).click();
+
+        await page.route(scopes, route => route.fulfill({json:[]}));
+        try {
+          await go('skills');
+          await page.getByRole('heading',{name:/No agents are tracked|No agent skills found yet/}).waitFor();
+          await audit('Skills no agents');
+        } finally { await page.unroute(scopes); }
+        await page.route(scopes, route => route.fulfill({status:500,json:{error:'Fixture unavailable'}}));
+        try {
+          await go('skills'); await page.locator('.jf-skills-notice[role="alert"]').waitFor();
+          await audit('Skills inventory error');
+        } finally { await page.unroute(scopes); }
+      }
+      assert.deepEqual(findings, [], findings.join('\n'));
+    } finally {
+      await page.unroute(scopes);
+      await page.evaluate(value => value === null ? localStorage.removeItem('jackfield-first-table') : localStorage.setItem('jackfield-first-table',value), oldFirstTable);
+      await page.setViewportSize({width:1280,height:900}); await theme('light');
+    }
   });
   await test('No uncaught page errors',async()=>assert.deepEqual(exceptions,[]));
   record('Coverage limit','NOTE','Actual browser zoom is checked only in headed Chrome. Screen-reader and perceptual review require a person.');

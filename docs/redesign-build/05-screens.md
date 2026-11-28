@@ -371,9 +371,16 @@ visit. A read finishing after navigation cannot reopen the old review.
 
 - **Boards:** A02/D02, ATA-02/ATD-02, ATA-06/ATD-06; the rest follow the
   breakpoints in @docs/redesign-build/04-frontend-architecture.md.
+- **Phone layout:** Starts at 600px inclusive, including Advanced. The
+  Editor's Save remains below the header and New skill's Create stays
+  above the bottom tabs while the form scrolls. Confirmation sheets sit
+  against the bottom edge with full-width actions.
 - **Skills on phone:** "142 in 5 places", attention line with Review, "Showing
   Codex ▾" (with Manage agents at the bottom), one status per row, tapping opens
   the sheet with the same panel content; bottom tabs Skills · Attention · Trash ·
   Advanced; search and New skill as header icon buttons.
-- **Acceptance:** 390 px wide, main content visible on the first screen, every
-  target ≥ 44px, no horizontal scroll except the File text view.
+- **Acceptance:** Main content visible on the first screen at 390px. At
+  320px, 375px and 390px in both themes, every target is at least 44px
+  tall and horizontal scrolling is confined to File text. Checkbox and
+  radio labels supply the hit area. Closing a skill sheet returns focus
+  to the opener or a visible table control if the row disappears.

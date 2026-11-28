@@ -237,14 +237,15 @@
           <button type="button" class="sm-btn" :disabled="pending" @click="checkAgain"><ic name="refresh"></ic>Check again</button>
         </div>
         <div v-if="places.length" class="jf-why-grid-wrap" tabindex="0" role="region" aria-label="Checks in each place" :aria-busy="pending">
-          <table class="jf-why-grid">
-            <thead><tr>
-              <th scope="col"><span class="sm-cap">Check</span></th>
-              <th v-for="place in places" :key="place.id" scope="col"><jf-agent :agent="place"></jf-agent></th>
+          <table class="jf-why-grid" role="table">
+            <thead role="rowgroup"><tr role="row">
+              <th scope="col" role="columnheader"><span class="sm-cap">Check</span></th>
+              <th v-for="place in places" :key="place.id" scope="col" role="columnheader"><jf-agent :agent="place"></jf-agent></th>
             </tr></thead>
-            <tbody><tr v-for="(row, index) in rows" :key="row.id">
-              <th scope="row"><b>{{ row.label }}</b><small>{{ row.help }}</small></th>
-              <td v-for="place in places" :key="place.id">
+            <tbody role="rowgroup"><tr v-for="(row, index) in rows" :key="row.id" role="row">
+              <th scope="row" role="rowheader"><b>{{ row.label }}</b><small>{{ row.help }}</small></th>
+              <td v-for="place in places" :key="place.id" role="cell">
+                <span class="jf-why-place" aria-hidden="true">{{ place.name }}</span>
                 <span :class="['sm-chk', 'is-' + place.checks[index].state]">
                   <span class="sm-chk__ic" aria-hidden="true">{{ place.checks[index].state === 'unknown' ? '?' : '' }}</span>
                   <span v-if="place.checks[index].state === 'skip'" class="sm-sr">Not checked yet</span>
