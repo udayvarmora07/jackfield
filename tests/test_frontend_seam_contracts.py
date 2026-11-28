@@ -165,6 +165,44 @@ const api = sandbox.window.SkillManagerDomain.api;
         self.assertEqual(out["afterSequential"], 2, "a completed read must not be cached")
         self.assertTrue(out["sameObject"])
 
+    def test_a_fresh_read_replaces_the_in_flight_one_and_is_not_evicted_by_it(self):
+        """An explicit Retry passes ``fresh``: it must not join an earlier read,
+        later identical reads join it, and the earlier read's completion must
+        not drop it from the table."""
+        script = r"""
+const fs = require('fs'), vm = require('vm');
+const gates = [];
+const sandbox = {window:{}, document:{}, setTimeout, clearTimeout,
+  fetch: (url, init) => new Promise(res => gates.push({init, res: v => res({ok:true, status:200,
+    headers:{get:()=>'application/json'}, json: async()=>({v})})}))};
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+const api = sandbox.window.SkillManagerDomain.api;
+const tick = () => new Promise(r => setTimeout(r, 0));
+(async () => {
+  const stale = api('/api/skills/a?scope=codex');
+  const fresh = api('/api/skills/a?scope=codex', {fresh: true});
+  const joined = api('/api/skills/a?scope=codex');
+  await tick();
+  const afterRetry = gates.length;
+  gates[0].res('stale');
+  const staleValue = (await stale).v;
+  const lateJoin = api('/api/skills/a?scope=codex');
+  await tick();
+  const afterStaleSettled = gates.length;
+  gates[1].res('fresh');
+  const values = [(await fresh).v, (await joined).v, (await lateJoin).v];
+  console.log(JSON.stringify({afterRetry, afterStaleSettled, staleValue, values,
+    initKeys: gates.map(g => Object.keys(g.init || {}))}));
+})();
+"""
+        out = _node(script)
+        self.assertEqual(out["afterRetry"], 2, "a fresh read joined the earlier in-flight read")
+        self.assertEqual(out["afterStaleSettled"], 2, "the earlier read's completion evicted the fresh read")
+        self.assertEqual(out["staleValue"], "stale")
+        self.assertEqual(out["values"], ["fresh", "fresh", "fresh"])
+        self.assertTrue(all("fresh" not in keys for keys in out["initKeys"]), "fresh leaked into fetch()")
+
     def test_different_urls_are_not_coalesced(self):
         script = r"""
 const fs = require('fs'), vm = require('vm');

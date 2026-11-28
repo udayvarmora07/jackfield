@@ -32,6 +32,9 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] Fix the remaining Paper recovery, copy and layout findings. Record the
   follow-up decisions and coverage in @docs/62-redesign-review-2026-11-28.md.
 - [x] Polish Advanced Skill copies wording, duplicate-profile feedback and phone targets, including the review dialog. Five focused comparison runs under CPU load passed; the earlier full-suite attempt was interrupted after a unittest process encountered malformed inherited Git configuration.
+- [x] Fix the intermittent "Copy comparison … recovers after a read failure"
+  e2e failure: Retry joined an earlier in-flight failing read. Retry now reads
+  afresh in `ensureBodies` and `Domain.api` (2026-11-28).
 - [ ] Maintainer review of S9. Confirm any future change to the approved page
   widths during design acceptance.
 - [ ] Remaining open questions Q6–Q7, Q9–Q11 in

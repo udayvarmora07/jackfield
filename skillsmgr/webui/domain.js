@@ -11,11 +11,16 @@
  * source of truth and a later read always re-reads it. */
 const IN_FLIGHT_READS = new Map();
 
-async function api(url, opts = {}) {
+/* `fresh: true` is an explicit Retry: it never joins a read issued before the
+ * user asked again, and it becomes the read later identical callers join. The
+ * replaced read's completion must not evict its replacement from the table. */
+async function api(url, { fresh = false, ...opts } = {}) {
   if (opts.method && opts.method !== "GET") return requestJson(url, opts);
   const inFlight = IN_FLIGHT_READS.get(url);
-  if (inFlight) return inFlight;
-  const pending = requestJson(url, opts).finally(() => IN_FLIGHT_READS.delete(url));
+  if (inFlight && !fresh) return inFlight;
+  const pending = requestJson(url, opts).finally(() => {
+    if (IN_FLIGHT_READS.get(url) === pending) IN_FLIGHT_READS.delete(url);
+  });
   IN_FLIGHT_READS.set(url, pending);
   return pending;
 }

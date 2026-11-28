@@ -7,6 +7,22 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-28 — Retry reads afresh
+
+**[NOTE]** Root cause of the intermittent e2e failure "Copy comparison wraps
+on phones, reads the selected path and recovers after a read failure": choosing
+"The shared version" re-reads the Codex copy while the fixture still answers
+503, and the earlier failure's alert stays on screen during that read. The test
+then allowed reads and pressed Retry, and Retry joined the in-flight read
+twice over: through `bodyInflight` in `ensureBodies`, and through the URL fan-in
+in `Domain.api`. It reported that read's stale 503, and nothing read again. A
+400 ms response delay reproduced it every time. The background refresh on
+entering Needs attention was not involved: the test enters by a full page load,
+and the request log showed only the boot refresh. Explicit retries now go
+through `retryBodies`, which issues a fresh read in both layers. The replaced
+read's outcome is ignored, and callers still waiting on it follow the
+replacement. Unit tests cover both layers and both settle orders.
+
 ## 2026-11-28 — Advanced re-review polish
 
 **[NOTE]** Skill copies now uses clearer copy and place wording and catches duplicate new-profile names before saving. Phone touch targets are scoped to Advanced, including the review dialog. Five focused comparison retries passed under CPU load. The first full-suite attempt was interrupted after malformed inherited Git configuration affected its concurrent unittest run. The centred confirmation remains for Phase 8 review.

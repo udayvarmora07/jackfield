@@ -215,7 +215,12 @@ and observed state) keep the list usable, and `model.js` marks each copy with
 `bodyLoaded` so an empty document is distinguishable from one that has not
 been read. `ensureBodies(copies)` fetches `GET /api/skills/<name>?scope=<scope>`
 only for copies without a body, coalesces concurrent requests for one key, and
-caches by `scope + name + content_hash` so a changed document refetches. The
+caches by `scope + name + content_hash` so a changed document refetches. An
+explicit Retry (`retryBodies`: Retry comparison, Try reading again, Retry
+document) never joins a read already in flight, in either `ensureBodies` or
+`Domain.api`: it issues a fresh read that later identical callers join, and the
+replaced read's outcome is ignored, so a failure fixed before Retry is not
+reported again (2026-11-28). The
 cache is emptied on every list reload, because that reload produces fresh
 copies. Bodies are ensured before opening the reader, computing the reader's
 missing-line marks, the Inbox and Sync map diffs, the map's per-row line count,

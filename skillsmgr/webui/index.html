@@ -56,7 +56,7 @@
       :count="attentionToFix.length" :busy="busy" :loading="loading" :error="loadError || attentionError" :checked="attentionChecked"
       @select="attentionSelect($event)" @choose="attentionChoose($event)" @fix="attentionFix()" @skip="attentionSkip()"
       @recheck="attentionRecheck()" @compare="attentionCompare = $event"
-      @retry-comparison="ensureBodies(attentionReads)"></jf-attention>
+      @retry-comparison="retryBodies(attentionReads)"></jf-attention>
     <jf-trash-screen v-else-if="route.page === 'recovery'" :rows="mergedTrash" :trash-errors="mergedTrashErrors"
       :trash-loading="loading || trashLoading || agentTrashLoading"
       :can-empty="!!trash.length && !trashError && !trashLoading" :library-trash-error="!!trashError" :library-trash-count="trash.length" :busy="busy" :restored="restoredTrash"
@@ -669,7 +669,7 @@
             <template v-for="s in mapSel.differing.slice(0, 12)" :key="s.name">
               <div class="mrow"><input type="checkbox" :checked="mapPicked.includes(s.name)" :disabled="busy || !mapSyncable(s, mapSel.id)" :aria-label="'Make ' + s.name + ' match'" @change="togglePick(s.name)"><span><b>{{ s.name }}</b><small>{{ s.ref.ambiguous ? 'Choose a version in Needs attention' : !mapSyncable(s, mapSel.id) ? 'Review this copy in Skills' : 'Document differs from the reference' }}</small></span><button type="button" class="peek" :aria-expanded="peek === s.name" :aria-controls="peek === s.name ? 'map-comparison' : null" @click="togglePeek(s)" :aria-label="(peek === s.name ? 'Hide' : 'Show') + ' changes in ' + s.name">{{ peek === s.name ? 'Hide' : 'Compare' }}</button></div>
               <div v-if="peek === s.name" id="map-comparison" class="map-comparison">
-                <copy-comparison v-if="mapComparisonEvidence" :evidence="mapComparisonEvidence" from-label="Selected copy" to-label="Reference copy" :reload="() => ensureBodies(mapComparePair)"></copy-comparison>
+                <copy-comparison v-if="mapComparisonEvidence" :evidence="mapComparisonEvidence" from-label="Selected copy" to-label="Reference copy" :reload="() => retryBodies(mapComparePair)"></copy-comparison>
                 <p v-else-if="s.ref.ambiguous" class="sub">Choose a source to compare these versions. <a class="link" href="#/attention" @click.exact.left.prevent="openInboxFor(s.name)">Open in Needs attention</a></p>
                 <p v-else class="sub">Choose an exact copy to inspect. <a class="link" :href="'#/skills/' + enc(s.name)">See skill copies</a></p>
               </div>

@@ -62,7 +62,7 @@ const rec=(name,scope,over)=>Object.assign({name,scope,scope_label:scope,descrip
 BODY_CONTEXT_JS = (
     "const BODY_METHODS=['bodyKey','bodyReady','bodyOf','bodyErrorOf','applyBody','bodyFetchable',"
     "'bodyPairKey','modelCopies','bodyPairs','bodyDuplicated','pairCopies','bodiesByPath','duplicateBodyMap',"
-    "'namedBody','ensureBodies','readerRouteOptions','showSkillView','resetScreenFeedback','leaveScreen'];"
+    "'namedBody','ensureBodies','replaceBodyRead','settleBodyRead','retryBodies','readerRouteOptions','showSkillView','resetScreenFeedback','leaveScreen'];"
     "const bodyContext=(M,extra)=>{"
     "const context=Object.assign({toasts:[], live:'', screenVisit:0},extra||{});"
     "if(!context.bodies)context.bodies={};"
@@ -504,6 +504,49 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertEqual(out["first"]["keyed"], "DOC 1")
         self.assertEqual(len(out["calls"]), 2)  # a changed content_hash refetches
         self.assertEqual(out["second"], "DOC 2")
+
+    def test_retry_reads_afresh_instead_of_joining_an_earlier_failing_read(self):
+        """An explicit Retry must not wait on a read issued before it was pressed.
+
+        Regression for the intermittent e2e failure in "Copy comparison ...
+        recovers after a read failure": choosing a version re-read the copy
+        while it was still failing; Retry joined that read (in this method's
+        flight table and in ``Domain.api``'s) and reported its stale failure.
+        Both settle orders are covered: the stale read failing after, and
+        before, the retry has answered."""
+        out = self._app_with_stub(
+            "return new Promise((res,rej)=>{calls[calls.length-1]={url,fresh:!!(options&&options.fresh),res,rej};});",
+            """
+        const M=ctx.options.methods;
+        const tick=()=>new Promise(r=>setTimeout(r,0));
+        const run=async(staleFirst)=>{
+          calls.length=0;
+          const context=bodyContext(M,{});
+          const copy={name:'a',scope:'codex',hash:'h1',body:'',bodyLoaded:false};
+          const watcher=M.ensureBodies.call(context,[copy]);
+          const retry=M.retryBodies.call(context,[copy]);
+          const joined=M.ensureBodies.call(context,[copy]);
+          const issued=calls.map(c=>({url:c.url,fresh:c.fresh}));
+          let errorWhileRetrying=null;
+          if(staleFirst){calls[0].rej(new Error('Fixture read unavailable'));await tick();
+            errorWhileRetrying=M.bodyErrorOf.call(context,copy);}
+          calls[1].res({name:'a',scope:'codex',body:'GOOD'});
+          await retry;
+          if(!staleFirst)calls[0].rej(new Error('Fixture read unavailable'));
+          await Promise.all([watcher,joined]);
+          return {issued,errorWhileRetrying,body:copy.body,loaded:copy.bodyLoaded,
+            error:M.bodyErrorOf.call(context,copy),inflight:Object.keys(context.bodyInflight).length};
+        };
+        return {staleLast:await run(false),staleFirst:await run(true)};""")
+        for order, result in out.items():
+            with self.subTest(order=order):
+                self.assertEqual([c["fresh"] for c in result["issued"]], [False, True])
+                self.assertTrue(all("/api/skills/a?scope=codex" in c["url"] for c in result["issued"]))
+                self.assertEqual(result["body"], "GOOD")
+                self.assertTrue(result["loaded"])
+                self.assertEqual(result["error"], "")
+                self.assertEqual(result["inflight"], 0)
+        self.assertEqual(out["staleFirst"]["errorWhileRetrying"], "")
 
     def _app_with_api(self, body: str):
         return _node(

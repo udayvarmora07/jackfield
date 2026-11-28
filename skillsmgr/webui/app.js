@@ -18,6 +18,9 @@ if (!Domain || !Model || !Jack?.router) {
 const { api } = Domain;
 const { createApp, markRaw } = Vue;
 const Router = Jack.router;
+/* Document reads an explicit Retry has replaced. A superseded read may still
+ * settle, but it was issued before the retry and must not report its outcome. */
+const SUPERSEDED_READS = new WeakSet();
 const { plural, join, words, titleCase, shortPath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter, validName, toolItems } = Model;
 
 /* ---------- Icons (constant, trusted markup) ---------- */
@@ -1634,11 +1637,21 @@ const app = createApp({
       }
       return byPath;
     },
-    duplicateBodyMap(c) {
+    /* `fresh` (an explicit Retry) never joins a read already in flight: that read
+     * was issued before the retry and may be answering for a failure the user
+     * has since fixed. The replaced read is marked superseded so it is ignored. */
+    replaceBodyRead(flightKey, fresh) {
+      const request = this.bodyInflight[flightKey];
+      if (!request || !fresh) return request;
+      SUPERSEDED_READS.add(request);
+      delete this.bodyInflight[flightKey];
+      return undefined;
+    },
+    duplicateBodyMap(c, fresh = false) {
       const flightKey = "list\u0000" + this.bodyPairKey(c);
-      let request = this.bodyInflight[flightKey];
+      let request = this.replaceBodyRead(flightKey, fresh);
       if (!request) {
-        request = api(`/api/skills?scope=${encodeURIComponent(c.scope)}&q=${encodeURIComponent(c.name)}`)
+        request = api(`/api/skills?scope=${encodeURIComponent(c.scope)}&q=${encodeURIComponent(c.name)}`, { fresh })
           .then((rows) => this.bodiesByPath(c, Array.isArray(rows) ? rows : []));
         this.bodyInflight[flightKey] = request;
         request.then((byPath) => {
@@ -1652,11 +1665,11 @@ const app = createApp({
       }
       return request;
     },
-    namedBody(c) {
+    namedBody(c, fresh = false) {
       const key = this.bodyKey(c);
-      let request = this.bodyInflight[key];
+      let request = this.replaceBodyRead(key, fresh);
       if (!request) {
-        request = api(`/api/skills/${encodeURIComponent(c.name)}?scope=${encodeURIComponent(c.scope)}`)
+        request = api(`/api/skills/${encodeURIComponent(c.name)}?scope=${encodeURIComponent(c.scope)}`, { fresh })
           .then((record) => {
             const path = record?.link_followed ? record.linked_to : record?.physical_path || record?.path;
             if (path && c.path && path !== c.path) throw new Error("The copy moved. Refresh files to find its current folder.");
@@ -1673,22 +1686,48 @@ const app = createApp({
       }
       return request;
     },
-    async ensureBodies(copies) {
+    async ensureBodies(copies, { fresh = false } = {}) {
       const list = (Array.isArray(copies) ? copies : [copies]).filter((c) => c && !c.bodyLoaded && this.bodyFetchable(c));
       if (!list.length) return;
       const cache = this.bodies;
       const pairs = this.bodyPairs(list);
+      /* One fresh read per flight: two copies sharing a duplicate-pair list read
+       * must not each replace the other's just-issued request. */
+      const renewed = new Set();
       await Promise.all(list.map(async (c) => {
         const key = this.bodyKey(c);
+        const duplicated = this.bodyDuplicated(c, pairs);
+        const flightKey = duplicated ? "list\u0000" + this.bodyPairKey(c) : key;
+        const renew = fresh && !renewed.has(flightKey);
+        renewed.add(flightKey);
+        const settled = await this.settleBodyRead(duplicated ? this.duplicateBodyMap(c, renew) : this.namedBody(c, renew), flightKey);
+        if (!settled || cache !== this.bodies) return;
         try {
-          const body = this.bodyDuplicated(c, pairs) ? (await this.duplicateBodyMap(c)).get(c.path) : await this.namedBody(c);
+          if (settled.error) throw settled.error;
+          const body = duplicated ? settled.value.get(c.path) : settled.value;
           if (typeof body !== "string") throw new Error("This copy could not be matched to a single document.");
-          if (cache === this.bodies) this.applyBody(c, body);
+          this.applyBody(c, body);
         } catch (e) {
-          if (cache === this.bodies) this.bodyErrors[key] = this.friendly(e?.message || "The document could not be read.");
+          this.bodyErrors[key] = this.friendly(e?.message || "The document could not be read.");
         }
       }));
     },
+    /* The outcome of the latest read for a flight. A caller whose read was
+     * superseded by a Retry follows it to the replacement; if that replacement
+     * already settled, its own caller recorded the result and this one stays quiet. */
+    async settleBodyRead(read, flightKey) {
+      for (;;) {
+        let value, error = null;
+        try { value = await read; } catch (e) { error = e || new Error("The document could not be read."); }
+        if (!SUPERSEDED_READS.has(read)) return { value, error };
+        const next = this.bodyInflight[flightKey];
+        if (!next || next === read) return null;
+        read = next;
+      }
+    },
+    /* What every Retry control calls: re-read now rather than wait on a read
+     * that started before the user asked again. */
+    retryBodies(copies) { return this.ensureBodies(copies, { fresh: true }); },
     primeBodies() {
       if (!this.m) return;
       const page = this.route && this.route.page;
@@ -1715,7 +1754,7 @@ const app = createApp({
         return;
       }
       const copy = this.refCopy;
-      await this.ensureBodies(copy);
+      await this.retryBodies(copy);
       if (this.refCopy !== copy || !this.bodyReady(copy)) return;
       if (this.route.screen === "edit" && !this.edit) this.showRouteScreen();
       else this.$refs.readerIdentity?.focus();
