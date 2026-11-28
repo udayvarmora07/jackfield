@@ -72,6 +72,8 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] Phase 6 · Phone layouts. Q10 sets the 600px cut-over. Skills row
   sheets, sticky draft actions and phone confirmations are covered by the
   browser scenarios. See @docs/62-redesign-review-2026-11-28.md.
+- [x] Expand @AGENTS.md guidance on research, reasoning from several
+  perspectives and using local and open-source tools.
 - [ ] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
 - [ ] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.

@@ -44,8 +44,10 @@ Jackfield name and mark. Their project sources are in `branding/jackfield/`.
 - [x] Phase 5 · Advanced, Settings and What to track landed on `main`
   through `62ae199`. All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46167243180)
   passed.
-- [x] Phase 6 · Phone layouts. See the [phone audit](docs/62-redesign-review-2026-11-28.md#phase-6-audit)
-  and [main CI](https://github.com/udayvarmora07/jackfield/actions/workflows/ci.yml?query=branch%3Amain).
+- [x] Phase 6 · Phone layouts landed on `main` as `6e7412a`. Both local
+  Chromium runs passed all 145 scenarios. See the
+  [phone audit](docs/62-redesign-review-2026-11-28.md#phase-6-audit)
+  and [GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46173130577).
 - [ ] Phases 7–8 · Migration cleanup and acceptance.
 
 ## Paper review fixes

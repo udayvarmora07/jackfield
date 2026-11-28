@@ -7,6 +7,13 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-28 — Research and tools guidance
+
+**[NOTE]** @AGENTS.md asks agents to research throughout the task, examine
+decisions from several perspectives and check their assumptions. It
+directs agents to use relevant tools already available on this laptop
+and to learn from suitable free tools and open-source projects.
+
 ## 2026-11-28 — Paper phone layouts
 
 **[NOTE]** Phase 6 aligns the Skills table, shell and Advanced at the 600px
@@ -16,6 +23,11 @@ New skill keeps Create above the bottom tabs, and app confirmations open
 as full-width sheets. The Reader, Why, Trash and Advanced fixes cover
 touch areas and narrow layouts. Formatted Markdown tables and diagnosis
 results wrap by label and value on phone. See the [Phase 6 audit](62-redesign-review-2026-11-28.md#phase-6-audit).
+
+All 2,567 tests passed on Python 3.11–3.14 with platform-specific skips,
+and both local Chromium runs passed all 145 scenarios. The smoke,
+browser harness, Ruff, documentation, token and complexity checks
+passed. Phase 6 landed at `6e7412a`. [GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46173130577).
 
 ## 2026-11-28 — Retry reads afresh
 

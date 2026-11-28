@@ -1,6 +1,6 @@
 # AGENTS.md — Jackfield
 
-**Version 0.4.0**
+**Version 0.4.1**
 
 **AI manifest**: Start here for repository rules, toolchain and navigation. Follow the `@docs/...` pointers and verify the current entry points relevant to the task.
 
@@ -20,11 +20,18 @@
 
 ## Research, tools, and setup authorization
 
-**[SPEC]** Research first. Before implementation, obtain enough knowledge and
-evidence from the repository, relevant documentation, primary sources and data
-to understand the work. Research suitable GitHub open-source projects when
-useful; use them directly or learn from their implementation as appropriate,
-respecting their licenses and checking suitability before installation.
+**[SPEC]** Learn by doing and research throughout the task. Before
+implementation, study the relevant repository code, tests, documentation,
+primary sources and data. Ask how the work looks from the user's perspective
+and what it means for correctness, maintainability, performance and failure
+recovery. Look for edge cases and simpler approaches. Test assumptions that
+affect the outcome and revisit decisions when the evidence changes.
+
+Check this laptop for relevant tools, CLIs, AI agent skills and MCP servers.
+Research suitable free tools and open-source projects on GitHub for the task
+at hand. Use the ones that fit the work, and learn from the code, architecture,
+tests and workflows of relevant projects. Check licensing and compatibility
+with the repository's constraints before adopting external code.
 
 The maintainer authorizes use of any suitable skills, custom agents, MCP
 servers, CLIs, tools and software already on this laptop. Install and configure
