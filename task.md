@@ -94,6 +94,15 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [ ] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.
 
+## Test workflow follow-up (2026-11-29)
+
+- [x] Verify exact test IDs for local shards under each selected interpreter
+  and add a manual Windows timing comparison that keeps full discovery.
+- [x] Shorten idle shutdown in shared HTTP test fixtures and verify the same
+  113 tests before and after.
+- [x] Make computed-style runs reproducible across fresh browser fixtures.
+  Two Chromium runs passed all 146 scenarios and matched all 872 snapshots.
+
 ## Jackfield name and brand mark (2026-11-26)
 
 - [x] Naming research and scoring; owner shortlist; Jackfield recommended.

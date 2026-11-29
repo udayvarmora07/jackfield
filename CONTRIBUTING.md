@@ -56,6 +56,18 @@ python3 smoke_web.py
 node --check skillsmgr/webui/app.js   # if node is available
 ```
 
+For faster local feedback, run `python3 tools/parallel_tests.py --shards 4`.
+Pass `--python` more than once to check several interpreters. The runner
+compares collected test IDs with discovery and reports time and skips for
+each shard. Shard totals include the setup tests repeated in each process.
+Use ordinary unittest discovery for the final checks.
+
+The Windows Python 3.14 job prints the 20 slowest unittest entries. To
+benchmark Windows sharding, run the CI workflow manually and enable
+`benchmark_windows_shards`. Both Windows jobs run the normal discovery and
+installer checks first, then report the two-shard run. Compare the time of
+that step with the full discovery step in the same job.
+
 Disposable static-analysis environment:
 
 ```bash

@@ -15,6 +15,11 @@ permissions:
 
 on:
   workflow_dispatch:
+    inputs:
+      benchmark_windows_shards:
+        description: Compare two shards with the full Windows unittest run
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -38,7 +43,8 @@ jobs:
           src: >-
             skillsmgr tests smoke_store.py smoke_web.py browser_harness.py
             desktop_launcher.py check_complexity.py check_docs.py check_package_data.py
-            check_design_tokens.py tools/verify_ai.py tools/verify_published.py tools/verify_upgrade.py tools/ai_fidelity tools/qa
+            check_design_tokens.py tools/parallel_tests.py tools/verify_ai.py tools/verify_published.py tools/verify_upgrade.py
+            tools/ai_fidelity tools/qa tools/e2e_v2
   unit:
     name: unit (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
@@ -138,7 +144,8 @@ jobs:
       - name: Compile
         run: python -m compileall -q skillsmgr tests check_package_data.py smoke_store.py smoke_web.py browser_harness.py check_docs.py check_complexity.py check_design_tokens.py
       - name: Full unit suite (stdlib only, every supported OS)
-        run: python -m unittest discover -s tests
+        # unittest gained --durations in Python 3.12. Keep the 3.11 gate portable.
+        run: python -m unittest discover -s tests ${{ runner.os == 'Windows' && matrix.python-version == '3.14' && '--durations=20' || '' }}
       # The one-command installers are only worth their README line if they
       # really install on each OS. These run them against this checkout
       # (venv method, isolated prefix), run the installed command, then
@@ -169,6 +176,9 @@ jobs:
         env:
           SKILLSMGR_TEST_POWERSHELL: powershell
         run: python -m unittest tests.test_install_script.PowerShellInstallerRuntimeTests
+      - name: Benchmark two unittest shards on Windows
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && inputs.benchmark_windows_shards
+        run: python tools/parallel_tests.py --shards 2
 
   browser:
     name: browser smoke and frontend syntax

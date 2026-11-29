@@ -192,6 +192,24 @@ Playwright-managed Firefox build. Setup is in
 @docs/32-continuation-verification-2026-11-06.md. The runner reports the
 engine and version with its results.
 
+**[NOTE]** For a computed-style comparison, collect a fresh baseline and
+candidate with the same snapshot harness revision, operating system, browser
+version and installed fonts. Each run creates its own private synthetic library. Point
+`JF_STYLE_SNAPSHOT` at a fresh directory for each capture, then compare the
+full files. Capture mode gives rendered dates a synthetic clock and sets
+locale and timezone defaults. The ordinary end-to-end run exercises native
+elapsed time.
+
+```bash
+export NODE_PATH=tools/e2e_deps/node_modules
+jf_evidence=$(mktemp -d)
+# Run this from the baseline checkout.
+JF_STYLE_SNAPSHOT="$jf_evidence/baseline" python3 tools/e2e_v2/run.py --output-dir "$jf_evidence/baseline-fixture"
+# Run this from the candidate checkout.
+JF_STYLE_SNAPSHOT="$jf_evidence/candidate" python3 tools/e2e_v2/run.py --output-dir "$jf_evidence/candidate-fixture"
+git diff --no-index --exit-code --stat -- "$jf_evidence/baseline" "$jf_evidence/candidate"
+```
+
 **[SPEC] Startup and list projection (2026-11-06).** Overlapping scopes,
 all-skills and stats reads can share an in-flight merged scan for agent rows.
 Scope summaries separately scan the global filesystem root, so unindexed

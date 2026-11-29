@@ -36,7 +36,6 @@ import http.client
 import json
 import os
 import tempfile
-import threading
 import unittest
 import urllib.error
 import urllib.request
@@ -44,6 +43,7 @@ from pathlib import Path
 
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
+from smoke_fixtures import start_server_thread
 
 # The security header set every routed answer carries, errors included.
 SECURITY_HEADERS = (
@@ -210,8 +210,7 @@ class RouteTableTestCase(unittest.TestCase):
                           body="Hello.\n\n## Section\n\nBody text.")
         self.server = WebAppServer(self.store, port=0)
         self.port = self.server.port
-        self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self._thread.start()
+        self._thread = start_server_thread(self.server)
         self.addCleanup(self._thread.join, 5)
         self.addCleanup(self.server.shutdown)
 

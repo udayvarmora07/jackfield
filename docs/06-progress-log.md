@@ -7,6 +7,36 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Repeatable computed-style captures
+
+**[NOTE]** Snapshot runs seed displayed dates, restore explicit theme
+preferences at the disclosure test boundary and park the pointer before
+sampling the permanent-removal sheet. The reader copy and batch review
+captures wait for their displayed results. Both fresh Chromium runs
+passed 146 scenarios and matched all 872 snapshots byte for byte.
+The standard browser run exercises real elapsed time.
+
+## 2026-11-30 — HTTP fixture shutdown timing
+
+**[NOTE]** Per-case HTTP fixtures waited for the standard server's
+half-second idle shutdown poll. The shared fixture helper now checks every
+20 milliseconds. The eight measured modules ran the same 113 tests before
+and after, with combined runtimes of 67.246 and 12.227 seconds on Linux.
+Each retained its request assertions and cleanup. Production uses its
+original server loop.
+
+## 2026-11-29 — Faster test feedback
+
+**[NOTE]** The local sharder compares collected test IDs against discovery
+under each requested interpreter. It reports shard time and skips. Independent
+worker logs let shards continue while another shard finishes. On this Linux
+machine, two-shard runs collected 2,566 tests in 150 seconds on Python 3.11
+and 163 seconds on Python 3.14.
+
+**[NOTE]** Windows Python 3.14 reports the slowest discovery entries.
+The manual `benchmark_windows_shards` input adds a two-shard run after
+full discovery and installer checks on both Windows jobs.
+
 ## 2026-11-29 — Phase 7 verified on main
 
 **[NOTE]** The eight removal and documentation commits landed through

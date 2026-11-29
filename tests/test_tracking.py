@@ -13,7 +13,6 @@ import json
 import os
 import stat
 import tempfile
-import threading
 import unittest
 import urllib.error
 import urllib.request
@@ -62,12 +61,12 @@ class TrackingServerCase(unittest.TestCase):
         _skill(self.home / ".gemini/skills", "gem")
         _skill(self.home / ".kilo/skills", "kilo-one")
         from skillsmgr.webapp import WebAppServer
+        from smoke_fixtures import start_server_thread
 
         self.store = scopes.Store()
         self.store.init_db()
         self.server = WebAppServer(self.store, port=0)
-        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        thread.start()
+        thread = start_server_thread(self.server)
         self.addCleanup(thread.join, 5)
         self.addCleanup(self.server.shutdown)
         self.base = f"http://127.0.0.1:{self.server.port}"

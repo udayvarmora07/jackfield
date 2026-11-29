@@ -176,6 +176,16 @@ class CiWorkflowContractTests(unittest.TestCase):
             self.assertIn(runner, xplat)
         self.assertNotIn("tests.test_path_safety", xplat)
 
+    def test_ci_windows_shard_benchmark_is_opt_in_after_full_discovery(self):
+        text = _workflow_text("ci.yml")
+        dispatch = text.split("\n  workflow_dispatch:", 1)[1].split("\n  push:", 1)[0]
+        self.assertRegex(dispatch, r"benchmark_windows_shards:\n(?:[^\n]+\n)*? +type: boolean\n +default: false")
+        xplat = text.split("\n  xplat:", 1)[1].split("\n  browser:", 1)[0]
+        gate, benchmark = xplat.split("- name: Benchmark two unittest shards on Windows", 1)
+        self.assertIn("run: python -m unittest discover -s tests", gate)
+        self.assertIn("if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && inputs.benchmark_windows_shards", benchmark)
+        self.assertIn("run: python tools/parallel_tests.py --shards 2", benchmark)
+
     def test_ci_runs_the_browser_e2e_suites_that_unittest_cannot_discover(self):
         text = _workflow_text("ci.yml")
         e2e = text.split("\n  e2e:", 1)[1]

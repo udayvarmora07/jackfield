@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Run the unittest suite as concurrent shards, for a faster local result.
+"""Run local unittest shards for faster development feedback.
 
-``python3 -m unittest discover -s tests`` stays the gate (CI and the release
-checks run it). This is an opt-in shortcut: the suite is mostly waiting, not
-computing, so several processes finish it about three times sooner.
+Each target interpreter performs its own discovery. Shards import the portable
+setup first and receive separate temporary roots. Their collected test-ID
+multiset must match discovery after repeated setup tests are accounted for.
+The audit checks collection. Use ordinary discovery for execution order and
+interactions across modules. Class or module setup skips can prevent collected
+tests from running.
 
-Each shard gets its own temporary root and runs ``test_00_portable_environment``
-first, as discovery does. The sum of the shards' counts must equal the
-discovered count, so a shard can never silently drop tests.
-
-    python3 tools/parallel_tests.py                  # 4 shards, this interpreter
+    python3 tools/parallel_tests.py
     python3 tools/parallel_tests.py --python python3.11 --python python3.14
 """
 from __future__ import annotations
 
 import argparse
+from collections import Counter, deque
+import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
@@ -27,7 +27,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 SETUP_MODULE = "test_00_portable_environment"
-RAN = re.compile(r"^Ran (\d+) tests? in ", re.MULTILINE)
 
 
 def partition(modules, shards):
@@ -40,63 +39,154 @@ def partition(modules, shards):
     return [names for _, names in groups if names]
 
 
-def discovered_count(setup_only=False):
-    """Count the tests discovery would run, in this interpreter."""
-    # `python -m unittest` runs with the repository root importable; a script does not.
-    for path in (str(TESTS), str(ROOT)):
-        if path not in sys.path:
-            sys.path.insert(0, path)
+def test_ids(suite):
+    """Flatten a loaded suite without consuming it, retaining duplicates."""
+    ids = []
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            ids.extend(test_ids(item))
+        else:
+            ids.append(item.id())
+    return ids
+
+
+def audit_ids(expected, setup, shard_ids):
+    """Return missing and extra IDs, including incorrect setup repetitions."""
+    expected = Counter(expected)
+    for _ in range(max(0, len(shard_ids) - 1)):
+        expected.update(setup)
+    observed = sum((Counter(ids) for ids in shard_ids), Counter())
+    return expected - observed, observed - expected
+
+
+def child(mode, report, names):
+    # Match unittest's root import path and import the portability module first.
+    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(TESTS))
     loader = unittest.TestLoader()
-    if setup_only:
-        return loader.loadTestsFromName(SETUP_MODULE).countTestCases()
-    suite = loader.discover(str(TESTS), top_level_dir=str(TESTS))
+    if mode == "discover":
+        suite = loader.discover(str(TESTS), top_level_dir=str(TESTS))
+        setup = unittest.TestLoader().loadTestsFromName(SETUP_MODULE)
+        result = {"ids": test_ids(suite), "setup": test_ids(setup)}
+    else:
+        suite = loader.loadTestsFromNames([SETUP_MODULE, *names])
+        result = {"ids": test_ids(suite)}
     if loader.errors:
-        raise SystemExit("test modules failed to import, so the count would be wrong:\n" + "\n".join(loader.errors[:3]))
-    return suite.countTestCases()
+        print("Test collection failed:\n" + "\n".join(loader.errors), file=sys.stderr)
+        return 1
+    Path(report).write_text(json.dumps(result), encoding="utf-8")
+    if mode == "run":
+        started = time.monotonic()
+        outcome = unittest.TextTestRunner(verbosity=1).run(suite)
+        result.update(ran=outcome.testsRun, skipped=len(outcome.skipped), seconds=time.monotonic() - started)
+        Path(report).write_text(json.dumps(result), encoding="utf-8")
+        return 0 if outcome.wasSuccessful() else 1
+    return 0
 
 
-def start_shard(python, names, base):
-    temp = tempfile.mkdtemp(prefix="shard-", dir=base)
-    env = dict(os.environ, TMPDIR=temp, TMP=temp, TEMP=temp,
-               PYTHONPATH=str(TESTS), PYTHONDONTWRITEBYTECODE="1")
-    command = [python, "-m", "unittest", SETUP_MODULE, *names]
-    return subprocess.Popen(command, cwd=ROOT, env=env, text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+def start_child(python, mode, names, base):
+    temp = Path(tempfile.mkdtemp(prefix=mode + "-", dir=base))
+    report = temp / "ids.json"
+    env = dict(os.environ, TMPDIR=str(temp), TMP=str(temp), TEMP=str(temp),
+               PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8:backslashreplace")
+    command = [python, str(Path(__file__).resolve()), "--_child", mode, str(report), *names]
+    # Independent log files let every shard keep running while the parent waits
+    # for another. A worker can block if its stdout pipe fills before it is read.
+    with report.with_suffix(".log").open("wb") as log:
+        process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+    return process, report
+
+
+def read_child(process, report, label):
+    process.wait()
+    if process.returncode:
+        print(f"--- {label} failed (exit {process.returncode}) ---")
+        with report.with_suffix(".log").open(encoding="utf-8", errors="replace") as log:
+            print("".join(deque(log, maxlen=40)), end="")
+    try:
+        data = json.loads(report.read_text(encoding="utf-8"))
+        if not isinstance(data.get("ids"), list) or not all(isinstance(i, str) for i in data["ids"]):
+            raise ValueError("invalid ID report")
+    except (OSError, ValueError, AttributeError) as exc:
+        print(f"--- {label}: cannot read ID report: {exc} ---")
+        return False, None
+    return process.returncode == 0, data
 
 
 def run_interpreter(python, shards, base):
-    """Return (ok, tests_run, seconds) for one interpreter."""
-    modules = [path for path in TESTS.glob("test_*.py") if path.stem != SETUP_MODULE]
-    groups = partition(modules, shards)
+    """Return (success, discovered count, elapsed seconds) for one interpreter."""
     started = time.monotonic()
-    processes = [start_shard(python, names, base) for names in groups]
-    ok, ran = True, 0
-    for number, process in enumerate(processes):
-        output = process.communicate()[0]
-        counts = RAN.findall(output)
-        ran += int(counts[-1]) if counts else 0
-        if process.returncode or not counts:
+    process, report = start_child(python, "discover", [], base)
+    ok, discovery = read_child(process, report, "discovery")
+    if not ok or not discovery or not isinstance(discovery.get("setup"), list):
+        return False, 0, time.monotonic() - started
+    modules = [path for path in TESTS.glob("test_*.py") if path.stem != SETUP_MODULE]
+    groups = partition(modules, shards) or [[]]
+    processes = []
+    collected = []
+    ran = skipped = 0
+    try:
+        for names in groups:
+            processes.append(start_child(python, "run", names, base))
+        for number, (process, report) in enumerate(processes):
+            shard_ok, data = read_child(process, report, f"shard {number}")
+            ok = ok and shard_ok
+            collected.append(data["ids"] if data else [])
+            if data and isinstance(data.get("ran"), int) and isinstance(data.get("skipped"), int):
+                ran += data["ran"]
+                skipped += data["skipped"]
+                if isinstance(data.get("seconds"), (int, float)):
+                    print(f"Shard {number}: {data['ran']} tests, {data['skipped']} skips, {data['seconds']:.1f}s")
+            else:
+                ok = False
+    finally:
+        for process, _ in processes:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+    for number, ids in enumerate(collected):
+        absent = Counter(discovery["setup"]) - Counter(ids)
+        if absent:
             ok = False
-            print(f"--- shard {number} failed (exit {process.returncode}) ---")
-            print("\n".join(output.splitlines()[-40:]))
-    return ok, ran - discovered_count(setup_only=True) * (len(groups) - 1), time.monotonic() - started
+            print(f"shard {number} missing setup test IDs: {dict(absent)}")
+    missing, extra = audit_ids(discovery["ids"], discovery["setup"], collected)
+    if missing or extra:
+        ok = False
+        for label, diff in (("missing", missing), ("extra", extra)):
+            if diff:
+                print(f"{label} test IDs ({sum(diff.values())}):")
+                for name, count in sorted(diff.items())[:20]:
+                    print(f"  {name} (count {count})")
+    print(f"Shard executions: {ran} tests, {skipped} skips (includes repeated setup tests)")
+    return ok, len(discovery["ids"]), time.monotonic() - started
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "--_child":
+        return child(argv[1], argv[2], argv[3:])
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--python", action="append", help="interpreter to test (repeatable)")
     parser.add_argument("--shards", type=int, default=min(4, max(1, (os.cpu_count() or 2) // 2)),
                         help="concurrent shards per interpreter (default: up to 4)")
     args = parser.parse_args(argv)
-    expected = discovered_count()
+    if args.shards < 1:
+        parser.error("--shards must be positive")
     failed = False
     with tempfile.TemporaryDirectory(prefix="jackfield-shards-") as base:
         for python in args.python or [sys.executable]:
-            ok, ran, seconds = run_interpreter(python, args.shards, base)
-            complete = ran == expected
-            failed = failed or not ok or not complete
-            note = "" if complete else f"  INCOMPLETE: ran {ran} of {expected}"
-            print(f"{'OK  ' if ok and complete else 'FAIL'} {python}: {ran} tests, {args.shards} shards, {seconds:.0f}s{note}")
+            try:
+                ok, count, seconds = run_interpreter(python, args.shards, base)
+            except OSError as exc:
+                print(f"FAIL {python}: {exc}")
+                failed = True
+                continue
+            failed = failed or not ok
+            print(f"{'OK  ' if ok else 'FAIL'} {python}: {count} discovered tests, {args.shards} shards, {seconds:.0f}s")
     return 1 if failed else 0
 
 

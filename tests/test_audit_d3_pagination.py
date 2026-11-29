@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-import threading
 import unittest
 import urllib.error
 import urllib.request
@@ -27,6 +26,7 @@ from pathlib import Path
 
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
+from smoke_fixtures import start_server_thread
 
 
 class PagingTests(unittest.TestCase):
@@ -44,7 +44,7 @@ class PagingTests(unittest.TestCase):
         for index in range(12):
             self.store.create(f"skill-{index:02d}", f"demo skill {index}")
         self.server = WebAppServer(self.store, port=0)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        start_server_thread(self.server)
         self.addCleanup(self.server.shutdown)
 
     def _restore(self):

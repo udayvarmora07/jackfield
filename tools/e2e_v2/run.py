@@ -11,6 +11,7 @@ import time
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[2]
+SNAPSHOT_TIME = '2030-01-15T12:00:00Z'
 sys.path.insert(0, str(REPO))
 from browser_harness import _chrome, _node
 from skillsmgr.launcher_security import trusted_executable
@@ -108,10 +109,25 @@ def main():
     browser_env = None if args.pilot else _browser_environment(root, home, args.browser)
     fixture_python = [sys.executable, '-I', '-B', '-c']
     import_source = f'import sys; sys.path.insert(0, {str(REPO)!r}); '
+    if browser_env and browser_env.get('JF_STYLE_SNAPSHOT'):
+        browser_env['BROWSER_TEST_SNAPSHOT_TIME'] = SNAPSHOT_TIME
+        # Keep the test server's normal endpoints and ordering, but give its
+        # fixture records the same wall clock in independent snapshot runs.
+        # Monotonic time and filesystem safety checks retain their real clocks.
+        import_source += (
+            f'sys.path.insert(0, {str(Path(__file__).parent)!r}); '
+            'from snapshot_fixture import configure; '
+            f'configure({SNAPSHOT_TIME!r}, {str(root)!r}); '
+        )
     cli_code = import_source + 'from runpy import run_module; run_module("skillsmgr", run_name="__main__")'
     subprocess.run([*fixture_python, cli_code, 'create', 'library-fixture', '-d',
                     'Use this for browser recovery checks.', '--body', 'Fixture body.'],
                    cwd=project, env=server_env, check=True, stdout=subprocess.DEVNULL)
+    if browser_env and browser_env.get('JF_STYLE_SNAPSHOT'):
+        fixture_skill = data / 'jackfield' / 'skills' / 'library-fixture'
+        from datetime import datetime
+        fixture_seconds = datetime.fromisoformat(SNAPSHOT_TIME.replace('Z', '+00:00')).timestamp()
+        os.utime(fixture_skill, (fixture_seconds, fixture_seconds))
     server_code = (
         'import os; from pathlib import Path; '
         'from skillsmgr.store import Store; from skillsmgr.webapp import WebAppServer; '

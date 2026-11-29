@@ -13,6 +13,8 @@ const engine = process.env.BROWSER_TEST_ENGINE;
 const headed = process.env.BROWSER_TEST_HEADED === '1';
 const coverageDir = process.env.JF_CSS_COVERAGE;
 const snapshotDir = process.env.JF_STYLE_SNAPSHOT;
+const fixtureTime = snapshotDir ? Date.parse(process.env.BROWSER_TEST_SNAPSHOT_TIME) : null;
+if (snapshotDir && !Number.isFinite(fixtureTime)) throw Error('Snapshot fixture time is required');
 const styleProperties = [
   'color', 'background-color', 'background-image', 'fill', 'stroke', 'opacity',
   'border-top', 'border-right', 'border-bottom', 'border-left', 'border-radius', 'outline', 'box-shadow',
@@ -165,6 +167,22 @@ async function takeStyleSnapshot(page, label) {
   if (snapshotDir) {
     fs.mkdirSync(snapshotDir, {recursive:true});
     assert(!fs.readdirSync(snapshotDir).some(name => /^[a-f\d]{64}-\d+\.jsonl$/.test(name)), 'Use a fresh style snapshot directory');
+    const newContext = browser.newContext.bind(browser);
+    browser.newContext = async (options = {}) => {
+      const context = await newContext({locale:'en-US', timezoneId:'UTC', colorScheme:'light', ...options});
+      await context.addInitScript(now => {
+        const NativeDate = Date;
+        let ticks = 0;
+        class FixtureDate extends NativeDate {
+          constructor(...args) { super(...(args.length ? args : [now])); }
+          // Vue timestamps event listeners with Date.now(); a frozen value
+          // makes later events appear to predate their listener.
+          static now() { return now + ticks++; }
+        }
+        window.Date = FixtureDate;
+      }, fixtureTime);
+      return context;
+    };
   }
   const context = await browser.newContext({viewport:{width:1280,height:900}});
   const page = await context.newPage(); page.setDefaultTimeout(5000);
@@ -182,6 +200,8 @@ async function takeStyleSnapshot(page, label) {
     target.on('requestfinished', finish);
     target.on('requestfailed', finish);
     try {
+      // Set the pointer before navigation, never while inspecting the page.
+      if (snapshotDir) await target.mouse.move(0, 0);
       await target.goto(base + '/?fixture-step=' + (++navigation) + '#/' + route);
       await target.locator('main').waitFor();
       // A render can start a chained fetch after the previous pass saw an empty
@@ -203,9 +223,27 @@ async function takeStyleSnapshot(page, label) {
       target.off('requestfailed', finish);
     }
   }
-  async function theme(t) { for (let i=0;i<3 && await page.locator('html').getAttribute('data-theme')!==t;i++) { const button = page.locator('.themebtn:visible').first(); if (await button.count()) await button.click(); else { await page.keyboard.press('Control+k'); await page.getByRole('combobox', {name:'Search skills, actions and pages'}).fill('Switch theme'); await page.getByRole('option', {name:/Switch theme/}).click(); } } assert.equal(await page.locator('html').getAttribute('data-theme'),t); }
+  async function theme(mode, explicit = false) {
+    const rootElement = page.locator('html');
+    const attribute = explicit ? 'data-theme-preference' : 'data-theme';
+    for (let count = 0; count < 3 && await rootElement.getAttribute(attribute) !== mode; count++) {
+      const button = page.locator('.themebtn:visible').first();
+      if (await button.count()) {
+        await button.click();
+      } else {
+        await page.keyboard.press('Control+k');
+        await page.getByRole('combobox', {name:'Search skills, actions and pages'}).fill('Switch theme');
+        await page.getByRole('option', {name:/Switch theme/}).click();
+      }
+    }
+    assert.equal(await rootElement.getAttribute(attribute), mode);
+    if (explicit) assert.equal(await rootElement.getAttribute('data-theme'), mode);
+  }
   const file=(scope,name='same-everywhere')=>path.join(home,scope,'skills',name,'SKILL.md');
   const libraryFile = name => path.join(root, 'data', 'jackfield', 'skills', name, 'SKILL.md');
+  const seedLibraryMtime = name => {
+    if (snapshotDir) fs.utimesSync(path.dirname(libraryFile(name)), fixtureTime / 1000, fixtureTime / 1000);
+  };
   const trashScreen = page.locator('.jf-trash-screen');
   const trashList = trashScreen.locator('section[aria-labelledby="rec-trash"]');
   const restoreButton = (name, place, copy = '') => trashList.getByRole('button', {
@@ -365,7 +403,8 @@ async function takeStyleSnapshot(page, label) {
       await checkPreferences(reduced => checkDisclosure(page.locator('.v2-tool-nav-group > summary').first(), reduced));
     } finally {
       await page.emulateMedia({colorScheme:null, reducedMotion:null});
-      await theme('light');
+      // System Light and explicit Light use different header icons.
+      await theme('light', Boolean(snapshotDir));
     }
   });
   await test('Paper first launch shows the scanning state, agent folders and next action (F9)', async () => {
@@ -1862,6 +1901,7 @@ async function takeStyleSnapshot(page, label) {
   await test('Discard navigation, dialog focus trap and cancellation',async()=>{await go('skill/same-everywhere');await page.getByRole('button',{name:'Edit',exact:true}).click();assert(await page.locator('#ed-desc').evaluate(e=>e===document.activeElement));await page.locator('.ed-area').fill('Unsaved browser fixture');await page.locator('.tabs a').filter({hasText:'Skills'}).click();await page.locator('.dlg').waitFor();for(let i=0;i<10;i++){await page.keyboard.press('Tab');assert(await page.evaluate(()=>document.querySelector('.dlg').contains(document.activeElement)));}await page.getByRole('button',{name:'Keep editing'}).click();assert(await page.locator('.ed-area').isVisible());await page.locator('.tabs a').filter({hasText:'Skills'}).click();await page.getByRole('button',{name:'Discard changes'}).click();await page.waitForTimeout(300);assert(page.url().endsWith('#/skills'));});
   await test('Trash & backups restores a library folder from the merged list', async () => {
     const target = libraryFile('library-fixture'), original = fs.readFileSync(target);
+    seedLibraryMtime('library-fixture');
     await go('skill/library-fixture');
     await page.getByRole('button', {name:'Move to Trash', exact:true}).click();
     assert.equal(await page.locator('.pick input:checked').count(), 1);
@@ -2191,7 +2231,7 @@ async function takeStyleSnapshot(page, label) {
     const trashRoute = url => url.pathname === '/api/trash' && !url.searchParams.has('scope');
     const agentTrashRoute = url => url.pathname === '/api/trash' && url.searchParams.has('scope');
     const historyRoute = url => url.pathname === '/api/history' && url.searchParams.get('limit') === '8';
-    const now = new Date().toISOString();
+    const now = (snapshotDir ? new Date(fixtureTime) : new Date()).toISOString();
     const rows = Array.from({length:103}, (_, i) => ({name:`fixture-trash-${i}`, trash_path:`/fixture/trash/${i}`, trashed_at:now}));
     const history = Array.from({length:103}, (_, i) => ({id:i+1, action:'create', name:`fixture-history-${i}`, at:now}));
     try {
@@ -4051,7 +4091,7 @@ async function takeStyleSnapshot(page, label) {
         return sample.map(record => ({...record, name, path:record.path?.replace('majority-minor',name),
           physical_path:record.physical_path?.replace('majority-minor',name)}));
       }).flat();
-      const trashRows = Array.from({length:103}, (_, i) => ({name:`phone-trash-${i}`, trash_path:`/fixture/phone/${i}`, trashed_at:new Date().toISOString()}));
+      const trashRows = Array.from({length:103}, (_, i) => ({name:`phone-trash-${i}`, trash_path:`/fixture/phone/${i}`, trashed_at:(snapshotDir ? new Date(fixtureTime) : new Date()).toISOString()}));
       for (const mode of ['light','dark']) {
         await go('advanced/settings'); await theme(mode);
         await page.route(inventoryRoute, route => route.fulfill({json:issues}));
@@ -4093,6 +4133,7 @@ async function takeStyleSnapshot(page, label) {
           await trashList.getByRole('button',{name:'Show 50 more trash items'}).click();
           assert.equal(await trashList.locator('.jf-trash-entry').count(),100);
         } finally { await page.unroute(trashRoute); await page.unroute(agentTrashRoute); }
+        seedLibraryMtime('library-fixture');
         await go('skill/library-fixture');
         await page.getByRole('button',{name:'Move to Trash',exact:true}).click();
         await page.locator('.dlg-f .btn-danger').click();
@@ -4200,6 +4241,11 @@ async function takeStyleSnapshot(page, label) {
           if (route === 'skills/same-everywhere') {
             const picker = page.getByLabel('Read copy');
             await picker.selectOption({label:'Codex'});
+            if (snapshotDir) {
+              // The picker changes route immediately; the document arrives
+              // asynchronously. Sample the completed copy, not its loader.
+              await page.locator('.jf-reader-document .doc').getByText('Identical text.', {exact:true}).waitFor();
+            }
             await audit('Reader copy picker');
             for (const summary of await page.locator('.jf-reader-details details > summary').all()) {
               if (await summary.isVisible() && !(await summary.evaluate(e => e.parentElement.open))) await summary.click();
@@ -4213,6 +4259,8 @@ async function takeStyleSnapshot(page, label) {
             await audit('Move to Trash confirmation'); await closeDialog();
             await page.getByRole('button',{name:'Delete permanently',exact:true}).click();
             await page.getByRole('dialog').waitFor();
+            // The trigger can leave the pointer over a different checkbox as the sheet opens.
+            if (snapshotDir) await page.mouse.move(0, 0);
             await audit('permanent removal confirmation'); await closeDialog();
           }
           if (route === 'skills/split-even') {
@@ -4249,6 +4297,10 @@ async function takeStyleSnapshot(page, label) {
               await page.getByRole('button',{name:operation,exact:true}).click();
               const dialog = page.locator('.instance-dialog[open]');
               await dialog.waitFor();
+              if (snapshotDir && ['Enable', 'Disable', 'Move to trash'].includes(operation)) {
+                // These dialogs start a real asynchronous preview on open.
+                await dialog.getByText(/reviewed\. The selected copies/).waitFor();
+              }
               assert(await dialog.evaluate(e => e.getBoundingClientRect().width === innerWidth));
               await audit('Skill copies ' + operation);
               await dialog.getByRole('button',{name:'Cancel',exact:true}).click();

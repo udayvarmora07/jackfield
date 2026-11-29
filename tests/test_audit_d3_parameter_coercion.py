@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-import threading
 import unittest
 import urllib.error
 import urllib.request
@@ -31,6 +30,7 @@ from urllib.parse import quote
 
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
+from smoke_fixtures import start_server_thread
 
 
 class RouteTestCase(unittest.TestCase):
@@ -47,7 +47,7 @@ class RouteTestCase(unittest.TestCase):
         self.store.init_db()
         self.store.create("demo", "a demo skill")
         self.server = WebAppServer(self.store, port=0)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        start_server_thread(self.server)
         self.addCleanup(self.server.shutdown)
 
     def _restore(self):

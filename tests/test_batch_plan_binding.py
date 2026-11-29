@@ -8,7 +8,6 @@ user approved one set of bytes and the batch acted on another.
 import json
 import os
 import tempfile
-import threading
 import unittest
 import urllib.error
 import urllib.request
@@ -19,6 +18,7 @@ from skillsmgr import context
 from skillsmgr import batch, scopes, webapp
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
+from smoke_fixtures import start_server_thread
 
 
 def _private(path: Path) -> Path:
@@ -51,8 +51,7 @@ class BatchPlanBindingTests(unittest.TestCase):
         self.store.create("demo", "Demo skill", body="# demo\n\noriginal\n")
         self.server = WebAppServer(self.store, port=0)
         self.port = self.server.httpd.server_port
-        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        thread.start()
+        thread = start_server_thread(self.server)
 
         def stop():
             self.server.shutdown()

@@ -6,13 +6,13 @@ import http.client
 import json
 import os
 import tempfile
-import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
+from smoke_fixtures import start_server_thread
 
 
 class RequestCase(unittest.TestCase):
@@ -30,8 +30,7 @@ class RequestCase(unittest.TestCase):
         self.store.init_db()
         self.store.create("demo", "Request regression fixture")
         self.server = WebAppServer(self.store, host="127.0.0.1", port=0)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
+        self.thread = start_server_thread(self.server)
         self.addCleanup(self.server.httpd.server_close)
         self.addCleanup(self.thread.join, 5)
         self.addCleanup(self.server.shutdown)

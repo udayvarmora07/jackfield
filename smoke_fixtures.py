@@ -1,4 +1,4 @@
-"""Minimal hermetic fixtures shared by the repository smoke scripts."""
+"""Hermetic fixtures shared by smoke scripts and HTTP tests."""
 
 from __future__ import annotations
 
@@ -30,11 +30,21 @@ def cleanup_store(tmp: str | Path) -> None:
     shutil.rmtree(tmp, ignore_errors=True)
 
 
+def start_server_thread(server: WebAppServer) -> threading.Thread:
+    """Serve the bound test socket with a short idle shutdown poll."""
+    thread = threading.Thread(
+        target=server.httpd.serve_forever,
+        kwargs={"poll_interval": 0.02},
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
 def start_server(store: Store) -> tuple[WebAppServer, threading.Thread]:
     """Start a Store-backed web server on an ephemeral loopback port."""
     server = WebAppServer(store, "127.0.0.1", 0)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+    thread = start_server_thread(server)
     deadline = time.monotonic() + 5
     while True:
         try:

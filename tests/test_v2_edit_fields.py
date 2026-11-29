@@ -2,7 +2,6 @@
 
 import json
 import sqlite3
-import threading
 import urllib.error
 import urllib.request
 from hashlib import sha256
@@ -12,6 +11,7 @@ from unittest.mock import patch
 from skillsmgr import editor_copy, scopes
 from skillsmgr.frontmatter import dump_frontmatter, parse_frontmatter
 from skillsmgr.webapp import WebAppServer
+from smoke_fixtures import start_server_thread
 from tests.test_web_scopes import ScopedHomeTestCase
 
 
@@ -20,8 +20,7 @@ class EditFieldsTests(ScopedHomeTestCase):
         super().setUp()
         self.store = scopes._global_store()
         self.server = WebAppServer(self.store, port=0)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
+        self.thread = start_server_thread(self.server)
         self.addCleanup(self.stop)
 
     def stop(self):
