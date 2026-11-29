@@ -326,6 +326,19 @@ class RenderSafetyTests(unittest.TestCase):
         self.assertIn("<hr>", html)
         self.assertIn('class="language-sh">printf \'&lt;point&gt;\'', html)
 
+    def test_a_long_table_header_is_cut_by_character_not_by_utf16_unit(self):
+        header = "\U0001F600" * 70  # 140 UTF-16 units but 70 characters
+        doc = f"{header} | b\n--- | ---\nx | y\n"
+        html = _node(HELPERS + f"return M.renderDoc({json.dumps(doc)}, new Set());")
+        label = html.split('<div class="md-column-label" aria-hidden="true">', 1)[1].split("</div>", 1)[0]
+        self.assertEqual(label, header)  # 70 characters fit in the 120-character bound
+        long_header = "\U0001F600" * 130
+        doc = f"{long_header} | b\n--- | ---\nx | y\n"
+        html = _node(HELPERS + f"return M.renderDoc({json.dumps(doc)}, new Set());")
+        label = html.split('<div class="md-column-label" aria-hidden="true">', 1)[1].split("</div>", 1)[0]
+        self.assertEqual(label, "\U0001F600" * 119 + "…")
+        self.assertNotRegex(label, "[\ud800-\udfff]")
+
     def test_images_and_large_documents_stay_inert(self):
         html = _node(HELPERS + """return {
           image: M.renderDoc('![<look>](https://example.test/pixel.png)'),

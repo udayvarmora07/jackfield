@@ -34,6 +34,10 @@ approved UX brief contains the journey maps for the redesign and Agent tracking.
 2026-11-28 · Step 8, Build in progress. Phases 0–5 landed and passed hosted
 CI. Phase 6 audited the phone layouts and set the 600px breakpoint.
 [Phase 6 audit](docs/62-redesign-review-2026-11-28.md#phase-6-audit)
+Phase 6 (`6e7412a`) passed all 17
+[hosted CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46173130577).
+The follow-up docs commit `378997e` also passed all 17
+[hosted CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46174098612).
 
 ## Next
 

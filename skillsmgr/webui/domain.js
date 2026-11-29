@@ -416,7 +416,8 @@ function configureMarkdown(md) {
       if (cell === "th") {
         const label = renderer.renderInlineAsText(tokens[i + 1].children, options, env);
         // Bound repeated labels. The original column header retains its full text.
-        env.tableLabels.push(esc(label.length > 120 ? label.slice(0, 119) + "…" : label));
+        const chars = Array.from(label); // by code point, so a cut never splits a surrogate pair
+        env.tableLabels.push(esc(chars.length > 120 ? chars.slice(0, 119).join("") + "…" : label));
         return `<th scope="col" role="columnheader"${align}>`;
       }
       const label = env.tableLabels[env.tableColumn++];

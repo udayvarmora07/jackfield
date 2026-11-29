@@ -11,14 +11,75 @@ INLINE_STYLE = re.compile(r"""(?<![\w-]):?style\s*=\s*(["'])(.*?)\1""", re.DOTAL
 PAGE_FILES = (WEBUI / "index.html", *sorted(WEBUI.glob("*.js")))
 
 
+PAPER_SHEETS = ("layout.css", "styles.css", "tools.css")
+_WIDTH = re.compile(
+    r"\(\s*(?:(max|min)-width\s*:\s*(\d+)px|width\s*(<=|>=|<|>)\s*(\d+)px)\s*\)")
+
+
+def _squash(text):
+    return re.sub(r"\s+", "", text)
+
+
+def _width_conditions(css):
+    """Return {(kind, px)}, with kind "max" or "min", for every width media query in css."""
+    found = set()
+    for prelude in re.findall(r"@media\s+([^{]+)\{", css):
+        for bound, width, operator, ranged in _WIDTH.findall(prelude):
+            if bound:
+                found.add((bound, int(width)))
+            else:
+                value = int(ranged)
+                found.add({"<": ("max", value - 1), "<=": ("max", value),
+                           ">=": ("min", value), ">": ("min", value + 1)}[operator])
+    return found
+
+
+def _media_blocks(css):
+    """Yield (width conditions, body) for each @media block, counting nested braces."""
+    for opening in re.finditer(r"@media\s+([^{]+)\{", css):
+        depth, index = 1, opening.end()
+        while depth and index < len(css):
+            depth += {"{": 1, "}": -1}.get(css[index], 0)
+            index += 1
+        yield _width_conditions(opening.group(0)), css[opening.end():index - 1]
+
+
 class CssTokenReferenceTests(unittest.TestCase):
     def test_phone_screens_use_the_same_cutover_as_skills_table_mode(self):
         script = (WEBUI / "screen-skills.js").read_text(encoding="utf-8")
-        media = re.search(r'window\.matchMedia\("(\(max-width: \d+px\))"\)', script)
+        media = re.search(r'window\.matchMedia\("\(max-width:\s*(\d+)px\)"\)', script)
         self.assertIsNotNone(media)
-        self.assertEqual(media[1], "(max-width: 600px)")
+        phone = int(media[1])
+        self.assertEqual(phone, 600)  # Q10, docs/redesign-build/09-open-questions-and-risks.md
+
+        # Every phone-sized width query in the Paper and tool sheets must use the cut-over.
+        # A max-width near it must equal it, and a min-width near it must be one pixel above.
+        # The neighbourhood is wide enough to catch the 640px drift this guards against.
+        near = range(phone - 60, phone + 61)
+        for stylesheet in PAPER_SHEETS:
+            css = (WEBUI / stylesheet).read_text(encoding="utf-8")
+            for condition in _width_conditions(css):
+                kind, width = condition
+                if width not in near:
+                    continue
+                with self.subTest(stylesheet=stylesheet, condition=condition):
+                    self.assertEqual(width, phone if kind == "max" else phone + 1)
+
+        # The loaded script files may only use the phone cut-over or the sheet width (below 900px).
+        for script_file in sorted(WEBUI.glob("*.js")):
+            text = script_file.read_text(encoding="utf-8")
+            for query in re.findall(r"matchMedia\(\s*[\"'`]([^\"'`]*width[^\"'`]*)[\"'`]", text):
+                with self.subTest(script=script_file.name, query=query):
+                    for kind, width in _width_conditions("@media " + query + " {"):
+                        self.assertIn(width, {phone, phone + 1, 899, 900, 901})
+
+        # Design System components keep their own 640px list fold (Q10). Nothing else may use it.
+        system = (WEBUI / "system.css").read_text(encoding="utf-8")
+        self.assertEqual({c for c in _width_conditions(system) if c[1] in near}, {("max", 640)})
+
+        # Each phone rule below must still live in a block that uses the cut-over.
         phone_rules = {
-            "layout.css": ("#app .jf-phone {\n", ".jf-skills-toolbar button,",
+            "layout.css": ("#app .jf-phone {", ".jf-skills-toolbar button,",
                            ".jf-grid thead, .jf-skills-hint", ".jf-trash-screen .sm-btn,",
                            ".jf-advanced { padding-inline:"),
             "styles.css": ("html { scroll-padding-bottom: calc(68px",),
@@ -26,11 +87,14 @@ class CssTokenReferenceTests(unittest.TestCase):
         }
         for stylesheet, selectors in phone_rules.items():
             css = (WEBUI / stylesheet).read_text(encoding="utf-8")
-            blocks = re.findall(r"@media\s+([^{}]+)\{((?:[^{}]|\{[^{}]*\})*)\}", css)
+            blocks = list(_media_blocks(css))
             for selector in selectors:
                 with self.subTest(stylesheet=stylesheet, selector=selector):
-                    queries = [query.strip() for query, rules in blocks if selector in rules]
-                    self.assertEqual(queries, [media[1]])
+                    wanted = _squash(selector)
+                    found = [conditions for conditions, body in blocks if wanted in _squash(body)]
+                    self.assertTrue(found, "no media block contains this rule")
+                    for conditions in found:
+                        self.assertEqual(conditions, {("max", phone)})
 
     def test_all_loaded_stylesheets_resolve_their_token_names(self):
         html = (WEBUI / "index.html").read_text(encoding="utf-8")

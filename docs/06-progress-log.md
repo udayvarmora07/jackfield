@@ -14,6 +14,30 @@ decisions from several perspectives and check their assumptions. It
 directs agents to use relevant tools already available on this laptop
 and to learn from suitable free tools and open-source projects.
 
+## 2026-11-29 — Phase 6 review follow-ups
+
+**[NOTE]** A multi-reviewer pass over `6e7412a` found no runtime defect in
+the phone layouts. It found test and record gaps, and those are now closed.
+The 600px contract test reads every width query in the Paper and tool
+stylesheets and in the page scripts. A max-width within 60px of the phone
+cut-over must equal it, and a min-width must be one pixel above. Design
+System rules keep their own 640px fold, which the test pins. Probes that
+added a 640px block, a 640px min-width and a 640px script breakpoint each
+failed the test. Markdown table header labels are now cut by character, so
+a long emoji header never ends in half a character. The Skills sheet focus
+restore always clears its pending flag.
+
+The phone e2e scenarios gained: a background refresh that removes the
+selected row while its sheet is open, the per-place status square on the
+one-record desktop table, keyboard scrolling of a wide Markdown table above
+the phone width, a check that the sticky-action forms really scroll, the
+discard sheet at 390px as well as 320px, focus return after a toggle, the
+long Attention and Trash lists in the touch-target sweep, and two animation
+frames after each viewport change. Probes that broke the keyboard-scroll,
+focus-return and scrolling assertions each failed their test.
+`AGENTS.md` again asks for suitability checks before installing external
+code. Q10 keeps "Developer" as owner, and the status page links both CI runs.
+
 ## 2026-11-28 — Paper phone layouts
 
 **[NOTE]** Phase 6 aligns the Skills table, shell and Advanced at the 600px

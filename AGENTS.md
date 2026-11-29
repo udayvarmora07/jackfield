@@ -30,8 +30,9 @@ affect the outcome and revisit decisions when the evidence changes.
 Check this laptop for relevant tools, CLIs, AI agent skills and MCP servers.
 Research suitable free tools and open-source projects on GitHub for the task
 at hand. Use the ones that fit the work, and learn from the code, architecture,
-tests and workflows of relevant projects. Check licensing and compatibility
-with the repository's constraints before adopting external code.
+tests and workflows of relevant projects. Check licensing, suitability and
+compatibility with the repository's constraints before installing or adopting
+external code.
 
 The maintainer authorizes use of any suitable skills, custom agents, MCP
 servers, CLIs, tools and software already on this laptop. Install and configure

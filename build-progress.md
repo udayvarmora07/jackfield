@@ -48,6 +48,7 @@ Jackfield name and mark. Their project sources are in `branding/jackfield/`.
   Chromium runs passed all 145 scenarios. See the
   [phone audit](docs/62-redesign-review-2026-11-28.md#phase-6-audit)
   and [GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46173130577).
+  The docs follow-up `378997e` passed all 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46174098612).
 - [ ] Phases 7–8 · Migration cleanup and acceptance.
 
 ## Paper review fixes

@@ -163,11 +163,12 @@ window.Jackfield.register((app) => {
         const opener = this.sheetOpener;
         this.sheetOpener = null;
         this.$nextTick(() => {
-          this.restorePending = false;
-          const target = [opener, this.gridControl(), this.$refs.filter, this.$refs.phonePlace, this.$refs.heading]
-            .find((control) => control?.isConnected && !control.matches(":disabled") &&
-              !control.closest("[inert]") && control.getClientRects().length);
-          target?.focus();
+          try {
+            const target = [opener, this.gridControl(), this.$refs.filter, this.$refs.phonePlace, this.$refs.heading]
+              .find((control) => control?.isConnected && !control.matches(":disabled") &&
+                !control.closest("[inert]") && control.getClientRects().length);
+            target?.focus();
+          } finally { this.restorePending = false; }
         });
       },
       gridControl() {

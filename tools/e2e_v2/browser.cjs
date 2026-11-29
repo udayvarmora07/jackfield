@@ -1924,6 +1924,17 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
           assert.deepEqual(await table.locator('tbody .md-column-label').allInnerTexts(),
             ['Input','Result','Notes','Owner','Date','Status']);
           await phoneAudit('320px Markdown Reader');
+        } else {
+          // Above the phone breakpoint a wide table keeps its own horizontal scroller,
+          // which must be reachable and scrollable from the keyboard.
+          const wrapper = page.locator('.doc').getByRole('region',{name:'Markdown table'});
+          const style = await page.addStyleTag({content:'.doc table { min-width: ' + (width + 400) + 'px; }'});
+          try {
+            assert(await wrapper.evaluate(e=>e.scrollWidth > e.clientWidth), `wide table should overflow its wrapper at ${width}px`);
+            await wrapper.focus();
+            await page.keyboard.press('ArrowRight');
+            await page.waitForFunction(()=>document.activeElement.scrollLeft>0);
+          } finally { await style.evaluate(e => e.remove()); }
         }
       }
     } finally {
@@ -2572,21 +2583,49 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
           const welcome = page.getByRole('button', {name:'Show my skills'});
           if (await welcome.isVisible()) await welcome.click();
           assert.equal(await page.locator('.jf-grid tbody tr').count(),fixture.length);
-          if (fixture.length) assert(await page.getByRole('button',{name,exact:true}).isVisible());
+          if (fixture.length) {
+            assert(await page.getByRole('button',{name,exact:true}).isVisible());
+            if (width === 1280) assert(await page.getByRole('button',{name:new RegExp('^' + name + ' in Codex:')}).isVisible());
+          }
           else assert(await page.getByRole('heading', {name:'No skills yet'}).isVisible());
           if (width === 320) await phoneAudit(`320px Skills with ${fixture.length} record`);
         }
       }
-      await page.getByRole('combobox',{name:'Showing place'}).selectOption('codex');
-      await page.getByRole('button',{name,exact:true}).click();
-      const sheet = page.getByRole('dialog',{name,exact:true});
-      await sheet.waitFor();
-      fixture = [];
-      await sheet.getByRole('button',{name:'Look again',exact:true}).click();
-      await sheet.waitFor({state:'hidden'});
-      const picker = page.getByRole('combobox',{name:'Showing place'});
-      assert(await picker.evaluate(el => el === document.activeElement), 'missing row should return focus to the place picker');
-      assert(!new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('sel'), 'missing row should clear selection');
+      for (const refresh of ['Look again', 'background refresh']) {
+        fixture = [{...selected, name, content_hash:''}];
+        await go('skills');
+        await page.getByRole('combobox',{name:'Showing place'}).selectOption('codex');
+        await page.getByRole('button',{name,exact:true}).click();
+        const sheet = page.getByRole('dialog',{name,exact:true});
+        await sheet.waitFor();
+        fixture = [];
+        if (refresh === 'Look again') await sheet.getByRole('button',{name:'Look again',exact:true}).click();
+        else {
+          // The tab comes back into view after the 15 s throttle: age the page clock
+          // in-page instead of sleeping, then announce the tab as visible.
+          await page.evaluate(() => {
+            const real = Date.now; Date.now = () => real.call(Date) + 20000;
+            Object.defineProperty(document, 'visibilityState', {configurable:true, get:() => 'visible'});
+            document.dispatchEvent(new Event('visibilitychange'));
+            Date.now = real; delete document.visibilityState;
+          });
+          // A background read never swaps the list under the reader: it announces the change
+          // and keeps the sheet open until the reader chooses to refresh.
+          const notice = page.getByText('1 skill changed on disk since this page loaded.');
+          await notice.waitFor();
+          assert(await sheet.isVisible(), 'background refresh must not close the sheet by itself');
+          await page.keyboard.press('Escape');
+          await sheet.waitFor({state:'hidden'});
+          await page.getByRole('button',{name:'Refresh',exact:true}).click();
+          await page.getByRole('button',{name,exact:true}).waitFor({state:'hidden'});
+          assert(!new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('sel'), `${refresh}: closed sheet should leave no selection`);
+          continue;
+        }
+        await sheet.waitFor({state:'hidden'});
+        const picker = page.getByRole('combobox',{name:'Showing place'});
+        assert(await picker.evaluate(el => el === document.activeElement), `${refresh}: missing row should return focus to the place picker`);
+        assert(!new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('sel'), `${refresh}: missing row should clear selection`);
+      }
     } finally {
       await page.setViewportSize({width:1280,height:900});
       await page.unrouteAll({behavior:'wait'});
@@ -3651,6 +3690,8 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
   });
   // Phase 6: measure actual rendered hit areas and scroll containers, including
   // controls below the fold. Associated labels are the hit area for checks.
+  // Two animation frames so a viewport change has laid out before anything is measured.
+  const frames = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   async function phoneAudit(label, collected = null) {
     const issues = await page.evaluate(() => {
       const selector = element => {
@@ -3712,10 +3753,12 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
         await picker.selectOption({label:'Claude Code'}); await picker.selectOption({label:'Codex'});
         const square = page.getByRole('button',{name:'same-everywhere in Codex: On'});
         const name = page.getByRole('button', {name:'same-everywhere', exact:true});
-        await name.locator('..').locator('.jf-grid-description').click();
+        await name.focus(); await page.keyboard.press('Enter');
         const panel = page.getByRole('dialog',{name:'same-everywhere'}); await panel.waitFor();
         assert(await panel.evaluate(e => e.contains(document.activeElement)), 'sheet should receive focus');
         await panel.getByRole('button',{name:/^Turn off in Codex/}).click();
+        await panel.waitFor({state:'hidden'});
+        assert(await name.evaluate(e => e === document.activeElement), 'closing the sheet after the toggle must return focus to the opener');
         const undo = page.getByRole('button',{name:'Undo',exact:true}).last(); await undo.waitFor(); await undo.click();
         await page.getByRole('button',{name:'same-everywhere in Codex: On'}).waitFor();
         // Reopen after the action, which closes the sheet, to verify Escape and focus return.
@@ -3756,6 +3799,9 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
           await save.waitFor();
           for (const [width, height] of [[390,844], [320,568]]) {
             await page.setViewportSize({width,height});
+            await frames();
+            assert(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight),
+              `${mode} ${width}px ${route}: the draft must actually scroll or the sticky check proves nothing`);
             for (const fraction of [0,0.5,1]) {
               await page.evaluate(part => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part), fraction);
               const box = await save.boundingBox(), nav = await page.locator('.bottomnav').boundingBox();
@@ -3764,13 +3810,18 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
                 `${mode} ${width}px ${route} at ${fraction}: action is outside the visible area above tabs`);
             }
           }
-          await form.getByRole('button',{name:'Cancel',exact:true}).click();
-          const dialog = page.getByRole('dialog',{name:/Discard/}); await dialog.waitFor();
-          await page.waitForFunction(() => {
-            const box = document.querySelector('.scrim > .dlg')?.getBoundingClientRect();
-            return box && box.width === innerWidth && box.x === 0 && Math.abs(box.bottom - innerHeight) < 1;
-          });
-          await phoneAudit(`${mode} ${route} discard`);
+          const dialog = page.getByRole('dialog',{name:/Discard/});
+          for (const [width,height] of [[390,844], [320,568]]) {
+            await page.setViewportSize({width,height});
+            await form.getByRole('button',{name:'Cancel',exact:true}).click();
+            await dialog.waitFor();
+            await page.waitForFunction(() => {
+              const box = document.querySelector('.scrim > .dlg')?.getBoundingClientRect();
+              return box && box.width === innerWidth && box.x === 0 && Math.abs(box.bottom - innerHeight) < 1;
+            });
+            await phoneAudit(`${mode} ${width}px ${route} discard`);
+            if (width === 390) { await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'}); }
+          }
           await dialog.getByRole('button',{name:/Discard/}).click();
           await page.waitForURL(url => url.hash === (create ? '#/skills' : '#/skills/sole-copy'));
         }
@@ -3804,6 +3855,8 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
           await openAttention();
           const group = attention.getByRole('region',{name:'To fix · 74'});
           assert.equal(await group.getByRole('listitem').count(),50);
+          await group.getByRole('button',{name:'Show more in To fix'}).waitFor();
+          await frames(); await phoneAudit(`${mode} 390px Needs attention long list`);
           await group.getByRole('button',{name:'Show more in To fix'}).click();
           assert.equal(await group.getByRole('listitem').count(),74);
         } finally { await page.unroute(inventoryRoute); }
@@ -3812,6 +3865,8 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
         try {
           await go('trash'); await trashList.getByRole('heading',{name:'Trash · 103'}).waitFor();
           assert.equal(await trashList.locator('.jf-trash-entry').count(),50);
+          await trashList.getByRole('button',{name:'Show 50 more trash items'}).waitFor();
+          await frames(); await phoneAudit(`${mode} 390px Trash long list`);
           await trashList.getByRole('button',{name:'Show 50 more trash items'}).click();
           assert.equal(await trashList.locator('.jf-trash-entry').count(),100);
         } finally { await page.unroute(trashRoute); await page.unroute(agentTrashRoute); }
@@ -3848,6 +3903,7 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
     const audit = async state => {
       for (const [width,height] of widths) {
         await page.setViewportSize({width,height});
+        await frames();
         await phoneAudit(`${mode} ${width}px ${state}`, findings);
       }
     };

@@ -72,6 +72,8 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] Phase 6 · Phone layouts. Q10 sets the 600px cut-over. Skills row
   sheets, sticky draft actions and phone confirmations are covered by the
   browser scenarios. See @docs/62-redesign-review-2026-11-28.md.
+- [x] Phase 6 review follow-ups. Breakpoint contract test now scans every
+  width query; e2e gaps from the review are covered; records corrected.
 - [x] Expand @AGENTS.md guidance on research, reasoning from several
   perspectives and using local and open-source tools.
 - [ ] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
