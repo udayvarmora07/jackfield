@@ -51,7 +51,6 @@ const PATHS = {
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
 };
 
-const CAP = 48;
 const TABLE_BATCH_LIMIT = 500;
 const FALLBACK_AGENT = { id: "", name: "Unknown", color: "#55585f", initials: "?", path: "" };
 const THEMES = ["system", "light", "dark"];
@@ -80,7 +79,7 @@ function toolEnabled(groupsOn, id) {
 const trackingMixin = {
   data() {
     return { tracking: null, trackingError: "", trackingNotes: {}, trackOpen: "", trackBrokenSeen: false,
-      projectMenu: false, trackForm: null, trackCheckSeq: 0, trackSeq: 0, trackFailSeq: 0 };
+      trackForm: null, trackCheckSeq: 0, trackSeq: 0, trackFailSeq: 0 };
   },
   computed: {
     trackGroups() { return TRACK_GROUPS; },
@@ -100,13 +99,11 @@ const trackingMixin = {
       const on = this.tracking ? this.tracking.tool_groups : {};
       return Object.fromEntries(TRACK_GROUPS.map((g) => [g.key, on[g.id] !== false]));
     },
-    trackNoAgents() { return !!this.tracking && this.tracking.summary.agents_tracked === 0; },
     trackNewlyFound() { return this.tracking && this.tracking.newly_found.length ? this.tracking.newly_found[0] : null; },
     trackShowing() {
       const t = this.tracking; if (!t || !t.showing) return null;
       return t.projects.find((p) => p.path === t.showing) || { path: t.showing, status: "missing" };
     },
-    trackShowingLabel() { const s = this.trackShowing; return s ? s.path.split("/").filter(Boolean).pop() : "None"; },
     trackFormAgent() { const f = this.trackForm; return f && f.kind === "agent" ? f : null; },
     trackFormProject() { const f = this.trackForm; return f && f.kind === "project" ? f : null; },
     trackNameError() {
@@ -140,13 +137,6 @@ const trackingMixin = {
     },
   },
   methods: {
-    /* A pointer press outside the classic shelf's project menu closes it. */
-    watchTrackMenus() {
-      document.addEventListener("mousedown", (e) => {
-        if (!(e.target instanceof Element) || e.target.closest(".trk-picker")) return;
-        this.projectMenu = false;
-      });
-    },
     async loadTracking() {
       /* A slower read must never replace a newer read or a save's answer. */
       const seq = ++this.trackSeq;
@@ -194,8 +184,6 @@ const trackingMixin = {
         if (rowId && this.route.page === "tracking") this.trackingNotes = { ...this.trackingNotes, [rowId]: text }; else this.toast(text, { err: true });
         return false;
       } finally { this.busy = false; }
-      /* A filter on an agent that just left would hide every skill. */
-      if (this.agentFilter !== "all" && !this.agentInfos.some((i) => i.id === this.agentFilter)) this.agentFilter = "all";
       /* Undo puts a whole earlier document back, so only the latest change may
        * offer it: an older Undo would also revert every change made since. */
       this.toasts.filter((note) => note.trackingUndo).forEach((note) => this.dismissToast(note));
@@ -271,7 +259,6 @@ const trackingMixin = {
     },
     trackGroupByKey(key, on) { const g = TRACK_GROUPS.find((x) => x.key === key); if (g) this.trackGroup(g, on); },
     trackShow(folder) {
-      if (this.projectMenu) { this.projectMenu = false; this.$nextTick(() => this.$refs.projectBtn?.focus()); }
       return this.saveTracking((doc) => { doc.projects.showing = folder; },
         { message: folder ? `Showing ${folder} in the table.` : "No project folder is shown in the table." });
     },
@@ -299,24 +286,6 @@ const trackingMixin = {
       }, { message: "Tracking everything found. The unreadable file was kept as a copy beside it.", undo: false });
     },
     trackDetails(id) { this.trackOpen = id; Router.go("#/settings/tracking"); },
-    projectMenuKeys(e) {
-      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-      e.preventDefault();
-      const items = [...e.currentTarget.querySelectorAll("[role^=menuitem]:not([disabled])")];
-      const i = items.indexOf(document.activeElement);
-      const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-      items[next]?.focus();
-    },
-    /* WAI-ARIA menu button: Tab out of an open menu closes it. Only a real
-     * focus target outside counts, so a click on an item is never lost. */
-    trackMenuBlur(e) {
-      const next = e.relatedTarget;
-      if (next instanceof Element && !e.currentTarget.contains(next)) this.projectMenu = false;
-    },
-    toggleProjectMenu() {
-      this.projectMenu = !this.projectMenu;
-      if (this.projectMenu) this.$nextTick(() => document.querySelector("#trk-project-menu [role^=menuitem]:not([disabled])")?.focus());
-    },
     /* ----- Add other agent / Edit agent / Add project folder ----- */
     openTrackForm(route) {
       const t = this.tracking;
@@ -1027,12 +996,12 @@ const attentionMixin = {
 const app = createApp({
   data() {
     return { ...Jack.createState(), ...trackingMixin.data(), ...tableMixin.data(), ...attentionMixin.data(), historyGen: 0, catalogGen: 0, trashGen: 0, agentTrashGen: 0,
-      route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", tagFilter: "", density: savedPreference("skillsmgr-v2-density",["comfortable","compact"],"comfortable"), toolTarget: null, sourceReviewHandoff: null, readCopyPath: "", readCopyScope: "", readCopyName: "",
+      route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", toolTarget: null, sourceReviewHandoff: null, readCopyPath: "", readCopyScope: "", readCopyName: "",
       skillHistoryError: "", trashError: "", trashLoading: false, importFull: false, importResult: null, createTemplates: [], commandQuery: "", commandActive: 0,
       exportPending: false, exportError: "", libraryDownload: savedLibraryDownload(),
-      query: "", filter: "all", agentFilter: "all", extra: {}, sortBy: "name", advancedQuery: "",
+      advancedQuery: "",
       bodies: {}, bodyInflight: {}, bodyErrors: {},
-      treeQuery: "", edit: null, highlight: true, compareWith: "", leadOpen: false,
+      edit: null, highlight: true, compareWith: "", leadOpen: false,
       trash: [], agentTrash: [], agentTrashErrors: [], agentTrashLoading: false, restoredTrash: null,
       importFile: null, importReject: "", importError: "", importForce: false, importPlan: null, importPending: false,
       theme: savedPreference("skillsmgr-theme",THEMES,"system"),formatLocale:savedPreference("skillsmgr-locale",["system","en-US","en-GB","en-IN"],"system"),
@@ -1106,70 +1075,17 @@ const app = createApp({
     agentInfos() { return this.m ? this.m.infos.filter((i) => !i.agent.library) : []; },
     shelfSkills() { return this.m?.skills.filter((s) => s.status.key !== "note") || []; },
     sharedSkills() { return this.shelfSkills.filter((s) => s.tools.length > 1).sort((a, b) => b.tools.length - a.tools.length || a.name.localeCompare(b.name)).slice(0, 3); },
-    /* Categories only help when the skills actually carry them; otherwise the
-     * shelf falls back to an alphabet, which is what people can scan. */
-    grouping() { return this.m && new Set(this.m.skills.map((s) => s.category).filter(Boolean)).size > 1 ? "category" : "letter"; },
-    filterChoices() {
-      const sk = this.m ? this.m.skills : [];
-      return [
-        { id: "all", label: "All", n: sk.filter((s) => s.status.key !== "note").length },
-        { id: "care", label: "Needs care", n: this.careCount },
-        { id: "off", label: "Turned off", n: this.shelfSkills.filter((s) => Model.hasOffCopy(s, this.agentFilter)).length },
-      ];
-    },
     shelfTotal() { return this.shelfSkills.length; },
-    careCount() { return this.m ? this.m.skills.filter((s) => s.status.key === "warn" || s.status.key === "bad").length : 0; },
-    catalogTags() { return [...new Set(Object.values(this.catalog.tags || {}).flat())].sort(); },
     commandGroups() {
       if (!this.dialog?.commands) return [];
       return Jack.palette.search(this.commandQuery, this.shelfSkills,
         (scope) => this.agentOf(scope).name, toolItems, (id) => toolEnabled(this.toolGroupsOn, id));
     },
     commandChoices() { return this.commandGroups.flatMap((group) => group.items); },
-    visible() {
-      const words = Jack.palette.wordsOf(this.query);
-      return this.shelfSkills.filter((s) => {
-        const k = s.status.key;
-        if (this.filter === "care" && k !== "warn" && k !== "bad") return false;
-        if (this.filter === "off" && !Model.hasOffCopy(s, this.agentFilter)) return false;
-        if (this.agentFilter !== "all" && !s.copies.some((c) => c.scope === this.agentFilter)) return false;
-        const tags = (this.catalog.tags || {})[s.name] || [];
-        if (this.tagFilter === "__untagged" && tags.length) return false;
-        if (this.tagFilter && this.tagFilter !== "__untagged" && !tags.includes(this.tagFilter)) return false;
-        return !words.length || Jack.palette.matchesSkill(s, words, (scope) => this.agentOf(scope).name);
-      });
-    },
-    groups() {
-      if (this.sortBy !== "name") {
-        const key = this.sortBy === "size" ? (s) => -s.tokens : (s) => -s.tools.length;
-        const items = [...this.visible].sort((a, b) => key(a) - key(b) || a.name.localeCompare(b.name));
-        const id = this.sortBy === "size" ? "Largest first" : "In the most tools";
-        return items.length ? [{ id, key: "sorted", items, shown: items.slice(0, CAP + (this.extra[id] || 0)) }] : [];
-      }
-      const by = new Map();
-      for (const s of this.visible) {
-        const id = this.grouping === "category" ? (s.category || "Other") : (/[a-z]/i.test(s.name[0]) ? s.name[0].toUpperCase() : "#");
-        if (!by.has(id)) by.set(id, []);
-        by.get(id).push(s);
-      }
-      return [...by.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([id, items]) => ({
-        id, key: id.replace(/\W/g, "") || "other", items, shown: items.slice(0, CAP + (this.extra[id] || 0)),
-      }));
-    },
     /* A description longer than about four reader lines is folded so the
      * document itself starts above the fold on a 768px-tall laptop. */
     leadLong() { return (this.refCopy?.description || this.skill?.description || "").length > 360; },
     skill() { return this.m && this.route.page === "skill" ? this.m.byName.get(this.route.name) || null : null; },
-    treeAll() {
-      const q = this.treeQuery.trim().toLowerCase();
-      return q ? this.shelfSkills.filter((s) => s.name.toLowerCase().includes(q)) : this.shelfSkills;
-    },
-    treeList() {
-      const list = this.treeAll.slice(0, 200);
-      if (this.skill && this.skill.status.key !== "note" && !list.includes(this.skill) && !this.treeQuery) list.unshift(this.skill);
-      return list;
-    },
-    treeHidden() { return Math.max(0, this.treeAll.length - 200); },
     readerCompareCopies() {
       const hash = this.refCopy?.hash;
       return hash ? this.skill.copies.filter((copy) => copy.hash && copy.hash !== hash) : [];
@@ -1343,7 +1259,6 @@ const app = createApp({
     },
   },
   watch: {
-    density(value) {try{localStorage.setItem("skillsmgr-v2-density",value);}catch(e){}},
     attentionReadKey() { if (this.route.page === "inbox") this.ensureBodies(this.attentionReads); },
     "route.name"() { this.compareWith = ""; this.leadOpen = false; this.loadSkillHistory(); this.primeBodies(); },
     readerKey() { this.loadReaderView(); },
@@ -1364,7 +1279,6 @@ const app = createApp({
     fmtSize(bytes) {const n=Number(bytes)||0;if(n<1024*1024)return this.fmt(Math.max(1,Math.round(n/1024)))+" KB";return Domain.numberFormatter(this.formatLocale==="system"?undefined:this.formatLocale,{maximumFractionDigits:1}).format(n/1048576)+" MB";},
     fmtDate(value, timeStyle = "short") {const date=new Date(value);return Number.isNaN(date.getTime())?String(value||"Date unavailable"):Domain.dateFormatter(this.formatLocale==="system"?undefined:this.formatLocale,{dateStyle:"medium",timeStyle}).format(date);},
     preferencesChanged() {this.theme=savedPreference("skillsmgr-theme",THEMES,"system");this.formatLocale=savedPreference("skillsmgr-locale",["system","en-US","en-GB","en-IN"],"system");document.documentElement.dataset.textSize=savedPreference("skillsmgr-text-size",["standard","large"],"standard");this.applyTheme(); },
-    skillTags(name) {return (this.catalog.tags || {})[name] || [];},
     openSource(record) { this.toolTarget=markRaw(record);Router.go(Router.toolHref("source-update")); },
     openSkillTool(tool) { if (this.refCopy) { this.toolTarget = markRaw(this.refCopy.record); Router.go(Router.toolHref(tool)); } },
     openConciseReview(handoff) { if(!handoff||!handoff.target||!handoff.reviewId)return;this.toolTarget=markRaw(handoff.target);this.sourceReviewHandoff={...handoff,target:this.toolTarget};Router.go(Router.toolHref("source-update")); },
@@ -1684,13 +1598,6 @@ const app = createApp({
       else this.$refs.readerIdentity?.focus();
     },
 
-    /* ----- search / filter ----- */
-    /* The Skills page filter: typing filters the shelf in place. */
-    searchInput(v) { this.query = v; this.extra = {}; },
-    capReset() { this.extra = {}; },
-    showMore(id) { this.extra = { ...this.extra, [id]: (this.extra[id] || 0) + 96 }; },
-    clearFilters() { this.query = ""; this.filter = "all"; this.agentFilter = "all"; this.tagFilter="";this.extra = {}; this.$nextTick(() => { const q = document.getElementById("q"); if (q) q.focus(); }); },
-    pickAgent(id, query = "") { this.agentFilter = id; this.filter = "all"; this.tagFilter = ""; this.query = query; this.extra = {}; },
     skipToContent() { const h = document.getElementById("h1") || this.$refs.main; if (h) h.focus(); },
     focusH1() { this.$nextTick(() => { const h = document.getElementById("h1"); if (h) h.focus({ preventScroll: true }); }); },
 
@@ -2545,15 +2452,6 @@ const app = createApp({
       if (problem.key === "info") return Router.toolHref("quality");
       return Router.routeHref("attention", { item: problem.id });
     },
-    applyRouteOptions(route, previous) {
-      if (route.page === "skills") {
-        const hasFilters = (r) => r?.page === "skills" && [r.search, r.agent, r.only].some((value) => value != null);
-        if (hasFilters(route) || hasFilters(previous)) {
-          this.pickAgent(route.agent || "all", route.search || "");
-          if (route.only === "problems") this.filter = "care";
-        }
-      }
-    },
     showRouteScreen() {
       const next = this.route;
       this.updatePageTitle();
@@ -2605,7 +2503,6 @@ const app = createApp({
       this.closeDialog(false);
       if (next.screen !== "edit" || next.name !== this.route.name) this.edit = null;
       this.resetScreenFeedback(next);
-      this.projectMenu = false;
       this.tableStopAgent = "";
       this.tableMode = ""; this.tableVersion = ""; this.tableError = null;
       const previous = this.route;
@@ -2615,7 +2512,6 @@ const app = createApp({
       this.route = next;
       if (!this.busy && ((next.page === "inbox" && previous.page !== "inbox") ||
           (next.screen === "new" && previous.screen !== "new"))) this.refresh();
-      this.applyRouteOptions(next, previous);
       this.loadSkillHistory();
       this.primeBodies();
       if (next.page === "recovery") this.loadAgentTrash();
@@ -2641,7 +2537,6 @@ const app = createApp({
   mounted() {
     this.refresh();
     Router.replace(this.route.href);
-    this.applyRouteOptions(this.route);
     Router.onChange((next) => this.changeRoute(next));
     window.addEventListener("beforeunload", (e) => {
       if (this.editDirty || this.trackFormDirty || this.createDraftDirty() || this.$refs.newSkill?.dirty || this.$refs.newSkill?.writing) {
@@ -2668,7 +2563,6 @@ const app = createApp({
       }
     });
     this.updatePageTitle();
-    this.watchTrackMenus();
     window.addEventListener("storage",event=>{if(["skillsmgr-theme","skillsmgr-text-size","skillsmgr-locale"].includes(event.key))this.preferencesChanged();});
     this.loadSkillHistory();
     this.applyTheme();

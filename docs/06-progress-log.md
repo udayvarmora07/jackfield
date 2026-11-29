@@ -7,6 +7,24 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-29 — Phase 7 classic Skills shelf removal
+
+**[NOTE]** Removed a net 72 lines of shelf markup and 106 lines of
+JavaScript. The Paper Skills table owns the current filters. Route contracts
+cover the saved search on all retired Skills views, and the browser checks a
+readable linked copy with only its Claude Code column showing.
+
+- Retired the shelf card label and library wording test with the cards.
+  The Paper browser test "Skills reads copy states, filters, and returns
+  keyboard focus from details" and the peer-link check cover named table
+  controls. The old card wording has no table equivalent.
+- Retired the shelf density test with the Comfortable and Compact choices.
+  Paper has one table layout per width. The phone and desktop browser checks
+  cover the shipped layouts.
+- Retired the shelf letter header test with the letter sections. Paper has
+  no letter groups. The browser checks "Responsive layouts in both themes"
+  and "Phase 6 phone target and overflow sweep" cover the current layouts.
+
 ## 2026-11-29 — Phase 7 Sync map removal
 
 **[NOTE]** Removed a net 114 lines of legacy map markup and 185 lines of

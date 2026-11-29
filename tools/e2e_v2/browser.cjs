@@ -2880,6 +2880,14 @@ async function takeStyleSnapshot(page, label) {
     if (await welcome.isVisible()) await welcome.click();
     await page.getByRole('button',{name:'Refresh files',exact:true}).click();
     await page.getByRole('searchbox',{name:'Filter skills'}).fill(name);
+    const placeOptions = page.getByRole('group', {name:'Place', exact:true});
+    await page.getByLabel('Place: All places', {exact:true}).click();
+    await placeOptions.getByRole('button', {name:'Claude Code', exact:true}).click();
+    const grid = page.getByRole('grid', {name:'Skills table'});
+    await grid.getByRole('button', {name:`${name} in Claude Code: On`, exact:true}).waitFor();
+    assert.equal(await grid.getByRole('columnheader').count(), 2);
+    await page.getByLabel('Place: Claude Code', {exact:true}).click();
+    await placeOptions.getByRole('button', {name:'All places', exact:true}).click();
     await page.getByRole('button',{name,exact:true}).click();
     const copyPicker=page.getByLabel('Read copy');
     await copyPicker.selectOption({label:'Claude Code'});

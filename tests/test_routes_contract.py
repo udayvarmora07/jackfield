@@ -72,7 +72,7 @@ console.log(JSON.stringify(hashes.map(h=>R.parseRoute(h))));""")
         self.assertEqual(result[1]['href'], '#/skills')
         self.assertTrue(all(route['page'] == 'missing' for route in result[2:]))
         retired = run_js("""
-const views=['shelf','instances','unknown'];
+const views=['shelf','instances','agents','map','unknown'];
 console.log(JSON.stringify(views.map(view=>R.parseRoute('#/skills?view='+view+'&q=a%20b'))));""")
         for route in retired:
             self.assertEqual(route['page'], 'skills')

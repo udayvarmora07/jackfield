@@ -240,12 +240,9 @@ class PeerLinkInterfaceTests(PeerLinkCase):
         const real=rec('a','agents',{physical_path:'/p/agents/a',path:'/p/agents/a'});
         const M=ctx.window.SkillsV2Model;
         const skill=M.build([followed,real],scopes).skills[0];
-        const reversedModel=M.build([real,followed],scopes),reversed=reversedModel.skills[0];
+        const reversed=M.build([real,followed],scopes).skills[0];
         const alias=skill.copies.find(c=>c.scope==='claude-code');
         const owner=skill.copies.find(c=>c.scope==='agents');
-        const visibleContext={m:reversedModel,query:'',filter:'all',agentFilter:'claude-code',tagFilter:'',catalog:{tags:{}}};
-        visibleContext.shelfSkills=ctx.options.computed.shelfSkills.call(visibleContext);
-        const visible=ctx.options.computed.visible.call(visibleContext);
         const defaultRef=ctx.options.computed.refCopy.call({skill,route:{}});
         const exactAlias=ctx.options.computed.refCopy.call({skill,route:{copyScope:'claude-code',copyPath:'/p/agents/a'}});
         const refused=M.build([rec('r','claude-code',{malformed:true,instance_states:['invalid'],
@@ -253,7 +250,7 @@ class PeerLinkInterfaceTests(PeerLinkCase):
         return {scopes:skill.copies.map(c=>c.scope),aliasState:alias.state,aliasReadOnly:alias.readOnly,
           ownerReadOnly:owner.readOnly,aliasPath:alias.path,ownerPath:owner.path,
           reverseScopes:reversed.copies.map(c=>c.scope),claudeSkills:M.build([followed,real],scopes).info('claude-code').mine.length,
-          visible:visible.map(s=>s.name),referenceScopes:skill.ref.holders.map(c=>c.scope),
+          referenceScopes:skill.ref.holders.map(c=>c.scope),
           referenceCount:skill.ref.groups[0].length,status:skill.status.label,
           defaultRef:defaultRef.scope,exactAlias:exactAlias.scope,
           ownerCanEdit:ctx.options.computed.canEdit.call({skill,refCopy:owner,editable:true,readerUniqueScope:true,bodyFetchable:()=>true}),
@@ -267,7 +264,6 @@ class PeerLinkInterfaceTests(PeerLinkCase):
         self.assertFalse(out["ownerReadOnly"])
         self.assertEqual(out["ownerPath"], out["aliasPath"])
         self.assertEqual(1, out["claudeSkills"])
-        self.assertEqual(["a"], out["visible"])
         self.assertEqual(["agents"], out["referenceScopes"])
         self.assertEqual(1, out["referenceCount"])
         self.assertEqual("agents", out["defaultRef"])
