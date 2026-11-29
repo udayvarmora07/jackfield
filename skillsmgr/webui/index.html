@@ -319,7 +319,7 @@
         <select class="field" id="agent-f" v-model="agentFilter" @change="capReset()"><option value="all">All agents</option><option v-for="inf in agentInfos" :key="inf.id" :value="inf.id">Only {{ inf.agent.name }}</option></select>
         <div class="trk-picker" v-if="tracking && tracking.projects.length" @keydown.esc.stop="projectMenu = false; $refs.projectBtn?.focus()" @focusout="trackMenuBlur">
           <button type="button" class="btn btn-line trk-picker-btn" ref="projectBtn" aria-haspopup="menu" :aria-expanded="projectMenu ? 'true' : 'false'" aria-controls="trk-project-menu" @click="toggleProjectMenu()">Project: {{ trackShowingLabel }} <span aria-hidden="true">▾</span></button>
-          <div class="trk-menu" id="trk-project-menu" role="menu" aria-label="Which project to show" v-if="projectMenu" @keydown="mapMenuKeys">
+          <div class="trk-menu" id="trk-project-menu" role="menu" aria-label="Which project to show" v-if="projectMenu" @keydown="projectMenuKeys">
             <button type="button" role="menuitemradio" :aria-checked="!tracking.showing ? 'true' : 'false'" :disabled="busy" @click="trackShow(null)">None</button>
             <button v-for="p in tracking.projects" :key="p.path" type="button" role="menuitemradio" :aria-checked="tracking.showing === p.path ? 'true' : 'false'" :disabled="busy || p.status !== 'ok'" @click="trackShow(p.path)"><span translate="no">{{ p.path }}</span><small v-if="p.status !== 'ok'">Folder not found</small></button>
             <a role="menuitem" href="#/settings/tracking/add-project">Add project folder…</a>
@@ -332,7 +332,7 @@
         <label class="sr-only" for="tag-f">Tag</label>
         <select class="field" id="tag-f" v-model="tagFilter"><option value="">All tags</option><option value="__untagged">Untagged</option><option v-for="tag in catalogTags" :key="tag" :value="tag">{{tag}}</option></select>
       </div>
-      <div class="instance-filters"><div class="seg" role="group" aria-label="Card density"><button type="button" :aria-pressed="density==='comfortable'" @click="density='comfortable'">Comfortable</button><button type="button" :aria-pressed="density==='compact'" @click="density='compact'">Compact</button></div><a v-if="query.trim()" class="link map-carry" href="#/skills?view=map" @click.exact.left.prevent="findInMap()">Find name in Sync map</a><span class="count" aria-live="polite">{{ visible.length === shelfTotal ? fmt(shelfTotal) + (shelfTotal === 1 ? ' skill' : ' skills') : 'Showing ' + fmt(visible.length) + ' of ' + fmt(shelfTotal) }}</span><button class="btn btn-line btn-sm" @click="refresh()" :disabled="loading" title="Re-read every skill folder from disk">{{ loading ? 'Refreshing…' : 'Refresh files' }}</button></div>
+      <div class="instance-filters"><div class="seg" role="group" aria-label="Card density"><button type="button" :aria-pressed="density==='comfortable'" @click="density='comfortable'">Comfortable</button><button type="button" :aria-pressed="density==='compact'" @click="density='compact'">Compact</button></div><span class="count" aria-live="polite">{{ visible.length === shelfTotal ? fmt(shelfTotal) + (shelfTotal === 1 ? ' skill' : ' skills') : 'Showing ' + fmt(visible.length) + ' of ' + fmt(shelfTotal) }}</span><button class="btn btn-line btn-sm" @click="refresh()" :disabled="loading" title="Re-read every skill folder from disk">{{ loading ? 'Refreshing…' : 'Refresh files' }}</button></div>
       <p class="state-note err" role="alert" v-if="catalogError">Tags and profiles are unavailable: {{catalogError}} <button class="btn btn-line btn-sm" @click="loadCatalog()">Retry</button></p>
       <div class="ribbon" v-if="careCount && filter !== 'care'"><ic name="warn"></ic><b>{{ plural(careCount, 'skill needs', 'skills need') }} review</b><div class="ribbon-actions"><button type="button" class="link" @click="filter = 'care'; capReset()">Show only these</button><a class="btn btn-line btn-sm" href="#/attention">Review in Needs attention</a></div></div>
       <template v-if="groups.length">
@@ -566,120 +566,6 @@
           <a :href="'#/skills/' + enc(skill.name)">Back to the skill</a>
         </template>
       </div>
-    </div>
-
-    <!-- ========== SYNC MAP ========== -->
-    <div class="mapwrap" :class="{ 'map-comparing': mapComparePair }" v-else-if="route.page === 'map'">
-      <section class="map-main" aria-labelledby="h1">
-        <header class="map-intro">
-          <h1 class="h1" id="h1" tabindex="-1">Sync map</h1>
-          <p class="lede">Compare copies on disk across agent scopes.</p>
-        </header>
-        <div class="map-toolbar" v-if="agentInfos.length">
-          <label for="map-search" class="sr-only">Find a skill in Sync map</label>
-          <div class="searchf map-find"><ic name="search"></ic><input id="map-search" ref="mapSearch" class="field" type="search" v-model="mapQuery" placeholder="Find a skill…" autocomplete="off"></div>
-          <label class="hl-row map-review"><input type="checkbox" v-model="mapReviewOnly"> Needs review only</label>
-          <a class="link map-total" href="#/skills">Open all {{ fmt(shelfTotal) }} in Skills</a>
-        </div>
-        <ul class="map-legend" aria-label="Copy states" v-if="agentInfos.length && mapRows.length">
-          <li v-for="(status, state) in mapStates" :key="state"><span :class="['map-state', 'map-' + state]"><ic :name="status.icon"></ic></span>{{ status.label }}</li>
-        </ul>
-        <div class="map-scroll" v-if="agentInfos.length && mapRows.length" @scroll.passive="mapMenu = ''" ref="matrix" role="region" aria-label="Scrollable skill copies table" tabindex="0">
-          <table class="map-table" aria-label="Skill copies by agent">
-            <thead>
-              <tr>
-                <th scope="col">Skill</th>
-                <th scope="col" v-for="inf in agentInfos" :key="inf.id">
-                  <button type="button" class="map-agent" :aria-pressed="inf.id === mapSel.id" aria-controls="map-details" :title="tagFor(inf)" @click="selectMap(inf.id, $event)">
-                    <logo :agent="inf.agent" size="xs"></logo>{{ inf.agent.name }}
-                  </button>
-                  <span class="trk-colmenu" v-if="trackingTrackable(inf.id)" @keydown="mapMenu === inf.id && mapMenuKeys($event)" @focusout="trackMenuBlur">
-                    <button type="button" class="map-menu-btn" :id="'map-menu-btn-' + inf.id" aria-haspopup="menu" :aria-expanded="mapMenu === inf.id ? 'true' : 'false'" :aria-label="inf.agent.name + ' options'" @click="toggleMapMenu(inf.id)"><span aria-hidden="true">▾</span></button>
-                    <div class="trk-menu map-menu" v-if="mapMenu === inf.id" :style="mapMenuPos">
-                      <p class="trk-menu-info" v-if="trackAgent(inf.id).skill_count != null">{{ plural(trackAgent(inf.id).skill_count, 'skill') }}<template v-if="trackAgent(inf.id).only_here && trackAgent(inf.id).only_here.count"> · {{ fmt(trackAgent(inf.id).only_here.count) }} live only here</template></p>
-                      <p v-if="trackLastAgent(trackAgent(inf.id))" id="map-menu-why" class="trk-menu-info">At least one agent stays tracked.</p>
-                      <div role="menu" class="trk-menu-items" :aria-label="inf.agent.name + ' options'">
-                      <button type="button" role="menuitem" :disabled="busy || trackLastAgent(trackAgent(inf.id))" :aria-describedby="trackLastAgent(trackAgent(inf.id)) ? 'map-menu-why' : null" @click="mapAskStop(inf.id, $event)">{{ trackAgent(inf.id).kind === 'custom' ? 'Remove ' + trackAgent(inf.id).name + '…' : 'Stop tracking ' + trackAgent(inf.id).name + '…' }}</button>
-                      <button type="button" role="menuitem" @click="trackDetails(inf.id)">{{ trackAgent(inf.id).name }} details</button>
-                      <a role="menuitem" href="#/settings/tracking">Manage agents</a>
-                      </div>
-                    </div>
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in mapRows" :key="row.skill.name">
-                <th scope="row"><a :href="'#/skills/' + enc(row.skill.name)" translate="no">{{ row.skill.name }}</a></th>
-                <td v-for="(cell, col) in row.cells" :key="agentInfos[col].id">
-                  <button v-if="cell.state !== 'missing'" type="button" :class="['map-state', 'map-' + cell.state]"
-                    :aria-label="row.skill.name + ', ' + agentInfos[col].agent.name + ': ' + cell.label"
-                    :title="cell.label" aria-controls="map-details" @click="selectMap(agentInfos[col].id, $event, row.skill.name)">
-                    <ic :name="mapStates[cell.state].icon"></ic>
-                  </button>
-                  <span v-else class="map-state map-missing" :title="cell.label"><ic name="dash"></ic><span class="sr-only">{{ cell.label }}</span></span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-else-if="trackNoAgents" class="card empty trk-empty"><h2>No agents are tracked.</h2><p>Choose which coding agents' skills to show. Nothing on disk changes.</p><div class="empty-acts"><a class="btn btn-ink" href="#/settings/tracking">Choose agents</a></div></div>
-        <p v-else-if="!agentInfos.length" class="state-note">No agent skill folders found. <a class="link" href="#/advanced/workspaces">See where agents look for skills</a></p>
-        <p v-else-if="mapReviewOnly" class="state-note" role="status">No skills match the review filter.</p>
-        <p v-else-if="mapQuery.trim()" class="state-note" role="status">No skills match this search.</p>
-        <p v-else class="state-note">Add a skill to compare its copies.</p>
-        <footer class="map-pages" v-if="agentInfos.length && mapRows.length">
-          <span role="status">{{ fmt(mapStart + 1) }}–{{ fmt(mapEnd) }} of {{ fmt(mapSkills.length) }} skills</span>
-          <div v-if="mapSkills.length > mapEnd - mapStart || mapStart">
-            <button type="button" class="btn btn-line btn-sm" :disabled="!mapStart" @click="moveMapPage(-1)">Previous</button>
-            <button type="button" class="btn btn-line btn-sm" :disabled="mapEnd === mapSkills.length" @click="moveMapPage(1)">Next</button>
-          </div>
-        </footer>
-      </section>
-      <aside class="mpanel" id="map-details" aria-labelledby="map-heading" v-if="mapSel">
-        <div class="map-panel-head">
-          <h2 id="map-heading" tabindex="-1" ref="mapHeading">{{ mapSel.agent.name }}</h2>
-          <button v-if="mapOrigin" type="button" class="btn btn-line btn-sm" @click="backToMap()">Back to map</button>
-        </div>
-        <form class="trk-confirm" v-if="mapConfirm && trackLeaving(mapConfirm)" @submit.prevent="stopTracking(mapConfirm)" @keydown.esc.stop.prevent="mapCancelStop()" aria-labelledby="map-confirm-h">
-          <h3 id="map-confirm-h" tabindex="-1">{{ trackLeaving(mapConfirm).title }}</h3>
-          <p v-for="(line, i) in trackLeaving(mapConfirm).lines" :key="i">{{ line }}</p>
-          <div class="trk-mini" v-if="trackLeaving(mapConfirm).columns.length" role="group" :aria-label="'Table after the change: the ' + trackLeaving(mapConfirm).agent.name + ' column leaves'"><table class="trk-mini-t"><thead><tr><th v-for="c in trackLeaving(mapConfirm).columns" :key="c.id" scope="col" :class="{ leaving: c.leaving }">{{ c.name }}<span v-if="c.leaving" class="sr-only"> (leaves the table)</span></th></tr></thead><tbody><tr><td v-for="c in trackLeaving(mapConfirm).columns" :key="c.id" :class="['num', { leaving: c.leaving }]">{{ fmt(c.count) }}</td></tr></tbody></table></div>
-          <p v-if="trackLeaving(mapConfirm).preview" class="trk-preview num">{{ trackLeaving(mapConfirm).preview }}</p>
-          <details v-if="trackLeaving(mapConfirm).names.length" class="trk-more"><summary>See the {{ plural(trackLeaving(mapConfirm).count, 'skill') }}</summary><ul class="trk-names"><li v-for="n in trackLeaving(mapConfirm).names" :key="n" translate="no">{{ n }}</li><li v-if="trackLeaving(mapConfirm).more">and {{ trackLeaving(mapConfirm).more }} more</li></ul></details>
-          <p class="trk-safe"><b>{{ trackLeaving(mapConfirm).safe }}</b></p>
-          <div class="trk-acts"><button type="button" class="btn btn-line" @click="mapCancelStop()">{{ trackLeaving(mapConfirm).custom ? 'Keep ' + trackLeaving(mapConfirm).agent.name : 'Keep tracking' }}</button><button type="submit" class="btn btn-ink" :disabled="busy">{{ busy ? 'Working…' : trackLeaving(mapConfirm).confirm }}</button></div>
-        </form>
-        <section class="map-copy" v-if="mapDetail">
-          <h3 translate="no">{{ mapDetail.skill.name }}</h3>
-          <p>{{ mapDetail.label }}</p>
-          <code class="copy-path" v-if="mapDetail.copy?.path" translate="no">{{ mapDetail.copy.path }}</code>
-          <a v-if="mapDetail.copy" class="link" :href="'#/skills/' + enc(mapDetail.skill.name)" @click.exact.left.prevent="openRecord(mapDetail.copy.record)">Open this copy</a>
-          <a v-else class="link" :href="'#/skills/' + enc(mapDetail.skill.name)">See skill copies</a>
-        </section>
-        <template v-if="mapSel.key === 'ok'">
-          <p class="sub">{{ mapSel.mine.length ? 'No unreadable or differing copies flagged in this scope.' : 'No skill copies listed in this scope.' }}</p>
-          <div class="cta"><a class="btn btn-line" href="#/skills" @click.exact.left="pickAgent(mapSel.id, mapQuery)">See {{ mapSel.agent.name }}'s skills</a></div>
-        </template>
-        <template v-else>
-          <p :class="['pill', mapSel.key]">{{ tagFor(mapSel) }}</p>
-          <div class="mlist" v-if="mapSel.broken.length"><div class="mrow" v-for="s in mapSel.broken.slice(0, 8)" :key="s.name"><span class="bad"><ic name="bad"></ic></span><span><b>{{ s.name }}</b><small>{{ brokenShort(s, mapSel.id) }}</small></span><a class="btn btn-soft btn-sm" :href="'#/skills/' + enc(s.name)">Open</a></div>
-            <div class="mrow" v-if="mapSel.broken.length > 8"><span></span><span><small>and {{ mapSel.broken.length - 8 }} more. See Needs attention.</small></span><a class="btn btn-soft btn-sm" href="#/attention">Needs attention</a></div></div>
-          <div class="mlist" v-if="mapSel.differing.length">
-            <template v-for="s in mapSel.differing.slice(0, 12)" :key="s.name">
-              <div class="mrow"><input type="checkbox" :checked="mapPicked.includes(s.name)" :disabled="busy || !mapSyncable(s, mapSel.id)" :aria-label="'Make ' + s.name + ' match'" @change="togglePick(s.name)"><span><b>{{ s.name }}</b><small>{{ s.ref.ambiguous ? 'Choose a version in Needs attention' : !mapSyncable(s, mapSel.id) ? 'Review this copy in Skills' : 'Document differs from the reference' }}</small></span><button type="button" class="peek" :aria-expanded="peek === s.name" :aria-controls="peek === s.name ? 'map-comparison' : null" @click="togglePeek(s)" :aria-label="(peek === s.name ? 'Hide' : 'Show') + ' changes in ' + s.name">{{ peek === s.name ? 'Hide' : 'Compare' }}</button></div>
-              <div v-if="peek === s.name" id="map-comparison" class="map-comparison">
-                <copy-comparison v-if="mapComparisonEvidence" :evidence="mapComparisonEvidence" from-label="Selected copy" to-label="Reference copy" :reload="() => retryBodies(mapComparePair)"></copy-comparison>
-                <p v-else-if="s.ref.ambiguous" class="sub">Choose a source to compare these versions. <a class="link" href="#/attention" @click.exact.left.prevent="openInboxFor(s.name)">Open in Needs attention</a></p>
-                <p v-else class="sub">Choose an exact copy to inspect. <a class="link" :href="'#/skills/' + enc(s.name)">See skill copies</a></p>
-              </div>
-            </template>
-            <div class="mrow" v-if="mapSel.differing.length > 12"><span></span><span><small>and {{ mapSel.differing.length - 12 }} more. See Needs attention.</small></span><a class="btn btn-soft btn-sm" href="#/attention">Needs attention</a></div></div>
-          <p class="backup" v-if="mapSel.differing.length"><ic name="undo" cls="i-s"></ic>Sync copies the on/off state and supporting files too. Undo restores the text and on/off state. If supporting files change, find the previous folder in Trash &amp; backups.</p>
-          <div class="cta" v-if="mapSel.differing.slice(0, 12).some((s) => mapSyncable(s, mapSel.id))"><button type="button" class="btn btn-ink btn-lg" :disabled="!mapSelected.length || busy" @click="syncPicked()">{{ mapSelected.length ? 'Make ' + plural(mapSelected.length, 'skill') + ' match in ' + mapSel.agent.name : 'Select skills to sync' }}</button></div>
-          <div class="cta" v-else-if="mapSel.differing.length"><a class="btn btn-line btn-lg" href="#/attention">Choose which copies to keep in Needs attention</a></div>
-        </template>
-      </aside>
     </div>
 
     </template>

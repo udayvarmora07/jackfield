@@ -83,6 +83,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [/] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
   The end-to-end runner can collect CSS rule usage and computed styles. The
   canonical-token pass removes 52 aliases, and the CSS gate rejects their return.
+  The retired Sync map is removed. Saved links still open the Skills table.
 - [ ] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.
 

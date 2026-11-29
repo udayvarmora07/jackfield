@@ -54,15 +54,6 @@ const PATHS = {
 const CAP = 48;
 const TABLE_BATCH_LIMIT = 500;
 const FALLBACK_AGENT = { id: "", name: "Unknown", color: "#55585f", initials: "?", path: "" };
-const MAP_STATES = {
-  on: { icon: "ok", label: "Enabled on disk" },
-  warn: { icon: "warn", label: "Copies differ" },
-  bad: { icon: "bad", label: "Can't be read" },
-  off: { icon: "off", label: "Turned off on disk" },
-  link: { icon: "share", label: "Linked copy" },
-  missing: { icon: "dash", label: "No copy listed" },
-};
-
 const THEMES = ["system", "light", "dark"];
 function savedPreference(key, choices, fallback) {try{const value=localStorage.getItem(key);return choices.includes(value)?value:fallback;}catch(e){return fallback;}}
 
@@ -89,7 +80,7 @@ function toolEnabled(groupsOn, id) {
 const trackingMixin = {
   data() {
     return { tracking: null, trackingError: "", trackingNotes: {}, trackOpen: "", trackBrokenSeen: false,
-      mapMenu: "", mapConfirm: "", projectMenu: false, trackForm: null, trackCheckSeq: 0, trackSeq: 0, trackFailSeq: 0, mapMenuPos: {} };
+      projectMenu: false, trackForm: null, trackCheckSeq: 0, trackSeq: 0, trackFailSeq: 0 };
   },
   computed: {
     trackGroups() { return TRACK_GROUPS; },
@@ -149,14 +140,12 @@ const trackingMixin = {
     },
   },
   methods: {
-    /* A pointer press outside an open column or project menu closes it. */
+    /* A pointer press outside the classic shelf's project menu closes it. */
     watchTrackMenus() {
       document.addEventListener("mousedown", (e) => {
-        if (!(e.target instanceof Element) || e.target.closest(".trk-colmenu, .trk-picker")) return;
-        this.mapMenu = ""; this.projectMenu = false;
+        if (!(e.target instanceof Element) || e.target.closest(".trk-picker")) return;
+        this.projectMenu = false;
       });
-      window.addEventListener("scroll", () => { if (this.mapMenu) this.mapMenu = ""; }, { passive: true });
-      window.addEventListener("resize", () => { if (this.mapMenu) this.mapMenu = ""; });
     },
     async loadTracking() {
       /* A slower read must never replace a newer read or a save's answer. */
@@ -232,7 +221,7 @@ const trackingMixin = {
       }
       this.askStopTracking(a.id);
     },
-    /* What leaves the table, worded once for the page dialog and the Sync map panel. */
+    /* What leaves the table, shared by the tracking dialog and Skills panel. */
     trackLeaving(id) {
       const a = this.trackAgent(id); if (!a) return null;
       const only = a.only_here;
@@ -261,7 +250,6 @@ const trackingMixin = {
     },
     stopTracking(id) {
       const a = this.trackAgent(id); if (!a) return;
-      this.mapConfirm = "";
       if (a.kind === "custom") {
         /* The server checks a re-added folder again, so a folder that is gone
          * could not come back: no Undo is offered then. */
@@ -310,17 +298,8 @@ const trackingMixin = {
         doc.projects = { folders: t.projects.map((p) => p.path), showing: t.showing };
       }, { message: "Tracking everything found. The unreadable file was kept as a copy beside it.", undo: false });
     },
-    trackDetails(id) { this.mapMenu = ""; this.trackOpen = id; Router.go("#/settings/tracking"); },
-    /* ----- Sync map column menu and its panel confirm ----- */
-    /* The table scrolls inside its own box, so the menu is placed on the
-     * viewport (fixed) from its button, kept inside the window, and closed
-     * when the table scrolls under it. */
-    toggleMapMenu(id) {
-      const b = document.getElementById("map-menu-btn-" + id)?.getBoundingClientRect();
-      if (b) this.mapMenuPos = { top: Math.round(b.bottom + 4) + "px", left: Math.round(Math.max(8, Math.min(b.left, innerWidth - 268))) + "px" };
-      this.mapMenu = this.mapMenu === id ? "" : id; if (this.mapMenu) this.$nextTick(() => document.querySelector(".map-menu [role^=menuitem]:not([disabled])")?.focus()); },
-    mapMenuKeys(e) {
-      if (e.key === "Escape") { const id = this.mapMenu; this.mapMenu = ""; this.$nextTick(() => document.getElementById("map-menu-btn-" + id)?.focus()); return; }
+    trackDetails(id) { this.trackOpen = id; Router.go("#/settings/tracking"); },
+    projectMenuKeys(e) {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
       e.preventDefault();
       const items = [...e.currentTarget.querySelectorAll("[role^=menuitem]:not([disabled])")];
@@ -328,26 +307,16 @@ const trackingMixin = {
       const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
     },
-    mapAskStop(id, event) {
-      this.mapMenu = "";
-      const a = this.trackAgent(id);
-      if (!a || this.trackLastAgent(a)) return;
-      this.selectMap(id, event);
-      this.mapOrigin = document.getElementById("map-menu-btn-" + id) || this.mapOrigin;
-      this.mapConfirm = id;
-      this.$nextTick(() => document.getElementById("map-confirm-h")?.focus());
-    },
     /* WAI-ARIA menu button: Tab out of an open menu closes it. Only a real
      * focus target outside counts, so a click on an item is never lost. */
     trackMenuBlur(e) {
       const next = e.relatedTarget;
-      if (next instanceof Element && !e.currentTarget.contains(next)) { this.mapMenu = ""; this.projectMenu = false; }
+      if (next instanceof Element && !e.currentTarget.contains(next)) this.projectMenu = false;
     },
     toggleProjectMenu() {
       this.projectMenu = !this.projectMenu;
       if (this.projectMenu) this.$nextTick(() => document.querySelector("#trk-project-menu [role^=menuitem]:not([disabled])")?.focus());
     },
-    mapCancelStop() { const id = this.mapConfirm; this.mapConfirm = ""; this.$nextTick(() => document.getElementById("map-menu-btn-" + id)?.focus()); },
     /* ----- Add other agent / Edit agent / Add project folder ----- */
     openTrackForm(route) {
       const t = this.tracking;
@@ -1064,8 +1033,6 @@ const app = createApp({
       query: "", filter: "all", agentFilter: "all", extra: {}, sortBy: "name", advancedQuery: "",
       bodies: {}, bodyInflight: {}, bodyErrors: {},
       treeQuery: "", edit: null, highlight: true, compareWith: "", leadOpen: false,
-      mapSelId: "", mapPicked: [], peek: null,
-      mapQuery: "", mapReviewOnly: false, mapPage: 0, mapSkillName: "", mapOrigin: null,
       trash: [], agentTrash: [], agentTrashErrors: [], agentTrashLoading: false, restoredTrash: null,
       importFile: null, importReject: "", importError: "", importForce: false, importPlan: null, importPending: false,
       theme: savedPreference("skillsmgr-theme",THEMES,"system"),formatLocale:savedPreference("skillsmgr-locale",["system","en-US","en-GB","en-IN"],"system"),
@@ -1344,45 +1311,6 @@ const app = createApp({
       const n = this.skill ? this.skill.differing.length : 0;
       return n === 1 ? `Make ${this.agentOf(this.skill.differing[0].scope).name}'s copy match` : `Make ${n} copies match`;
     },
-    mapStates() { return MAP_STATES; },
-    mapSkills() {
-      if (!this.m) return [];
-      const query = this.mapQuery.trim().toLowerCase();
-      const scopes = new Set(this.agentInfos.map((inf) => inf.id));
-      return this.m.skills.filter((s) => s.status.key !== "note" && s.name.toLowerCase().includes(query) &&
-        (!this.mapReviewOnly || this.needsMapReview(s, scopes)));
-    },
-    mapPageIndex() { return Math.min(this.mapPage, Math.max(0, Math.ceil(this.mapSkills.length / CAP) - 1)); },
-    mapStart() { return this.mapPageIndex * CAP; },
-    mapEnd() { return Math.min(this.mapStart + CAP, this.mapSkills.length); },
-    mapRows() {
-      return this.mapSkills.slice(this.mapStart, this.mapEnd).map((skill) => ({
-        skill, cells: this.agentInfos.map((inf) => this.mapCell(skill, inf.id)),
-      }));
-    },
-    mapSel() {
-      const infos = this.agentInfos;
-      if (!infos.length) return null;
-      return infos.find((i) => i.id === this.mapSelId) || infos.find((i) => i.key === "bad") || infos.find((i) => i.key === "warn") || infos[0];
-    },
-    mapSelected() {
-      const inf = this.mapSel;
-      return inf ? inf.differing.slice(0, 12).filter((s) =>
-        this.mapPicked.includes(s.name) && this.mapSyncable(s, inf.id)) : [];
-    },
-    mapDetail() {
-      const skill = this.mapSkillName && this.m && this.m.byName.get(this.mapSkillName);
-      if (!skill || skill.status.key === "note" || !this.mapSel || this.mapSel.id !== this.mapSelId) return null;
-      const cell = this.mapCell(skill, this.mapSel.id);
-      return cell.state === "missing" ? null : { skill, ...cell };
-    },
-    mapComparePair() {
-      const skill = this.mapSel?.differing.slice(0, 12).find((s) => s.name === this.peek);
-      if (!skill || skill.ref.ambiguous) return null;
-      const { copy } = this.mapCell(skill, this.mapSel.id);
-      return copy && skill.ref.holders[0] ? [copy, skill.ref.holders[0]] : null;
-    },
-    mapComparisonEvidence() { return this.comparisonEvidence(this.mapComparePair); },
     queue() { return this.m?.problems || []; },
     themeLabel() { return { system: "follows your computer", light: "light", dark: "dark" }[this.theme]; },
     themeIcon() { return PATHS[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
@@ -1418,12 +1346,9 @@ const app = createApp({
     density(value) {try{localStorage.setItem("skillsmgr-v2-density",value);}catch(e){}},
     attentionReadKey() { if (this.route.page === "inbox") this.ensureBodies(this.attentionReads); },
     "route.name"() { this.compareWith = ""; this.leadOpen = false; this.loadSkillHistory(); this.primeBodies(); },
-    "route.page"(page) { if (page !== "map") this.mapOrigin = null; },
     readerKey() { this.loadReaderView(); },
     readerSnapshotsKey() { this.loadReaderSnapshots(); },
     skill(s) { if (!s && this.edit) this.edit = null; if (s) this.ensureBodies(s.copies); },
-    mapQuery() { this.resetMapPage(); },
-    mapReviewOnly() { this.resetMapPage(); },
   },
   methods: {
     ...Jack.stateActions,
@@ -1732,7 +1657,6 @@ const app = createApp({
       if (!this.m) return;
       const page = this.route && this.route.page;
       if (page === "skill" && this.skill && this.route.screen !== "why") return this.ensureBodies(this.skill.copies);
-      if (page === "map") return this.ensureBodies(this.mapComparePair);
       if (this.tableHero && this.tableMode) return this.ensureBodies(this.tableComparisonCopies);
       return undefined;
     },
@@ -1767,7 +1691,6 @@ const app = createApp({
     showMore(id) { this.extra = { ...this.extra, [id]: (this.extra[id] || 0) + 96 }; },
     clearFilters() { this.query = ""; this.filter = "all"; this.agentFilter = "all"; this.tagFilter="";this.extra = {}; this.$nextTick(() => { const q = document.getElementById("q"); if (q) q.focus(); }); },
     pickAgent(id, query = "") { this.agentFilter = id; this.filter = "all"; this.tagFilter = ""; this.query = query; this.extra = {}; },
-    findInMap() { Router.go(Router.routeHref("skills", { view: "map", q: this.query.trim() })); },
     skipToContent() { const h = document.getElementById("h1") || this.$refs.main; if (h) h.focus(); },
     focusH1() { this.$nextTick(() => { const h = document.getElementById("h1"); if (h) h.focus({ preventScroll: true }); }); },
 
@@ -2613,111 +2536,6 @@ const app = createApp({
       this.$nextTick(() => { a.focus(); a.setSelectionRange(s + mark.length, e2 + mark.length); });
     },
 
-    /* ----- sync map ----- */
-    mapComparison(skill, copy) {
-      if (!copy.hash) return "";
-      if (skill.ref.ambiguous) return "Copies differ (no majority)";
-      return skill.ref.hash && copy.hash !== skill.ref.hash ? "Different copy" : "";
-    },
-    needsMapReview(skill, scopes) {
-      const seen = new Set();
-      for (const copy of skill.copies) {
-        if (!scopes.has(copy.scope)) continue;
-        if (seen.has(copy.scope) || copy.state === "broken" || copy.state === "link" || this.mapComparison(skill, copy)) return true;
-        seen.add(copy.scope);
-      }
-      return false;
-    },
-    mapCell(skill, scope) {
-      const copies = skill.copies.filter((copy) => copy.scope === scope);
-      if (copies.length !== 1) {
-        return copies.length ? { state: "warn", label: "Multiple copies listed" } : { state: "missing", label: MAP_STATES.missing.label };
-      }
-      const [copy] = copies;
-      if (copy.state === "broken") return { state: "bad", label: MAP_STATES.bad.label, copy };
-      if (copy.state === "link") return { state: "link", label: "Link target not inspected", copy };
-      const comparison = this.mapComparison(skill, copy);
-      const label = copy.state === "off" ? MAP_STATES.off.label : copy.readOnly ? "Linked copy (read-only)" : MAP_STATES.on.label;
-      const state = comparison ? "warn" : copy.state === "off" ? "off" : copy.readOnly ? "link" : "on";
-      const detail = comparison || (copy.hash && skill.ref.holders.length > 1 ? "Document text matches the reference" : "");
-      return { state, label: detail ? `${label} · ${detail}` : label, copy };
-    },
-    tagFor(inf) {
-      return inf.key === "bad" ? `${plural(inf.broken.length, "skill")} can't be read` : inf.key === "warn" ? `${plural(inf.differing.length, "copy", "copies")} ${inf.differing.length === 1 ? "differs" : "differ"}` : "No copy differences flagged";
-    },
-    selectMap(id, event, name = "") {
-      if (id !== this.mapConfirm) this.mapConfirm = "";
-      if (id !== this.mapSelId || name !== this.mapSkillName) {
-        this.mapPicked = name ? [] : this.mapDefaults(id);
-        this.peek = null;
-      }
-      this.mapSelId = id;
-      this.mapSkillName = name;
-      this.mapOrigin = event.currentTarget;
-      this.$nextTick(() => this.$refs.mapHeading?.focus());
-    },
-    backToMap() {
-      const target = this.mapOrigin?.isConnected ? this.mapOrigin : this.$refs.mapSearch;
-      target?.focus();
-    },
-    resetMapPage() {
-      this.mapPage = 0;
-      if (this.$refs.matrix) this.$refs.matrix.scrollTop = 0;
-    },
-    moveMapPage(step) {
-      this.mapPage = this.mapPageIndex + step;
-      this.$refs.matrix.scrollTop = 0;
-      this.$refs.matrix.focus();
-    },
-    mapSyncable(skill, scope) {
-      const cell = this.mapCell(skill, scope);
-      return this.agentOf(scope).writable && !!cell.copy && !cell.copy.readOnly && !skill.ref.ambiguous;
-    },
-    mapDefaults(id) {
-      const info = this.m.info(id);
-      return info ? info.differing.slice(0, 12).filter((s) => this.mapSyncable(s, id)).map((s) => s.name) : [];
-    },
-    togglePick(n) { this.mapPicked = this.mapPicked.includes(n) ? this.mapPicked.filter((x) => x !== n) : [...this.mapPicked, n]; },
-    togglePeek(skill) {
-      this.peek = this.peek === skill.name ? null : skill.name;
-      if (this.peek) this.$nextTick(() => {
-        document.querySelector("#map-comparison .copy-compare-head")?.scrollIntoView({ block: "nearest" });
-      });
-      return this.ensureBodies(this.mapComparePair);
-    },
-    brokenShort(s, scope) { const c = s.copies.find((x) => x.scope === scope); return (BROKEN_WHY[c && c.kind] || BROKEN_WHY.invalid)[0]; },
-    async syncPicked() {
-      const inf = this.mapSel;
-      if (this.busy || !inf) return;
-      const picked = this.mapSelected;
-      if (!picked.length) return;
-      const detailName = this.mapSkillName;
-      const results = [];
-      let failure = "";
-      this.busy = true;
-      try {
-        for (const s of picked) {
-          try {
-            const result = await this.doSync(s.name, s.ref.holders[0].scope, [inf.id]);
-            results.push({ ...result, name: s.name });
-          } catch (e) {
-            failure = ` Sync stopped at ${s.name}. ${this.friendly(e.message)}`;
-            break;
-          }
-        }
-        const undo = this.undoFor("", results);
-        await this.refresh();
-        if (this.mapSel?.id === inf.id && this.mapSkillName === detailName) this.mapPicked = [];
-        const ok = results.filter((r) => r.synced.length).length;
-        const summary = ok ? `${plural(ok, "skill")} now ${ok === 1 ? "matches" : "match"} in ${inf.agent.name}.` : "No skills were confirmed as synced.";
-        const skipped = results.flatMap((r) => r.skipped);
-        const recovery = results.some((r) => r.manualRecovery) ? " Use your backup or retained snapshots for recovery." : "";
-        this.toast(summary + this.skipText(skipped) + failure + recovery + Domain.syncRecoveryNotice(results),
-          { err: !!failure || !!skipped.length, undo,
-            undoText: "Undone. Text and on/off state restored. Supporting files are unchanged." });
-      } finally { this.busy = false; }
-    },
-
     openInboxFor(skillName) {
       const issue = this.tableProblems.find((item) => item.name === skillName && item.type !== "unreadable");
       Router.go(Router.routeHref("attention", { item: issue?.id }));
@@ -2734,8 +2552,6 @@ const app = createApp({
           this.pickAgent(route.agent || "all", route.search || "");
           if (route.only === "problems") this.filter = "care";
         }
-      } else if (route.page === "map" && route.search != null) {
-        this.mapQuery = route.search;
       }
     },
     showRouteScreen() {
@@ -2789,10 +2605,9 @@ const app = createApp({
       this.closeDialog(false);
       if (next.screen !== "edit" || next.name !== this.route.name) this.edit = null;
       this.resetScreenFeedback(next);
-      this.mapMenu = ""; this.projectMenu = false;
+      this.projectMenu = false;
       this.tableStopAgent = "";
       this.tableMode = ""; this.tableVersion = ""; this.tableError = null;
-      if (next.page !== "map") this.mapConfirm = "";
       const previous = this.route;
       if (next.page === "tracking" && (previous.page !== next.page || previous.name !== next.name)) {
         this.openTrackForm(next.name);
