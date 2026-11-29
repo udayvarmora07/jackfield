@@ -1,4 +1,4 @@
-"""The loaded Paper and migration rules must resolve every custom property."""
+"""The loaded stylesheets must resolve every custom property."""
 
 from pathlib import Path
 import re
@@ -45,6 +45,11 @@ def _media_blocks(css):
 
 
 class CssTokenReferenceTests(unittest.TestCase):
+    def test_no_stylesheet_contains_a_migration_alias(self):
+        marked = [sheet.name for sheet in sorted(WEBUI.glob("*.css"))
+                  if "alias:" in sheet.read_text(encoding="utf-8")]
+        self.assertEqual(marked, [], "Stylesheets must use the canonical tokens")
+
     def test_phone_screens_use_the_same_cutover_as_skills_table_mode(self):
         script = (WEBUI / "screen-skills.js").read_text(encoding="utf-8")
         media = re.search(r'window\.matchMedia\("\(max-width:\s*(\d+)px\)"\)', script)

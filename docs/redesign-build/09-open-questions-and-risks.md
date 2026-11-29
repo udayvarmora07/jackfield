@@ -41,6 +41,7 @@ Q8 on 2026-11-27. Q2 and Q5 record decisions made on 2026-11-28.
 | Q12 | Skill copies uses a centred confirmation dialog rather than the Paper side panel | Review its confirmation surface in the Phase 8 `/ux-review` | Maintainer | None |
 | Q11 | "Fix all…" batch on Needs attention (option C) | Not in this build; revisit after real use | Maintainer | None |
 | Q13 | Phase 6 phone checks that Chromium emulation cannot give: a real phone's on-screen keyboard over the sticky Save, VoiceOver and TalkBack reading of the sheets and tab bar, headed browser zoom and Dynamic Type | Check on one iOS and one Android device with the Phase 8 accessibility pass; fix anything found before release | Maintainer | Phase 8 |
+| Q14 | BD-6 / 04 target layout vs build plan 7.1 | Phase 7 is strict removal. Live rules stay in `styles.css` and `tools.css` on canonical tokens. Extracting S3/S4/S14–S19 and the mixins into `screen-*.js` is a separate post-acceptance task. **Decided 2026-11-29** (maintainer delegated the choice). | Developer | — |
 
 ## Risks
 

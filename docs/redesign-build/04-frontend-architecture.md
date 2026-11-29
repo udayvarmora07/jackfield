@@ -28,12 +28,15 @@ code facts were read on 2026-11-27 (`app.js` 124 KB, `index.html` 92 KB,
 
 ## Files
 
-**[SPEC]** Target layout at the end of phase 7 (sizes are budgets, not limits):
+**[SPEC]** Q14 limits Phase 7 to removal. The shipped inline templates,
+mixins and stylesheets keep their current ownership. The table records the
+file roles and the proposed post-acceptance extractions.
 
 | File | Holds | Replaces |
 |---|---|---|
-| `index.html` | `<head>`, the root `<div id="app" class="sm-root">`, the shell markup only (header, main outlet, Undo bar, sheet host) | the 92 KB in-DOM template |
-| `tokens.css`, `system.css`, `layout.css` | Tokens, components, page layout | `styles.css`, `tools.css` |
+| `index.html` | `<head>`, the root `<div id="app" class="sm-root">`, the shell, shipped inline screens and dialogs | — |
+| `tokens.css`, `system.css`, `layout.css` | Tokens, components, page layout | — |
+| `styles.css`, `tools.css` | Live screen and tool rules use canonical tokens and keep their current load order | — |
 | `preferences.js` | Theme, text size, date format before first paint (exists; keep) | — |
 | `domain.js` | Transport, formatting, Markdown (exists; keep) | — |
 | `model.js` | Pure functions: agents, copies, grouping, reference, `squareStatus`, `rowVerdict`, `attentionItems` (exists; extend) | — |
@@ -41,19 +44,19 @@ code facts were read on 2026-11-27 (`app.js` 124 KB, `index.html` 92 KB,
 | `router.js` | `parseRoute`, `routeHref`, legacy redirects, title per route | `parseRoute` in `app.js` |
 | `ui-core.js` | `jf-agent`, `jf-status`, `jf-placeholder`, `jf-empty`, `jf-notice`, `jf-title-row`, `jf-menu`, `jf-sheet`, `ic` | parts of `app.js` |
 | `ui-table.js` | `jf-square`, `jf-side-panel`, `jf-pills`, `jf-camp`, `jf-attention-banner`, `jf-table-preview` | — |
-| `ui-forms.js` | `jf-place-rows`, `jf-live-rules`, unsaved-changes guard | — |
+| `ui-forms.js` (deferred) | Proposed extraction of shared form components and unsaved-changes guard | — |
 | `ui-doc.js` | `jf-document`, `jf-checks-grid`, `jf-compare`, `jf-choose-version` | parts of `app.js`, `ai-diagnostic.js` |
 | `screen-skills.js` | S1 + S2, first launch, states, project picker, column header menu | Home, Skills shelf, Sync map |
-| `screen-skill.js` | S3 and S4 (currently rendered by `index.html` and `app.js`) | Skill reader and editor |
+| `screen-skill.js` (deferred) | S3 and S4 stay in `index.html` and `app.js` for Phase 7 | Skill reader and editor |
 | `screen-new.js` | S5 | New skill page, preview and multi-place creation |
 | `screen-why.js` | S6 | Skill checks and the first observed failure |
 | `screen-attention.js` | S7 | Inbox |
 | `screen-trash.js` | S8 | Recovery |
 | `screen-advanced.js` | S9, the S10 shell, S11 | Tools hub, settings tool |
-| `screen-tracking.js` | S14–S19 (moves today's tracking mixin out of `app.js`) | tracking page |
+| `screen-tracking.js` (deferred) | S14–S19 stay in `index.html`, `app.js` and the shipped Skills project picker for Phase 7 | tracking page |
 | `palette.js` | S12 search and command palette | header search + palette in `app.js` |
 | `tool-center.js`, `ai-center.js`, `library-tools.js`, `ai-diagnostic.js` | Each tool's **body** (inputs, calls, results), rendered inside the S10 shell | their own page chrome |
-| `app.js` | `createApp`, mounts the shell, registers routes → screen components | everything else it does today |
+| `app.js` | Creates and mounts the app, registers components and owns `tableMixin`, `attentionMixin` and `trackingMixin`. Extraction is deferred under Q14. | — |
 
 **[SPEC]** Load order: `preferences.js` (in `<head>`) → vendor Vue →
 markdown-it → `domain.js` → `model.js` → `state.js` → `router.js` → `ui-*.js` →

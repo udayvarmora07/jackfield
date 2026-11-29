@@ -138,7 +138,7 @@
               </div>
               <a class="see-all" href="#/attention" v-if="queue.length > 3">Open Needs attention ({{ queue.length }}) <ic name="arrow" cls="i-s"></ic></a>
             </template>
-            <div class="look" v-else><span class="look-ic" style="background:var(--ok-bg);color:var(--ok)"><ic name="check"></ic></span><div><b>Nothing to review</b><p>Check the Skills table for changes.</p></div></div>
+            <div class="look" v-else><span class="look-ic" style="background:var(--accent-soft);color:var(--accent)"><ic name="check"></ic></span><div><b>Nothing to review</b><p>Check the Skills table for changes.</p></div></div>
           </div>
           <listing-budgets :records="records" :locale="formatLocale"></listing-budgets>
         </aside>
@@ -354,7 +354,7 @@
         </section>
       </template>
       <div class="card empty" style="margin-top:28px" v-else>
-        <span class="ic" style="background:var(--sunken);color:var(--ink-2)"><ic name="search"></ic></span>
+        <span class="ic" style="background:var(--raise);color:var(--ink-2)"><ic name="search"></ic></span>
         <h2>{{ !shelfTotal ? 'No skills yet' : query.trim() ? 'No skills match “' + query.trim() + '”' : 'No skills match these filters' }}</h2>
         <p>{{ !shelfTotal ? 'Create a skill here or add one from a folder or the registry.' : 'Try a different search or clear the filters.' }}</p>
         <div class="empty-acts" v-if="shelfTotal"><button type="button" class="btn btn-line" @click="clearFilters()">Clear filters</button></div>
@@ -745,9 +745,9 @@
         <div class="explain" v-if="dialog.how"><b>What to do</b>{{ dialog.how }}<code v-for="p in dialog.paths" :key="p">{{ p }}</code></div>
         <form class="dlg-form" v-if="dialog.form" @submit.prevent="confirmDialog()">
           <label class="ed-label" for="legacy-nf-name">Name</label>
-          <input class="ed-input" style="font-family:var(--mono);font-style:normal;font-size:15px" id="legacy-nf-name" v-model="dialog.form.name" autocomplete="off" spellcheck="false" :aria-invalid="formErrors.name ? 'true' : null" aria-describedby="legacy-nf-hint">
+          <input class="ed-input" style="font-family:var(--font-mono);font-style:normal;font-size:15px" id="legacy-nf-name" v-model="dialog.form.name" autocomplete="off" spellcheck="false" :aria-invalid="formErrors.name ? 'true' : null" aria-describedby="legacy-nf-hint">
           <p :class="formErrors.name ? 'ed-err' : 'ed-hint'" id="legacy-nf-hint" style="text-align:left">{{ formErrors.name || 'Lowercase words joined by hyphens, like code-review.' }}</p>
-          <label class="ed-label" for="legacy-nf-desc">Description <span style="font-weight:600;color:var(--muted)">(when should an agent use this?)</span></label>
+          <label class="ed-label" for="legacy-nf-desc">Description <span style="font-weight:600;color:var(--mute)">(when should an agent use this?)</span></label>
           <input class="ed-input" id="legacy-nf-desc" v-model="dialog.form.desc" :aria-invalid="formErrors.desc ? 'true' : null" aria-describedby="legacy-nf-dhint">
           <p :class="formErrors.desc ? 'ed-err' : 'ed-hint'" id="legacy-nf-dhint" style="text-align:left">{{ formErrors.desc || 'Start with “Use this when…”.' }}</p>
           <label class="ed-label" for="legacy-nf-scope">Create it in</label>

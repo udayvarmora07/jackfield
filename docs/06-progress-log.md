@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-29 — Phase 7 canonical tokens
+
+**[NOTE]** Replaced 446 exact alias references and removed 52 alias
+declarations. The contrast contract checks the same canonical colour pairs,
+and the CSS gate rejects `alias:` markers in every top-level stylesheet.
+Q14 records that Phase 7 preserves the current stylesheet order and leaves
+screen and mixin extraction for after acceptance.
+
 ## 2026-11-29 — Phase 7 verification tooling
 
 **[NOTE]** `JF_CSS_COVERAGE` collects Chromium's matched rule ranges from

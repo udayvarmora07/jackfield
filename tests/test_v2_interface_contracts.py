@@ -982,21 +982,17 @@ class InterfaceSourceTests(unittest.TestCase):
         colour = re.compile(r"(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6});")
         light = dict(colour.findall(light_sheet))
         dark = {**light, **dict(colour.findall(dark_sheet))}
-        aliases = dict(re.findall(r"(--[a-z0-9-]+):\s*var\((--[a-z0-9-]+)\);", self.css))
         pairs = [
             (fg, bg, 4.5)
-            for fg in ("--ink", "--ink-2", "--muted")
-            for bg in ("--bg", "--surface", "--sunken", "--paper", "--tree-bg")
+            for fg in ("--ink", "--ink-2", "--mute")
+            for bg in ("--bg", "--surface", "--raise")
         ]
-        pairs += [("--ok", "--ok-bg", 4.5), ("--warn", "--warn-bg", 4.5),
-                  ("--bad", "--bad-bg", 4.5), ("--off", "--off-bg", 4.5),
-                  ("--line-strong", "--surface", 3.0)]
+        pairs += [("--accent", "--accent-soft", 4.5), ("--warn", "--warn-soft", 4.5),
+                  ("--bad", "--bad-soft", 4.5), ("--text-faint", "--surface", 3.0)]
         for theme, tokens in (("light", light), ("dark", dark)):
             for foreground, background, minimum in pairs:
                 with self.subTest(theme=theme, foreground=foreground, background=background):
-                    self.assertGreaterEqual(contrast(tokens[aliases.get(foreground, foreground)],
-                                                     tokens[aliases.get(background, background)]),
-                                            minimum)
+                    self.assertGreaterEqual(contrast(tokens[foreground], tokens[background]), minimum)
 
     def test_phone_navigation_reaches_every_page(self):
         nav = self.html[self.html.index('class="bottomnav sm-tabs jf-phone"'):]
