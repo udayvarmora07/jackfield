@@ -7,6 +7,22 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-29 — Phase 7 Home and helper removal
+
+**[NOTE]** Removed 55 lines of Home markup, 134 lines of JavaScript and
+three unused icons. Advanced still uses the map icon for Workspaces.
+The route contract covers both the root and Home redirects to Skills.
+
+- Retired the legacy token-toast test with its unused toggle and bulk helpers. The Paper F2 keyboard and mouse scenarios cover the current per-copy toggle and Undo. Those toasts have their own copy.
+- Retired Home's independent listing fetch test with its card. The Paper "Quality lists observed Claude Code evidence and recovers from a failed read" scenario covers the retained evidence flow.
+- Retired Home's failed and late read test with the card's request lifecycle. The Paper Quality scenario covers the retained failure and retry states.
+- Retired Home's unknown-budget and absent-instance card test. The Paper "follow-up explains incomplete Quality scans and estimates plainly" scenario covers the retained Quality uncertainty disclosure.
+- Retired Home's all-excluded and unrecognized-status card test. The Paper Quality evidence and incomplete-estimate checks cover the current messages. The card's status labels are retired.
+- Retired Home's locale-specific number test. "V2 Workspace evidence and settings persist through navigation" checks Indian digit grouping in Paper Settings.
+- Retired Home's unmount test with the card's pending request. The Paper Quality checks exercise navigation and recovery on the retained surface.
+- Retired Home's missing report section test with the card's retry message. The Paper Quality evidence scenario exercises the live retry.
+- Retired the Home Codex subtotal assertion with the card. `test_listing_text_separates_unknown_metadata_from_known_budget` covers the retained CLI distinction, and Paper's simulation-label test continues to cover the live AI views.
+
 ## 2026-11-29 — Phase 7 classic Skills shelf removal
 
 **[NOTE]** Removed a net 72 lines of shelf markup and 106 lines of

@@ -48,11 +48,11 @@ console.log(JSON.stringify({{canonical,legacy}}));""")
 
     def test_aliases_replace_and_preserve_query(self):
         rows = run_js("""
-const cases=['','#/home','#/map','#/inbox','#/recovery','#/tools','#/tools/settings',
+const cases=['','#/','#/home','#/map','#/inbox','#/recovery','#/tools','#/tools/settings',
  '#/tools/install','#/skill/a%20b/edit?view=file'];
 const rows=cases.map(hash=>{ctx.location.hash=hash;const route=R.current();R.replace(route.href);return {route,hash:ctx.location.hash}});
 console.log(JSON.stringify(rows));""")
-        expected = ['#/skills', '#/skills', '#/skills', '#/attention', '#/trash', '#/advanced',
+        expected = ['#/skills', '#/skills', '#/skills', '#/skills', '#/attention', '#/trash', '#/advanced',
                     '#/settings', '#/advanced/install', '#/skills/a%20b/edit?view=file']
         self.assertEqual([r['hash'] for r in rows], expected)
         self.assertEqual(rows[-1]['route']['name'], 'a b')

@@ -86,67 +86,12 @@
     </div>
 
     <template v-else-if="m">
-    <!-- A failed re-read must be visible on every page, not only Home. -->
-    <div class="page" style="padding-bottom:0" v-if="loadError && route.page !== 'home'" :inert="tableSheetOpen">
+    <!-- Keep a failed re-read visible while showing the current data. -->
+    <div class="page" style="padding-bottom:0" v-if="loadError" :inert="tableSheetOpen">
       <p class="state-note err" role="alert">{{ loadError }} <button type="button" class="btn btn-line btn-sm" @click="refresh()">Try again</button></p>
     </div>
-    <!-- ========== HOME ========== -->
-    <div class="page" v-if="route.page === 'home'">
-      <h1 class="h1" id="h1" tabindex="-1">Your agents</h1>
-      <p class="lede">See the skills on disk for each agent.</p>
-      <p class="state-note err" role="alert" v-if="loadError">{{ loadError }} <button type="button" class="btn btn-line btn-sm" @click="refresh()">Try again</button></p>
-      <div class="home">
-        <div class="home-main">
-        <section aria-label="Agents" class="rooms">
-          <div class="card room-empty" v-if="!agentInfos.length">
-            <h2>No agent skill folders found</h2>
-            <p>Browse your library, or add a skill from a local folder or the registry.</p>
-            <div class="instance-actions"><a class="btn btn-ink" href="#/skills">Browse skills</a><a class="btn btn-line" href="#/advanced/install">Add from source</a></div>
-          </div>
-          <a v-for="inf in agentInfos" :key="inf.id" class="card room" href="#/skills" :aria-label="inf.agent.name + ': ' + plural(inf.mine.length, 'skill') + ', open its skills'">
-            <div class="room-h"><logo :agent="inf.agent"></logo><div><div class="room-n">{{ inf.agent.name }}</div><div class="room-p" :title="inf.agent.path">{{ shortPath(inf.agent.path) }}</div></div><ic name="arrow" cls="i-s"></ic></div>
-            <span :class="['pill', inf.key]">
-              <ic :name="inf.key"></ic>{{ inf.broken.length ? plural(inf.broken.length, 'skill') + " can't be read" : inf.differing.length ? plural(inf.differing.length, 'skill') + (inf.differing.length === 1 ? ' differs' : ' differ') : 'All ' + plural(inf.mine.length, 'skill') + ' readable' }}
-            </span>
-            <p class="room-note" v-if="inf.links.length">{{ plural(inf.links.length, 'skill is a link', 'skills are links') }} to other folders</p>
-            <div class="chips" translate="no"><span v-for="s in inf.mine.slice(0, 4)" :key="s.name">{{ s.name }}</span><span class="more" v-if="inf.mine.length > 4">+{{ inf.mine.length - 4 }} more</span></div>
-            <div class="meter"><div class="ml"><span>Context if every skill loads</span><b class="num"><span class="over-word" v-if="inf.over">Over limit </span>{{ inf.pct > 0 ? inf.pct + '%' : inf.tokens ? 'under 0.1%' : '0%' }}</b></div>
-              <div class="track" aria-hidden="true"><i :class="{ warn: inf.over }" :style="{ width: (inf.tokens ? Math.min(Math.max(inf.pct * 0.8, 1.5), 100) : 0) + '%' }"></i><span class="lim" style="left:80%" title="100% of one reading window"></span></div><div class="lim-l" aria-hidden="true">100%</div></div>
-          </a>
-        </section>
-          <div class="home-extra">
-          <div class="card" v-if="sharedSkills.length">
-              <h2>Most shared skills</h2>
-              <a class="shared-row" v-for="s in sharedSkills" :key="s.name" :href="'#/skills/' + enc(s.name)"><span translate="no">{{ s.name }}</span><span class="faces"><logo v-for="c in s.tools.slice(0, 6)" :key="c.scope" :agent="agentOf(c.scope)" size="xs"></logo></span></a>
-            </div>
-            <div class="card" v-if="history.length || historyError">
-              <h2>Recent changes</h2>
-              <p class="state-note err" v-if="historyError">{{historyError}} <button class="btn btn-line btn-sm" @click="refresh()">Retry</button></p>
-              <ul class="hist" style="margin-top:12px" v-if="history.length"><li v-for="(h, i) in history.slice(0, 4)" :key="i"><b class="hist-n" translate="no">{{ h.name }}</b><small>{{ titleCase(String(h.action || 'changed')) }}, {{ fmtDate(h.at) }}</small></li></ul>
-              <p class="sub" v-else-if="!historyError" style="margin-top:12px">Changes made here will be listed.</p>
-            </div>
-          </div>
-        </div>
-        <aside class="side">
-          <div class="card">
-            <h2>Needs a look</h2>
-            <p class="sub" v-if="queue.length">{{ plural(queue.length, 'item') }} to review</p>
-            <template v-if="queue.length">
-              <div class="look" v-for="(p, i) in queue.slice(0, 3)" :key="p.id">
-                <span :class="['look-ic', p.key]"><ic :name="p.key === 'info' ? 'info' : p.key"></ic></span>
-                <div><b>{{ p.title }}</b><p>{{ p.text }}</p><a class="btn btn-line btn-sm" :href="reviewProblemHref(p)" :aria-label="'Review in Needs attention: ' + p.title">Review</a></div>
-              </div>
-              <a class="see-all" href="#/attention" v-if="queue.length > 3">Open Needs attention ({{ queue.length }}) <ic name="arrow" cls="i-s"></ic></a>
-            </template>
-            <div class="look" v-else><span class="look-ic" style="background:var(--accent-soft);color:var(--accent)"><ic name="check"></ic></span><div><b>Nothing to review</b><p>Check the Skills table for changes.</p></div></div>
-          </div>
-          <listing-budgets :records="records" :locale="formatLocale"></listing-budgets>
-        </aside>
-      </div>
-    </div>
-
     <!-- ========== WHAT TO TRACK (#/settings/tracking) ========== -->
-    <div class="page trk" v-else-if="route.page === 'tracking'">
+    <div class="page trk" v-if="route.page === 'tracking'">
       <p class="trk-back"><a class="link" :href="route.name ? '#/settings/tracking' : '#/settings'"><span aria-hidden="true">←</span> {{ route.name ? 'What to track' : 'Settings' }}</a></p>
       <p v-if="trackingError && !tracking" class="state-note err" role="alert">{{ trackingError }} <button type="button" class="btn btn-line btn-sm" @click="loadTracking()">Try again</button></p>
       <template v-else-if="!tracking"><h1 class="h1" id="h1" tabindex="-1">What to track</h1><div class="rooms" aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div></div></template>

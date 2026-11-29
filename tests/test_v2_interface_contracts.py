@@ -792,30 +792,6 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertNotIn("hasOwnProperty.call(this.bodies", app)
         self.assertIn("in this.bodies", app)
 
-    def test_a_toggle_toast_states_the_token_effect_and_omits_an_unknown_count(self):
-        out = self._app_with_api("""
-        const M=ctx.options.methods;
-        let toastText='';
-        const context={skill:{name:'alpha'},busy:false,fmt:(n)=>Number(n).toLocaleString('en-US'),
-          agentOf:()=>({name:'Codex'}),toast(t){toastText=t;},refresh:async()=>{},tokenClause:M.tokenClause};
-        const messages={};
-        await M.toggleCopy.call(context,{scope:'codex',state:'on',tokens:1240});messages.off=toastText;
-        await M.toggleCopy.call(context,{scope:'codex',state:'off',tokens:1240});messages.on=toastText;
-        await M.toggleCopy.call(context,{scope:'codex',state:'on',tokens:0});messages.zero=toastText;
-        const many={skill:{name:'alpha',copies:[{scope:'codex',state:'off',tokens:1000},{scope:'gemini',state:'off',tokens:240}]},
-          busy:false,fmt:context.fmt,agentOf:()=>({name:'Codex'}),toast(t){toastText=t;},refresh:async()=>{},
-          tokenClause:M.tokenClause,plural:M.plural};
-        await M.allOn.call(many);messages.all=toastText;
-        return messages;""")
-        self.assertIn("turned off in Codex.", out["off"])
-        self.assertIn("frees about 1,240 tokens of that agent's budget", out["off"])
-        self.assertIn("uses about 1,240 tokens", out["on"])
-        self.assertNotIn("token", out["zero"])
-        self.assertIn("turned on everywhere.", out["all"])
-        self.assertIn("uses about 1,240 tokens across 2 agents", out["all"])
-        for text in out.values():
-            self.assertNotIn(". —", text, "a token clause must not follow a full stop with a dash")
-
     def test_every_ai_tool_has_its_own_heading_while_ai_is_off(self):
         # The unconfigured fallback heading map once lacked "ai-concise", so
         # that page alone was titled "AI assist" until a model was connected.

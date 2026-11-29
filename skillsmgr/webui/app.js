@@ -26,7 +26,6 @@ const { plural, join, words, titleCase, shortPath, BROKEN_WHY, documentPreview, 
 /* ---------- Icons (constant, trusted markup) ---------- */
 const PATHS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>',
   ok: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   warn: '<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 17v.01"/>',
@@ -38,10 +37,8 @@ const PATHS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
   share: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
-  home: '<path d="m4 11 8-7 8 7"/><path d="M6 10v10h12V10"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/>',
-  inbox: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l1 8v6H4v-6Z"/>',
   tools: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   upload: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>',
@@ -146,7 +143,6 @@ const trackingMixin = {
     },
 
     trackAgent(id) { return this.trackAgents.find((a) => a.id === id) || null; },
-    trackingTrackable(id) { const a = this.trackAgent(id); return !!a && a.tracked; },
     /* The document to send: the saved settings, with the effective tracked set
      * written out the first time the user chooses (the server marks every
      * agent found at that moment as seen). */
@@ -1074,7 +1070,6 @@ const app = createApp({
     },
     agentInfos() { return this.m ? this.m.infos.filter((i) => !i.agent.library) : []; },
     shelfSkills() { return this.m?.skills.filter((s) => s.status.key !== "note") || []; },
-    sharedSkills() { return this.shelfSkills.filter((s) => s.tools.length > 1).sort((a, b) => b.tools.length - a.tools.length || a.name.localeCompare(b.name)).slice(0, 3); },
     shelfTotal() { return this.shelfSkills.length; },
     commandGroups() {
       if (!this.dialog?.commands) return [];
@@ -1216,18 +1211,8 @@ const app = createApp({
       const have = new Set(this.skill.copies.map((c) => c.scope));
       return this.m.agents.filter((a) => !a.library && a.writable && !have.has(a.id));
     },
-    lengthPct() {
-      const c = this.skill && this.skill.primary;
-      const a = c && this.agentOf(c.scope);
-      return a && a.limit ? Math.round((this.skill.tokens / a.limit) * 1000) / 10 : 0;
-    },
     brokenText() { const b = this.skill && this.skill.broken[0]; return b ? (BROKEN_WHY[b.kind] || BROKEN_WHY.invalid)[1] : ""; },
     brokenAction() { const p = this.m && this.skill ? this.m.problems.find((x) => x.id === "bad:" + this.skill.name) : null; return p ? p.action : "Show me how"; },
-    matchLabel() {
-      const n = this.skill ? this.skill.differing.length : 0;
-      return n === 1 ? `Make ${this.agentOf(this.skill.differing[0].scope).name}'s copy match` : `Make ${n} copies match`;
-    },
-    queue() { return this.m?.problems || []; },
     themeLabel() { return { system: "follows your computer", light: "light", dark: "dark" }[this.theme]; },
     themeIcon() { return PATHS[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
     createTargets() {
@@ -1715,16 +1700,6 @@ const app = createApp({
       return async () => { for (const [n, scope, snap, off] of list) await this.restoreSyncText(n, scope, snap, off); };
     },
     skipText(skipped) { return skipped.length ? ` ${skipped.length} could not be changed: ${skipped.map((s) => this.friendly(s.reason)).slice(0, 2).join("; ")}.` : ""; },
-    /* A copy's observed token count is what its agent would spend on it; say so
-     * when a switch changes that, and stay silent when the count is unknown. */
-    tokenClause(tokens, turning) {
-      const n = Number(tokens) || 0;
-      if (n <= 0) return "";
-      // A sentence of its own: the toast already ends its first sentence with
-      // a full stop, and "Codex. — frees" read as a typo.
-      return turning === "off" ? ` That frees about ${this.fmt(n)} tokens of that agent's budget.` : ` It uses about ${this.fmt(n)} tokens.`;
-    },
-
     reviewReaderChange(copy) {
       const place = copy && this.tableColumns.find((column) => columnScopes(column).includes(copy.scope));
       if (place) this.tableSelect({ name: this.skill.name, agent: place.id });
@@ -1753,39 +1728,6 @@ const app = createApp({
     /* A followed link (SCOPE-2) is read-only: it belongs to the agent whose
      * folder it lives in, and a write here would land in that other copy. */
     readOnlyWhy(c) { const from = c && c.linkFrom ? this.shortPath(c.linkFrom) : "another folder"; return `This is a link into ${from}; change it in that agent's copy.`; },
-    async toggleCopy(c) {
-      if (c && c.readOnly) { this.toast(this.readOnlyWhy(c), { err: true }); return; }
-      const name = this.skill.name, to = c.state === "on" ? "disable" : "enable";
-      const clause = this.tokenClause(c.tokens, to === "disable" ? "off" : "on");
-      this.busy = true;
-      try {
-        await api(`/api/skills/${encodeURIComponent(name)}/${to}?scope=${encodeURIComponent(c.scope)}`, { method: "POST" });
-        await this.refresh();
-        const back = to === "disable" ? "enable" : "disable";
-        this.toast(`${name} turned ${to === "disable" ? "off" : "on"} in ${this.agentOf(c.scope).name}.${clause}`, { undo: async () => { await api(`/api/skills/${encodeURIComponent(name)}/${back}?scope=${encodeURIComponent(c.scope)}`, { method: "POST" }); } });
-      } catch (e) { this.toast(e.message, { err: true }); await this.refresh(); } finally { this.busy = false; }
-    },
-    async allOn() {
-      const s = this.skill; this.busy = true; const turned = [];
-      const gained = s.copies.filter((x) => x.state === "off" && !x.readOnly).reduce((n, x) => n + (Number(x.tokens) || 0), 0);
-      try {
-        for (const c of s.copies.filter((x) => x.state === "off" && !x.readOnly)) { await api(`/api/skills/${encodeURIComponent(s.name)}/enable?scope=${encodeURIComponent(c.scope)}`, { method: "POST" }); turned.push(c.scope); }
-        await this.refresh();
-        const clause = gained > 0 ? ` That uses about ${this.fmt(gained)} tokens across ${plural(turned.length, "agent")}.` : "";
-        this.toast(`${s.name} turned on everywhere.${clause}`, { undo: async () => { for (const sc of turned) await api(`/api/skills/${encodeURIComponent(s.name)}/disable?scope=${encodeURIComponent(sc)}`, { method: "POST" }); } });
-      } catch (e) { this.toast(e.message, { err: true }); await this.refresh(); } finally { this.busy = false; }
-    },
-    async turnOffIn(s, scope) {
-      this.busy = true; const name = s.name;
-      const c = s.copies.find((x) => x.scope === scope);
-      if (!c || c.readOnly) { this.busy = false; if (c) this.toast(this.readOnlyWhy(c), { err: true }); return; }
-      const clause = this.tokenClause(c && c.tokens, "off");
-      try {
-        await api(`/api/skills/${encodeURIComponent(name)}/disable?scope=${encodeURIComponent(scope)}`, { method: "POST" });
-        await this.refresh();
-        this.toast(`${name} turned off in ${this.agentOf(scope).name}.${clause}`, { undo: async () => { await api(`/api/skills/${encodeURIComponent(name)}/enable?scope=${encodeURIComponent(scope)}`, { method: "POST" }); } });
-      } catch (e) { this.toast(e.message, { err: true }); } finally { this.busy = false; }
-    },
     fixSkillBad() {
       const p = this.m.problems.find((x) => x.id === "bad:" + this.skill.name);
       if (p?.fixable) this.reviewReaderChange(this.skill.broken[0]);
@@ -2447,11 +2389,6 @@ const app = createApp({
       const issue = this.tableProblems.find((item) => item.name === skillName && item.type !== "unreadable");
       Router.go(Router.routeHref("attention", { item: issue?.id }));
     },
-    reviewProblemHref(problem) {
-      if (problem.noteOnly) return Router.skillHref(problem.skill);
-      if (problem.key === "info") return Router.toolHref("quality");
-      return Router.routeHref("attention", { item: problem.id });
-    },
     showRouteScreen() {
       const next = this.route;
       this.updatePageTitle();
@@ -2597,77 +2534,6 @@ app.component("logo", {
   template: '<span :class="[\'logo\', size]" aria-hidden="true">'
     + '<span v-if="agent.mark" class="agm" :data-a="agent.mark"></span>'
     + '<span v-else>{{ agent.initials }}</span></span>',
-});
-
-app.component("listing-budgets", {
-  props: { records: Array, locale: { type: String, default: "system" } },
-  data() { return { report: null, loading: false, error: "", generation: 0 }; },
-  computed: {
-    sections() {
-      return [["claude_listing", "Claude Code", "chars"], ["codex_listing", "Codex", "tokens"]].flatMap(([key, label, unit]) => {
-        const section = this.report && this.report[key];
-        if (!section || !section.instances_observed) return [];
-        const budget = section.budget || {};
-        const statuses = { within_budget: "Within the estimated budget", over_budget_estimate: "Over the estimated budget", no_instances: "No model-visible entries" };
-        const unknown = !Object.prototype.hasOwnProperty.call(statuses, section.status);
-        const metadataUnknown = Number((section.unknown_metadata || {}).total || 0) > 0;
-        const status = unknown ? (metadataUnknown ? "Listing unknown: invocation metadata unreadable" : "Budget unknown") : statuses[section.status];
-        return [{ key, label, unit, used: unit === "chars" ? section.listing_chars : section.listing_tokens_estimate,
-          budget: unknown && !metadataUnknown ? null : unit === "chars" ? budget.budget_chars_estimate : budget.budget_tokens,
-          subtotal: metadataUnknown,
-          basis: budget.basis || "Budget basis unavailable",
-          cuts: (section.largest_cuts || section.entries || []).filter((e) => Number(e.cut_chars) > 0)
-            .sort((a, b) => Number(b.cut_chars) - Number(a.cut_chars) || String(a.name).localeCompare(String(b.name))).slice(0, 20),
-          thin: (section.entries || []).filter((e) => e.thin).map((e) => e.name).sort(),
-          status, partial: section.confidence === "partial", over: section.status === "over_budget_estimate",
-          fill: !unknown && Number(unit === "chars" ? budget.budget_chars_estimate : budget.budget_tokens) > 0
-            ? Math.min(100, Math.max(1.5, 80 * Number(unit === "chars" ? section.listing_chars : section.listing_tokens_estimate) / Number(unit === "chars" ? budget.budget_chars_estimate : budget.budget_tokens))) : null }];
-      });
-    },
-  },
-  watch: { records: { immediate: true, handler() { this.load(); } } },
-  beforeUnmount() { this.generation++; },
-  methods: {
-    fmtN(value) { return Domain.numberFormatter(this.locale === "system" ? undefined : this.locale).format(Number(value || 0)); },
-    async load() {
-      const generation = ++this.generation;
-      this.loading = true; this.error = ""; this.report = null;
-      try {
-        const envelope = await api("/api/doctor?scope=all&hygiene=1");
-        if (generation !== this.generation) return;
-        if (!envelope || !envelope.hygiene) throw new Error("No listing evidence returned");
-        const { claude_listing, codex_listing } = envelope.hygiene;
-        if (!claude_listing || !codex_listing) throw new Error("Incomplete listing evidence");
-        this.report = markRaw({ claude_listing, codex_listing });
-      } catch (e) {
-        if (generation === this.generation) this.error = "Couldn't read listing estimates. Retry, or open Tools → Quality.";
-      } finally {
-        if (generation === this.generation) this.loading = false;
-      }
-    },
-  },
-  template: `<section class="card" aria-label="Skill listing budgets" :aria-busy="loading">
-    <h2>Skill listing budgets</h2>
-    <p class="sub">Names and descriptions shown to the model. Estimates; agent loading is not verified.</p>
-    <p class="sub" v-if="loading" role="status">Reading listing estimates…</p>
-    <p class="state-note err" v-else-if="error" role="alert">{{ error }} <button type="button" class="btn btn-line btn-sm" @click="load()">Retry listing estimates</button></p>
-    <template v-else>
-      <div class="listing-budget" v-for="section in sections" :key="section.key">
-        <h3>{{ section.label }} <span v-if="section.over" class="pill warn lb-pill">Over</span></h3>
-        <p class="num lb-num"><template v-if="section.subtotal">Known subtotal: </template>~{{ fmtN(section.used) }} {{ section.unit === "chars" ? "characters" : "tokens" }}<template v-if="section.budget != null"> of ~{{ fmtN(section.budget) }}</template></p>
-        <div class="track" v-if="section.fill != null" role="img" :aria-label="section.status"><i :class="{ warn: section.over }" :style="{ width: section.fill + '%' }"></i><span class="lim" style="left:80%"></span></div>
-        <p class="sub">{{ section.status }}{{ section.partial ? ", from partial evidence" : "" }}.</p>
-        <details class="listing-cuts"><summary>How this is estimated</summary><p class="sub">{{ section.basis }}</p></details>
-        <details v-if="section.cuts.length" class="listing-cuts"><summary>{{ section.cuts.length }} description{{ section.cuts.length === 1 ? "" : "s" }} cut before the model sees {{ section.cuts.length === 1 ? "it" : "them" }}</summary>
-          <ul><li v-for="e in section.cuts" :key="e.name"><span class="mono">{{ e.name }}</span> loses {{ fmtN(e.cut_chars) }} of {{ fmtN(e.description_chars) }} characters</li></ul></details>
-        <details v-if="section.thin.length" class="listing-cuts"><summary>{{ section.thin.length }} description{{ section.thin.length === 1 ? " is" : "s are" }} too short to route on</summary>
-          <p class="sub">Under 20 characters, the model has almost nothing to choose {{ section.thin.length === 1 ? "this skill" : "these skills" }} by.</p>
-          <ul><li v-for="n in section.thin.slice(0, 20)" :key="n"><span class="mono">{{ n }}</span></li></ul></details>
-      </div>
-      <p class="sub" v-if="!sections.length">No Claude Code or Codex listing instances observed.</p>
-      <a class="see-all" href="#/advanced/quality">Review listing evidence <ic name="arrow" cls="i-s"></ic></a>
-    </template>
-  </section>`,
 });
 
 app.component("library-tools", window.SkillsV2LibraryTools);

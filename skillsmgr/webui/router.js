@@ -8,7 +8,7 @@
     ["recovery", "trash"], ["tools", "advanced"], ["tools/settings", "settings"], ["advanced/settings", "settings"],
   ]);
   const titles = {
-    skills: "Skills", home: "Agents overview", map: "Sync map", inbox: "Needs attention",
+    skills: "Skills", inbox: "Needs attention",
     recovery: "Trash & backups", tools: "Advanced", tracking: "What to track", missing: "Page not found",
   };
 
