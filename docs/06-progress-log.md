@@ -14,6 +14,22 @@ decisions from several perspectives and check their assumptions. It
 directs agents to use relevant tools already available on this laptop
 and to learn from suitable free tools and open-source projects.
 
+## 2026-11-29 — Faster local test runs
+
+**[NOTE]** Profiling one interpreter showed the unit suite is mostly
+waiting: 75 s of CPU in 224 s of wall time, with the 30 slowest tests adding
+up to about 60 s. A RAM-backed temp root saved only about 11%. Four
+concurrent shards, each with its own temp root, finished in 71 s with all
+2,568 tests green, so `tools/parallel_tests.py` does that with the standard
+library only. It repeats the setup module in every shard, as discovery
+does, and fails unless the shards add up to the discovered count. Four
+interpreters took about 5 minutes instead of about 16. CI, the release
+checks and the documented ladder still use `discover`. The e2e script is
+one sequential browser session and is not sharded: its scenarios share
+fixture state, and a run under memory pressure (7 GB of swap in use, other
+desktop apps open) failed four unrelated scenarios once, then passed
+three times. Run it alone.
+
 ## 2026-11-29 — Phase 6 review follow-ups
 
 **[NOTE]** A multi-reviewer pass over `6e7412a` found no runtime defect in
