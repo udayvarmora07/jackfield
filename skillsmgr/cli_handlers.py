@@ -929,6 +929,15 @@ def _print_doctor_index_report(report: dict) -> None:
         print(f"  database integrity check failed: {integrity}")
 
 
+def _name_skills_table(hygiene: dict) -> None:
+    """Point both CLI output formats to the current comparison workflow."""
+    for finding in hygiene.get("findings", ()):
+        if finding["category"] == "divergent-name":
+            finding["recommendation"] = finding["recommendation"].replace(
+                "web UI Sync map", "web UI Skills table", 1
+            )
+
+
 def cmd_doctor(args, store: Store) -> int:
     scope = scope_from_args(args)
     doctor.require_scope(scope)
@@ -937,6 +946,7 @@ def cmd_doctor(args, store: Store) -> int:
         return _cmd_doctor_explain(args, explain_consumer)
     hygiene = bool(getattr(args, "hygiene", False))
     report = doctor.doctor_report(store, scope, hygiene=hygiene)
+    _name_skills_table(report.get("hygiene", {}))
     if args.json:
         _print_json(report)
         return EXIT_OK

@@ -7,6 +7,12 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-29 — Phase 7 Doctor guidance
+
+**[NOTE]** Doctor names the Skills table in the CLI's text and JSON guidance
+for divergent copies. The contract exercises both formats and keeps the
+`update preview` option. No Python function was removed.
+
 ## 2026-11-29 — Phase 7 unused stylesheet rules
 
 **[NOTE]** Removed 289 unmatched selector blocks and 10 empty media wrappers

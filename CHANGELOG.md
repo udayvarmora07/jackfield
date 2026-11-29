@@ -107,6 +107,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- Doctor's first-run guidance points to the Skills table for copy comparisons.
 - Skill readers and editor previews now render Markdown tables, nested lists,
   task checkboxes, headings, quotes and code consistently. Wide tables scroll
   within the reader and can be scrolled with the keyboard.

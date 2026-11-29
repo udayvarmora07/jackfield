@@ -167,7 +167,9 @@ class FirstRunGuidanceTests(unittest.TestCase):
         _, raw, _ = self.invoke(["doctor", "--scope", "all", "--hygiene", "--json"])
         finding = next(f for f in json.loads(raw)["hygiene"]["findings"] if f["category"] == "divergent-name")
         self.assertIn("update preview", finding["recommendation"])
-        self.assertIn("Sync map", finding["recommendation"])
+        self.assertIn("Skills table", finding["recommendation"])
+        _, text, _ = self.invoke(["doctor", "--scope", "all", "--hygiene"])
+        self.assertIn("Compare the exact copies in the web UI Skills table", text)
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission remedy")
     def test_sticky_shared_root_never_gets_a_chmod_recommendation(self):
