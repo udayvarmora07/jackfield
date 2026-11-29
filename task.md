@@ -72,6 +72,8 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] Phase 6 · Phone layouts. Q10 sets the 600px cut-over. Skills row
   sheets, sticky draft actions and phone confirmations are covered by the
   browser scenarios. See @docs/62-redesign-review-2026-11-28.md.
+- [x] Large-text phone check. One e2e scenario audits twelve routes at
+  320px with large text in both themes.
 - [x] Faster local test runs. `tools/parallel_tests.py` shards the unit
   suite (about 3x sooner); the e2e script stays sequential.
 - [x] Phase 6 review follow-ups. Breakpoint contract test now scans every

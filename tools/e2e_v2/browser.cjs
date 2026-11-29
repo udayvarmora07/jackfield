@@ -3955,6 +3955,33 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
       await page.setViewportSize({width:1280,height:900}); await theme('light');
     }
   });
+  // Large text on the smallest phone is where a layout that fits at standard size breaks first:
+  // buttons wrap past their box and rows grow past the width. Measure the main screens there.
+  await test('Phone screens keep targets and width at large text in both themes', async () => {
+    const findings = [];
+    const routes = ['skills','skills/same-everywhere','skills/same-everywhere/edit','new','attention','trash',
+      'advanced','settings','settings/tracking','advanced/doctor','advanced/profiles','not-a-real-page'];
+    try {
+      for (const mode of ['light','dark']) {
+        await page.setViewportSize({width:390,height:844});
+        await go('settings'); await theme(mode);
+        await page.evaluate(() => localStorage.setItem('skillsmgr-text-size','large'));
+        await page.setViewportSize({width:320,height:568});
+        for (const route of routes) {
+          await go(route);
+          const welcome = page.getByRole('button',{name:'Show my skills'});
+          if (await welcome.isVisible()) await welcome.click();
+          assert.equal(await page.locator('html').getAttribute('data-text-size'), 'large', `${route}: large text must be applied`);
+          await frames();
+          await phoneAudit(`${mode} 320px large text ${route}`, findings);
+        }
+      }
+    } finally {
+      await page.evaluate(() => localStorage.setItem('skillsmgr-text-size','standard'));
+      await page.setViewportSize({width:1280,height:900});
+    }
+    assert.deepEqual(findings, [], findings.join('\n'));
+  });
   await test('Phase 6 phone target and overflow sweep', async () => {
     const findings = [];
     const widths = [[320,568],[375,812],[390,844]];

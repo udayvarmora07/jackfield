@@ -14,6 +14,19 @@ decisions from several perspectives and check their assumptions. It
 directs agents to use relevant tools already available on this laptop
 and to learn from suitable free tools and open-source projects.
 
+## 2026-11-29 — Large text on the smallest phone
+
+**[NOTE]** Reading the public `mobile-agent-testers` project (MIT) showed a
+test axis the suite lacked: its personas include the largest text size on a
+small phone, where it found a blocker in another app. Jackfield has a
+"large" text size, but only the Settings round trip used it. A new e2e
+scenario sets large text at 320px and runs the target-size and overflow
+audit over twelve routes in both themes. It found no problems, takes about
+ten seconds, and failed with a named selector when a probe forced an
+overflow. No code from that project was copied. The agent-driven runs it
+offers need a Claude token and repository secrets, and their findings vary
+from run to run, so they are not part of the gate.
+
 ## 2026-11-29 — Faster local test runs
 
 **[NOTE]** Profiling one interpreter showed the unit suite is mostly
