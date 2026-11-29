@@ -80,7 +80,9 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   width query; e2e gaps from the review are covered; records corrected.
 - [x] Expand @AGENTS.md guidance on research, reasoning from several
   perspectives and using local and open-source tools.
-- [/] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
+- [x] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
+  All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46288249862)
+  passed on `140e988`.
   The end-to-end runner can collect CSS rule usage and computed styles. The
   canonical-token pass removes 52 aliases, and the CSS gate rejects their return.
   The retired Sync map is removed. Saved links still open the Skills table.

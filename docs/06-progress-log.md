@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-29 — Phase 7 verified on main
+
+**[NOTE]** The eight removal and documentation commits landed through
+`140e988`. The final local suites ran 2,560 tests per Python version from
+3.11 through 3.14, with 12–13 skips per version and no failures. All 146
+Chromium scenarios passed. All 872 computed-style snapshots
+matched the baseline with the same synthetic fixture paths, timestamps and
+browser preferences. All 17 hosted jobs passed, including the standard
+headless Chrome run. [GitHub CI](https://github.com/udayvarmora07/jackfield/actions/runs/46288249862)
+
 ## 2026-11-29 — Phase 7 web UI documentation
 
 **[NOTE]** The web UI docs describe the four shipped places, the phone tab bar,

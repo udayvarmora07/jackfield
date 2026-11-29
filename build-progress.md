@@ -49,7 +49,9 @@ Jackfield name and mark. Their project sources are in `branding/jackfield/`.
   [phone audit](docs/62-redesign-review-2026-11-28.md#phase-6-audit)
   and [GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46173130577).
   The docs follow-up `378997e` passed all 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46174098612).
-- [ ] Phases 7–8 · Migration cleanup and acceptance.
+- [x] Phase 7 · Removal and docs landed on `main` through `140e988`.
+  All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46288249862) passed.
+- [ ] Phase 8 · Acceptance.
 
 ## Paper review fixes
 
