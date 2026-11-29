@@ -80,7 +80,8 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   width query; e2e gaps from the review are covered; records corrected.
 - [x] Expand @AGENTS.md guidance on research, reasoning from several
   perspectives and using local and open-source tools.
-- [ ] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
+- [/] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
+  The end-to-end runner can collect CSS rule usage and computed styles.
 - [ ] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.
 

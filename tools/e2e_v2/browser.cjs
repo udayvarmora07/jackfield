@@ -1,6 +1,8 @@
 /* Optional developer-only browser checks; launched by run.py with isolated HOME/data. */
 const {chromium, firefox} = require('playwright');
 const assert = require('node:assert/strict');
+const {execFileSync} = require('node:child_process');
+const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = process.env.BROWSER_TEST_ROOT, base = process.env.BROWSER_TEST_BASE;
@@ -9,9 +11,145 @@ if (new URL(base).hostname!=='127.0.0.1' || new URL(base).protocol!=='http:' || 
 const home = process.env.BROWSER_TEST_HOME, results = [], exceptions = [];
 const engine = process.env.BROWSER_TEST_ENGINE;
 const headed = process.env.BROWSER_TEST_HEADED === '1';
-let failed = 0, browser;
+const coverageDir = process.env.JF_CSS_COVERAGE;
+const snapshotDir = process.env.JF_STYLE_SNAPSHOT;
+const styleProperties = [
+  'color', 'background-color', 'background-image', 'fill', 'stroke', 'opacity',
+  'border-top', 'border-right', 'border-bottom', 'border-left', 'border-radius', 'outline', 'box-shadow',
+  'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-decoration-line',
+  'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'gap', 'display', 'position', 'visibility', 'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
+  'top', 'right', 'bottom', 'left', 'z-index', 'transform', 'overflow-x', 'overflow-y', 'align-items',
+  'justify-content', 'grid-template-columns', 'content', 'mask-image',
+];
+let failed = 0, browser, currentTest;
 function record(name, status, detail='') { results.push({name, status, detail}); console.log(`${status} ${name}${detail ? ': '+detail : ''}`); }
-async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.includes(process.env.BROWSER_TEST_FILTER)) return; try { await fn(); record(name, 'PASS'); } catch (e) { failed++; record(name, 'FAIL', String(e.message)); } }
+async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.includes(process.env.BROWSER_TEST_FILTER)) return; currentTest = name; try { await fn(); record(name, 'PASS'); } catch (e) { failed++; record(name, 'FAIL', String(e.message)); } }
+
+function trackCSS(browser) {
+  assert(!process.env.BROWSER_TEST_FILTER, 'CSS coverage requires the complete browser suite');
+  fs.mkdirSync(coverageDir, {recursive:true});
+  const report = path.join(coverageDir, 'unused-rules.json');
+  assert(!fs.existsSync(report), 'Use a fresh CSS coverage directory');
+  const inventory = JSON.parse(execFileSync(process.env.BROWSER_TEST_PYTHON,
+    [path.join(__dirname, '../css_unused.py'), '--rules'], {encoding:'utf8'}));
+  const sources = Object.fromEntries(Object.keys(inventory).map(name =>
+    [name, fs.readFileSync(path.join(__dirname, '../../skillsmgr/webui', name), 'utf8')]));
+  const observed = new Set();
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => {
+    const context = await newContext(...args);
+    const newPage = context.newPage.bind(context);
+    const close = context.close.bind(context);
+    const harvesters = [];
+    context.newPage = async (...args) => {
+      const page = await newPage(...args);
+      const start = () => page.coverage.startCSSCoverage({resetOnNavigation:false});
+      const harvest = async () => {
+        for (const entry of await page.coverage.stopCSSCoverage()) {
+          const url = new URL(entry.url);
+          const name = url.pathname.slice(1);
+          if (url.origin !== base || !Object.hasOwn(inventory, name)) continue;
+          assert(entry.text === sources[name], `Coverage loaded a different source for ${name}`);
+          observed.add(name);
+          for (const rule of inventory[name]) {
+            rule.used ||= entry.ranges.some(range => range.start < rule.end && range.end > rule.start);
+          }
+        }
+      };
+      await start();
+      harvesters.push(harvest);
+      // Chromium can discard the old renderer's ranges on a full navigation.
+      // Harvest before it goes away and restart before the next load.
+      for (const method of ['goto', 'reload']) {
+        const navigate = page[method].bind(page);
+        page[method] = async (...args) => {
+          await harvest();
+          await start();
+          return navigate(...args);
+        };
+      }
+      return page;
+    };
+    context.close = async (...args) => {
+      try {
+        for (const harvest of harvesters) await harvest();
+      } finally { await close(...args); }
+    };
+    return context;
+  };
+  return () => {
+    assert.equal(observed.size, Object.keys(inventory).length, 'Every scanned stylesheet must load in Chromium');
+    const unused = Object.fromEntries(Object.entries(inventory).map(([name, rules]) =>
+      [name, rules.filter(rule => !rule.used).map(({selector, line}) => ({selector, line}))]));
+    fs.writeFileSync(report, JSON.stringify(unused, null, 2) + '\n', {flag:'wx'});
+  };
+}
+
+const snapshotOccurrences = new Map();
+async function takeStyleSnapshot(page, label) {
+  const test = currentTest;
+  const sample = await page.evaluate(async ({properties, fixtureRoot}) => {
+    // Sample the settled state of finite transitions and entrance animations.
+    await Promise.all(document.getAnimations()
+      .filter(animation => animation.playState === 'running' && Number.isFinite(animation.effect.getComputedTiming().endTime))
+      .map(animation => animation.finished.catch(() => {})));
+    const roots = document.querySelectorAll('header.jf-top, main, nav.jf-phone, .jf-toasts, .scrim, [role="dialog"], dialog[open]');
+    const elements = [];
+    const visited = new Set();
+    const originalText = new Map();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const fixtureLabel = '/tmp/jackfield-e2e/skillsmgr-e2e-fixture0';
+    // Run folders are randomized for isolation. That changes wrapping in
+    // displayed paths, so give only their temporary prefix a consistent width.
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.data.includes(fixtureRoot)) continue;
+      originalText.set(node, node.data);
+      node.data = node.data.replaceAll(fixtureRoot, fixtureLabel);
+    }
+    function visit(element, key) {
+      if (visited.has(element)) return;
+      visited.add(element);
+      const style = getComputedStyle(element);
+      const values = style => properties.map(property => style.getPropertyValue(property));
+      elements.push([key, ...values(style)]);
+      for (const pseudo of ['::before', '::after']) {
+        const style = getComputedStyle(element, pseudo);
+        if (style.content !== 'none' && style.content !== 'normal') elements.push([key + pseudo, ...values(style)]);
+      }
+      if (element.matches('dialog[open]')) elements.push([key + '::backdrop', ...values(getComputedStyle(element, '::backdrop'))]);
+      for (const [index, child] of Array.from(element.children).entries()) {
+        visit(child, `${key}/${child.localName}[${index}]`);
+      }
+    }
+    try {
+      for (const [index, root] of Array.from(roots).entries()) {
+        if (root.matches('[role="dialog"], dialog') && !root.getClientRects().length) continue;
+        visit(root, `${root.localName}[${index}]`);
+      }
+      for (const root of [document.documentElement, document.body]) {
+        const style = getComputedStyle(root);
+        elements.unshift([root.localName, ...properties.map(property => style.getPropertyValue(property))]);
+      }
+    } finally {
+      for (const [node, content] of originalText) node.data = content;
+    }
+    const {theme, themePreference, textSize} = document.documentElement.dataset;
+    return [{theme, themePreference, textSize,
+      reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
+      forcedColors:matchMedia('(forced-colors: active)').matches,
+      width:innerWidth, height:innerHeight}, elements];
+  }, {properties:styleProperties, fixtureRoot:root});
+  const [settings, elements] = sample;
+  const scenario = {test, label, ...settings};
+  const id = createHash('sha256').update(JSON.stringify(scenario)).digest('hex');
+  const occurrence = (snapshotOccurrences.get(id) ?? 0) + 1;
+  snapshotOccurrences.set(id, occurrence);
+  const filename = `${id}-${occurrence}.jsonl`;
+  fs.writeFileSync(path.join(snapshotDir, filename),
+    [JSON.stringify({...scenario, properties:styleProperties}), ...elements.map(row => JSON.stringify(row))].join('\n') + '\n', {flag:'wx'});
+}
+
 (async () => {
   if (engine === 'firefox') {
     browser = await firefox.launch({headless: !headed});
@@ -23,6 +161,11 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
   }
   const browserVersion = browser.version();
   console.log(`Browser: ${engine} ${browserVersion}`);
+  const reportCSS = coverageDir && engine === 'chromium' ? trackCSS(browser) : null;
+  if (snapshotDir) {
+    fs.mkdirSync(snapshotDir, {recursive:true});
+    assert(!fs.readdirSync(snapshotDir).some(name => /^[a-f\d]{64}-\d+\.jsonl$/.test(name)), 'Use a fresh style snapshot directory');
+  }
   const context = await browser.newContext({viewport:{width:1280,height:900}});
   const page = await context.newPage(); page.setDefaultTimeout(5000);
   page.on('pageerror', e => exceptions.push(e.message));
@@ -53,6 +196,7 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
         quiet = requests.size ? 0 : quiet + 1;
       }
       if (route.startsWith('skill/')) await target.locator('.jf-reader-heading').waitFor();
+      if (snapshotDir) await takeStyleSnapshot(target, route);
     } finally {
       target.off('request', start);
       target.off('requestfinished', finish);
@@ -195,6 +339,9 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
       for (const mode of ['light', 'dark']) {
         for (const reduced of [false, true]) {
           await page.emulateMedia({colorScheme:mode, reducedMotion:reduced ? 'reduce' : 'no-preference'});
+          if (snapshotDir) {
+            await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+          }
           await theme(mode);
           await check(reduced);
         }
@@ -3974,6 +4121,7 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
           assert.equal(await page.locator('html').getAttribute('data-text-size'), 'large', `${route}: large text must be applied`);
           await frames();
           await phoneAudit(`${mode} 320px large text ${route}`, findings);
+          if (snapshotDir) await takeStyleSnapshot(page, 'Large text: ' + route);
         }
       }
     } finally {
@@ -4000,6 +4148,7 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
         await page.setViewportSize({width,height});
         await frames();
         await phoneAudit(`${mode} ${width}px ${state}`, findings);
+        if (snapshotDir) await takeStyleSnapshot(page, state);
       }
     };
     const closeDialog = async () => {
@@ -4141,6 +4290,7 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
     }
   });
   await test('No uncaught page errors',async()=>assert.deepEqual(exceptions,[]));
+  if (reportCSS && !failed) { await context.close(); reportCSS(); }
   record('Coverage limit','NOTE','Actual browser zoom is checked only in headed Chrome. Screen-reader and perceptual review require a person.');
   fs.writeFileSync(path.join(root,'results.json'),JSON.stringify({engine,browserVersion,results,failures:failed},null,2)+'\n');await browser.close();process.exitCode=failed?1:0;
 })().catch(e=>{console.error(e);process.exitCode=2}).finally(async()=>{if(browser)await browser.close();});

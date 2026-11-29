@@ -138,8 +138,14 @@ def main():
                 print(f'Open {url}/ in a fresh browser profile. Press Ctrl-C here when finished.', flush=True)
                 return server.wait()
             browser_env['BROWSER_TEST_BASE'] = url
+            browser_env['BROWSER_TEST_PYTHON'] = sys.executable
+            # Opt-in style evidence adds protocol traffic and filesystem I/O.
+            # The default CI deadline and all browser assertions stay the same.
+            instrumented = browser_env.get('JF_STYLE_SNAPSHOT') or (
+                args.browser == 'chromium' and browser_env.get('JF_CSS_COVERAGE')
+            )
             result = subprocess.run([_node(), str(Path(__file__).with_name('browser.cjs'))],
-                                    cwd=REPO, env=browser_env, timeout=360)
+                                    cwd=REPO, env=browser_env, timeout=540 if instrumented else 360)
             return result.returncode
         except KeyboardInterrupt:
             return 130

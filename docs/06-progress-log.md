@@ -7,6 +7,17 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-29 — Phase 7 verification tooling
+
+**[NOTE]** `JF_CSS_COVERAGE` collects Chromium's matched rule ranges from
+each page and writes `unused-rules.json`. The static inventory reads 840
+selector blocks in `styles.css`, 297 in `tools.css` and 545 in `layout.css`.
+`tools/css_unused.py` checks class names against the HTML and JavaScript.
+`JF_STYLE_SNAPSHOT` records computed styles after routes settle and during
+the phone sweep, including expanded sheets and dialogs. The snapshot uses a
+fixed display prefix for the randomized fixture directory. Opt-in collection
+has its own outer timeout. The default suite retains its 360-second deadline.
+
 ## 2026-11-28 — Research and tools guidance
 
 **[NOTE]** @AGENTS.md asks agents to research throughout the task, examine
