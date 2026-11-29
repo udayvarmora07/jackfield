@@ -160,7 +160,9 @@ window.Jackfield.register((app) => {
       restoreSheetFocus() {
         if (this.restorePending) return;
         this.restorePending = true;
-        const opener = this.sheetOpener;
+        // The opener matters only for the phone sheet. On desktop the grid cell the keyboard last
+        // reached keeps focus, as it did before sheets existed.
+        const opener = this.sheetViewport ? this.sheetOpener : null;
         this.sheetOpener = null;
         this.$nextTick(() => {
           try {

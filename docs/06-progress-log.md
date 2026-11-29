@@ -35,6 +35,18 @@ discard sheet at 390px as well as 320px, focus return after a toggle, the
 long Attention and Trash lists in the touch-target sweep, and two animation
 frames after each viewport change. Probes that broke the keyboard-scroll,
 focus-return and scrolling assertions each failed their test.
+Paper layouts now treat exactly 900px as wide, matching the Sheet's
+`width < 900px`, and the contract test enforces it. The review's worry
+that the bottom tabs stretch into the safe-area inset did not hold: the
+existing `.bottomnav` padding already reserves it. A phone test now
+fails if that padding goes. On desktop,
+closing the panel returns focus to the grid cell the keyboard last
+reached. The audit table has a Status column, and the checks emulation
+cannot give (a real phone, screen readers, headed zoom) are Q13. Further
+e2e coverage: a settled-render wait, fresh loads at 320 and 375px,
+focusable controls hidden from assistive technology, the Undo toast and a
+completed repair at 390px, and click plus keyboard on the tabs in both
+themes.
 `AGENTS.md` again asks for suitability checks before installing external
 code. Q10 keeps "Developer" as owner, and the status page links both CI runs.
 

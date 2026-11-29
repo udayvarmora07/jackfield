@@ -73,6 +73,12 @@ class CssTokenReferenceTests(unittest.TestCase):
                     for kind, width in _width_conditions("@media " + query + " {"):
                         self.assertIn(width, {phone, phone + 1, 899, 900, 901})
 
+        # The Sheet starts below 900px (app.js `width < 900px`), so the Paper layouts must not
+        # treat exactly 900px as narrow: a 900px max-width or a 901px min-width would.
+        layout = _width_conditions((WEBUI / "layout.css").read_text(encoding="utf-8"))
+        self.assertIn(("max", 899), layout)
+        self.assertFalse({c for c in layout if c[1] in (900, 901)}, "layout.css must use width < 900px")
+
         # Design System components keep their own 640px list fold (Q10). Nothing else may use it.
         system = (WEBUI / "system.css").read_text(encoding="utf-8")
         self.assertEqual({c for c in _width_conditions(system) if c[1] in near}, {("max", 640)})

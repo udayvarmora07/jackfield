@@ -41,13 +41,17 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
     try {
       await target.goto(base + '/?fixture-step=' + (++navigation) + '#/' + route);
       await target.locator('main').waitFor();
-      do {
+      // A render can start a chained fetch after the previous pass saw an empty
+      // set, so settle only after two consecutive passes with nothing in flight,
+      // each separated by the two-animation-frame wait.
+      for (let quiet = 0; quiet < 2;) {
         await Promise.all([...requests].map(async request => (await request.response())?.finished()));
         await target.evaluate(async () => {
           await document.fonts.ready;
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         });
-      } while (requests.size);
+        quiet = requests.size ? 0 : quiet + 1;
+      }
       if (route.startsWith('skill/')) await target.locator('.jf-reader-heading').waitFor();
     } finally {
       target.off('request', start);
@@ -3705,16 +3709,39 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
         }
         return parts.join(' > ');
       };
-      const visible = e => {
-        if (e.closest('[inert], [hidden], [aria-hidden="true"]')) return false;
-        const style = getComputedStyle(e), rect = e.getBoundingClientRect();
-        return style.display !== 'none' && style.visibility === 'visible' && rect.width > 0 && rect.height > 0 && e.getClientRects().length > 0;
+      // [inert] and [hidden] are not exposed at all. aria-hidden is different: it
+      // hides from assistive tech but leaves a control focusable and clickable, so
+      // it is reported below instead of being skipped.
+      const exposed = e => !e.closest('[inert], [hidden]');
+      const rendered = e => {
+        const style = getComputedStyle(e);
+        return style.display !== 'none' && style.visibility === 'visible' && e.getClientRects().length > 0;
       };
+      const visible = e => {
+        if (!exposed(e) || e.closest('[aria-hidden="true"]')) return false;
+        const rect = e.getBoundingClientRect();
+        return rendered(e) && rect.width > 0 && rect.height > 0;
+      };
+      const opaque = e => { for (let n = e; n; n = n.parentElement) if (Number(getComputedStyle(n).opacity) === 0) return false; return true; };
       const issues = [];
+      const labelControl = 'input[type=checkbox], input[type=radio], input[type=file]';
       const candidates = document.querySelectorAll('button, a[href], select, input:not([type=hidden]), textarea, summary, [role=button], label');
       for (const e of candidates) {
-        if (!visible(e) || e.matches('.doc input[type=checkbox]:disabled')) continue;
-        const labelControl = 'input[type=checkbox], input[type=radio], input[type=file]';
+        if (e.matches('.doc input[type=checkbox]:disabled') || !exposed(e)) continue;
+        const focusable = !e.matches('label') && !e.disabled && e.tabIndex >= 0;
+        if (focusable && rendered(e) && e.closest('[aria-hidden="true"]')) {
+          const rect = e.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) { issues.push(`focusable control hidden from assistive tech: ${selector(e)}`); continue; }
+        }
+        // A rendered, focusable control with no width or height cannot be seen or
+        // hit. Label-associated checkbox/radio/file inputs are visually hidden by
+        // design (the label is the hit area) and .sr-only is deliberately clipped.
+        if (focusable && rendered(e) && opaque(e) && !e.closest('[aria-hidden="true"], .sr-only') &&
+          !(e.matches(labelControl) && [...e.labels || []].some(visible))) {
+          const rect = e.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) { issues.push(`focusable control has no size: ${selector(e)} (${rect.width}×${rect.height})`); continue; }
+        }
+        if (!visible(e)) continue;
         if ((e.matches('label') && !e.control?.matches(labelControl)) ||
           (e.matches(labelControl) && [...e.labels || []].some(visible))) continue;
         const rect = e.getBoundingClientRect();
@@ -3740,13 +3767,30 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
         const welcome = page.getByRole('button',{name:'Show my skills'});
         if (await welcome.isVisible()) await welcome.click();
         const tabs = page.locator('.bottomnav');
-        for (const route of ['skills','attention','trash','advanced']) {
-          const tab = tabs.locator(`a[href="#/${route}"]`);
-          if (mode === 'dark') await tab.press('Enter');
-          else await tab.click();
+        const places = ['skills','attention','trash','advanced'];
+        assert.equal(await tabs.locator('a').count(), places.length, 'the phone tab bar has exactly the four places');
+        const expectActive = async (route, how) => {
           await page.waitForURL(url => url.hash === '#/' + route);
           await tabs.locator(`a[href="#/${route}"][aria-current="page"]`).waitFor();
-          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${mode} ${route}`);
+          assert.equal(await tabs.locator('a[aria-current="page"]').count(), 1, `${mode} ${how} ${route}: exactly one active tab`);
+          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${mode} ${how} ${route}: horizontal scroll`);
+        };
+        // Pointer: click every tab, in both themes.
+        for (const route of places) {
+          await tabs.locator(`a[href="#/${route}"]`).click();
+          await expectActive(route, 'click');
+        }
+        await tabs.locator('a[href="#/skills"]').click();
+        await expectActive('skills', 'click');
+        // Keyboard, separately: Tab and Shift+Tab reach each tab in order, then Enter activates it.
+        const focused = () => page.evaluate(() => document.activeElement?.getAttribute('href'));
+        await tabs.locator('a[href="#/skills"]').focus();
+        for (const route of places.slice(1)) { await page.keyboard.press('Tab'); assert.equal(await focused(), '#/' + route, `${mode} Tab reaches ${route}`); }
+        for (const route of places.slice(0, -1).reverse()) { await page.keyboard.press('Shift+Tab'); assert.equal(await focused(), '#/' + route, `${mode} Shift+Tab reaches ${route}`); }
+        for (const route of ['attention','trash','advanced','skills']) {
+          await tabs.locator(`a[href="#/${route}"]`).focus();
+          await page.keyboard.press('Enter');
+          await expectActive(route, 'keyboard');
         }
         await tabs.locator('a[href="#/skills"]').click();
         const picker = page.getByRole('combobox',{name:'Showing place'});
@@ -3759,7 +3803,9 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
         await panel.getByRole('button',{name:/^Turn off in Codex/}).click();
         await panel.waitFor({state:'hidden'});
         assert(await name.evaluate(e => e === document.activeElement), 'closing the sheet after the toggle must return focus to the opener');
-        const undo = page.getByRole('button',{name:'Undo',exact:true}).last(); await undo.waitFor(); await undo.click();
+        const undo = page.getByRole('button',{name:'Undo',exact:true}).last(); await undo.waitFor();
+        await frames(); await phoneAudit(`${mode} 390px Skills Undo toast`);
+        await undo.click();
         await page.getByRole('button',{name:'same-everywhere in Codex: On'}).waitFor();
         // Reopen after the action, which closes the sheet, to verify Escape and focus return.
         await square.focus(); await page.keyboard.press('Enter'); await panel.waitFor();
@@ -3806,6 +3852,9 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
               await page.evaluate(part => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * part), fraction);
               const box = await save.boundingBox(), nav = await page.locator('.bottomnav').boundingBox();
               assert.equal(nav.height, 64 + (insets.bottom || 0), 'tabs reserve the bottom safe area');
+              const tabBottoms = await page.locator('.bottomnav .sm-tab').evaluateAll(tabs => tabs.map(tab => tab.getBoundingClientRect().bottom));
+              assert(tabBottoms.length && tabBottoms.every(bottom => bottom <= nav.y + 64 + 1),
+                `${mode} ${width}px ${route}: tab labels must sit above the safe-area inset, not stretch into it`);
               assert(box && box.y >= 0 && box.y + box.height <= nav.y + 1,
                 `${mode} ${width}px ${route} at ${fraction}: action is outside the visible area above tabs`);
             }
@@ -3860,6 +3909,25 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
           await group.getByRole('button',{name:'Show more in To fix'}).click();
           assert.equal(await group.getByRole('listitem').count(),74);
         } finally { await page.unroute(inventoryRoute); }
+        // Perform one repair end to end at 390 (the desktop test above does the same).
+        const repairName = 'damaged-fm', repairId = `${repairName}:codex:unreadable`;
+        const repairTarget = file('.codex', repairName), repairBefore = fs.readFileSync(repairTarget);
+        try {
+          await openAttention(repairId);
+          await frames(); await phoneAudit(`${mode} 390px Needs attention repair detail`);
+          await attention.getByRole('button',{name:'Replace with the readable copy',exact:true}).click();
+          const repairUndo = page.locator('.toast').getByRole('button',{name:'Undo',exact:true});
+          await repairUndo.waitFor();
+          await attention.getByRole('region',{name:'Fixed · 1',exact:true}).locator('[data-attention-id]').waitFor();
+          assert.deepEqual(fs.readFileSync(repairTarget), fs.readFileSync(file('.claude', repairName)), `${mode} repair wrote the readable copy`);
+          assert.equal(await attention.getByRole('region',{name:/^To fix/}).locator(`[data-attention-id=${JSON.stringify(repairId)}]`).count(), 0, `${mode} the repaired item left To fix`);
+          await frames(); await phoneAudit(`${mode} 390px Needs attention after repair with Undo toast`);
+          await repairUndo.click();
+          await page.locator('.toast').getByText(/^Undone/).waitFor();
+          await attentionItem(repairId).waitFor();
+          assert.deepEqual(fs.readFileSync(repairTarget), repairBefore, `${mode} Undo restored the problem`);
+          await attention.getByRole('heading',{name:/^Fixed ·/}).waitFor({state:'hidden'});
+        } finally { fs.mkdirSync(path.dirname(repairTarget),{recursive:true}); fs.writeFileSync(repairTarget, repairBefore); }
         await page.route(trashRoute, route => route.fulfill({json:trashRows}));
         await page.route(agentTrashRoute, route => route.fulfill({json:[]}));
         try {
@@ -4004,6 +4072,20 @@ async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.incl
             }
           }
         }
+
+        // Load-time width logic: set the viewport BEFORE navigating, so these routes
+        // render for the first time at 320 and 375 rather than being resized from 390.
+        for (const route of ['skills','attention','trash','advanced','new']) {
+          for (const [width,height] of [[320,568],[375,812]]) {
+            await page.setViewportSize({width,height});
+            await go(route);
+            const welcome = page.getByRole('button',{name:'Show my skills'});
+            if (await welcome.isVisible()) await welcome.click();
+            await frames();
+            await phoneAudit(`${mode} ${width}px fresh load ${route}`, findings);
+          }
+        }
+        await page.setViewportSize({width:390,height:844});
 
         // Fresh first launch is controlled by the same key the application reads.
         await page.evaluate(() => localStorage.removeItem('jackfield-first-table'));

@@ -70,7 +70,7 @@
   #app .jf-top { padding-inline: var(--space-4); }
   #app .jf-places { gap: var(--space-4); }
 }
-@media (min-width: 601px) and (max-width: 900px) {
+@media (min-width: 601px) and (width < 900px) {
   #app .jf-top { gap: var(--space-2); }
   .jf-open-search { flex: 0 0 var(--touch); justify-content: center; padding: 0; }
   .jf-open-search span, .jf-open-search kbd { display: none; }
@@ -183,7 +183,7 @@
 .jf-create-preview ul { margin: 0; padding-inline-start: var(--space-4); }
 .jf-create-preview pre { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
 .jf-create-phone-actions { display: none; }
-@media (max-width: 900px) {
+@media (width < 900px) {
   .jf-skill-reader, .jf-why-screen { padding-inline: var(--space-4); }
   .jf-reader-body, .jf-editor .jf-reader-body, .jf-create .jf-reader-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 }
@@ -592,7 +592,7 @@
 .jf-attention-error [role="alert"] { color: var(--bad); font-weight: 600; }
 .jf-attention-error .sm-btn, .jf-attention-error details { margin-top: var(--space-2); }
 .jf-attention-last { margin-bottom: var(--space-4); }
-@media (max-width: 900px) {
+@media (width < 900px) {
   .jf-attention { padding-inline: var(--space-4); }
   .jf-attention-grid.has-problems { grid-template-columns: minmax(0, 1fr); }
   .jf-attention-items { max-height: min(34vh, 20rem); }
@@ -659,7 +659,7 @@
 .jf-trash-backup-error { margin-top: var(--space-2); color: var(--bad); }
 .jf-trash-more { padding: var(--space-4); }
 .jf-trash-more > summary { cursor: pointer; font-weight: 600; }
-@media (max-width: 900px) { .jf-trash-screen { padding-inline: var(--space-4); } }
+@media (width < 900px) { .jf-trash-screen { padding-inline: var(--space-4); } }
 @media (max-width: 600px) {
   .jf-trash-screen { padding-top: var(--space-5); }
   .jf-trash-heading h1 { font-size: var(--type-title-panel-size); }
