@@ -439,7 +439,6 @@
 .jf-skills-filter:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .jf-skills-filter input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; }
 .jf-skills-filter kbd { color: var(--mute); font: var(--type-keycap-weight) var(--type-keycap-size)/1 var(--font-mono); }
-.jf-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 .jf-grid thead th:first-child { padding: var(--space-3) var(--space-5); }
 .jf-grid-skill button { display: block; min-height: var(--touch); padding: 0; border: 0; background: transparent; color: var(--ink); font: 600 var(--type-body-size)/1.3 var(--font-sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .jf-grid-description, .jf-grid-verdict { display: block; overflow-wrap: anywhere; }

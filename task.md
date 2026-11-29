@@ -86,6 +86,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   The retired Sync map is removed. Saved links still open the Skills table.
   The retired Skills shelf is removed. Saved searches still carry their query.
   The retired Home screen and its helpers are removed. Root and Home bookmarks open Skills.
+  The stylesheet pass removes 289 unused selector blocks and records the retained rules.
 - [ ] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.
 

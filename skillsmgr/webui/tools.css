@@ -37,25 +37,13 @@
 .v2-tools h1[tabindex="-1"]:focus { outline: none; }
 
 /* Index */
-.tp-directory-search { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 32px; }
-.tp-directory-field { position: relative; width: min(100%, 380px); }
 .tp-directory-field .i { position: absolute; inset-inline-start: 14px; top: 50%; transform: translateY(-50%); color: var(--mute); pointer-events: none; }
 .tp-directory-field .field { min-height: 44px; padding-inline-start: 42px; border-color: var(--text-faint); }
 .tp-directory-search .tp-count:empty { position: absolute; }
-.tp-index { display: grid; gap: 28px; }
 .tp-index > .tp-empty { grid-column: 1 / -1; }
-.v2-tool-links { border-top: 1px solid var(--line); }
-.v2-tool-links a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px; padding: 12px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; transition: background-color .12s var(--ease); }
-.v2-tool-links a strong { display: block; font-size: var(--fs-body); font-weight: 650; }
-.v2-tool-links a small { display: block; color: var(--ink-2); font-size: var(--fs-ui); }
 .v2-tool-links a .i { color: var(--mute); transition: transform .12s var(--ease); }
-.v2-tool-links a:hover { background: var(--raise); }
 .v2-tool-links a:hover .i { color: var(--ink); transform: translateX(2px); }
-@media (min-width: 861px) {
-  .tp-index, .tp-index-ai .v2-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
-  .tp-index-ai { grid-column: 1 / -1; }
-  .tp-index-ai .v2-tool-links { display: grid; }
-}
+
 .tp-findings-title, .tp-diagnostics-title { margin-bottom: 12px; }
 .ai-diagnosis, .ai-diagnosis > section { display: grid; gap: 8px; }
 .ai-diagnosis > section { border-top: 1px solid var(--line); padding-top: 12px; }
@@ -349,7 +337,6 @@
 .ai-warn .i { color: var(--warn); margin-top: 2px; }
 .ai-warn b { color: var(--warn); }
 /* Index rows: titles start on the same edge as their group rule. */
-.v2-tool-links a { padding-inline: 0 8px; }
 .v2-tool-links a .i { color: var(--ink-2); }
 /* AI pages before a model is connected: the real three-step sequence, so the
    page says how the tool works instead of standing empty. */

@@ -11,6 +11,28 @@ the running fixture app or confirmed by reading the code, or **reported**,
 meaning one reviewer saw it and nobody re-checked it independently. This file
 records findings only. It changes no behaviour. Fix work belongs in @task.md.
 
+## Phase 7 stylesheet review
+
+**[NOTE]** Two independent Chromium coverage runs left the same 582
+selector blocks unmatched. The static source scan after the retired
+templates were removed identified 371 of those blocks with at least one
+unreferenced class. Of those, 304 had no class or dynamic-prefix hit. The
+review removed 289 selector blocks and 10 empty media wrappers. The
+removals were 276 blocks from `styles.css`, 12 from `tools.css` and one
+from `layout.css`.
+
+**[NOTE]** The following rules stayed after the static and coverage checks.
+
+| Kept | Reason |
+|---|---|
+| `.reader-copy`, `.recovery-read-error` | The fixture did not establish ownership of the copy and recovery evidence states. |
+| `.smdz`, `.smdz:hover`, `.smdz:focus-within`, `.smdz-input`, `.smdz-input:disabled`, `.smdz-ico`, `.smdz-title`, `.smdz-link`, `.smdz-or`, `.smdz-hint, .smdz-status`, `.smdz-status:not(:empty)`, and the `.smdz` rules for forced colours and reduced motion | The old dropzone selectors include interaction and media states that the coverage pass did not clear. |
+| 67 blocks with both matched and unmatched class tokens | This includes `.logo.sm`, `.sheet.sheet-edit`, `.room-h .logo`, `.trk-strip.warn`, `.rec-list b, .instance-row strong`, and the reduced-motion rule that also names `.tp-drop`. The conservative scan cannot clear the entire selector block. |
+
+Print, forced colours, reduced motion, large text and tablet breakpoint
+rules still require static evidence. A missed hover, keyboard focus, disabled
+control, error or empty state alone was insufficient evidence for removal.
+
 ## Fix results
 
 **[NOTE]** Batch 1 is commit `6e0fa71`. Batch 2 is the commit titled

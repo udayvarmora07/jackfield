@@ -7,6 +7,13 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-29 — Phase 7 unused stylesheet rules
+
+**[NOTE]** Removed 289 unmatched selector blocks and 10 empty media wrappers
+after checking the Chromium coverage union and current source references.
+The design-system bundle and stylesheet order stay in place.
+@docs/62-redesign-review-2026-11-28.md records the retained rules.
+
 ## 2026-11-29 — Phase 7 Home and helper removal
 
 **[NOTE]** Removed 55 lines of Home markup, 134 lines of JavaScript and
