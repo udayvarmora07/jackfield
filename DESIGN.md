@@ -24,6 +24,4 @@ Use the wire-up and screen decisions in the
 - Use local IBM Plex Sans for interface text and IBM Plex Mono for paths,
   keycaps and exact file contents. Keep focus visible and check both themes.
 - Agent marks are monochrome and decorative. Put the agent name beside its mark.
-- During migration, existing pages resolve their previous CSS property names
-  through aliases. Use canonical tokens for new work. Phase 7 removes the
-  migration aliases.
+- Use canonical tokens for page styles.

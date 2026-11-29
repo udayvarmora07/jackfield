@@ -59,7 +59,7 @@ under `unknown_metadata` (bounded names, omitted count and reason counts),
 not as definitely listed or explicit-only. It produces `status: unknown` and
 null `tokens_to_free`, while the known-only token subtotal and independently
 observed budget remain available. Missing metadata keeps the documented default
-listed behavior. Home and CLI identify the subtotal and unknown inclusion.
+listed behavior. The CLI identifies the subtotal and unknown inclusion.
 
 ## 2026-11-17 document change baseline
 
@@ -136,7 +136,7 @@ screen-reader sign-offs remain separate.
 **[SPEC]** Agent trash uses the existing `GET /api/trash?scope=<agent>` and
 `POST /api/trash/<name>?scope=<agent>` endpoints. Restore can select
 `trash_path` for an exact removed copy, refuses an occupied destination, and
-Recovery lists agent trash separately from global trash. Agent removals
+Trash & backups lists agent trash separately from global trash. Agent removals
 can offer the same scope-aware Undo. Purge remains global-only.
 
 **[SPEC]** Batch approval includes affected-tree digests covering companion
@@ -173,7 +173,7 @@ asset for old links. Its look is specified in `DESIGN.md`. Skill detail exposes
 partial native-settings declarations from existing `native_state` records.
 These are read-only evidence, not effective loading or filesystem toggle state.
 File switches rename documents and do not edit native settings. Unreadable-byte
-Inbox items keep manual guidance because text Undo cannot restore binary
+Needs attention items keep manual guidance because text Undo cannot restore binary
 snapshots. The backend can preserve such bytes during explicit force sync;
 manual snapshot recovery is documented in
 @docs/30-backend-continuation-2026-11-06.md. Current combined verification and
@@ -223,7 +223,7 @@ replaced read's outcome is ignored, so a failure fixed before Retry is not
 reported again (2026-11-28). The
 cache is emptied on every list reload, because that reload produces fresh
 copies. Bodies are ensured before opening the reader, computing the reader's
-missing-line marks, the Inbox and Sync map diffs, the map's per-row line count,
+missing-line marks, Needs attention comparisons,
 and the editor; the editor waits for the body and does nothing if the reader
 navigated away while it was fetched, and the reader shows "Loading document…"
 instead of rendering an unloaded body. The reader waits only for a copy it can
@@ -263,7 +263,7 @@ store.py ──> filesystem (source of truth) + SQLite index
 ```
 
 - **Backend**: `skillsmgr/webapp.py`. Stdlib only. Serves the static frontend from `skillsmgr/webui/` and a REST API under `/api/`. Request security, JSON serialization/body parsing, and multipart folder-upload staging live in private `web_security.py`, `web_serialization.py`, and `web_upload.py` modules; `webapp.py` keeps the route and compatibility interfaces. Safe local source updates delegate to the filesystem-owned `source_update.py` review/snapshot service; scope-aware endpoints delegate to the `scopes` layer (`skillsmgr/scopes.py`), which reads/writes agent skill dirs directly (no DB).
-- **Frontend**: `skillsmgr/webui/` contains the pages, styles and scripts. Both interfaces load the vendored Vue and Markdown parser from local static files. `domain.js` owns transport, formatting, frontmatter and Markdown rendering. `app.js` owns Vue state and workflows. Plain script loading keeps the UI offline and requires no build step.
+- **Frontend**: `skillsmgr/webui/` contains the pages, styles and scripts. The interface loads the vendored Vue and Markdown parser from local static files. `domain.js` owns transport, formatting, frontmatter and Markdown rendering. `app.js` owns Vue state and workflows. Plain script loading keeps the UI offline and requires no build step.
 - **No build step**: Vue global production build, plain CSS, plain JS. No npm, no bundler, no CDN at runtime.
 
 ### Architecture choice after the 2026-09-20 desktop comparison
@@ -328,21 +328,10 @@ seam, not a network service.
 ## Scopes (tracking other agents' skills)
 
 The aggregate list adds `physical_root` and `physical_path` as derived
-observations. The default Library view groups same-name rows, collapses aliases
-to one resolved document, retains distinct physical instances, and marks
-unequal content as divergent; the explicit Instances view and selected-scope
-actions preserve physical targeting.
-
-Logical Library rows and grid cards also show a compact, text-readable summary
-of every observed identity represented by the current `/api/skills` rows and
-`/api/scopes` descriptors. Agent labels include the observed consumer, project
-scopes are labeled as workspaces, and missing consumer metadata is shown as
-`Unknown consumer`. Each identity carries its observed Active, Disabled,
-Malformed, Unaddressable, or Divergent state; this is descriptive evidence only
-and does not infer an effective winner, precedence, desired state, deployment,
-or project presence. Resolved physical aliases still collapse for logical
-selection, while Instances mode and the detail instance list remain exact and
-scope-qualified.
+observations. The Skills table groups same-name copies and presents observed
+states by agent. Physical aliases are deduplicated for logical selection.
+Detail and copy actions preserve exact, scope-qualified targeting. Effective
+agent loading and precedence remain unknown.
 
 **[SPEC]** The web UI tracks skills across agent scopes — the same scopes the CLI exposes (`--scope`). Scope ids: `global` (the manager's own store), `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `commandcode`, `agents`, plus project-local scopes. `cursor` maps to `~/.cursor/skills`; `agents` maps to `~/.agents/skills`. Aggregate scope views deduplicate aliases by resolved physical path (first stable descriptor wins), while direct scope ids remain compatible. Rows whose on-disk directory name fails the canonical `NAME_RE` rule are still listed — the filesystem is the source of truth — but carry `addressable: false` and an `unaddressable` instance state, so the UI does not offer a row that would error the moment it is clicked (SCOPE-14). See @docs/ADR-002-root-consumer-effective-state.md and @docs/12-agent-root-discovery-2026-09-08.md.
 
@@ -376,8 +365,7 @@ route and the report count skill folders by checking that `SKILL.md` /
 `SKILL.md.disabled` exist; they never open a file. Like every route, these are
 protected only by the 127.0.0.1 binding.
 
-**Frontend (mapped onto the shipped UI, option A).** The approved screens are
-drawn on the unshipped "one table" redesign; they are placed on today's pages:
+**Frontend.** Tracking is available from the Skills table and Settings:
 
 - `#/settings/tracking` is What to track (S14), with Add other agent / Edit
   (`#/settings/tracking/add-agent`, `#/settings/tracking/agent/<id>`, S16) and
@@ -387,15 +375,13 @@ drawn on the unshipped "one table" redesign; they are placed on today's pages:
 - Every change is one whole-document `PUT /api/tracking`; Undo puts the
   previous document back with the current revision. A failed save (including
   409) is shown beside the row that caused it; the row keeps its saved state.
-- Stop tracking / Remove confirms in the shipped dialog on What to track, and
-  inside the Sync map side panel from a column header's ▾ menu (S1+ "menus in
-  place", on the Sync map table). Both say what leaves, show a mini table of
-  today's columns with the leaving one struck through (the approved
-  TablePreview), list the skills only there, and say "Nothing on disk changes";
-  the save offers Undo.
-- Skills toolbar: the project picker (S19), "Manage agents", the Found-agent
-  notice (T7), the broken-file notice (T8), the missing-project strip and the
-  "No agents are tracked." empty state (T9; also on the Sync map).
+- Stop tracking / Remove on What to track opens a confirmation dialog.
+  In Skills, the agent column's options open the confirmation in the side
+  panel or phone sheet. Both show the affected columns and skills, state
+  that nothing on disk changes, and offer Undo after saving.
+- The Skills toolbar includes the project picker, Manage agents, notices for
+  newly found agents, broken tracking data and missing projects, and an empty
+  state when no agents are tracked.
 - In Advanced, switched-off groups (`add` → add-skills, `inspect` → check-setup,
   `ai` → ai-assist) are hidden from the directory, tool navigation and command
   palette. Settings and What to track remain available. A direct link to a
@@ -617,17 +603,17 @@ stated beside the setting and in every result.
 | POST | `/api/install` | Legacy body `{source, runner?, scope?, agents[], skills[], copy?, list_only?, run?}` builds/runs `skills add`; `{preview: true, trust_confirmed?, registry_hash?, description?}` returns the offline bridge plan with no request/execution. Registry body uses one of `{browse: true, page?, per_page?, view?, allow_stale?}`, `{search: QUERY, limit?, owner?, allow_stale?}`, `{curated: true, allow_stale?}`, `{fetch: true, source: ID, registry_hash?, allow_stale?, external_scan?}` for a read-only review, or `{fetch: true, review_id: ID, trust_confirmed: true}` for a no-network commit. Browse/search/curated return bounded catalog data. Fetch is global-store-only, writes a private expiring review artifact after full validation/risk evidence, and only the separate reviewed commit writes credential-free `.skillsmgr-provenance.json` and calls `Store.add`. Cache state is returned under `_registry`; stale fallback is opt-in. |
 
 When forced Sync replaces a copy whose supporting files differ, the previous
-folder enters that scope's Recovery and the result includes its path in
+folder enters that scope's trash and the result includes its path in
 `replaced_to_trash`. If the move fails, `retained_backup` names the preserved
-folder. Resync preserves both retained backups and Recovery payloads.
-New agent-scope Recovery entries record their original relative location.
+folder. Resync preserves both retained backups and trashed folders.
+New agent-scope trash entries record their original relative location.
 Restore refuses unsafe or missing destination parents so nested skills
-return to the folder they came from. Inbox shows the affected
+return to the folder they came from. Needs attention shows the affected
 scopes and paths before Sync. Its Undo restores the skill document and its
 on/off state. For the full earlier folder, move the current copy to trash
-first and restore the exact earlier entry from Recovery.
-The skill reader, Sync map and Inbox describe the difference between text
-Undo and folder Recovery before Sync. The Agent trash card identifies copies
+first and restore the exact earlier entry from Trash & backups.
+The skill reader and Needs attention describe the difference between text
+Undo and folder restore before Sync. The Agent trash card identifies copies
 saved by Sync alongside explicitly removed folders. Same-name copies in a
 scope are numbered in newest-first order. Each Restore button names the
 skill, target scope and copy number when needed.
@@ -673,7 +659,7 @@ keeps the restored tree and asks the user to check the library and trash.
 | POST | `/api/ai/ablate` | `{name, section?, trials?, max_cases?, placebo?, estimate?, plan?}` (docs/60 G1) for a turned-on library skill with `evals/evals.json`. Every response lists `sections` (index, heading, level, line, chars, tokens); `section` omitted tests the whole skill. Runs each case with the whole skill (`full`) and without it or the section (`ablated`), `trials` (1–5, default 1; defaults to 3) times in a random order. The plan binds the name, tree hash, section offsets, case prompts and trials. `statistics` is `trial_stats` of full against ablated; `decision` is `untested` (every answer passes, or every answer fails, in both variants), `keep` (whole interval above zero), `remove` (interval upper end at most `margin` 0.10, ties go to removal), `uncertain` or `not-enough-evidence`; a `partial` run (missing, cut-off or ungraded answers) is never `remove`, and `coverage_warning` appears when no check's pass rate differed between the variants. Leaving the page cancels a staged review that was not opened. A section `remove` stages a pending local-edit review (`proposal.kind` `remove-section`, with `review`, `current`, `proposed`, `hunks`, provenance feature `ablate`) shown in the AI edit dialog; if the skill changed meanwhile, `proposal_error` explains and nothing is staged. A whole-skill `remove` returns `proposal.kind` `retire` with the demotion `ladder` and writes nothing. `placebo: true` (bound to the plan) adds a `placebo` variant with the removed text replaced by same-length neutral filler and `placebo_statistics` (full against placebo); `variants` lists the variants run. `previous` points to the newest saved ablation of the same target (`run_id`, `decision`, `model`, `same_model`, `same_revision`). For a section, the prior run must match the section and the skill revision. The browser gets each case's first outputs; saved evidence keeps pass counts only |
 | POST | `/api/ai/conflicts` | `{scope?, project?, judge?, max_pairs?, votes?, estimate?, plan?}` (docs/60 G2). Without `judge` no model is used: heuristic `candidates` (`choice` or `polarity`, each with `a`/`b` sides holding source, layer, line and the verbatim `quote`, `detail`, `precedence: "unknown"`), the `sources` read, `unreadable` files, `inputs_limited` (inputs dropped by size bounds), `density` (directive lines per instruction file, `with_reason` lines that state a reason, `conditional` and `prohibitive` wording counts, `dense` above `dense_threshold` 150) and, with `project`, deterministic `stale_references` (paths, package scripts, make targets and Python files named in the project's instruction files that do not exist; only spans resolving inside the project are checked). Lines over 400 characters are skipped, linked skill documents are not read, and line numbers match the file. Instruction files: user `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, and the project's `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `project` must be inside the server's allowed folders and links leaving it are not read. Every pair involves an instruction file. With `judge`, the top `max_pairs` (1–40, default 20) pairs' two quoted lines go to the model in both orders (`votes` 2, default) or in both orders plus a repeat (`votes` 3), bound to the plan; a verdict that is not unanimous becomes `unclear`; `judge` verdicts (`conflict`, `compatible`, `unclear`) are attached by candidate id, `conflicts` lists the judged conflicts, and quotes never come from the model. These files' lines are returned to any local process that can reach the port; the loopback binding is the only boundary |
 | POST | `/api/ai/compare-edit` | `{review_id, cases: [{prompt, contains?, not_contains?}], without_skill?, comparison_model?, trials?, estimate?, plan?}`. `trials` (1–5, default 1; defaults to 3) repeats every call in a random order and is bound to the plan. Each variant shows the first output plus per-trial results, and `statistics` (`alternate_statistics` for the second model) compares proposed with current, and with no skill when included, as in `/api/ai/evals`. Compare actual current and staged instructions in paired model outputs, with up to six user-confirmed cases and an optional second model on the same endpoint. If the second model fails, the first model's results are kept, `alternate_error` explains the failure and `status` is `partial`; `models` lists every model used. Exact tree hashes and valid pending review are checked. The browser receives outputs, and saved and downloadable evidence retains grades and revision hashes without prompts or output text |
-| POST | `/api/ai/copy-diff` | `{before, after, estimate?, plan?}`. Uses bounded excerpts from the Sync map or Inbox comparison. Returns advisory statements with quotes checked against the supplied side. The endpoint reads no skill path and writes no review |
+| POST | `/api/ai/copy-diff` | `{before, after, estimate?, plan?}`. Uses bounded excerpts from a copy comparison. Returns advisory statements with quotes checked against the supplied side. The endpoint reads no skill path and writes no review |
 | POST | `/api/ai/concise` | `{scope, name, target_path?, estimate?}`; computes section counts and proposes a shorter SKILL.md plus new reference files. Exact target selection resolves duplicate names. Returns computed token counts/method, text-only proposal and an ordinary source-update review. Estimate sends nothing and creates no review; source changes during generation invalidate the proposal. Applying uses the existing reviewed source-update commit and snapshot, never PATCH or direct writes |
 | POST | `/api/ai/suggest-profile` | `{project, scope, estimate?}`; uses server-owned diagnostics roots and `adapters.project_observation`, refusing outside projects with a redacted error before project enumeration/provider calls. Sends bounded extension counts, known manifest names, top-level directory names and path-redacted skill metadata; no project file contents or project path. Returns signals/truncation, a named profile of real skills (including disabled copies) and dropped-name count. Estimate sends nothing; generation saves no catalog metadata. The interface requires confirmation before the existing profile POST, including an explicit same-name overwrite warning |
 | GET | `/api/ai/runs` | newest 20 saved runs (files under `<data>/ai/runs/`); `status: disconnected` identifies partial runs. Shown on AI pages in Past runs |
@@ -736,7 +722,7 @@ Archive uploads and downloads use the Store resource limits in
 @docs/04-store-api.md. Downloads pass the TAR member and byte checks before
 the server sends an attachment.
 
-Both interfaces keep the import result visible with counts for restored
+The interface keeps the import result visible with counts for restored
 trash and templates, catalog restoration, and the server's reasons for
 skipping entries. Failed requests stay visible beside the archive controls.
 
@@ -810,60 +796,45 @@ security boundary for this unauthenticated service. Never forward, tunnel or
 publish its port.
 
 The Paper design system is specified in `DESIGN.md`. The desktop header and
-phone tab bar both link to **Skills**, **Needs attention**, **Trash & backups**
-and **Advanced**. Advanced links to Settings and the existing tool pages. The
-Skills views menu still opens Agents overview and the Sync map during the
-transition to the Skills table.
+phone tab bar link to four places:
 
-**[SPEC] Hash routes.** The router preserves old links by replacing their
-history entry. Empty, Home and Sync map hashes open Skills. Inbox and Recovery
-hashes open Needs attention and Trash & backups. Old tool and skill links open
-the corresponding Advanced or Skill page. Settings has its own URL. Unknown
-paths and missing skills display a Not found page. A close skill name can be
-offered as a link. See @docs/redesign-build/04-frontend-architecture.md.
+- **Skills** presents a table of skills and observed copies by agent. Search,
+  filters and the project picker narrow the table. Selecting a cell opens its
+  details and actions in a side panel or phone sheet. Skill pages read and
+  edit exact copies, and New skill previews the file before creating it.
+- **Needs attention** collects differences and unreadable copies for review.
+  A comparison identifies the copies and any proposed change before a repair.
+- **Trash & backups** contains trash, restore, archive and history workflows.
+- **Advanced** provides the searchable tool directory and access to Settings.
+
+**[SPEC] Hash routes.** `#/skills`, `#/attention`, `#/trash` and `#/advanced`
+open the four places. Skill pages use `#/skills/<name>`, with `edit` and `why`
+subroutes; `#/new`, `#/settings`, `#/settings/tracking` and
+`#/advanced/<tool>` open their respective screens. Legacy empty, Home and Sync
+map hashes redirect to Skills; Inbox, Recovery and Tools redirect to Needs
+attention, Trash & backups and Advanced. Old skill and tool links redirect to
+their current paths. Retired `view` parameters are removed while other Skills
+filters such as `q` are retained. Redirects replace the history entry. Unknown
+paths and missing skills display a Not found page that can link to a close
+skill name. See @docs/redesign-build/04-frontend-architecture.md.
 
 **[SPEC] Search and command palette.** The header search, `/` and Ctrl/Cmd+K
 open the same palette. Typing filters skills, actions and pages in place. Name
 prefix matches appear first for skills. A result can open a skill, navigate to a
-page, run an action or show all matching skills in the shelf. Tools in
-switched-off groups are omitted. Arrow keys move the highlight while focus
-stays in the field. Enter opens the selected result and Escape closes search.
+page, run an action or show matching skills in the table. Tools in switched-off
+groups are omitted. Arrow keys move the highlight while focus stays in the
+field. Enter opens the selected result and Escape closes search.
 
-**[SPEC] Shelf density and Sync map.** The Skills shelf remembers Comfortable
-or Compact in the browser. The Sync map lists skills by agent scope, shows
-observed file and content states, filters by skill name and displays 48 rows
-per page. **Needs review only** keeps rows with differences, unreadable or
-multiple copies, or uninspected links in a displayed scope. It combines with
-name search. A scope heading opens the comparison and repair panel.
-An observed cell also identifies the selected skill and scope in that panel.
-When several copies share the same name and scope, the cell links to the
-skill's copies. An empty cell means the scan returned no copy in that scope.
-The map reports evidence from disk. Effective agent loading is unknown.
-The direct sync action applies only to selected eligible rows shown in the
-panel. Opening a different copy clears previous repair selections, including
-within the same scope. Tied and read-only copies require review in Skills or
-the Inbox.
+**[SPEC] Document comparison and exact-copy recovery.** Needs attention lets
+the user choose an exact target to inspect while listing every copy Sync will
+overwrite. Changing the inspected target has no effect on the write set. The
+comparison labels scopes and folder paths, shows Markdown source with line
+numbers and addition and removal markers, and bounds the preview. It reports
+failed reads and documents that exceed the preview budget. The preview covers
+the skill document text, not supporting files. The skill reader shows its
+selected path and reports when an explicitly selected copy disappears.
 
-**[SPEC] Document comparison and exact-copy recovery.** A name search can
-carry from Skills to Sync map. Shelf and Exact instances share the Skills
-query. Sync map opens the comparison directly beneath the selected row and
-loads its two documents on demand. If no reference has a majority, the row
-links to that skill's Inbox item for a source selection. Inbox lets the user
-choose which exact target to inspect while listing every copy Sync will
-overwrite. Changing the inspected target has no effect on the write set.
-
-The comparison labels both scopes and folder paths. It shows Markdown source,
-original and changed line numbers, and explicit addition and removal markers.
-It uses a wrapped unified view in narrow panels and offers a layout switch
-when there is room for two panes. It bounds the preview and reports failed
-reads or documents that exceed the preview budget. The preview covers the returned skill document
-text. It does not compare supporting files. The skill reader shows its selected
-path and reports when an explicitly selected copy disappears.
-
-[Desktop fixture](design/v2-reference-study/skills-manager-sync-map-desktop.png) ·
-[Phone fixture](design/v2-reference-study/skills-manager-sync-map-phone.png).
-
-In Recovery, **Review restore** shows the selected agent trash entry's scope,
+In Trash & backups, **Review restore** shows the selected agent trash entry's scope,
 saved time, copy number where needed, and the saved folder path before sending
 a restore request. That path addresses the existing move operation. The review
 explains that restore brings the folder back and requires a vacant original
@@ -871,22 +842,17 @@ location. A conflict keeps the exact entry visible for retry or cancellation.
 An unreadable agent trash listing identifies the affected agent and offers a
 retry while successful listings stay available.
 
-Home also shows Claude Code and Codex listing-budget estimates in a side card.
-The card reads the existing `GET /api/doctor?scope=all&hygiene=1` report after
-the inventory renders, independently of inventory loading. It states the
-report's budget basis and partial/unknown status, offers retry on failure and
-links to Quality for the underlying evidence. Refreshing inventory reloads the
-estimates; late results and results after leaving Home are discarded. It does
-not infer agent loading or replace the separate full-document reading meter.
-
-**[SPEC] Advanced directory.** Advanced groups tools under Add skills, Check my
+**[SPEC] Advanced directory (S9).** Advanced groups tools under Add skills, Check my
 setup, AI assist, and Settings. The directory filters by names, descriptions,
 groups and command labels. It retains the search when returning from a tool in
-the same visit. Tool pages show a grouped sidebar above 860px and an All tools
-link at narrower widths. Switchable tools wait for the tracking settings, even
-if the Skills inventory failed to load. Doctor runs the existing
-`GET /api/doctor?scope=all&hygiene=1` check on request and shows the reported
-evidence and any incomplete reads.
+the same visit.
+
+**[SPEC] Tool shell (S10).** Tool pages share a navigation and content layout
+in `tool-center.js`. The All tools link leads back to the directory. Above
+860px, the sidebar also shows grouped tool links. Switchable tools wait for
+the tracking settings, even if the Skills inventory failed to load. Doctor
+runs the existing `GET /api/doctor?scope=all&hygiene=1` check on request and
+shows the reported evidence and any incomplete reads.
 Page and section titles use IBM Plex Sans. Settings-like forms are label-left /
 control-right rows; Profiles and Templates are list + detail panes; Quality is a
 severity filter that doubles as the count summary over one findings list, with
@@ -897,10 +863,10 @@ use the regional-format preference, and raw JSON lives only behind a disclosure.
 Styles are in `webui/tools.css` and use only declared tokens.
 
 **[SPEC] Section shortcuts.** Quality offers jumps to available findings,
-document comparison, Claude Code listing evidence and diagnostics. Recovery
+document comparison, Claude Code listing evidence and diagnostics. Trash & backups
 offers jumps to both trash lists, backup download, backup loading and history.
 Activating a shortcut scrolls to and focuses its heading while keeping the
-current route. Recovery presents library and full-archive downloads as distinct
+current route. Trash & backups presents library and full-archive downloads as distinct
 actions and states which data each includes.
 
 **[SPEC] Local checks and model review.** Porting notes and Explain risk
@@ -913,7 +879,7 @@ registry bridge evidence. Registry eligibility remains unverified offline.
 
 | Area | Integrated workflows |
 |---|---|
-| Skills | Shelf or exact Instances view, agent/state/tag filters, logical tags and profiles, bounded exact-copy selection, reviewed batch enable/disable/sync/trash, rich create/edit metadata and stored-template creation |
+| Skills | Skills table, agent/state/tag filters, logical tags and profiles, bounded exact-copy selection, reviewed batch enable/disable/sync/trash, rich create/edit metadata and stored-template creation |
 | Install | Registry inventory, browse/search/curated/fetch, stale-cache choice, reviewed artifact and explicit trust; package-runner preview/copy/run; local folder filename/text review and explicit destination approval |
 | Profiles | Metadata CRUD, observed/missing/divergent membership, enable-only exact-target plan; absent members are not installed and contents are not reconciled |
 | Templates | List/read/create/preview/use stored templates, built-in fallback, create with structured metadata |
@@ -922,7 +888,7 @@ registry bridge evidence. Registry eligibility remains unverified offline.
 | Workspaces | Project containment observations and consumer adapter explanations; effective loading remains unresolved |
 | Settings | Shared theme, text-size and regional-format preferences, the optional SkillSpector scan preference (off / static / static + your LLM key), OS preference observations, explicit index rebuild/resync |
 | Source update | Exact-instance candidate review, per-file comparison, validation/risk evidence, apply/cancel, retained whole-tree snapshots and reviewed rollback |
-| Recovery | Global trash restore/empty, reviewed agent trash restore, explicit permanent per-copy removal, skill/full archive modes, import outcomes, persistent scoped history and older text-snapshot rollback |
+| Trash & backups | Global trash restore/empty, reviewed agent trash restore, explicit permanent per-copy removal, skill/full archive modes, import outcomes, persistent scoped history and older text-snapshot rollback |
 
 **[SPEC] Operation identity.** Batch previews freeze target identities, options,
 content hashes, enabled state and (for sync) destination copies; per-target
@@ -935,16 +901,25 @@ previews are bounded to 20 skill documents of at most 512 KiB each, with
 unpreviewed companion files disclosed. Source reviews are cancelled on target
 changes or route departure. Registry fetch/commit installs into the global
 store only. Eligible copies in agent trash can be reviewed and restored in
-Recovery. Full archives cover manager data, not every external agent directory.
+Trash & backups. Full archives cover manager data.
 
-**[NOTE] Frontend modules.** `app.js` owns shell/routing and ordinary skill
-flows; `model.js` owns derived state and safe document rendering;
-`library-tools.js` owns exact-copy selection and reviewed batch work;
-`tool-center.js` owns secondary tools; `tools.css` extends the same
-tokens. Scripts use vendored Vue without a build step or new runtime dependency.
-The contained `GET /api/templates/<name>` read
-supports stored-template previews. The searchable action launcher is available
-with Ctrl/Cmd K and from the desktop header.
+**[NOTE] Frontend file map.** `index.html` hosts the shell, remaining
+in-document screens and dialogs. `app.js` owns root state and workflows,
+including table, attention and tracking mixins. `state.js` provides shared
+state and actions, `router.js` owns routes and redirects, and `model.js`
+derives the UI model.
+`domain.js` owns transport and document formatting. `screen-skills.js`,
+`screen-new.js`, `screen-why.js`, `screen-attention.js`, `screen-trash.js`,
+`screen-advanced.js` and `screen-not-found.js` register screens. `ui-core.js`,
+`ui-table.js`, `ui-doc.js` and `palette.js` provide shared interface pieces.
+`tool-center.js` provides the shared tool shell, Settings and tool workflows.
+`library-tools.js`, `ai-center.js` and `ai-diagnostic.js` provide supporting
+workflows. Scripts use vendored Vue without a build step.
+The contained `GET /api/templates/<name>` read supports stored-template previews.
+
+Q14 defers extracting the remaining in-document screens and mixins into
+`screen-*.js` modules until after acceptance. Phase 7 removes unused rules
+and migration aliases. Live rules remain in `styles.css` and `tools.css`.
 
 - Header search covers the whole observed library. Opening its matching Skills
   view clears earlier agent, state and tag filters.
@@ -963,17 +938,17 @@ with Ctrl/Cmd K and from the desktop header.
   available under the reader’s AI maintenance disclosure.
 - **Honesty rules** (`model.js`): there is no version order, so a skill whose
   copies differ is "Copies differ" and the reference copy is the content most
-  copies hold; a tie is reported as ambiguous and the Inbox asks which copy to
-  use. A refused symlink is "Linked elsewhere", never "Can't be read" (the agent
+  copies hold. Needs attention asks which copy to use when there is a tie.
+  A refused symlink is "Linked elsewhere", never "Can't be read" (the agent
   reads it; this tool will not follow it). A dot-prefixed or file-like entry
   (`.system`, `README.md`) is "Not a skill". Only a damaged document with a
   readable copy elsewhere offers an automatic fix; the other kinds explain the
   manual step.
 - **Undo** for sync, edit and on/off uses the backend's own snapshots
   (`write_snapshot` on forced sync and edit) and the snapshot rollback route.
-  Agent-scope trash offers Undo and the reviewed restore in Recovery.
-- Keyboard shortcuts (`/`, `?`, and the Inbox's Enter/`S`) never fire from a
-  link, button, field or summary, so Enter on a link always follows it. Undo
+  Agent-scope trash offers Undo and the reviewed restore in Trash & backups.
+- Keyboard shortcuts (`/`, `?`, and Needs attention's `J`, `K` and `F`) never
+  fire from a link, button, field or summary. Undo
   stays available on the current page until it is used, dismissed or replaced
   by a newer Undo. "Skip to content"
   focuses the page heading without changing the route. See
@@ -998,8 +973,8 @@ links to Microsoft's APM audit reference.
 **[SPEC]** `design/tokens.json` holds the approved Paper values. Run
 `python3 tools/gen_tokens.py` to regenerate `skillsmgr/webui/tokens.css`.
 The page loads the generated sheet, `system.css` (v13 components), `layout.css`,
-`styles.css` and `tools.css` in order. Existing layouts use aliases during
-the migration. The IBM Plex faces and their OFL licence are shipped locally.
+`styles.css` and `tools.css` in order. Page styles use canonical tokens.
+The IBM Plex faces and their OFL licence are shipped locally.
 `DESIGN.md` explains voice, statuses and component usage.
 
 `check_design_tokens.py` verifies that the generated sheet matches the

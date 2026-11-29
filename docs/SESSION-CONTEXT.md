@@ -40,14 +40,14 @@ free AI contracts and saved-study/no-send checks. `--artifact WHEEL` creates an
 isolated installed-package probe. Existing CI jobs share the runner and keep
 paid native measurements manual. Contract: @docs/43-ai-verification-automation-2026-11-10.md.
 
-**Current UI anchor — 2026-11-23.** There is one interface, served at `/`
-from `skillsmgr/webui/` (`/v2/` and `/classic/` redirect there; the classic
-interface was removed). Its visual authority is the root `DESIGN.md` (cool bone
-ground, IBM Plex Sans + Plex Mono, ink actions, one teal signal ink), enforced by
-`check_design_tokens.py`. Desktop first: laptops and monitors, keyboard driven.
-The shell is Home/Skills/Sync map/Inbox/Recovery/Tools. See @docs/08-web-ui.md and the newest progress/task entries for
-current implementation and acceptance evidence. The version blocks below are
-dated historical checkpoints, not current UI defaults.
+**Current UI anchor — 2026-11-29.** Paper is served at `/` from
+`skillsmgr/webui/`. Legacy `/v2/` and `/classic/` links redirect there.
+The desktop header and phone tab bar open Skills, Needs attention,
+Trash & backups and Advanced. `DESIGN.md` describes the design and
+`check_design_tokens.py` verifies the generated values from
+`design/tokens.json`. See @docs/08-web-ui.md and @task.md for current
+implementation and acceptance evidence. The version blocks below are dated
+historical checkpoints.
 
 **Version 1.16.0** (2026-10-08: the Warm Instrument redesign landed.
 **1,232 tests, 689 complexity-tracked functions**, both measured on `8017cb5`.
@@ -182,7 +182,10 @@ advisory eval harness, both shipped by extending existing surfaces only — see
   - `doctor()` returns `ok`/`db_integrity` etc. (no `trash_mismatch`/`db_rebuilt` keys).
 - **GUI**: **local web UI** (see @docs/08-web-ui.md). Replaced GTK4 (`gui.py` deleted 2026-08-14; @docs/05-gui-plan.md kept as a labelled historical record). `webui` is the command, `gui` is its alias.
   - Backend: `skillsmgr/webapp.py` (stdlib `ThreadingHTTPServer`, 127.0.0.1, port 8765 default) + private policy modules `web_security.py` / `web_serialization.py` / `web_upload.py`.
-  - Frontend: `skillsmgr/webui/` (`preferences.js` bootstraps local theme/text-size before `styles.css`; `domain.js` loads before `app.js`; Vue 3.5.13 vendored, no build step). Scope switcher in topbar persists `activeScope` to `localStorage` (`skillsmgr-scope`); Settings persists the regional format preference in `skillsmgr-locale`.
+  - Frontend: `skillsmgr/webui/`. `preferences.js` applies theme and text size
+    before the stylesheets load. `domain.js` loads before `app.js`. Vue 3.5.13
+    is vendored. The Skills table provides agent and project controls.
+    Settings stores the regional format in `skillsmgr-locale`.
 - **Tests**: stdlib `unittest` regression/contract suite — **1,141 tests green 2026-10-06** (`python3 -m unittest discover -s tests`, 120.0 s on `b50ca1e`), plus `python3 smoke_store.py` (Store API), `python3 smoke_web.py` (REST API, shared `smoke_fixtures.py` lifecycle helpers), and repository gates `python3 check_docs.py`, `python3 check_complexity.py` (**686 functions across 16 files**, budget ≤ 15, and a hard failure on any baseline key that no longer resolves), and `python3 check_package_data.py` (vendored Vue sha256 passes; the optional `python3 -m build` tool is unavailable in this environment). Dev-only `browser_harness.py` (system-Chrome CDP with sandbox enabled, explicit loopback binding, trusted PATH discovery, 320/400/640/900/1280/1440px) is green; the current Lighthouse snapshot reports zero failed audits.
 - **Agent-scope read cost (2026-10-06, §D1 second half)**: `loader.py` holds a
   bounded, process-local reuse of the derived document record, keyed on the
@@ -249,7 +252,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 | Run the UI | `python3 -m skillsmgr webui` |
 | Run UI without browser | `--no-browser` |
 | Track Command Code's skills (CLI) | `python3 -m skillsmgr list --scope agents` (also create/edit/remove/toggle) |
-| Track Command Code's skills (UI) | v2 Skills → agent filter → **Agents** |
+| Track Command Code's skills (UI) | Skills → **Manage agents** |
 | Copy a skill between scopes | `python3 -m skillsmgr sync NAME --from global --to agents` (or UI Sync modal) |
 | Change an API endpoint | `skillsmgr/webapp.py` route methods + `smoke_web.py` + re-run both smokes |
 | Change a screen or behavior | `skillsmgr/webui/` (`index.html`, `app.js`, `model.js`, `styles.css`, `tools.css` and the tool modules listed in @docs/08-web-ui.md) |
@@ -263,10 +266,12 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 
 ## Design system (short form)
 
-- Palette: warm ivory `#f7f3ec` + copper accent `#b4531f` (dark: charcoal `#191613` + `#d9894a`). CSS variables in `styles.css :root`, theme via `data-theme` on `<html>`.
-- Spacing: 4/16/36px. Radius 6/10. Ubuntu system stack + mono for code.
-- Product register: master-detail, dense list left, doc view right. Trash tab. Actions menu top-right.
-- States required: empty/loading/error/disabled/focus/toast(ok/err/undo). `prefers-reduced-motion` respected.
+- See `DESIGN.md` for Paper's status, typography and interaction guidance.
+  `design/tokens.json` is the source for `skillsmgr/webui/tokens.css`. The document root
+  carries `data-theme` and `data-text-size`.
+- The Skills table opens details in a side panel or a phone sheet. Page
+  and tool styles use canonical tokens. Keep loading, empty, error, disabled,
+  focus and Undo states usable, and respect `prefers-reduced-motion`.
 
 ## Gotchas learned (do not re-discover)
 
@@ -435,13 +440,20 @@ skillsmgr/
   diagnostics.py       # stderr-only recovery diagnostics (no schema change)
   launcher_security.py  # trusted PATH executable discovery for dev launchers
   webui/
-    index.html         # Vue templates for the shell and every screen/dialog
+    index.html         # shell, inline screens and dialogs
     preferences.js     # CSP-safe first-paint local preference bootstrap
-    styles.css         # design tokens + components + responsive
-    tools.css          # Tools pages, on the same tokens
+    ./tokens.css       # generated Paper tokens and local font declarations
+    system.css         # approved Paper component bundle
+    layout.css         # shell and page layout
+    styles.css         # screen rules
+    tools.css          # tool rules
     domain.js          # no-build transport/formatting/Markdown seam
-    model.js           # derived state, tool catalog, safe document rendering
-    app.js             # Vue app: shell, routing, skill flows, palette, search
+    model.js           # derived state and tool catalog
+    router.js          # hash parsing, redirects, page titles
+    state.js           # shared state, reads and Undo
+    screen-*.js        # shipped Paper screen components
+    app.js             # root Vue app, skill flows and page mixins
+    palette.js         # command palette
     library-tools.js   # exact-copy selection and reviewed batch work
     tool-center.js     # Tools pages (install, profiles, quality, settings...)
     ai-center.js       # AI assist pages

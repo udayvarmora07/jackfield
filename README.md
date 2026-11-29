@@ -19,9 +19,13 @@ No account, no telemetry, no runtime dependencies.
 
 [Install](#install) · [Quickstart](#quickstart) · [Web UI](#the-web-ui) · [Recipes](#recipes) · [Privacy](#what-it-will-not-do-and-what-leaves-your-machine) · [Docs](#documentation-map) · [Contributing](#contributing)
 
-![The Jackfield web UI: the Tools page with install, profiles, templates, quality and settings](https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/v2-tools-2026-11-06.png)
+![Skills table in light mode](https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/paper-skills-light.png)
 
-<sub>The web UI at 1280 × 900, captured with synthetic fixtures. No personal skills are shown.</sub>
+![Skills table in dark mode](https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/paper-skills-dark.png)
+
+![Skills table on a phone](https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/paper-skills-phone.png)
+
+<sub>Skills table views captured with synthetic fixtures. No personal skills are shown.</sub>
 
 </div>
 
@@ -230,12 +234,12 @@ jackfield webui --port 9000     # another port
 
 | Page | What you do there |
 |---|---|
-| **Home** | See what needs attention: broken copies, drifted copies, items in trash, recent activity. |
-| **Skills** | Browse, filter, tag, read, edit, enable/disable and batch-act on exact copies. |
-| **Sync map** | See which agents have which skill, and where the copies differ. |
-| **Inbox** | Work through problems one at a time, with an explained fix for each. |
-| **Recovery** | Trash, snapshots, history, backups and imports. |
-| **Tools** | Install from the registry, profiles, templates, quality report, workspaces, AI assist and settings. |
+| **Skills** | Browse skills and observed agent copies, then read, edit and review changes. |
+| **Needs attention** | Work through differences and unreadable copies with an explained next step. |
+| **Trash & backups** | Review trash, snapshots, history, backups and imports. |
+| **Advanced** | Find tools for installation, profiles, templates, quality, workspaces, AI assist and settings. |
+
+On a phone, the bottom tab bar opens the same four places.
 
 Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> for the command palette and <kbd>?</kbd> for shortcuts.
 
@@ -271,7 +275,7 @@ jackfield view deploy-staging --scope claude-code
 jackfield sync deploy-staging --from claude-code --to agents --force   # old copy is snapshotted first
 ```
 
-In the web UI, **Sync map** and **Inbox** do the same thing visually.
+In the web UI, use **Skills** to inspect copies and **Needs attention** to review differences.
 
 </details>
 

@@ -28,9 +28,10 @@ code facts were read on 2026-11-27 (`app.js` 124 KB, `index.html` 92 KB,
 
 ## Files
 
-**[SPEC]** Q14 limits Phase 7 to removal. The shipped inline templates,
-mixins and stylesheets keep their current ownership. The table records the
-file roles and the proposed post-acceptance extractions.
+**[SPEC]** Phase 7 removes the retired screens, unused rules and migration
+aliases. Q14 defers the inline template and mixin extractions and BD-6's
+zero target for `styles.css` and `tools.css` until after acceptance. The
+remaining rules use canonical tokens and keep their stylesheet order.
 
 | File | Holds | Replaces |
 |---|---|---|
@@ -40,7 +41,7 @@ file roles and the proposed post-acceptance extractions.
 | `preferences.js` | Theme, text size, date format before first paint (exists; keep) | — |
 | `domain.js` | Transport, formatting, Markdown (exists; keep) | — |
 | `model.js` | Pure functions: agents, copies, grouping, reference, `squareStatus`, `rowVerdict`, `attentionItems` (exists; extend) | — |
-| `state.js` | One `Vue.reactive` app state + actions that call `domain.js` (load, refresh, toggle, sync, create, save, trash, restore, tracking) | state and workflows spread through `app.js` |
+| `state.js` | Shared initial state, component registration and actions for reads and Undo | shared state and actions in `app.js` |
 | `router.js` | `parseRoute`, `routeHref`, legacy redirects, title per route | `parseRoute` in `app.js` |
 | `ui-core.js` | `jf-agent`, `jf-status`, `jf-placeholder`, `jf-empty`, `jf-notice`, `jf-title-row`, `jf-menu`, `jf-sheet`, `ic` | parts of `app.js` |
 | `ui-table.js` | `jf-square`, `jf-side-panel`, `jf-pills`, `jf-camp`, `jf-attention-banner`, `jf-table-preview` | — |
@@ -52,10 +53,12 @@ file roles and the proposed post-acceptance extractions.
 | `screen-why.js` | S6 | Skill checks and the first observed failure |
 | `screen-attention.js` | S7 | Inbox |
 | `screen-trash.js` | S8 | Recovery |
-| `screen-advanced.js` | S9, the S10 shell, S11 | Tools hub, settings tool |
+| `screen-advanced.js` | S9 Advanced directory | Tools hub |
+| `screen-not-found.js` | S13 for unknown paths and missing skills | — |
 | `screen-tracking.js` (deferred) | S14–S19 stay in `index.html`, `app.js` and the shipped Skills project picker for Phase 7 | tracking page |
 | `palette.js` | S12 search and command palette | header search + palette in `app.js` |
-| `tool-center.js`, `ai-center.js`, `library-tools.js`, `ai-diagnostic.js` | Each tool's **body** (inputs, calls, results), rendered inside the S10 shell | their own page chrome |
+| `tool-center.js` | S10 tool shell, Settings (S11) and tool workflows | — |
+| `ai-center.js`, `library-tools.js`, `ai-diagnostic.js` | AI, selection and batch workflows | — |
 | `app.js` | Creates and mounts the app, registers components and owns `tableMixin`, `attentionMixin` and `trackingMixin`. Extraction is deferred under Q14. | — |
 
 **[SPEC]** Load order: `preferences.js` (in `<head>`) → vendor Vue →
@@ -109,8 +112,9 @@ sub-page, so `#/skills/new` is the skill called "new".
 
 ## State
 
-**[SPEC]** `state.js` exports one reactive object and actions. Screens read it
-and call actions; they never call `fetch` directly.
+**[SPEC]** `state.js` provides the initial shared values and actions.
+`app.js` incorporates them into the reactive root app. Screens use those
+values and actions, with transport through `domain.js`.
 
 | Key | Source | Refreshed |
 |---|---|---|
@@ -244,8 +248,8 @@ them and are not used inside them, which keeps the APG grid pattern simple.
 ## Theming and text size
 
 **[SPEC]** `preferences.js` sets `data-theme="light|dark"` on `<html>` before
-first paint (system preference when the setting is "Match my computer") and a
-text-size class. `tokens.css` defines light on `:root` and dark on
+first paint (system preference when the setting is "Match my computer") and
+sets `data-text-size`. `tokens.css` defines light on `:root` and dark on
 `[data-theme="dark"]`. Inline both logo cuts and let the theme pick. Every
 screen is built and checked in both themes in the same change.
 

@@ -19,13 +19,14 @@ anatomy is in @docs/redesign-build/03-components.md.
 | `skillsmgr/webui/tokens.css` | Generated custom properties, light on `:root`, dark on `[data-theme="dark"]`, and the `@font-face` rules | Generated, committed, line 1 `/* Jackfield — generated from design/tokens.json; do not edit */` |
 | `skillsmgr/webui/system.css` | The `sm-*` component classes | DS artifact `project/components/bundle.css` (30,447 bytes, sha256 `7d5905e5…`) |
 | `skillsmgr/webui/layout.css` | Page grid, header, title rows, page widths, breakpoints | New, reads tokens only |
+| `skillsmgr/webui/styles.css`, `skillsmgr/webui/tools.css` | Live screen and tool rules using canonical tokens | Phase 7 removes unused rules and migration aliases |
 | `skillsmgr/webui/static/fonts/OFL-IBM-Plex.txt` | SIL OFL 1.1 licence | `handoff/3-ui/prototype/fonts/OFL-IBM-Plex.txt` |
-| `skillsmgr/webui/logo.svg` | Favicon | `branding/jackfield/kit/svg/jackfield-favicon.svg` (already wired in `8ba0bc8`; verify) |
+| `skillsmgr/webui/favicon.svg` | Favicon | Linked from `index.html` |
 | `DESIGN.md` | Rewritten as a short guide (voice, statuses, rules, where values live) with **no colour values** (Q3, decided 2026-11-27) | Phase 0 |
 | `check_design_tokens.py` | Reads `design/tokens.json` (the only source of values) + `tokens.css`, not `DESIGN.md` | Phase 0 |
 
 **[SPEC]** Load order in `index.html`: `tokens.css` → `system.css` →
-`layout.css` → (until phase 7) `styles.css`, `tools.css`. Wrap the app root in
+`layout.css` → `styles.css` → `tools.css`. Wrap the app root in
 `.sm-root`.
 
 ## Colour tokens (light / dark)
@@ -138,25 +139,15 @@ them:
 | `--toast-ink` | `on-toast` | | `--shadow` | `shadow-panel` |
 | `.theme-dark` | `[data-theme="dark"]` | | class `tick`, `seg`, `choice`, `chk`, `cell k-*` | `sm-rule`, `sm-seg`, `sm-choice`, `sm-chk`, `sm-square` + `sm-status is-*` |
 
-## Old tokens → new tokens (phase 0 alias layer)
+## Page styles
 
-**[SPEC]** Phase 0 keeps the old custom-property names alive as aliases, so the
-unrebuilt screens switch palette in the same commit (BD-2). The exact old names
-are read from `styles.css` at the start of phase 0; the mapping rule is:
+**[NOTE]** Phase 0 used temporary aliases to let existing screens inherit
+the Paper palette (BD-2). Phase 7 migrated the remaining references and
+removed those aliases. The CSS gate rejects their return.
 
-| Old meaning (DESIGN.md) | New token |
-|---|---|
-| `ground` | `bg` |
-| `surface` | `surface` |
-| `sunken` | `raise` |
-| `ink`, `ink-2`, `muted` | `ink`, `ink-2`, `mute` |
-| `signal` (teal) | `accent` |
-| `ok` / `ok-bg` (green) | `accent` / `accent-soft` (there is no green in v13: On is blue) |
-| `warn*` | `warn`, `warn-soft`, `warn-line` |
-| danger / error | `bad`, `bad-soft` |
-
-**[SPEC]** Every alias line carries a `/* alias: remove in phase 7 */`
-comment; phase 7 deletes them and the gate fails if any remain.
+**[SPEC]** Page styles use canonical tokens. Q14 defers BD-6's zero target
+until after acceptance. The live rules in `styles.css` and `tools.css` keep
+their stylesheet order.
 
 ## Icons
 
@@ -172,8 +163,7 @@ mechanism, align the set to the DS list:
 - **Files:** file, file-text, file-code. **Choices:** template icons blank,
   ordered list, checklist.
 - Everyday verbs (Turn off, Compare, Save, Create, Cancel, Skip), desktop
-  navigation and headings stay text-only. Remove icons the DS does not list
-  (`home`, `map`, `inbox`, `tools` in `PATHS` go with the old navigation).
+  navigation and headings stay text-only.
 
 ## Agent marks
 
@@ -244,7 +234,7 @@ expressions, internal scope ids (`commandcode`, `project-claude`) or
 
 ## Gates
 
-**[SPEC]** Phase 0 leaves these green and phase 7 tightens them:
+**[SPEC]** The design gates check token generation, references and packaging.
 
 1. `check_design_tokens.py` re-derives every contrast pair from
    `design/tokens.json` **and** checks `tokens.css` was generated from it.
@@ -255,6 +245,6 @@ expressions, internal scope ids (`commandcode`, `project-claude`) or
    `css-token-reference-blind-spot`: an undeclared token renders transparent and
    passes Lighthouse.
 3. The same test fails on any hex colour outside `tokens.css` (except mask data
-   URIs) and, from phase 7, on any `alias:` line.
+   URIs) and on any `alias:` line.
 4. `check_package_data.py` asserts the new CSS/JS files, the fonts with their
    `@font-face` rules, and the OFL licence.

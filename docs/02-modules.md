@@ -48,19 +48,24 @@ Stdlib web backend for the web UI: `WebAppHandler` (routes under `/api/`, static
 
 ## `webui/` (frontend)
 
-**[NOTE] 2026-11-23 one interface.** `/` serves the interface from
-`skillsmgr/webui/`; `/v2/` and `/classic/` redirect to `/`, and the classic
-frontend was removed. `app.js` owns the shell and ordinary skill
-flows, `model.js` derived state/document rendering, `library-tools.js` exact-copy
-selection and reviewed batches, and `tool-center.js` the remaining secondary
-workflows. The tool-page groups and IDs are defined in `model.js`; the tool
-index, hash router and command palette derive their lists from it.
-`tools.css` extends the same tokens (see `DESIGN.md`). Stored-template reads and
-PATCH explicit optional/body clears live in `webapp.py`; omitted fields are
-preserved. See @docs/08-web-ui.md for the current route and workflow map.
+**[NOTE]** `/` serves the Paper interface from `skillsmgr/webui/`. Legacy
+`/v2/` and `/classic/` paths redirect there. The four places are Skills,
+Needs attention, Trash & backups and Advanced.
 
+`index.html` hosts the shell, inline screens and dialogs. `app.js` mounts
+the app and owns skill workflows and the table, attention and tracking
+mixins. `state.js` provides shared state and actions. `router.js` owns hash
+routes and redirects. `model.js` provides derived state and the tool catalog.
+`screen-*.js` registers screens, `ui-*.js` registers shared components, and
+`palette.js` provides the command palette. `library-tools.js` handles exact
+selection and reviewed batches. `tool-center.js` provides the tool shell and
+tool workflows, with AI components in `ai-center.js` and `ai-diagnostic.js`.
+`domain.js` provides transport, formatting and escaped Markdown. Vue and
+markdown-it are vendored in `static/vendor/` and need no build step.
 
-`index.html` (Vue templates for every screen and dialog), `styles.css` + `tools.css` (design tokens + components; see `DESIGN.md`), `domain.js` (transport, formatting, escaped Markdown renderer), `model.js` (derived state, tool catalog), `app.js` (shell, routing, skill flows, command palette, header search), `library-tools.js`, `tool-center.js`, `ai-center.js`, `ai-diagnostic.js`, `static/vendor/` (Vue 3.5.13 and markdown-it, vendored, no build step). Full map: @docs/08-web-ui.md.
+Paper's token, component and layout styles load before `styles.css` and
+`tools.css`. Stored-template reads and PATCH field handling live in
+`webapp.py`. See @docs/08-web-ui.md for the current route and workflow map.
 
 ## `errors.py`
 

@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Changed
 
+- Removed unreachable legacy Home, Sync map and Skills shelf code, unused styles
+  and migration token aliases. Existing bookmarks continue to open the current
+  interface. First-run CLI guidance now names the Skills table.
+
 - **Skills Manager is now Jackfield.** The command is `jackfield`; `skills-mgr`
   stays as an alias. The web UI, docs and the shipped management skill
   (`jackfield-management`) use the new name, and the logo is the Jackfield
@@ -37,10 +41,6 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   Gemini and OpenCode JSON, plus Codex launch and Command Code patch handoffs.
   Native previews accept a list saved in v2 Profiles.
 
-- Sync map shows one row per skill across agent scopes, with name search and a
-  **Needs review only** filter for divergent, unreadable, duplicate and
-  uninspected copies. The Skills shelf remembers its density preference.
-
 - Measured Rust/stack assessment and bounded scan/size evidence. Combined
   single-agent Doctor/hygiene reuses one observation, with compatibility
   fallback for malformed recursive layouts. Exact-copy font resources are
@@ -64,8 +64,6 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - A shared project selector in v2 Quality and Workspaces, using the server's
   existing allowed folders for read-only lockfile and Claude listing checks.
   Changing the path clears old evidence and ignores stale responses.
-- Home listing-budget estimates for Claude Code and Codex, with independent
-  loading, partial-evidence labels and retry.
 - Informational authoring hints for examples, validation language and nested
   references; grouped counts retain bounded exact-instance links.
 - Advisory prose and bundled-file risk signals with redacted credential and
@@ -107,7 +105,6 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
-- Doctor's first-run guidance points to the Skills table for copy comparisons.
 - Skill readers and editor previews now render Markdown tables, nested lists,
   task checkboxes, headings, quotes and code consistently. Wide tables scroll
   within the reader and can be scrolled with the keyboard.
@@ -133,9 +130,10 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   required to establish inactivity.
 - Archive previews expose incomplete inventory scans, include reader hints
   for project scopes, and label cached usage as a name match.
-- Repeated clicks in the v2 skill reader issue one Sync request. The reader,
-  Sync map and Inbox point to Recovery for the previous folder when supporting
-  files change. Scrolled controls clear the sticky header and phone navigation.
+- Repeated clicks in the skill reader issue one Sync request. The reader and
+  Needs attention point to Trash & backups for the previous folder when
+  supporting files change. Scrolled controls clear the sticky header and phone
+  navigation.
 - Both release jobs use the reviewed PyPI publish action v1.14.3.
 - Release verification installs both distributions and exercises full-folder
   recovery. The GitHub release waits until public PyPI downloads match the
@@ -199,14 +197,13 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   restore picks the copy trashed last even if an older entry's timestamp
   changed. `POST /api/trash/purge` with a JSON body now restores a skill named
   `purge` instead of emptying the trash.
-- Changing the selected Sync map copy clears previous repair selections.
-  Older v2 responses no longer replace newer trash, history or catalog reads.
+- Older responses no longer replace newer trash, history or catalog reads.
 
 - Hygiene now reports bounded filesystem acquisition failures instead of
   treating failed reads as an empty scan; known partial evidence blocks baseline
   updates while ordinary non-skill folders remain normal.
 - Unreadable Codex invocation metadata leaves listing inclusion unknown; known
-  token subtotals and budget evidence stay separate in JSON, CLI and Home.
+  token subtotals and budget evidence stay separate in JSON and CLI.
 - AI routing and budget pages consistently describe model simulations rather
   than native skill activation or safety guarantees.
 
