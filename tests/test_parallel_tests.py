@@ -39,7 +39,7 @@ class IdentityAuditTests(unittest.TestCase):
         def start(python, mode, names, base):
             calls.append((python, mode))
             return Process(), mode
-        def read(process, report, label):
+        def read(process, report, label, deadline=None):
             return True, {"ids": ["setup.a"], "setup": ["setup.a"], "ran": 1, "skipped": 0}
         with patch.object(tool, "start_child", side_effect=start), \
              patch.object(tool, "read_child", side_effect=read), \
@@ -91,6 +91,48 @@ class IdentityAuditTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn("3 discovered tests, 2 shards", run.stdout)
             self.assertIn("4 tests, 0 skips", run.stdout)
+
+    def test_a_hung_shard_fails_by_the_deadline_and_is_stopped(self):
+        import subprocess
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "ids.json"
+            report.with_suffix(".log").write_text("still running test_hang\n", encoding="utf-8")
+            process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+            try:
+                started = time.monotonic()
+                with patch("builtins.print") as printed:
+                    ok, data = tool.read_child(process, report, "shard 0", time.monotonic() + 0.2)
+                self.assertLess(time.monotonic() - started, 30)
+                self.assertEqual((ok, data), (False, None))
+                self.assertIsNotNone(process.poll(), "the hung shard was left running")
+                output = " ".join(str(arg) for call in printed.call_args_list for arg in call.args)
+                self.assertIn("timed out", output)
+                self.assertIn("test_hang", output)
+            finally:
+                tool.stop(process)
+
+    def test_discovery_is_stopped_when_waiting_is_interrupted(self):
+        class Process:
+            returncode = None
+            stopped = False
+            def poll(self):
+                return None if not self.stopped else -15
+            def terminate(self):
+                self.stopped = True
+            def wait(self, timeout=None):
+                return -15
+        process = Process()
+        with patch.object(tool, "start_child", return_value=(process, "report")), \
+             patch.object(tool, "read_child", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                tool.run_interpreter("target-python", 1, ".")
+        self.assertTrue(process.stopped)
+
+    def test_timeout_must_be_positive(self):
+        with patch("sys.stderr"), self.assertRaises(SystemExit) as stopped:
+            tool.main(["--timeout", "0"])
+        self.assertEqual(stopped.exception.code, 2)
 
 
 if __name__ == "__main__":

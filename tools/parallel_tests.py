@@ -6,7 +6,8 @@ setup first and receive separate temporary roots. Their collected test-ID
 multiset must match discovery after repeated setup tests are accounted for.
 The audit checks collection. Use ordinary discovery for execution order and
 interactions across modules. Class or module setup skips can prevent collected
-tests from running.
+tests from running. Each interpreter run has a deadline (``--timeout``), so a
+hung shard fails the run instead of blocking it.
 
     python3 tools/parallel_tests.py
     python3 tools/parallel_tests.py --python python3.11 --python python3.14
@@ -97,12 +98,31 @@ def start_child(python, mode, names, base):
     return process, report
 
 
-def read_child(process, report, label):
-    process.wait()
-    if process.returncode:
-        print(f"--- {label} failed (exit {process.returncode}) ---")
+def stop(process):
+    """Stop a child that is still running; wait so its files can be removed."""
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def read_child(process, report, label, deadline=None):
+    timed_out = False
+    try:
+        process.wait(timeout=None if deadline is None else max(0.0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        stop(process)
+        timed_out = True
+    if timed_out or process.returncode:
+        reason = "timed out and was stopped" if timed_out else f"exit {process.returncode}"
+        print(f"--- {label} failed ({reason}) ---")
         with report.with_suffix(".log").open(encoding="utf-8", errors="replace") as log:
             print("".join(deque(log, maxlen=40)), end="")
+    if timed_out:
+        return False, None
     try:
         data = json.loads(report.read_text(encoding="utf-8"))
         if not isinstance(data.get("ids"), list) or not all(isinstance(i, str) for i in data["ids"]):
@@ -113,11 +133,15 @@ def read_child(process, report, label):
     return process.returncode == 0, data
 
 
-def run_interpreter(python, shards, base):
+def run_interpreter(python, shards, base, timeout=None):
     """Return (success, discovered count, elapsed seconds) for one interpreter."""
     started = time.monotonic()
+    deadline = None if timeout is None else started + timeout
     process, report = start_child(python, "discover", [], base)
-    ok, discovery = read_child(process, report, "discovery")
+    try:
+        ok, discovery = read_child(process, report, "discovery", deadline)
+    finally:
+        stop(process)  # Ctrl-C while waiting must not leave discovery running.
     if not ok or not discovery or not isinstance(discovery.get("setup"), list):
         return False, 0, time.monotonic() - started
     modules = [path for path in TESTS.glob("test_*.py") if path.stem != SETUP_MODULE]
@@ -129,7 +153,7 @@ def run_interpreter(python, shards, base):
         for names in groups:
             processes.append(start_child(python, "run", names, base))
         for number, (process, report) in enumerate(processes):
-            shard_ok, data = read_child(process, report, f"shard {number}")
+            shard_ok, data = read_child(process, report, f"shard {number}", deadline)
             ok = ok and shard_ok
             collected.append(data["ids"] if data else [])
             if data and isinstance(data.get("ran"), int) and isinstance(data.get("skipped"), int):
@@ -141,13 +165,7 @@ def run_interpreter(python, shards, base):
                 ok = False
     finally:
         for process, _ in processes:
-            if process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+            stop(process)
     for number, ids in enumerate(collected):
         absent = Counter(discovery["setup"]) - Counter(ids)
         if absent:
@@ -173,14 +191,18 @@ def main(argv=None):
     parser.add_argument("--python", action="append", help="interpreter to test (repeatable)")
     parser.add_argument("--shards", type=int, default=min(4, max(1, (os.cpu_count() or 2) // 2)),
                         help="concurrent shards per interpreter (default: up to 4)")
+    parser.add_argument("--timeout", type=float, default=1800,
+                        help="seconds allowed per interpreter before its shards are stopped (default: 1800)")
     args = parser.parse_args(argv)
     if args.shards < 1:
         parser.error("--shards must be positive")
+    if not args.timeout > 0:
+        parser.error("--timeout must be positive")
     failed = False
     with tempfile.TemporaryDirectory(prefix="jackfield-shards-") as base:
         for python in args.python or [sys.executable]:
             try:
-                ok, count, seconds = run_interpreter(python, args.shards, base)
+                ok, count, seconds = run_interpreter(python, args.shards, base, args.timeout)
             except OSError as exc:
                 print(f"FAIL {python}: {exc}")
                 failed = True

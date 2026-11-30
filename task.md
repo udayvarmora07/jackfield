@@ -91,6 +91,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   The stylesheet pass removes 289 unused selector blocks and records the retained rules.
   Doctor's guidance names the Skills table in the CLI and the web UI Quality screen.
   The What to track form no longer mentions the Sync map (Phase 7 review, 2026-11-30).
+  Review follow-ups: stronger alias gate, 80 more unreachable CSS blocks removed, shard timeout, Firefox coverage refusal.
   The docs describe the four shipped places, with three synthetic Skills table screenshots.
 - [ ] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.

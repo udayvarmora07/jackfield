@@ -210,6 +210,16 @@ JF_STYLE_SNAPSHOT="$jf_evidence/candidate" python3 tools/e2e_v2/run.py --output-
 git diff --no-index --exit-code --stat -- "$jf_evidence/baseline" "$jf_evidence/candidate"
 ```
 
+**[NOTE]** For stylesheet rule usage, point `JF_CSS_COVERAGE` at a fresh
+directory. The complete Chromium run then writes `unused-rules.json`, which
+lists each selector block that no page matched, by stylesheet and line. The
+runner refuses the variable with `--browser firefox`, `--pilot` or a
+`BROWSER_TEST_FILTER`, because those runs would collect incomplete or no rule
+usage. Pair the report with `python3 tools/css_unused.py`, the static scan
+for class names that no template or script references. A rule that neither
+check uses can still style a state the fixture never reaches, so read it
+before deleting it.
+
 **[SPEC] Startup and list projection (2026-11-06).** Overlapping scopes,
 all-skills and stats reads can share an in-flight merged scan for agent rows.
 Scope summaries separately scan the global filesystem root, so unindexed
@@ -830,7 +840,8 @@ open the four places. Skill pages use `#/skills/<name>`, with `edit` and `why`
 subroutes; `#/new`, `#/settings`, `#/settings/tracking` and
 `#/advanced/<tool>` open their respective screens. Legacy empty, Home and Sync
 map hashes redirect to Skills; Inbox, Recovery and Tools redirect to Needs
-attention, Trash & backups and Advanced. Old skill and tool links redirect to
+attention, Trash & backups and Advanced. `#/tools/settings` and
+`#/advanced/settings` redirect to `#/settings`. Old skill and tool links redirect to
 their current paths. Retired `view` parameters are removed while other Skills
 filters such as `q` are retained. Redirects replace the history entry. Unknown
 paths and missing skills display a Not found page that can link to a close

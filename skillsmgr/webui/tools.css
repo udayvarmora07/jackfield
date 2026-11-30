@@ -37,12 +37,6 @@
 .v2-tools h1[tabindex="-1"]:focus { outline: none; }
 
 /* Index */
-.tp-directory-field .i { position: absolute; inset-inline-start: 14px; top: 50%; transform: translateY(-50%); color: var(--mute); pointer-events: none; }
-.tp-directory-field .field { min-height: 44px; padding-inline-start: 42px; border-color: var(--text-faint); }
-.tp-directory-search .tp-count:empty { position: absolute; }
-.tp-index > .tp-empty { grid-column: 1 / -1; }
-.v2-tool-links a .i { color: var(--mute); transition: transform .12s var(--ease); }
-.v2-tool-links a:hover .i { color: var(--ink); transform: translateX(2px); }
 
 .tp-findings-title, .tp-diagnostics-title { margin-bottom: 12px; }
 .ai-diagnosis, .ai-diagnosis > section { display: grid; gap: 8px; }
@@ -337,7 +331,6 @@
 .ai-warn .i { color: var(--warn); margin-top: 2px; }
 .ai-warn b { color: var(--warn); }
 /* Index rows: titles start on the same edge as their group rule. */
-.v2-tool-links a .i { color: var(--ink-2); }
 /* AI pages before a model is connected: the real three-step sequence, so the
    page says how the tool works instead of standing empty. */
 .ai-steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px 24px; margin: 0; padding: 0; }

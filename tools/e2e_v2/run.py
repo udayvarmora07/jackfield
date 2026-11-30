@@ -56,6 +56,10 @@ def main():
     parser.add_argument('--pilot', action='store_true',
                         help='Keep the seeded loopback fixture open for a moderated walkthrough until Ctrl-C')
     args = parser.parse_args()
+    if os.environ.get('JF_CSS_COVERAGE') and (args.pilot or args.browser != 'chromium'):
+        # Rule usage comes from Chromium's CSS coverage. Elsewhere the run would
+        # pass without writing a report, which reads as "no evidence collected".
+        parser.error('JF_CSS_COVERAGE needs the complete Chromium run (--browser chromium, no --pilot)')
     args.output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix='skillsmgr-e2e-', dir=args.output_dir.resolve()))
     root.chmod(0o700)

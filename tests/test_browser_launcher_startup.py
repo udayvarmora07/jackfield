@@ -63,3 +63,16 @@ class BrowserLauncherStartupTests(unittest.TestCase):
                 self.assertNotIn(name, env)
             for name in ("HOME", "CODEX_HOME", "XDG_CONFIG_HOME", "SKILLS_MANAGER_DATA", "TMPDIR"):
                 self.assertTrue(Path(env[name]).is_relative_to(root))
+
+    def test_css_coverage_refuses_runs_that_collect_no_rule_usage(self):
+        from tools.e2e_v2 import run
+        for extra in (["--browser", "firefox"], ["--pilot"]):
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary) / "out"
+                argv = ["run.py", "--output-dir", str(output), *extra]
+                with mock.patch.dict(os.environ, {"JF_CSS_COVERAGE": str(Path(temporary) / "cov")}), \
+                     mock.patch("sys.argv", argv), mock.patch("sys.stderr"), \
+                     self.assertRaises(SystemExit) as stopped:
+                    run.main()
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertFalse(output.exists(), "refused before creating a fixture")

@@ -99,6 +99,7 @@ not matter.
 | `#/recovery` | `#/trash` |
 | `#/tools` | `#/advanced` |
 | `#/tools/settings` | `#/settings` |
+| `#/advanced/settings` | `#/settings` |
 | `#/tools/<id>` | `#/advanced/<id>` |
 | `#/skill/<name>` | `#/skills/<name>` |
 

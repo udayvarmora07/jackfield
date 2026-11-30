@@ -7,6 +7,20 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Phase 7 review follow-ups
+
+**[NOTE]** The alias gate now also rejects any token that only forwards to
+another token and any of the 52 retired alias names, so re-adding an alias
+without its comment fails. A second stylesheet pass removed 80 blocks (73
+from `styles.css`, 7 from `tools.css`) that a fresh Chromium coverage run left
+unmatched and whose selectors each need a class that nothing names; the
+computed-style snapshot matched the pre-change baseline. `JF_CSS_COVERAGE`
+is refused with Firefox or `--pilot`, and the docs describe it.
+`parallel_tests.py` gains `--timeout` (default 1800 seconds), stops a hung
+shard and stops discovery on Ctrl-C. A contract covers late Quality reads
+that must not replace newer evidence. The redirect table lists
+`#/advanced/settings`.
+
 ## 2026-11-30 — Phase 7 review: Sync map wording
 
 **[NOTE]** The Phase 7 review found the divergent-copy guidance still named

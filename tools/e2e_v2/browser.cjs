@@ -12,6 +12,7 @@ const home = process.env.BROWSER_TEST_HOME, results = [], exceptions = [];
 const engine = process.env.BROWSER_TEST_ENGINE;
 const headed = process.env.BROWSER_TEST_HEADED === '1';
 const coverageDir = process.env.JF_CSS_COVERAGE;
+if (coverageDir && engine !== 'chromium') throw Error('JF_CSS_COVERAGE needs Chromium; other engines collect no rule usage');
 const snapshotDir = process.env.JF_STYLE_SNAPSHOT;
 const fixtureTime = snapshotDir ? Date.parse(process.env.BROWSER_TEST_SNAPSHOT_TIME) : null;
 if (snapshotDir && !Number.isFinite(fixtureTime)) throw Error('Snapshot fixture time is required');

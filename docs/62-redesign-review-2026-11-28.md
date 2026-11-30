@@ -21,13 +21,21 @@ review removed 289 selector blocks and 10 empty media wrappers. The
 removals were 276 blocks from `styles.css`, 12 from `tools.css` and one
 from `layout.css`.
 
+**[NOTE]** A follow-up pass removed 80 more blocks (73 from `styles.css`, 7
+from `tools.css`) and the media wrappers they left empty. Each block was
+unmatched in a fresh complete Chromium coverage run, and every selector in it
+required a class that no template, script, Python file or end-to-end test
+names or builds from a string. A rule that no markup can match cannot style a
+hover, focus, dark, print, reduced-motion or breakpoint state either. That
+covered the old `.smdz` dropzone, `.reader-copy`, `.recovery-read-error`,
+`.logo.sm`, `.sheet.sheet-edit`, `.room-h .logo` and `.trk-strip.warn`, which
+the first pass had kept.
+
 **[NOTE]** The following rules stayed after the static and coverage checks.
 
 | Kept | Reason |
 |---|---|
-| `.reader-copy`, `.recovery-read-error` | The fixture did not establish ownership of the copy and recovery evidence states. |
-| `.smdz`, `.smdz:hover`, `.smdz:focus-within`, `.smdz-input`, `.smdz-input:disabled`, `.smdz-ico`, `.smdz-title`, `.smdz-link`, `.smdz-or`, `.smdz-hint, .smdz-status`, `.smdz-status:not(:empty)`, and the `.smdz` rules for forced colours and reduced motion | The old dropzone selectors include interaction and media states that the coverage pass did not clear. |
-| 67 blocks with both matched and unmatched class tokens | This includes `.logo.sm`, `.sheet.sheet-edit`, `.room-h .logo`, `.trk-strip.warn`, `.rec-list b, .instance-row strong`, and the reduced-motion rule that also names `.tp-drop`. The conservative scan cannot clear the entire selector block. |
+| Blocks whose selector list names both matched and unmatched classes | A selector list that mixes live and unreferenced classes stays whole, such as `.rec-list b, .instance-row strong` and the reduced-motion rule that also names `.tp-drop`. The conservative scan cannot clear the entire block. |
 
 Print, forced colours, reduced motion, large text and tablet breakpoint
 rules still require static evidence. A missed hover, keyboard focus, disabled

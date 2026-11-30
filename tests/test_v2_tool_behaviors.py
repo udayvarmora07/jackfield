@@ -356,6 +356,28 @@ class ToolBehaviorTests(unittest.TestCase):
         self.assertEqual(out['error'], '')
         self.assertEqual(out['loading'], {})
 
+    def test_late_quality_read_never_replaces_newer_evidence(self):
+        # Retry while a slow scan is still running: the first answer arrives
+        # last and must not overwrite, fail or un-load the newer one.
+        out = run_node(r"""
+          const pending=[];handler=()=>new Promise((resolve,reject)=>pending.push({resolve,reject}));
+          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});
+          const first=h.loadQuality(),second=h.loadQuality();
+          pending[1].resolve({hygiene:{findings:[{id:'new'}]}});await second;
+          const settled={quality:h.quality,loading:h.loading.qualityEnvelope};
+          pending[0].resolve({hygiene:{findings:[{id:'old'}]}});await first;
+          const afterLate=h.quality;
+          const third=h.loadQuality(),fourth=h.loadQuality();
+          pending[3].resolve({hygiene:{findings:[{id:'newest'}]}});await fourth;
+          pending[2].reject(Error('old scan failed'));await third;
+          return {settled,afterLate,quality:h.quality,error:h.error,loading:h.loading.qualityEnvelope};
+        """)
+        self.assertEqual(out['settled'], {'quality': {'findings': [{'id': 'new'}]}, 'loading': False})
+        self.assertEqual(out['afterLate'], {'findings': [{'id': 'new'}]})
+        self.assertEqual(out['quality'], {'findings': [{'id': 'newest'}]})
+        self.assertEqual(out['error'], '')
+        self.assertFalse(out['loading'])
+
     def test_workspace_roots_remain_available_after_a_refused_project(self):
         out = run_node(r"""
           const h=mount(ctx.window.SkillsV2ToolCenter);

@@ -11,6 +11,18 @@ INLINE_STYLE = re.compile(r"""(?<![\w-]):?style\s*=\s*(["'])(.*?)\1""", re.DOTAL
 PAGE_FILES = (WEBUI / "index.html", *sorted(WEBUI.glob("*.js")))
 
 
+PASS_THROUGH = re.compile(r"--([\w-]+)\s*:\s*var\(\s*--([\w-]+)\s*\)\s*[;}]")
+# The 52 phase-0 aliases that Phase 7 replaced with canonical tokens (3403d33).
+RETIRED_ALIASES = (
+    "sunken", "hover", "line-strong", "muted", "brand", "mark", "on-ink", "paper",
+    "tree-bg", "canvas", "sel", "hover-2", "line-2", "line-3", "doc", "doc-2",
+    "ink-hover", "warn-text", "bad-text", "ribbon-bg", "ribbon-line", "warn-edge",
+    "d-ok", "d-warn", "d-bad", "d-off", "track", "switch-off", "soft-hover",
+    "chip-text", "ok", "ok-bg", "ok-line", "warn-bg", "bad-bg", "bad-line", "off",
+    "off-bg", "add-bg", "add-ink", "del-bg", "del-ink", "r-xs", "r-sm", "r-md",
+    "r-lg", "r-xl", "r-pill", "shadow-lift", "ui", "display", "mono",
+)
+
 PAPER_SHEETS = ("layout.css", "styles.css", "tools.css")
 _WIDTH = re.compile(
     r"\(\s*(?:(max|min)-width\s*:\s*(\d+)px|width\s*(<=|>=|<|>)\s*(\d+)px)\s*\)")
@@ -49,6 +61,27 @@ class CssTokenReferenceTests(unittest.TestCase):
         marked = [sheet.name for sheet in sorted(WEBUI.glob("*.css"))
                   if "alias:" in sheet.read_text(encoding="utf-8")]
         self.assertEqual(marked, [], "Stylesheets must use the canonical tokens")
+
+    def test_no_token_is_a_bare_rename_of_another(self):
+        # An alias is a name that only forwards to another token, with or
+        # without the phase-0 comment.  Canonical tokens hold values.
+        renames = [
+            f"{sheet.name}: --{name}: var(--{target})"
+            for sheet in sorted(WEBUI.glob("*.css"))
+            for name, target in PASS_THROUGH.findall(
+                re.sub(r"/\*.*?\*/", "", sheet.read_text(encoding="utf-8"), flags=re.DOTALL))
+        ]
+        self.assertEqual(renames, [], "Use the canonical token instead of a renamed alias")
+
+    def test_retired_alias_names_stay_retired(self):
+        texts = {path.name: path.read_text(encoding="utf-8")
+                 for path in (*sorted(WEBUI.glob("*.css")), *PAGE_FILES)}
+        used = sorted(
+            f"{name}: --{alias}" for name, text in texts.items() for alias in RETIRED_ALIASES
+            # A custom property, not a BEM modifier such as .jf-status--off.
+            if re.search(rf"(?<![\w-])--{re.escape(alias)}(?![\w-])", text)
+        )
+        self.assertEqual(used, [], "Phase 7 retired these aliases; use the canonical tokens")
 
     def test_phone_screens_use_the_same_cutover_as_skills_table_mode(self):
         script = (WEBUI / "screen-skills.js").read_text(encoding="utf-8")
