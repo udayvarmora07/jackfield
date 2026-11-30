@@ -127,7 +127,7 @@
             <p v-if="!trackFormAgent.check || !trackFormAgent.check.ok" class="sub">Type a folder to see what it holds.</p>
             <template v-else>
               <p class="trk-will-line"><logo :agent="agentMark('custom-new', trackFormAgent.name.trim() || 'New agent')" size="xs"></logo><b>{{ trackFormAgent.name.trim() || 'New agent' }}</b> · {{ plural(trackFormAgent.check.preview.skill_count, 'skill') }} found in <code translate="no">{{ trackFormAgent.check.display }}</code></p>
-              <p class="sub">{{ trackFormAgent.id ? 'Its column keeps its place in the table.' : 'A new column at the end of the Skills and Sync map tables.' }} Nothing on disk changes.</p>
+              <p class="sub">{{ trackFormAgent.id ? 'Its column keeps its place in the table.' : 'A new column at the end of the Skills table.' }} Nothing on disk changes.</p>
             </template>
           </aside>
         </div>

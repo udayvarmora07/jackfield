@@ -7,6 +7,17 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Phase 7 review: Sync map wording
+
+**[NOTE]** The Phase 7 review found the divergent-copy guidance still named
+the Sync map at its source in `skillsmgr/hygiene.py`. The CLI rewrote it on
+output, but the web UI Quality screen showed the original through
+`/api/doctor?hygiene=1`. The text now names the Skills table in `hygiene.py`,
+and the CLI rewrite is removed. The What to track form's new-column note
+and a `tool-center.js` comment no longer mention the Sync map. The guidance
+contract now checks the web payload, and a new contract rejects "Sync map"
+in shipped Python, JavaScript and HTML.
+
 ## 2026-11-30 — Repeatable computed-style captures
 
 **[NOTE]** Snapshot runs seed displayed dates, restore explicit theme

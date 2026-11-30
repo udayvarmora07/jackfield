@@ -8,7 +8,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 - Removed unreachable legacy Home, Sync map and Skills shelf code, unused styles
   and migration token aliases. Existing bookmarks continue to open the current
-  interface. First-run CLI guidance now names the Skills table.
+  interface. Doctor's copy-comparison guidance names the Skills table in the
+  CLI and on the web UI Quality screen, and the What to track form no longer
+  mentions the Sync map.
 
 - **Skills Manager is now Jackfield.** The command is `jackfield`; `skills-mgr`
   stays as an alias. The web UI, docs and the shipped management skill

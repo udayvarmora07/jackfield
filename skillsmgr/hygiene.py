@@ -579,7 +579,7 @@ def _duplicate_findings(records: list[dict]) -> list[dict]:
                     "tokens": sorted({int(item.get("tokens", 0) or 0) for item in group}),
                     "effective_load": "not inferred",
                 },
-                "Compare the exact copies in the web UI Sync map, or run "
+                "Compare the exact copies in the web UI Skills table, or run "
                 "`jackfield update preview NAME --scope SCOPE --from DIR` "
                 "with one copy as the candidate. Review before applying or syncing.",
             ))

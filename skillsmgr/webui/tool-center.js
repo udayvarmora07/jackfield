@@ -129,7 +129,7 @@
       registryInventory(){const query=this.search.toLowerCase();return this.records.filter(r=>r.registry_provenance&&JSON.stringify([r.name,r.registry_provenance]).toLowerCase().includes(query));},
       folderConflicts(){const names=this.files.filter(f=>/(?:^|\/)SKILL\.md(?:\.disabled)?$/.test(f.webkitRelativePath||f.name)).map(f=>(f.webkitRelativePath||f.name).split('/').slice(-2,-1)[0]);return this.records.filter(r=>r.scope==='global'&&names.includes(r.name));},
       /* A real library produces thousands of findings; render them 50 at a time
-       * (the Sync map pages the same way) so the page stays a page. */
+       * so the page stays a page. */
       shownFindings(){return this.findings.slice(0,this.findingsShown);},
       /* Copy pickers: a library of 2,000+ copies is unusable as one <select>.
        * A name filter narrows it; at most 200 options render, and the copy
