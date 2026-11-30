@@ -19,6 +19,10 @@ records, not additional live work.
   match, Edit with AI, why didn’t this skill run, broken copy help. Empty
   trash corrected to the library trash only. Record: `ui-progress.md` →
   Round 8. Not yet built in the web UI.
+- [x] Move AI into context (Round 9, 2026-11-30, canvas v65): every AI
+  feature drawn next to the feature it helps, in one side panel, and the
+  Advanced AI group removed. Plan: `designs/ai-in-context.md`. Record:
+  `ui-progress.md` → Round 9. Not yet built in the web UI.
 
 Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 `docs/redesign-build/`). Phases land on `main` green, one at a time.

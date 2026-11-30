@@ -7,6 +7,18 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Design canvas: AI in context
+
+**[NOTE]** The maintainer asked for AI features to sit with the ordinary
+features they help, not on separate pages in Advanced. The plan
+(`designs/ai-in-context.md`) maps each AI feature to a home: the
+skill page, the editor, New skill, the Skills filter, Needs attention,
+Quality, Where agents look, Add to agent, the update review and Skill
+copies, with the connection in Settings. Round 9 (canvas version 65) draws
+it in 12 boards, light and dark, with one shared side panel and an “AI off”
+state on each. Front end only; no new routes, Store methods or CLI commands.
+Record: `ui-progress.md` → Round 9.
+
 ## 2026-11-30 — Design canvas: skill dialogs
 
 **[NOTE]** A second gap check compared every route in `router.js` and every
