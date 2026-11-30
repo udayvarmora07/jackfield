@@ -22,6 +22,15 @@ every view, state, AI-off fallback and tour step at 1440px and 375px with no
 errors. `render.js` now also accepts a JSON props argument. Design files
 only; no product code changed. Record: `ui-progress.md` → Wireframe.
 
+## 2026-11-30 — Panel tables squashed in short phone sheets
+
+**[NOTE]** Checking the published wireframe showed the AI panel's tables cut
+to their header row in a short phone sheet. The panel body is a scrolling
+column whose children could shrink; they now keep their height and the sheet
+scrolls (`.ai-panel__b>*{flex-shrink:0}`, `ctx_common.py`; boards TA-34…45
+and dark twins; canvas version 71). The wireframe is rebuilt from them. Design
+files only. Record: `ui-progress.md` → Review fixes.
+
 ## 2026-11-30 — Clickable wireframe of the whole design
 
 **[NOTE]** `designs/wireframe/jackfield-wireframe.html` walks every page,

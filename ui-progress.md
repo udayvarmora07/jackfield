@@ -126,6 +126,11 @@ served, as `usage` in the AI settings). Every confirmed finding was fixed:
   The plan now lists where each free fact comes from (version 68: two already served, one
   read-only addition to an existing answer).
 
+- **Found on the published wireframe (canvas version 71).** In a short phone sheet the AI panel's
+  tables were squashed to their header row: the boxes inside its scrolling body shrank instead of
+  letting it scroll. `.ai-panel__b>*{flex-shrink:0}` (in `ctx_common.py`, so on all of TA-34…45
+  and their dark twins) fixes it; checked at a 390×520 sheet before and after.
+
 **Checks.** `build.py` ran every state of all 98 generated boards: 0 problems. Every board link
 on the canvas resolves and no dark board links a light one. Light and dark main boards match
 apart from links and the hard-coded phone colours. Static renders of 15 key states at 1440px
