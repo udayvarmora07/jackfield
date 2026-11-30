@@ -38,3 +38,12 @@ these files were committed to the public repository. Nothing visible changed; th
 no longer match the canvas byte for byte. Every other file is an unmodified copy of canvas v58.
 
 The build spec that uses these boards is `docs/61-redesign-build-spec-2026-11-27.md`.
+
+## Round 7 additions (2026-11-30, canvas version 61)
+
+`TA-00`…`TA-25` (light) and `TD-00`…`TD-25` (dark): the full Advanced directory, every Advanced
+tool page, Help and shortcuts, Backups and Empty trash. The table is in `ui-progress.md` →
+"Round 7". `TA-05P` / `TA-06P` / `TD-06P` are phone frames of the same files. `rounds/T7-*` are
+the three Install variations (A picked). `ATA-03` / `ATD-03` were updated to link each tool.
+These files come from `designs/generator-round-7/` (`python3 build.py pages_add pages_check
+pages_ai1 pages_ai2 pages_extra` writes them to `designs/canvas/project/` and checks each one).

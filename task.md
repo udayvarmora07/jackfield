@@ -10,6 +10,11 @@ records, not additional live work.
 
 ## Redesign build (2026-11-27)
 
+- [x] Design every remaining page on the canvas (Round 7, 2026-11-30, canvas
+  v61): the 23 Advanced tool pages, the full directory, Help, Backups and
+  Empty trash, light and dark. Record: `ui-progress.md` → Round 7. Not yet
+  built in the web UI.
+
 Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 `docs/redesign-build/`). Phases land on `main` green, one at a time.
 

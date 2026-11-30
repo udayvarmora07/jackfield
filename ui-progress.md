@@ -10,7 +10,11 @@ Phase 3 of the `/uxui-workflow` (the rule of three). A new conversation picks up
 - **Inputs:** `design-brief.md` (self-contained), `ux-brief.md`, `requirements.md`.
 - **Hero screen:** S1 · Skills table with its side panel (S2).
 
-## Status: phase 3 done again, every gap closed (2026-11-27)
+## Status: phase 3 done; every page drawn (2026-11-30, canvas version 61)
+
+Round 7 (below) drew the 23 Advanced tool pages and the remaining screens. Earlier status:
+
+### Status on 2026-11-27
 
 - **Approved screens** now run 1–16 in light (`A01`…`A16`, y 14080) and dark (`D01`…`D16`, y
   15980), plus Agent tracking `ATA-01…09` / `ATD-01…09`. New: **15 · S2 side panel states**
@@ -29,6 +33,84 @@ Phase 3 of the `/uxui-workflow` (the rule of three). A new conversation picks up
   README index) for `/build`.
 - Checked by script (template holes, `sc-if`/`sc-for` balance, every script runs, one logo per
   board except A03/D03, which have none). **Not rendered.**
+
+## Round 7 · every remaining page (2026-11-30, canvas versions 60–61)
+
+The maintainer asked for every remaining page and feature and handed over all picks while away
+("choose best … do not ask me anything"). Each pick below was made on that delegation; the
+reasons are recorded so they can be reversed.
+
+**Gap found.** The app has 23 Advanced tools (`skillsmgr/webui/model.js` → `toolGroups`), but
+the approved boards drew only the S10 template (Shorten), Settings and What to track. The approved
+Advanced directory (ATA-03) listed 13 entries, 4 of them standing for whole sub-groups, with `#`
+links. Also undrawn: Help (the header's ? button had no target), the ? shortcuts sheet, the
+backup download choice (library or everything) and load review, the Empty trash confirmation,
+and the brief's "several rows at once with one Undo" (core flow 3).
+
+**Drawn (one version each; supporting screens).** Rows at y 42840 (Install variations), then
+"Round 7 · Advanced tools · Approved screens 1/2" in light (`TA-00`…`TA-25`, two rows of 13) and
+dark (`TD-00`…`TD-25`), plus phone frames for Quality and Skill copies at the end of row 2:
+
+| # | Board | Screen |
+|---|---|---|
+| 00 | TA-00-Advanced | Full tool directory with type-to-filter (replaces ATA-03 as the current S9) |
+| 01 | TA-01-Install | Install: where from (skills.sh / package command / folder), review with checks and explicit trust, add |
+| 02 | TA-02-Templates | List + detail; built-in templates read-only; new template with live name rules |
+| 03 | TA-03-Profiles | List + detail with per-agent membership; turn on with a preview; never installs |
+| 04 | TA-04-Update-from-folder | Three steps: which copy, file-by-file review, apply (snapshot kept; earlier versions) |
+| 05 | TA-05-Skill-copies | Every copy, multi-select, batch bar, preview dialog, one Undo, partial-failure state |
+| 06 | TA-06-Quality | Severity chips that are the counts, one findings list, “What Claude Code sees” meter, three diagnostics |
+| 07 | TA-07-Where-agents-look | Agent × folder table; “Actually loaded” is always Unknown |
+| 08 | TA-08-Doctor | Not run / running / results / tidied / all fine; one next step per check |
+| 09 | TA-09-Connection | AI service, address, model, key (env or saved), spending limits, test, what leaves the computer |
+| 10–14 | Draft, Improve, Suggest a profile, Porting notes, Ask your library | AI “Write” group |
+| 15–17 | Trigger test, Does it help?, Does it earn its place? | AI “Test” group |
+| 18–19 | Shorten a skill, Fit the listing budget | AI “Shorten” group |
+| 20–22 | Contradiction check, Overlap check, Explain risk findings | AI “Find conflicts” group |
+| 23 | TA-23-Help | Shortcuts, what each status word means, About; tweak shows the ? shortcuts sheet |
+| 24 | TA-24-Backups | Download skills or everything; load a backup with added / replaced / unchanged review |
+| 25 | TA-25-Empty-trash | Permanent-delete confirmation (alertdialog, “can’t be undone”) |
+
+**Shell.** Built from the approved S10 board (ATA-09) styles and header, plus a grouped tool
+sidebar (All tools, groups and sub-groups, current page marked; hidden under 860px, as in the
+build's tool shell) and a phone bottom tab bar (the approved phone pattern). AI pages share one
+pattern: numbered steps, “What will be sent” (exact text, destination, size, today's limit),
+then a result that changes nothing until you act, and Past runs.
+
+**Picks made on delegation:**
+- **Install is a key screen**, so it got three variations (row “Round 7 · Install · Variations”):
+  A · Steps, B · One box (paste anything, auto-detected), C · Browse and review (split view).
+  **Picked A**: it follows the approved tool template and Update from folder, keeps each source's
+  trust model visible, and stacks cleanly on a phone. B's auto-detection can guess wrong; C needs
+  width and hides the command and folder sources behind chips.
+- **Shorten a skill shows what the tool really does.** The approved S10 board (A11/ATA-09) drew
+  “Shorten a description”, but `ai_concise.py` shortens the whole SKILL.md and moves detail into
+  `references/`, then stages the change through the Update from folder review. TA-18 draws that.
+  Shortening descriptions lives in Fit the listing budget (TA-19). ATA-09 stays as the record of
+  the switched-off state, which TA-18 keeps as a tweak.
+- **Honesty rules carried from the backend:** risk second opinions sit beside a finding and never
+  change its severity (`ai_explain.py`); ablation can answer “can't tell” (`ai_ablate.py`);
+  rewrites count only on held-back requests (`ai_skills.py`); overlap verdicts that change with
+  order are “Uncertain” (`ai_overlap.py`); Ask links only real skills (`ai_ask.py`); profiles never
+  install (`catalog` preview); registry audits are “Not checked” offline.
+- **Settings keeps its AI connection card** as a summary; the full form is TA-09.
+- **Templates has no delete.** The API has list/read/create only, so the page says how to remove
+  one by hand instead of inventing a delete.
+
+**Approved boards changed:** ATA-03 and ATD-03 (Advanced) now link each tool to its page and add
+“See every tool” → TA-00/TD-00. Nothing else approved was edited.
+
+**Checked:** a script runs every board's logic in every `state` tweak, light and dark, fires every
+handler and confirms every template hole resolves (`designs/generator-round-7/check.js`; 0
+problems on all 54 generated boards). A static renderer (`render.js`) turned boards into HTML for
+headless Chrome screenshots at 1440px and 390px, light and dark. That found and fixed four bugs:
+button-links losing their text colour, the header wrapping on phones, untyped pills showing a
+square, and missing Cursor/Gemini marks. **Not checked:** the boards inside the canvas runtime
+itself (the canvas needs a claude.ai sign-in this session didn't have), and screen readers.
+
+**Open for the maintainer:** confirm the Install pick (A); whether A09's “Empty trash…” and
+backup buttons should link to TA-25 / TA-24 (left as buttons on the approved board); whether
+Settings' AI card should shrink to a summary row linking TA-09.
 
 ## Gap check and round 6 (2026-11-27)
 

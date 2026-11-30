@@ -7,6 +7,19 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Design canvas: every remaining page
+
+**[NOTE]** The approved design boards covered 2 of the 23 Advanced tools plus
+Settings and What to track. Round 7 on the Jackfield canvas (version 61) adds
+the full tool directory, every tool page, Help and shortcuts, Backups and the
+Empty trash confirmation, in light and dark with phone frames. Install got
+three variations; A (steps) was picked on the maintainer's delegation. The
+Shorten page now matches `ai_concise.py`, which shortens the whole SKILL.md and
+not only the description. Every board's logic was run in each state by script,
+and static renders were checked at 1440px and 390px. The canvas runtime itself
+was not rendered. Sources are in `designs/final/` and
+`designs/generator-round-7/`; the record is `ui-progress.md` → Round 7.
+
 ## 2026-11-30 — Phase 7 review follow-ups
 
 **[NOTE]** The alias gate now also rejects any token that only forwards to

@@ -1,0 +1,138 @@
+import json
+from common import *
+
+PAGES = []
+
+
+def add(p):
+    PAGES.append(p)
+    return p
+
+
+KEYS = [('/', 'Search skills, actions and pages'), ('Ctrl K', 'Search, from anywhere (⌘ K on a Mac)'), ('?', 'Show these shortcuts'),
+        ('Esc', 'Close search, a panel or a dialog; cancel a confirm'), ('↑ ↓', 'Move through search results'), ('Enter', 'Open the highlighted result'),
+        ('J  K', 'Needs attention: next and previous item'), ('F', 'Needs attention: fix the current item, with a preview')]
+
+
+def kbd_rows():
+    out = []
+    for k, d in KEYS:
+        ks = ''.join(f'<span class="sm-kbd" style="margin-right: 4px">{p}</span>' for p in k.split())
+        out.append(f'<tr><td style="white-space: nowrap">{ks}</td><td>{d}</td></tr>')
+    return ''.join(out)
+
+
+def help_page():
+    words = [('ok', 'On', 'The agent has this skill and it is switched on.'), ('off', 'Off', 'The skill is there but switched off. Its files are kept.'),
+             ('off', 'Off in agent settings', 'The agent’s own settings switch it off. Change it there, or from the side panel.'),
+             ('warn', 'Different', 'This copy’s text differs from the other agents’ copies.'), ('warn', 'Version 1 / Version 2', 'Copies are split evenly between two versions. You choose which wins.'),
+             ('bad', 'Can’t read', 'The file is damaged or can’t be opened.'), ('info', 'Linked elsewhere', 'A link to a folder Jackfield won’t follow. The agent may still read it.'),
+             ('off', 'Not a skill', 'A file or hidden folder that isn’t a skill, such as README.md.'), ('unk', 'Unknown', 'Jackfield can’t see this, for example whether an agent loaded a skill in a session.'),
+             ('off', '–', 'This agent doesn’t have the skill.')]
+    wr = ''.join(f'<tr><td style="white-space: nowrap"><span class="pill {c}">{w}</span></td><td>{d}</td></tr>' for c, w, d in words)
+    body = '''        <div class="tp-stack">
+          <section class="step" aria-labelledby="h-k"><h2 id="h-k">Keyboard shortcuts</h2><p class="sm-hint" style="margin: 0 0 10px">They never fire while you type in a field.</p>
+            <div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Keyboard shortcuts</caption><tbody>''' + kbd_rows() + '''</tbody></table></div></section>
+          <section class="step" aria-labelledby="h-w"><h2 id="h-w">What the words in the table mean</h2>
+            <div class="tp-box" style="margin-top: 8px"><table class="tp-tbl"><caption class="tp-sr">Status words</caption><tbody>''' + wr + '''</tbody></table></div></section>
+          <div class="tp-grid2">
+            <section class="tp-stat" aria-labelledby="h-s"><h2 id="h-s" class="sm-cap">Is it safe to click?</h2><p class="tp-p" style="margin: 0">Anything that changes files shows what will change first. After it, Undo appears. Removed skills go to <a href="A09-Trash-Backups.dc.html">Trash</a> until you empty it.</p></section>
+            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Jackfield</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>0.4.1</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/jackfield</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1). No account, nothing in the cloud.</dd></dl></section>
+          </div>
+          <p class="tp-p">Something wrong? Run <a href="TA-08-Doctor.dc.html">Doctor</a> first. Its report shows what Jackfield saw, without your skills’ text, so it’s safe to include when you report a problem.</p>
+        </div>'''
+    overlay = '''  <sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}">
+    <div class="tp-dlg-bg">
+      <section class="tp-dlg" role="dialog" aria-modal="true" aria-labelledby="h-dlg" style="max-width: 520px">
+        <div class="tp-row" style="justify-content: space-between"><h2 id="h-dlg" tabindex="-1">Keyboard shortcuts</h2><button type="button" class="sm-btn sm-btn--icon" aria-label="Close" onClick="{{ close }}">''' + ICON_X + '''</button></div>
+        <div class="tp-box" style="margin-top: 12px"><table class="tp-tbl"><caption class="tp-sr">Keyboard shortcuts</caption><tbody>''' + kbd_rows() + '''</tbody></table></div>
+        <p class="sm-hint" style="margin: 10px 0 0"><a href="TA-23-Help.dc.html">All help</a> · Esc closes</p>
+      </section>
+    </div>
+  </sc-if>'''
+    code = "    v.sheet = st === 'shortcuts sheet' && !S.closed; v.close = () => set({ closed: true });"
+    return add(page(file='TA-23-Help.dc.html', title='Help and shortcuts', h1='Help',
+                    lede='Shortcuts, what each word in the Skills table means, and where Jackfield keeps things. Press ? anywhere to see the shortcuts.',
+                    body=body, code=code, overlay=overlay, states=['page', 'shortcuts sheet'], current='', height=1400))
+
+
+def backups():
+    crumbs = '<nav aria-label="Breadcrumb" style="display: flex; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="A09-Trash-Backups.dc.html" style="color: var(--mute)">Trash &amp; backups</a><span aria-hidden="true">/</span><span aria-current="page">Backups</span></nav>'
+    body = '''        <div class="tp-stack">
+          <section class="step" aria-labelledby="b-d"><h2 id="b-d">Download a backup</h2>
+            <div class="tp-grid2" style="margin-top: 8px">
+              <div class="tp-stat"><strong style="color: var(--ink)">Your skills</strong><p class="tp-p" style="margin: 0">Every skill in your Jackfield library, with all its files. About 0.9 MB.</p><button type="button" class="sm-btn" style="align-self: flex-start">Download skills</button></div>
+              <div class="tp-stat"><strong style="color: var(--ink)">Everything</strong><p class="tp-p" style="margin: 0">Your skills plus Trash, templates, tags and profiles. About 1.2 MB. Never your AI key.</p><button type="button" class="sm-btn" style="align-self: flex-start">Download everything</button></div>
+            </div>
+            <p class="sm-hint" style="margin: 10px 0 0">Copies in agent folders (such as ~/.claude/skills) are not in a backup. Last download: 20 Nov.</p>
+          </section>
+''' + step('', 'Load a backup', '''  <div class="tp-row"><button type="button" class="sm-btn" onClick="{{ choose }}">Choose a backup file…</button><span class="tp-mono" style="color: var(--ink-2)">{{ fileName }}</span></div>
+  <sc-if value="{{ reviewing }}" hint-placeholder-val="{{ true }}">
+    <fieldset style="border: 0; padding: 0; margin: 14px 0 0"><legend class="tp-label">Load</legend>
+      <label class="tp-row" style="gap: 8px; font-size: 14px"><input type="radio" name="b-mode" checked>Skills only</label>
+      <label class="tp-row" style="gap: 8px; font-size: 14px; margin-top: 4px"><input type="radio" name="b-mode">Everything in it (also Trash, templates, tags and profiles)</label>
+    </fieldset>
+    <p class="tp-label" style="margin: 16px 0 6px">What would change in your library</p>
+    <div class="tp-grid3">
+      <div class="tp-stat"><span class="sm-cap">Added</span><span class="tp-big">12</span><span class="sm-hint">not in your library now</span></div>
+      <div class="tp-stat"><span class="sm-cap">Replaced</span><span class="tp-big">3</span><span class="sm-hint">current copies go to Trash first</span></div>
+      <div class="tp-stat"><span class="sm-cap">Unchanged</span><span class="tp-big">127</span><span class="sm-hint">already the same</span></div>
+    </div>
+    <details style="margin-top: 12px; border-top: 1px solid var(--line-subtle); padding-top: 8px" open><summary>The 3 skills that would be replaced</summary>
+      <div class="tp-box" style="margin-top: 8px"><table class="tp-tbl"><caption class="tp-sr">Replaced skills</caption><thead><tr><th scope="col">Skill</th><th scope="col">Now</th><th scope="col">In the backup</th></tr></thead><tbody>
+        <tr><td><strong>code-review</strong></td><td>Edited 22 Nov</td><td>From 18 Nov · 2 lines different</td></tr>
+        <tr><td><strong>api-design</strong></td><td>Edited 21 Nov</td><td>From 19 Nov · 14 lines different</td></tr>
+        <tr><td><strong>release-notes</strong></td><td>Edited 20 Nov</td><td>From 20 Nov · description different</td></tr>
+      </tbody></table></div>
+    </details>
+    <sc-if value="{{ stale }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err" style="margin-top: 12px">''' + ICON_ERR + '''<span>Your library changed after this review, so nothing was loaded. Review it again.</span></p></sc-if>
+    <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ load }}">{{ loadLabel }}</button><button type="button" class="sm-btn" onClick="{{ cancel }}">Cancel</button></div>
+    <p class="sm-hint" style="margin: 10px 0 0">Only your Jackfield library changes. Agent folders don’t, until you copy skills to them from the Skills table.</p>
+  </sc-if>''', 'b-l') + '''
+        </div>
+  <sc-if value="{{ loaded }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Loaded the backup: 12 added, 3 replaced. The 3 old copies are in Trash.</span><a href="A09-Trash-Backups.dc.html" style="color: var(--on-toast); font-weight: 600; font-size: 13px; padding: 0 8px">Open Trash</a><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
+    code = '''    v.reviewing = st !== 'choose';
+    v.fileName = v.reviewing ? 'jackfield-backup-2026-11-20.tar.gz · 1.2 MB' : 'No file chosen';
+    v.choose = () => go('review');
+    v.stale = st === 'changed since review';
+    v.loadLabel = v.stale ? 'Review again' : 'Load 12 added and 3 replaced';
+    v.load = () => v.stale ? go('review') : go('loaded', { gone: false });
+    v.cancel = () => go('choose');
+    v.loaded = st === 'loaded' && !S.gone; v.dismiss = () => set({ gone: true });'''
+    return add(page(file='TA-24-Backups.dc.html', title='Backups', h1='Backups',
+                    lede='Download your library, or load a backup. Loading always shows what would be added and replaced first.',
+                    body=body, code=code, states=['choose', 'review', 'changed since review', 'loaded'], default='review', current='Trash &amp; backups', height=1500,
+                    pre=''))
+
+
+def empty_trash():
+    body = '''        <section class="step" aria-labelledby="et-t"><h2 id="et-t">Trash · 4</h2>
+          <ul style="list-style: none; margin: 6px 0 0; padding: 0">
+            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">old-notes</strong><span class="sm-hint">From Claude Code · 28 Nov</span></li>
+            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">tmp-skill</strong><span class="sm-hint">From your library · 26 Nov</span></li>
+            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">code-review</strong><span class="sm-hint">Replaced by a fix in Codex · 22 Nov</span></li>
+            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">draft-pr-notes</strong><span class="sm-hint">From OpenCode · 18 Nov</span></li>
+          </ul>
+          <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ ask }}">Empty trash…</button></div>
+        </section>'''
+    overlay = '''  <sc-if value="{{ asking }}" hint-placeholder-val="{{ true }}">
+    <div class="tp-dlg-bg">
+      <section class="tp-dlg" role="alertdialog" aria-modal="true" aria-labelledby="et-dlg" aria-describedby="et-d" style="max-width: 480px">
+        <h2 id="et-dlg" tabindex="-1">Delete 4 items for good?</h2>
+        <p id="et-d" class="tp-p" style="margin-top: 8px">old-notes, tmp-skill, code-review (an older copy) and draft-pr-notes, 1.2 MB. <strong>This can’t be undone.</strong> Skills in your agents aren’t affected.</p>
+        <p class="sm-hint" style="margin: 10px 0 0">Want a way back? <a href="TA-24-Backups.dc.html">Download everything</a> first; backups include Trash.</p>
+        <div class="tp-row" style="margin-top: 18px; justify-content: flex-end"><button type="button" class="sm-btn" onClick="{{ cancel }}">Keep them</button><button type="button" class="sm-btn" style="background: var(--bad); border-color: var(--bad); color: var(--surface); font-weight: 600" onClick="{{ doIt }}">Delete 4 items</button></div>
+      </section>
+    </div>
+  </sc-if>
+  <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Emptied the trash: 4 items deleted.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
+    code = '''    v.asking = st === 'confirm'; v.done = st === 'emptied' && !S.gone;
+    v.ask = () => go('confirm'); v.cancel = () => go('trash'); v.doIt = () => go('emptied');
+    v.dismiss = () => set({ gone: true });'''
+    return add(page(file='TA-25-Empty-trash.dc.html', title='Empty trash', h1='Trash &amp; backups',
+                    lede='Nothing Jackfield removes is gone for good until you empty the trash.',
+                    body=body, code=code, overlay=overlay, states=['confirm', 'trash', 'emptied'], current='Trash &amp; backups', height=900))
+
+
+for f in (help_page, backups, empty_trash):
+    f()
