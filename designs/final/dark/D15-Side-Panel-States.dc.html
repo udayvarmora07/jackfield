@@ -193,7 +193,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
             <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px">
               <sc-for list="{{ p.vers }}" as="v" hint-placeholder-count="2">
                 <div onMouseEnter="{{ v.enter }}" onMouseLeave="{{ v.leave }}" style="border: 1px solid var(--warn-line); border-radius: 12px; padding: 14px; background: var(--surface)">
-                  <div style="display: flex; align-items: center; gap: 8px"><span class="{{ v.kcls }}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span class="mk" aria-hidden="true"></span>Version {{ v.n }}</span><span class="mono" style="margin-left: auto">{{ v.facts }}</span></div>
+                  <div style="display: flex; align-items: center; gap: 8px"><span class="{{ v.kcls }}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap"><span class="mk" aria-hidden="true"></span>Version {{ v.n }}</span><span class="mono" style="margin-left: auto">{{ v.facts }}</span></div>
                   <div style="display: flex; align-items: center; gap: 6px; margin: 8px 0 12px; font-size: 13px; color: var(--ink2); flex-wrap: wrap"><sc-for list="{{ v.marks }}" as="m" hint-placeholder-count="2"><span class="agm" data-a="{{ m.mono }}" aria-hidden="true"></span>{{ m.name }}</sc-for></div>
                   <button type="button" class="sbtn" onFocus="{{ v.enter }}" onBlur="{{ v.leave }}" onClick="{{ v.pick }}">Keep version {{ v.n }}</button>
                 </div>
@@ -285,7 +285,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
             <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px">
               <sc-for list="{{ p.vers }}" as="v" hint-placeholder-count="2">
                 <div onMouseEnter="{{ v.enter }}" onMouseLeave="{{ v.leave }}" style="border: 1px solid var(--warn-line); border-radius: 12px; padding: 14px; background: var(--surface)">
-                  <div style="display: flex; align-items: center; gap: 8px"><span class="{{ v.kcls }}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span class="mk" aria-hidden="true"></span>Version {{ v.n }}</span><span class="mono" style="margin-left: auto">{{ v.facts }}</span></div>
+                  <div style="display: flex; align-items: center; gap: 8px"><span class="{{ v.kcls }}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap"><span class="mk" aria-hidden="true"></span>Version {{ v.n }}</span><span class="mono" style="margin-left: auto">{{ v.facts }}</span></div>
                   <div style="display: flex; align-items: center; gap: 6px; margin: 8px 0 12px; font-size: 13px; color: var(--ink2); flex-wrap: wrap"><sc-for list="{{ v.marks }}" as="m" hint-placeholder-count="2"><span class="agm" data-a="{{ m.mono }}" aria-hidden="true"></span>{{ m.name }}</sc-for></div>
                   <button type="button" class="sbtn" onFocus="{{ v.enter }}" onBlur="{{ v.leave }}" onClick="{{ v.pick }}">Keep version {{ v.n }}</button>
                 </div>
@@ -407,7 +407,7 @@ function genericFill(p, k, a) {
   const T = {
     on: { after: 'Off', afterCls: 'k-off', line: a + ' can use this skill.', primary: 'Turn off in ' + a, key: 'Space', what: 'The file is renamed so ' + a + ' skips it. Nothing is deleted, and you can undo it.' },
     off: { after: 'On', afterCls: 'k-on', line: a + ' skips this skill.', primary: 'Turn on in ' + a, key: 'Space', what: 'The file is renamed back so ' + a + ' can use it again. You can undo it.' },
-    set: { after: 'On', afterCls: 'k-on', line: 'The file is on, but ' + a + '’s own settings switch this skill off.', primary: 'Open the settings file', key: 'Enter', what: 'Jackfield never changes agent settings files. Remove the line that turns it off, then refresh.' },
+    set: { after: 'On', afterCls: 'k-on', line: 'The file is on, but ' + a + '’s own settings switch this skill off.', primary: 'Show the settings file', key: 'Enter', what: 'Jackfield never changes agent settings files. Remove the line that turns it off, then refresh.' },
     bad: { after: 'Readable', afterCls: 'k-on', line: 'The file in ' + a + ' is damaged, so ' + a + ' may not load it.', primary: 'Preview a replacement', key: 'Enter', what: 'The replacement comes from Claude Code. The damaged file goes to Trash, so you can get it back.' },
     none: { after: 'On', afterCls: 'k-on', line: a + ' doesn’t have this skill yet.', primary: 'Add to ' + a, key: 'Space', what: 'A copy is made from Claude Code (12 lines, 1 extra file). You can undo it.' }
   };

@@ -1,7 +1,7 @@
 # AI in context: a proposal
 
-**Status: drawn as Round 9 on the canvas (2026-11-30, version 65), boards `TA-34`…`TA-45`. Not
-built in the web UI yet.**
+**Status: drawn as Round 9 on the canvas (2026-11-30), boards `TA-34`…`TA-45`; corrected after a
+four-part review in version 66. Not built in the web UI yet.**
 
 The maintainer's direction: AI features should not live on their own pages in
 Advanced. People should find each one next to the ordinary feature it helps.
@@ -31,16 +31,22 @@ and the rules in `docs/39`. It uses only AI routes the app already has.
 1. **The AI action goes next to the problem or task it helps.** It appears
    where the user already is: by the description field, the size figure, a
    risk finding, the budget bar, or the agent they're copying a skill to.
-2. **Free facts first, AI on request.** Many tools already have a part that
+2. **Free facts first, AI on request; never the primary button.** Many tools already have a part that
    runs without a model: overlap candidates, porting facts, budget figures,
    risk findings, trigger-test setup. Show that part straight away. The AI step
    is a second button that judges or explains it. The model is never called
    without a click (it costs the user money).
-3. **One panel, same steps everywhere.** Every AI action opens the same side
-   panel on the current page (the existing A15 side panel). The skill is
-   already chosen. The steps are always: what will be sent and the estimate →
-   Send → result → apply through the usual review. The user never leaves the
-   page.
+3. **One panel, same steps everywhere.** On a page, every AI action opens the
+   same side panel (the existing A15 side panel). The skill is already chosen.
+   On a wide screen the page moves aside so the panel never covers what it talks
+   about; on a narrow one a scrim dims the page. Opening moves focus to the
+   panel's heading, Escape closes it and focus returns to the button. Inside a
+   dialog, a review or a form (Add to agent, Update review, Skill copies, New
+   skill) a panel would sit on top of a modal, so the same steps are drawn in
+   place instead. The steps are always: not connected → what will be sent (To,
+   Size, Today) → sending → result, error or over limit → apply through the
+   usual review. Stop hides the result; a request already sent may still be
+   billed, because the app can't cancel it. The user never leaves the page.
 4. **AI never saves anything by itself.** Results are proposals. Applying one
    goes through the reviews that exist today: source-update review, batch
    preview or a confirm dialog (docs/59, "No auto-apply").
@@ -61,7 +67,7 @@ and the rules in `docs/39`. It uses only AI routes the app already has.
 | Shorten (`concise`) | Advanced | **Skill page, next to the size figure** ("1,840 tokens · Shorten with AI"). Also on the Quality page row that flags a long skill. |
 | Trigger test (`trigger-test`, `prompt-sets`) | Advanced | **Skill page "Testing" section:** "Test which requests pick it". Also in **Why didn't this skill run?** (already simulates a request), and in the editor after the description changes: "Test this description". |
 | Does it help? (`evals`) | Advanced | **Skill page "Testing" section:** last result, or "Run tests". With no `evals/evals.json`, it says how to add test cases instead of showing a dead button. |
-| Earn its place (`ablate`) | Advanced | **Skill page "Testing" section** ("Does it still earn its place?"). It's offered on a **Needs attention** item when a skill looks unused. |
+| Earn its place (`ablate`) | Advanced | **Skill page "Testing" section** ("Does it still earn its place?"). Not offered for "unused" skills: `hygiene.py` says usage can't be inferred. |
 | Why didn't it run (diagnosis) | Skill page dialog | Unchanged (TA-32). Its "Fix with AI" already opens Edit with AI. |
 | Porting notes (`porting-notes`) | Advanced + skill page link | **Add to another agent** dialog (TA-26). After picking the agent, show the free facts ("Codex ignores `allowed-tools`"), plus "Explain with AI". The same in **Make these match** (TA-30). |
 | Explain risk (`explain-findings`) | Advanced + link in install | **Beside every risk finding:** install review, update review, the skill page's checks and the Quality page. Labelled "Second opinion". |
@@ -99,14 +105,34 @@ with the panel open).
 
 ## What this needs in code
 
-- **Frontend only.** The AI components already accept a chosen skill
+- **Mostly frontend.** The AI components already accept a chosen skill
   (`target` in `skillsmgr/webui/ai-center.js`; `openSkillTool` in `app.js`).
   The work is mounting them in the side panel on each page instead of on an
   Advanced route.
-- **No new API routes, Store methods or CLI commands. No schema change.**
+- **No new AI routes, Store methods or CLI commands. No schema change.** Three
+  of the free facts the boards show have no read route today and need the
+  maintainer's approval before they're built, or must be dropped:
+  - the skill page's **Similar skills** list: `hygiene.near_duplicate_candidates`
+    runs only inside the `overlap-judge` POST;
+  - the **Testing** section's last results ("Does it help? 21 Nov: 16 of 18"):
+    only `GET /api/ai/runs` exists, so the page would have to scan the run list;
+  - the **Needs attention** near-duplicate item, from the same candidates.
+  Today's token usage is already served (`usage` in the AI settings), so TA-39
+  needs nothing new.
+- **One behaviour change:** in the editor, "Improve with AI" puts the chosen
+  rewrite in the Description field and the user saves it with the editor's
+  Save (and its Undo). Today's tool saves it straight away with a `PATCH`
+  after a `confirm()` and keeps a snapshot.
 - One check during the build: "Improve a description" tests the *saved*
   description. In the editor, with unsaved changes, the panel should say so,
   or ask the user to save first.
+
+## Not drawn yet
+
+Rows above that have no Round 9 board: Suggest a profile on Profiles and Add
+project, "Explain with AI" on the install review, the contradiction step on
+Add project, and "Test this description" in Why didn't this skill run?. The
+Round 7 boards for them carry a "Replaced" note pointing here.
 
 ## Not in this proposal
 

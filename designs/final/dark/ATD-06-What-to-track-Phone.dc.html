@@ -205,6 +205,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 /* Jackfield lockup (2026-11-27, design system v13). */
 .jf-logo{display:block;flex:none}.jf-logo .jf-d{display:none}.theme-dark .jf-logo .jf-l,.sm-root.dark .jf-logo .jf-l,.dark .jf-logo .jf-l{display:none}.theme-dark .jf-logo .jf-d,.sm-root.dark .jf-logo .jf-d,.dark .jf-logo .jf-d{display:inline}
+@media (max-width:640px){.sm-nav nav[aria-label="Main"]:not(.ph-tabs){display:none!important}.sm-nav{flex-wrap:nowrap!important;gap:10px!important}.sm-search{width:auto!important;flex:0 0 auto!important}.sm-search span:not(.sm-kbd){display:none}}
 </style>
 </helmet>
 <div class="sm-root {{ theme }}">
@@ -242,7 +243,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
     <div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
       <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
         <section class="list" aria-labelledby="c-agents">
-          <div class="shead"><h2 id="c-agents">Agents</h2><span class="ct">{{ trackedLine }} · point at an agent to see its column</span></div>
+          <div class="shead"><h2 id="c-agents">Agents</h2><span class="ct">{{ trackedLine }}</span></div>
           <p class="st" style="margin: 0; padding: 0 24px 12px">“Only here” counts skills that no other tracked agent has.</p>
           <div class="cols colhead" aria-hidden="true"><span></span><span></span><span>Agent</span><span>Skills</span><span class="hide-sm">Only here</span><span class="hide-sm"></span></div>
           <sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}">
@@ -268,7 +269,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
           </sc-for>
           </sc-if>
           <div class="cols crow" style="border-top: 1px solid var(--line-subtle)"><span></span><span class="ag" data-a="Shared folder" aria-hidden="true"></span><span style="min-width: 0"><span style="font-size: 14.5px; line-height: 20px; font-weight: 600">Shared folder</span> <span class="chip quiet">Automatic</span><span class="st" style="display: block; line-height: 18px">{{ sharedLine }}</span></span><span class="n">9</span><span class="n hide-sm">–</span><span class="hide-sm"></span></div>
-          <div class="foot"><a class="sm-btn" href="ATD-07-Add-agent.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add other agent</a><span class="st"><span class="sm-kbd">Space</span> ticks the focused agent</span></div>
+          <div class="foot"><a class="sm-btn" href="ATD-07-Add-agent.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add other agent</a></div>
         </section>
 
         <details class="ph pv">
@@ -300,7 +301,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
         </section>
 
         <section class="list" aria-labelledby="c-tools">
-          <div class="shead"><h2 id="c-tools">Tool groups</h2><span class="ct">Off hides a group from Advanced, search and Settings</span></div>
+          <div class="shead"><h2 id="c-tools">Tool groups</h2><span class="ct">Off hides a group’s tools in Advanced and search. AI assist off hides every AI action on every page.</span></div>
           <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
             <label class="prow" style="grid-template-columns: 18px minmax(0,1fr); cursor: pointer">
               <input type="checkbox" class="sm-check" checked="{{ g.checked }}" onChange="{{ g.toggle }}">
@@ -369,6 +370,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       </aside>
     </div>
   </main>
+  <nav aria-label="Main" class="ph-tabs" style="position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; height: 64px; border-top: 1px solid var(--line); background: var(--surface); padding: 0 4px"><a href="ATD-01-Skills.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; font: 500 11.5px/1.2 var(--font-sans); color: var(--mute); text-decoration: none; text-align: center; min-height: 44px">Skills</a><a href="D08-Needs-Attention.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; font: 500 11.5px/1.2 var(--font-sans); color: var(--mute); text-decoration: none; text-align: center; min-height: 44px">Needs attention</a><a href="D09-Trash-Backups.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; font: 500 11.5px/1.2 var(--font-sans); color: var(--mute); text-decoration: none; text-align: center; min-height: 44px">Trash &amp; backups</a><a href="TD-40-Advanced-no-AI.dc.html" aria-current="page" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; font: 500 11.5px/1.2 var(--font-sans); color: var(--ink); text-decoration: none; text-align: center; min-height: 44px">Advanced</a></nav>
   <sc-if value="{{ sheetConfirm }}" hint-placeholder-val="{{ false }}">
     <div class="ph sheet-scrim"><div class="sheet">
       <span class="grab" aria-hidden="true"></span>
@@ -425,9 +427,9 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 <script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": true}, "mode": {"editor": "enum", "options": ["returning", "first-time", "broken-file", "loading", "save-failed", "changed-elsewhere"], "default": "returning"}, "$preview": {"width": 390, "height": 844}}'>
 
 const AG = [
-  { id: 'claude-code', name: 'Claude Code', mark: 'Claude Code', count: 48, folder: '~/.claude/skills', proj: '.claude/skills', reads: '', shared: false, names: ['brand-voice', 'claude-api', 'design-system', 'idea-brainstorm', 'journey-map', 'ux-review'] },
-  { id: 'codex', name: 'Codex', mark: 'Codex', count: 31, folder: '~/.codex/skills', proj: '.codex/skills', reads: 'Also reads the Shared folder.', shared: true, names: ['codex-plan', 'release-notes'] },
-  { id: 'opencode', name: 'OpenCode', mark: 'OpenCode', count: 22, folder: '~/.config/opencode/skills', proj: '.opencode/skills', reads: 'Also reads Claude Code’s folder and the Shared folder.', shared: true, names: [] },
+  { id: 'claude-code', name: 'Claude Code', mark: 'Claude Code', count: 58, folder: '~/.claude/skills', proj: '.claude/skills', reads: '', shared: false, names: ['brand-voice', 'claude-api', 'design-system', 'idea-brainstorm', 'journey-map', 'ux-review'] },
+  { id: 'codex', name: 'Codex', mark: 'Codex', count: 41, folder: '~/.codex/skills', proj: '.codex/skills', reads: 'Also reads the Shared folder.', shared: true, names: ['codex-plan', 'release-notes'] },
+  { id: 'opencode', name: 'OpenCode', mark: 'OpenCode', count: 43, folder: '~/.config/opencode/skills', proj: '.opencode/skills', reads: 'Also reads Claude Code’s folder and the Shared folder.', shared: true, names: [] },
   { id: 'cursor', name: 'Cursor', mark: 'Cursor', count: 19, folder: '~/.cursor/skills', proj: '.cursor/skills', reads: 'Also reads Claude Code’s and Codex’s folders and the Shared folder.', shared: true, names: ['a11y-quick-check', 'api-mocking', 'changelog-writer', 'cursor-rules', 'figma-handoff', 'i18n-strings', 'jest-fixups', 'nextjs-routes', 'prisma-migrations', 'react-review', 'storybook-stories', 'tailwind-tidy'] },
   { id: 'gemini', name: 'Gemini', mark: 'Gemini', count: 14, folder: '~/.gemini/skills', proj: '.gemini/skills', reads: 'Also reads the Shared folder.', shared: true, names: ['gemini-search', 'notebook-tidy', 'sheet-formulas', 'slides-outline', 'tests-from-docs'], isNew: true },
   { id: 'commandcode', name: 'Command Code', mark: 'Command Code', count: 0, folder: '~/.commandcode/skills', proj: '.commandcode/skills', reads: 'Also reads the Shared folder.', shared: true, names: [], missing: true },
@@ -441,7 +443,7 @@ const PROJ = [
 const GROUPS = [
   { id: 'add', name: 'Add skills', desc: 'Install, Templates and Profiles.' },
   { id: 'check', name: 'Check my setup', desc: 'Quality, Where agents look and Doctor.' },
-  { id: 'ai', name: 'AI assist', desc: 'Write, test, shorten and check skills with your AI service.' }
+  { id: 'ai', name: 'AI assist', desc: 'AI actions on skill pages, in the editor, New skill, Needs attention and reviews.' }
 ];
 function listNames(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
 function startTracked(mode) {

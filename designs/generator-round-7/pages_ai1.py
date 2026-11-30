@@ -56,14 +56,14 @@ def connection():
   </div>
   <p class="tp-p" style="margin: 14px 0 6px">Today: <strong>41,200</strong> of 2,000,000 tokens used.</p>
   <div class="tp-meter" role="img" aria-label="2% of today’s limit used"><span style="width: 2%"></span></div>''', 'c-2') + '\n' + step('', 'Test it', '''  <p class="conn tp-row {{ connCls }}" style="gap: 10px; margin: 6px 0 0; font-size: 14px; color: var(--ink); align-items: flex-start" role="status"><span>{{ connText }}</span></p>
-  <div class="tp-row" style="margin-top: 14px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ test }}">Test the connection</button><span class="sm-hint">Sends one tiny request: “Reply with OK”.</span></div>''', 'c-3') + '\n' + step('', 'What leaves your computer', '''  <ul class="tp-p" style="margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
+  <div class="tp-row" style="margin-top: 14px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ test }}">Test the connection</button><span class="sm-hint">Sends one small request that asks for <span class="tp-mono">{"ok": true}</span> as JSON.</span></div>''', 'c-3') + '\n' + step('', 'What leaves your computer', '''  <ul class="tp-p" style="margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
     <li>Only what a tool shows you under “What will be sent”, after you press its button.</li>
     <li>Never your key in a request to anything but the service above.</li>
     <li>Never a skill’s text unless that tool says so first. Ask your library, for example, sends names and descriptions only.</li>
   </ul>
   <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn">Stop using AI assist…</button><span class="sm-hint">Forgets the saved key. You can also hide every AI tool in <a href="ATA-05-What-to-track.dc.html">What to track</a>.</span></div>''', 'c-4') + '''
         </div>'''
-    code = '''    const SV = [['Anthropic (Claude)', 'https://api.anthropic.com', true], ['OpenAI', 'https://api.openai.com/v1', true], ['OpenRouter', 'https://openrouter.ai/api/v1', true], ['Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', true], ['Ollama (local)', 'http://127.0.0.1:11434/v1', false], ['LM Studio (local)', 'http://127.0.0.1:1234/v1', false], ['Other OpenAI-compatible service', '', false]];
+    code = '''    const SV = [['Anthropic (Claude)', 'https://api.anthropic.com', true], ['OpenAI', 'https://api.openai.com/v1', true], ['OpenRouter', 'https://openrouter.ai/api/v1', true], ['Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', true], ['Ollama (local)', 'http://127.0.0.1:11434/v1', false], ['LM Studio (local)', 'http://127.0.0.1:1234/v1', false], ['Other OpenAI-compatible endpoint', '', false]];
     const svc = S.svc || (st === 'local service' ? 'Ollama (local)' : 'Anthropic (Claude)');
     const cur = SV.find(s => s[0] === svc) || SV[0];
     v.svcs = SV.map(s => ({ name: s[0], on: s[0] === svc }));
@@ -81,19 +81,20 @@ def connection():
     v.test = () => set({ tested: 'works' });'''
     return add(page(file='TA-09-Connection.dc.html', title='AI connection', tool='ai-settings', h1='AI connection',
                     lede='Choose the AI service the AI assist tools use, with your own key and your own spending limits. Settings shows a one-line summary of this page.',
-                    body=body, code=code, states=['not set up', 'not tested', 'works', 'failed', 'local service'], default='works', height=1700))
+                    body=body, code=code, states=['not set up', 'not tested', 'works', 'failed', 'local service'], default='works', height=1700,
+                    pre=replaced('Connection settings moved to <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a> (TA-39), and every AI panel offers a short Connect form.')))
 
 
 # ---------------------------------------------------------------- Draft a skill
 def draft():
-    sent = esc('Write an agent skill from this brief. Return SKILL.md.\n\nBrief: Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.\n\nSkills already in Claude Code (58 names and descriptions, so the draft doesn’t compete with them):\nchangelog: Keep CHANGELOG.md up to date…\ncode-review: Review a diff for bugs…\n… 56 more')
+    sent = esc('Write an agent skill from this brief. Return SKILL.md.\n\nBrief: Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.\n\nSkills already in Claude Code, so the draft doesn’t compete with them (names and descriptions; up to 10 are compared closely):\nchangelog: Keep CHANGELOG.md up to date…\ncode-review: Review a diff for bugs…\n… 56 more')
     body = '''        <div class="tp-stack">
 ''' + step(1, 'Describe the skill', '''  <label for="d-brief" class="tp-label">What should it do, and when?</label>
   <textarea id="d-brief" class="tp-area" style="max-width: none">Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.</textarea>
   <div class="tp-row" style="margin-top: 12px; align-items: flex-end; gap: 16px">
     <div><label for="d-name" class="tp-label">Name <span class="sm-hint" style="font-weight: 400">(optional)</span></label><input id="d-name" class="tp-input tp-mono" value="release-notes-from-prs" style="max-width: 280px"></div>
     <div><label for="d-scope" class="tp-label">Check it against</label><select id="d-scope" class="sm-select" style="min-width: 220px"><option>Claude Code · 58 skills</option><option>Codex · 41 skills</option></select></div>
-  </div>''', 'd-1') + '\n' + step(2, 'What will be sent', egress(sent, size='About 2,400 words in, up to 1,200 out', note='Your brief, plus the names and descriptions of the skills it is checked against. No skill text.'), 'd-2') + '\n' + result_step(3, 'The draft', '''    <pre class="tp-code"><div><span class="ln">1</span>---</div><div><span class="ln">2</span>name: release-notes-from-prs</div><div><span class="ln">3</span>description: Write release notes from pull requests merged since the last tag. Use when preparing a release or when asked what changed.</div><div><span class="ln">4</span>---</div><div><span class="ln">5</span></div><div><span class="ln">6</span>## Steps</div><div><span class="ln">7</span>1. Find the last tag: `git describe --tags --abbrev=0`.</div><div><span class="ln">8</span>2. List merged pull requests since then, skipping bots.</div><div><span class="ln">9</span>3. Group them as Features, Fixes and Chores, one line each.</div></pre>
+  </div>''', 'd-1') + '\n' + step(2, 'What will be sent', egress(sent, size='About 3,200 tokens in, up to 1,600 out', note='Your brief, plus the names and descriptions of the skills it is checked against. No skill text.'), 'd-2') + '\n' + result_step(3, 'The draft', '''    <pre class="tp-code"><div><span class="ln">1</span>---</div><div><span class="ln">2</span>name: release-notes-from-prs</div><div><span class="ln">3</span>description: Write release notes from pull requests merged since the last tag. Use when preparing a release or when asked what changed.</div><div><span class="ln">4</span>---</div><div><span class="ln">5</span></div><div><span class="ln">6</span>## Steps</div><div><span class="ln">7</span>1. Find the last tag: `git describe --tags --abbrev=0`.</div><div><span class="ln">8</span>2. List merged pull requests since then, skipping bots.</div><div><span class="ln">9</span>3. Group them as Features, Fixes and Chores, one line each.</div></pre>
     <p class="sm-cap" style="margin: 16px 0 8px">Checks</p>
     <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink-2)">
       <li class="tp-row" style="gap: 10px"><span class="pill ok">Valid</span>Name and description follow the rules.</li>
@@ -106,7 +107,8 @@ def draft():
     body += '\n        </div>'
     return add(page(file='TA-10-Draft.dc.html', title='Draft a skill', tool='ai-draft', h1='Draft a skill',
                     lede='Describe a skill in a sentence or two. Your AI service drafts it, then Jackfield checks that it would be picked for the right requests and doesn’t take requests from skills you already have.',
-                    body=body, code=ai_code('Send and draft'), states=AI_STATES, default='result', height=1750))
+                    body=body, code=ai_code('Send and draft'), states=AI_STATES, default='result', height=1750,
+                    pre=replaced('Drafting is now a first choice in New skill: <a href="TA-36-New-skill-AI.dc.html">TA-36</a>.')))
 
 
 # ---------------------------------------------------------------- Improve a description
@@ -136,7 +138,8 @@ def improve():
 ''')
     return add(page(file='TA-11-Improve.dc.html', title='Improve a description', tool='ai-improve', h1='Improve a description',
                     lede='Get rewrites of a skill’s description, tested with your own model. One is recommended only when it is picked more often on requests the AI never saw.',
-                    body=body, code=code, states=AI_STATES + ['no better rewrite'], default='result', height=1700))
+                    body=body, code=code, states=AI_STATES + ['no better rewrite'], default='result', height=1700,
+                    pre=replaced('Improve with AI now sits under the Description field in the editor and on the skill page: <a href="TA-35-Editor-AI.dc.html">TA-35</a>.')))
 
 
 # ---------------------------------------------------------------- Suggest a profile
@@ -148,7 +151,7 @@ def suggest_profile():
     body = '''        <div class="tp-stack">
 ''' + step(1, 'Choose a project', '''  <label for="sp-p" class="tp-label">Project folder</label>
   <select id="sp-p" class="sm-select"><option>api · ~/work/api</option><option>web · ~/work/web</option></select>
-  <p class="sm-hint" style="margin: 8px 0 0">Jackfield reads file names, package files and README headings on your computer. Your code is never sent.</p>''', 'sp-1') + '\n' + step(2, 'What will be sent', egress(sent, size='About 3,100 words in, 300 out', note='A short summary of the project, and your skills’ names and descriptions.'), 'sp-2') + '\n' + result_step(3, 'Suggested profile', '''    <div><label for="sp-n" class="tp-label">Name</label><input id="sp-n" class="tp-input" value="api work" style="max-width: 280px"></div>
+  <p class="sm-hint" style="margin: 8px 0 0">Jackfield reads file names, package files and README headings on your computer. Your code is never sent.</p>''', 'sp-1') + '\n' + step(2, 'What will be sent', egress(sent, size='About 4,100 tokens in, 400 out', note='A short summary of the project, and your skills’ names and descriptions.'), 'sp-2') + '\n' + result_step(3, 'Suggested profile', '''    <div><label for="sp-n" class="tp-label">Name</label><input id="sp-n" class="tp-input" value="api work" style="max-width: 280px"></div>
     <fieldset style="border: 0; padding: 0; margin: 14px 0 0"><legend class="tp-label">Skills (5 of 6 suggested)</legend>
       <div class="tp-stack" style="gap: 8px">
 ''' + ''.join(f'''        <label class="tp-check" style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px"><input type="checkbox"{' checked' if c else ''} style="margin-top: 3px"><span><strong style="color: var(--ink)">{n}</strong><br><span class="sm-hint">{r}</span></span></label>
@@ -163,7 +166,8 @@ def suggest_profile():
 ''')
     return add(page(file='TA-12-Suggest-profile.dc.html', title='Suggest a profile', tool='ai-profile', h1='Suggest a profile',
                     lede='Pick a project and get a profile of the skills that fit it, chosen only from skills you already have. You edit it before saving.',
-                    body=body, code=code, states=AI_STATES, default='result', height=1550))
+                    body=body, code=code, states=AI_STATES, default='result', height=1550,
+                    pre=replaced('In Round 9, Suggest a profile belongs on Profiles and Add project. That board isn’t drawn yet; see designs/ai-in-context.md.')))
 
 
 # ---------------------------------------------------------------- Porting notes
@@ -180,7 +184,7 @@ def porting():
     <tr><td class="tp-mono">scripts/check.sh</td><td><span class="pill ok">Works</span> Copied along with the skill.</td></tr>
   </tbody></table></div>
   <p class="sm-hint" style="margin: 10px 0 0">4 facts found. Each one cites the documentation it comes from, under Details.</p>''', 'po-2') + '\n' + step(3, 'Explain with AI (optional)', '''  <sc-if value="{{ notResult }}" hint-placeholder-val="{{ false }}">
-''' + egress(esc('Explain these 4 differences for someone moving code-review from Claude Code to Codex, and suggest a change for each. Explain only these facts.\n\n1. allowed-tools is not documented by Codex…\n2. $ARGUMENTS is not substituted…\n3. Mentions CLAUDE.md; Codex reads AGENTS.md…\n4. scripts/check.sh is copied…'), size='About 260 words in, 400 out', note='Only the 4 facts above are sent, not the skill.') + '''
+''' + egress(esc('Explain these 4 differences for someone moving code-review from Claude Code to Codex, and suggest a change for each. Explain only these facts.\n\n1. allowed-tools is not documented by Codex…\n2. $ARGUMENTS is not substituted…\n3. Mentions CLAUDE.md; Codex reads AGENTS.md…\n4. scripts/check.sh is copied…'), size='About 350 tokens in, 530 out', note='Only the 4 facts above are sent, not the skill.') + '''
   </sc-if>
   <sc-if value="{{ isResult }}" hint-placeholder-val="{{ true }}">
     <ol class="tp-p" style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px">
@@ -195,14 +199,15 @@ def porting():
     code = ai_code('Send and explain', "    v.notResult = st !== 'result';\n")
     return add(page(file='TA-13-Porting-notes.dc.html', title='Porting notes', tool='ai-port', h1='Porting notes',
                     lede='See what changes when another agent reads one of your skills: settings it ignores, placeholders it doesn’t fill in, files it reads instead. The facts come first, without AI.',
-                    body=body, code=code, states=AI_STATES, default='result', height=1350))
+                    body=body, code=code, states=AI_STATES, default='result', height=1350,
+                    pre=replaced('Porting facts and “Explain with AI” now sit in the Add to agent dialog: <a href="TA-43-Add-to-agent-AI.dc.html">TA-43</a>.')))
 
 
 # ---------------------------------------------------------------- Ask your library
 def ask():
     body = '''        <div class="tp-stack">
 ''' + step(1, 'Your question', '''  <label for="a-q" class="tp-label">What do you want to do?</label>
-  <input id="a-q" class="tp-input" style="max-width: none" value="Which skill should I use to review a database migration before I merge it?">''', 'a-1') + '\n' + step(2, 'What will be sent', egress(esc('Question: Which skill should I use to review a database migration before I merge it?\n\nSkills (name, agents, first line of the description):\nsql-tuning · Claude Code, Codex · Read query plans and fix slow queries…\ncode-review · all agents · Review a diff for bugs…\napi-design · Codex · Design REST endpoints…\n… 139 more'), size='142 names and descriptions · about 4,600 words', note='Your question, and each skill’s name, agents and first 300 characters of its description. Never a skill’s text.'), 'a-2') + '\n' + result_step(3, 'Answer', '''    <sc-if value="{{ fit }}" hint-placeholder-val="{{ true }}">
+  <input id="a-q" class="tp-input" style="max-width: none" value="Which skill should I use to review a database migration before I merge it?">''', 'a-1') + '\n' + step(2, 'What will be sent', egress(esc('Question: Which skill should I use to review a database migration before I merge it?\n\nSkills (name, agents, first line of the description):\nsql-tuning · Claude Code, Codex · Read query plans and fix slow queries…\ncode-review · all agents · Review a diff for bugs…\napi-design · Codex · Design REST endpoints…\n… 139 more'), size='142 names and descriptions · about 6,100 tokens', note='Your question, and each skill’s name, agents and first 300 characters of its description. Never a skill’s text.'), 'a-2') + '\n' + result_step(3, 'Answer', '''    <sc-if value="{{ fit }}" hint-placeholder-val="{{ true }}">
     <div class="tp-verdict good"><div><h3>Use sql-tuning, then code-review</h3><p class="tp-p"><a href="A04-Skill-Page.dc.html">sql-tuning</a> checks that the new indexes and queries won’t be slow. <a href="A04-Skill-Page.dc.html">code-review</a> covers the migration file itself and its tests.</p></div></div>
     <p class="tp-p" style="margin-top: 12px">Nothing in your library checks that a migration can be rolled back. <a href="TA-01-Install.dc.html">Find one to install</a></p>
     </sc-if>
@@ -214,7 +219,8 @@ def ask():
     code = ai_code('Ask', "    v.noFit = st === 'nothing fits'; v.fit = !v.noFit;\n    if (v.noFit) { v.isResult = true; v.resStyle = ''; }\n")
     return add(page(file='TA-14-Ask.dc.html', title='Ask your library', tool='ai-ask', h1='Ask your library',
                     lede='Ask in plain words which of your skills fits a task. Only names and short descriptions are sent.',
-                    body=body, code=code, states=AI_STATES + ['nothing fits'], default='result', height=1250))
+                    body=body, code=code, states=AI_STATES + ['nothing fits'], default='result', height=1250,
+                    pre=replaced('Ask your library now appears in the Skills filter when it finds nothing: <a href="TA-37-Skills-ask-AI.dc.html">TA-37</a>.')))
 
 
 # ---------------------------------------------------------------- Shorten a skill (real behaviour of ai-concise)
@@ -258,7 +264,8 @@ def shorten():
 ''')
     return add(page(file='TA-18-Shorten.dc.html', title='Shorten a skill', tool='ai-concise', h1='Shorten a skill',
                     lede='A long skill costs tokens every time it loads. This keeps the essentials in SKILL.md and moves detail into reference files the agent reads only when it needs them.',
-                    body=body, code=code, states=['switched off'] + AI_STATES, default='result', height=1500))
+                    body=body, code=code, states=['switched off'] + AI_STATES, default='result', height=1500,
+                    pre=replaced('Shorten with AI now sits beside the size figure on the skill page: <a href="TA-34-Skill-page-AI.dc.html">TA-34</a>.')))
 
 
 for f in (connection, draft, improve, suggest_profile, porting, ask, shorten):

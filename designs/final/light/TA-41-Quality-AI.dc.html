@@ -81,12 +81,25 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 /* Agent marks added in design system v12 (from ATA-01). */
 [data-a="Command Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Cursor"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23'/%3E%3C/svg%3E")}[data-a="Custom agent"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3' stroke-dasharray='3.2 2.6'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Gemini"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'/%3E%3C/svg%3E")}
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--raise);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
 /* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
 .tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
 .tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
 .tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
-.tp-side h2{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
-.tp-side h3{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
 .tp-side ul{list-style:none;margin:0;padding:0}
 .tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
 .tp-side li a:hover{background:var(--raise)}
@@ -249,6 +262,15 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 .ai-moved li{display:flex;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line-subtle);font-size:13.5px;color:var(--ink-2)}
 .ai-moved li b{min-width:200px;color:var(--ink);font-weight:600}
 @media (max-width:640px){.ai-panel{top:auto;height:86%;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0}}
+/* The panel never covers what it talks about: on wide screens the page moves aside; narrower, a scrim dims it. */
+@media (min-width:1100px){.sm-root.has-panel .sm-main{margin-left:24px!important;margin-right:484px!important;max-width:none!important}}
+.ai-scrim{display:none}
+@media (max-width:1099px){.ai-scrim{display:block;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.32)}}
+.ai-panel .sent{max-height:180px;overflow:auto;box-shadow:inset 0 -10px 8px -8px rgba(0,0,0,.12)}
+.ai-panel .ai-scrollhint,.ai-inline .ai-scrollhint{margin:4px 0 0;font-size:12px;color:var(--mute)}
+.ai-inline{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.ai-inline .sent{font-size:12.5px;max-height:160px;overflow:auto}
+.ai-inline h3{margin:0 0 6px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
 </style>
 </helmet>
 <div class="sm-root {{ theme }}">
@@ -260,7 +282,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       <a class="sm-nav__link" href="ATA-01-Skills.dc.html">Skills</a>
       <a class="sm-nav__link" href="A08-Needs-Attention.dc.html">Needs attention<span class="sm-nav__count">3</span></a>
       <a class="sm-nav__link" href="A09-Trash-Backups.dc.html">Trash &amp; backups</a>
-      <a class="sm-nav__link" href="TA-00-Advanced.dc.html" aria-current="page">Advanced</a>
+      <a class="sm-nav__link" href="TA-40-Advanced-no-AI.dc.html" aria-current="page">Advanced</a>
     </nav>
     <div style="flex: 1 1 auto"></div>
     <a class="sm-search" href="A13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
@@ -269,16 +291,16 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
   <nav class="tp-tabs" aria-label="Main">
     <a href="ATA-01-Skills.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Skills</a>
-    <a href="A08-Needs-Attention.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Attention · 3</a>
-    <a href="A09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash</a>
-    <a href="TA-00-Advanced.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
+    <a href="A08-Needs-Attention.dc.html" style="text-align: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="A09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash &amp; backups</a>
+    <a href="TA-40-Advanced-no-AI.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
   </nav>
 
   <main class="sm-main" style="max-width: 1240px">
     <div class="tp-wrap">
       <nav class="tp-side" aria-label="Tools">
         <a class="all" href="TA-40-Advanced-no-AI.dc.html"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All tools</a>
-        <h2>Add skills</h2>
+        <p class="tp-side-g">Add skills</p>
         <ul>
           <li><a href="TA-01-Install.dc.html">Install</a></li>
           <li><a href="TA-02-Templates.dc.html">Templates</a></li>
@@ -286,13 +308,13 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
           <li><a href="TA-44-Update-review-AI.dc.html">Update from folder</a></li>
           <li><a href="TA-45-Skill-copies-AI.dc.html">Skill copies</a></li>
         </ul>
-        <h2>Check my setup</h2>
+        <p class="tp-side-g">Check my setup</p>
         <ul>
           <li><a href="TA-41-Quality-AI.dc.html" aria-current="page">Quality</a></li>
           <li><a href="TA-42-Where-agents-look-AI.dc.html">Where agents look</a></li>
           <li><a href="TA-08-Doctor.dc.html">Doctor</a></li>
         </ul>
-        <h2>Settings</h2>
+        <p class="tp-side-g">Settings</p>
         <ul>
           <li><a href="TA-39-Settings-AI.dc.html">Settings</a></li>
           <li><a href="ATA-05-What-to-track.dc.html">What to track</a></li>
@@ -305,48 +327,53 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
           <p class="tp-lede">Broken documents, weak descriptions, risky patterns and copies that drifted.</p>
         </div>
         <div class="tp-stack">
-          <section class="step" aria-labelledby="q-b"><div class="tp-row" style="justify-content: space-between"><h2 id="q-b" style="margin: 0">Claude Code’s skill list</h2><span class="pill bad">Over by 12%</span></div>
-            <p class="tp-p" style="margin: 8px 0 12px">49 of 58 skills are listed in full. 9 show by name only, so Claude Code rarely picks them.</p>
-            <div class="tp-meter over" role="img" aria-label="About 16,800 of 15,000 characters"><span style="width: 100%"></span></div>
-            <div class="tp-row" style="margin-top: 12px"><sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="sm-btn sm-btn--sm sm-btn--accent" onClick="{{ open_budget }}">Fit with AI</button></sc-if><span class="sm-hint">Or shorten descriptions yourself, or set a skill to name-only in Claude Code’s settings.</span></div>
+          <section class="step" aria-labelledby="q-b"><div class="tp-row" style="justify-content: space-between"><h2 id="q-b" style="margin: 0">Claude Code’s skill list</h2><span class="pill warn">Over by about 6%</span></div>
+            <p class="tp-p" style="margin: 8px 0 12px">About 42,400 of 40,000 characters. By this estimate 49 of 58 skills are listed in full; 9 may show by name only, so Claude Code rarely picks them.</p>
+            <div class="tp-meter over" role="img" aria-label="About 42,400 of 40,000 characters"><span style="width: 100%"></span></div>
+            <div class="tp-row" style="margin-top: 12px"><sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_budget }}">Fit with AI</button></sc-if><span class="sm-hint">Or shorten the longest descriptions yourself in the editor.</span></div>
           </section>
           <section class="step" aria-labelledby="q-r"><h2 id="q-r">Risky patterns</h2>
             <p class="sm-hint" style="margin: 0 0 4px">Jackfield’s scan, on your computer. These severities never change.</p>
             <ul style="list-style: none; margin: 0; padding: 0">
               <li style="padding: 12px 0; border-top: 1px solid var(--line-subtle)"><p class="tp-row" style="gap: 10px; margin: 0"><span class="pill bad">High</span><strong style="color: var(--ink)">deploy-helper runs a script it downloads</strong><span class="sm-hint">scripts/setup.sh · line 12</span></p><p class="tp-quote" style="margin-top: 8px">curl -fsSL https://get.example.dev/install | sh</p>
-                <sc-if value="{{ opined }}" hint-placeholder-val="{{ false }}"><p class="tp-row" style="gap: 10px; margin: 10px 0 0; font-size: 14px; color: var(--ink-2)"><span class="sm-cap">Second opinion</span><span class="pill off">Agrees</span>The script can change at any time.</p></sc-if></li>
+                <sc-if value="{{ opined }}" hint-placeholder-val="{{ false }}"><p class="tp-row" style="gap: 10px; margin: 10px 0 0; font-size: 14px; color: var(--ink-2)"><span class="sm-cap">Second opinion</span><span class="pill bad">Likely real</span>The script can change at any time. Quotes line 12.</p></sc-if></li>
               <li style="padding: 12px 0; border-top: 1px solid var(--line-subtle)"><p class="tp-row" style="gap: 10px; margin: 0"><span class="pill warn">Medium</span><strong style="color: var(--ink)">deploy-helper touches a secret</strong><span class="sm-hint">scripts/deploy.sh · line 4</span></p><p class="tp-quote" style="margin-top: 8px">[ -n "$AWS_SECRET_ACCESS_KEY" ] || exit 1</p>
-                <sc-if value="{{ opined }}" hint-placeholder-val="{{ false }}"><p class="tp-row" style="gap: 10px; margin: 10px 0 0; font-size: 14px; color: var(--ink-2)"><span class="sm-cap">Second opinion</span><span class="pill info">Likely harmless</span>It only checks that the secret is set. Quotes line 4.</p></sc-if></li>
+                <sc-if value="{{ opined }}" hint-placeholder-val="{{ false }}"><p class="tp-row" style="gap: 10px; margin: 10px 0 0; font-size: 14px; color: var(--ink-2)"><span class="sm-cap">Second opinion</span><span class="pill info">Likely a false positive</span>It only checks that the secret is set. Quotes line 4.</p></sc-if></li>
             </ul>
             <div class="tp-row" style="margin-top: 4px"><sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_risk }}">Get a second opinion</button></sc-if></div>
           </section>
           <section class="step" aria-labelledby="q-w"><h2 id="q-w">Weak descriptions</h2><p class="tp-p" style="margin: 0"><strong style="color: var(--ink)">release-notes</strong>: “Writes release notes in the house format.” doesn’t say when to use it.</p>
             <div class="tp-row" style="margin-top: 10px"><a class="sm-btn sm-btn--sm" href="TA-35-Editor-AI.dc.html">Edit</a><sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><a class="sm-btn sm-btn--sm" href="TA-35-Editor-AI.dc.html">Improve with AI</a></sc-if></div></section>
+          <p class="sm-hint" style="margin: 0"><strong>Second opinion</strong> labels: Likely real, Likely a false positive (with a quoted line), or Unclear (no quote).</p>
         </div>
       </div>
     </div>
   </main>
   <sc-if value="{{ is_budget }}" hint-placeholder-val="{{ false }}">
-    <aside class="ai-panel" aria-labelledby="pn-budget">
+    <div class="ai-scrim" aria-hidden="true" onClick="{{ close }}"></div>
+    <aside class="ai-panel" aria-labelledby="pn-budget" aria-describedby="pn-budget-k">
       <div class="ai-panel__h"><div style="flex: 1 1 auto; min-width: 0"><div class="tp-row" style="gap: 8px"><h2 id="pn-budget" tabindex="-1">Fit Claude Code’s skill list</h2><span class="ai-src">Your AI service</span></div><p>Shorter descriptions, kept only when they still get picked.</p></div>
-        <button type="button" class="sm-btn sm-btn--icon" aria-label="Close" onClick="{{ close }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <button type="button" class="sm-btn sm-btn--icon" aria-label="Close (Escape)" onClick="{{ close }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <p id="pn-budget-k" class="tp-sr">Opening moves focus here. Escape closes the panel and returns focus to the button that opened it.</p>
       <div class="ai-panel__b">
         <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict"><div><h3>Connect an AI service first</h3><p class="tp-p">This uses your own AI service and key. Set it up here once; every AI action on every page then uses it.</p></div></div>
-<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible service</option></select></div>
-<div><label class="tp-label" for="cn-k">Key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Jackfield. A saved key stays in Jackfield’s settings file on this computer.</p></div>
+<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select></div>
+<div><label class="tp-label" for="cn-m">Model</label><input id="cn-m" class="tp-input tp-mono" value="claude-haiku-5-5" style="max-width: none"></div>
+<div><label class="tp-label" for="cn-k">API key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Jackfield. A saved key stays in Jackfield’s settings file on this computer.</p></div>
 <p class="sm-hint" style="margin: 0">Spending limits start at 300,000 tokens per run and 2,000,000 per day. Change them in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>.</p></sc-if>
-        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="eg-12"><h3 id="eg-12">What will be sent</h3>
+        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="eg-13"><h3 id="eg-13">What will be sent</h3>
   <p class="sm-hint" style="margin: 0 0 8px">The 6 largest descriptions, then the trigger test with and without the shorter ones.</p>
-  <pre class="sent">Shorten each description to under 100 characters. Keep what it does and when to use it.
+  <pre class="sent" tabindex="0" aria-label="Text that will be sent">Shorten each description to about 45% of its length, never under 120 characters. Keep what it does and when to use it.
 
 code-review: Review a diff for bugs, risky patterns and missing tests before you commit…
 … 5 more
 
 Then: the trigger test, before and after, for each skill’s saved requests.</pre>
+  <p class="ai-scrollhint">If the text is cut off, scroll inside the box.</p>
   <dl class="tp-kv" style="margin-top: 10px"><dt>To</dt><dd>Anthropic (Claude) · claude-haiku-5-5</dd><dt>Size</dt><dd>6 descriptions, then 2 trigger tests · about 24,000 tokens</dd><dt>Today</dt><dd>41,200 of 2,000,000 tokens used</dd></dl>
 </section></sc-if>
-        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>Shortening 6 descriptions, then testing…</p><p class="sm-hint" style="margin: 0">You can leave this panel open and keep working. Nothing changes until you choose to use the result.</p></sc-if>
-        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Shorter descriptions</caption><thead><tr><th scope="col"><span class="tp-sr">Use</span></th><th scope="col">Skill</th><th scope="col">Picked</th><th scope="col">Verdict</th></tr></thead><tbody><tr><td><input type="checkbox" checked aria-label="Use the shorter description for code-review"></td><td><strong>code-review</strong><br><span class="sm-hint">212 → 96 characters</span></td><td>3 of 3 → 3 of 3</td><td><span class="pill ok">Safe</span></td></tr><tr><td><input type="checkbox" checked aria-label="Use the shorter description for uxui-workflow"></td><td><strong>uxui-workflow</strong><br><span class="sm-hint">198 → 88 characters</span></td><td>4 of 4 → 4 of 4</td><td><span class="pill ok">Safe</span></td></tr><tr><td><input type="checkbox" checked aria-label="Use the shorter description for api-design"></td><td><strong>api-design</strong><br><span class="sm-hint">187 → 91 characters</span></td><td>2 of 3 → 3 of 3</td><td><span class="pill ok">Safe</span></td></tr><tr><td><input type="checkbox" checked aria-label="Use the shorter description for release-notes"></td><td><strong>release-notes</strong><br><span class="sm-hint">164 → 79 characters</span></td><td>1 of 3 → 1 of 3</td><td><span class="pill ok">Safe</span></td></tr><tr><td><input type="checkbox" aria-label="Use the shorter description for sql-tuning"></td><td><strong>sql-tuning</strong><br><span class="sm-hint">158 → 70 characters</span></td><td>3 of 3 → 2 of 3</td><td><span class="pill warn">Picked less</span></td></tr></tbody></table></div>
+        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>Shortening 6 descriptions, then testing…</p><p class="sm-hint" style="margin: 0">You can keep working while it runs. Nothing changes until you choose to use the result.</p></sc-if>
+        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Shorter descriptions</caption><thead><tr><th scope="col"><span class="tp-sr">Use</span></th><th scope="col">Skill</th><th scope="col">Picked</th><th scope="col">Verdict</th></tr></thead><tbody><tr><td><input type="checkbox" checked aria-label="Use the shorter description for api-design"></td><td><strong>api-design</strong><br><span class="sm-hint">1,240 → 560 characters</span></td><td>3 of 3 → 3 of 3</td><td><span class="pill ok">Safe</span></td></tr><tr><td><input type="checkbox" checked aria-label="Use the shorter description for uxui-workflow"></td><td><strong>uxui-workflow</strong><br><span class="sm-hint">980 → 441 characters</span></td><td>4 of 4 → 4 of 4</td><td><span class="pill ok">Safe</span></td></tr><tr><td><input type="checkbox" checked aria-label="Use the shorter description for code-review"></td><td><strong>code-review</strong><br><span class="sm-hint">860 → 387 characters</span></td><td>2 of 3 → 3 of 3</td><td><span class="pill ok">Safe</span></td></tr><tr><td><input type="checkbox" checked aria-label="Use the shorter description for release-notes"></td><td><strong>release-notes</strong><br><span class="sm-hint">610 → 275 characters</span></td><td>1 of 3 → 1 of 3</td><td><span class="pill ok">Safe</span></td></tr><tr><td><input type="checkbox" aria-label="Use the shorter description for sql-tuning"></td><td><strong>sql-tuning</strong><br><span class="sm-hint">540 → 243 characters</span></td><td>3 of 3 → 2 of 3</td><td><span class="pill warn">Picked less</span></td></tr></tbody></table></div>
 <p class="sm-hint" style="margin: 0">Showing 5 of 6. “Safe” means the skill still won at least as many of its saved requests. sql-tuning lost one, so it isn’t ticked.</p></sc-if>
         <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</span></p><p class="sm-hint" style="margin: 0">Check the service in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>, or try again.</p></sc-if>
         <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict bad" role="alert"><div><h3>This would go past today’s limit</h3><p class="tp-p">It needs about 54,000 tokens and 11,800 are left of your 2,000,000-token daily limit. Nothing was sent.</p></div></div><p class="sm-hint" style="margin: 0">Raise the limit in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>, or try again tomorrow.</p></sc-if>
@@ -354,8 +381,8 @@ Then: the trigger test, before and after, for each skill’s saved requests.</pr
       </div>
       <div class="ai-panel__f">
         <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ connect }}">Test and save</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
-        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">Send and shorten</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
-        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Stop</button><span class="sm-hint">Stopping keeps nothing and changes nothing.</span></sc-if>
+        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">Send and fit</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
+        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Stop</button><span class="sm-hint">Stop hides the result and changes nothing here. A request already sent may still be billed.</span></sc-if>
         <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ close }}">Use 4 shorter descriptions</button><span class="sm-hint">One Undo.</span></sc-if>
         <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ retry }}">Try again</button><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
         <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
@@ -364,24 +391,32 @@ Then: the trigger test, before and after, for each skill’s saved requests.</pr
     </aside>
   </sc-if>
   <sc-if value="{{ is_risk }}" hint-placeholder-val="{{ false }}">
-    <aside class="ai-panel" aria-labelledby="pn-risk">
+    <div class="ai-scrim" aria-hidden="true" onClick="{{ close }}"></div>
+    <aside class="ai-panel" aria-labelledby="pn-risk" aria-describedby="pn-risk-k">
       <div class="ai-panel__h"><div style="flex: 1 1 auto; min-width: 0"><div class="tp-row" style="gap: 8px"><h2 id="pn-risk" tabindex="-1">Second opinion on 2 findings</h2><span class="ai-src">Your AI service</span></div><p>deploy-helper · it can only argue a finding down, with a quote.</p></div>
-        <button type="button" class="sm-btn sm-btn--icon" aria-label="Close" onClick="{{ close }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <button type="button" class="sm-btn sm-btn--icon" aria-label="Close (Escape)" onClick="{{ close }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <p id="pn-risk-k" class="tp-sr">Opening moves focus here. Escape closes the panel and returns focus to the button that opened it.</p>
       <div class="ai-panel__b">
         <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict"><div><h3>Connect an AI service first</h3><p class="tp-p">This uses your own AI service and key. Set it up here once; every AI action on every page then uses it.</p></div></div>
-<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible service</option></select></div>
-<div><label class="tp-label" for="cn-k">Key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Jackfield. A saved key stays in Jackfield’s settings file on this computer.</p></div>
+<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select></div>
+<div><label class="tp-label" for="cn-m">Model</label><input id="cn-m" class="tp-input tp-mono" value="claude-haiku-5-5" style="max-width: none"></div>
+<div><label class="tp-label" for="cn-k">API key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Jackfield. A saved key stays in Jackfield’s settings file on this computer.</p></div>
 <p class="sm-hint" style="margin: 0">Spending limits start at 300,000 tokens per run and 2,000,000 per day. Change them in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>.</p></sc-if>
-        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="eg-11"><h3 id="eg-11">What will be sent</h3>
+        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="eg-12"><h3 id="eg-12">What will be sent</h3>
   <p class="sm-hint" style="margin: 0 0 8px">The 2 findings, the lines they point at and the skill’s file list.</p>
-  <pre class="sent">For each finding, is it a real risk in this skill? You may only say it is likely harmless if you quote the line that shows it.
+  <pre class="sent" tabindex="0" aria-label="Text that will be sent">For each finding, is it a real risk in this skill? You may only call it likely a false positive if you quote the line that shows it.
 
 [2 findings with their lines]
 [file list of deploy-helper]</pre>
-  <dl class="tp-kv" style="margin-top: 10px"><dt>To</dt><dd>Anthropic (Claude) · claude-haiku-5-5</dd><dt>Size</dt><dd>About 1,200 words in, 400 out</dd><dt>Today</dt><dd>41,200 of 2,000,000 tokens used</dd></dl>
+  <p class="ai-scrollhint">If the text is cut off, scroll inside the box.</p>
+  <dl class="tp-kv" style="margin-top: 10px"><dt>To</dt><dd>Anthropic (Claude) · claude-haiku-5-5</dd><dt>Size</dt><dd>About 1,600 tokens in, up to 530 out</dd><dt>Today</dt><dd>41,200 of 2,000,000 tokens used</dd></dl>
 </section></sc-if>
-        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>Asking claude-haiku-5-5…</p><p class="sm-hint" style="margin: 0">You can leave this panel open and keep working. Nothing changes until you choose to use the result.</p></sc-if>
-        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><p class="tp-p" style="margin: 0">Opinions are shown beside each finding. An opinion can’t hide a finding or change its severity, and one that doesn’t quote the file is shown as Unclear.</p></sc-if>
+        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>Asking claude-haiku-5-5…</p><p class="sm-hint" style="margin: 0">You can keep working while it runs. Nothing changes until you choose to use the result.</p></sc-if>
+        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+  <li><p class="tp-row" style="gap: 8px; margin: 0"><span class="pill bad">High</span><strong style="color: var(--ink)">Runs a script it downloads</strong></p><p class="tp-row" style="gap: 8px; margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2)"><span class="pill bad">Likely real</span>The script can change at any time. Quotes line 12.</p></li>
+  <li><p class="tp-row" style="gap: 8px; margin: 0"><span class="pill warn">Medium</span><strong style="color: var(--ink)">Touches a secret</strong></p><p class="tp-row" style="gap: 8px; margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2)"><span class="pill info">Likely a false positive</span>It only checks that the secret is set. Quotes line 4.</p></li>
+</ul>
+<p class="sm-hint" style="margin: 0"><strong>Likely real</strong>: the model agrees it is a risk. <strong>Likely a false positive</strong>: it quoted a line showing why not. <strong>Unclear</strong>: it gave no quote. An opinion can’t hide a finding or change its severity; the same opinions show beside each finding on the page.</p></sc-if>
         <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</span></p><p class="sm-hint" style="margin: 0">Check the service in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>, or try again.</p></sc-if>
         <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict bad" role="alert"><div><h3>This would go past today’s limit</h3><p class="tp-p">It needs about 54,000 tokens and 11,800 are left of your 2,000,000-token daily limit. Nothing was sent.</p></div></div><p class="sm-hint" style="margin: 0">Raise the limit in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>, or try again tomorrow.</p></sc-if>
 
@@ -389,7 +424,7 @@ Then: the trigger test, before and after, for each skill’s saved requests.</pr
       <div class="ai-panel__f">
         <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ connect }}">Test and save</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
         <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">Send for a second opinion</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
-        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Stop</button><span class="sm-hint">Stopping keeps nothing and changes nothing.</span></sc-if>
+        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Stop</button><span class="sm-hint">Stop hides the result and changes nothing here. A request already sent may still be billed.</span></sc-if>
         <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
         <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ retry }}">Try again</button><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
         <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
@@ -402,6 +437,18 @@ Then: the trigger test, before and after, for each skill’s saved requests.</pr
 <script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["page", "budget · result", "risk · check", "risk · result", "AI off"], "default": "risk · result"}, "$preview": {"width": 1440, "height": 1300}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
   renderVals() {
     const S = this.state, P = this.props;
     const dark = S.dark === null ? !!(P.dark ?? false) : S.dark;
@@ -409,6 +456,7 @@ class Component extends DCLogic {
     const go = (x, more) => this.setState(Object.assign({ st: x, stFor: P.state ?? null }, more || {}));
     const set = (o) => this.setState(o);
     const v = {};
+    const PANELS = ["budget", "risk"];
     const parts = String(st).split(' · ');
     const which = parts.length > 1 ? parts[0] : ''; const phase = parts.length > 1 ? parts[1] : '';
     v.aiOn = st !== 'AI off' && !String(st).startsWith('AI off');
@@ -416,6 +464,7 @@ class Component extends DCLogic {
     v.pNot = phase === 'not connected'; v.pCheck = phase === 'check'; v.pBusy = phase === 'sending';
     v.pRes = phase === 'result'; v.pErr = phase === 'error'; v.pOver = phase === 'over limit';
     v.close = () => go('page');
+    v.panelOpen = PANELS.includes(which) && phase !== '';
     v.send = () => go(which + ' · result');
     v.connect = () => go(which + ' · check');
     v.retry = () => go(which + ' · check');
@@ -424,7 +473,8 @@ class Component extends DCLogic {
     v.open_risk = () => go('risk · check', { gone: false }); v.is_risk = which === 'risk';
     v.opined = st === 'risk · result';
 
-    v.theme = dark ? 'dark' : 'light';
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
     v.toggleTheme = () => this.setState({ dark: !dark });
     return v;
   }

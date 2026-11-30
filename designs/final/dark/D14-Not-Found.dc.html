@@ -63,16 +63,16 @@ span.ag[data-a]::before,span.sm-ag[data-a]::before{content:"";width:12px;height:
   </header>
 
   <main style="max-width: 640px; margin: 0 auto; padding: 96px 24px; box-sizing: border-box">
-    <p class="sm-hint" style="margin: 0 0 10px">Page not found</p>
-    <h1 style="margin: 0 0 12px; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em">There’s no skill called test-drivn-development</h1>
-    <p style="margin: 0 0 6px; font-size: 15px; line-height: 1.6; color: var(--ink-2)">It may have been renamed, removed, or the link has a typo. We looked in all 5 places.</p>
-    <p class="sm-mono" style="margin: 0 0 26px">/skills/test-drivn-development</p>
+    <sc-if value="{{ isSkill }}" hint-placeholder-val="{{ true }}"><p class="sm-hint" style="margin: 0 0 10px">Page not found</p></sc-if>
+    <h1 style="margin: 0 0 12px; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em">{{ title }}</h1>
+    <p style="margin: 0 0 6px; font-size: 15px; line-height: 1.6; color: var(--ink-2)">{{ line }}</p>
+    <p class="sm-mono" style="margin: 0 0 26px">{{ addr }}</p>
 
-    <div style="padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 24px">
+    <sc-if value="{{ isSkill }}" hint-placeholder-val="{{ true }}"><div style="padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 24px">
       <p style="margin: 0 0 4px; font-size: 13px; color: var(--mute)">Did you mean</p>
       <a href="D04-Skill-Page.dc.html" style="font-size: 16px; font-weight: 600">test-driven-development</a>
       <p class="sm-hint" style="margin: 4px 0 0">Write the failing test first.</p>
-    </div>
+    </div></sc-if>
 
     <div style="display: flex; gap: 10px; flex-wrap: wrap">
       <a href="D01-Skills.dc.html" class="sm-btn sm-btn--accent" style="height: 38px; padding: 0 18px">Go to Skills</a>
@@ -82,12 +82,16 @@ span.ag[data-a]::before,span.sm-ag[data-a]::before{content:"";width:12px;height:
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":760}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":true},"kind":{"editor":"enum","options":["skill name","any page"],"default":"skill name"},"$preview":{"width":1440,"height":760}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { dark: null }; }
   renderVals() {
     const dark = this.state.dark === null ? !!(this.props.dark ?? true) : this.state.dark;
-    return { theme: dark ? 'dark' : 'light', toggleTheme: () => this.setState({ dark: !dark }) };
+    const sk = (this.props.kind ?? 'skill name') === 'skill name';
+    return { theme: dark ? 'dark' : 'light', toggleTheme: () => this.setState({ dark: !dark }), isSkill: sk,
+      title: sk ? 'There’s no skill called test-drivn-development' : 'Page not found',
+      line: sk ? 'It may have been renamed, removed, or the link has a typo. We looked in 5 places.' : 'The link may have changed or the address may have a typo.',
+      addr: sk ? 'skills/test-drivn-development' : 'advanced/ai-shorten' };
   }
 }
 </script>

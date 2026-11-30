@@ -63,7 +63,7 @@ span.ag[data-a]::before,span.sm-ag[data-a]::before{content:"";width:12px;height:
     <div role="dialog" aria-modal="true" aria-label="Search skills, actions and pages" style="width: 100%; max-width: 640px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-toast); overflow: hidden">
       <div style="display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--line)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--mute)" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input aria-label="Search" role="combobox" aria-expanded="true" aria-controls="pal-list" value="{{ q }}" onChange="{{ onQ }}" placeholder="Search skills and actions" autocomplete="off" spellcheck="false" style="flex: 1; height: 56px; border: 0; outline: 0; background: transparent; color: var(--ink); font: 500 17px/1 var(--font-sans)">
+        <input aria-label="Search" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-activedescendant="{{ activeId }}" value="{{ q }}" onChange="{{ onQ }}" placeholder="Search skills and actions" autocomplete="off" spellcheck="false" style="flex: 1; height: 56px; border: 0; outline: 0; background: transparent; color: var(--ink); font: 500 17px/1 var(--font-sans)">
         <span class="sm-kbd">Esc</span>
       </div>
       <div id="pal-list" role="listbox" aria-label="Results" style="max-height: 460px; overflow-y: auto; padding: 8px">
@@ -71,7 +71,7 @@ span.ag[data-a]::before,span.sm-ag[data-a]::before{content:"";width:12px;height:
           <div role="group" aria-label="{{ g.title }}" style="padding-bottom: 6px">
             <p class="sm-cap" style="padding: 8px 14px 4px">{{ g.title }}</p>
             <sc-for list="{{ g.items }}" as="r" hint-placeholder-count="3">
-              <button type="button" role="option" class="res" aria-selected="{{ r.sel }}" onClick="{{ r.pick }}">
+              <button type="button" role="option" id="{{ r.id }}" class="res" aria-selected="{{ r.sel }}" onClick="{{ r.pick }}">
                 <span class="ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="{{ r.icon }}"/></svg></span>
                 <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 600; overflow-wrap: anywhere">{{ r.title }}</span><span class="sm-hint" style="display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.sub }}</span></span>
                 <sc-if value="{{ r.sel }}" hint-placeholder-val="{{ false }}"><span class="sm-kbd">Enter</span></sc-if>
@@ -105,9 +105,10 @@ const SKILLS = [
   ['code-review', 'Review a diff for bugs before you commit.'], ['explain-code', 'Explain what a piece of code does in plain words.'], ['debugging-and-error-recovery', 'Find the root cause before changing code.'], ['security-review', 'Check changes for risky patterns.'], ['test-driven-development', 'Write the failing test first.'], ['git-workflow', 'Branches, commits and pull requests, done cleanly.'], ['design-system', 'Lock an approved screen into tokens and components.']
 ];
 const ACTIONS = [
-  ['New skill', 'Create a skill in one or more places'], ['Fix problems one by one', '3 skills need your attention'], ['Show only skills with problems', 'Filter the Skills table'], ['Download a backup', 'All 142 skills in one file'], ['Switch theme', 'Light, dark or match my computer']
+  ['New skill', 'Create a skill in one or more places'], ['Fix problems one by one', '3 skills need your attention'], ['Show only skills with problems', 'Filter the Skills table'], ['Download a backup', 'Skills in your library, in one file'], ['Switch theme', 'System, light or dark'],
+  ['Shorten a skill with AI', 'Pick a skill; its page opens with the panel'], ['Improve a description with AI', 'Pick a skill; the editor opens with the panel'], ['Ask AI which skill fits', 'Opens the Skills filter with your words'], ['Draft a skill with AI', 'Opens New skill on “Describe it”']
 ];
-const PAGES = [['Skills', 'The table of every skill and agent'], ['Needs attention', '3 to go'], ['Trash & backups', 'Restore removed skills'], ['Advanced', 'Install, Quality, AI assist and more'], ['Settings', 'Theme, text size, AI connection']];
+const PAGES = [['Skills', 'The table of every skill and agent'], ['Needs attention', '3 to go'], ['Trash & backups', 'Restore removed skills'], ['Advanced', 'Install, Quality, Doctor and more'], ['Settings', 'Theme, text size, maintenance and the AI service']];
 function dist(a, b) { const m = []; for (let i = 0; i <= a.length; i++) { m[i] = [i]; } for (let j = 0; j <= b.length; j++) { m[0][j] = j; } for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return m[a.length][b.length]; }
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { q: 'code', sel: 0, dark: null }; }
@@ -116,13 +117,14 @@ class Component extends DCLogic {
     const q = this.state.q.trim().toLowerCase();
     const hit = (a) => !q || (a[0] + ' ' + a[1]).toLowerCase().includes(q);
     let n = 0; const sel = this.state.sel;
-    const mk = (list, icon, limit) => list.filter(hit).slice(0, limit).map(a => { const k = n++; return { title: a[0], sub: a[1], icon, sel: k === sel ? 'true' : 'false', pick: () => this.setState({ sel: k }) }; });
-    const groups = [{ title: 'Skills', items: mk(SKILLS, SKILL, 5) }, { title: 'Actions', items: mk(ACTIONS, ACT, 3) }, { title: 'Pages', items: mk(PAGES, PAGE, 3) }].filter(g => g.items.length);
+    const mk = (list, icon, limit) => list.filter(a => a.always || hit(a)).slice(0, limit).map(a => { const k = n++; return { id: 'pal-opt-' + k, title: a[0], sub: a[1], icon, sel: k === sel ? 'true' : 'false', pick: () => this.setState({ sel: k }) }; });
+    const nSk = SKILLS.filter(hit).length; const ALL = q ? [Object.assign(['Show all ' + nSk + ' matches in Skills', 'Filter the Skills table by these words'], { always: true })] : [];
+    const groups = [{ title: 'Skills', items: mk(SKILLS.map(s => [s[0], s[1] + ' · Claude Code, Codex, OpenCode']), SKILL, 5) }, { title: 'Actions', items: mk(ALL.concat(ACTIONS), ACT, 4) }, { title: 'Pages', items: mk(PAGES, PAGE, 3) }].filter(g => g.items.length);
     let guess = '';
     if (!groups.length && q) { let best = 99; SKILLS.forEach(s => { const parts = s[0].split('-'); parts.concat([s[0]]).forEach(p => { const d = dist(q, p); if (d < best) { best = d; guess = s[0]; } }); }); if (best > 3) guess = ''; }
     return {
       theme: dark ? 'dark' : 'light',
-      q: this.state.q, onQ: (e) => this.setState({ q: e.target.value, sel: 0 }),
+      activeId: 'pal-opt-' + sel, q: this.state.q, onQ: (e) => this.setState({ q: e.target.value, sel: 0 }),
       groups, none: groups.length === 0, guess, hasGuess: !!guess,
       useGuess: () => this.setState({ q: guess, sel: 0 })
     };

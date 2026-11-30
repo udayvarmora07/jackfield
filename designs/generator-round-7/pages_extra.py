@@ -11,7 +11,7 @@ def add(p):
 
 KEYS = [('/', 'Search skills, actions and pages'), ('Ctrl K', 'Search, from anywhere (⌘ K on a Mac)'), ('?', 'Show these shortcuts'),
         ('Esc', 'Close search, a panel or a dialog; cancel a confirm'), ('↑ ↓', 'Move through search results'), ('Enter', 'Open the highlighted result'),
-        ('J  K', 'Needs attention: next and previous item'), ('F', 'Needs attention: fix the current item, with a preview')]
+        ('Ctrl S', 'Save while editing (⌘ S on a Mac)'), ('J  K', 'Needs attention: next and previous item'), ('F', 'Needs attention: fix the current item, with a preview')]
 
 
 def kbd_rows():
@@ -36,10 +36,10 @@ def help_page():
           <section class="step" aria-labelledby="h-w"><h2 id="h-w">What the words in the table mean</h2>
             <div class="tp-box" style="margin-top: 8px"><table class="tp-tbl"><caption class="tp-sr">Status words</caption><tbody>''' + wr + '''</tbody></table></div></section>
           <div class="tp-grid2">
-            <section class="tp-stat" aria-labelledby="h-s"><h2 id="h-s" class="sm-cap">Is it safe to click?</h2><p class="tp-p" style="margin: 0">Anything that changes files shows what will change first. After it, Undo appears. Removed skills go to <a href="A09-Trash-Backups.dc.html">Trash</a> until you empty it.</p></section>
-            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Jackfield</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>0.4.1</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/jackfield</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1) unless you start it otherwise. No account, nothing in the cloud.</dd></dl></section>
+            <section class="tp-stat" aria-labelledby="h-s"><h2 id="h-s" class="sm-cap">Is it safe to click?</h2><p class="tp-p" style="margin: 0">Anything that changes files shows what will change first. Most changes then offer Undo; where Undo isn’t possible, such as Delete permanently, the dialog says so before you confirm. Removed skills go to <a href="A09-Trash-Backups.dc.html">Trash</a> until you empty it.</p></section>
+            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Jackfield</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>1.1.0</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/jackfield</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1) unless you start it otherwise. No account, nothing in the cloud.</dd></dl></section>
           </div>
-          <p class="tp-p">Something wrong? Run <a href="TA-08-Doctor.dc.html">Doctor</a> first. Its report shows what Jackfield saw, without your skills’ text, so it’s safe to include when you report a problem.</p>
+          <p class="tp-p">Something wrong? Run <a href="TA-08-Doctor.dc.html">Doctor</a> first. Its report shows what Jackfield saw. It doesn’t include your skills’ text, but it does list folder paths and skill names, so read it before you share it.</p>
         </div>'''
     overlay = '''  <sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}">
     <div class="tp-dlg-bg">

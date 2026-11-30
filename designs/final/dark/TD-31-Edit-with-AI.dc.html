@@ -81,12 +81,25 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 /* Agent marks added in design system v12 (from ATA-01). */
 [data-a="Command Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Cursor"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23'/%3E%3C/svg%3E")}[data-a="Custom agent"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3' stroke-dasharray='3.2 2.6'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Gemini"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'/%3E%3C/svg%3E")}
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--raise);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
 /* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
 .tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
 .tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
 .tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
-.tp-side h2{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
-.tp-side h3{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
 .tp-side ul{list-style:none;margin:0;padding:0}
 .tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
 .tp-side li a:hover{background:var(--raise)}
@@ -210,7 +223,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       <a class="sm-nav__link" href="ATD-01-Skills.dc.html" aria-current="page">Skills</a>
       <a class="sm-nav__link" href="D08-Needs-Attention.dc.html">Needs attention<span class="sm-nav__count">3</span></a>
       <a class="sm-nav__link" href="D09-Trash-Backups.dc.html">Trash &amp; backups</a>
-      <a class="sm-nav__link" href="TD-00-Advanced.dc.html">Advanced</a>
+      <a class="sm-nav__link" href="TD-40-Advanced-no-AI.dc.html">Advanced</a>
     </nav>
     <div style="flex: 1 1 auto"></div>
     <a class="sm-search" href="D13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
@@ -219,9 +232,9 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
   <nav class="tp-tabs" aria-label="Main">
     <a href="ATD-01-Skills.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Skills</a>
-    <a href="D08-Needs-Attention.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Attention · 3</a>
-    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash</a>
-    <a href="TD-00-Advanced.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
+    <a href="D08-Needs-Attention.dc.html" style="text-align: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash &amp; backups</a>
+    <a href="TD-40-Advanced-no-AI.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
   </nav>
 
   <main class="sm-main" style="max-width: 1240px">
@@ -247,10 +260,10 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
         <p class="tp-p" style="margin-top: 6px">test-driven-development in Claude Code <span class="tp-mono">~/.claude/skills/test-driven-development/SKILL.md</span></p>
         <p class="sm-hint" style="margin: 4px 0 0">The proposal will cover the full instructions. Select text in the editor first to change only that part.</p>
         <label class="tp-label" for="ae-i" style="display: block; margin-top: 14px">What should change?</label>
-        <textarea id="ae-i" class="tp-input" rows="2" style="width: 100%; box-sizing: border-box">Stop the agent adding features no test asks for, and keep bug tests.</textarea>
+        <textarea id="ae-i" class="tp-input" rows="2" style="width: 100%; box-sizing: border-box" value="{{ instr }}" placeholder="For example: keep bug tests in the suite"></textarea>
         <label class="tp-label" for="ae-x" style="display: block; margin-top: 10px">Failed request or example (optional)</label>
-        <textarea id="ae-x" class="tp-input" rows="2" style="width: 100%; box-sizing: border-box">fix the off-by-one in slug() — it also added a cache nobody asked for</textarea>
-        <sc-if value="{{ atStart }}" hint-placeholder-val="{{ false }}"><div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ preview }}">Preview AI request</button></div></sc-if>
+        <textarea id="ae-x" class="tp-input" rows="2" style="width: 100%; box-sizing: border-box" value="{{ example }}"></textarea>
+        <sc-if value="{{ atStart }}" hint-placeholder-val="{{ false }}"><div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" disabled="{{ noInstr }}" onClick="{{ preview }}">Preview AI request</button></div></sc-if>
         <sc-if value="{{ showSend }}" hint-placeholder-val="{{ false }}"><div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-subtle)"><p class="tp-label" style="margin: 0 0 6px">What will be sent</p>
   <p class="sm-hint" style="margin: 0 0 12px">Your instruction, the example and this skill’s SKILL.md. No other skill and no supporting files.</p>
   <pre class="sent">Instruction: Stop the agent adding features no test asks for…
@@ -258,13 +271,13 @@ Example: fix the off-by-one in slug() — it also added a cache…
 Skill: the full SKILL.md of test-driven-development (41 lines)</pre>
   <div class="tp-egress">
     <span><span class="sm-cap" style="margin-right: 6px">To</span>Anthropic (Claude) · claude-haiku-5-5</span>
-    <span><span class="sm-cap" style="margin-right: 6px">Size</span>About 620 words in, up to 900 out</span>
+    <span><span class="sm-cap" style="margin-right: 6px">Size</span>About 830 tokens in, up to 1,200 out</span>
     <span><span class="sm-cap" style="margin-right: 6px">Limit</span>Today: 41,200 of your 2,000,000-token daily limit used</span>
   </div>
   <div class="tp-row" style="margin-top: 16px">
     <button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">{{ sendLabel }}</button>
     <sc-if value="{{ isError }}" hint-placeholder-val="{{ false }}">
-      <p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service. Check it in <a href="TD-09-Connection.dc.html">Connection</a>, then try again. Nothing was changed.</span></p>
+      <p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service. Check it in <a href="TD-39-Settings-AI.dc.html">Settings → AI service</a>, then try again. Nothing was changed.</span></p>
     </sc-if>
   </div></div></sc-if>
         <sc-if value="{{ working }}" hint-placeholder-val="{{ false }}"><p role="status" class="tp-p" style="margin-top: 14px">Preparing edit… Nothing is saved until you review it.</p></sc-if>
@@ -280,19 +293,31 @@ Skill: the full SKILL.md of test-driven-development (41 lines)</pre>
           <details style="margin-top: 6px"><summary>Compare outputs with AI</summary><p class="sm-hint">Run the same requests with each version, repeated so a difference can hold up. One run is reported as inconclusive.</p></details>
           <sc-if value="{{ problems }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err" style="margin-top: 12px; align-items: flex-start"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>The proposed description is 1,180 characters; the limit is 1,024. It can’t be saved as it is.</span></p><p class="tp-p" style="margin-top: 6px; color: var(--warn)">Risk check: a new line tells the agent to run commands without asking.</p></sc-if>
         </div></sc-if>
-        <sc-if value="{{ nochange }}" hint-placeholder-val="{{ false }}"><p role="status" class="tp-p" style="margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px">The draft matches the current skill. Nothing to save. Try saying more about what should be different.</p></sc-if>
-        <div class="tp-row" style="margin-top: 20px; justify-content: flex-end"><button type="button" class="sm-btn" onClick="{{ cancel }}">Cancel</button><sc-if value="{{ reviewing }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--primary" disabled="{{ cantSave }}" onClick="{{ save }}">Save reviewed edit</button></sc-if></div>
+        <sc-if value="{{ nochange }}" hint-placeholder-val="{{ false }}"><p role="status" class="tp-p" style="margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px">The draft matches the current skill.</p></sc-if>
+        <div class="tp-row" style="margin-top: 20px; justify-content: flex-end"><button type="button" class="sm-btn" onClick="{{ cancel }}">Cancel</button><sc-if value="{{ canShowSave }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--primary" disabled="{{ cantSave }}" onClick="{{ save }}">Save reviewed edit</button></sc-if></div>
       </section>
     </div>
   </sc-if>
   <sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}">
-    <div role="status" class="sm-undo"><span>Saved test-driven-development in Claude Code.</span><button type="button" onClick="{{ undo }}">Undo</button><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div role="status" class="sm-undo"><span>AI edit saved. The previous folder is available in Trash &amp; backups.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   </sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": true}, "state": {"editor": "enum", "options": ["describe", "preview request", "working", "review", "keep some", "no change", "problems", "error", "saved"], "default": "review"}, "$preview": {"width": 1440, "height": 1500}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
   renderVals() {
     const S = this.state, P = this.props;
     const dark = S.dark === null ? !!(P.dark ?? true) : S.dark;
@@ -302,6 +327,9 @@ class Component extends DCLogic {
     const v = {};
     v.open = st !== 'saved';
     v.atStart = st === 'describe';
+    v.instr = st === 'describe' ? '' : 'Stop the agent adding features no test asks for, and keep bug tests.';
+    v.example = st === 'describe' ? '' : 'fix the off-by-one in slug() — it also added a cache nobody asked for';
+    v.noInstr = !v.instr;
     v.showSend = st === 'preview request' || st === 'error';
     v.isError = st === 'error';
     v.sendLabel = 'Generate edit';
@@ -315,11 +343,13 @@ class Component extends DCLogic {
     v.onlySelected = () => go('review', { keep2: true });
     v.problems = st === 'problems';
     v.nochange = st === 'no change';
-    v.cantSave = v.partial || v.problems;
+    v.cantSave = v.partial;
+    v.canShowSave = v.reviewing && !v.problems;
     v.save = () => go('saved', { gone: false });
     v.cancel = () => go('describe');
     v.saved = st === 'saved' && !S.gone; v.undo = () => go('describe'); v.dismiss = () => set({ gone: true });
-    v.theme = dark ? 'dark' : 'light';
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
     v.toggleTheme = () => this.setState({ dark: !dark });
     return v;
   }

@@ -81,12 +81,25 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 /* Agent marks added in design system v12 (from ATA-01). */
 [data-a="Command Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Cursor"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23'/%3E%3C/svg%3E")}[data-a="Custom agent"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3' stroke-dasharray='3.2 2.6'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Gemini"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'/%3E%3C/svg%3E")}
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--raise);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
 /* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
 .tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
 .tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
 .tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
-.tp-side h2{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
-.tp-side h3{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
 .tp-side ul{list-style:none;margin:0;padding:0}
 .tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
 .tp-side li a:hover{background:var(--raise)}
@@ -249,6 +262,15 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 .ai-moved li{display:flex;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line-subtle);font-size:13.5px;color:var(--ink-2)}
 .ai-moved li b{min-width:200px;color:var(--ink);font-weight:600}
 @media (max-width:640px){.ai-panel{top:auto;height:86%;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0}}
+/* The panel never covers what it talks about: on wide screens the page moves aside; narrower, a scrim dims it. */
+@media (min-width:1100px){.sm-root.has-panel .sm-main{margin-left:24px!important;margin-right:484px!important;max-width:none!important}}
+.ai-scrim{display:none}
+@media (max-width:1099px){.ai-scrim{display:block;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.32)}}
+.ai-panel .sent{max-height:180px;overflow:auto;box-shadow:inset 0 -10px 8px -8px rgba(0,0,0,.12)}
+.ai-panel .ai-scrollhint,.ai-inline .ai-scrollhint{margin:4px 0 0;font-size:12px;color:var(--mute)}
+.ai-inline{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.ai-inline .sent{font-size:12.5px;max-height:160px;overflow:auto}
+.ai-inline h3{margin:0 0 6px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
 </style>
 </helmet>
 <div class="sm-root {{ theme }}">
@@ -260,7 +282,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       <a class="sm-nav__link" href="ATA-01-Skills.dc.html" aria-current="page">Skills</a>
       <a class="sm-nav__link" href="A08-Needs-Attention.dc.html">Needs attention<span class="sm-nav__count">3</span></a>
       <a class="sm-nav__link" href="A09-Trash-Backups.dc.html">Trash &amp; backups</a>
-      <a class="sm-nav__link" href="TA-00-Advanced.dc.html">Advanced</a>
+      <a class="sm-nav__link" href="TA-40-Advanced-no-AI.dc.html">Advanced</a>
     </nav>
     <div style="flex: 1 1 auto"></div>
     <a class="sm-search" href="A13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
@@ -269,9 +291,9 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
   <nav class="tp-tabs" aria-label="Main">
     <a href="ATA-01-Skills.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Skills</a>
-    <a href="A08-Needs-Attention.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Attention · 3</a>
-    <a href="A09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash</a>
-    <a href="TA-00-Advanced.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
+    <a href="A08-Needs-Attention.dc.html" style="text-align: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="A09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash &amp; backups</a>
+    <a href="TA-40-Advanced-no-AI.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
   </nav>
 
   <main class="sm-main" style="max-width: 1240px">
@@ -281,51 +303,60 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
         <div class="tp-head">
           
           <h1>New skill</h1>
-          <p class="tp-lede">Write it yourself, or describe it in a sentence and let your AI service draft it. Both end in the same form, and nothing is created until you press Create.</p>
+          <p class="tp-lede">{{ lede }}</p>
         </div>
         <div class="tp-stack">
           <sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}">
           <div class="ai-choice" role="group" aria-label="How do you want to start?">
-            <button type="button" aria-pressed="{{ isWrite }}" onClick="{{ pickWrite }}"><strong>Write it yourself</strong>Start from a blank skill or a template.</button>
+            <button type="button" aria-pressed="{{ isWrite }}" onClick="{{ pickWrite }}"><strong>Write it yourself</strong>Start from the built-in default or one of your templates.</button>
             <button type="button" aria-pressed="{{ isDescribe }}" onClick="{{ pickDescribe }}"><strong>Describe it, and AI drafts it</strong>A sentence or two is enough. You check the draft before anything is created.</button>
           </div>
           </sc-if>
           <sc-if value="{{ showBrief }}" hint-placeholder-val="{{ false }}">
-          <section class="step" aria-labelledby="ns-b"><h2 id="ns-b">Describe the skill</h2>
-            <label for="ns-brief" class="tp-label">What should it do, and when?</label>
+          <section class="step" aria-labelledby="ns-b"><div class="tp-row" style="justify-content: space-between"><h2 id="ns-b" style="margin: 0">Describe the skill</h2><span class="ai-src">Your AI service</span></div>
+            <label for="ns-brief" class="tp-label" style="margin-top: 10px">What should it do, and when?</label>
             <textarea id="ns-brief" class="tp-area" style="max-width: none">Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.</textarea>
             <div class="tp-row" style="margin-top: 12px; align-items: flex-end; gap: 16px"><div><label for="ns-scope" class="tp-label">Check it against</label><select id="ns-scope" class="sm-select" style="min-width: 220px"><option>Claude Code · 58 skills</option><option>Codex · 41 skills</option></select></div></div>
-            <details style="margin-top: 14px"><summary>What will be sent</summary><p class="sm-hint" style="margin: 8px 0">Your brief, plus the names and descriptions of the skills it is checked against. No skill text.</p><pre class="sent">Write an agent skill from this brief. Return SKILL.md.
+            <div class="ai-inline" role="region" aria-label="Draft with AI">
+  <sc-if value="{{ i_draft_idle }}" hint-placeholder-val="{{ true }}"><div class="tp-row"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ open_draft }}">Check what will be sent</button><span class="sm-hint">Nothing is sent until you press Send on the next step.</span></div></sc-if>
+  <sc-if value="{{ i_draft_not }}" hint-placeholder-val="{{ false }}"><div class="tp-stack" style="gap: 10px"><div class="tp-verdict"><div><h3>Connect an AI service first</h3><p class="tp-p">This uses your own AI service and key. Set it up here once; every AI action on every page then uses it.</p></div></div>
+<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select></div>
+<div><label class="tp-label" for="cn-m">Model</label><input id="cn-m" class="tp-input tp-mono" value="claude-haiku-5-5" style="max-width: none"></div>
+<div><label class="tp-label" for="cn-k">API key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Jackfield. A saved key stays in Jackfield’s settings file on this computer.</p></div>
+<p class="sm-hint" style="margin: 0">Spending limits start at 300,000 tokens per run and 2,000,000 per day. Change them in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>.</p><div class="tp-row"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ connect }}">Test and save</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></div></div></sc-if>
+  <sc-if value="{{ i_draft_check }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="eg-8"><h3 id="eg-8">What will be sent</h3>
+  <p class="sm-hint" style="margin: 0 0 8px">Your brief, plus the names and descriptions of the skills it is checked against. No skill text.</p>
+  <pre class="sent" tabindex="0" aria-label="Text that will be sent">Write an agent skill from this brief. Return SKILL.md.
 
 Brief: Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.
 
-Skills already in Claude Code (58 names and descriptions, so the draft doesn’t compete with them):
+Skills already in Claude Code, so the draft doesn’t compete with them (names and descriptions; up to 10 are compared closely):
 changelog: Keep CHANGELOG.md up to date…
-… 57 more</pre><p class="sm-hint" style="margin: 8px 0 0">To Anthropic (Claude) · claude-haiku-5-5 · about 2,400 words in, up to 1,200 out · 41,200 of 2,000,000 tokens used</p></details>
-            <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ draft }}">{{ draftLabel }}</button>
-              <sc-if value="{{ busy }}" hint-placeholder-val="{{ false }}"><span class="ai-busy" role="status"><i aria-hidden="true"></i>Drafting, then testing which requests pick it…</span></sc-if>
-              <sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service. Nothing was created. Check it in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>.</span></p></sc-if>
-            </div>
-          </section>
-          </sc-if>
-          <sc-if value="{{ drafted }}" hint-placeholder-val="{{ false }}">
-          <div class="tp-verdict"><div style="flex: 1 1 auto"><h3>Drafted from your brief. Check it before you create it.</h3>
+… 57 more</pre>
+  <p class="ai-scrollhint">If the text is cut off, scroll inside the box.</p>
+  <dl class="tp-kv" style="margin-top: 10px"><dt>To</dt><dd>Anthropic (Claude) · claude-haiku-5-5</dd><dt>Size</dt><dd>About 3,200 tokens in, up to 1,600 out</dd><dt>Today</dt><dd>41,200 of 2,000,000 tokens used</dd></dl>
+</section><div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">Send and draft</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></div></sc-if>
+  <sc-if value="{{ i_draft_busy }}" hint-placeholder-val="{{ false }}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>Drafting, then testing which requests pick it…</p><div class="tp-row" style="margin-top: 8px"><button type="button" class="sm-btn" onClick="{{ close }}">Stop</button><span class="sm-hint">Stop hides the result and changes nothing here. A request already sent may still be billed.</span></div></sc-if>
+  <sc-if value="{{ i_draft_res }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict"><div style="flex: 1 1 auto"><h3>Drafted from your brief. Check it in the form below before you create it.</h3>
             <ul style="list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink-2)">
               <li class="tp-row" style="gap: 10px"><span class="pill ok">Valid</span>Name and description follow the rules.</li>
               <li class="tp-row" style="gap: 10px"><span class="pill ok">Picked 5 of 5</span>Your model picked it for every request it should handle.</li>
               <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill warn">Takes 1 request</span><span style="flex: 1 1 260px">“Update the changelog for 2.3” went to it instead of changelog.</span></li>
-            </ul>
-            <div class="tp-row" style="margin-top: 10px"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ pickDescribe }}">Change the brief</button><button type="button" class="sm-btn sm-btn--sm" onClick="{{ draft }}">Draft again</button></div></div></div>
+            </ul></div></div><div class="tp-row" style="margin-top: 10px"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_draft }}">Draft again</button><span class="sm-hint">Change the brief above first if you like.</span></div></sc-if>
+  <sc-if value="{{ i_draft_err }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</span></p><div class="tp-row" style="margin-top: 8px"><button type="button" class="sm-btn" onClick="{{ retry }}">Try again</button><a href="TA-39-Settings-AI.dc.html" style="font-size: 13.5px">Settings → AI service</a></div></sc-if>
+  <sc-if value="{{ i_draft_over }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict bad" role="alert"><div><h3>This would go past today’s limit</h3><p class="tp-p">It needs about 54,000 tokens and 11,800 are left of your 2,000,000-token daily limit. Nothing was sent.</p></div></div></sc-if>
+</div>
+          </section>
           </sc-if>
           <sc-if value="{{ showForm }}" hint-placeholder-val="{{ true }}">
           <section class="step" aria-labelledby="ns-f"><h2 id="ns-f">{{ formTitle }}</h2>
             <div class="tp-stack" style="gap: 14px; margin-top: 6px">
-              <div><label class="tp-label" for="ns-n">Name</label><input id="ns-n" class="tp-input tp-mono" value="{{ fName }}" placeholder="lowercase-with-dashes"></div>
+              <div><label class="tp-label" for="ns-n">Name</label><input id="ns-n" class="tp-input tp-mono" value="{{ fName }}" placeholder="lowercase-with-hyphens"></div>
               <div><label class="tp-label" for="ns-d">Description</label><textarea id="ns-d" class="tp-area" style="max-width: none; min-height: 64px">{{ fDesc }}</textarea></div>
-              <fieldset style="border: 0; padding: 0; margin: 0"><legend class="tp-label">Add it to</legend><div class="tp-row" style="gap: 18px"><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox" checked><span class="agm" data-a="Claude Code" aria-hidden="true"></span>Claude Code</label><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox" checked><span class="agm" data-a="Codex" aria-hidden="true"></span>Codex</label><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox"><span class="agm" data-a="OpenCode" aria-hidden="true"></span>OpenCode</label></div></fieldset>
+              <fieldset style="border: 0; padding: 0; margin: 0"><legend class="tp-label">Add it to</legend><div class="tp-row" style="gap: 18px"><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox" checked><span class="agm" data-a="Claude Code" aria-hidden="true"></span>Claude Code</label><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox"><span class="agm" data-a="Codex" aria-hidden="true"></span>Codex</label><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox"><span class="agm" data-a="OpenCode" aria-hidden="true"></span>OpenCode</label></div></fieldset>
               <div><label class="tp-label" for="ns-body">Instructions</label><textarea id="ns-body" class="tp-area tp-mono" style="max-width: none; min-height: 160px">{{ fBody }}</textarea></div>
             </div>
-            <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" disabled="{{ cantCreate }}">Create in 2 places</button><span class="sm-hint">{{ createHint }}</span></div>
+            <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" disabled="{{ cantCreate }}">Create in 1 place</button><span class="sm-hint">{{ createHint }}</span></div>
           </section>
           </sc-if>
         </div>
@@ -335,33 +366,62 @@ changelog: Keep CHANGELOG.md up to date…
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["write", "describe", "drafting", "drafted", "error", "AI off"], "default": "drafted"}, "$preview": {"width": 1440, "height": 1300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["write", "describe", "draft · not connected", "draft · check", "draft · sending", "draft · result", "draft · error", "draft · over limit", "AI off"], "default": "draft · result"}, "$preview": {"width": 1440, "height": 1400}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
   renderVals() {
     const S = this.state, P = this.props;
     const dark = S.dark === null ? !!(P.dark ?? false) : S.dark;
-    const st = (S.st && S.stFor === (P.state ?? null)) ? S.st : (P.state || 'drafted');
+    const st = (S.st && S.stFor === (P.state ?? null)) ? S.st : (P.state || 'draft · result');
     const go = (x, more) => this.setState(Object.assign({ st: x, stFor: P.state ?? null }, more || {}));
     const set = (o) => this.setState(o);
     const v = {};
-    v.aiOn = st !== 'AI off';
-    const mode = st === 'AI off' ? 'write' : st;
-    v.isWrite = mode === 'write'; v.isDescribe = mode !== 'write';
-    v.pickWrite = () => go('write'); v.pickDescribe = () => go('describe');
-    v.showBrief = mode === 'describe' || mode === 'drafting' || mode === 'error';
-    v.busy = mode === 'drafting'; v.failed = mode === 'error';
-    v.draftLabel = mode === 'error' ? 'Try again' : 'Send and draft';
-    v.draft = () => go('drafted');
-    v.drafted = mode === 'drafted';
-    v.showForm = mode === 'write' || mode === 'drafted';
+    const PANELS = [];
+    const parts = String(st).split(' · ');
+    const which = parts.length > 1 ? parts[0] : ''; const phase = parts.length > 1 ? parts[1] : '';
+    v.aiOn = st !== 'AI off' && !String(st).startsWith('AI off');
+    v.aiOff = !v.aiOn;
+    v.pNot = phase === 'not connected'; v.pCheck = phase === 'check'; v.pBusy = phase === 'sending';
+    v.pRes = phase === 'result'; v.pErr = phase === 'error'; v.pOver = phase === 'over limit';
+    v.close = () => go('page');
+    v.panelOpen = PANELS.includes(which) && phase !== '';
+    v.send = () => go(which + ' · result');
+    v.connect = () => go(which + ' · check');
+    v.retry = () => go(which + ' · check');
+    v.dismiss = () => set({ gone: true });
+
+    v.open_draft = () => go('draft · check', { gone: false });
+    v.i_draft_not = which === 'draft' && v.pNot; v.i_draft_check = which === 'draft' && v.pCheck; v.i_draft_busy = which === 'draft' && v.pBusy;
+    v.i_draft_res = which === 'draft' && v.pRes; v.i_draft_err = which === 'draft' && v.pErr; v.i_draft_over = which === 'draft' && v.pOver;
+    v.i_draft_idle = v.aiOn && which !== 'draft';
+    const mode = st === 'AI off' ? 'write' : (S.mode || (st === 'write' ? 'write' : 'describe'));
+    v.isWrite = mode === 'write'; v.isDescribe = mode === 'describe';
+    v.pickWrite = () => set({ mode: 'write' }); v.pickDescribe = () => set({ mode: 'describe' });
+    v.showBrief = v.aiOn && v.isDescribe;
+    v.drafted = v.i_draft_res;
+    v.showForm = v.isWrite || v.drafted;
     v.formTitle = v.drafted ? 'The draft, ready to edit' : 'Your skill';
     v.fName = v.drafted ? 'release-notes-from-prs' : '';
     v.fDesc = v.drafted ? 'Write release notes from pull requests merged since the last tag. Use when preparing a release or when asked what changed.' : '';
-    v.fBody = v.drafted ? '## Steps\n1. Find the last tag: git describe --tags --abbrev=0.\n2. List merged pull requests since then, skipping bots.\n3. Group them as Features, Fixes and Chores, one line each.' : '';
+    v.fBody = v.drafted ? '## Steps\n1. Find the last tag: git describe --tags --abbrev=0.\n2. List merged pull requests since then, skipping bots.\n3. Group them as Features, Fixes and Chores, one line each.' : '# {name}\n\nExplain what the skill does, when it should be invoked, and how it behaves.';
     v.cantCreate = !v.drafted;
     v.createHint = v.drafted ? 'Nothing is created until you press Create. You can still change anything above.' : 'Give it a name and a description first.';
-    v.theme = dark ? 'dark' : 'light';
+    v.lede = v.aiOn ? 'Write it yourself, or describe it in a sentence and let your AI service draft it. Both end in the same form, and nothing is created until you press Create.' : 'Name it, describe when to use it, and choose where it goes. Nothing is created until you press Create.';
+
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
     v.toggleTheme = () => this.setState({ dark: !dark });
     return v;
   }

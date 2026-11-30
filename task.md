@@ -23,6 +23,13 @@ records, not additional live work.
   feature drawn next to the feature it helps, in one side panel, and the
   Advanced AI group removed. Plan: `designs/ai-in-context.md`. Record:
   `ui-progress.md` → Round 9. Not yet built in the web UI.
+- [x] Fix the canvas review findings (2026-11-30, canvas v66): four
+  Claude reviews checked every board against the code; all confirmed
+  findings fixed in the main screens and Rounds 7–9 (backup scope, budget
+  figures, invented flows and Undo, dark links, the AI panel's layout,
+  focus and steps). Three free facts in Round 9 need a read route the
+  maintainer must approve (`designs/ai-in-context.md`). Record:
+  `ui-progress.md` → Review fixes. Not yet built in the web UI.
 
 Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 `docs/redesign-build/`). Phases land on `main` green, one at a time.

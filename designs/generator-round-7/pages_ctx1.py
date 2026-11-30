@@ -23,7 +23,7 @@ def improve_panel(foot, extra_body='', extra_foot=''):
   <tr><td><strong>Rewrite B</strong> <span class="pill unk">Only on seen requests</span><br>Code review for diffs and pull requests.</td><td>9</td><td>2</td></tr>
 </tbody></table></div>
 <p class="sm-hint" style="margin: 0">A rewrite is recommended only when it wins more of the 4 requests the AI never saw.</p>'''
-    return panel('improve', 'Improve the description', 'Rewrites tested with your model on code-review’s saved requests.', check, result, foot, send='Send and rewrite', extra_body=extra_body, extra_foot=extra_foot)
+    return panel('improve', 'Improve with AI', 'Rewrites of the description, tested with your model on code-review’s saved requests.', check, result, foot, send='Send and rewrite', extra_body=extra_body, extra_foot=extra_foot)
 
 
 # ------------------------------------------------------------------ TA-34 skill page
@@ -40,14 +40,15 @@ def skill_page():
     aside = f'''<div class="tp-stack" style="gap: 12px">
   <section class="ai-card" aria-labelledby="c-size"><h2 id="c-size">Size</h2>
     <p class="tp-p" style="margin: 0"><strong style="color: var(--ink)">About 5,200 tokens</strong> each time it loads. SKILL.md has 412 lines.</p>
-    <p class="sm-hint" style="margin: 4px 0 0">Uses about 6% of Claude Code’s skill list space.</p>
+    <p class="sm-hint" style="margin: 4px 0 0">Its description takes under 1% of the estimated skill list space. This estimate covers personal skills in Claude Code.</p>
     <div class="tp-row" style="margin-top: 10px">{ai_btn('Shorten with AI', 'open_shorten')}</div>
   </section>
   <sc-if value="{{{{ aiOn }}}}" hint-placeholder-val="{{{{ true }}}}">
   <section class="ai-card" aria-labelledby="c-test"><h2 id="c-test">Testing</h2>
     <div class="ai-line"><div><strong>Which requests pick it?</strong><span class="t">Not tested yet. Writes 6 requests it should win and 2 it shouldn’t.</span></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_trigger }}}}">Test with AI</button></div>
-    <div class="ai-line"><div><strong>Does it help?</strong><span class="t"><span class="pill ok">Helps</span> 21 Nov: 16 of 18 checks with it, 9 of 18 without.</span></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_evals }}}}">Run again</button></div>
-    <div class="ai-line"><div><strong>Does every section earn its place?</strong><span class="t">Leave one section out and run its 6 test cases.</span></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_ablate }}}}">Test with AI</button></div>
+    <sc-if value="{{{{ hasCases }}}}" hint-placeholder-val="{{{{ true }}}}"><div class="ai-line"><div><strong>Does it help?</strong><span class="t"><span class="pill ok">Helps</span> 21 Nov: 16 of 18 checks with it, 9 of 18 without.</span></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_evals }}}}">Test with AI</button></div></sc-if>
+    <sc-if value="{{{{ noCases }}}}" hint-placeholder-val="{{{{ false }}}}"><div class="ai-line"><div><strong>Does it help?</strong><span class="t">No test cases yet. Add <span class="tp-mono">evals/evals.json</span> to the skill’s folder: a few requests, each with checks such as contains or regex. Then this runs them with and without the skill. Only skills in your Jackfield library can be run.</span></div></div></sc-if>
+    <div class="ai-line"><div><strong>Does every section earn its place?</strong><span class="t">{{{{ ablateLine }}}}</span></div><sc-if value="{{{{ hasCases }}}}" hint-placeholder-val="{{{{ true }}}}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_ablate }}}}">Test with AI</button></sc-if></div>
   </section>
   </sc-if>
   <section class="ai-card" aria-labelledby="c-sim"><h2 id="c-sim">Similar skills</h2>
@@ -63,7 +64,7 @@ def skill_page():
     <ul class="tp-runs" style="list-style: none; margin: 0; padding: 0"><li style="border-top: 0; padding-top: 0"><span style="flex: 1 1 auto">Edited in Claude Code</span><span class="sm-hint">22 Nov</span></li><li><span style="flex: 1 1 auto">Description changed (Improve with AI, claude-haiku-5-5)</span><span class="sm-hint">14 Nov</span></li><li><span style="flex: 1 1 auto">Created</span><span class="sm-hint">28 Oct</span></li></ul>
   </section>
 </div>'''
-    body = f'''        <sc-if value="{{{{ aiOn }}}}" hint-placeholder-val="{{{{ true }}}}"><p class="tp-row" style="gap: 10px; margin: -14px 0 18px; font-size: 13px; color: var(--mute)">Agents pick this skill from its description.<button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_improve }}}}">Improve it with AI</button></p></sc-if>
+    body = f'''        <sc-if value="{{{{ aiOn }}}}" hint-placeholder-val="{{{{ true }}}}"><p class="tp-row" style="gap: 10px; margin: -14px 0 18px; font-size: 13px; color: var(--mute)">Agents pick this skill from its description.<button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_improve }}}}">Improve with AI</button></p></sc-if>
         <div class="tp-row" style="margin: 0 0 18px; gap: 10px">
           <a class="sm-btn sm-btn--accent" href="TA-35-Editor-AI.dc.html">Edit</a>
           <sc-if value="{{{{ aiOn }}}}" hint-placeholder-val="{{{{ true }}}}"><a class="sm-btn" href="TA-31-Edit-with-AI.dc.html">Edit with AI</a></sc-if>
@@ -80,16 +81,21 @@ def skill_page():
 
     sh_check = mini_egress(esc('Shorten this skill. Keep essential instructions in SKILL.md and move details into reference files under references/. Link every new file. Don’t change the header.\n\n[SKILL.md of code-review, 412 lines]'),
                            'About 5,200 tokens in, up to 4,000 out', 'The whole SKILL.md of code-review. Other files in its folder are not sent.')
-    sh_res = '''<div class="tp-grid2" style="grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
-  <div class="tp-stat" style="padding: 10px 12px"><span class="sm-cap">Each load</span><span class="tp-big" style="font-size: 22px">1,900</span><span class="sm-hint">tokens, from 5,200</span></div>
-  <div class="tp-stat" style="padding: 10px 12px"><span class="sm-cap">SKILL.md</span><span class="tp-big" style="font-size: 22px">120</span><span class="sm-hint">lines, from 412</span></div>
-  <div class="tp-stat" style="padding: 10px 12px"><span class="sm-cap">New files</span><span class="tp-big" style="font-size: 22px">2</span><span class="sm-hint">read when needed</span></div>
-</div>
+    sh_res = '''<sc-if value="{{ shOk }}" hint-placeholder-val="{{ true }}"><p style="margin: 0"><span class="pill warn">Review required</span></p>
+<div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Token counts</caption><thead><tr><th scope="col">Tokens</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody>
+  <tr><td>Primary document</td><td>5,200</td><td><strong>1,900</strong></td></tr>
+  <tr><td>New references (2 files)</td><td>—</td><td>2,600</td></tr>
+  <tr><td>Primary + new references</td><td>5,200</td><td>4,500</td></tr>
+</tbody></table></div>
+<p class="sm-hint" style="margin: 0">Primary document change: 3,300 tokens saved. Overall: 700 tokens saved. Reference files are read only when the agent needs them. This doesn’t show the meaning is unchanged.</p>
 <div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Where each section goes</caption><thead><tr><th scope="col">Section</th><th scope="col">Goes to</th></tr></thead><tbody>
   <tr><td>Steps, Don’t</td><td>Stays in SKILL.md</td></tr><tr><td>Background</td><td class="tp-mono">references/background.md</td></tr><tr><td>Examples</td><td class="tp-mono">references/examples.md</td></tr>
 </tbody></table></div>
-<p class="sm-hint" style="margin: 0">Opens the same file-by-file review as an update. Nothing changes until you apply it, and the old folder is kept.</p>'''
-    sh_foot = '<a class="sm-btn sm-btn--accent" href="TA-44-Update-review-AI.dc.html">Review the change</a><button type="button" class="sm-btn" onClick="{{ retry }}">Try again</button>'
+<p class="sm-hint" style="margin: 0">Opens the same file-by-file review as an update. Nothing changes until you apply it, and the old folder is kept.</p></sc-if>
+<sc-if value="{{ shNoChange }}" hint-placeholder-val="{{ false }}"><p style="margin: 0"><span class="pill off">No change</span></p><p class="tp-p" style="margin: 0">The proposal produced no file changes. code-review is already about as short as the model can make it.</p></sc-if>
+<sc-if value="{{ shBlocked }}" hint-placeholder-val="{{ false }}"><p style="margin: 0"><span class="pill bad">Blocked</span></p><p class="tp-p" style="margin: 0">The proposal is blocked by validation: the new SKILL.md links references/examples.md, which the proposal doesn’t include. Review the source and try again.</p>
+<p class="tp-issue warn" style="margin: 0">This proposal does not reduce the combined token count: 5,200 → 5,600.</p></sc-if>'''
+    sh_foot = '<sc-if value="{{ shOk }}" hint-placeholder-val="{{ true }}"><a class="sm-btn sm-btn--accent" href="TA-44-Update-review-AI.dc.html">Open the review</a></sc-if><button type="button" class="sm-btn" onClick="{{ retry }}">Try again</button><button type="button" class="sm-btn" onClick="{{ close }}">Close</button>'
 
     tr_rows = [('Look over my changes before I push', 'code-review', 'ok', 'Right'), ('Anything wrong with this diff?', 'code-review', 'ok', 'Right'),
                ('Review PR 482', 'code-review', 'ok', 'Right'), ('Check this change for missing tests', 'code-review', 'ok', 'Right'),
@@ -97,14 +103,14 @@ def skill_page():
                ('Format this file', '(none)', 'ok', 'Right: not taken'), ('Explain what this diff does', '(none)', 'ok', 'Right: not taken')]
     trs = ''.join(f'<tr><td>{a}</td><td class="tp-mono">{b}</td><td><span class="pill {c}">{d}</span></td></tr>' for a, b, c, d in tr_rows)
     tr_check = mini_egress(esc('Which skill, if any, would you use for this request? Answer with its name or none.\n\nSkills (58 names and descriptions in Claude Code)…\n\nRequest: Look over my changes before I push'),
-                           '8 requests × 3 runs · about 14,000 tokens', 'First your model writes 6 requests code-review should win and 2 near misses. Then it picks a skill for each from Claude Code’s list, as the agent would.')
+                           '8 requests × 3 runs · about 14,000 tokens in', 'First your model writes 6 requests code-review should win and 2 near misses. Then it picks a skill for each from Claude Code’s list, as the agent would.')
     tr_res = f'''<div class="tp-verdict"><div><h3>Picked for 5 of its 6 requests</h3><p class="tp-p">security-review took “Review the auth changes for security holes”. Neither near miss went to code-review.</p></div></div>
 <div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Each request</caption><thead><tr><th scope="col">Request</th><th scope="col">Picked</th><th scope="col">Result</th></tr></thead><tbody>{trs}</tbody></table></div>
 <p class="sm-hint" style="margin: 0">A simulation with your model, 3 runs each. The agent itself may choose differently.</p>'''
     tr_foot = '<button type="button" class="sm-btn sm-btn--accent" onClick="{{ close }}">Save as its test requests</button><button type="button" class="sm-btn" onClick="{{ open_improve }}">Improve the description</button>'
 
-    cases = [('Find the bug in a diff that drops a null check', '3 of 3', '1 of 3'), ('Flag a missing test for a new branch', '3 of 3', '2 of 3'),
-             ('Report findings most severe first', '3 of 3', '0 of 3'), ('Mention the file and line of each finding', '2 of 3', '1 of 3')]
+    cases = [('Diff drops a null check · contains “null”', '3 of 3', '1 of 3'), ('New branch without a test · contains “missing test”', '3 of 3', '2 of 3'),
+             ('Ask for JSON findings · is_json', '3 of 3', '0 of 3'), ('Finding names a line · regex “line \\d+”', '2 of 3', '1 of 3')]
     ev_rows = ''.join(f'<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>' for a, b, c in cases)
     ev_check = mini_egress(esc('Case 1, with the skill: [code-review SKILL.md as instructions] + Find the bug in this diff…\nCase 1, without the skill: Find the bug in this diff…\n… 6 cases × 2 × 3 runs'),
                            '36 requests · about 54,000 tokens', 'Each of code-review’s 6 test cases from evals/evals.json, with the skill and without it, 3 times in a random order.')
@@ -116,7 +122,7 @@ def skill_page():
     ab_check = '''<div><label class="tp-label" for="ab-p">Leave out</label><select id="ab-p" class="sm-select" style="min-width: 0; width: 100%"><option>The section “Background” · lines 12–80</option><option>The section “Don’t”</option><option>The whole skill</option></select></div>''' + mini_egress(
         esc('Each test case twice: with the whole skill, and with “Background” left out.\n… 6 cases × 2 × 3 runs'), '36 requests · about 61,000 tokens', 'code-review’s 6 test cases, each run with the whole skill and with the part left out.')
     ab_res = '''<div class="tp-verdict good"><div><h3>Not worse without “Background”</h3><p class="tp-p">15 of 18 checks passed with it and 15 of 18 without. Leaving it out saves about 2,100 tokens every time the skill loads.</p></div></div>
-<p class="sm-hint" style="margin: 0">Results are only as good as the skill’s test cases. Ties count as “not worse”.</p>'''
+<p class="sm-hint" style="margin: 0">Results are only as good as the skill’s test cases. “Not worse” allows a drop of up to 10 percentage points.</p>'''
     ab_foot = '<a class="sm-btn sm-btn--accent" href="TA-35-Editor-AI.dc.html">Review removing it</a><span class="sm-hint">Opens the editor with that section taken out.</span>'
 
     si_check = mini_egress(esc('Do these two skills compete for the same requests, or give conflicting instructions? Quote the lines.\n\n[code-review SKILL.md]\n[security-review SKILL.md]\n… 2 pairs, each asked twice with the order swapped'),
@@ -144,8 +150,14 @@ def skill_page():
     whiches = ['shorten', 'trigger', 'evals', 'ablate', 'similar', 'improve']
     code = ctx_code(whiches, '''    v.useA = () => go('page', { used: true, gone: false });
     v.done = !!S.used && !S.gone && st === 'page'; v.undo = () => set({ used: false });
+    if (phase === 'no change' || phase === 'blocked') v.pRes = true;
+    v.panelOpen = v.panelOpen || (which === 'shorten');
+    v.shNoChange = phase === 'no change'; v.shBlocked = phase === 'blocked'; v.shOk = !v.shNoChange && !v.shBlocked;
+    v.noCases = st === 'page · no test cases'; v.hasCases = !v.noCases;
+    v.ablateLine = v.noCases ? 'Needs test cases too.' : 'Leave one section out and run its 6 test cases.';
+    if (v.noCases) { v.is_shorten = false; v.panelOpen = false; }
 ''')
-    states = ['page', 'shorten · not connected', 'shorten · check', 'shorten · sending', 'shorten · result', 'shorten · error', 'shorten · over limit',
+    states = ['page', 'page · no test cases', 'shorten · not connected', 'shorten · check', 'shorten · sending', 'shorten · result', 'shorten · no change', 'shorten · blocked', 'shorten · error', 'shorten · over limit',
               'trigger · check', 'trigger · result', 'evals · result', 'ablate · check', 'ablate · result', 'similar · result', 'improve · result', 'AI off']
     return add(page(file='TA-34-Skill-page-AI.dc.html', title='Skill page · AI in place', h1=SK, lede=SK_DESC, body=body,
                     code=code, overlay=overlay, states=states, default='shorten · result', current='Skills', height=1500))
@@ -178,13 +190,13 @@ def editor():
         </div>
 '''
     foot = '<button type="button" class="sm-btn sm-btn--accent" onClick="{{ useA }}">Put rewrite A in the field</button><span class="sm-hint">Nothing is saved until you press Save.</span>'
-    unsaved = '''        <sc-if value="{{ pUnsaved }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict"><div><h3>You’ve changed the description</h3><p class="tp-p">Improve with AI tests the saved description against its saved requests. Save your change first, or test the saved one.</p></div></div></sc-if>'''
-    ufoot = '''        <sc-if value="{{ pUnsaved }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ open_improve }}">Test the saved description</button><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>'''
+    unsaved = '''        <sc-if value="{{ pUnsaved }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict"><div><h3>You’ve changed the description</h3><p class="tp-p">Improve with AI tests the saved description against its saved requests. Save your change first, or go on with the saved one: the next step shows what will be sent and its cost.</p></div></div></sc-if>'''
+    ufoot = '''        <sc-if value="{{ pUnsaved }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ open_improve }}">Check what will be sent</button><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>'''
     p = improve_panel(foot, unsaved, ufoot)
     code = ctx_code(['improve'], '''    v.pUnsaved = phase === 'unsaved changes';
     const used = st === 'page · rewrite used' || !!S.used;
     v.desc = used ? 'Review a diff or pull request for bugs, risky patterns and missing tests. Use before you commit, push or merge.' : (phase === 'unsaved changes' ? 'Review a diff for bugs and missing tests.' : 'Review a diff for bugs, risky patterns and missing tests before you commit.');
-    v.descCount = v.desc.length + ' / 1024 · uses about 6% of Claude Code’s skill list space';
+    v.descCount = v.desc.length + ' / 1024';
     v.dirty = used || phase === 'unsaved changes'; v.notDirty = !v.dirty;
     v.useA = () => go('page', { used: true });
 ''')
@@ -196,66 +208,60 @@ def editor():
 
 # ------------------------------------------------------------------ TA-36 new skill
 def new_skill():
-    sent = esc('Write an agent skill from this brief. Return SKILL.md.\n\nBrief: Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.\n\nSkills already in Claude Code (58 names and descriptions, so the draft doesn’t compete with them):\nchangelog: Keep CHANGELOG.md up to date…\n… 57 more')
-    body = f'''        <div class="tp-stack">
-          <sc-if value="{{{{ aiOn }}}}" hint-placeholder-val="{{{{ true }}}}">
-          <div class="ai-choice" role="group" aria-label="How do you want to start?">
-            <button type="button" aria-pressed="{{{{ isWrite }}}}" onClick="{{{{ pickWrite }}}}"><strong>Write it yourself</strong>Start from a blank skill or a template.</button>
-            <button type="button" aria-pressed="{{{{ isDescribe }}}}" onClick="{{{{ pickDescribe }}}}"><strong>Describe it, and AI drafts it</strong>A sentence or two is enough. You check the draft before anything is created.</button>
-          </div>
-          </sc-if>
-          <sc-if value="{{{{ showBrief }}}}" hint-placeholder-val="{{{{ false }}}}">
-          <section class="step" aria-labelledby="ns-b"><h2 id="ns-b">Describe the skill</h2>
-            <label for="ns-brief" class="tp-label">What should it do, and when?</label>
-            <textarea id="ns-brief" class="tp-area" style="max-width: none">Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.</textarea>
-            <div class="tp-row" style="margin-top: 12px; align-items: flex-end; gap: 16px"><div><label for="ns-scope" class="tp-label">Check it against</label><select id="ns-scope" class="sm-select" style="min-width: 220px"><option>Claude Code · 58 skills</option><option>Codex · 41 skills</option></select></div></div>
-            <details style="margin-top: 14px"><summary>What will be sent</summary><p class="sm-hint" style="margin: 8px 0">Your brief, plus the names and descriptions of the skills it is checked against. No skill text.</p><pre class="sent">{sent}</pre><p class="sm-hint" style="margin: 8px 0 0">To {TO} · about 2,400 words in, up to 1,200 out · {TODAY}</p></details>
-            <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{{{ draft }}}}">{{{{ draftLabel }}}}</button>
-              <sc-if value="{{{{ busy }}}}" hint-placeholder-val="{{{{ false }}}}"><span class="ai-busy" role="status"><i aria-hidden="true"></i>Drafting, then testing which requests pick it…</span></sc-if>
-              <sc-if value="{{{{ failed }}}}" hint-placeholder-val="{{{{ false }}}}"><p role="alert" class="tp-err">{ICON_ERR}<span>Couldn’t reach your AI service. Nothing was created. Check it in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>.</span></p></sc-if>
-            </div>
-          </section>
-          </sc-if>
-          <sc-if value="{{{{ drafted }}}}" hint-placeholder-val="{{{{ false }}}}">
-          <div class="tp-verdict"><div style="flex: 1 1 auto"><h3>Drafted from your brief. Check it before you create it.</h3>
+    sent = esc('Write an agent skill from this brief. Return SKILL.md.\n\nBrief: Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.\n\nSkills already in Claude Code, so the draft doesn’t compete with them (names and descriptions; up to 10 are compared closely):\nchangelog: Keep CHANGELOG.md up to date…\n… 57 more')
+    offer = '<div class="tp-row"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ open_draft }}">Check what will be sent</button><span class="sm-hint">Nothing is sent until you press Send on the next step.</span></div>'
+    check = mini_egress(sent, 'About 3,200 tokens in, up to 1,600 out', 'Your brief, plus the names and descriptions of the skills it is checked against. No skill text.')
+    result = '''<div class="tp-verdict"><div style="flex: 1 1 auto"><h3>Drafted from your brief. Check it in the form below before you create it.</h3>
             <ul style="list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink-2)">
               <li class="tp-row" style="gap: 10px"><span class="pill ok">Valid</span>Name and description follow the rules.</li>
               <li class="tp-row" style="gap: 10px"><span class="pill ok">Picked 5 of 5</span>Your model picked it for every request it should handle.</li>
               <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill warn">Takes 1 request</span><span style="flex: 1 1 260px">“Update the changelog for 2.3” went to it instead of changelog.</span></li>
-            </ul>
-            <div class="tp-row" style="margin-top: 10px"><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ pickDescribe }}}}">Change the brief</button><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ draft }}}}">Draft again</button></div></div></div>
+            </ul></div></div>'''
+    rfoot = '<button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_draft }}">Draft again</button><span class="sm-hint">Change the brief above first if you like.</span>'
+    body = f'''        <div class="tp-stack">
+          <sc-if value="{{{{ aiOn }}}}" hint-placeholder-val="{{{{ true }}}}">
+          <div class="ai-choice" role="group" aria-label="How do you want to start?">
+            <button type="button" aria-pressed="{{{{ isWrite }}}}" onClick="{{{{ pickWrite }}}}"><strong>Write it yourself</strong>Start from the built-in default or one of your templates.</button>
+            <button type="button" aria-pressed="{{{{ isDescribe }}}}" onClick="{{{{ pickDescribe }}}}"><strong>Describe it, and AI drafts it</strong>A sentence or two is enough. You check the draft before anything is created.</button>
+          </div>
+          </sc-if>
+          <sc-if value="{{{{ showBrief }}}}" hint-placeholder-val="{{{{ false }}}}">
+          <section class="step" aria-labelledby="ns-b"><div class="tp-row" style="justify-content: space-between"><h2 id="ns-b" style="margin: 0">Describe the skill</h2><span class="ai-src">Your AI service</span></div>
+            <label for="ns-brief" class="tp-label" style="margin-top: 10px">What should it do, and when?</label>
+            <textarea id="ns-brief" class="tp-area" style="max-width: none">Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.</textarea>
+            <div class="tp-row" style="margin-top: 12px; align-items: flex-end; gap: 16px"><div><label for="ns-scope" class="tp-label">Check it against</label><select id="ns-scope" class="sm-select" style="min-width: 220px"><option>Claude Code · 58 skills</option><option>Codex · 41 skills</option></select></div></div>
+            {inline_ai('draft', offer, check, result, rfoot, send='Send and draft', busy='Drafting, then testing which requests pick it…', label='Draft with AI')}
+          </section>
           </sc-if>
           <sc-if value="{{{{ showForm }}}}" hint-placeholder-val="{{{{ true }}}}">
           <section class="step" aria-labelledby="ns-f"><h2 id="ns-f">{{{{ formTitle }}}}</h2>
             <div class="tp-stack" style="gap: 14px; margin-top: 6px">
-              <div><label class="tp-label" for="ns-n">Name</label><input id="ns-n" class="tp-input tp-mono" value="{{{{ fName }}}}" placeholder="lowercase-with-dashes"></div>
+              <div><label class="tp-label" for="ns-n">Name</label><input id="ns-n" class="tp-input tp-mono" value="{{{{ fName }}}}" placeholder="lowercase-with-hyphens"></div>
               <div><label class="tp-label" for="ns-d">Description</label><textarea id="ns-d" class="tp-area" style="max-width: none; min-height: 64px">{{{{ fDesc }}}}</textarea></div>
-              <fieldset style="border: 0; padding: 0; margin: 0"><legend class="tp-label">Add it to</legend><div class="tp-row" style="gap: 18px"><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox" checked>{agm("Claude Code")}Claude Code</label><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox" checked>{agm("Codex")}Codex</label><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox">{agm("OpenCode")}OpenCode</label></div></fieldset>
+              <fieldset style="border: 0; padding: 0; margin: 0"><legend class="tp-label">Add it to</legend><div class="tp-row" style="gap: 18px"><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox" checked>{agm("Claude Code")}Claude Code</label><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox">{agm("Codex")}Codex</label><label class="tp-check tp-row" style="gap: 8px"><input type="checkbox">{agm("OpenCode")}OpenCode</label></div></fieldset>
               <div><label class="tp-label" for="ns-body">Instructions</label><textarea id="ns-body" class="tp-area tp-mono" style="max-width: none; min-height: 160px">{{{{ fBody }}}}</textarea></div>
             </div>
-            <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" disabled="{{{{ cantCreate }}}}">Create in 2 places</button><span class="sm-hint">{{{{ createHint }}}}</span></div>
+            <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" disabled="{{{{ cantCreate }}}}">Create in 1 place</button><span class="sm-hint">{{{{ createHint }}}}</span></div>
           </section>
           </sc-if>
         </div>'''
-    code = '''    v.aiOn = st !== 'AI off';
-    const mode = st === 'AI off' ? 'write' : st;
-    v.isWrite = mode === 'write'; v.isDescribe = mode !== 'write';
-    v.pickWrite = () => go('write'); v.pickDescribe = () => go('describe');
-    v.showBrief = mode === 'describe' || mode === 'drafting' || mode === 'error';
-    v.busy = mode === 'drafting'; v.failed = mode === 'error';
-    v.draftLabel = mode === 'error' ? 'Try again' : 'Send and draft';
-    v.draft = () => go('drafted');
-    v.drafted = mode === 'drafted';
-    v.showForm = mode === 'write' || mode === 'drafted';
+    code = ctx_code([], '''    const mode = st === 'AI off' ? 'write' : (S.mode || (st === 'write' ? 'write' : 'describe'));
+    v.isWrite = mode === 'write'; v.isDescribe = mode === 'describe';
+    v.pickWrite = () => set({ mode: 'write' }); v.pickDescribe = () => set({ mode: 'describe' });
+    v.showBrief = v.aiOn && v.isDescribe;
+    v.drafted = v.i_draft_res;
+    v.showForm = v.isWrite || v.drafted;
     v.formTitle = v.drafted ? 'The draft, ready to edit' : 'Your skill';
     v.fName = v.drafted ? 'release-notes-from-prs' : '';
     v.fDesc = v.drafted ? 'Write release notes from pull requests merged since the last tag. Use when preparing a release or when asked what changed.' : '';
-    v.fBody = v.drafted ? '## Steps\\n1. Find the last tag: git describe --tags --abbrev=0.\\n2. List merged pull requests since then, skipping bots.\\n3. Group them as Features, Fixes and Chores, one line each.' : '';
+    v.fBody = v.drafted ? '## Steps\\n1. Find the last tag: git describe --tags --abbrev=0.\\n2. List merged pull requests since then, skipping bots.\\n3. Group them as Features, Fixes and Chores, one line each.' : '# {name}\\n\\nExplain what the skill does, when it should be invoked, and how it behaves.';
     v.cantCreate = !v.drafted;
-    v.createHint = v.drafted ? 'Nothing is created until you press Create. You can still change anything above.' : 'Give it a name and a description first.';'''
+    v.createHint = v.drafted ? 'Nothing is created until you press Create. You can still change anything above.' : 'Give it a name and a description first.';
+    v.lede = v.aiOn ? 'Write it yourself, or describe it in a sentence and let your AI service draft it. Both end in the same form, and nothing is created until you press Create.' : 'Name it, describe when to use it, and choose where it goes. Nothing is created until you press Create.';
+''', inline=['draft'])
+    states = ['write', 'describe', 'draft · not connected', 'draft · check', 'draft · sending', 'draft · result', 'draft · error', 'draft · over limit', 'AI off']
     return add(page(file='TA-36-New-skill-AI.dc.html', title='New skill · two ways to start', h1='New skill',
-                    lede='Write it yourself, or describe it in a sentence and let your AI service draft it. Both end in the same form, and nothing is created until you press Create.',
-                    body=body, code=code, states=['write', 'describe', 'drafting', 'drafted', 'error', 'AI off'], default='drafted', current='Skills', height=1300))
+                    lede='{{ lede }}', body=body, code=code, states=states, default='draft · result', current='Skills', height=1400))
 
 
 # ------------------------------------------------------------------ TA-37 skills table
@@ -282,11 +288,11 @@ def skills_table():
           </sc-if>
         </div>'''
     check = mini_egress(esc('Question: review a database migration before merging\n\nSkills (name, agents, first line of the description):\nsql-tuning · Claude Code, Codex · Read query plans and fix slow queries…\ncode-review · all agents · Review a diff for bugs…\n… 140 more'),
-                        '142 names and descriptions · about 4,600 words', 'Your words, and each skill’s name, agents and first 300 characters of its description.')
+                        '142 names and descriptions · about 6,100 tokens', 'Your words, and each skill’s name, agents and first 300 characters of its description.')
     res = '''<sc-if value="{{ fit }}" hint-placeholder-val="{{ true }}"><div class="tp-verdict good"><div><h3>Use sql-tuning, then code-review</h3><p class="tp-p"><a href="TA-34-Skill-page-AI.dc.html">sql-tuning</a> checks that new indexes and queries won’t be slow. <a href="TA-34-Skill-page-AI.dc.html">code-review</a> covers the migration file and its tests.</p></div></div>
-<p class="tp-p" style="margin: 0">Nothing in your library checks that a migration can be rolled back. <a href="TA-01-Install.dc.html">Find one to install</a></p></sc-if>
+<p class="tp-p" style="margin: 0">The model found no skill that checks a migration can be rolled back. That is its reading of the descriptions; check before you rely on it. <a href="TA-01-Install.dc.html">Search the registry in Install</a></p></sc-if>
 <sc-if value="{{ noFit }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict"><div><h3>None of your skills fits this</h3><p class="tp-p">The closest is code-review, which is about diffs in general. <a href="TA-01-Install.dc.html">Look for one to install</a> or <a href="TA-36-New-skill-AI.dc.html">describe a new one</a>.</p></div></div></sc-if>
-<p class="sm-hint" style="margin: 0">Every skill named here is checked against your library, so each link opens a real skill.</p>'''
+<p class="sm-hint" style="margin: 0">Names that aren’t in your library are dropped, so each link opens a real skill. What the model says is missing isn’t checked.</p>'''
     foot = '<button type="button" class="sm-btn" onClick="{{ close }}">Close</button>'
     overlay = panel('ask', 'Which skill fits?', '“review a database migration before merging”', check, res, foot, send='Ask', busy='Asking claude-haiku-5-5…')
     code = ctx_code(['ask'], '''    v.noFit = st === 'ask · nothing fits'; v.fit = !v.noFit;

@@ -10,10 +10,11 @@ Phase 3 of the `/uxui-workflow` (the rule of three). A new conversation picks up
 - **Inputs:** `design-brief.md` (self-contained), `ux-brief.md`, `requirements.md`.
 - **Hero screen:** S1 · Skills table with its side panel (S2).
 
-## Status: phase 3 done; AI moved into context (2026-11-30, canvas version 65)
+## Status: phase 3 done; AI moved into context; review fixes applied (2026-11-30, canvas version 66)
 
 Round 7 (below) drew the 23 Advanced tool pages and the remaining screens. Round 8 drew the
-skill-level dialogs. Round 9 moved every AI feature next to the feature it helps. Earlier status:
+skill-level dialogs. Round 9 moved every AI feature next to the feature it helps. A review of
+every board then fixed what contradicted the code (version 66, below). Earlier status:
 
 ### Status on 2026-11-27
 
@@ -34,6 +35,59 @@ skill-level dialogs. Round 9 moved every AI feature next to the feature it helps
   README index) for `/build`.
 - Checked by script (template holes, `sc-if`/`sc-for` balance, every script runs, one logo per
   board except A03/D03, which have none). **Not rendered.**
+
+## Review fixes (2026-11-30, canvas version 66)
+
+Four Claude (Sonnet) reviewers read every board against `skillsmgr/` and rendered them. Each
+high finding was checked against the code; one claim was wrong (today's token usage *is*
+served, as `usage` in the AI settings). Every confirmed finding was fixed:
+
+- **Main screens.** A09 uses the app's backup scope ("A backup holds skills in your library.
+  Skills stored in agent folders need a separate backup."), Empty library trash, no Undo on
+  Recent changes, Download full archive, an inline "Show restored copy". A16's card sits above
+  the skeleton; its numbers match A01 (142 skills in 4 places). A04 gains Read copy, Copies
+  differ, Edit with AI, links to TA-26/27/28/32, history and a folded Permanent removal. A05
+  shows the `N / 1024` counter; A06 ticks one place, starts Blank and lists the app's three
+  name rules; A07 says "Copy settings path"; the side panel says "Show the settings file".
+  Phone tabs read Needs attention and Trash & backups and link real boards; ATA-06 gets the
+  phone tab bar. A13 has `aria-activedescendant`, agent names, "Show all N matches" and the AI
+  palette entries; A14 draws the generic "Page not found"; A15's version labels don't wrap;
+  ATA-03 defaults to all groups on; ATA-05 counts match A16. A10, A11, A12, ATA-04 and ATA-09
+  carry an in-board "Replaced" note; A01, A04, A05, A06 and A08 point to their Round 9 boards.
+- **Round 7.** One built-in template, filled only with `{name}`. Budget figures from the code:
+  1,536 characters per entry, about 40,000 characters (1% of a 1,000,000-token window),
+  shown as an estimate in amber; Fit targets at least 120 characters and about 45% of the
+  length. TA-01's package command is the app's preview-then-run form with the third-party
+  code warning; registry review shows content hash and expiry, three audit providers, no
+  invented fields. The Doctor only reports (index maintenance is in Settings). Help says
+  1.1.0 and lists Ctrl+S. Tokens everywhere, not words. Evals cases use the real check types
+  and say library skills only; "not worse" allows 10 points. Second-opinion labels are Likely
+  real / Likely a false positive / Unclear. "Different" is amber everywhere. The sidebar has
+  no AI group and no headings before the h1; Advanced links go to TA-40; errors point to
+  Settings → AI service. TA-00 and TA-09…22 carry a "Replaced" note. Dark boards rewrite
+  board links inside data too, and TD-05P exists; TA-05 stacks rows as cards on a phone.
+- **Round 8.** TA-31 saves without an invented Undo; TA-26 ticks nothing when there are
+  several places, says "Add", shows porting facts and a partial result; TA-27 uses the app's
+  failure text; TA-28 says a library backup doesn't cover agent folders, draws the
+  one-failed state and folds Permanent removal at the bottom; TA-29 uses "Restore",
+  "Show restored copy" and the backend's message; TA-30 says "new or changed" and draws the
+  partial result; TA-32 and TA-33 use the app's copy and titles (the "linked" kind is gone:
+  it never opens this dialog). Dialogs are `role="dialog"` with `aria-describedby` and a
+  labelled group of places; focus starts on the first place, as `openDialog` does.
+- **Round 9.** The panel moves the page aside (scrim below 1100px), focuses its heading,
+  closes on Escape, and Stop says a sent request may still be billed. TA-36, TA-43, TA-44 and
+  TA-45 draw the same steps in place (`inline_ai`), with To / Size / Today and the error,
+  over-limit and Connect states. AI buttons are never primary. TA-34 shows Shorten's real
+  figures (primary document, new references, combined) and its no-change and blocked
+  states, plus the no-test-cases state. TA-39 matches the app's Settings and keeps caps and
+  history visible when AI actions are hidden. TA-40 has tool search. TA-41/42 put the
+  verdicts in the panel too, with a legend. TA-37 no longer states a model claim as fact.
+  The plan now lists the three free facts that need a read route.
+
+**Checks.** `build.py` ran every state of all 98 generated boards: 0 problems. Every board link
+on the canvas resolves and no dark board links a light one. Light and dark main boards match
+apart from links and the hard-coded phone colours. Static renders of 15 key states at 1440px
+and 390px. Not checked: the canvas runtime, real keyboard focus, screen readers.
 
 ## Round 9 · AI in context (2026-11-30, canvas version 65)
 
@@ -74,10 +128,10 @@ key states were checked at 1440px, light and dark. The canvas runtime, phone wid
 readers were not checked.
 
 **For the build.** Front end only: the AI components already take a chosen skill (`target`,
-`openSkillTool`). No new API routes, Store methods or CLI commands. Three things the build has
-to confirm: a free way to list overlap candidates outside the AI route (the near-duplicate
-heuristic), the last “Does it help?” result per skill from saved runs, and whether history
-records which AI feature changed a skill.
+`openSkillTool`). No new AI routes, Store methods or CLI commands. Three free facts need a read
+route the maintainer must approve, or must be dropped: overlap candidates outside the AI route
+(the near-duplicate heuristic), the last “Does it help?” result per skill from saved runs, and
+whether history records which AI feature changed a skill. See `designs/ai-in-context.md`.
 
 ## Round 8 · skill actions and dialogs (2026-11-30, canvas version 63)
 
@@ -111,8 +165,8 @@ Light `TA-26…33` and dark `TD-26…33` sit in two new rows below Round 7. Each
 Static renders of the new dialogs were checked at 1440px. The canvas runtime and screen readers
 were not checked.
 
-**Still open (for the maintainer):** link A04’s buttons (Add to agent, Move to Trash, Why isn’t it
-running?) to these dialog boards; the Round 7 open items below still stand.
+**Done in version 66:** A04 links Add to agent, Move to Trash, Why didn’t this skill run? and
+Permanent removal to these dialog boards. The Round 7 open items below still stand.
 
 ## Round 7 · every remaining page (2026-11-30, canvas versions 60–62)
 

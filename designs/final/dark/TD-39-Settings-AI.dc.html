@@ -81,12 +81,25 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 /* Agent marks added in design system v12 (from ATA-01). */
 [data-a="Command Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Cursor"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23'/%3E%3C/svg%3E")}[data-a="Custom agent"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3' stroke-dasharray='3.2 2.6'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Gemini"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'/%3E%3C/svg%3E")}
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--raise);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
 /* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
 .tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
 .tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
 .tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
-.tp-side h2{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
-.tp-side h3{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
 .tp-side ul{list-style:none;margin:0;padding:0}
 .tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
 .tp-side li a:hover{background:var(--raise)}
@@ -249,6 +262,15 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 .ai-moved li{display:flex;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line-subtle);font-size:13.5px;color:var(--ink-2)}
 .ai-moved li b{min-width:200px;color:var(--ink);font-weight:600}
 @media (max-width:640px){.ai-panel{top:auto;height:86%;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0}}
+/* The panel never covers what it talks about: on wide screens the page moves aside; narrower, a scrim dims it. */
+@media (min-width:1100px){.sm-root.has-panel .sm-main{margin-left:24px!important;margin-right:484px!important;max-width:none!important}}
+.ai-scrim{display:none}
+@media (max-width:1099px){.ai-scrim{display:block;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.32)}}
+.ai-panel .sent{max-height:180px;overflow:auto;box-shadow:inset 0 -10px 8px -8px rgba(0,0,0,.12)}
+.ai-panel .ai-scrollhint,.ai-inline .ai-scrollhint{margin:4px 0 0;font-size:12px;color:var(--mute)}
+.ai-inline{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.ai-inline .sent{font-size:12.5px;max-height:160px;overflow:auto}
+.ai-inline h3{margin:0 0 6px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
 </style>
 </helmet>
 <div class="sm-root {{ theme }}">
@@ -260,7 +282,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       <a class="sm-nav__link" href="ATD-01-Skills.dc.html">Skills</a>
       <a class="sm-nav__link" href="D08-Needs-Attention.dc.html">Needs attention<span class="sm-nav__count">3</span></a>
       <a class="sm-nav__link" href="D09-Trash-Backups.dc.html">Trash &amp; backups</a>
-      <a class="sm-nav__link" href="TD-00-Advanced.dc.html" aria-current="page">Advanced</a>
+      <a class="sm-nav__link" href="TD-40-Advanced-no-AI.dc.html" aria-current="page">Advanced</a>
     </nav>
     <div style="flex: 1 1 auto"></div>
     <a class="sm-search" href="D13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
@@ -269,9 +291,9 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
   <nav class="tp-tabs" aria-label="Main">
     <a href="ATD-01-Skills.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Skills</a>
-    <a href="D08-Needs-Attention.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Attention · 3</a>
-    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash</a>
-    <a href="TD-00-Advanced.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
+    <a href="D08-Needs-Attention.dc.html" style="text-align: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash &amp; backups</a>
+    <a href="TD-40-Advanced-no-AI.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
   </nav>
 
   <main class="sm-main" style="max-width: 1240px">
@@ -281,35 +303,51 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
         <div class="tp-head">
           
           <h1>Settings</h1>
-          <p class="tp-lede">How Jackfield looks, what it tracks, and the AI service its AI actions use.</p>
+          <p class="tp-lede">Appearance and scanning are stored in this browser only.</p>
         </div>
         <div class="tp-stack">
-          <section class="step" aria-labelledby="st-a"><h2 id="st-a">Appearance</h2><p class="tp-p" style="margin: 0">Theme follows your system · Text size 100% · Dates as “22 Nov”</p></section>
-          <section class="step" aria-labelledby="st-t"><h2 id="st-t">What to track</h2><p class="tp-p" style="margin: 0">Tracking 4 of 6 agents · 2 project folders · {{ groupsLine }}</p><a href="ATD-05-What-to-track.dc.html" style="font-size: 14px">Open What to track</a></section>
+          <section class="step" aria-labelledby="st-t"><h2 id="st-t">What to track</h2><p class="tp-p" style="margin: 0">Tracking 4 of 6 agents · 2 project folders · {{ groupsLine }}</p><a href="ATD-05-What-to-track.dc.html" style="font-size: 14px">What to track</a></section>
+          <section class="step" aria-labelledby="st-a"><h2 id="st-a">Appearance</h2>
+            <div class="tp-grid2" style="align-items: center; padding: 10px 0; border-top: 1px solid var(--line-subtle)"><div><span class="tp-p" style="margin: 0; color: var(--ink); font-weight: 600"><label for="st-th">Theme</label></span><p class="sm-hint" style="margin: 2px 0 0">System follows your OS (currently light).</p></div><div><select id="st-th" class="sm-select" style="min-width: 0; width: 100%"><option selected>System</option><option>Light</option><option>Dark</option></select></div></div>
+            <div class="tp-grid2" style="align-items: center; padding: 10px 0; border-top: 1px solid var(--line-subtle)"><div><span class="tp-p" style="margin: 0; color: var(--ink); font-weight: 600"><label for="st-sz">Text size</label></span><p class="sm-hint" style="margin: 2px 0 0">Large raises every text size in the app by about 13%.</p></div><div><select id="st-sz" class="sm-select" style="min-width: 0; width: 100%"><option selected>Standard</option><option>Large</option></select></div></div>
+            <div class="tp-grid2" style="align-items: center; padding: 10px 0; border-top: 1px solid var(--line-subtle)"><div><span class="tp-p" style="margin: 0; color: var(--ink); font-weight: 600"><label for="st-rf">Regional format</label></span><p class="sm-hint" style="margin: 2px 0 0">Numbers and dates: 1,234.5 · 22 Nov 2026. Does not translate the interface.</p></div><div><select id="st-rf" class="sm-select" style="min-width: 0; width: 100%"><option selected>System</option><option>English (US)</option><option>English (UK)</option><option>English (India)</option></select></div></div>
+            <p class="sm-hint" style="margin: 8px 0 0">Reduced motion follows your OS.</p></section>
+          <section class="step" aria-labelledby="st-sc"><h2 id="st-sc">Security scanner</h2>
+            <p class="tp-p" style="margin: 0">Optionally run NVIDIA SkillSpector on a skill while you review a registry fetch or an update. Its findings are shown beside the review and never block or allow anything.</p>
+            <div class="tp-grid2" style="align-items: center; padding: 10px 0; border-top: 1px solid var(--line-subtle)"><div><span class="tp-p" style="margin: 0; color: var(--ink); font-weight: 600"><label for="st-sx">Scan during reviews</label></span><p class="sm-hint" style="margin: 2px 0 0">Off. Nothing extra runs.</p></div><div><select id="st-sx" class="sm-select" style="min-width: 0; width: 100%"><option selected>Off</option><option>Pattern checks</option><option>Pattern checks and LLM review</option></select></div></div></section>
+          <section class="step" aria-labelledby="st-ix"><h2 id="st-ix">Index maintenance</h2>
+            <p class="tp-p" style="margin: 0">The files on disk are the truth; the index is a cache. Neither action edits a skill or repairs a broken document.</p>
+            <div class="tp-grid2" style="align-items: center; padding: 10px 0; border-top: 1px solid var(--line-subtle)"><div><span class="tp-p" style="margin: 0; color: var(--ink); font-weight: 600">Resync index</span><p class="sm-hint" style="margin: 2px 0 0">Add, refresh and drop rows to match the folders. Safe to run any time.</p></div><div><button type="button" class="sm-btn">Resync index</button></div></div>
+            <div class="tp-grid2" style="align-items: center; padding: 10px 0; border-top: 1px solid var(--line-subtle)"><div><span class="tp-p" style="margin: 0; color: var(--ink); font-weight: 600">Rebuild index</span><p class="sm-hint" style="margin: 2px 0 0">Delete the index and read every folder again.</p></div><div><button type="button" class="sm-btn">Rebuild index</button></div></div></section>
           <section class="step" aria-labelledby="st-ai"><div class="tp-row" style="justify-content: space-between"><h2 id="st-ai" style="margin: 0">AI service</h2><span class="{{ aiPill }}">{{ aiWord }}</span></div>
             <p class="tp-p" style="margin: 6px 0 0">AI actions appear next to the features they help: on a skill’s page, in the editor, in New skill, in Needs attention and in reviews. Each one shows what it will send first.</p>
             <label class="tp-row" style="gap: 10px; margin-top: 14px; font-size: 14px; color: var(--ink)"><input type="checkbox" checked="{{ aiOn }}" onChange="{{ toggleAi }}" style="width: 16px; height: 16px; accent-color: var(--accent)">Show AI actions</label>
-            <p class="sm-hint" style="margin: 4px 0 0 26px">Off hides every AI button on every page and keeps these settings. It’s the same switch as the AI assist group in What to track.</p>
-            <sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}">
+            <p class="sm-hint" style="margin: 4px 0 0 26px">This is the AI assist group in What to track. Off hides every AI button on every page. The connection, caps and past runs below are kept and stay visible.</p>
             <hr class="tp-rule" style="margin: 16px 0">
+            <sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}">
             <div class="tp-grid2">
-              <div><label for="st-svc" class="tp-label">Service</label><select id="st-svc" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible service</option></select></div>
-              <div><label for="st-m" class="tp-label">Model</label><input id="st-m" class="tp-input tp-mono" value="claude-haiku-5-5"></div>
+              <div><label for="st-svc" class="tp-label">Provider</label><select id="st-svc" class="sm-select" style="min-width: 0; width: 100%"><option selected>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select></div>
+              <div><label for="st-m" class="tp-label">Model</label><input id="st-m" class="tp-input tp-mono" value="claude-haiku-5-5" style="max-width: none"></div>
+              <div><label for="st-e" class="tp-label">Endpoint</label><input id="st-e" class="tp-input tp-mono" value="https://api.anthropic.com" style="max-width: none"><p class="sm-hint" style="margin: 4px 0 0">Must be https, or http on this computer only.</p></div>
+              <div><label for="st-k" class="tp-label">API key</label><input id="st-k" class="tp-input tp-mono" type="password" placeholder="Paste key" style="max-width: none"><p class="sm-hint" style="margin: 4px 0 0">{{ keyText }}</p></div>
             </div>
-            <div style="margin-top: 14px"><span class="tp-label">Key</span><p class="tp-p" style="margin: 0">{{ keyText }}</p></div>
-            <div class="tp-grid2" style="margin-top: 14px">
-              <div><label for="st-run" class="tp-label">Most per run</label><input id="st-run" class="tp-input" value="300,000 tokens"></div>
-              <div><label for="st-day" class="tp-label">Most per day</label><input id="st-day" class="tp-input" value="2,000,000 tokens"></div>
-            </div>
-            <p class="tp-p" style="margin: 12px 0 6px">Today: <strong>41,200</strong> of 2,000,000 tokens used.</p>
-            <div class="tp-meter" role="img" aria-label="2% of today’s limit used"><span style="width: 2%"></span></div>
-            <p class="tp-row" style="gap: 10px; margin: 14px 0 0; font-size: 14px; color: var(--ink)" role="status"><span class="{{ connPill }}">{{ connWord }}</span>{{ connText }}</p>
-            <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ test }}">Test the connection</button><span class="sm-hint">Sends one tiny request: “Reply with OK”.</span></div>
-            <details style="margin-top: 16px; border-top: 1px solid var(--line-subtle); padding-top: 8px"><summary>Past AI runs on this computer (20)</summary>
-              <div class="tp-runs"><ul><li><span style="min-width: 120px">Today 10:02</span><span style="flex: 1 1 200px">Shorten · code-review</span><span class="sm-hint">5,200 in · 3,100 out</span></li><li><span style="min-width: 120px">21 Nov 16:40</span><span style="flex: 1 1 200px">Does it help? · code-review</span><span class="sm-hint">54,000 tokens</span></li><li><span style="min-width: 120px">21 Nov 16:12</span><span style="flex: 1 1 200px">Improve the description · api-design</span><span class="sm-hint">Kept yours</span></li></ul></div>
-              <p class="sm-hint" style="margin: 6px 0 0">The latest 20, saved in ~/.local/share/jackfield/ai/runs. A run cut off part-way says so.</p></details>
-            <details style="margin-top: 8px"><summary>What leaves your computer</summary><ul class="tp-p" style="margin: 8px 0 0; padding-left: 18px"><li>Only what an AI action shows under “What will be sent”, after you press its button.</li><li>Never your key in a request to anything but the service above.</li><li>Never a skill’s text unless that action says so first.</li></ul></details>
             </sc-if>
+            <sc-if value="{{ aiOff }}" hint-placeholder-val="{{ false }}"><p class="tp-p" style="margin: 0">Anthropic (Claude) · claude-haiku-5-5 · key from ANTHROPIC_API_KEY. Kept while AI actions are hidden.</p></sc-if>
+            <div class="tp-grid2" style="margin-top: 14px">
+              <div><label for="st-run" class="tp-label">Cap per run</label><input id="st-run" class="tp-input" value="300,000 tokens"><p class="sm-hint" style="margin: 4px 0 0">A run that would exceed it is refused before anything is sent.</p></div>
+              <div><label for="st-day" class="tp-label">Cap per day</label><input id="st-day" class="tp-input" value="2,000,000 tokens"><p class="sm-hint" style="margin: 4px 0 0">Today so far: 41,200 input tokens in 12 calls.</p></div>
+            </div>
+            <div class="tp-meter" role="img" aria-label="2% of today’s cap used" style="margin-top: 10px"><span style="width: 2%"></span></div>
+            <sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}">
+            <p class="tp-row" style="gap: 10px; margin: 14px 0 0; font-size: 14px; color: var(--ink)" role="status"><span class="{{ connPill }}">{{ connWord }}</span>{{ connText }}</p>
+            <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn sm-btn--accent">Save</button><button type="button" class="sm-btn" onClick="{{ test }}">Test connection</button><button type="button" class="sm-btn">Turn AI off</button></div>
+            <p class="sm-hint" style="margin: 6px 0 0">Test sends one small request that asks for <span class="tp-mono">{"ok": true}</span> as JSON. Turn AI off forgets the provider; Show AI actions only hides the buttons.</p>
+            </sc-if>
+            <p class="tp-p" role="note" style="margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid var(--warn); background: var(--raise); border-radius: 8px"><strong>This app has no login.</strong> It relies on listening only on this computer, so any program you run can reach it and could spend this key up to your caps. Keep the caps low.</p>
+            <details style="margin-top: 16px; border-top: 1px solid var(--line-subtle); padding-top: 8px"><summary>Past AI runs on this computer (20)</summary>
+              <div class="tp-runs"><ul><li><span style="min-width: 120px">Today 10:02</span><span style="flex: 1 1 200px">Shorten · code-review</span><span class="sm-hint">5,200 in · 3,100 out</span></li><li><span style="min-width: 120px">21 Nov 16:40</span><span style="flex: 1 1 200px">Does it help? · code-review</span><span class="sm-hint">54,000 tokens</span></li><li><span style="min-width: 120px">21 Nov 16:12</span><span style="flex: 1 1 200px">Improve with AI · api-design</span><span class="sm-hint">Kept yours</span></li></ul></div>
+              <p class="sm-hint" style="margin: 6px 0 0">The latest 20, saved in ~/.local/share/jackfield/ai/runs. A run cut off part-way says so.</p></details>
+            <details style="margin-top: 8px"><summary>What leaves this computer</summary><ul class="tp-p" style="margin: 8px 0 0; padding-left: 18px"><li>Nothing, until you press an AI action’s Send. Each one shows exactly what it will send and its token estimate first.</li><li>A local provider (Ollama, LM Studio) keeps everything on this computer.</li><li>A stored key is never shown again, logged or exported.</li></ul></details>
           </section>
         </div>
       </div>
@@ -318,9 +356,21 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": true}, "state": {"editor": "enum", "options": ["connected", "not set up", "test failed", "AI off"], "default": "connected"}, "$preview": {"width": 1440, "height": 1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": true}, "state": {"editor": "enum", "options": ["connected", "not set up", "test failed", "AI off"], "default": "connected"}, "$preview": {"width": 1440, "height": 1900}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
   renderVals() {
     const S = this.state, P = this.props;
     const dark = S.dark === null ? !!(P.dark ?? true) : S.dark;
@@ -328,17 +378,18 @@ class Component extends DCLogic {
     const go = (x, more) => this.setState(Object.assign({ st: x, stFor: P.state ?? null }, more || {}));
     const set = (o) => this.setState(o);
     const v = {};
-    const on = S.on ?? (st !== 'AI off'); v.aiOn = on; v.toggleAi = () => set({ on: !on });
+    const on = S.on ?? (st !== 'AI off'); v.aiOn = on; v.aiOff = !on; v.toggleAi = () => set({ on: !on });
     v.groupsLine = v.aiOn ? '3 of 3 tool groups on' : '2 of 3 tool groups on';
     v.aiPill = v.aiOn ? (st === 'test failed' ? 'pill bad' : st === 'not set up' ? 'pill unk' : 'pill ok') : 'pill off';
-    v.aiWord = v.aiOn ? (st === 'test failed' ? 'Not answering' : st === 'not set up' ? 'Not set up' : 'Ready') : 'Hidden';
-    v.keyText = st === 'not set up' ? 'No key found. Set ANTHROPIC_API_KEY before starting Jackfield, or paste one here.' : 'Using the key in ANTHROPIC_API_KEY, ending in …a1b2.';
+    v.aiWord = v.aiOn ? (st === 'test failed' ? 'Not answering' : st === 'not set up' ? 'Not set up' : 'Connected') : 'Hidden';
+    v.keyText = st === 'not set up' ? 'Or set ANTHROPIC_API_KEY before starting the app, and leave this blank.' : 'Using ANTHROPIC_API_KEY from the environment; it takes precedence.';
     const t = S.tested || st;
     v.connPill = t === 'test failed' ? 'pill bad' : t === 'not set up' ? 'pill unk' : 'pill ok';
-    v.connWord = t === 'test failed' ? 'No answer' : t === 'not set up' ? 'Not tested' : 'Answered';
-    v.connText = t === 'test failed' ? 'The key was refused. AI actions won’t send anything until a test answers.' : t === 'not set up' ? 'Choose a service and a key, then test it.' : 'Just now, in 0.9 seconds.';
+    v.connWord = t === 'test failed' ? 'No answer' : t === 'not set up' ? 'Not tested' : 'Works';
+    v.connText = t === 'test failed' ? 'The key was refused. AI actions won’t send anything until a test answers.' : t === 'not set up' ? 'Choose a provider and a key, then test it.' : 'Connection works · claude-haiku-5-5 · 18 tokens in.';
     v.test = () => set({ tested: 'connected' });
-    v.theme = dark ? 'dark' : 'light';
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
     v.toggleTheme = () => this.setState({ dark: !dark });
     return v;
   }

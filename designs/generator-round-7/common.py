@@ -25,7 +25,7 @@ GROUPS = [
         ('', [
             ('quality', 'Quality', 'Broken documents, weak descriptions and copies that drifted.', 'TA-06-Quality.dc.html'),
             ('workspaces', 'Where agents look', 'Every folder each agent reads skills from, and which exist.', 'TA-07-Where-agents-look.dc.html'),
-            ('doctor', 'Doctor', 'A full check of Jackfield’s own index and folders.', 'TA-08-Doctor.dc.html'),
+            ('doctor', 'Doctor', 'Check the library index and skill folders for problems.', 'TA-08-Doctor.dc.html'),
         ]),
     ]),
     ('AI assist', 'Uses your own AI service. You see what’s sent first, every time.', [
@@ -45,7 +45,7 @@ GROUPS = [
             ('ai-ablate', 'Does it earn its place?', 'Remove a skill or one section and see if results get worse.', 'TA-17-Earn-its-place.dc.html'),
         ]),
         ('Shorten', [
-            ('ai-concise', 'Shorten a skill', 'A shorter description that keeps the meaning.', 'TA-18-Shorten.dc.html'),
+            ('ai-concise', 'Shorten a skill', 'A shorter skill: the main file shrinks, details move to reference files.', 'TA-18-Shorten.dc.html'),
             ('ai-budget', 'Fit the listing budget', 'Get every skill back into Claude Code’s skill list.', 'TA-19-Fit-budget.dc.html'),
         ]),
         ('Find conflicts', [
@@ -56,7 +56,7 @@ GROUPS = [
     ]),
     ('Settings', 'How Jackfield looks and what it shows.', [
         ('', [
-            ('settings', 'Settings', 'Theme, text size, dates and upkeep.', 'ATA-04-Settings.dc.html'),
+            ('settings', 'Settings', 'Theme, text size, number format, index maintenance and the AI service.', 'TA-39-Settings-AI.dc.html'),
             ('tracking', 'What to track', 'Which agents, project folders and tool groups Jackfield shows.', 'ATA-05-What-to-track.dc.html'),
         ]),
     ]),
@@ -69,12 +69,25 @@ for g, gt, subs in GROUPS:
 
 # ---------------------------------------------------------------- new CSS
 EXTRA_CSS = r"""
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--raise);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
 /* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
 .tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
 .tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
 .tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
-.tp-side h2{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
-.tp-side h3{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
 .tp-side ul{list-style:none;margin:0;padding:0}
 .tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
 .tp-side li a:hover{background:var(--raise)}
@@ -210,7 +223,7 @@ def header(current='Advanced'):
       {link("ATA-01-Skills.dc.html", "Skills")}
       {link("A08-Needs-Attention.dc.html", "Needs attention", '<span class="sm-nav__count">3</span>')}
       {link("A09-Trash-Backups.dc.html", "Trash &amp; backups")}
-      {link("TA-00-Advanced.dc.html", "Advanced")}
+      {link("TA-40-Advanced-no-AI.dc.html", "Advanced")}
     </nav>
     <div style="flex: 1 1 auto"></div>
     <a class="sm-search" href="A13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
@@ -227,25 +240,31 @@ def TABS_HTML(current):
 
 TABS = '''  <nav class="tp-tabs" aria-label="Main">
     <a href="ATA-01-Skills.dc.html"{c1}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Skills</a>
-    <a href="A08-Needs-Attention.dc.html"{c2}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Attention · 3</a>
-    <a href="A09-Trash-Backups.dc.html"{c3}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash</a>
-    <a href="TA-00-Advanced.dc.html"{c4}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
+    <a href="A08-Needs-Attention.dc.html"{c2} style="text-align: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="A09-Trash-Backups.dc.html"{c3}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash &amp; backups</a>
+    <a href="TA-40-Advanced-no-AI.dc.html"{c4}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
   </nav>
 '''
 
 
+SIDE_FILES = {}
+
+
 def sidebar(current_id):
+    # Round 9: Advanced has no AI group; AI actions live next to the feature they help.
     out = ['      <nav class="tp-side" aria-label="Tools">',
-           f'        <a class="all" href="TA-00-Advanced.dc.html">{ICON_BACK}All tools</a>']
+           f'        <a class="all" href="TA-40-Advanced-no-AI.dc.html">{ICON_BACK}All tools</a>']
     for g, gt, subs in GROUPS:
-        out.append(f'        <h2>{esc(g)}</h2>')
+        if g == 'AI assist':
+            continue
+        out.append(f'        <p class="tp-side-g">{esc(g)}</p>')
         for sub, items in subs:
             if sub:
-                out.append(f'        <h3>{esc(sub)}</h3>')
+                out.append(f'        <p class="tp-side-s">{esc(sub)}</p>')
             out.append('        <ul>')
             for (tid, name, text, f) in items:
                 cur = ' aria-current="page"' if tid == current_id else ''
-                out.append(f'          <li><a href="{f}"{cur}>{esc(name)}</a></li>')
+                out.append(f'          <li><a href="{SIDE_FILES.get(tid, f)}"{cur}>{esc(name)}</a></li>')
             out.append('        </ul>')
     out.append('      </nav>')
     return '\n'.join(out)
@@ -253,12 +272,17 @@ def sidebar(current_id):
 
 def crumb(tool):
     t = TOOL[tool]
-    parts = [f'<a href="TA-00-Advanced.dc.html" style="color: var(--mute)">Advanced</a>',
+    parts = [f'<a href="TA-40-Advanced-no-AI.dc.html" style="color: var(--mute)">Advanced</a>',
              '<span aria-hidden="true">/</span>', f'<span>{esc(t["group"])}</span>']
     if t['sub']:
         parts += ['<span aria-hidden="true">/</span>', f'<span>{esc(t["sub"])}</span>']
     return ('<nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px">'
             + ''.join(parts) + '</nav>')
+
+
+def replaced(text):
+    """In-board note on a board that a later round replaces (so the file says it, not only the canvas)."""
+    return f'    <div role="note" class="tp-replaced"><strong>Replaced.</strong> {text}</div>\n'
 
 
 def step(n, title, body, sid, extra_style=''):
@@ -276,7 +300,7 @@ def undo(cond, text, fn='undo', dismiss='dismiss'):
   </sc-if>'''
 
 
-def egress(sent, to='Anthropic (Claude) · claude-haiku-5-5', size='About 90 words in, 25 out',
+def egress(sent, to='Anthropic (Claude) · claude-haiku-5-5', size='About 120 tokens in, 40 out',
            note='Only this text leaves your computer. Nothing else from the skill is sent.',
            send_label='sendLabel', send_fn='send', err_cond='isError', today='Today: 41,200 of your 2,000,000-token daily limit used'):
     return f'''  <p class="sm-hint" style="margin: 0 0 12px">{note}</p>
@@ -289,7 +313,7 @@ def egress(sent, to='Anthropic (Claude) · claude-haiku-5-5', size='About 90 wor
   <div class="tp-row" style="margin-top: 16px">
     <button type="button" class="sm-btn sm-btn--accent" onClick="{{{{ {send_fn} }}}}">{{{{ {send_label} }}}}</button>
     <sc-if value="{{{{ {err_cond} }}}}" hint-placeholder-val="{{{{ false }}}}">
-      <p role="alert" class="tp-err">{ICON_ERR}<span>Couldn’t reach your AI service. Check it in <a href="TA-09-Connection.dc.html">Connection</a>, then try again. Nothing was changed.</span></p>
+      <p role="alert" class="tp-err">{ICON_ERR}<span>Couldn’t reach your AI service. Check it in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>, then try again. Nothing was changed.</span></p>
     </sc-if>
   </div>'''
 
@@ -305,6 +329,18 @@ def past_runs(rows):
 
 JS_TEMPLATE = r"""class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, %(init)s); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
   renderVals() {
     const S = this.state, P = this.props;
     const dark = S.dark === null ? !!(P.dark ?? %(dark)s) : S.dark;
@@ -313,7 +349,8 @@ JS_TEMPLATE = r"""class Component extends DCLogic {
     const set = (o) => this.setState(o);
     const v = {};
 %(code)s
-    v.theme = dark ? 'dark' : 'light';
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
     v.toggleTheme = () => this.setState({ dark: !dark });
     return v;
   }
@@ -377,12 +414,20 @@ def page(*, file, title, tool=None, h1, lede, body, code='', states=None, defaul
     return file, html, props
 
 
+def dark_file(n):
+    if n.startswith('ATA-'):
+        return 'ATD-' + n[4:]
+    if n.startswith('TA-'):
+        return 'TD-' + n[3:]
+    if re.match(r'A\d\d-', n):
+        return 'D' + n[1:]
+    return n
+
+
 def to_dark(name, html):
-    """Dark copy: links to dark screens, dark default."""
-    dname = name.replace('TA-', 'TD-', 1)
-    h = re.sub(r'href="TA-', 'href="TD-', html)
-    h = re.sub(r'href="ATA-', 'href="ATD-', h)
-    h = re.sub(r'href="A(\d\d)-', r'href="D\1-', h)
+    """Dark copy: every board reference (in markup and in data) points at the dark twin; dark default."""
+    dname = dark_file(name)
+    h = re.sub(r'\b((?:ATA|TA)-[\w.-]+?\.dc\.html|A\d\d-[\w.-]+?\.dc\.html)', lambda m: dark_file(m.group(1)), html)
     h = h.replace('"dark": {"editor": "boolean", "default": false}', '"dark": {"editor": "boolean", "default": true}')
     h = h.replace('!!(P.dark ?? false)', '!!(P.dark ?? true)')
     h = re.sub(r'<title>(.*?)</title>', r'<title>\1 · dark</title>', h, count=1)

@@ -7,6 +7,19 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Design canvas: review fixes
+
+**[NOTE]** Four Claude reviewers read every board on the design canvas
+against `skillsmgr/`. The high findings were checked by hand; one was wrong
+(today's token usage is already served). Canvas version 66 fixes the rest:
+boards that promised a backup scope, an Undo or a flow the app doesn't have,
+budget and template numbers the code contradicts, dark boards linking to
+light ones inside data, and Round 9's panel covering the page it explains.
+Superseded boards now say so inside the board. The plan
+(`designs/ai-in-context.md`) records three free facts that need a read
+route and one apply-path change, both for the maintainer to approve. Design
+files only; no product code changed. Record: `ui-progress.md` → Review fixes.
+
 ## 2026-11-30 — Design canvas: AI in context
 
 **[NOTE]** The maintainer asked for AI features to sit with the ordinary

@@ -81,12 +81,25 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 /* Agent marks added in design system v12 (from ATA-01). */
 [data-a="Command Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Cursor"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23'/%3E%3C/svg%3E")}[data-a="Custom agent"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3' stroke-dasharray='3.2 2.6'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Gemini"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'/%3E%3C/svg%3E")}
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--raise);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
 /* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
 .tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
 .tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
 .tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
-.tp-side h2{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
-.tp-side h3{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
 .tp-side ul{list-style:none;margin:0;padding:0}
 .tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
 .tp-side li a:hover{background:var(--raise)}
@@ -210,7 +223,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       <a class="sm-nav__link" href="ATD-01-Skills.dc.html">Skills</a>
       <a class="sm-nav__link" href="D08-Needs-Attention.dc.html">Needs attention<span class="sm-nav__count">3</span></a>
       <a class="sm-nav__link" href="D09-Trash-Backups.dc.html">Trash &amp; backups</a>
-      <a class="sm-nav__link" href="TD-00-Advanced.dc.html" aria-current="page">Advanced</a>
+      <a class="sm-nav__link" href="TD-40-Advanced-no-AI.dc.html" aria-current="page">Advanced</a>
     </nav>
     <div style="flex: 1 1 auto"></div>
     <a class="sm-search" href="D13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
@@ -219,16 +232,16 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
   <nav class="tp-tabs" aria-label="Main">
     <a href="ATD-01-Skills.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Skills</a>
-    <a href="D08-Needs-Attention.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Attention · 3</a>
-    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash</a>
-    <a href="TD-00-Advanced.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
+    <a href="D08-Needs-Attention.dc.html" style="text-align: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash &amp; backups</a>
+    <a href="TD-40-Advanced-no-AI.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
   </nav>
 
   <main class="sm-main" style="max-width: 1240px">
     <div class="tp-wrap">
       <nav class="tp-side" aria-label="Tools">
-        <a class="all" href="TD-00-Advanced.dc.html"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All tools</a>
-        <h2>Add skills</h2>
+        <a class="all" href="TD-40-Advanced-no-AI.dc.html"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All tools</a>
+        <p class="tp-side-g">Add skills</p>
         <ul>
           <li><a href="TD-01-Install.dc.html" aria-current="page">Install</a></li>
           <li><a href="TD-02-Templates.dc.html">Templates</a></li>
@@ -236,50 +249,21 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
           <li><a href="TD-04-Update-from-folder.dc.html">Update from folder</a></li>
           <li><a href="TD-05-Skill-copies.dc.html">Skill copies</a></li>
         </ul>
-        <h2>Check my setup</h2>
+        <p class="tp-side-g">Check my setup</p>
         <ul>
           <li><a href="TD-06-Quality.dc.html">Quality</a></li>
           <li><a href="TD-07-Where-agents-look.dc.html">Where agents look</a></li>
           <li><a href="TD-08-Doctor.dc.html">Doctor</a></li>
         </ul>
-        <h2>AI assist</h2>
+        <p class="tp-side-g">Settings</p>
         <ul>
-          <li><a href="TD-09-Connection.dc.html">Connection</a></li>
-        </ul>
-        <h3>Write</h3>
-        <ul>
-          <li><a href="TD-10-Draft.dc.html">Draft a skill</a></li>
-          <li><a href="TD-11-Improve.dc.html">Improve a description</a></li>
-          <li><a href="TD-12-Suggest-profile.dc.html">Suggest a profile</a></li>
-          <li><a href="TD-13-Porting-notes.dc.html">Porting notes</a></li>
-          <li><a href="TD-14-Ask.dc.html">Ask your library</a></li>
-        </ul>
-        <h3>Test</h3>
-        <ul>
-          <li><a href="TD-15-Trigger-test.dc.html">Trigger test</a></li>
-          <li><a href="TD-16-Does-it-help.dc.html">Does it help?</a></li>
-          <li><a href="TD-17-Earn-its-place.dc.html">Does it earn its place?</a></li>
-        </ul>
-        <h3>Shorten</h3>
-        <ul>
-          <li><a href="TD-18-Shorten.dc.html">Shorten a skill</a></li>
-          <li><a href="TD-19-Fit-budget.dc.html">Fit the listing budget</a></li>
-        </ul>
-        <h3>Find conflicts</h3>
-        <ul>
-          <li><a href="TD-20-Contradictions.dc.html">Contradiction check</a></li>
-          <li><a href="TD-21-Overlap.dc.html">Overlap check</a></li>
-          <li><a href="TD-22-Explain-risk.dc.html">Explain risk findings</a></li>
-        </ul>
-        <h2>Settings</h2>
-        <ul>
-          <li><a href="ATD-04-Settings.dc.html">Settings</a></li>
+          <li><a href="TD-39-Settings-AI.dc.html">Settings</a></li>
           <li><a href="ATD-05-What-to-track.dc.html">What to track</a></li>
         </ul>
       </nav>
       <div class="tp-content">
         <div class="tp-head">
-          <nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="TD-00-Advanced.dc.html" style="color: var(--mute)">Advanced</a><span aria-hidden="true">/</span><span>Add skills</span></nav>
+          <nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="TD-40-Advanced-no-AI.dc.html" style="color: var(--mute)">Advanced</a><span aria-hidden="true">/</span><span>Add skills</span></nav>
           <h1>Install</h1>
           <p class="tp-lede">Bring a skill in from the skills.sh registry, a package command or a folder. You read it and its checks before anything is added.</p>
         </div>
@@ -301,21 +285,28 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       <p class="tp-p" role="status" style="margin-top: 10px; color: var(--warn)">Couldn’t reach skills.sh. Showing the list saved 3 days ago. <button type="button" class="sm-btn" style="height: 28px; padding: 0 10px" onClick="{{ retry }}">Try again</button></p>
     </sc-if>
     <div class="tp-box" style="margin-top: 12px"><table class="tp-tbl"><caption class="tp-sr">Registry results</caption><thead><tr><th scope="col">Skill</th><th scope="col">From</th><th scope="col">Installs</th><th scope="col"><span class="tp-sr">Action</span></th></tr></thead><tbody>
-      <tr class="{{ rowSel }}"><td><strong>frontend-design</strong><br>Distinctive, production-grade web interfaces.</td><td class="tp-mono">anthropics/skills</td><td>41,800</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
-      <tr><td><strong>web-design-guidelines</strong><br>Checks a UI against interface guidelines.</td><td class="tp-mono">vercel-labs/agent-skills</td><td>22,140</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
-      <tr><td><strong>frontend-patterns</strong><br>State, routing and data-fetching patterns.</td><td class="tp-mono">community/frontend</td><td>2,310</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
+      <tr class="{{ rowSel }}"><td><strong>frontend-design</strong></td><td class="tp-mono">anthropics/skills</td><td>41,800</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
+      <tr><td><strong>web-design-guidelines</strong></td><td class="tp-mono">vercel-labs/agent-skills</td><td>22,140</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
+      <tr><td><strong>frontend-patterns</strong></td><td class="tp-mono">community/frontend</td><td>2,310</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
     </tbody></table></div>
   </sc-if>
   <sc-if value="{{ srcCmd }}" hint-placeholder-val="{{ false }}">
-    <label for="i-cmd" class="tp-label">Package command</label>
-    <input id="i-cmd" class="tp-input tp-mono" value="npx skills add anthropics/skills --skill frontend-design">
-    <p class="sm-hint" style="margin: 8px 0 0">Jackfield shows the exact command before it runs. It runs on your computer, with your permissions.</p>
-    <pre class="raw" style="margin-top: 10px">npx skills add anthropics/skills --skill frontend-design --agent claude-code --yes</pre>
-    <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ review }}">Review what it adds</button><button type="button" class="sm-btn">Copy command</button></div>
+    <p role="note" class="tp-p" style="margin: 0 0 12px; color: var(--warn)">Running this package command can execute third-party code and change files. Review the source and command before running it. Jackfield can’t show the files first.</p>
+    <div class="tp-grid2">
+      <div><label for="i-src" class="tp-label">Source</label><input id="i-src" class="tp-input tp-mono" value="anthropics/skills" style="max-width: none"><p class="sm-hint" style="margin: 4px 0 0">A GitHub repository holding skills.</p></div>
+      <div><label for="i-run" class="tp-label">Runner</label><select id="i-run" class="sm-select" style="min-width: 0; width: 100%"><option>npx</option><option>pnpm</option><option>yarn</option><option>bunx</option></select></div>
+      <div><label for="i-dest" class="tp-label">Destination</label><select id="i-dest" class="sm-select" style="min-width: 0; width: 100%"><option>Global</option><option>Project</option></select></div>
+      <div><label for="i-ag" class="tp-label">Agents</label><input id="i-ag" class="tp-input tp-mono" value="claude-code" style="max-width: none"><p class="sm-hint" style="margin: 4px 0 0">Optional, comma separated.</p></div>
+      <div><label for="i-only" class="tp-label">Only this skill</label><input id="i-only" class="tp-input tp-mono" value="frontend-design" style="max-width: none"></div>
+      <div role="group" aria-label="Options"><span class="tp-label">Options</span><label class="tp-check tp-row" style="gap: 8px; font-size: 14px"><input type="checkbox"> Copy instead of link</label><label class="tp-check tp-row" style="gap: 8px; font-size: 14px"><input type="checkbox"> List only</label></div>
+    </div>
+    <div class="tp-row" style="margin-top: 12px; background: var(--raise); border-radius: 10px; padding: 8px 12px"><code class="tp-mono" style="flex: 1 1 300px">npx skills add anthropics/skills --skill frontend-design --agent claude-code --global</code><button type="button" class="sm-btn sm-btn--sm">Copy command</button></div>
+    <p class="sm-hint" style="margin: 8px 0 0">Run stays disabled until the preview matches these settings.</p>
+    <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn">Preview command</button><button type="button" class="sm-btn sm-btn--primary">Run command</button></div>
   </sc-if>
   <sc-if value="{{ srcDir }}" hint-placeholder-val="{{ false }}">
     <p class="tp-p">Choose a folder that holds a <span class="tp-mono">SKILL.md</span>, or a folder of skill folders.</p>
-    <div class="tp-row" style="margin-top: 10px"><button type="button" class="sm-btn" onClick="{{ review }}">Choose a folder…</button><span class="sm-hint">Up to 20 skills, 512 KB each, are previewed.</span></div>
+    <div class="tp-row" style="margin-top: 10px"><button type="button" class="sm-btn" onClick="{{ review }}">Choose a folder…</button><span class="sm-hint">At most 20 skill documents up to 512 KiB each are shown; companion files are not.</span></div>
   </sc-if>
 </section>
 <section class="step" aria-labelledby="i-2" style="{{ reviewStyle }}">
@@ -326,7 +317,9 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   <sc-if value="{{ hasReview }}" hint-placeholder-val="{{ true }}">
   <dl class="tp-kv">
     <dt>Comes from</dt><dd><span class="tp-mono">github.com/anthropics/skills</span>, folder <span class="tp-mono">skills/frontend-design</span></dd>
-    <dt>Listed on</dt><dd>skills.sh · 41,800 installs · updated 18 Nov 2026</dd>
+    <dt>Listed on</dt><dd>skills.sh · 41,800 installs</dd>
+    <dt>Content hash</dt><dd><span class="tp-mono">sha256:9f2c…41ab</span></dd>
+    <dt>Review expires</dt><dd>In 30 minutes. Trust applies to this exact content only.</dd>
     <dt>What it adds</dt><dd>1 skill, frontend-design: <span class="tp-mono">SKILL.md</span> (182 lines) and <span class="tp-mono">LICENSE.txt</span></dd>
     <dt>Its description</dt><dd>“Create distinctive, production-grade frontend interfaces. Use when building web components, pages or apps.”</dd>
   </dl>
@@ -334,12 +327,12 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink-2)">
     <li class="tp-row" style="gap: 10px"><span class="pill ok">Valid</span><span>Name, description and layout follow the skill format.</span></li>
     <sc-if value="{{ risky }}" hint-placeholder-val="{{ false }}">
-      <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill bad">Risky</span><span style="flex: 1 1 300px">Runs a script it downloads: <span class="tp-mono">curl -fsSL https://… | sh</span> in <span class="tp-mono">scripts/setup.sh</span>, line 12. <a href="TD-22-Explain-risk.dc.html">Get a second opinion</a></span></li>
+      <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill bad">Risky</span><span style="flex: 1 1 300px">Runs a script it downloads: <span class="tp-mono">curl -fsSL https://… | sh</span> in <span class="tp-mono">scripts/setup.sh</span>, line 12. <a href="TD-41-Quality-AI.dc.html">Second opinion with AI</a></span></li>
     </sc-if>
     <sc-if value="{{ safe }}" hint-placeholder-val="{{ true }}">
       <li class="tp-row" style="gap: 10px"><span class="pill ok">Nothing risky found</span><span>Jackfield’s scan read both files.</span></li>
     </sc-if>
-    <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill unk">Not checked</span><span style="flex: 1 1 300px">skills.sh lists audits from Socket and Snyk, but Jackfield can’t confirm them offline. Nobody vouches for who wrote it.</span></li>
+    <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill unk">Not checked</span><span style="flex: 1 1 300px">skills.sh links audits from Agent Trust Hub, Socket and Snyk, but Jackfield can’t confirm them offline. Nobody vouches for who wrote it.</span></li>
   </ul>
   <details style="margin-top: 14px; border-top: 1px solid var(--line-subtle); padding-top: 8px">
     <summary>Read SKILL.md before you add it</summary>
@@ -355,9 +348,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   <p class="sm-hint" style="margin: 10px 0 0">{{ addHint }}</p>
 </section>
         </div>
-  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
-    <div role="status" class="sm-undo"><span>Added frontend-design to your library.</span><button type="button" onClick="{{ undo }}">Undo</button><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  </sc-if>
+  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Added frontend-design to your library. To remove it, move it to Trash from its page.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></sc-if>
       </div>
     </div>
   </main>
@@ -367,6 +358,18 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 <script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": true}, "state": {"editor": "enum", "options": ["choose", "offline", "review", "risky", "added"], "default": "review"}, "$preview": {"width": 1440, "height": 1700}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
   renderVals() {
     const S = this.state, P = this.props;
     const dark = S.dark === null ? !!(P.dark ?? true) : S.dark;
@@ -396,7 +399,8 @@ class Component extends DCLogic {
     v.undo = () => go('review', { trusted: false });
     v.dismiss = () => set({ undone: true });
 
-    v.theme = dark ? 'dark' : 'light';
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
     v.toggleTheme = () => this.setState({ dark: !dark });
     return v;
   }

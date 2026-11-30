@@ -13,14 +13,14 @@ def add(p):
 def quality():
     F = [
         ('Problem', 'bad', 'Can’t read', 'uxui-workflow', 'Shared folder', 'Its SKILL.md header is broken on line 3, so agents may skip it.', 'Fix it', 'A08-Needs-Attention.dc.html'),
-        ('Problem', 'bad', 'Different', 'code-review', 'Codex', 'Codex has a different copy of code-review than Claude Code and OpenCode.', 'Compare copies', 'A08-Needs-Attention.dc.html'),
-        ('Problem', 'bad', 'Different', 'webapp-testing', 'Claude Code', 'Claude Code has a different copy of webapp-testing.', 'Compare copies', 'A08-Needs-Attention.dc.html'),
-        ('Warning', 'warn', 'Long description', 'code-review', 'All agents', 'The description is 212 characters. Claude Code shows about 200 in its list.', 'Shorten it', 'TA-18-Shorten.dc.html'),
-        ('Warning', 'warn', 'Overlap', 'frontend-design', 'Claude Code', 'frontend-design and frontend-patterns describe nearly the same job. An agent may pick the wrong one.', 'Check the overlap', 'TA-21-Overlap.dc.html'),
+        ('Warning', 'warn', 'Different', 'code-review', 'Codex', 'Codex has a different copy of code-review than Claude Code and OpenCode.', 'Compare copies', 'TA-45-Skill-copies-AI.dc.html'),
+        ('Warning', 'warn', 'Different', 'webapp-testing', 'Claude Code', 'Claude Code has a different copy of webapp-testing.', 'Compare copies', 'TA-45-Skill-copies-AI.dc.html'),
+        ('Warning', 'warn', 'Long description', 'api-design', 'All agents', 'The description is 1,702 characters. Claude Code cuts each entry in its list at 1,536.', 'Edit the description', 'TA-35-Editor-AI.dc.html'),
+        ('Warning', 'warn', 'Overlap', 'frontend-design', 'Claude Code', 'frontend-design and frontend-patterns describe nearly the same job. An agent may pick the wrong one.', 'Check the overlap', 'TA-38-Needs-attention-AI.dc.html'),
         ('Warning', 'warn', 'Missing file', 'test-driven-development', 'OpenCode', 'SKILL.md mentions examples/old_test.py, which isn’t in the folder.', 'Open the skill', 'A04-Skill-Page.dc.html'),
-        ('Warning', 'warn', 'Linked elsewhere', 'team-conventions', 'Cursor', 'This folder is a link to a place outside your home folder. Jackfield won’t follow it; Cursor will.', 'Where agents look', 'TA-07-Where-agents-look.dc.html'),
-        ('Warning', 'warn', 'No “when”', 'release-notes', 'Claude Code', 'The description says what it does but not when to use it, so it is picked less often.', 'Improve it', 'TA-11-Improve.dc.html'),
-        ('Warning', 'warn', 'Large', 'uxui-workflow', 'Claude Code', 'SKILL.md is 1,240 lines. Long skills cost more each time they load.', 'Shorten it', 'TA-18-Shorten.dc.html'),
+        ('Tip', 'info', 'Linked elsewhere', 'team-conventions', 'Cursor', 'This folder is a link to a place outside your home folder. Jackfield won’t follow it; Cursor will.', 'Where agents look', 'TA-07-Where-agents-look.dc.html'),
+        ('Warning', 'warn', 'No “when”', 'release-notes', 'Claude Code', 'The description says what it does but not when to use it, so it is picked less often.', 'Improve it', 'TA-35-Editor-AI.dc.html'),
+        ('Warning', 'warn', 'Large', 'uxui-workflow', 'Claude Code', 'SKILL.md is 1,240 lines. Long skills cost more each time they load.', 'Shorten it', 'TA-34-Skill-page-AI.dc.html'),
         ('Tip', 'info', 'Tip', 'debugging-and-error-recovery', 'All agents', 'Add an example. Skills with one are followed more closely.', 'Open the skill', 'A04-Skill-Page.dc.html'),
         ('Tip', 'info', 'Tip', 'api-design', 'Codex', 'No license line. Add one if you plan to share it.', 'Edit', 'A05-Editor.dc.html'),
     ]
@@ -39,9 +39,9 @@ def quality():
     v.over = !clean;
     v.meterStyle = clean ? 'width: 78%%' : 'width: 100%%';
     v.meterCls = clean ? 'tp-meter' : 'tp-meter over';
-    v.budgetWord = clean ? 'Fits' : 'Over by 12%%';
-    v.budgetCls = clean ? 'pill ok' : 'pill bad';
-    v.budgetText = clean ? 'All 58 skills are listed in full. About 11,700 of roughly 15,000 characters.' : 'Claude Code lists 49 of your 58 skills in full. The other 9 show by name only, so it rarely picks them.';
+    v.budgetWord = clean ? 'Fits' : 'Over by about 12%%';
+    v.budgetCls = clean ? 'pill ok' : 'pill warn';
+    v.budgetText = clean ? 'All 58 skills are listed in full. About 31,200 of roughly 40,000 characters.' : 'By this estimate Claude Code lists 49 of your 58 skills in full. The other 9 may show by name only, so it rarely picks them.';
     v.nameVal = S.nameVal ?? 'Release_Notes';
     v.onName = (e) => set({ nameVal: e.target.value });
     const ok = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v.nameVal);
@@ -60,7 +60,7 @@ def quality():
               <label for="q-q" class="tp-sr">Filter findings</label><input id="q-q" class="tp-input" type="search" placeholder="Filter by skill or words" value="{{ q }}" onInput="{{ onQ }}" style="max-width: 240px; height: 34px">
             </div>
             <sc-if value="{{ clean }}" hint-placeholder-val="{{ false }}">
-              <div class="tp-verdict good"><div><h3>Nothing to fix</h3><p class="tp-p">Checked 142 skills in 5 agents: headers, names, descriptions, files they mention, links and copies. Last checked just now.</p></div></div>
+              <div class="tp-verdict good"><div><h3>Nothing to fix</h3><p class="tp-p">Checked 142 skills in 5 places: headers, names, descriptions, files they mention, links and copies. Last checked just now.</p></div></div>
             </sc-if>
             <sc-if value="{{ none }}" hint-placeholder-val="{{ false }}">
               <p class="tp-p">No findings match. <button type="button" class="sm-btn" style="height: 28px; padding: 0 10px" onClick="{{ clear }}">Show all findings</button></p>
@@ -82,11 +82,11 @@ def quality():
             <div class="tp-row" style="justify-content: space-between"><h2 id="q-b" style="margin: 0">What Claude Code sees</h2><span class="{{ budgetCls }}">{{ budgetWord }}</span></div>
             <p class="tp-p" style="margin: 8px 0 12px">{{ budgetText }}</p>
             <div class="{{ meterCls }}" role="img" aria-label="Skill list space used"><span style="{{ meterStyle }}"></span></div>
-            <div class="tp-row" style="justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: var(--mute)"><span>0</span><span>About 15,000 characters, measured from your Claude Code settings</span></div>
+            <div class="tp-row" style="justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: var(--mute)"><span>0</span><span>About 40,000 characters: 1% of a 1,000,000-token window, at 4 characters a token. A budget in your settings wins.</span></div>
             <p class="sm-hint" style="margin: 12px 0 0"><span class="pill unk" style="margin-right: 6px">Estimate</span>Claude Code doesn’t publish its exact cut-off, so this is a close estimate.</p>
             <sc-if value="{{ over }}" hint-placeholder-val="{{ true }}">
               <details style="margin-top: 12px; border-top: 1px solid var(--line-subtle); padding-top: 8px"><summary>The 9 skills shown by name only</summary><p class="tp-p tp-mono" style="margin: 8px 0 0">release-notes, api-design, sql-tuning, changelog, k8s-debug, perf-budget, i18n-check, flaky-tests, docs-style</p></details>
-              <div class="tp-row" style="margin-top: 14px"><a class="sm-btn sm-btn--accent" href="TA-19-Fit-budget.dc.html" style="text-decoration: none">Fit them back in</a><span class="sm-hint">Uses AI assist. You see what’s sent first.</span></div>
+              <div class="tp-row" style="margin-top: 14px"><a class="sm-btn" href="TA-41-Quality-AI.dc.html" style="text-decoration: none">Fit with AI</a><span class="sm-hint">Or shorten the longest descriptions yourself. AI shows what it sends first.</span></div>
             </sc-if>
           </section>
 
@@ -153,24 +153,24 @@ def where_agents_look():
 # ---------------------------------------------------------------- Doctor
 def doctor():
     C = [
-        ('Library index matches the skill folders', 'warn', '2 to tidy', '2 index entries point at folders that no longer exist. Your skill files are fine.', 'Re-read all folders', ''),
+        ('Library index matches the skill folders', 'warn', '2 to tidy', '2 index entries point at folders that no longer exist. Your skill files are fine.', 'Index maintenance in Settings', 'TA-39-Settings-AI.dc.html'),
         ('No unfinished changes', 'ok', 'Fine', 'Nothing was left half-done by an earlier change.', '', ''),
         ('Every agent folder can be read', 'bad', '1 problem', 'Can’t read ~/.cursor/skills/team: permission denied. Check its permissions, or stop tracking it.', 'Open What to track', 'ATA-05-What-to-track.dc.html'),
-        ('Each skill’s copies match', 'info', '2 to review', '2 skills have copies with different text in different agents.', 'Open Needs attention', 'A08-Needs-Attention.dc.html'),
+        ('Each skill’s copies match', 'warn', '2 to review', '2 skills have copies with different text in different agents.', 'Open Needs attention', 'A08-Needs-Attention.dc.html'),
         ('Trash and backups folder works', 'ok', 'Fine', 'Writable. Trash holds 4 items, 1.2 MB.', '', ''),
         ('Jackfield’s own data folder', 'ok', 'Fine', '~/.local/share/jackfield is readable and writable.', '', ''),
     ]
     code = '''    const C = %s;
     const fine = st === 'all fine';
     v.notRun = st === 'not run yet'; v.running = st === 'running';
-    v.done = st === 'results' || fine || st === 'tidied';
-    const rows = C.map((c, i) => fine || (st === 'tidied' && i === 0) ? [c[0], 'ok', 'Fine', i === 0 ? 'Index and folders match.' : (c[1] === 'ok' ? c[3] : 'Nothing found.'), '', ''] : c);
+    v.done = st === 'results' || fine;
+    const rows = C.map((c, i) => fine ? [c[0], 'ok', 'Fine', i === 0 ? 'Index and folders match.' : (c[1] === 'ok' ? c[3] : 'Nothing found.'), '', ''] : c);
     v.checks = rows.map((c, i) => ({ name: c[0], cls: 'pill ' + c[1], word: c[2], text: c[3], act: c[4], hasAct: !!c[4] && !c[5], hasLink: !!c[5], href: c[5] || '#', fix: () => go('tidied', { gone: false }) }));
     v.prog = C.map((c, i) => ({ name: c[0], word: i < 3 ? 'Checked' : i === 3 ? 'Checking…' : 'Waiting', cls: i < 3 ? 'pill ok' : i === 3 ? 'pill info' : 'pill off' }));
-    v.summary = fine || st === 'tidied' ? (st === 'tidied' ? '1 problem left' : 'All 6 checks are fine') : '1 problem, 1 to tidy, 1 to review';
+    v.summary = fine ? 'All 6 checks are fine' : '1 problem, 1 to tidy, 1 to review';
     v.summaryText = fine ? 'Checked 6 things in 0.8 seconds. Nothing needs you.' : 'Checked 6 things in 1.1 seconds, today at 09:12. Nothing was changed.';
     v.run = () => go('results');
-    v.isDone = st === 'tidied' && !S.gone; v.dismiss = () => set({ gone: true }); v.undo = () => go('results');''' % json.dumps(C, ensure_ascii=False)
+''' % json.dumps(C, ensure_ascii=False)
     body = '''        <div class="tp-stack">
           <sc-if value="{{ notRun }}" hint-placeholder-val="{{ false }}">
             <section class="step"><h2 style="font-size: 18px">Run a full check</h2><p class="tp-p">Reads every tracked folder and Jackfield’s own data, then lists anything that needs you. It changes nothing. Takes a few seconds.</p><div class="tp-row" style="margin-top: 14px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ run }}">Run the check</button></div></section>
@@ -183,7 +183,7 @@ def doctor():
           <sc-if value="{{ done }}" hint-placeholder-val="{{ true }}">
             <section class="step" aria-labelledby="d-r">
               <div class="tp-row" style="justify-content: space-between"><h2 id="d-r" style="margin: 0; font-size: 18px">{{ summary }}</h2><button type="button" class="sm-btn" onClick="{{ run }}">Run again</button></div>
-              <p class="sm-hint" style="margin: 4px 0 8px">{{ summaryText }}</p>
+              <p class="sm-hint" style="margin: 4px 0 8px">{{ summaryText }} Doctor only reports. To rebuild the index, use <a href="TA-39-Settings-AI.dc.html">Settings → Index maintenance</a>.</p>
               <ul style="list-style: none; margin: 0; padding: 0">
                 <sc-for list="{{ checks }}" as="c" hint-placeholder-count="6">
                   <li class="tp-find two">
@@ -203,10 +203,10 @@ def doctor():
             </section>
           </sc-if>
         </div>
-  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Re-read all folders. The index now matches them.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
+'''
     return add(page(file='TA-08-Doctor.dc.html', title='Doctor', tool='doctor', h1='Doctor',
-                    lede='A full check of Jackfield itself: its index, its own data, and whether it can read every folder it tracks. Use it when something looks wrong and you don’t know why.',
-                    body=body, code=code, states=['not run yet', 'running', 'results', 'tidied', 'all fine'], default='results', height=1250))
+                    lede='Check the library index and skill folders for problems: its index, its own data, and whether it can read every folder it tracks. It changes nothing.',
+                    body=body, code=code, states=['not run yet', 'running', 'results', 'all fine'], default='results', height=1250))
 
 
 for f in (quality, where_agents_look, doctor):

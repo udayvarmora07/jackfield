@@ -72,6 +72,7 @@ span.ag[data-a]::before,span.sm-ag[data-a]::before{content:"";width:12px;height:
   </header>
 
   <main class="sm-main" style="max-width: 1280px">
+    <div role="note" style="margin: 20px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--raise); border-radius: 12px; font-size: 14px; line-height: 1.5; color: var(--ink)"><strong>Round 9:</strong> Advanced has no AI group any more (<a href="TA-40-Advanced-no-AI.dc.html">TA-40</a>). This board still shows how a switched-off tool group disappears.</div>
     <div style="padding: 32px 0 24px">
       <h1 style="margin: 0; font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -.02em">Advanced</h1>
       <p style="margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-2)">Tools you won’t need every day, grouped by what you want to do. <a href="TA-00-Advanced.dc.html">See every tool</a></p>
@@ -123,7 +124,7 @@ span.ag[data-a]::before,span.sm-ag[data-a]::before{content:"";width:12px;height:
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"groups":{"editor":"enum","options":["AI assist off","all off","all on"],"default":"AI assist off"},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"groups":{"editor":"enum","options":["all on","AI assist off","all off"],"default":"all on"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { dark: null }; }
   renderVals() {

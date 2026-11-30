@@ -97,14 +97,14 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   <main class="sm-main" style="max-width: 1040px">
     <div style="padding: 32px 0 24px">
       <h1 style="margin: 0; font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -.02em">Trash &amp; backups</h1>
-      <p style="margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-2)">Nothing Jackfield removes is gone for good until you empty the trash.</p>
+      <p style="margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-2)">Restore skill folders from Trash or back up your library.</p>
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 24px">
       <section class="card" aria-labelledby="t-trash">
         <div class="card-h">
           <h2 id="t-trash" style="flex: 1; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Trash <span style="color: var(--mute); font-weight: 500">· {{ trashCount }}</span></h2>
-          <button type="button" class="sm-btn sm-btn--quiet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Empty trash…</button>
+          <button type="button" class="sm-btn sm-btn--quiet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Empty library trash…</button>
         </div>
         <sc-if value="{{ hasTrash }}" hint-placeholder-val="{{ true }}">
           <div>
@@ -121,10 +121,13 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
             </sc-for>
           </div>
         </sc-if>
-        <sc-if value="{{ noTrash }}" hint-placeholder-val="{{ false }}">
-          <p style="margin: 0; padding: 28px 22px; font-size: 14px; color: var(--ink-2)">Trash is empty. Skills you remove, and copies replaced by a fix, land here.</p>
+        <sc-if value="{{ hasRestored }}" hint-placeholder-val="{{ false }}">
+          <p role="status" style="margin: 0; padding: 12px 22px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink)">{{ restoredText }} <a href="A04-Skill-Page.dc.html">Show restored copy</a></p>
         </sc-if>
-        <p class="sm-hint" style="margin: 0; padding: 12px 22px; border-top: 1px solid var(--line)">Restore puts the file back where it came from. If a skill with that name is there now, we’ll ask before replacing it.</p>
+        <sc-if value="{{ noTrash }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0; padding: 28px 22px; font-size: 14px; color: var(--ink-2)">Trash is empty. Removed skills and copies replaced by a fix appear here.</p>
+        </sc-if>
+        <p class="sm-hint" style="margin: 0; padding: 12px 22px; border-top: 1px solid var(--line)">Restore uses the original folder when Jackfield recorded it. Older copies return to the place’s usual skill folder.</p>
       </section>
 
       <section class="card" aria-labelledby="t-recent">
@@ -133,23 +136,23 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
           <div class="trow">
             <span style="flex: 1 1 360px; min-width: 0; font-size: 14px; color: var(--ink-2)">{{ r.text }}</span>
             <span class="sm-hint" style="width: 90px">{{ r.when }}</span>
-            <button type="button" class="sm-btn" style="height: 32px" onClick="{{ r.undo }}" disabled="{{ r.undone }}">{{ r.label }}</button>
           </div>
         </sc-for>
       </section>
 
       <section class="card" aria-labelledby="t-backup" style="padding: 20px 22px">
         <h2 id="t-backup" style="margin: 0 0 4px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Backups</h2>
-        <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.55; color: var(--ink-2)">A backup is one file holding all 142 skills from every place. Keep it before big changes, or to move to another computer.</p>
+        <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.55; color: var(--ink-2)">A backup holds skills in your library. Skills stored in agent folders need a separate backup.</p>
         <div style="display: flex; gap: 16px; flex-wrap: wrap">
           <div style="flex: 1 1 300px; padding: 16px; border: 1px solid var(--line); border-radius: 14px">
             <div style="font-size: 14px; font-weight: 600">Download a backup</div>
-            <p class="sm-hint" style="margin: 4px 0 12px">About 1.2 MB. Last one: 20 Nov.</p>
+            <p class="sm-hint" style="margin: 4px 0 12px">Last download: 20 Nov. The full archive also includes library trash, templates, and catalog metadata.</p>
             <button type="button" class="sm-btn sm-btn--accent"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download backup</button>
+            <button type="button" class="sm-btn" style="margin-left: 8px">Download full archive</button>
           </div>
           <div style="flex: 1 1 300px; padding: 16px; border: 1px solid var(--line); border-radius: 14px">
             <div style="font-size: 14px; font-weight: 600">Load a backup</div>
-            <p class="sm-hint" style="margin: 4px 0 12px">You’ll see what would change in each place before anything is written.</p>
+            <p class="sm-hint" style="margin: 4px 0 12px">You’ll see what changes in the library before anything is written.</p>
             <button type="button" class="sm-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Choose a backup file…</button>
           </div>
         </div>
@@ -183,7 +186,8 @@ class Component extends DCLogic {
     return {
       theme: dark ? 'dark' : 'light', toggleTheme: () => this.setState({ dark: !dark }),
       trashCount: left.length, hasTrash: left.length > 0, noTrash: left.length === 0,
-      trash: left.map(t => ({ skill: t.skill, agent: t.agent, mono: t.mono, why: t.why, when: t.when, restore: () => this.setState({ gone: Object.assign({}, this.state.gone, { [t.id]: true }), undo: { id: t.id, text: 'Restored ' + t.skill + ' to ' + t.agent + '.' } }) })),
+      trash: left.map(t => ({ skill: t.skill, agent: t.agent, mono: t.mono, why: t.why, when: t.when, restore: () => this.setState({ gone: Object.assign({}, this.state.gone, { [t.id]: true }), restored: 'Restored ' + t.skill + ' to ' + t.agent + '.' }) })),
+      hasRestored: !!this.state.restored, restoredText: this.state.restored || '',
       recent: RECENT.map(r => ({ text: r.text, when: r.when, undone: !!this.state.undone[r.id], label: this.state.undone[r.id] ? 'Undone' : 'Undo', undo: () => this.setState({ undone: Object.assign({}, this.state.undone, { [r.id]: true }) }) })),
       hasUndo: !!this.state.undo, undoText: this.state.undo ? this.state.undo.text : '',
       undo: () => { const u = this.state.undo; if (!u) return; const g = Object.assign({}, this.state.gone); delete g[u.id]; this.setState({ gone: g, undo: null }); },

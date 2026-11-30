@@ -98,6 +98,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
 
   <main style="max-width: 1440px; margin: 0 auto; padding: 36px 40px 96px; box-sizing: border-box">
+    <div role="note" style="margin: 20px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--raise); border-radius: 12px; font-size: 14px; line-height: 1.5; color: var(--ink)"><strong>Current table:</strong> row checkboxes with the “Make these match” bar, column menus, Refresh files and Manage agents are drawn on <a href="ATA-01-Skills.dc.html">ATA-01</a>. AI in the filter: <a href="TA-37-Skills-ask-AI.dc.html">TA-37</a>.</div>
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 20px">
       <div style="display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap">
         <h1 style="margin: 0; font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em">Skills</h1>
@@ -235,7 +236,7 @@ function panelFor(row, i) {
   const p = { skill: row.name, agent: a, mono: AGENTS[i].mono, path: AGENTS[i].path + '/' + row.name, now: LABEL[k], nowCls: 'k-' + k };
   if (k === 'on') Object.assign(p, { after: 'Off', afterCls: 'k-off', line: a + ' can use this skill.', primary: 'Turn off in ' + a, key: 'Space', what: 'The file is renamed so ' + a + ' skips it. Nothing is deleted, and you can undo it.' });
   if (k === 'off') Object.assign(p, { after: 'On', afterCls: 'k-on', line: a + ' skips this skill.', primary: 'Turn on in ' + a, key: 'Space', what: 'The file is renamed back so ' + a + ' can use it again. You can undo it.' });
-  if (k === 'set') Object.assign(p, { after: 'On', afterCls: 'k-on', line: 'The file is on, but ' + a + '’s own settings switch this skill off.', primary: 'Open the settings file', key: 'Enter', what: 'Jackfield never changes agent settings files. Remove the line that turns it off, then refresh.' });
+  if (k === 'set') Object.assign(p, { after: 'On', afterCls: 'k-on', line: 'The file is on, but ' + a + '’s own settings switch this skill off.', primary: 'Show the settings file', key: 'Enter', what: 'Jackfield never changes agent settings files. Remove the line that turns it off, then refresh.' });
   if (k === 'diff') Object.assign(p, { after: 'Same copy', afterCls: 'k-on', line: a + ' has its own version. The other places share one.', primary: 'Compare the two versions', key: 'Enter', what: 'You choose which version wins. Nothing changes until you confirm.' });
   if (k === 'bad') Object.assign(p, { after: 'Readable', afterCls: 'k-on', line: 'The file in ' + a + ' is damaged, so ' + a + ' may not load it.', primary: 'Preview a replacement', key: 'Enter', what: 'The replacement comes from Claude Code. The damaged file goes to Trash, so you can get it back.' });
   if (k === 'none') Object.assign(p, { after: 'On', afterCls: 'k-on', line: a + ' doesn’t have this skill yet.', primary: 'Add to ' + a, key: 'Space', what: 'A copy is made from Claude Code (12 lines, 1 extra file). You can undo it.' });

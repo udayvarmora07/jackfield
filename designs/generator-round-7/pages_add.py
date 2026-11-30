@@ -54,13 +54,16 @@ def directory():
     v.clear = () => set({ q: '', stFor: P.state ?? null });''' % json.dumps(data, ensure_ascii=False)
     return add(page(file='TA-00-Advanced.dc.html', title='Advanced · every tool', h1='Advanced',
                     lede='Tools you won’t need every day, grouped by what you want to do. Type to find one.',
-                    body=body, code=code, states=['all on', 'search', 'AI assist off'], height=1500))
+                    body=body, code=code, states=['all on', 'search', 'AI assist off'], height=1500,
+                    pre=replaced('Round 9 moved every AI tool next to the feature it helps, so Advanced has no AI group. The current directory is <a href="TA-40-Advanced-no-AI.dc.html">TA-40 Advanced</a>.')))
 
 
 # ---------------------------------------------------------------- Install: shared review card
 REVIEW = '''<dl class="tp-kv">
     <dt>Comes from</dt><dd><span class="tp-mono">github.com/anthropics/skills</span>, folder <span class="tp-mono">skills/frontend-design</span></dd>
-    <dt>Listed on</dt><dd>skills.sh · 41,800 installs · updated 18 Nov 2026</dd>
+    <dt>Listed on</dt><dd>skills.sh · 41,800 installs</dd>
+    <dt>Content hash</dt><dd><span class="tp-mono">sha256:9f2c…41ab</span></dd>
+    <dt>Review expires</dt><dd>In 30 minutes. Trust applies to this exact content only.</dd>
     <dt>What it adds</dt><dd>1 skill, frontend-design: <span class="tp-mono">SKILL.md</span> (182 lines) and <span class="tp-mono">LICENSE.txt</span></dd>
     <dt>Its description</dt><dd>“Create distinctive, production-grade frontend interfaces. Use when building web components, pages or apps.”</dd>
   </dl>
@@ -68,12 +71,12 @@ REVIEW = '''<dl class="tp-kv">
   <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink-2)">
     <li class="tp-row" style="gap: 10px"><span class="pill ok">Valid</span><span>Name, description and layout follow the skill format.</span></li>
     <sc-if value="{{ risky }}" hint-placeholder-val="{{ false }}">
-      <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill bad">Risky</span><span style="flex: 1 1 300px">Runs a script it downloads: <span class="tp-mono">curl -fsSL https://… | sh</span> in <span class="tp-mono">scripts/setup.sh</span>, line 12. <a href="TA-22-Explain-risk.dc.html">Get a second opinion</a></span></li>
+      <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill bad">Risky</span><span style="flex: 1 1 300px">Runs a script it downloads: <span class="tp-mono">curl -fsSL https://… | sh</span> in <span class="tp-mono">scripts/setup.sh</span>, line 12. <a href="TA-41-Quality-AI.dc.html">Second opinion with AI</a></span></li>
     </sc-if>
     <sc-if value="{{ safe }}" hint-placeholder-val="{{ true }}">
       <li class="tp-row" style="gap: 10px"><span class="pill ok">Nothing risky found</span><span>Jackfield’s scan read both files.</span></li>
     </sc-if>
-    <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill unk">Not checked</span><span style="flex: 1 1 300px">skills.sh lists audits from Socket and Snyk, but Jackfield can’t confirm them offline. Nobody vouches for who wrote it.</span></li>
+    <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill unk">Not checked</span><span style="flex: 1 1 300px">skills.sh links audits from Agent Trust Hub, Socket and Snyk, but Jackfield can’t confirm them offline. Nobody vouches for who wrote it.</span></li>
   </ul>
   <details style="margin-top: 14px; border-top: 1px solid var(--line-subtle); padding-top: 8px">
     <summary>Read SKILL.md before you add it</summary>
@@ -109,21 +112,28 @@ def install_a(file='TA-01-Install.dc.html', title='Install · Steps'):
       <p class="tp-p" role="status" style="margin-top: 10px; color: var(--warn)">Couldn’t reach skills.sh. Showing the list saved 3 days ago. <button type="button" class="sm-btn" style="height: 28px; padding: 0 10px" onClick="{{ retry }}">Try again</button></p>
     </sc-if>
     <div class="tp-box" style="margin-top: 12px"><table class="tp-tbl"><caption class="tp-sr">Registry results</caption><thead><tr><th scope="col">Skill</th><th scope="col">From</th><th scope="col">Installs</th><th scope="col"><span class="tp-sr">Action</span></th></tr></thead><tbody>
-      <tr class="{{ rowSel }}"><td><strong>frontend-design</strong><br>Distinctive, production-grade web interfaces.</td><td class="tp-mono">anthropics/skills</td><td>41,800</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
-      <tr><td><strong>web-design-guidelines</strong><br>Checks a UI against interface guidelines.</td><td class="tp-mono">vercel-labs/agent-skills</td><td>22,140</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
-      <tr><td><strong>frontend-patterns</strong><br>State, routing and data-fetching patterns.</td><td class="tp-mono">community/frontend</td><td>2,310</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
+      <tr class="{{ rowSel }}"><td><strong>frontend-design</strong></td><td class="tp-mono">anthropics/skills</td><td>41,800</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
+      <tr><td><strong>web-design-guidelines</strong></td><td class="tp-mono">vercel-labs/agent-skills</td><td>22,140</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
+      <tr><td><strong>frontend-patterns</strong></td><td class="tp-mono">community/frontend</td><td>2,310</td><td><button type="button" class="sm-btn" onClick="{{ review }}">Review</button></td></tr>
     </tbody></table></div>
   </sc-if>
   <sc-if value="{{ srcCmd }}" hint-placeholder-val="{{ false }}">
-    <label for="i-cmd" class="tp-label">Package command</label>
-    <input id="i-cmd" class="tp-input tp-mono" value="npx skills add anthropics/skills --skill frontend-design">
-    <p class="sm-hint" style="margin: 8px 0 0">Jackfield shows the exact command before it runs. It runs on your computer, with your permissions.</p>
-    <pre class="raw" style="margin-top: 10px">npx skills add anthropics/skills --skill frontend-design --agent claude-code --yes</pre>
-    <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ review }}">Review what it adds</button><button type="button" class="sm-btn">Copy command</button></div>
+    <p role="note" class="tp-p" style="margin: 0 0 12px; color: var(--warn)">Running this package command can execute third-party code and change files. Review the source and command before running it. Jackfield can’t show the files first.</p>
+    <div class="tp-grid2">
+      <div><label for="i-src" class="tp-label">Source</label><input id="i-src" class="tp-input tp-mono" value="anthropics/skills" style="max-width: none"><p class="sm-hint" style="margin: 4px 0 0">A GitHub repository holding skills.</p></div>
+      <div><label for="i-run" class="tp-label">Runner</label><select id="i-run" class="sm-select" style="min-width: 0; width: 100%"><option>npx</option><option>pnpm</option><option>yarn</option><option>bunx</option></select></div>
+      <div><label for="i-dest" class="tp-label">Destination</label><select id="i-dest" class="sm-select" style="min-width: 0; width: 100%"><option>Global</option><option>Project</option></select></div>
+      <div><label for="i-ag" class="tp-label">Agents</label><input id="i-ag" class="tp-input tp-mono" value="claude-code" style="max-width: none"><p class="sm-hint" style="margin: 4px 0 0">Optional, comma separated.</p></div>
+      <div><label for="i-only" class="tp-label">Only this skill</label><input id="i-only" class="tp-input tp-mono" value="frontend-design" style="max-width: none"></div>
+      <div role="group" aria-label="Options"><span class="tp-label">Options</span><label class="tp-check tp-row" style="gap: 8px; font-size: 14px"><input type="checkbox"> Copy instead of link</label><label class="tp-check tp-row" style="gap: 8px; font-size: 14px"><input type="checkbox"> List only</label></div>
+    </div>
+    <div class="tp-row" style="margin-top: 12px; background: var(--raise); border-radius: 10px; padding: 8px 12px"><code class="tp-mono" style="flex: 1 1 300px">npx skills add anthropics/skills --skill frontend-design --agent claude-code --global</code><button type="button" class="sm-btn sm-btn--sm">Copy command</button></div>
+    <p class="sm-hint" style="margin: 8px 0 0">Run stays disabled until the preview matches these settings.</p>
+    <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn">Preview command</button><button type="button" class="sm-btn sm-btn--primary">Run command</button></div>
   </sc-if>
   <sc-if value="{{ srcDir }}" hint-placeholder-val="{{ false }}">
     <p class="tp-p">Choose a folder that holds a <span class="tp-mono">SKILL.md</span>, or a folder of skill folders.</p>
-    <div class="tp-row" style="margin-top: 10px"><button type="button" class="sm-btn" onClick="{{ review }}">Choose a folder…</button><span class="sm-hint">Up to 20 skills, 512 KB each, are previewed.</span></div>
+    <div class="tp-row" style="margin-top: 10px"><button type="button" class="sm-btn" onClick="{{ review }}">Choose a folder…</button><span class="sm-hint">At most 20 skill documents up to 512 KiB each are shown; companion files are not.</span></div>
   </sc-if>''', 'i-1') + '\n' + step(2, 'Review what you’d add', '''  <sc-if value="{{ noReview }}" hint-placeholder-val="{{ false }}">
     <p class="sm-hint" style="margin: 0">Pick a skill above. You’ll see its files, its checks and where it came from before anything is added.</p>
   </sc-if>
@@ -134,7 +144,7 @@ def install_a(file='TA-01-Install.dc.html', title='Install · Steps'):
   </div>
   <p class="sm-hint" style="margin: 10px 0 0">{{ addHint }}</p>''', 'i-3', '{{ reviewStyle }}') + '''
         </div>
-''' + undo('isDone', 'Added frontend-design to your library.', 'undo', 'dismiss')
+  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Added frontend-design to your library. To remove it, move it to Trash from its page.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
     code = INSTALL_CODE + '''    const src = S.src || 'reg';
     v.srcReg = src === 'reg'; v.srcCmd = src === 'cmd'; v.srcDir = src === 'dir';
     v.pickReg = () => set({ src: 'reg' }); v.pickCmd = () => set({ src: 'cmd' }); v.pickDir = () => set({ src: 'dir' });
@@ -205,7 +215,7 @@ def templates():
           <div class="tp-stack" style="gap: 10px">
             <div class="tp-list" role="group" aria-label="Templates">
               <p class="sm-cap" style="padding: 6px 12px 2px">Built in</p>
-              <sc-for list="{{ builtIn }}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}"><strong>{{ t.name }}</strong><span>{{ t.note }}</span></button></sc-for>
+              <sc-for list="{{ builtIn }}" as="t" hint-placeholder-count="1"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}"><strong>{{ t.name }}</strong><span>{{ t.note }}</span></button></sc-for>
               <p class="sm-cap" style="padding: 10px 12px 2px">Yours</p>
               <sc-if value="{{ noOwn }}" hint-placeholder-val="{{ false }}"><p class="sm-hint" style="padding: 2px 12px 8px; margin: 0">None yet. Save a layout you reuse.</p></sc-if>
               <sc-for list="{{ own }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}"><strong>{{ t.name }}</strong><span>{{ t.note }}</span></button></sc-for>
@@ -233,7 +243,7 @@ def templates():
 1.
 
 ## Example
-</textarea><p class="sm-hint" style="margin: 6px 0 0">The name and description of each new skill are filled in when you use it.</p></div>
+</textarea><p class="sm-hint" style="margin: 6px 0 0">Write <span class="tp-mono">{name}</span> where the new skill’s name should go. It is the only placeholder.</p></div>
                   <div class="tp-row"><button type="button" class="sm-btn sm-btn--accent" disabled="{{ badName }}" onClick="{{ save }}">Save template</button><button type="button" class="sm-btn" onClick="{{ cancel }}">Cancel</button></div>
                 </div>
               </section>
@@ -242,16 +252,14 @@ def templates():
         </div>
   <sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Saved the template api-endpoint.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
     code = '''    const T = {
-      'Blank': { note: 'Just the header', where: 'Built in. It can’t be changed.', lines: ['---', 'name: {name}', 'description: {description}', '---', '', ''] },
-      'Step by step': { note: 'When to use it, steps, example', where: 'Built in. It can’t be changed.', lines: ['---', 'name: {name}', 'description: {description}', '---', '', '## When to use it', '', '## Steps', '1.', '', '## Example'] },
-      'Checklist': { note: 'A list to tick through', where: 'Built in. It can’t be changed.', lines: ['---', 'name: {name}', 'description: {description}', '---', '', '## Before you start', '- [ ]', '', '## Check', '- [ ]'] },
-      'review-checklist': { note: 'Yours · 14 lines', where: 'Yours. Saved in ~/.local/share/jackfield/templates/review-checklist.md', own: true, lines: ['---', 'name: {name}', 'description: {description}', '---', '', '## Look for', '- Bugs and risky patterns', '- Missing tests', '', '## Report', 'One line per finding, most severe first.'] },
-      'api-endpoint': { note: 'Yours · 11 lines', where: 'Yours. Saved in ~/.local/share/jackfield/templates/api-endpoint.md', own: true, lines: ['---', 'name: {name}', 'description: {description}', '---', '', '## Request', '', '## Response', '', '## Errors'] }
+      'Default': { note: 'Header and one paragraph', where: 'Built in. It can’t be changed. {name} becomes the new skill’s name.', lines: ['---', 'name: {name}', 'description: A concise one-line summary of what this skill does.', 'metadata:', '  category: uncategorized', '---', '', '# {name}', '', 'Explain what the skill does, when it should be invoked, and how it behaves.'] },
+      'review-checklist': { note: 'Yours · 11 lines', where: 'Yours. Saved in ~/.local/share/jackfield/templates/review-checklist.md', own: true, lines: ['---', 'name: {name}', 'description: Review a change for bugs and missing tests.', '---', '', '## Look for', '- Bugs and risky patterns', '- Missing tests', '', '## Report', 'One line per finding, most severe first.'] },
+      'api-endpoint': { note: 'Yours · 10 lines', where: 'Yours. Saved in ~/.local/share/jackfield/templates/api-endpoint.md', own: true, lines: ['---', 'name: {name}', 'description: Describe one API endpoint.', '---', '', '## Request', '', '## Response', '', '## Errors'] }
     };
     const empty = st === 'no templates of yours';
-    const sel = S.sel || (st === 'yours' ? 'review-checklist' : 'Step by step');
+    const sel = S.sel || (st === 'yours' ? 'review-checklist' : 'Default');
     const mk = (n) => ({ name: n, note: T[n].note, on: sel === n && st !== 'new', pick: () => set({ sel: n, st: st === 'new' ? 'built-in' : S.st, stFor: P.state ?? null }) });
-    v.builtIn = ['Blank', 'Step by step', 'Checklist'].map(mk);
+    v.builtIn = ['Default'].map(mk);
     v.own = empty ? [] : ['review-checklist', 'api-endpoint'].filter(n => n !== 'api-endpoint' || st === 'saved').map(mk);
     if (!empty && st !== 'saved') v.own = [mk('review-checklist')];
     v.noOwn = v.own.length === 0;
@@ -261,7 +269,7 @@ def templates():
     v.newOne = () => go('new', { newName: S.newName ?? 'api-endpoint' });
     const name = S.newName ?? 'api-endpoint';
     const ok = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && name.length <= 64;
-    const taken = ['blank', 'review-checklist'].includes(name);
+    const taken = ['review-checklist'].includes(name);
     v.newName = name; v.onName = (e) => set({ newName: e.target.value });
     v.badName = !ok || taken;
     v.ruleText = !name ? 'Give it a name.' : taken ? 'You already have a template called ' + name + '.' : ok ? 'Lowercase letters, numbers and dashes. ✓' : 'Use lowercase letters, numbers and dashes only, like api-endpoint.';
@@ -270,7 +278,7 @@ def templates():
     v.cancel = () => go('built-in');
     v.saved = st === 'saved' && !S.gone; v.dismiss = () => set({ gone: true });'''
     return add(page(file='TA-02-Templates.dc.html', title='Templates', tool='templates', h1='Templates',
-                    lede='Starting layouts for new skills. New skill offers them as a starting point; the three built-in ones can’t be changed.',
+                    lede='Starting layouts for new skills. New skill offers your templates plus the built-in default, which can’t be changed.',
                     body=body, code=code, states=['built-in', 'yours', 'new', 'saved', 'no templates of yours'], height=1100))
 
 
@@ -284,7 +292,7 @@ def profiles():
               </div>
             </sc-if>
             <button type="button" class="sm-btn">New profile</button>
-            <a href="TA-12-Suggest-profile.dc.html" style="font-size: 13.5px">Suggest one for a project (AI)</a>
+            <p class="sm-hint" style="margin: 0">Suggest a profile for a project with AI: not drawn in Round 9 yet (see the plan).</p>
           </div>
           <div class="tp-stack">
             <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
@@ -312,7 +320,7 @@ def profiles():
                 <h2 id="pf-pv" tabindex="-1">Turn on Frontend work</h2>
                 <ul class="tp-p" style="margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
                   <li><strong>Turns on 4 copies:</strong> frontend-design and frontend-patterns in Codex, react-best-practices in Claude Code and Codex.</li>
-                  <li>Already on: 6 copies. Nothing else changes.</li>
+                  <li>Already on: 5 copies. Nothing else changes.</li>
                   <li><strong>Can’t turn on</strong> ui-craft: it isn’t installed in either agent. Profiles never install. <a href="TA-01-Install.dc.html">Install it</a></li>
                   <li>webapp-testing is different in Claude Code. It stays as it is; <a href="A08-Needs-Attention.dc.html">fix it in Needs attention</a>.</li>
                 </ul>
@@ -367,18 +375,18 @@ def update_from_folder():
     <p role="alert" class="tp-err" style="margin-bottom: 12px">''' + ICON_ERR + '''<span>The Claude Code copy changed on disk after you reviewed it. Nothing was replaced. Review it again.</span></p>
   </sc-if>
   <div class="tp-row"><button type="button" class="sm-btn sm-btn--accent" disabled="{{ cantApply }}" onClick="{{ apply }}">{{ applyLabel }}</button><button type="button" class="sm-btn" onClick="{{ cancel }}">Cancel review</button></div>
-  <p class="sm-hint" style="margin: 10px 0 0">A full copy of the folder as it is now is kept first, so you can roll back.</p>
+  <p class="sm-hint" style="margin: 10px 0 0">A full copy of the folder as it is now is kept first, so you can roll back. To have AI explain the change or test old vs new, see <a href="TA-44-Update-review-AI.dc.html">TA-44</a>.</p>
   <details style="margin-top: 14px; border-top: 1px solid var(--line-subtle); padding-top: 8px">
     <summary>Earlier versions of this copy (3)</summary>
     <div class="tp-runs"><ul>
       <li><span style="min-width: 130px">22 Nov, 14:05</span><span style="flex: 1 1 200px">Before an edit in Jackfield</span><button type="button" class="sm-btn" style="height: 28px">Review a roll back…</button></li>
       <li><span style="min-width: 130px">12 Nov, 09:40</span><span style="flex: 1 1 200px">Before Update from folder</span><button type="button" class="sm-btn" style="height: 28px">Review a roll back…</button></li>
-      <li><span style="min-width: 130px">3 Nov, 18:12</span><span style="flex: 1 1 200px">Before Shorten (AI, claude-haiku-5-5)</span><button type="button" class="sm-btn" style="height: 28px">Review a roll back…</button></li>
+      <li><span style="min-width: 130px">3 Nov, 18:12</span><span style="flex: 1 1 200px">Before Shorten with AI (claude-haiku-5-5)</span><button type="button" class="sm-btn" style="height: 28px">Review a roll back…</button></li>
     </ul></div>
     <p class="sm-hint" style="margin: 6px 0 0">The newest five are kept for each copy.</p>
   </details>''', 'u-3', '{{ s2style }}') + '''
         </div>
-''' + undo('isDone', 'Replaced the Claude Code copy of code-review.', 'undo', 'dismiss')
+  <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Replaced the Claude Code copy of code-review. To go back, review a roll back under Earlier versions.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
     code = '''    const reviewing = st !== 'choose';
     v.reviewing = reviewing; v.folder = reviewing ? '~/src/team-skills/code-review' : 'No folder chosen';
     v.s2style = reviewing ? '' : 'opacity: .6';
@@ -434,9 +442,9 @@ def skill_copies():
         <sc-if value="{{ isPartly }}" hint-placeholder-val="{{ false }}">
           <div class="tp-verdict bad" role="alert" style="margin-bottom: 12px"><div><h3>Turned off 2 of 3 copies</h3><p class="tp-p">Couldn’t change ui-craft in Cursor: its folder is read-only. The other two are off and can be undone. <button type="button" class="sm-btn" style="height: 28px; padding: 0 10px">Try ui-craft again</button></p></div></div>
         </sc-if>
-        <div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Skill copies. 186 copies, showing 8.</caption><thead><tr><th scope="col"><span class="tp-sr">Select</span></th><th scope="col">Skill</th><th scope="col">Agent</th><th scope="col">Folder</th><th scope="col">State</th><th scope="col">Tags</th></tr></thead><tbody>
+        <div class="tp-box"><table class="tp-tbl tp-cards"><caption class="tp-sr">Skill copies. 186 copies, showing 8.</caption><thead><tr><th scope="col"><span class="tp-sr">Select</span></th><th scope="col">Skill</th><th scope="col">Agent</th><th scope="col">Folder</th><th scope="col">State</th><th scope="col">Tags</th></tr></thead><tbody>
           <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
-            <tr class="{{ r.rowCls }}"><td><input type="checkbox" checked="{{ r.checked }}" onChange="{{ r.toggle }}" aria-label="{{ r.label }}"></td><td><strong>{{ r.skill }}</strong></td><td><span class="tp-row" style="gap: 6px; flex-wrap: nowrap"><span class="agm" data-a="{{ r.agent }}" aria-hidden="true"></span>{{ r.agent }}</span></td><td class="tp-mono" style="color: var(--mute)">{{ r.path }}</td><td><span class="{{ r.cls }}">{{ r.word }}</span></td><td><sc-if value="{{ r.hasTag }}" hint-placeholder-val="{{ true }}"><span class="pill">{{ r.tag }}</span></sc-if></td></tr>
+            <tr class="{{ r.rowCls }}"><td><input type="checkbox" checked="{{ r.checked }}" onChange="{{ r.toggle }}" aria-label="{{ r.label }}"></td><td><strong>{{ r.skill }}</strong></td><td><span class="tp-row" style="gap: 6px; flex-wrap: nowrap"><span class="agm" data-a="{{ r.agent }}" aria-hidden="true"></span>{{ r.agent }}</span></td><td class="tp-mono tp-c-path" style="color: var(--mute)">{{ r.path }}</td><td class="tp-c-state"><span class="{{ r.cls }}">{{ r.word }}</span></td><td><sc-if value="{{ r.hasTag }}" hint-placeholder-val="{{ true }}"><span class="pill">{{ r.tag }}</span></sc-if></td></tr>
           </sc-for>
         </tbody></table></div>
         <p class="sm-hint" style="margin: 8px 0 0">Showing 8 of 186 copies. Scroll for more; selection is kept while you filter.</p>

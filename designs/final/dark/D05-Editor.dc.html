@@ -112,6 +112,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
 
   <main class="sm-main" style="max-width: 1360px">
+    <div role="note" style="margin: 20px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--raise); border-radius: 12px; font-size: 14px; line-height: 1.5; color: var(--ink)"><strong>Round 9:</strong> “Edit with AI” in the toolbar and “Improve with AI” under Description are drawn on <a href="TD-35-Editor-AI.dc.html">TA-35</a>.</div>
     <div style="position: sticky; top: 0; z-index: 3; background: var(--bg); border-bottom: 1px solid var(--line); padding: 20px 0 16px; display: flex; align-items: center; gap: 14px 20px; flex-wrap: wrap">
       <div style="flex: 1 1 440px; min-width: 0">
         <nav aria-label="Breadcrumb" style="display: flex; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="D01-Skills.dc.html" style="color: var(--mute)">Skills</a><span aria-hidden="true">/</span><a href="D04-Skill-Page.dc.html" style="color: var(--mute)">test-driven-development</a><span aria-hidden="true">/</span><span aria-current="page">Edit</span></nav>
@@ -130,7 +131,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
           <label class="sm-label" for="a-desc">Description</label>
           <p class="sm-hint" id="a-desc-hint" style="margin: 4px 0 10px">Agents read this to decide when to use the skill. One or two plain sentences.</p>
           <textarea id="a-desc" class="sm-textarea" rows="3" aria-describedby="a-desc-hint a-desc-size" value="{{ desc }}" onChange="{{ onDesc }}"></textarea>
-          <p class="sm-hint" id="a-desc-size" style="margin: 8px 0 0">Uses about 2% of Claude’s skill list space.</p>
+          <p class="sm-hint" id="a-desc-size" style="margin: 8px 0 0">{{ descCount }}</p>
         </div>
 
         <div>
@@ -181,7 +182,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
             </span>
           </label>
         </sc-for>
-        <div style="border-top: 1px solid var(--line-subtle); padding-top: 12px; font-size: 13px; line-height: 1.5; color: var(--mute)">{{ summary }} <a href="#">Compare OpenCode’s version</a></div>
+        <div style="border-top: 1px solid var(--line-subtle); padding-top: 12px; font-size: 13px; line-height: 1.5; color: var(--mute)">{{ summary }} <a href="TD-45-Skill-copies-AI.dc.html">Compare OpenCode’s version</a></div>
       </aside>
     </div>
   </main>
@@ -214,7 +215,7 @@ const CLS = { on: 'sm-status is-on', diff: 'sm-status is-different', none: 'sm-s
 const DESC = 'Write the failing test first, then the smallest code that makes it pass. Use when adding a feature or fixing a bug.';
 const BODY = '# Test-driven development\n\nWrite a test that fails for the right reason before you change any\ncode. Then write the least code that makes it pass, and tidy up while\nthe tests stay green.\n\n## When to use it\n\n- Adding a feature with clear inputs and outputs.\n- Fixing a bug: first write a test that shows the bug.\n- Changing code that has no tests yet.\n\n## Steps\n\n1. Write one small test for the next behavior. Run it and watch it fail.\n2. Write the simplest code that makes it pass.\n3. Run the whole suite. Tidy up only while everything is green, then commit.\n4. Repeat with the next behavior.\n\n## Don’t\n\n- Write several tests before any code.\n- Change a test just to make it pass.\n- Skip the failing run: a test that never failed proves nothing.\n';
 function noteFor(k, on) {
-  if (k === 'diff') return on ? { note: 'Its own version will be replaced by this one. The old file goes to Trash.', noteCls: 'is-different' } : { note: 'Has its own version, so it is left out. Tick to replace it.', noteCls: 'is-different' };
+  if (k === 'diff') return on ? { note: 'Its own version will be replaced by this one. The old file goes to Trash.', noteCls: 'is-different' } : { note: 'Has its own version. Selecting it replaces its description, instructions and editable metadata.', noteCls: 'is-different' };
   if (k === 'none') return on ? { note: 'A new copy will be added here.', noteCls: 'sm-hint' } : { note: 'No copy here. Tick to add one.', noteCls: 'sm-hint' };
   return { note: on ? 'Will be updated.' : 'Will keep the old version.', noteCls: 'sm-hint' };
 }
@@ -229,7 +230,7 @@ class Component extends DCLogic {
     return {
       theme: dark ? 'dark' : 'light',
       toggleTheme: () => this.setState({ dark: !dark }),
-      desc: this.state.desc, body: this.state.body,
+      descCount: this.state.desc.length + ' / 1024', desc: this.state.desc, body: this.state.body,
       onDesc: (e) => this.setState({ desc: e.target.value, dirty: true }),
       onBody: (e) => this.setState({ body: e.target.value, dirty: true }),
       isWrite: write, isPreview: !write,

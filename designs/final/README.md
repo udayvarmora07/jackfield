@@ -39,6 +39,15 @@ no longer match the canvas byte for byte. Every other file is an unmodified copy
 
 The build spec that uses these boards is `docs/61-redesign-build-spec-2026-11-27.md`.
 
+## Review fixes (2026-11-30, canvas version 66)
+
+A review of every board against the code; the fixes are listed in `ui-progress.md` → "Review
+fixes". Main-screen boards were edited by `designs/generator-round-7/fix_main.py` (each edit
+applied to the light board and its dark twin; `mkdark.py` maps the links). A10, A11, A12,
+ATA-04 and ATA-09, and the Round 7 boards TA-00 and TA-09…TA-22, now say inside the board that
+a later board replaces them. `TD-05P` is new. These files match canvas version 66, except
+ATA-07/08 and ATD-07/08 as noted above.
+
 ## Round 9 additions (2026-11-30, canvas version 65)
 
 `TA-34`…`TA-45` (light) and `TD-34`…`TD-45` (dark): AI in context. Every AI feature sits next

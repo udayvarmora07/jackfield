@@ -116,6 +116,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
 
   <main class="sm-main" style="max-width: 1280px">
+    <div role="note" style="margin: 20px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--raise); border-radius: 12px; font-size: 14px; line-height: 1.5; color: var(--ink)"><strong>Round 9:</strong> “Describe it, and AI drafts it” as an equal first choice is drawn on <a href="TD-36-New-skill-AI.dc.html">TA-36</a>. A place that already has the name is flagged beside that place.</div>
     <div style="padding: 28px 0 22px">
       <nav aria-label="Breadcrumb" style="display: flex; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="D01-Skills.dc.html" style="color: var(--mute)">Skills</a><span aria-hidden="true">/</span><span aria-current="page">New skill</span></nav>
       <h1 style="margin: 0; font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -.02em">New skill</h1>
@@ -213,8 +214,7 @@ const PLACES = [
 ];
 const TEMPLATES = [
   { id: 'blank', name: 'Blank', desc: 'Just a title', body: '' },
-  { id: 'steps', name: 'Step by step', desc: 'When, steps, don’ts', body: '\n## When to use it\n\n- \n\n## Steps\n\n1. \n\n## Don’t\n\n- \n' },
-  { id: 'check', name: 'Checklist', desc: 'Things to check', body: '\n## Check\n\n- [ ] \n- [ ] \n' }
+  { id: 'steps', name: 'Step by step', desc: 'A Steps list', body: '\n## Steps\n\n1. \n' }
 ];
 const OK = 'M4 12l5 5L20 6', NO = 'M6 6l12 12M18 6L6 18', WAIT = 'M8 12h8';
 function check(name) {
@@ -224,16 +224,15 @@ function check(name) {
   const shape = !/^-|-$|--/.test(name);
   const unique = EXISTING.indexOf(name) < 0;
   const r = (pass, text) => ({ cls: 'rule ' + (empty ? 'wait' : (pass ? 'ok' : 'no')), icon: empty ? WAIT : (pass ? OK : NO), sr: empty ? 'To do: ' : (pass ? 'Done: ' : 'Not yet: '), text: text });
-  return { valid: !empty && chars && len && shape && unique, rules: [
-    r(chars, 'Small letters, numbers and dashes only'),
-    r(len, 'Up to 64 characters (' + name.length + ' used)'),
-    r(shape, 'Starts and ends with a letter or number, no double dashes'),
-    r(unique, unique ? 'No other skill has this name' : 'A skill called ' + name + ' already exists')
+  return { valid: !empty && chars && len && shape, rules: [
+    r(chars, 'Lowercase letters, numbers and hyphens'),
+    r(shape, 'Single hyphens between words'),
+    r(len, '64 characters or fewer')
   ] };
 }
 function title(name) { const t = name.replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); }
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { name: 'explain-code', desc: 'Explain what a piece of code does in plain words, step by step. Use when someone asks “what does this do?”', ticks: [true, true, false, false, false], tpl: 'steps', undo: null, dark: null }; }
+  constructor(props) { super(props); this.state = { name: 'explain-code', desc: 'Explain what a piece of code does in plain words, step by step. Use when someone asks “what does this do?”', ticks: [true, false, false, false, false], tpl: 'blank', undo: null, dark: null }; }
   renderVals() {
     const dark = this.state.dark === null ? !!(this.props.dark ?? true) : this.state.dark;
     const name = this.state.name; const c = check(name);

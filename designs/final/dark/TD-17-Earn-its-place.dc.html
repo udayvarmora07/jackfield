@@ -81,12 +81,25 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 /* Agent marks added in design system v12 (from ATA-01). */
 [data-a="Command Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Cursor"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23'/%3E%3C/svg%3E")}[data-a="Custom agent"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3' stroke-dasharray='3.2 2.6'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Gemini"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'/%3E%3C/svg%3E")}
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--raise);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
 /* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
 .tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
 .tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
 .tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
-.tp-side h2{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
-.tp-side h3{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
 .tp-side ul{list-style:none;margin:0;padding:0}
 .tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
 .tp-side li a:hover{background:var(--raise)}
@@ -210,7 +223,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       <a class="sm-nav__link" href="ATD-01-Skills.dc.html">Skills</a>
       <a class="sm-nav__link" href="D08-Needs-Attention.dc.html">Needs attention<span class="sm-nav__count">3</span></a>
       <a class="sm-nav__link" href="D09-Trash-Backups.dc.html">Trash &amp; backups</a>
-      <a class="sm-nav__link" href="TD-00-Advanced.dc.html" aria-current="page">Advanced</a>
+      <a class="sm-nav__link" href="TD-40-Advanced-no-AI.dc.html" aria-current="page">Advanced</a>
     </nav>
     <div style="flex: 1 1 auto"></div>
     <a class="sm-search" href="D13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
@@ -219,16 +232,17 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
   <nav class="tp-tabs" aria-label="Main">
     <a href="ATD-01-Skills.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Skills</a>
-    <a href="D08-Needs-Attention.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Attention · 3</a>
-    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash</a>
-    <a href="TD-00-Advanced.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
+    <a href="D08-Needs-Attention.dc.html" style="text-align: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash &amp; backups</a>
+    <a href="TD-40-Advanced-no-AI.dc.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
   </nav>
 
   <main class="sm-main" style="max-width: 1240px">
+    <div role="note" class="tp-replaced"><strong>Replaced.</strong> Does it earn its place? now sits in the skill page’s Testing section: <a href="TD-34-Skill-page-AI.dc.html">TA-34</a>.</div>
     <div class="tp-wrap">
       <nav class="tp-side" aria-label="Tools">
-        <a class="all" href="TD-00-Advanced.dc.html"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All tools</a>
-        <h2>Add skills</h2>
+        <a class="all" href="TD-40-Advanced-no-AI.dc.html"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All tools</a>
+        <p class="tp-side-g">Add skills</p>
         <ul>
           <li><a href="TD-01-Install.dc.html">Install</a></li>
           <li><a href="TD-02-Templates.dc.html">Templates</a></li>
@@ -236,50 +250,21 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
           <li><a href="TD-04-Update-from-folder.dc.html">Update from folder</a></li>
           <li><a href="TD-05-Skill-copies.dc.html">Skill copies</a></li>
         </ul>
-        <h2>Check my setup</h2>
+        <p class="tp-side-g">Check my setup</p>
         <ul>
           <li><a href="TD-06-Quality.dc.html">Quality</a></li>
           <li><a href="TD-07-Where-agents-look.dc.html">Where agents look</a></li>
           <li><a href="TD-08-Doctor.dc.html">Doctor</a></li>
         </ul>
-        <h2>AI assist</h2>
+        <p class="tp-side-g">Settings</p>
         <ul>
-          <li><a href="TD-09-Connection.dc.html">Connection</a></li>
-        </ul>
-        <h3>Write</h3>
-        <ul>
-          <li><a href="TD-10-Draft.dc.html">Draft a skill</a></li>
-          <li><a href="TD-11-Improve.dc.html">Improve a description</a></li>
-          <li><a href="TD-12-Suggest-profile.dc.html">Suggest a profile</a></li>
-          <li><a href="TD-13-Porting-notes.dc.html">Porting notes</a></li>
-          <li><a href="TD-14-Ask.dc.html">Ask your library</a></li>
-        </ul>
-        <h3>Test</h3>
-        <ul>
-          <li><a href="TD-15-Trigger-test.dc.html">Trigger test</a></li>
-          <li><a href="TD-16-Does-it-help.dc.html">Does it help?</a></li>
-          <li><a href="TD-17-Earn-its-place.dc.html" aria-current="page">Does it earn its place?</a></li>
-        </ul>
-        <h3>Shorten</h3>
-        <ul>
-          <li><a href="TD-18-Shorten.dc.html">Shorten a skill</a></li>
-          <li><a href="TD-19-Fit-budget.dc.html">Fit the listing budget</a></li>
-        </ul>
-        <h3>Find conflicts</h3>
-        <ul>
-          <li><a href="TD-20-Contradictions.dc.html">Contradiction check</a></li>
-          <li><a href="TD-21-Overlap.dc.html">Overlap check</a></li>
-          <li><a href="TD-22-Explain-risk.dc.html">Explain risk findings</a></li>
-        </ul>
-        <h2>Settings</h2>
-        <ul>
-          <li><a href="ATD-04-Settings.dc.html">Settings</a></li>
+          <li><a href="TD-39-Settings-AI.dc.html">Settings</a></li>
           <li><a href="ATD-05-What-to-track.dc.html">What to track</a></li>
         </ul>
       </nav>
       <div class="tp-content">
         <div class="tp-head">
-          <nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="TD-00-Advanced.dc.html" style="color: var(--mute)">Advanced</a><span aria-hidden="true">/</span><span>AI assist</span><span aria-hidden="true">/</span><span>Test</span></nav>
+          <nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="TD-40-Advanced-no-AI.dc.html" style="color: var(--mute)">Advanced</a><span aria-hidden="true">/</span><span>AI assist</span><span aria-hidden="true">/</span><span>Test</span></nav>
           <h1>Does it earn its place?</h1>
           <p class="tp-lede">Leave out one section of a skill, or the whole skill, and run its test cases. If results aren’t worse, that part can go and every load gets cheaper.</p>
         </div>
@@ -304,7 +289,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   <div class="tp-row" style="margin-top: 16px">
     <button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">{{ sendLabel }}</button>
     <sc-if value="{{ isError }}" hint-placeholder-val="{{ false }}">
-      <p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service. Check it in <a href="TD-09-Connection.dc.html">Connection</a>, then try again. Nothing was changed.</span></p>
+      <p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service. Check it in <a href="TD-39-Settings-AI.dc.html">Settings → AI service</a>, then try again. Nothing was changed.</span></p>
     </sc-if>
   </div>
 </section>
@@ -323,7 +308,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
     <sc-if value="{{ vUnsure }}" hint-placeholder-val="{{ false }}">
       <div class="tp-verdict"><div><span class="pill unk" style="margin-bottom: 6px">Can’t tell</span><h3>The results vary too much to decide</h3><p class="tp-p">Nothing is proposed. Run more times, or add test cases that this section is meant to help with.</p></div></div>
     </sc-if>
-    <p class="sm-hint" style="margin: 10px 0 0">Results are only as good as the skill’s test cases. Ties count as “not worse”.</p>
+    <p class="sm-hint" style="margin: 10px 0 0">Results are only as good as the skill’s test cases. “Not worse” allows a drop of up to 10 percentage points, so small losses still count as not worse.</p>
   </sc-if>
 </section>
         </div>
@@ -336,6 +321,18 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 <script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": true}, "state": {"editor": "enum", "options": ["ready", "result", "error", "keep it", "can’t tell"], "default": "result"}, "$preview": {"width": 1440, "height": 1300}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
   renderVals() {
     const S = this.state, P = this.props;
     const dark = S.dark === null ? !!(P.dark ?? true) : S.dark;
@@ -351,7 +348,8 @@ class Component extends DCLogic {
     v.vKeep = st === 'keep it'; v.vUnsure = st === 'can’t tell'; v.vRemove = !v.vKeep && !v.vUnsure;
     if (v.vKeep || v.vUnsure) { v.isResult = true; v.resStyle = ''; }
 
-    v.theme = dark ? 'dark' : 'light';
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
     v.toggleTheme = () => this.setState({ dark: !dark });
     return v;
   }

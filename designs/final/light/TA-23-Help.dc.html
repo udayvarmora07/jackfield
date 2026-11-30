@@ -81,12 +81,25 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 
 /* Agent marks added in design system v12 (from ATA-01). */
 [data-a="Command Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Cursor"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23'/%3E%3C/svg%3E")}[data-a="Custom agent"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3' stroke-dasharray='3.2 2.6'/%3E%3C/g%3E%3C/svg%3E")}[data-a="Gemini"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81'/%3E%3C/svg%3E")}
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--raise);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
 /* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
 .tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
 .tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
 .tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
-.tp-side h2{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
-.tp-side h3{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
 .tp-side ul{list-style:none;margin:0;padding:0}
 .tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
 .tp-side li a:hover{background:var(--raise)}
@@ -210,7 +223,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
       <a class="sm-nav__link" href="ATA-01-Skills.dc.html">Skills</a>
       <a class="sm-nav__link" href="A08-Needs-Attention.dc.html">Needs attention<span class="sm-nav__count">3</span></a>
       <a class="sm-nav__link" href="A09-Trash-Backups.dc.html">Trash &amp; backups</a>
-      <a class="sm-nav__link" href="TA-00-Advanced.dc.html">Advanced</a>
+      <a class="sm-nav__link" href="TA-40-Advanced-no-AI.dc.html">Advanced</a>
     </nav>
     <div style="flex: 1 1 auto"></div>
     <a class="sm-search" href="A13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
@@ -219,9 +232,9 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   </header>
   <nav class="tp-tabs" aria-label="Main">
     <a href="ATA-01-Skills.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Skills</a>
-    <a href="A08-Needs-Attention.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Attention · 3</a>
-    <a href="A09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash</a>
-    <a href="TA-00-Advanced.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
+    <a href="A08-Needs-Attention.dc.html" style="text-align: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="A09-Trash-Backups.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Trash &amp; backups</a>
+    <a href="TA-40-Advanced-no-AI.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Advanced</a>
   </nav>
 
   <main class="sm-main" style="max-width: 1240px">
@@ -235,14 +248,14 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
         </div>
         <div class="tp-stack">
           <section class="step" aria-labelledby="h-k"><h2 id="h-k">Keyboard shortcuts</h2><p class="sm-hint" style="margin: 0 0 10px">They never fire while you type in a field.</p>
-            <div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Keyboard shortcuts</caption><tbody><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">/</span></td><td>Search skills, actions and pages</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Ctrl</span><span class="sm-kbd" style="margin-right: 4px">K</span></td><td>Search, from anywhere (⌘ K on a Mac)</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">?</span></td><td>Show these shortcuts</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Esc</span></td><td>Close search, a panel or a dialog; cancel a confirm</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">↑</span><span class="sm-kbd" style="margin-right: 4px">↓</span></td><td>Move through search results</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Enter</span></td><td>Open the highlighted result</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">J</span><span class="sm-kbd" style="margin-right: 4px">K</span></td><td>Needs attention: next and previous item</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">F</span></td><td>Needs attention: fix the current item, with a preview</td></tr></tbody></table></div></section>
+            <div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Keyboard shortcuts</caption><tbody><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">/</span></td><td>Search skills, actions and pages</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Ctrl</span><span class="sm-kbd" style="margin-right: 4px">K</span></td><td>Search, from anywhere (⌘ K on a Mac)</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">?</span></td><td>Show these shortcuts</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Esc</span></td><td>Close search, a panel or a dialog; cancel a confirm</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">↑</span><span class="sm-kbd" style="margin-right: 4px">↓</span></td><td>Move through search results</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Enter</span></td><td>Open the highlighted result</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Ctrl</span><span class="sm-kbd" style="margin-right: 4px">S</span></td><td>Save while editing (⌘ S on a Mac)</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">J</span><span class="sm-kbd" style="margin-right: 4px">K</span></td><td>Needs attention: next and previous item</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">F</span></td><td>Needs attention: fix the current item, with a preview</td></tr></tbody></table></div></section>
           <section class="step" aria-labelledby="h-w"><h2 id="h-w">What the words in the table mean</h2>
             <div class="tp-box" style="margin-top: 8px"><table class="tp-tbl"><caption class="tp-sr">Status words</caption><tbody><tr><td style="white-space: nowrap"><span class="pill ok">On</span></td><td>The agent has this skill and it is switched on.</td></tr><tr><td style="white-space: nowrap"><span class="pill off">Off</span></td><td>The skill is there but switched off. Its files are kept.</td></tr><tr><td style="white-space: nowrap"><span class="pill off">Off in agent settings</span></td><td>The agent’s own settings switch it off. Change it there, or from the side panel.</td></tr><tr><td style="white-space: nowrap"><span class="pill warn">Different</span></td><td>This copy’s text differs from the other agents’ copies.</td></tr><tr><td style="white-space: nowrap"><span class="pill warn">Version 1 / Version 2</span></td><td>Copies are split evenly between two versions. You choose which wins.</td></tr><tr><td style="white-space: nowrap"><span class="pill bad">Can’t read</span></td><td>The file is damaged or can’t be opened.</td></tr><tr><td style="white-space: nowrap"><span class="pill info">Linked elsewhere</span></td><td>A link to a folder Jackfield won’t follow. The agent may still read it.</td></tr><tr><td style="white-space: nowrap"><span class="pill off">Not a skill</span></td><td>A file or hidden folder that isn’t a skill, such as README.md.</td></tr><tr><td style="white-space: nowrap"><span class="pill unk">Unknown</span></td><td>Jackfield can’t see this, for example whether an agent loaded a skill in a session.</td></tr><tr><td style="white-space: nowrap"><span class="pill off">–</span></td><td>This agent doesn’t have the skill.</td></tr></tbody></table></div></section>
           <div class="tp-grid2">
-            <section class="tp-stat" aria-labelledby="h-s"><h2 id="h-s" class="sm-cap">Is it safe to click?</h2><p class="tp-p" style="margin: 0">Anything that changes files shows what will change first. After it, Undo appears. Removed skills go to <a href="A09-Trash-Backups.dc.html">Trash</a> until you empty it.</p></section>
-            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Jackfield</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>0.4.1</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/jackfield</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1) unless you start it otherwise. No account, nothing in the cloud.</dd></dl></section>
+            <section class="tp-stat" aria-labelledby="h-s"><h2 id="h-s" class="sm-cap">Is it safe to click?</h2><p class="tp-p" style="margin: 0">Anything that changes files shows what will change first. Most changes then offer Undo; where Undo isn’t possible, such as Delete permanently, the dialog says so before you confirm. Removed skills go to <a href="A09-Trash-Backups.dc.html">Trash</a> until you empty it.</p></section>
+            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Jackfield</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>1.1.0</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/jackfield</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1) unless you start it otherwise. No account, nothing in the cloud.</dd></dl></section>
           </div>
-          <p class="tp-p">Something wrong? Run <a href="TA-08-Doctor.dc.html">Doctor</a> first. Its report shows what Jackfield saw, without your skills’ text, so it’s safe to include when you report a problem.</p>
+          <p class="tp-p">Something wrong? Run <a href="TA-08-Doctor.dc.html">Doctor</a> first. Its report shows what Jackfield saw. It doesn’t include your skills’ text, but it does list folder paths and skill names, so read it before you share it.</p>
         </div>
       </div>
     </div>
@@ -251,7 +264,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
     <div class="tp-dlg-bg">
       <section class="tp-dlg" role="dialog" aria-modal="true" aria-labelledby="h-dlg" style="max-width: 520px">
         <div class="tp-row" style="justify-content: space-between"><h2 id="h-dlg" tabindex="-1">Keyboard shortcuts</h2><button type="button" class="sm-btn sm-btn--icon" aria-label="Close" onClick="{{ close }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-        <div class="tp-box" style="margin-top: 12px"><table class="tp-tbl"><caption class="tp-sr">Keyboard shortcuts</caption><tbody><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">/</span></td><td>Search skills, actions and pages</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Ctrl</span><span class="sm-kbd" style="margin-right: 4px">K</span></td><td>Search, from anywhere (⌘ K on a Mac)</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">?</span></td><td>Show these shortcuts</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Esc</span></td><td>Close search, a panel or a dialog; cancel a confirm</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">↑</span><span class="sm-kbd" style="margin-right: 4px">↓</span></td><td>Move through search results</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Enter</span></td><td>Open the highlighted result</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">J</span><span class="sm-kbd" style="margin-right: 4px">K</span></td><td>Needs attention: next and previous item</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">F</span></td><td>Needs attention: fix the current item, with a preview</td></tr></tbody></table></div>
+        <div class="tp-box" style="margin-top: 12px"><table class="tp-tbl"><caption class="tp-sr">Keyboard shortcuts</caption><tbody><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">/</span></td><td>Search skills, actions and pages</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Ctrl</span><span class="sm-kbd" style="margin-right: 4px">K</span></td><td>Search, from anywhere (⌘ K on a Mac)</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">?</span></td><td>Show these shortcuts</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Esc</span></td><td>Close search, a panel or a dialog; cancel a confirm</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">↑</span><span class="sm-kbd" style="margin-right: 4px">↓</span></td><td>Move through search results</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Enter</span></td><td>Open the highlighted result</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">Ctrl</span><span class="sm-kbd" style="margin-right: 4px">S</span></td><td>Save while editing (⌘ S on a Mac)</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">J</span><span class="sm-kbd" style="margin-right: 4px">K</span></td><td>Needs attention: next and previous item</td></tr><tr><td style="white-space: nowrap"><span class="sm-kbd" style="margin-right: 4px">F</span></td><td>Needs attention: fix the current item, with a preview</td></tr></tbody></table></div>
         <p class="sm-hint" style="margin: 10px 0 0"><a href="TA-23-Help.dc.html">All help</a> · Esc closes</p>
       </section>
     </div>
@@ -261,6 +274,18 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 <script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["page", "shortcuts sheet"], "default": "page"}, "$preview": {"width": 1440, "height": 1400}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
   renderVals() {
     const S = this.state, P = this.props;
     const dark = S.dark === null ? !!(P.dark ?? false) : S.dark;
@@ -269,7 +294,8 @@ class Component extends DCLogic {
     const set = (o) => this.setState(o);
     const v = {};
     v.sheet = st === 'shortcuts sheet' && !S.closed; v.close = () => set({ closed: true });
-    v.theme = dark ? 'dark' : 'light';
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
     v.toggleTheme = () => this.setState({ dark: !dark });
     return v;
   }

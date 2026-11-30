@@ -59,6 +59,15 @@ CTX_CSS = r"""
 .ai-moved li{display:flex;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line-subtle);font-size:13.5px;color:var(--ink-2)}
 .ai-moved li b{min-width:200px;color:var(--ink);font-weight:600}
 @media (max-width:640px){.ai-panel{top:auto;height:86%;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0}}
+/* The panel never covers what it talks about: on wide screens the page moves aside; narrower, a scrim dims it. */
+@media (min-width:1100px){.sm-root.has-panel .sm-main{margin-left:24px!important;margin-right:484px!important;max-width:none!important}}
+.ai-scrim{display:none}
+@media (max-width:1099px){.ai-scrim{display:block;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.32)}}
+.ai-panel .sent{max-height:180px;overflow:auto;box-shadow:inset 0 -10px 8px -8px rgba(0,0,0,.12)}
+.ai-panel .ai-scrollhint,.ai-inline .ai-scrollhint{margin:4px 0 0;font-size:12px;color:var(--mute)}
+.ai-inline{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.ai-inline .sent{font-size:12.5px;max-height:160px;overflow:auto}
+.ai-inline h3{margin:0 0 6px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
 """
 common.EXTRA_CSS += CTX_CSS
 
@@ -71,8 +80,9 @@ def agm(name):
     return f'<span class="agm" data-a="{name}" aria-hidden="true"></span>'
 
 
-def ai_btn(label, fn, primary=False, small=True, cond='aiOn'):
-    cls = 'sm-btn' + (' sm-btn--sm' if small else '') + (' sm-btn--accent' if primary else '')
+def ai_btn(label, fn, small=True, cond='aiOn'):
+    # Rule 2: free facts first. An AI button is never the primary action on a card.
+    cls = 'sm-btn' + (' sm-btn--sm' if small else '')
     return f'<sc-if value="{{{{ {cond} }}}}" hint-placeholder-val="{{{{ true }}}}"><button type="button" class="{cls}" onClick="{{{{ {fn} }}}}">{label}</button></sc-if>'
 
 
@@ -84,28 +94,32 @@ def mini_egress(sent, size, note):
     i = _EG[0]
     return f'''<section aria-labelledby="eg-{i}"><h3 id="eg-{i}">What will be sent</h3>
   <p class="sm-hint" style="margin: 0 0 8px">{note}</p>
-  <pre class="sent">{sent}</pre>
+  <pre class="sent" tabindex="0" aria-label="Text that will be sent">{sent}</pre>
+  <p class="ai-scrollhint">If the text is cut off, scroll inside the box.</p>
   <dl class="tp-kv" style="margin-top: 10px"><dt>To</dt><dd>{TO}</dd><dt>Size</dt><dd>{size}</dd><dt>Today</dt><dd>{TODAY}</dd></dl>
 </section>'''
 
 
 def connect_form():
     return '''<div class="tp-verdict"><div><h3>Connect an AI service first</h3><p class="tp-p">This uses your own AI service and key. Set it up here once; every AI action on every page then uses it.</p></div></div>
-<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible service</option></select></div>
-<div><label class="tp-label" for="cn-k">Key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Jackfield. A saved key stays in Jackfield’s settings file on this computer.</p></div>
+<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select></div>
+<div><label class="tp-label" for="cn-m">Model</label><input id="cn-m" class="tp-input tp-mono" value="claude-haiku-5-5" style="max-width: none"></div>
+<div><label class="tp-label" for="cn-k">API key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Jackfield. A saved key stays in Jackfield’s settings file on this computer.</p></div>
 <p class="sm-hint" style="margin: 0">Spending limits start at 300,000 tokens per run and 2,000,000 per day. Change them in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>.</p>'''
 
 
 def panel(which, title, sub, check, result, result_foot, send='Send', busy='Sending to claude-haiku-5-5…', extra_body='', extra_foot=''):
     """One side panel. Shows when `is_<which>`; phase flags come from ctx_code()."""
     return f'''  <sc-if value="{{{{ is_{which} }}}}" hint-placeholder-val="{{{{ false }}}}">
-    <aside class="ai-panel" aria-labelledby="pn-{which}">
+    <div class="ai-scrim" aria-hidden="true" onClick="{{{{ close }}}}"></div>
+    <aside class="ai-panel" aria-labelledby="pn-{which}" aria-describedby="pn-{which}-k">
       <div class="ai-panel__h"><div style="flex: 1 1 auto; min-width: 0"><div class="tp-row" style="gap: 8px"><h2 id="pn-{which}" tabindex="-1">{title}</h2><span class="ai-src">Your AI service</span></div><p>{sub}</p></div>
-        <button type="button" class="sm-btn sm-btn--icon" aria-label="Close" onClick="{{{{ close }}}}">{ICON_X}</button></div>
+        <button type="button" class="sm-btn sm-btn--icon" aria-label="Close (Escape)" onClick="{{{{ close }}}}">{ICON_X}</button></div>
+      <p id="pn-{which}-k" class="tp-sr">Opening moves focus here. Escape closes the panel and returns focus to the button that opened it.</p>
       <div class="ai-panel__b">
         <sc-if value="{{{{ pNot }}}}" hint-placeholder-val="{{{{ false }}}}">{connect_form()}</sc-if>
         <sc-if value="{{{{ pCheck }}}}" hint-placeholder-val="{{{{ false }}}}">{check}</sc-if>
-        <sc-if value="{{{{ pBusy }}}}" hint-placeholder-val="{{{{ false }}}}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>{busy}</p><p class="sm-hint" style="margin: 0">You can leave this panel open and keep working. Nothing changes until you choose to use the result.</p></sc-if>
+        <sc-if value="{{{{ pBusy }}}}" hint-placeholder-val="{{{{ false }}}}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>{busy}</p><p class="sm-hint" style="margin: 0">You can keep working while it runs. Nothing changes until you choose to use the result.</p></sc-if>
         <sc-if value="{{{{ pRes }}}}" hint-placeholder-val="{{{{ false }}}}">{result}</sc-if>
         <sc-if value="{{{{ pErr }}}}" hint-placeholder-val="{{{{ false }}}}"><p role="alert" class="tp-err">{ICON_ERR}<span>Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</span></p><p class="sm-hint" style="margin: 0">Check the service in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>, or try again.</p></sc-if>
         <sc-if value="{{{{ pOver }}}}" hint-placeholder-val="{{{{ false }}}}"><div class="tp-verdict bad" role="alert"><div><h3>This would go past today’s limit</h3><p class="tp-p">It needs about 54,000 tokens and 11,800 are left of your 2,000,000-token daily limit. Nothing was sent.</p></div></div><p class="sm-hint" style="margin: 0">Raise the limit in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>, or try again tomorrow.</p></sc-if>
@@ -114,7 +128,7 @@ def panel(which, title, sub, check, result, result_foot, send='Send', busy='Send
       <div class="ai-panel__f">
         <sc-if value="{{{{ pNot }}}}" hint-placeholder-val="{{{{ false }}}}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{{{ connect }}}}">Test and save</button><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Cancel</button></sc-if>
         <sc-if value="{{{{ pCheck }}}}" hint-placeholder-val="{{{{ false }}}}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{{{ send }}}}">{send}</button><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Cancel</button></sc-if>
-        <sc-if value="{{{{ pBusy }}}}" hint-placeholder-val="{{{{ false }}}}"><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Stop</button><span class="sm-hint">Stopping keeps nothing and changes nothing.</span></sc-if>
+        <sc-if value="{{{{ pBusy }}}}" hint-placeholder-val="{{{{ false }}}}"><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Stop</button><span class="sm-hint">Stop hides the result and changes nothing here. A request already sent may still be billed.</span></sc-if>
         <sc-if value="{{{{ pRes }}}}" hint-placeholder-val="{{{{ false }}}}">{result_foot}</sc-if>
         <sc-if value="{{{{ pErr }}}}" hint-placeholder-val="{{{{ false }}}}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{{{ retry }}}}">Try again</button><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Close</button></sc-if>
         <sc-if value="{{{{ pOver }}}}" hint-placeholder-val="{{{{ false }}}}"><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Close</button></sc-if>
@@ -124,16 +138,42 @@ def panel(which, title, sub, check, result, result_foot, send='Send', busy='Send
   </sc-if>'''
 
 
-def ctx_code(whiches, extra=''):
-    """State is 'page', 'AI off', or '<which> · <phase>'."""
+def inline_ai(which, offer, check, result, result_foot='', send='Send', busy='Sending to claude-haiku-5-5…', label='AI step'):
+    """The panel's phases, drawn in place: used inside a dialog, a review or a form,
+    where a side panel would sit on top of a modal. Same To / Size / Today block,
+    same Stop, error, over-limit and Connect states (designs/ai-in-context.md rule 3)."""
+    f = lambda ph: f'{{{{ i_{which}_{ph} }}}}'
+    hp = lambda v: f'hint-placeholder-val="{{{{ {v} }}}}"'
+    return f'''<div class="ai-inline" role="region" aria-label="{label}">
+  <sc-if value="{f('idle')}" {hp('true')}>{offer}</sc-if>
+  <sc-if value="{f('not')}" {hp('false')}><div class="tp-stack" style="gap: 10px">{connect_form()}<div class="tp-row"><button type="button" class="sm-btn sm-btn--accent" onClick="{{{{ connect }}}}">Test and save</button><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Cancel</button></div></div></sc-if>
+  <sc-if value="{f('check')}" {hp('false')}>{check}<div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{{{ send }}}}">{send}</button><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Cancel</button></div></sc-if>
+  <sc-if value="{f('busy')}" {hp('false')}><p class="ai-busy" role="status"><i aria-hidden="true"></i>{busy}</p><div class="tp-row" style="margin-top: 8px"><button type="button" class="sm-btn" onClick="{{{{ close }}}}">Stop</button><span class="sm-hint">Stop hides the result and changes nothing here. A request already sent may still be billed.</span></div></sc-if>
+  <sc-if value="{f('res')}" {hp('false')}>{result}<div class="tp-row" style="margin-top: 10px">{result_foot}</div></sc-if>
+  <sc-if value="{f('err')}" {hp('false')}><p role="alert" class="tp-err">{ICON_ERR}<span>Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</span></p><div class="tp-row" style="margin-top: 8px"><button type="button" class="sm-btn" onClick="{{{{ retry }}}}">Try again</button><a href="TA-39-Settings-AI.dc.html" style="font-size: 13.5px">Settings → AI service</a></div></sc-if>
+  <sc-if value="{f('over')}" {hp('false')}><div class="tp-verdict bad" role="alert"><div><h3>This would go past today’s limit</h3><p class="tp-p">It needs about 54,000 tokens and 11,800 are left of your 2,000,000-token daily limit. Nothing was sent.</p></div></div></sc-if>
+</div>'''
+
+
+def ctx_code(whiches, extra='', inline=()):
+    """State is 'page', 'AI off', or '<which> · <phase>'. `whiches` open the side panel;
+    `inline` ones draw the same phases in place (inline_ai) and never move the page."""
     opens = '\n'.join(f"    v.open_{w} = () => go('{w} · check', {{ gone: false }}); v.is_{w} = which === '{w}';" for w in whiches)
-    return f'''    const parts = String(st).split(' · ');
+    opens += ''.join(f"""
+    v.open_{w} = () => go('{w} · check', {{ gone: false }});
+    v.i_{w}_not = which === '{w}' && v.pNot; v.i_{w}_check = which === '{w}' && v.pCheck; v.i_{w}_busy = which === '{w}' && v.pBusy;
+    v.i_{w}_res = which === '{w}' && v.pRes; v.i_{w}_err = which === '{w}' && v.pErr; v.i_{w}_over = which === '{w}' && v.pOver;
+    v.i_{w}_idle = v.aiOn && which !== '{w}';""" for w in inline)
+    panel_list = json.dumps(list(whiches))
+    return f'''    const PANELS = {panel_list};
+    const parts = String(st).split(' · ');
     const which = parts.length > 1 ? parts[0] : ''; const phase = parts.length > 1 ? parts[1] : '';
     v.aiOn = st !== 'AI off' && !String(st).startsWith('AI off');
     v.aiOff = !v.aiOn;
     v.pNot = phase === 'not connected'; v.pCheck = phase === 'check'; v.pBusy = phase === 'sending';
     v.pRes = phase === 'result'; v.pErr = phase === 'error'; v.pOver = phase === 'over limit';
     v.close = () => go('page');
+    v.panelOpen = PANELS.includes(which) && phase !== '';
     v.send = () => go(which + ' · result');
     v.connect = () => go(which + ' · check');
     v.retry = () => go(which + ' · check');
@@ -150,29 +190,6 @@ def toast(cond, text, with_undo=True, err=False):
   </sc-if>'''
 
 
-# Round 9: the tool sidebar has no AI group, and points at the Round 9 boards.
-R9_FILES = {'source-update': 'TA-44-Update-review-AI.dc.html', 'instances': 'TA-45-Skill-copies-AI.dc.html',
-            'quality': 'TA-41-Quality-AI.dc.html', 'workspaces': 'TA-42-Where-agents-look-AI.dc.html',
-            'settings': 'TA-39-Settings-AI.dc.html'}
-
-
-def sidebar_r9(current_id):
-    out = ['      <nav class="tp-side" aria-label="Tools">',
-           f'        <a class="all" href="TA-40-Advanced-no-AI.dc.html">{ICON_BACK}All tools</a>']
-    for g, gt, subs in GROUPS:
-        if g == 'AI assist':
-            continue
-        out.append(f'        <h2>{esc(g)}</h2>')
-        for sub, items in subs:
-            out.append('        <ul>')
-            for (tid, name, text, f) in items:
-                cur = ' aria-current="page"' if tid == current_id else ''
-                out.append(f'          <li><a href="{R9_FILES.get(tid, f)}"{cur}>{esc(name)}</a></li>')
-            out.append('        </ul>')
-    out.append('      </nav>')
-    return '\n'.join(out)
-
-
-common.sidebar = sidebar_r9
-_crumb = common.crumb
-common.crumb = lambda tool: _crumb(tool).replace('href="TA-00-Advanced.dc.html"', 'href="TA-40-Advanced-no-AI.dc.html"')
+# Round 9: the tool sidebar (common.sidebar) has no AI group; Round 9 boards point at their Round 9 twins.
+common.SIDE_FILES.update({'source-update': 'TA-44-Update-review-AI.dc.html', 'instances': 'TA-45-Skill-copies-AI.dc.html',
+                          'quality': 'TA-41-Quality-AI.dc.html', 'workspaces': 'TA-42-Where-agents-look-AI.dc.html'})

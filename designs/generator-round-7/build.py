@@ -1,4 +1,4 @@
-import os, sys, subprocess, importlib
+import os, re, sys, subprocess, importlib
 from html.parser import HTMLParser
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -23,6 +23,7 @@ class Bal(HTMLParser):
         s.st.pop()
 
 
+PHONE = {'TA-05-Skill-copies.dc.html': 'TA-05P-Skill-copies-Phone.dc.html', 'TA-06-Quality.dc.html': 'TA-06P-Quality-Phone.dc.html'}
 written = []
 for mod in mods:
     m = importlib.import_module(mod)
@@ -31,8 +32,14 @@ for mod in mods:
         if b.err or b.st:
             print(name, 'MARKUP', b.err[:3], b.st[-3:])
         outs = [(name, html)]
-        if name.startswith('TA-'):
-            outs.append(to_dark(name, html))
+        if name in PHONE:
+            # Phone frame: the same board previewed at 390px.
+            ph = re.sub(r'<title>(.*?)</title>', r'<title>\1 · phone</title>', html, count=1)
+            ph = ph.replace('"$preview": {"width": 1440,', '"$preview": {"width": 390,')
+            outs.append((PHONE[name], ph))
+        for n0, h0 in list(outs):
+            if n0.startswith('TA-'):
+                outs.append(to_dark(n0, h0))
         for n, h in outs:
             open(os.path.join(OUT, n), 'w').write(h)
             written.append(n)
