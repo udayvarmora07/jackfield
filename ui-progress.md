@@ -10,9 +10,10 @@ Phase 3 of the `/uxui-workflow` (the rule of three). A new conversation picks up
 - **Inputs:** `design-brief.md` (self-contained), `ux-brief.md`, `requirements.md`.
 - **Hero screen:** S1 · Skills table with its side panel (S2).
 
-## Status: phase 3 done; every page drawn (2026-11-30, canvas version 62)
+## Status: phase 3 done; every page and dialog drawn (2026-11-30, canvas version 63)
 
-Round 7 (below) drew the 23 Advanced tool pages and the remaining screens. Earlier status:
+Round 7 (below) drew the 23 Advanced tool pages and the remaining screens. Round 8 drew the
+skill-level dialogs. Earlier status:
 
 ### Status on 2026-11-27
 
@@ -33,6 +34,41 @@ Round 7 (below) drew the 23 Advanced tool pages and the remaining screens. Earli
   README index) for `/build`.
 - Checked by script (template holes, `sc-if`/`sc-for` balance, every script runs, one logo per
   board except A03/D03, which have none). **Not rendered.**
+
+## Round 8 · skill actions and dialogs (2026-11-30, canvas version 63)
+
+**Gap.** A second pass compared every route in `router.js` and every `openDialog` call in
+`app.js` with the boards. Every route had a board, but eight dialogs did not: they open from a
+skill page, the Skills table or Trash. Copy, defaults and button rules follow the code.
+
+| Board | Opens from | Follows |
+|---|---|---|
+| `TA-26` Add to another agent | Skill page · Add to agent | `openShare`: ticked only when there is one place; Undo |
+| `TA-27` Move to trash | Skill page · Move to Trash | `openTrash`: choose places, nothing pre-ticked; Undo; a failed place is named |
+| `TA-28` Delete permanently | Skill page · Permanent removal | `openPermanentDelete`: nothing ticked; no Undo |
+| `TA-29` Restore | Trash · Restore… | `reviewTrashRow`: Restore to and Saved copy; an occupied destination moves nothing |
+| `TA-30` Make these match | Skills table · batch bar | `tableBatch`: names list; existing folders go to Trash; Undo |
+| `TA-31` Edit with AI | Editor · Write tab | `openAiEdit`: request preview, review diff, keep some changes, no change, problems |
+| `TA-32` Why didn’t this skill run? | Skill page | `ai-diagnostic.js`: discovery on disk, simulated request (model simulation only), OpenCode trace |
+| `TA-33` Broken copy help | Skill page · Show me how | `fixBad` and `BROKEN_WHY`: one state per kind |
+
+Light `TA-26…33` and dark `TD-26…33` sit in two new rows below Round 7. Each has the tweaks
+`dark` and `state`.
+
+**Corrected in Round 8:**
+
+- **Empty trash (`TA-25`)** listed items from agents’ trash and deleted them too. `openPurge`
+  and `Store.purge_trash` empty only the library trash, so the board now shows agents’ trash
+  apart and says it stays.
+- **Dark dialogs.** The scrim behind dialogs was too faint in dark; it is now darker on every
+  generated board.
+
+**Checks.** `build.py` ran every state, light and dark, on all 70 generated boards: 0 problems.
+Static renders of the new dialogs were checked at 1440px. The canvas runtime and screen readers
+were not checked.
+
+**Still open (for the maintainer):** link A04’s buttons (Add to agent, Move to Trash, Why isn’t it
+running?) to these dialog boards; the Round 7 open items below still stand.
 
 ## Round 7 · every remaining page (2026-11-30, canvas versions 60–62)
 

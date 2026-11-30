@@ -7,6 +7,19 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Design canvas: skill dialogs
+
+**[NOTE]** A second gap check compared every route in `router.js` and every
+`openDialog` call in `app.js` with the canvas boards. Every route had a
+board; eight dialogs had none. Round 8 (canvas version 63) adds them in
+light and dark: add to another agent, move to trash, delete permanently,
+restore, make these match, Edit with AI, why didn't this skill run, and
+broken copy help. Their defaults follow the code: nothing is pre-ticked when
+there is more than one place, and delete has no Undo. The Empty trash board
+claimed to delete agents' trash too; `Store.purge_trash` empties only the
+library trash, so the board now says the agents' trash stays. Record:
+`ui-progress.md` → Round 8.
+
 ## 2026-11-30 — Design canvas: every remaining page
 
 **[NOTE]** The approved design boards covered 2 of the 23 Advanced tools plus

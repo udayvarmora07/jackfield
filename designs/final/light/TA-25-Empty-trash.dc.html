@@ -176,6 +176,8 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 .tp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* Fixes after the render check (2026-11-30). */
+.sm-root.dark .tp-dlg-bg{background:rgba(0,0,0,.66)}
+.sm-root.dark .tp-dlg{border-color:var(--line);box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .sm-root a.sm-btn{color:var(--ink);text-decoration:none}
 .sm-root a.sm-btn--accent{color:var(--on-accent)}
 .sm-root a.sm-btn--primary{color:var(--bg)}
@@ -229,16 +231,15 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
         <div class="tp-head">
           
           <h1>Trash &amp; backups</h1>
-          <p class="tp-lede">Nothing Jackfield removes is gone for good until you empty the trash.</p>
+          <p class="tp-lede">Skills moved to the trash stay here until you restore them or empty the trash.</p>
         </div>
-        <section class="step" aria-labelledby="et-t"><h2 id="et-t">Trash · 4</h2>
-          <ul style="list-style: none; margin: 6px 0 0; padding: 0">
-            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">old-notes</strong><span class="sm-hint">From Claude Code · 28 Nov</span></li>
-            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">tmp-skill</strong><span class="sm-hint">From your library · 26 Nov</span></li>
-            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">code-review</strong><span class="sm-hint">Replaced by a fix in Codex · 22 Nov</span></li>
-            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">draft-pr-notes</strong><span class="sm-hint">From OpenCode · 18 Nov</span></li>
-          </ul>
-          <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ ask }}">Empty trash…</button></div>
+        <section class="step" aria-labelledby="et-t"><h2 id="et-t">Library trash · 3</h2>
+          <ul style="list-style: none; margin: 6px 0 0; padding: 0"><li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">tmp-skill</strong><span class="sm-hint">Your library · 26 Nov</span></li><li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">code-review</strong><span class="sm-hint">Your library · older copy, replaced 22 Nov</span></li><li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">draft-pr-notes</strong><span class="sm-hint">Your library · 18 Nov</span></li></ul>
+          <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ ask }}">Empty library trash…</button></div>
+        </section>
+        <section class="step" aria-labelledby="et-a" style="margin-top: 16px"><h2 id="et-a">In agents’ own trash · 2</h2>
+          <ul style="list-style: none; margin: 6px 0 0; padding: 0"><li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">old-notes</strong><span class="sm-hint">Claude Code · 28 Nov</span></li><li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">notes-ja</strong><span class="sm-hint">Codex · 24 Nov</span></li></ul>
+          <p class="sm-hint" style="margin: 10px 0 0">Each agent keeps its own trash folder. Emptying the library trash leaves these alone; restore them or delete them from their row.</p>
         </section>
       </div>
     </div>
@@ -246,17 +247,17 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   <sc-if value="{{ asking }}" hint-placeholder-val="{{ true }}">
     <div class="tp-dlg-bg">
       <section class="tp-dlg" role="alertdialog" aria-modal="true" aria-labelledby="et-dlg" aria-describedby="et-d" style="max-width: 480px">
-        <h2 id="et-dlg" tabindex="-1">Delete 4 items for good?</h2>
-        <p id="et-d" class="tp-p" style="margin-top: 8px">old-notes, tmp-skill, code-review (an older copy) and draft-pr-notes, 1.2 MB. <strong>This can’t be undone.</strong> Skills in your agents aren’t affected.</p>
-        <p class="sm-hint" style="margin: 10px 0 0">Want a way back? <a href="TA-24-Backups.dc.html">Download everything</a> first; backups include Trash.</p>
-        <div class="tp-row" style="margin-top: 18px; justify-content: flex-end"><button type="button" class="sm-btn" onClick="{{ cancel }}">Keep them</button><button type="button" class="sm-btn" style="background: var(--bad); border-color: var(--bad); color: var(--surface); font-weight: 600" onClick="{{ doIt }}">Delete 4 items</button></div>
+        <h2 id="et-dlg" tabindex="-1">Empty library trash?</h2>
+        <p id="et-d" class="tp-p" style="margin-top: 8px">tmp-skill, code-review (an older copy) and draft-pr-notes will be deleted permanently. <strong>This can’t be undone.</strong> The 2 items in agents’ own trash stay.</p>
+        <p class="sm-hint" style="margin: 10px 0 0">Want a way back? <a href="TA-24-Backups.dc.html">Download everything</a> first; that backup includes the library trash.</p>
+        <div class="tp-row" style="margin-top: 18px; justify-content: flex-end"><button type="button" class="sm-btn" onClick="{{ cancel }}">Keep them</button><button type="button" class="sm-btn" style="background: var(--bad); border-color: var(--bad); color: var(--surface); font-weight: 600" onClick="{{ doIt }}">Delete permanently</button></div>
       </section>
     </div>
   </sc-if>
-  <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Emptied the trash: 4 items deleted.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></sc-if>
+  <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Library trash emptied.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["confirm", "trash", "emptied"], "default": "confirm"}, "$preview": {"width": 1440, "height": 900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["confirm", "trash", "emptied"], "default": "confirm"}, "$preview": {"width": 1440, "height": 1000}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
   renderVals() {

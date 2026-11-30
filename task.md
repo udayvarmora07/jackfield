@@ -14,6 +14,11 @@ records, not additional live work.
   v62): the 23 Advanced tool pages, the full directory, Help, Backups and
   Empty trash, light and dark. Record: `ui-progress.md` → Round 7. Not yet
   built in the web UI.
+- [x] Draw the skill-level dialogs (Round 8, 2026-11-30, canvas v63): add to
+  another agent, move to trash, delete permanently, restore, make these
+  match, Edit with AI, why didn’t this skill run, broken copy help. Empty
+  trash corrected to the library trash only. Record: `ui-progress.md` →
+  Round 8. Not yet built in the web UI.
 
 Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 `docs/redesign-build/`). Phases land on `main` green, one at a time.

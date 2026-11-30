@@ -110,32 +110,32 @@ def backups():
 
 
 def empty_trash():
-    body = '''        <section class="step" aria-labelledby="et-t"><h2 id="et-t">Trash · 4</h2>
-          <ul style="list-style: none; margin: 6px 0 0; padding: 0">
-            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">old-notes</strong><span class="sm-hint">From Claude Code · 28 Nov</span></li>
-            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">tmp-skill</strong><span class="sm-hint">From your library · 26 Nov</span></li>
-            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">code-review</strong><span class="sm-hint">Replaced by a fix in Codex · 22 Nov</span></li>
-            <li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">draft-pr-notes</strong><span class="sm-hint">From OpenCode · 18 Nov</span></li>
-          </ul>
-          <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ ask }}">Empty trash…</button></div>
+    row = lambda n, w: f'<li class="tp-row" style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><strong style="color: var(--ink)">{n}</strong><span class="sm-hint">{w}</span></li>'
+    body = '''        <section class="step" aria-labelledby="et-t"><h2 id="et-t">Library trash · 3</h2>
+          <ul style="list-style: none; margin: 6px 0 0; padding: 0">''' + row('tmp-skill', 'Your library · 26 Nov') + row('code-review', 'Your library · older copy, replaced 22 Nov') + row('draft-pr-notes', 'Your library · 18 Nov') + '''</ul>
+          <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn" onClick="{{ ask }}">Empty library trash…</button></div>
+        </section>
+        <section class="step" aria-labelledby="et-a" style="margin-top: 16px"><h2 id="et-a">In agents’ own trash · 2</h2>
+          <ul style="list-style: none; margin: 6px 0 0; padding: 0">''' + row('old-notes', 'Claude Code · 28 Nov') + row('notes-ja', 'Codex · 24 Nov') + '''</ul>
+          <p class="sm-hint" style="margin: 10px 0 0">Each agent keeps its own trash folder. Emptying the library trash leaves these alone; restore them or delete them from their row.</p>
         </section>'''
     overlay = '''  <sc-if value="{{ asking }}" hint-placeholder-val="{{ true }}">
     <div class="tp-dlg-bg">
       <section class="tp-dlg" role="alertdialog" aria-modal="true" aria-labelledby="et-dlg" aria-describedby="et-d" style="max-width: 480px">
-        <h2 id="et-dlg" tabindex="-1">Delete 4 items for good?</h2>
-        <p id="et-d" class="tp-p" style="margin-top: 8px">old-notes, tmp-skill, code-review (an older copy) and draft-pr-notes, 1.2 MB. <strong>This can’t be undone.</strong> Skills in your agents aren’t affected.</p>
-        <p class="sm-hint" style="margin: 10px 0 0">Want a way back? <a href="TA-24-Backups.dc.html">Download everything</a> first; backups include Trash.</p>
-        <div class="tp-row" style="margin-top: 18px; justify-content: flex-end"><button type="button" class="sm-btn" onClick="{{ cancel }}">Keep them</button><button type="button" class="sm-btn" style="background: var(--bad); border-color: var(--bad); color: var(--surface); font-weight: 600" onClick="{{ doIt }}">Delete 4 items</button></div>
+        <h2 id="et-dlg" tabindex="-1">Empty library trash?</h2>
+        <p id="et-d" class="tp-p" style="margin-top: 8px">tmp-skill, code-review (an older copy) and draft-pr-notes will be deleted permanently. <strong>This can’t be undone.</strong> The 2 items in agents’ own trash stay.</p>
+        <p class="sm-hint" style="margin: 10px 0 0">Want a way back? <a href="TA-24-Backups.dc.html">Download everything</a> first; that backup includes the library trash.</p>
+        <div class="tp-row" style="margin-top: 18px; justify-content: flex-end"><button type="button" class="sm-btn" onClick="{{ cancel }}">Keep them</button><button type="button" class="sm-btn" style="background: var(--bad); border-color: var(--bad); color: var(--surface); font-weight: 600" onClick="{{ doIt }}">Delete permanently</button></div>
       </section>
     </div>
   </sc-if>
-  <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Emptied the trash: 4 items deleted.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
+  <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Library trash emptied.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
     code = '''    v.asking = st === 'confirm'; v.done = st === 'emptied' && !S.gone;
     v.ask = () => go('confirm'); v.cancel = () => go('trash'); v.doIt = () => go('emptied');
     v.dismiss = () => set({ gone: true });'''
     return add(page(file='TA-25-Empty-trash.dc.html', title='Empty trash', h1='Trash &amp; backups',
-                    lede='Nothing Jackfield removes is gone for good until you empty the trash.',
-                    body=body, code=code, overlay=overlay, states=['confirm', 'trash', 'emptied'], current='Trash &amp; backups', height=900))
+                    lede='Skills moved to the trash stay here until you restore them or empty the trash.',
+                    body=body, code=code, overlay=overlay, states=['confirm', 'trash', 'emptied'], current='Trash &amp; backups', height=1000))
 
 
 for f in (help_page, backups, empty_trash):
