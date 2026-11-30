@@ -37,7 +37,7 @@ def help_page():
             <div class="tp-box" style="margin-top: 8px"><table class="tp-tbl"><caption class="tp-sr">Status words</caption><tbody>''' + wr + '''</tbody></table></div></section>
           <div class="tp-grid2">
             <section class="tp-stat" aria-labelledby="h-s"><h2 id="h-s" class="sm-cap">Is it safe to click?</h2><p class="tp-p" style="margin: 0">Anything that changes files shows what will change first. After it, Undo appears. Removed skills go to <a href="A09-Trash-Backups.dc.html">Trash</a> until you empty it.</p></section>
-            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Jackfield</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>0.4.1</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/jackfield</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1). No account, nothing in the cloud.</dd></dl></section>
+            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Jackfield</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>0.4.1</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/jackfield</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1) unless you start it otherwise. No account, nothing in the cloud.</dd></dl></section>
           </div>
           <p class="tp-p">Something wrong? Run <a href="TA-08-Doctor.dc.html">Doctor</a> first. Its report shows what Jackfield saw, without your skills’ text, so it’s safe to include when you report a problem.</p>
         </div>'''
@@ -59,7 +59,7 @@ def help_page():
 def backups():
     crumbs = '<nav aria-label="Breadcrumb" style="display: flex; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="A09-Trash-Backups.dc.html" style="color: var(--mute)">Trash &amp; backups</a><span aria-hidden="true">/</span><span aria-current="page">Backups</span></nav>'
     body = '''        <div class="tp-stack">
-          <section class="step" aria-labelledby="b-d"><h2 id="b-d">Download a backup</h2>
+          <section class="step" id="b-d" aria-labelledby="b-dh"><h2 id="b-dh">Download a backup</h2>
             <div class="tp-grid2" style="margin-top: 8px">
               <div class="tp-stat"><strong style="color: var(--ink)">Your skills</strong><p class="tp-p" style="margin: 0">Every skill in your Jackfield library, with all its files. About 0.9 MB.</p><button type="button" class="sm-btn" style="align-self: flex-start">Download skills</button></div>
               <div class="tp-stat"><strong style="color: var(--ink)">Everything</strong><p class="tp-p" style="margin: 0">Your skills plus Trash, templates, tags and profiles. About 1.2 MB. Never your AI key.</p><button type="button" class="sm-btn" style="align-self: flex-start">Download everything</button></div>
@@ -75,27 +75,31 @@ def backups():
     <p class="tp-label" style="margin: 16px 0 6px">What would change in your library</p>
     <div class="tp-grid3">
       <div class="tp-stat"><span class="sm-cap">Added</span><span class="tp-big">12</span><span class="sm-hint">not in your library now</span></div>
-      <div class="tp-stat"><span class="sm-cap">Replaced</span><span class="tp-big">3</span><span class="sm-hint">current copies go to Trash first</span></div>
+      <div class="tp-stat"><span class="sm-cap">Different here</span><span class="tp-big">3</span><span class="sm-hint">kept as they are unless you tick below</span></div>
       <div class="tp-stat"><span class="sm-cap">Unchanged</span><span class="tp-big">127</span><span class="sm-hint">already the same</span></div>
     </div>
-    <details style="margin-top: 12px; border-top: 1px solid var(--line-subtle); padding-top: 8px" open><summary>The 3 skills that would be replaced</summary>
+    <details style="margin-top: 12px; border-top: 1px solid var(--line-subtle); padding-top: 8px" open><summary>The 3 skills that differ</summary>
       <div class="tp-box" style="margin-top: 8px"><table class="tp-tbl"><caption class="tp-sr">Replaced skills</caption><thead><tr><th scope="col">Skill</th><th scope="col">Now</th><th scope="col">In the backup</th></tr></thead><tbody>
         <tr><td><strong>code-review</strong></td><td>Edited 22 Nov</td><td>From 18 Nov · 2 lines different</td></tr>
         <tr><td><strong>api-design</strong></td><td>Edited 21 Nov</td><td>From 19 Nov · 14 lines different</td></tr>
         <tr><td><strong>release-notes</strong></td><td>Edited 20 Nov</td><td>From 20 Nov · description different</td></tr>
       </tbody></table></div>
     </details>
+    <label class="tp-check tp-row" style="gap: 10px; margin-top: 14px; font-size: 14px; color: var(--ink)"><input type="checkbox" checked="{{ replace }}" onChange="{{ toggleReplace }}"><span>Replace these 3 with the backup’s copies</span></label>
+    <sc-if value="{{ replace }}" hint-placeholder-val="{{ false }}"><p class="tp-p" style="margin: 6px 0 0 26px; color: var(--warn)">Your current copies of these 3 are overwritten and don’t go to Trash. <a href="#b-d">Download a backup</a> first if you may want them.</p></sc-if>
     <sc-if value="{{ stale }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err" style="margin-top: 12px">''' + ICON_ERR + '''<span>Your library changed after this review, so nothing was loaded. Review it again.</span></p></sc-if>
     <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ load }}">{{ loadLabel }}</button><button type="button" class="sm-btn" onClick="{{ cancel }}">Cancel</button></div>
     <p class="sm-hint" style="margin: 10px 0 0">Only your Jackfield library changes. Agent folders don’t, until you copy skills to them from the Skills table.</p>
   </sc-if>''', 'b-l') + '''
         </div>
-  <sc-if value="{{ loaded }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Loaded the backup: 12 added, 3 replaced. The 3 old copies are in Trash.</span><a href="A09-Trash-Backups.dc.html" style="color: var(--on-toast); font-weight: 600; font-size: 13px; padding: 0 8px">Open Trash</a><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
+  <sc-if value="{{ loaded }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>{{ loadedText }}</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
     code = '''    v.reviewing = st !== 'choose';
     v.fileName = v.reviewing ? 'jackfield-backup-2026-11-20.tar.gz · 1.2 MB' : 'No file chosen';
     v.choose = () => go('review');
     v.stale = st === 'changed since review';
-    v.loadLabel = v.stale ? 'Review again' : 'Load 12 added and 3 replaced';
+    v.replace = !!S.replace; v.toggleReplace = () => set({ replace: !S.replace });
+    v.loadLabel = v.stale ? 'Review again' : (v.replace ? 'Add 12 and replace 3' : 'Add 12 skills');
+    v.loadedText = S.replace ? 'Loaded the backup: added 12 skills, replaced 3.' : 'Loaded the backup: added 12 skills. The 3 that differ were kept as they were.';
     v.load = () => v.stale ? go('review') : go('loaded', { gone: false });
     v.cancel = () => go('choose');
     v.loaded = st === 'loaded' && !S.gone; v.dismiss = () => set({ gone: true });'''

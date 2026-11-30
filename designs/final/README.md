@@ -39,7 +39,7 @@ no longer match the canvas byte for byte. Every other file is an unmodified copy
 
 The build spec that uses these boards is `docs/61-redesign-build-spec-2026-11-27.md`.
 
-## Round 7 additions (2026-11-30, canvas version 61)
+## Round 7 additions (2026-11-30, canvas version 62)
 
 `TA-00`…`TA-25` (light) and `TD-00`…`TD-25` (dark): the full Advanced directory, every Advanced
 tool page, Help and shortcuts, Backups and Empty trash. The table is in `ui-progress.md` →

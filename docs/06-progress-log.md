@@ -10,7 +10,7 @@ older archives remain indexed by @docs/archive/README.md. The live queue is
 ## 2026-11-30 — Design canvas: every remaining page
 
 **[NOTE]** The approved design boards covered 2 of the 23 Advanced tools plus
-Settings and What to track. Round 7 on the Jackfield canvas (version 61) adds
+Settings and What to track. Round 7 on the Jackfield canvas (version 62) adds
 the full tool directory, every tool page, Help and shortcuts, Backups and the
 Empty trash confirmation, in light and dark with phone frames. Install got
 three variations; A (steps) was picked on the maintainer's delegation. The

@@ -10,7 +10,7 @@ Phase 3 of the `/uxui-workflow` (the rule of three). A new conversation picks up
 - **Inputs:** `design-brief.md` (self-contained), `ux-brief.md`, `requirements.md`.
 - **Hero screen:** S1 · Skills table with its side panel (S2).
 
-## Status: phase 3 done; every page drawn (2026-11-30, canvas version 61)
+## Status: phase 3 done; every page drawn (2026-11-30, canvas version 62)
 
 Round 7 (below) drew the 23 Advanced tool pages and the remaining screens. Earlier status:
 
@@ -34,7 +34,7 @@ Round 7 (below) drew the 23 Advanced tool pages and the remaining screens. Earli
 - Checked by script (template holes, `sc-if`/`sc-for` balance, every script runs, one logo per
   board except A03/D03, which have none). **Not rendered.**
 
-## Round 7 · every remaining page (2026-11-30, canvas versions 60–61)
+## Round 7 · every remaining page (2026-11-30, canvas versions 60–62)
 
 The maintainer asked for every remaining page and feature and handed over all picks while away
 ("choose best … do not ask me anything"). Each pick below was made on that delegation; the
@@ -92,7 +92,7 @@ then a result that changes nothing until you act, and Past runs.
   change its severity (`ai_explain.py`); ablation can answer “can't tell” (`ai_ablate.py`);
   rewrites count only on held-back requests (`ai_skills.py`); overlap verdicts that change with
   order are “Uncertain” (`ai_overlap.py`); Ask links only real skills (`ai_ask.py`); profiles never
-  install (`catalog` preview); registry audits are “Not checked” offline.
+  install (`catalog` preview); registry audits are “Not checked” offline; loading a backup skips skills that differ unless you tick Replace, and a replaced copy is overwritten, not sent to Trash (`archive.commit_staged_skill`), so the page says so.
 - **Settings keeps its AI connection card** as a summary; the full form is TA-09.
 - **Templates has no delete.** The API has list/read/create only, so the page says how to remove
   one by hand instead of inventing a delete.
