@@ -1,0 +1,3 @@
+/* Jackfield wireframe: what the shell draws on top of a board, in every mode. */
+.wf-hl { outline: 3px solid #000 !important; outline-offset: 3px !important; border-radius: 6px }
+.wf-pin { position: absolute; z-index: 50; width: 20px; height: 20px; border-radius: 50%; background: #000; color: #fff; font: 700 11px/20px system-ui, sans-serif; text-align: center; pointer-events: none; outline: 2px solid #fff }

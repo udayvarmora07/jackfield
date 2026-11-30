@@ -1,0 +1,129 @@
+<meta charset="utf-8">
+<title>Jackfield Wireframe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Shell: site map (coverage checklist) | the board, run live and drawn lo-fi | notes for the screen.
+   The shell is greyscale too; black marks what you can press. */
+:root {
+  --paper: #E8E8E6; --sheet: #FFFFFF; --ink: #1E1E1C; --ink2: #464643; --mute: #6A6A66;
+  --line: #A9A9A4; --line2: #D6D6D2; --fill: #F0F0EE; --hot: #1E1E1C; --hot-soft: #E2E2DF; --scrim: rgba(20, 20, 18, .45);
+  --f-ui: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #121211; --sheet: #1B1B1A; --ink: #EDEDEA; --ink2: #C4C4BF; --mute: #9A9A94;
+  --line: #55554F; --line2: #2E2E2B; --fill: #242422; --hot: #EDEDEA; --hot-soft: #34342F; --scrim: rgba(0, 0, 0, .6); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #121211; --sheet: #1B1B1A; --ink: #EDEDEA; --ink2: #C4C4BF; --mute: #9A9A94;
+  --line: #55554F; --line2: #2E2E2B; --fill: #242422; --hot: #EDEDEA; --hot-soft: #34342F; --scrim: rgba(0, 0, 0, .6); color-scheme: dark }
+
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { overflow-x: hidden }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.5 var(--f-ui); padding: 12px max(16px, env(safe-area-inset-right, 0px)) 110px max(16px, env(safe-area-inset-left, 0px)) }
+button, input, select { font: inherit; color: inherit }
+:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px }
+h1, h2, h3 { margin: 0; text-wrap: balance }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px }
+.top h1 { font-size: 17px; font-weight: 700; margin-right: auto; min-width: 0 }
+.top h1 small { font-weight: 500; color: var(--mute); font-size: 12.5px; margin-left: 6px }
+.tg { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); cursor: pointer; user-select: none }
+.tg input { accent-color: var(--hot); width: 15px; height: 15px; margin: 0 }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.seg button { border: 0; background: var(--sheet); padding: 4px 10px; font-size: 13px; cursor: pointer }
+.seg button + button { border-left: 1px solid var(--line2) }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet) }
+.btn { border: 1px solid var(--line); background: var(--sheet); border-radius: 8px; padding: 4px 11px; font-size: 13px; cursor: pointer }
+.btn.p { background: var(--ink); color: var(--sheet); border-color: var(--ink); font-weight: 600 }
+.rel { position: relative }
+
+.grid { display: grid; grid-template-columns: 224px minmax(0, 1fr) 300px; gap: 14px; align-items: start }
+.grid.nomap { grid-template-columns: minmax(0, 1fr) 300px }
+.grid.nomap .map { display: none }
+@media (max-width: 1100px) { .grid, .grid.nomap { grid-template-columns: minmax(0, 1fr) } .grid .map { order: 3 } .notes { position: static !important; max-height: none !important } }
+
+.map { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; background: var(--sheet); border: 1px solid var(--line2); border-radius: 12px; padding: 10px }
+.map h2 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 12px 4px 4px }
+.map h2:first-child { margin-top: 2px }
+.map a { display: flex; gap: 8px; align-items: baseline; padding: 4px 6px; border-radius: 6px; color: var(--ink2); text-decoration: none; font-size: 13px; line-height: 1.35 }
+.map a:hover { background: var(--fill) }
+.map a[aria-current="true"] { background: var(--hot-soft); color: var(--ink); font-weight: 600 }
+.map a[aria-disabled="true"] { opacity: .45 }
+.map a .ref { margin-left: auto; font: 11px var(--f-mono); color: var(--mute); white-space: nowrap }
+.map .count { font-size: 12px; color: var(--mute); margin: 10px 4px 2px; border-top: 1px solid var(--line2); padding-top: 8px }
+
+.stagecol { min-width: 0 }
+.where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 2px 8px; font-size: 13px; color: var(--mute) }
+.where b { color: var(--ink); font-size: 15px }
+.where .mono { font-family: var(--f-mono); font-size: 12px }
+.where select { margin-left: auto; max-width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet) }
+.stage { background: var(--sheet); border: 1.5px solid var(--line); border-radius: 12px; overflow: auto; position: relative; overscroll-behavior: contain }
+.frame { position: relative; overflow: hidden; margin: 0 auto }
+.frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff }
+.frame iframe.lofi { filter: grayscale(1) }
+.stage .off { padding: 48px 24px; text-align: center; color: var(--mute) }
+.stage .off b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 6px }
+.hint { color: var(--mute); font-size: 12.5px }
+
+.notes { background: var(--sheet); border: 1px solid var(--line2); border-radius: 12px; padding: 14px 16px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto }
+.notes h2 { font-size: 15px }
+.notes .board { font: 12px var(--f-mono); color: var(--mute); margin: 2px 0 0 }
+.notes h3 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 14px 0 6px }
+.notes ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px }
+.notes li { display: flex; gap: 8px; font-size: 13px; color: var(--ink2) }
+.chips { display: flex; flex-wrap: wrap; gap: 5px }
+.chips button { border: 1px solid var(--line); background: var(--sheet); border-radius: 999px; padding: 2px 9px; font-size: 12px; cursor: pointer; text-align: left }
+.chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--sheet) }
+.chips button:disabled { opacity: .4; cursor: not-allowed }
+.chips .tag { font: 600 10px var(--f-mono); border: 1px dashed currentColor; border-radius: 4px; padding: 0 3px; margin-left: 4px }
+.chips small { display: block; width: 100%; font-size: 11px; color: var(--mute); margin-top: 4px }
+.pin { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--sheet); font: 700 11px/20px var(--f-ui); text-align: center }
+
+.tour { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30; width: min(760px, calc(100% - 32px)); background: var(--ink); color: var(--sheet); border-radius: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; box-shadow: 0 12px 40px rgba(0, 0, 0, .35) }
+.tour .t { flex: 1 1 300px; min-width: 0 }
+.tour .t b { display: block; font-size: 12px; opacity: .75; font-weight: 600 }
+.tour button { border: 1px solid currentColor; background: none; color: inherit; border-radius: 8px; padding: 5px 12px; cursor: pointer; font-weight: 600 }
+.tour button.go { background: var(--sheet); color: var(--ink) }
+.tour button:disabled { opacity: .4 }
+.tourmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 12px; padding: 6px; width: min(330px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 2px; box-shadow: 0 12px 30px rgba(0, 0, 0, .2) }
+.tourmenu button { text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 8px; cursor: pointer }
+.tourmenu button:hover { background: var(--fill) }
+.tourmenu small { display: block; color: var(--mute) }
+.toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 40; background: var(--ink); color: var(--sheet); border-radius: 10px; padding: 8px 14px; font-size: 13px; max-width: calc(100% - 32px) }
+</style>
+
+<header class="top">
+  <h1>Jackfield wireframe<small>every screen is its canvas board, run live</small></h1>
+  <label class="tg"><input type="checkbox" id="opt-ai" checked> AI actions</label>
+  <label class="tg"><input type="checkbox" id="opt-pins" checked> Note numbers</label>
+  <label class="tg" title="Greyscale, no logo or brand marks: a wireframe view of the same boards"><input type="checkbox" id="opt-lofi"> Lo-fi</label>
+  <div class="seg" role="group" aria-label="Width"><button type="button" id="w-desk" aria-pressed="true">Desktop</button><button type="button" id="w-phone" aria-pressed="false">Phone</button></div>
+  <div class="seg" role="group" aria-label="Zoom"><button type="button" id="z-fit" aria-pressed="true">Fit</button><button type="button" id="z-100" aria-pressed="false">100%</button></div>
+  <button type="button" class="btn" id="map-toggle" aria-expanded="true" aria-controls="map">Site map</button>
+  <div class="rel"><button type="button" class="btn p" id="tour-open" aria-expanded="false" aria-controls="tour-menu">Demo tours</button><div id="tour-menu" class="tourmenu" hidden></div></div>
+</header>
+<div class="grid" id="grid">
+  <nav class="map" id="map" aria-label="Site map"></nav>
+  <main class="stagecol">
+    <div class="where" id="where"></div>
+    <div class="stage" id="stage"><div class="frame" id="frame"></div></div>
+    <p class="hint" style="margin:6px 2px 0">Each screen is its board’s own markup, styles and logic, run live, so it looks exactly as on the canvas: click anything the board makes clickable. “Lo-fi” shows the same boards as a greyscale wireframe.</p>
+  </main>
+  <aside class="notes" id="notes" aria-live="polite"></aside>
+</div>
+<div id="tour" class="tour" hidden role="region" aria-label="Demo tour"></div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script type="application/json" id="boards">/*@BOARDS*/</script>
+<script type="text/plain" id="runtime">/*@RUNTIME*/</script>
+<style id="lofi" media="not all">/*@LOFI*/</style>
+<style id="overlay" media="not all">/*@OVERLAY*/</style>
+<script>
+/*@VIEWS*/
+/*@APP*/
+</script>

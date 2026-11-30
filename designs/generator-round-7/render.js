@@ -1,12 +1,12 @@
 // Minimal static renderer for .dc.html artboards (sc-if, sc-for, holes) -> plain HTML, for screenshots.
-// usage: node render.js <file> <state|-> <dark 0|1> <out.html>
+// usage: node render.js <file> <state|-|{json props}> <dark 0|1> <out.html>
 const fs = require('fs');
 const [file, stateArg, darkArg, out] = process.argv.slice(2);
 const src = fs.readFileSync(file, 'utf8');
 const m = src.match(/<script type="text\/x-dc" data-dc-script data-props='([^']*)'>([\s\S]*?)<\/script>/);
 class DCLogic { constructor(p) { this.props = p; this.state = {}; } setState(o) { Object.assign(this.state, o); } }
 const Component = new Function('DCLogic', m[2] + '\nreturn Component;')(DCLogic);
-const P = { dark: darkArg === '1' }; if (stateArg !== '-') P.state = stateArg;
+const P = { dark: darkArg === '1' }; if (stateArg.startsWith('{')) Object.assign(P, JSON.parse(stateArg)); else if (stateArg !== '-') P.state = stateArg;
 const v = new Component(P).renderVals();
 let body = src.slice(src.indexOf('<x-dc>') + 6, src.indexOf('</x-dc>'));
 const helmet = body.match(/<helmet>([\s\S]*?)<\/helmet>/)[1];

@@ -1,0 +1,16 @@
+/* Jackfield wireframe: the optional lo-fi layer (the "Lo-fi" switch) drawn over each board's own stylesheet.
+   Off by default: the demo shows each board exactly as the canvas draws it.
+   Keeps: grid, regions, order, sizes, type scale, real copy, states, borders.
+   Removes: colour (the frame is desaturated by the shell), shadows, the logo and the agents'
+   brand marks (hatched boxes of the same size), motion. The status marks stay: their shapes carry meaning. */
+*, *::before, *::after { box-shadow: none !important; text-shadow: none !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; transition: none !important }
+.ai-busy i, .spin, [class*="spin"] { animation: wfspin .9s linear infinite !important; animation-duration: .9s !important; animation-iteration-count: infinite !important }
+@keyframes wfspin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .ai-busy i, .spin, [class*="spin"] { animation: none !important } }
+
+/* the logo and the agents' brand marks: a hatched box of the same size.
+   Plain line icons (chevrons, arrows, close, search) stay: they are already one-colour glyphs
+   that say what a control does. */
+svg.jf-logo { background: repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 5px); outline: 1px solid currentColor; outline-offset: -1px; opacity: .6; border-radius: 3px }
+svg.jf-logo > * { display: none !important }
+.agm[data-a] { -webkit-mask: none !important; mask: none !important; background: repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 3.5px) !important; outline: 1px solid currentColor; outline-offset: -1px; opacity: .7 }

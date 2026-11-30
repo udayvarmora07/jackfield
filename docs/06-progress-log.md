@@ -7,6 +7,21 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Wireframe rebuilt from the finalized boards
+
+**[NOTE]** The first wireframe was drawn from notes and didn't match the
+canvas. `designs/wireframe/jackfield-wireframe.html` is now built from the
+boards: `designs/wireframe/build.mjs` copies each current board in, and a
+small runtime runs its own template, styles and click logic at its frame
+width, so each screen looks exactly as on the canvas (a Lo-fi switch shows it
+greyscale). 27 screens, 9 dialogs, 209 states from 51 boards. Research found
+no free tool that does better (`designs/wireframe/README.md`). `compare.cjs`
+found all 208 non-animated desktop states identical to the boards rendered by
+`render.js` (element boxes ±1px, colours, borders, shadows, fonts, text); `check.cjs` visits
+every view, state, AI-off fallback and tour step at 1440px and 375px with no
+errors. `render.js` now also accepts a JSON props argument. Design files
+only; no product code changed. Record: `ui-progress.md` → Wireframe.
+
 ## 2026-11-30 — Clickable wireframe of the whole design
 
 **[NOTE]** `designs/wireframe/jackfield-wireframe.html` walks every page,

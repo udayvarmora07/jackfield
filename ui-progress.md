@@ -36,20 +36,33 @@ every board then fixed what contradicted the code (version 66, below). Earlier s
 - Checked by script (template holes, `sc-if`/`sc-for` balance, every script runs, one logo per
   board except A03/D03, which have none). **Not rendered.**
 
-## Wireframe (2026-11-30)
+## Wireframe (2026-11-30, rebuilt from the boards)
 
 `designs/wireframe/jackfield-wireframe.html` (published privately at
-https://claude.ai/artifact/JSG6pgecRf7i2NmJvLzH2z) is one clickable wireframe of the whole design:
-23 pages, 10 dialogs (plus Help), the AI side panel for 11 actions with all six steps, and the
-5 inline AI steps. The site map doubles as a coverage checklist. Each screen lists its canvas
-board, its states, numbered notes and where its data comes from. There's an "AI actions" switch,
-a phone width, and six guided tours: fix a copy that drifted, shorten a skill with AI, install a
-skill safely, turn AI actions off, remove and restore, first launch to first fix. It is
-low-fidelity on purpose: the look stays on the canvas and in the design system.
+https://claude.ai/artifact/JSG6pgecRf7i2NmJvLzH2z) is one clickable wireframe of the finalized
+design. The first version was drawn by hand from notes about each screen, so its layouts, header,
+side panels and Advanced tool sidebar differed from the canvas. It is now **derived from the boards
+themselves**: `designs/wireframe/build.mjs` copies each current board from `designs/final/light/`
+into the page, and a small runtime runs that board's own template, styles and click logic in an
+iframe at its own frame width, so every screen looks exactly as on the canvas (same colours, fonts,
+layout and states). A "Lo-fi" switch shows the same boards greyscale, with hatched logo and agent
+marks. Rebuilding costs no AI tokens: `node designs/wireframe/build.mjs`. How and why, with the
+research into free tools (Claude Design Play and export, Figma/Penpot importers, prototype players,
+dc-lite): `designs/wireframe/README.md`.
 
-**Checks.** A script opened all 44 views, every screen state, every panel and inline step and
-every tour step: no script errors, every link and action resolves, every tour step finds what it
-points at. Checked by eye at 1440px and 375px (no sideways scroll). Not checked: screen readers.
+Coverage: 27 screens and 9 dialogs, 209 states from 51 boards, 17 AI actions in the site map, the
+AI side panel's phases as each Round 9 board draws them, and the inline AI steps on TA-36, TA-43,
+TA-44 and TA-45. Base boards are the main states; their Round 9 twins are the AI states of the same
+screen. Replaced boards (A01, A10, A11, A12, ATA-04, ATA-09, TA-00, TA-09…TA-22) aren't screens;
+links to them open their replacement. Kept from the first version: site map, notes per screen with
+numbered pins, data sources, "AI actions" switch, phone width, six guided tours.
+
+**Checks.** `compare.cjs`: all 208 desktop states that don't animate match their board rendered by
+`render.js` at the same frame size, in every element's box (±1px), computed colours, borders,
+shadows and fonts, and in text. `check.cjs`: every view and state at desktop and phone width, at 1440px and
+375px, every AI-off fallback, every tour step and real clicks inside boards; no script errors, every
+board link has a screen, every tour highlight and note anchor is found, no sideways scrolling.
+Not checked: screen readers; the published copy in other browsers than Chrome.
 
 ## Data sources for Round 9 (2026-11-30, canvas version 68)
 

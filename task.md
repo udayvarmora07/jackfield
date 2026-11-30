@@ -40,6 +40,12 @@ records, not additional live work.
   https://claude.ai/artifact/JSG6pgecRf7i2NmJvLzH2z. Every page, dialog
   and AI step, with notes per screen, an AI on/off switch, phone width and
   six guided demo tours. Record: `ui-progress.md` → Wireframe.
+- [x] Rebuild the wireframe from the finalized boards (2026-11-30): each
+  screen now runs its own canvas board (`designs/wireframe/build.mjs`), so it
+  looks exactly as on the canvas, with an optional Lo-fi switch; 208 desktop
+  states match their boards in every box, colour and font (`compare.cjs`),
+  and `check.cjs` clicks through every view, state and tour.
+  Record: `ui-progress.md` → Wireframe; method in `designs/wireframe/README.md`.
 
 Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 `docs/redesign-build/`). Phases land on `main` green, one at a time.
