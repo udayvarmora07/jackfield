@@ -303,7 +303,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
         <div class="tp-head">
           
           <h1>Needs attention</h1>
-          <p class="tp-lede">3 things to look at. Each one says what’s wrong and how to fix it.</p>
+          <p class="tp-lede">2 things to fix and 1 worth a look. Each one says what’s wrong and how to fix it.</p>
         </div>
         <div class="tp-stack" style="gap: 12px">
           <article class="ai-item"><span class="pill warn">Two versions</span><div><h3>OpenCode has a different copy of test-driven-development</h3><p class="tp-p">Changed outside Jackfield on 12 Nov. The other 3 places share one version.</p>
@@ -311,10 +311,11 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
           <article class="ai-item"><span class="pill warn">Over budget</span><div><h3>9 skills may be cut from Claude Code’s skill list</h3><p class="tp-p">By this estimate 49 of 58 are listed in full. The other 9 may show by name only, so Claude Code rarely picks them. By this estimate the 6 longest descriptions take 12% of the space.</p>
             <div class="tp-row" style="margin-top: 10px"><sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_budget }}">Fit with AI</button></sc-if><a class="sm-btn sm-btn--sm" href="TA-41-Quality-AI.dc.html">See the list</a></div>
             <sc-if value="{{ aiOff }}" hint-placeholder-val="{{ false }}"><p class="sm-hint" style="margin: 8px 0 0">Shorten the longest descriptions in the editor, or turn some skills off in Claude Code.</p></sc-if></div></article>
-          <article class="ai-item"><span class="pill warn">May compete</span><div><h3>frontend-design and frontend-patterns may compete</h3><p class="tp-p">Their descriptions share most of their words, so an agent may pick the wrong one.</p>
+          <h2 class="sm-cap" style="margin: 12px 0 0">Worth a look · found by a text match, not checked</h2>
+          <article class="ai-item"><span class="pill info">May overlap</span><div><h3>frontend-design and frontend-patterns may overlap</h3><p class="tp-p">Their descriptions share most of their words and their headings are alike, so an agent may pick the wrong one. This is a text match on this computer, not a confirmed duplicate.</p>
             <div class="tp-grid2" style="margin-top: 8px"><p class="tp-quote">Use for any work on React components.</p><p class="tp-quote">Use whenever you touch a React component.</p></div>
-            <div class="tp-row" style="margin-top: 10px"><sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_overlap }}">Ask AI to judge</button></sc-if><a class="sm-btn sm-btn--sm" href="TA-35-Editor-AI.dc.html">Edit frontend-design</a><button type="button" class="sm-btn sm-btn--sm">Not a problem</button></div></div></article>
-          <p class="sm-hint" style="margin: 4px 0 0">Found on your computer, without AI. The AI buttons are a second step you choose.</p>
+            <div class="tp-row" style="margin-top: 10px"><sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_overlap }}">Ask AI to judge</button></sc-if><a class="sm-btn sm-btn--sm" href="TA-34-Skill-page-AI.dc.html">Open both</a><button type="button" class="sm-btn sm-btn--sm">Skip for now</button></div></div></article>
+          <p class="sm-hint" style="margin: 4px 0 0">Everything here was found on your computer, without AI. The AI buttons are a second step you choose. Skip for now lasts until you reload.</p>
         </div>
       </div>
     </div>

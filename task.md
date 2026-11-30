@@ -30,6 +30,11 @@ records, not additional live work.
   focus and steps). Three free facts in Round 9 need a read route the
   maintainer must approve (`designs/ai-in-context.md`). Record:
   `ui-progress.md` → Review fixes. Not yet built in the web UI.
+- [x] Decide where Round 9's free facts come from (2026-11-30, canvas v68):
+  similar skills, the overlap item and the budget item use the hygiene
+  report Quality already reads; the last test result needs one read-only
+  `latest` block in the existing `POST /api/validate` eval answer, with an
+  out-of-date flag. Record: `ui-progress.md` → Data sources for Round 9.
 
 Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 `docs/redesign-build/`). Phases land on `main` green, one at a time.

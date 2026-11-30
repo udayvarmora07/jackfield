@@ -1,7 +1,7 @@
 # AI in context: a proposal
 
 **Status: drawn as Round 9 on the canvas (2026-11-30), boards `TA-34`…`TA-45`; corrected after a
-four-part review in version 66. Not built in the web UI yet.**
+four-part review in version 66; data sources decided in version 68. Not built in the web UI yet.**
 
 The maintainer's direction: AI features should not live on their own pages in
 Advanced. People should find each one next to the ordinary feature it helps.
@@ -75,7 +75,7 @@ and the rules in `docs/39`. It uses only AI routes the app already has.
 | Copy differences (`copy-diff`) | Compare copies (not drawn) | Unchanged place: **"Explain these differences"** under the compare view on **Skill copies**. |
 | Ask your library (`ask`) | Advanced + skill page link | **Skills page filter box.** When a filter finds nothing, or the text reads like a question, a row offers "Ask AI which skill fits". The skill page gets a "Similar skills" list with "Find more with AI". |
 | Draft a skill (`draft-skill`) | Advanced + a link at the bottom of New skill | **New skill, as an equal first choice:** "Write it yourself" or "Describe it and let AI draft it". The draft lands in the same form for review. |
-| Overlap (`overlap-judge`) | Advanced | **Needs attention:** the free near-duplicate pairs show as items ("2 skills may compete for the same requests") with "Ask AI to judge". Also in the skill page's "Similar skills" list. |
+| Overlap (`overlap-judge`) | Advanced | **Needs attention:** the free near-duplicate pairs show as items ("2 skills may overlap", a text match) with "Ask AI to judge". Also in the skill page's "Similar skills" list. |
 | Fit the listing budget (`fit-budget`) | Advanced | **Quality page budget bar** when it reads "Over the listing budget": "Fit with AI". Also a Needs attention item when an agent is over budget. |
 | Contradictions (`conflicts`) | Advanced | **Where agents look**, which already lists CLAUDE.md and AGENTS.md: "Check for contradictions". Also an optional step on **Add project** (ATA-08). |
 | Suggest a profile (`suggest-profile`) | Advanced + skill page link | **Profiles** ("Suggest from a project") and **Add project** ("Suggest which skills this project needs"). |
@@ -109,16 +109,36 @@ with the panel open).
   (`target` in `skillsmgr/webui/ai-center.js`; `openSkillTool` in `app.js`).
   The work is mounting them in the side panel on each page instead of on an
   Advanced route.
-- **No new AI routes, Store methods or CLI commands. No schema change.** Three
-  of the free facts the boards show have no read route today and need the
-  maintainer's approval before they're built, or must be dropped:
-  - the skill page's **Similar skills** list: `hygiene.near_duplicate_candidates`
-    runs only inside the `overlap-judge` POST;
-  - the **Testing** section's last results ("Does it help? 21 Nov: 16 of 18"):
-    only `GET /api/ai/runs` exists, so the page would have to scan the run list;
-  - the **Needs attention** near-duplicate item, from the same candidates.
-  Today's token usage is already served (`usage` in the AI settings), so TA-39
-  needs nothing new.
+- **No new routes, Store methods or CLI commands. No schema change.** Where
+  each free fact comes from (decided 2026-11-30, after an audit of the code):
+  - **Similar skills** on the skill page and the **"may overlap"** item in
+    Needs attention: the `near-duplicate` findings already in
+    `GET /api/doctor?scope=all&hygiene=1` (`hygiene.near_duplicate_candidates`,
+    info severity, "heuristic"; the Quality page reads the same report). Read
+    it once after the page has drawn, and show each pair with the evidence the
+    finding carries (shared description words, similar name or headings).
+    Call it a text match, never a duplicate. Needs attention lists it under
+    "Worth a look", after the things to fix; "Skip for now" lasts for the
+    session, as it does today.
+  - **The listing budget** item: the `claude-listing-budget` finding in the
+    same report.
+  - **"No test cases yet"** and the case count: `POST /api/validate` with
+    `evals: true` already returns the skill's cases (`load_cases`).
+  - **The last "Does it help?" result**: the one addition. The lasting record
+    is the skill's eval folder (`<data>/evals/<name>-workspace/iteration-N/benchmark.json`);
+    `GET /api/ai/runs` is not enough, because it lists the newest 20 of the
+    50 runs kept across every AI feature, so an older result would wrongly
+    read "not tested". Add a read-only `latest` block to the existing
+    `evals` answer of `POST /api/validate` (no runs given):
+    `{"iteration", "finished", "cases", "with_skill_pass_rate",
+    "without_skill_pass_rate", "verdict", "changed_since"}`, or `null` when
+    no iteration exists. `changed_since` is true when any file in the skill's
+    folder is newer than that `benchmark.json`; the card then says "Out of
+    date" and when the skill changed, as test dashboards do with a last-run
+    time. Library skills only, as the eval runner is.
+- **Dropped:** "unused" skills (`hygiene.py` says usage can't be inferred), and
+  a permanent "Not a problem" on an overlap item (the app has no stored
+  dismissals; it has "Skip for now").
 - **One behaviour change:** in the editor, "Improve with AI" puts the chosen
   rewrite in the Description field and the user saves it with the editor's
   Save (and its Undo). Today's tool saves it straight away with a `PATCH`

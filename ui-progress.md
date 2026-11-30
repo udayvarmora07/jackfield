@@ -36,6 +36,19 @@ every board then fixed what contradicted the code (version 66, below). Earlier s
 - Checked by script (template holes, `sc-if`/`sc-for` balance, every script runs, one logo per
   board except A03/D03, which have none). **Not rendered.**
 
+## Data sources for Round 9 (2026-11-30, canvas version 68)
+
+The maintainer asked for an audit and the best choice. Findings: the near-duplicate pairs and the
+listing-budget figure are already in the hygiene report that Quality reads, so Similar skills and
+the "may overlap" item need nothing new. The saved AI runs list is too short to find a skill's
+last test (newest 20 of 50, across all features), but each skill's eval folder keeps every
+iteration. Choice: one read-only `latest` block in the existing eval answer, and an "Out of
+date" flag when the skill changed after the run (the TA-34 sample was in fact out of date:
+tested 21 Nov, edited 22 Nov). Boards: TA-34 shows each similar skill's matched evidence, the
+last run in cases (5 of 6), and states "result up to date" and "no similar skills"; TA-38 lists
+the overlap under "Worth a look", calls it a text match, and uses the app's "Skip for now"
+instead of an invented "Not a problem".
+
 ## Review fixes (2026-11-30, canvas version 66)
 
 Four Claude (Sonnet) reviewers read every board against `skillsmgr/` and rendered them. Each
@@ -82,7 +95,8 @@ served, as `usage` in the AI settings). Every confirmed finding was fixed:
   states, plus the no-test-cases state. TA-39 matches the app's Settings and keeps caps and
   history visible when AI actions are hidden. TA-40 has tool search. TA-41/42 put the
   verdicts in the panel too, with a legend. TA-37 no longer states a model claim as fact.
-  The plan now lists the three free facts that need a read route.
+  The plan now lists where each free fact comes from (version 68: two already served, one
+  read-only addition to an existing answer).
 
 **Checks.** `build.py` ran every state of all 98 generated boards: 0 problems. Every board link
 on the canvas resolves and no dark board links a light one. Light and dark main boards match
@@ -128,10 +142,13 @@ key states were checked at 1440px, light and dark. The canvas runtime, phone wid
 readers were not checked.
 
 **For the build.** Front end only: the AI components already take a chosen skill (`target`,
-`openSkillTool`). No new AI routes, Store methods or CLI commands. Three free facts need a read
-route the maintainer must approve, or must be dropped: overlap candidates outside the AI route
-(the near-duplicate heuristic), the last “Does it help?” result per skill from saved runs, and
-whether history records which AI feature changed a skill. See `designs/ai-in-context.md`.
+`openSkillTool`). No new routes, Store methods or CLI commands. Data sources (decided
+2026-11-30, canvas version 68): similar skills, the "may overlap" item and the budget item come
+from the hygiene report the Quality page already reads (`GET /api/doctor?scope=all&hygiene=1`);
+the test-case count from `POST /api/validate` with `evals: true`. One read-only addition: a
+`latest` block in that same eval answer, read from the skill's eval folder, with
+`changed_since` so the skill page can say a result is out of date. Details:
+`designs/ai-in-context.md` → "What this needs in code".
 
 ## Round 8 · skill actions and dialogs (2026-11-30, canvas version 63)
 

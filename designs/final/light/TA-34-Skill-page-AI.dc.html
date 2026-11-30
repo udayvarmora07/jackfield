@@ -334,15 +334,21 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
   <sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}">
   <section class="ai-card" aria-labelledby="c-test"><h2 id="c-test">Testing</h2>
     <div class="ai-line"><div><strong>Which requests pick it?</strong><span class="t">Not tested yet. Writes 6 requests it should win and 2 it shouldn’t.</span></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_trigger }}">Test with AI</button></div>
-    <sc-if value="{{ hasCases }}" hint-placeholder-val="{{ true }}"><div class="ai-line"><div><strong>Does it help?</strong><span class="t"><span class="pill ok">Helps</span> 21 Nov: 16 of 18 checks with it, 9 of 18 without.</span></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_evals }}">Test with AI</button></div></sc-if>
+    <sc-if value="{{ hasCases }}" hint-placeholder-val="{{ true }}"><div class="ai-line"><div><strong>Does it help?</strong><span class="t">{{ evLine }}</span><sc-if value="{{ evStale }}" hint-placeholder-val="{{ true }}"><span class="t" style="margin-top: 4px"><span class="pill warn">Out of date</span> code-review changed on 22 Nov, after this run.</span></sc-if></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_evals }}">{{ evBtn }}</button></div></sc-if>
     <sc-if value="{{ noCases }}" hint-placeholder-val="{{ false }}"><div class="ai-line"><div><strong>Does it help?</strong><span class="t">No test cases yet. Add <span class="tp-mono">evals/evals.json</span> to the skill’s folder: a few requests, each with checks such as contains or regex. Then this runs them with and without the skill. Only skills in your Jackfield library can be run.</span></div></div></sc-if>
     <div class="ai-line"><div><strong>Does every section earn its place?</strong><span class="t">{{ ablateLine }}</span></div><sc-if value="{{ hasCases }}" hint-placeholder-val="{{ true }}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_ablate }}">Test with AI</button></sc-if></div>
   </section>
   </sc-if>
   <section class="ai-card" aria-labelledby="c-sim"><h2 id="c-sim">Similar skills</h2>
-    <p class="tp-p" style="margin: 0"><a href="A04-Skill-Page.dc.html">security-review</a> and <a href="A04-Skill-Page.dc.html">review-checklist</a> have similar names and descriptions.</p>
-    <p class="sm-hint" style="margin: 4px 0 0">Found on your computer. They may compete for the same requests.</p>
+    <sc-if value="{{ hasSimilar }}" hint-placeholder-val="{{ true }}">
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink-2)">
+      <li><a href="A04-Skill-Page.dc.html">security-review</a> <span class="sm-hint">· shares “review”, “diff”, “risky” in its description</span></li>
+      <li><a href="A04-Skill-Page.dc.html">review-checklist</a> <span class="sm-hint">· similar name and headings</span></li>
+    </ul>
+    <p class="sm-hint" style="margin: 6px 0 0">A text match on this computer, not a confirmed overlap. The same pairs appear in Quality.</p>
     <div class="tp-row" style="margin-top: 10px"><sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{ open_similar }}">Ask AI to judge</button></sc-if></div>
+    </sc-if>
+    <sc-if value="{{ noSimilar }}" hint-placeholder-val="{{ false }}"><p class="tp-p" style="margin: 0">No skill’s name, description or headings are close to this one.</p></sc-if>
   </section>
   <section class="ai-card" aria-labelledby="c-chk"><h2 id="c-chk">Checks</h2>
     <p class="tp-row" style="gap: 8px; margin: 0; font-size: 14px; color: var(--ink-2)"><span class="pill ok">Valid</span><span class="pill ok">Nothing risky found</span></p>
@@ -468,7 +474,7 @@ Case 1, without the skill: Find the bug in this diff…
   <dl class="tp-kv" style="margin-top: 10px"><dt>To</dt><dd>Anthropic (Claude) · claude-haiku-5-5</dd><dt>Size</dt><dd>36 requests · about 54,000 tokens</dd><dt>Today</dt><dd>41,200 of 2,000,000 tokens used</dd></dl>
 </section></sc-if>
         <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>Running 36 requests…</p><p class="sm-hint" style="margin: 0">You can keep working while it runs. Nothing changes until you choose to use the result.</p></sc-if>
-        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict good"><div><h3>It still helps</h3><p class="tp-p">With code-review, answers passed <strong>16 of 18</strong> checks. Without it, <strong>9 of 18</strong>. Difference +39 pts, 95% interval +17 to +61 pts.</p></div></div>
+        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict good"><div><h3>It still helps</h3><p class="tp-p">With code-review, <strong>16 of 18</strong> case runs passed (6 cases, 3 runs each). Without it, <strong>9 of 18</strong>. Difference +39 pts, 95% interval +17 to +61 pts.</p></div></div>
 <div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Checks passed per case</caption><thead><tr><th scope="col">Case</th><th scope="col">With</th><th scope="col">Without</th></tr></thead><tbody><tr><td>Diff drops a null check · contains “null”</td><td>3 of 3</td><td>1 of 3</td></tr><tr><td>New branch without a test · contains “missing test”</td><td>3 of 3</td><td>2 of 3</td></tr><tr><td>Ask for JSON findings · is_json</td><td>3 of 3</td><td>0 of 3</td></tr><tr><td>Finding names a line · regex “line \d+”</td><td>2 of 3</td><td>1 of 3</td></tr></tbody></table></div>
 <p class="sm-hint" style="margin: 0">Showing 4 of 6 cases. Graded only by the checks in evals.json; no AI judges the answers.</p></sc-if>
         <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><span>Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</span></p><p class="sm-hint" style="margin: 0">Check the service in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>, or try again.</p></sc-if>
@@ -479,7 +485,7 @@ Case 1, without the skill: Find the bug in this diff…
         <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ connect }}">Test and save</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
         <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">Send and run</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
         <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Stop</button><span class="sm-hint">Stop hides the result and changes nothing here. A request already sent may still be billed.</span></sc-if>
-        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Done</button><span class="sm-hint">Saved with today’s date. The Testing card shows it.</span></sc-if>
+        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Done</button><span class="sm-hint">Saved in code-review’s eval folder. The Testing card shows it, dated.</span></sc-if>
         <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ retry }}">Try again</button><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
         <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
 
@@ -620,7 +626,7 @@ Requests it should win (8 of 12; 4 are held back to check the result):
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["page", "page · no test cases", "shorten · not connected", "shorten · check", "shorten · sending", "shorten · result", "shorten · no change", "shorten · blocked", "shorten · error", "shorten · over limit", "trigger · check", "trigger · result", "evals · result", "ablate · check", "ablate · result", "similar · result", "improve · result", "AI off"], "default": "shorten · result"}, "$preview": {"width": 1440, "height": 1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "state": {"editor": "enum", "options": ["page", "page · result up to date", "page · no similar skills", "page · no test cases", "shorten · not connected", "shorten · check", "shorten · sending", "shorten · result", "shorten · no change", "shorten · blocked", "shorten · error", "shorten · over limit", "trigger · check", "trigger · result", "evals · result", "ablate · check", "ablate · result", "similar · result", "improve · result", "AI off"], "default": "shorten · result"}, "$preview": {"width": 1440, "height": 1500}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
   componentDidMount() {
@@ -668,6 +674,11 @@ class Component extends DCLogic {
     v.shNoChange = phase === 'no change'; v.shBlocked = phase === 'blocked'; v.shOk = !v.shNoChange && !v.shBlocked;
     v.noCases = st === 'page · no test cases'; v.hasCases = !v.noCases;
     v.ablateLine = v.noCases ? 'Needs test cases too.' : 'Leave one section out and run its 6 test cases.';
+    v.noSimilar = st === 'page · no similar skills'; v.hasSimilar = !v.noSimilar;
+    const fresh = st === 'evals · result' || st === 'page · result up to date';
+    v.evStale = !fresh;
+    v.evLine = fresh ? 'Today: passed 6 of 6 cases with it, 3 of 6 without.' : 'Last run 21 Nov: passed 5 of 6 cases with it, 3 of 6 without.';
+    v.evBtn = fresh ? 'Run again with AI' : 'Run again with AI';
     if (v.noCases) { v.is_shorten = false; v.panelOpen = false; }
 
     v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');

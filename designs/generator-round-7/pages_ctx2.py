@@ -39,10 +39,11 @@ def attention():
           <article class="ai-item"><span class="pill warn">Over budget</span><div><h3>9 skills may be cut from Claude Code’s skill list</h3><p class="tp-p">By this estimate 49 of 58 are listed in full. The other 9 may show by name only, so Claude Code rarely picks them. By this estimate the 6 longest descriptions take 12% of the space.</p>
             <div class="tp-row" style="margin-top: 10px">{ai_btn('Fit with AI', 'open_budget')}<a class="sm-btn sm-btn--sm" href="TA-41-Quality-AI.dc.html">See the list</a></div>
             <sc-if value="{{{{ aiOff }}}}" hint-placeholder-val="{{{{ false }}}}"><p class="sm-hint" style="margin: 8px 0 0">Shorten the longest descriptions in the editor, or turn some skills off in Claude Code.</p></sc-if></div></article>
-          <article class="ai-item"><span class="pill warn">May compete</span><div><h3>frontend-design and frontend-patterns may compete</h3><p class="tp-p">Their descriptions share most of their words, so an agent may pick the wrong one.</p>
+          <h2 class="sm-cap" style="margin: 12px 0 0">Worth a look · found by a text match, not checked</h2>
+          <article class="ai-item"><span class="pill info">May overlap</span><div><h3>frontend-design and frontend-patterns may overlap</h3><p class="tp-p">Their descriptions share most of their words and their headings are alike, so an agent may pick the wrong one. This is a text match on this computer, not a confirmed duplicate.</p>
             <div class="tp-grid2" style="margin-top: 8px"><p class="tp-quote">Use for any work on React components.</p><p class="tp-quote">Use whenever you touch a React component.</p></div>
-            <div class="tp-row" style="margin-top: 10px">{ai_btn('Ask AI to judge', 'open_overlap')}<a class="sm-btn sm-btn--sm" href="TA-35-Editor-AI.dc.html">Edit frontend-design</a><button type="button" class="sm-btn sm-btn--sm">Not a problem</button></div></div></article>
-          <p class="sm-hint" style="margin: 4px 0 0">Found on your computer, without AI. The AI buttons are a second step you choose.</p>
+            <div class="tp-row" style="margin-top: 10px">{ai_btn('Ask AI to judge', 'open_overlap')}<a class="sm-btn sm-btn--sm" href="TA-34-Skill-page-AI.dc.html">Open both</a><button type="button" class="sm-btn sm-btn--sm">Skip for now</button></div></div></article>
+          <p class="sm-hint" style="margin: 4px 0 0">Everything here was found on your computer, without AI. The AI buttons are a second step you choose. Skip for now lasts until you reload.</p>
         </div>'''
     b_foot = '<button type="button" class="sm-btn sm-btn--accent" onClick="{{ apply }}">Use 4 shorter descriptions</button><span class="sm-hint">Saved through the usual edit, with its Undo.</span>'
     o_foot = '<a class="sm-btn sm-btn--accent" href="TA-35-Editor-AI.dc.html">Edit frontend-design</a><button type="button" class="sm-btn" onClick="{{ close }}">Close</button>'
@@ -52,7 +53,7 @@ def attention():
 ''')
     states = ['page', 'budget · check', 'budget · result', 'overlap · check', 'overlap · result', 'AI off']
     return add(page(file='TA-38-Needs-attention-AI.dc.html', title='Needs attention · AI next steps', h1='Needs attention',
-                    lede='3 things to look at. Each one says what’s wrong and how to fix it.',
+                    lede='2 things to fix and 1 worth a look. Each one says what’s wrong and how to fix it.',
                     body=body, code=code, overlay=overlay, states=states, default='budget · result', current='Needs attention', height=1100))
 
 

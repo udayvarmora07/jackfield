@@ -39,6 +39,11 @@ no longer match the canvas byte for byte. Every other file is an unmodified copy
 
 The build spec that uses these boards is `docs/61-redesign-build-spec-2026-11-27.md`.
 
+## Data sources (2026-11-30, canvas version 68)
+
+`TA-34`/`TD-34` and `TA-38`/`TD-38` redrawn so every fact they show has a source in the code;
+see `designs/ai-in-context.md` → "What this needs in code".
+
 ## Review fixes (2026-11-30, canvas version 66)
 
 A review of every board against the code; the fixes are listed in `ui-progress.md` → "Review

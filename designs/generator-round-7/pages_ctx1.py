@@ -46,15 +46,21 @@ def skill_page():
   <sc-if value="{{{{ aiOn }}}}" hint-placeholder-val="{{{{ true }}}}">
   <section class="ai-card" aria-labelledby="c-test"><h2 id="c-test">Testing</h2>
     <div class="ai-line"><div><strong>Which requests pick it?</strong><span class="t">Not tested yet. Writes 6 requests it should win and 2 it shouldn’t.</span></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_trigger }}}}">Test with AI</button></div>
-    <sc-if value="{{{{ hasCases }}}}" hint-placeholder-val="{{{{ true }}}}"><div class="ai-line"><div><strong>Does it help?</strong><span class="t"><span class="pill ok">Helps</span> 21 Nov: 16 of 18 checks with it, 9 of 18 without.</span></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_evals }}}}">Test with AI</button></div></sc-if>
+    <sc-if value="{{{{ hasCases }}}}" hint-placeholder-val="{{{{ true }}}}"><div class="ai-line"><div><strong>Does it help?</strong><span class="t">{{{{ evLine }}}}</span><sc-if value="{{{{ evStale }}}}" hint-placeholder-val="{{{{ true }}}}"><span class="t" style="margin-top: 4px"><span class="pill warn">Out of date</span> code-review changed on 22 Nov, after this run.</span></sc-if></div><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_evals }}}}">{{{{ evBtn }}}}</button></div></sc-if>
     <sc-if value="{{{{ noCases }}}}" hint-placeholder-val="{{{{ false }}}}"><div class="ai-line"><div><strong>Does it help?</strong><span class="t">No test cases yet. Add <span class="tp-mono">evals/evals.json</span> to the skill’s folder: a few requests, each with checks such as contains or regex. Then this runs them with and without the skill. Only skills in your Jackfield library can be run.</span></div></div></sc-if>
     <div class="ai-line"><div><strong>Does every section earn its place?</strong><span class="t">{{{{ ablateLine }}}}</span></div><sc-if value="{{{{ hasCases }}}}" hint-placeholder-val="{{{{ true }}}}"><button type="button" class="sm-btn sm-btn--sm" onClick="{{{{ open_ablate }}}}">Test with AI</button></sc-if></div>
   </section>
   </sc-if>
   <section class="ai-card" aria-labelledby="c-sim"><h2 id="c-sim">Similar skills</h2>
-    <p class="tp-p" style="margin: 0"><a href="A04-Skill-Page.dc.html">security-review</a> and <a href="A04-Skill-Page.dc.html">review-checklist</a> have similar names and descriptions.</p>
-    <p class="sm-hint" style="margin: 4px 0 0">Found on your computer. They may compete for the same requests.</p>
+    <sc-if value="{{{{ hasSimilar }}}}" hint-placeholder-val="{{{{ true }}}}">
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink-2)">
+      <li><a href="A04-Skill-Page.dc.html">security-review</a> <span class="sm-hint">· shares “review”, “diff”, “risky” in its description</span></li>
+      <li><a href="A04-Skill-Page.dc.html">review-checklist</a> <span class="sm-hint">· similar name and headings</span></li>
+    </ul>
+    <p class="sm-hint" style="margin: 6px 0 0">A text match on this computer, not a confirmed overlap. The same pairs appear in Quality.</p>
     <div class="tp-row" style="margin-top: 10px">{ai_btn('Ask AI to judge', 'open_similar')}</div>
+    </sc-if>
+    <sc-if value="{{{{ noSimilar }}}}" hint-placeholder-val="{{{{ false }}}}"><p class="tp-p" style="margin: 0">No skill’s name, description or headings are close to this one.</p></sc-if>
   </section>
   <section class="ai-card" aria-labelledby="c-chk"><h2 id="c-chk">Checks</h2>
     <p class="tp-row" style="gap: 8px; margin: 0; font-size: 14px; color: var(--ink-2)"><span class="pill ok">Valid</span><span class="pill ok">Nothing risky found</span></p>
@@ -114,10 +120,10 @@ def skill_page():
     ev_rows = ''.join(f'<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>' for a, b, c in cases)
     ev_check = mini_egress(esc('Case 1, with the skill: [code-review SKILL.md as instructions] + Find the bug in this diff…\nCase 1, without the skill: Find the bug in this diff…\n… 6 cases × 2 × 3 runs'),
                            '36 requests · about 54,000 tokens', 'Each of code-review’s 6 test cases from evals/evals.json, with the skill and without it, 3 times in a random order.')
-    ev_res = f'''<div class="tp-verdict good"><div><h3>It still helps</h3><p class="tp-p">With code-review, answers passed <strong>16 of 18</strong> checks. Without it, <strong>9 of 18</strong>. Difference +39 pts, 95% interval +17 to +61 pts.</p></div></div>
+    ev_res = f'''<div class="tp-verdict good"><div><h3>It still helps</h3><p class="tp-p">With code-review, <strong>16 of 18</strong> case runs passed (6 cases, 3 runs each). Without it, <strong>9 of 18</strong>. Difference +39 pts, 95% interval +17 to +61 pts.</p></div></div>
 <div class="tp-box"><table class="tp-tbl"><caption class="tp-sr">Checks passed per case</caption><thead><tr><th scope="col">Case</th><th scope="col">With</th><th scope="col">Without</th></tr></thead><tbody>{ev_rows}</tbody></table></div>
 <p class="sm-hint" style="margin: 0">Showing 4 of 6 cases. Graded only by the checks in evals.json; no AI judges the answers.</p>'''
-    ev_foot = '<button type="button" class="sm-btn" onClick="{{ close }}">Done</button><span class="sm-hint">Saved with today’s date. The Testing card shows it.</span>'
+    ev_foot = '<button type="button" class="sm-btn" onClick="{{ close }}">Done</button><span class="sm-hint">Saved in code-review’s eval folder. The Testing card shows it, dated.</span>'
 
     ab_check = '''<div><label class="tp-label" for="ab-p">Leave out</label><select id="ab-p" class="sm-select" style="min-width: 0; width: 100%"><option>The section “Background” · lines 12–80</option><option>The section “Don’t”</option><option>The whole skill</option></select></div>''' + mini_egress(
         esc('Each test case twice: with the whole skill, and with “Background” left out.\n… 6 cases × 2 × 3 runs'), '36 requests · about 61,000 tokens', 'code-review’s 6 test cases, each run with the whole skill and with the part left out.')
@@ -155,9 +161,14 @@ def skill_page():
     v.shNoChange = phase === 'no change'; v.shBlocked = phase === 'blocked'; v.shOk = !v.shNoChange && !v.shBlocked;
     v.noCases = st === 'page · no test cases'; v.hasCases = !v.noCases;
     v.ablateLine = v.noCases ? 'Needs test cases too.' : 'Leave one section out and run its 6 test cases.';
+    v.noSimilar = st === 'page · no similar skills'; v.hasSimilar = !v.noSimilar;
+    const fresh = st === 'evals · result' || st === 'page · result up to date';
+    v.evStale = !fresh;
+    v.evLine = fresh ? 'Today: passed 6 of 6 cases with it, 3 of 6 without.' : 'Last run 21 Nov: passed 5 of 6 cases with it, 3 of 6 without.';
+    v.evBtn = fresh ? 'Run again with AI' : 'Run again with AI';
     if (v.noCases) { v.is_shorten = false; v.panelOpen = false; }
 ''')
-    states = ['page', 'page · no test cases', 'shorten · not connected', 'shorten · check', 'shorten · sending', 'shorten · result', 'shorten · no change', 'shorten · blocked', 'shorten · error', 'shorten · over limit',
+    states = ['page', 'page · result up to date', 'page · no similar skills', 'page · no test cases', 'shorten · not connected', 'shorten · check', 'shorten · sending', 'shorten · result', 'shorten · no change', 'shorten · blocked', 'shorten · error', 'shorten · over limit',
               'trigger · check', 'trigger · result', 'evals · result', 'ablate · check', 'ablate · result', 'similar · result', 'improve · result', 'AI off']
     return add(page(file='TA-34-Skill-page-AI.dc.html', title='Skill page · AI in place', h1=SK, lede=SK_DESC, body=body,
                     code=code, overlay=overlay, states=states, default='shorten · result', current='Skills', height=1500))

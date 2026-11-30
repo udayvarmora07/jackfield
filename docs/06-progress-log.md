@@ -7,6 +7,17 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Design canvas: data sources for Round 9
+
+**[NOTE]** An audit of the code settled the three facts the Round 9 boards
+showed without a source. Near-duplicate pairs and the listing budget are
+already in `GET /api/doctor?scope=all&hygiene=1`; the last eval result is
+kept per skill in its eval folder but no read returns it, and the saved-runs
+list is too short to rely on. The plan now specifies one read-only `latest`
+block in the existing eval answer of `POST /api/validate`, with
+`changed_since`. TA-34 and TA-38 were redrawn to match (canvas version 68).
+No product code changed. Record: `ui-progress.md` → Data sources for Round 9.
+
 ## 2026-11-30 — Design canvas: review fixes
 
 **[NOTE]** Four Claude reviewers read every board on the design canvas
