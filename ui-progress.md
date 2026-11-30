@@ -36,6 +36,21 @@ every board then fixed what contradicted the code (version 66, below). Earlier s
 - Checked by script (template holes, `sc-if`/`sc-for` balance, every script runs, one logo per
   board except A03/D03, which have none). **Not rendered.**
 
+## Wireframe (2026-11-30)
+
+`designs/wireframe/jackfield-wireframe.html` (published privately at
+https://claude.ai/artifact/JSG6pgecRf7i2NmJvLzH2z) is one clickable wireframe of the whole design:
+23 pages, 10 dialogs (plus Help), the AI side panel for 11 actions with all six steps, and the
+5 inline AI steps. The site map doubles as a coverage checklist. Each screen lists its canvas
+board, its states, numbered notes and where its data comes from. There's an "AI actions" switch,
+a phone width, and six guided tours: fix a copy that drifted, shorten a skill with AI, install a
+skill safely, turn AI actions off, remove and restore, first launch to first fix. It is
+low-fidelity on purpose: the look stays on the canvas and in the design system.
+
+**Checks.** A script opened all 44 views, every screen state, every panel and inline step and
+every tour step: no script errors, every link and action resolves, every tour step finds what it
+points at. Checked by eye at 1440px and 375px (no sideways scroll). Not checked: screen readers.
+
 ## Data sources for Round 9 (2026-11-30, canvas version 68)
 
 The maintainer asked for an audit and the best choice. Findings: the near-duplicate pairs and the

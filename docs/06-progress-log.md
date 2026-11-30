@@ -7,6 +7,15 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-11-30 — Clickable wireframe of the whole design
+
+**[NOTE]** `designs/wireframe/jackfield-wireframe.html` walks every page,
+dialog and AI step as one low-fidelity, clickable page, with notes per
+screen (canvas board, states, data source), an AI on/off switch, a phone
+width and six guided demo tours. Every view, state and tour step was
+exercised by script with no errors. Design files only; no product code
+changed. Record: `ui-progress.md` → Wireframe.
+
 ## 2026-11-30 — Design canvas: data sources for Round 9
 
 **[NOTE]** An audit of the code settled the three facts the Round 9 boards

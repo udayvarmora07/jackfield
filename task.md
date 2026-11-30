@@ -35,6 +35,11 @@ records, not additional live work.
   report Quality already reads; the last test result needs one read-only
   `latest` block in the existing `POST /api/validate` eval answer, with an
   out-of-date flag. Record: `ui-progress.md` → Data sources for Round 9.
+- [x] Clickable wireframe of the whole design (2026-11-30):
+  `designs/wireframe/jackfield-wireframe.html`, published at
+  https://claude.ai/artifact/JSG6pgecRf7i2NmJvLzH2z. Every page, dialog
+  and AI step, with notes per screen, an AI on/off switch, phone width and
+  six guided demo tours. Record: `ui-progress.md` → Wireframe.
 
 Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 `docs/redesign-build/`). Phases land on `main` green, one at a time.

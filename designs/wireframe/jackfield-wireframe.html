@@ -1,0 +1,922 @@
+<title>Jackfield Wireframe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: site map (coverage checklist) | the app, drawn as a clickable wireframe | notes for the screen. Ink on cool paper; blue = clickable; amber = design notes. */
+:root {
+  --paper: #E9ECEF; --sheet: #FFFFFF; --ink: #1D2228; --ink2: #47505A; --mute: #67717C;
+  --line: #AEB6BF; --line2: #D7DCE1; --fill: #EEF1F4; --hatch: #DDE2E7;
+  --hot: #2D58D0; --hot-soft: #E5ECFC; --pin: #9C5400; --pin-soft: #FBEEDC;
+  --ok: #1E7348; --warn: #8E5400; --bad: #AE2A20; --scrim: rgba(18, 22, 27, .42);
+  --f-ui: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #121519; --sheet: #1A1E23; --ink: #E5E9ED; --ink2: #BAC2CA; --mute: #929CA6;
+  --line: #4A535D; --line2: #2C333A; --fill: #20252B; --hatch: #262C33;
+  --hot: #8EAEFF; --hot-soft: #1C2540; --pin: #F0AE5C; --pin-soft: #2B2014;
+  --ok: #6FCF97; --warn: #F2B866; --bad: #FF9C8F; --scrim: rgba(0, 0, 0, .6); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #121519; --sheet: #1A1E23; --ink: #E5E9ED; --ink2: #BAC2CA; --mute: #929CA6;
+  --line: #4A535D; --line2: #2C333A; --fill: #20252B; --hatch: #262C33;
+  --hot: #8EAEFF; --hot-soft: #1C2540; --pin: #F0AE5C; --pin-soft: #2B2014;
+  --ok: #6FCF97; --warn: #F2B866; --bad: #FF9C8F; --scrim: rgba(0, 0, 0, .6); color-scheme: dark }
+
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { background: var(--paper); color: var(--ink); font: 14px/1.5 var(--f-ui); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 96px }
+button, input, select, textarea { font: inherit; color: inherit }
+a { color: var(--hot) }
+:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px }
+h1, h2, h3 { text-wrap: balance; margin: 0 }
+
+/* ---- shell ---- */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px }
+.top h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; margin-right: auto }
+.top h1 small { font-weight: 500; color: var(--mute); font-size: 13px; margin-left: 8px }
+.tg { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); cursor: pointer; user-select: none }
+.tg input { accent-color: var(--hot); width: 15px; height: 15px }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.seg button { border: 0; background: var(--sheet); padding: 5px 10px; font-size: 13px; cursor: pointer }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet) }
+.tourbtn { border: 1px solid var(--hot); background: var(--hot); color: var(--sheet); border-radius: 8px; padding: 6px 12px; font-weight: 600; cursor: pointer }
+.grid { display: grid; grid-template-columns: 228px minmax(0, 1fr) 290px; gap: 16px; align-items: start }
+@media (max-width: 1280px) { .grid { grid-template-columns: 210px minmax(0, 1fr) } .notes { grid-column: 1 / -1 } }
+@media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr) } .map { display: none } .mapsel { display: block !important } }
+.mapsel { display: none; margin-bottom: 12px }
+.mapsel select { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet) }
+
+.map { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; background: var(--sheet); border: 1px solid var(--line2); border-radius: 12px; padding: 12px }
+.map h2 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 12px 0 4px }
+.map h2:first-child { margin-top: 0 }
+.map a { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 6px; color: var(--ink2); text-decoration: none; font-size: 13px; line-height: 1.35 }
+.map a:hover { background: var(--fill) }
+.map a[aria-current="true"] { background: var(--hot-soft); color: var(--ink); font-weight: 600 }
+.map a .ref { margin-left: auto; font: 11px var(--f-mono); color: var(--mute) }
+.map .count { font-size: 12px; color: var(--mute); margin-top: 10px; border-top: 1px solid var(--line2); padding-top: 8px }
+
+.notes { background: var(--sheet); border: 1px solid var(--line2); border-radius: 12px; padding: 14px 16px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto }
+.notes h2 { font-size: 15px; margin-bottom: 2px }
+.notes .board { font: 12px var(--f-mono); color: var(--mute) }
+.notes h3 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 14px 0 6px }
+.notes ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px }
+.notes li { display: flex; gap: 8px; font-size: 13px; color: var(--ink2) }
+.notes .states { display: flex; flex-wrap: wrap; gap: 6px }
+.notes .states button { border: 1px solid var(--line); background: var(--sheet); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer }
+.notes .states button[aria-pressed="true"] { border-color: var(--hot); background: var(--hot-soft); color: var(--ink) }
+
+/* ---- the device ---- */
+.device { background: var(--sheet); border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; position: relative; min-height: 640px; transition: max-width .2s }
+.device.phone { max-width: 390px; margin: 0 auto; min-height: 780px }
+.device { container-type: inline-size }
+@media (prefers-reduced-motion: reduce) { .device, .ai-panel { transition: none } }
+.app-h { display: flex; align-items: center; gap: 18px; padding: 10px 18px; border-bottom: 1.5px solid var(--line); flex-wrap: wrap }
+.logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; color: var(--ink) }
+.logo i { width: 18px; height: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px }
+.logo i b { background: var(--ink); border-radius: 2px } .logo i b:nth-child(2) { background: var(--hot) }
+.nav { display: flex; gap: 4px; flex-wrap: wrap }
+.nav button { border: 0; background: none; padding: 6px 10px; border-radius: 7px; cursor: pointer; color: var(--ink2); font-weight: 500 }
+.nav button[aria-current="page"] { background: var(--fill); color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink) }
+.nav .n { font: 600 11px var(--f-mono); color: var(--warn); margin-left: 4px }
+.app-h .sp { flex: 1 }
+.srch { display: inline-flex; align-items: center; gap: 8px; min-width: 200px; border: 1.5px solid var(--line); border-radius: 8px; padding: 5px 10px; background: var(--sheet); color: var(--mute); cursor: pointer }
+.srch kbd, kbd { font: 11px var(--f-mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--fill) }
+.icob { width: 32px; height: 32px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--sheet); cursor: pointer; display: inline-grid; place-items: center; font-weight: 600 }
+.tabbar { display: none }
+.phone .nav, .phone .srch span { display: none }
+.phone .srch { min-width: 0 }
+.phone .tabbar { display: flex; position: sticky; bottom: 0; border-top: 1.5px solid var(--line); background: var(--sheet); z-index: 4 }
+.tabbar button { flex: 1; border: 0; background: none; padding: 10px 4px; font-size: 11.5px; color: var(--mute); cursor: pointer; min-height: 52px }
+.tabbar button[aria-current="page"] { color: var(--ink); font-weight: 700; box-shadow: inset 0 2px 0 var(--ink) }
+.app-body { display: flex; align-items: stretch; min-height: 560px }
+.main { flex: 1 1 auto; min-width: 0; padding: 22px 24px 40px; display: flex; flex-direction: column; gap: 18px }
+.phone .main { padding: 16px 14px 28px }
+.with-panel .main { padding-right: 24px }
+
+/* ---- wireframe primitives ---- */
+.crumb { font-size: 12.5px; color: var(--mute); display: flex; gap: 6px; flex-wrap: wrap }
+.crumb button { border: 0; background: none; padding: 0; color: var(--mute); text-decoration: underline; cursor: pointer }
+.h1row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px }
+.h1 { font-size: 24px; font-weight: 700; letter-spacing: -.02em }
+.sub { color: var(--mute) }
+.lede { color: var(--ink2); max-width: 70ch; margin: 0 }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.col { display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 20px; align-items: start }
+.cols3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: start }
+@media (max-width: 1100px) { .cols { grid-template-columns: minmax(0, 1fr) } }
+.phone .cols { grid-template-columns: minmax(0, 1fr) }
+.box { border: 1.5px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--sheet); display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+.box > h2, .box > .bh { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); font-weight: 600 }
+.box.warn { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--sheet)) }
+.box.dash { border-style: dashed }
+.ph { display: block; height: 9px; border-radius: 4px; background: var(--hatch) }
+.ph + .ph { margin-top: 7px }
+.hint { font-size: 12.5px; color: var(--mute); margin: 0 }
+.mono { font-family: var(--f-mono); font-size: 12.5px; overflow-wrap: anywhere }
+.p { margin: 0; color: var(--ink2) }
+.b { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line); background: var(--sheet); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-weight: 500; min-height: 32px; text-align: left }
+.b:hover { border-color: var(--ink2) }
+.b.p { background: var(--ink); border-color: var(--ink); color: var(--sheet) }
+.b.d { border-color: var(--bad); color: var(--bad) }
+.b.dp { background: var(--bad); border-color: var(--bad); color: var(--sheet) }
+.b.sm { min-height: 28px; padding: 3px 10px; font-size: 13px }
+.b[disabled] { opacity: .45; cursor: not-allowed }
+.b.ai { border-style: dashed }
+.tag { font: 600 10px var(--f-mono); letter-spacing: .04em; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .8 }
+.lnk { border: 0; background: none; padding: 0; color: var(--hot); text-decoration: underline; cursor: pointer; font-weight: 500 }
+.pill { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600; white-space: nowrap; line-height: 20px }
+.pill.ok { color: var(--ok); border-color: currentColor } .pill.warn { color: var(--warn); border-color: currentColor }
+.pill.bad { color: var(--bad); border-color: currentColor } .pill.off { color: var(--mute) } .pill.info { color: var(--hot); border-color: currentColor }
+.in { border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--sheet); width: 100%; min-width: 0 }
+textarea.in { min-height: 80px; resize: vertical }
+.lab { font-size: 12.5px; font-weight: 600; color: var(--ink2) }
+.chk { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1.5px solid var(--line2); border-radius: 8px; cursor: pointer }
+.chk input { margin-top: 3px; accent-color: var(--hot) }
+.tblw { overflow-x: auto; border: 1.5px solid var(--line); border-radius: 10px }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums }
+th { text-align: left; font-size: 12px; color: var(--mute); font-weight: 600; padding: 8px 10px; border-bottom: 1.5px solid var(--line); white-space: nowrap }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line2); vertical-align: middle }
+tr:last-child td { border-bottom: 0 }
+tr.sel td { background: var(--hot-soft) }
+.sq { border: 1.5px solid var(--line); background: var(--sheet); border-radius: 7px; padding: 2px 8px; font-size: 12px; cursor: pointer; white-space: nowrap; min-width: 74px; text-align: left }
+.sq.on { color: var(--ok) } .sq.off { color: var(--mute) } .sq.diff { color: var(--warn); border-color: var(--warn) } .sq.bad { color: var(--bad); border-color: var(--bad) } .sq.none { color: var(--mute); border-style: dashed }
+.sq[aria-pressed="true"] { outline: 2px solid var(--hot); outline-offset: 1px }
+.code { font: 12.5px/1.55 var(--f-mono); background: var(--fill); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; max-height: 200px; overflow: auto }
+.code .a { background: color-mix(in srgb, var(--ok) 16%, transparent); display: block } .code .r { background: color-mix(in srgb, var(--bad) 14%, transparent); display: block; text-decoration: line-through }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 13px; margin: 0 }
+.kv dt { color: var(--mute) } .kv dd { margin: 0; color: var(--ink2); overflow-wrap: anywhere }
+.meter { height: 10px; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--fill) }
+.meter span { display: block; height: 100%; background: var(--ink2) } .meter.over span { background: var(--warn) }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--fill) }
+.bar strong { margin-right: auto }
+.step { display: flex; gap: 10px; align-items: flex-start }
+.step .n { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font: 600 12px var(--f-mono) }
+.pin { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--pin); color: var(--sheet); font: 700 10.5px var(--f-mono); padding: 0 4px; vertical-align: middle; flex: none }
+.notes .pin { margin-top: 1px }
+.hide-pins .app .pin { display: none }
+.hl { outline: 3px solid var(--pin) !important; outline-offset: 3px; border-radius: 8px }
+
+/* side drawer (square panel) and AI panel */
+.drawer, .ai-panel { flex: 0 0 340px; border-left: 1.5px solid var(--line); background: var(--sheet); display: flex; flex-direction: column; min-width: 0 }
+.ai-panel { flex-basis: 380px }
+.phone .drawer, .phone .ai-panel { position: absolute; left: 0; right: 0; bottom: 0; height: 82%; border-left: 0; border-top: 1.5px solid var(--ink); border-radius: 16px 16px 0 0; z-index: 6; box-shadow: 0 -8px 30px rgba(0,0,0,.18) }
+.phone .scrim-p { position: absolute; inset: 0; background: var(--scrim); z-index: 5 }
+.pn-h { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-bottom: 1px solid var(--line2) }
+.pn-h h2 { font-size: 16px }
+.pn-h p { margin: 2px 0 0; font-size: 12.5px; color: var(--mute) }
+.pn-b { flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px }
+.pn-f { padding: 10px 16px; border-top: 1px solid var(--line2); display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.src { font: 600 10.5px var(--f-mono); border: 1px dashed var(--line); border-radius: 999px; padding: 1px 8px; color: var(--ink2); white-space: nowrap }
+.busy { display: flex; gap: 10px; align-items: center }
+.spin { width: 14px; height: 14px; border: 2px solid var(--line2); border-top-color: var(--ink); border-radius: 50%; animation: sp .9s linear infinite }
+@keyframes sp { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; border-top-color: var(--line) } }
+.err { color: var(--bad); font-weight: 500; margin: 0 }
+.inline-ai { border: 1.5px dashed var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px }
+
+/* dialogs, toast, search */
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 8; display: grid; place-items: start center; padding: 40px 16px; overflow: auto }
+.dlg { background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 14px; width: min(580px, 100%); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25) }
+.dlg.wide { width: min(740px, 100%) }
+.dlg h2 { font-size: 18px }
+.dlg .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px }
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 9; background: var(--ink); color: var(--sheet); border-radius: 10px; padding: 8px 10px 8px 14px; display: flex; gap: 10px; align-items: center; max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.25) }
+.toast.err { background: var(--bad) }
+.toast button { border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; font-weight: 600 }
+.phone .toast { bottom: 64px }
+.pal { width: min(620px, 100%); background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 14px; overflow: hidden }
+.pal input { border: 0; border-bottom: 1.5px solid var(--line); border-radius: 0; padding: 12px 14px; width: 100% }
+.pal .grp { padding: 6px 0 }
+.pal .grp h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); padding: 4px 14px }
+.pal .opt { display: flex; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 14px; cursor: pointer }
+.pal .opt[aria-selected="true"] { background: var(--hot-soft) }
+.pal .opt small { color: var(--mute); display: block }
+
+/* tour */
+.tour { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30; width: min(760px, calc(100% - 32px)); background: var(--ink); color: var(--sheet); border-radius: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; box-shadow: 0 12px 40px rgba(0,0,0,.35) }
+.tour .t { flex: 1 1 320px; min-width: 0 }
+.tour .t b { display: block; font-size: 12px; opacity: .75; font-weight: 600 }
+.tour button { border: 1px solid currentColor; background: none; color: inherit; border-radius: 8px; padding: 5px 12px; cursor: pointer; font-weight: 600 }
+.tour button.go { background: var(--sheet); color: var(--ink) }
+.tourmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 12px; padding: 8px; width: 320px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 12px 30px rgba(0,0,0,.2) }
+.tourmenu button { text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 8px; cursor: pointer }
+.tourmenu button:hover { background: var(--fill) }
+.tourmenu small { display: block; color: var(--mute) }
+.rel { position: relative }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+/* narrow device: the header stays on one line (after the base header rules so it wins) */
+@container (max-width: 1000px) { .srch span { display: none } .srch { min-width: 0 } .app-h { gap: 10px; flex-wrap: nowrap } .nav { flex-wrap: nowrap; overflow-x: auto } .nav button { white-space: nowrap; padding: 6px 8px } }
+</style>
+
+<header class="top">
+  <h1>Jackfield wireframe <small>every page, dialog and AI step · clickable</small></h1>
+  <label class="tg" for="opt-ai"><input type="checkbox" id="opt-ai" checked> AI actions</label>
+  <label class="tg" for="opt-pins"><input type="checkbox" id="opt-pins" checked> Notes</label>
+  <div class="seg" role="group" aria-label="Width"><button type="button" id="w-desk" aria-pressed="true">Desktop</button><button type="button" id="w-phone" aria-pressed="false">Phone</button></div>
+  <div class="rel"><button type="button" class="tourbtn" id="tour-open" aria-expanded="false">Demo tours</button><div id="tour-menu" class="tourmenu" hidden></div></div>
+</header>
+<div class="mapsel"><label class="sr" for="map-select">Go to screen</label><select id="map-select"></select></div>
+<div class="grid">
+  <nav class="map" id="map" aria-label="Every screen"></nav>
+  <div id="device" class="device app"></div>
+  <aside class="notes" id="notes" aria-label="Notes for this screen"></aside>
+</div>
+<div id="tour" class="tour" hidden></div>
+
+<script>
+'use strict';
+/* ================================================================ data */
+const AG = [['cc', 'Claude Code'], ['cx', 'Codex'], ['oc', 'OpenCode'], ['sh', 'Shared folder'], ['pj', 'Project api']];
+const SK0 = [
+  ['code-review', 'Review a diff for bugs, risky patterns and missing tests before you commit.', ['on', 'on', 'on', 'none', 'none']],
+  ['debugging-and-error-recovery', 'Find the root cause before changing code.', ['on', 'diff', 'on', 'on', 'none']],
+  ['design-system', 'Lock an approved screen into tokens and components.', ['on', 'none', 'none', 'none', 'on']],
+  ['docker-compose-patterns', 'Write and fix Compose files the safe way.', ['off', 'off', 'none', 'none', 'none']],
+  ['frontend-design', 'Distinctive, production-grade web interfaces.', ['on', 'on', 'none', 'on', 'none']],
+  ['frontend-patterns', 'State, routing and data-fetching patterns.', ['on', 'none', 'none', 'none', 'none']],
+  ['release-notes', 'Writes release notes in the house format.', ['on', 'off', 'none', 'none', 'none']],
+  ['security-review', 'Find injection risks, leaked secrets and unsafe defaults in a diff.', ['on', 'bad', 'on', 'none', 'none']],
+  ['sql-tuning', 'Read query plans and fix slow queries.', ['on', 'on', 'none', 'none', 'none']],
+  ['test-driven-development', 'Write the failing test first, then the smallest code that makes it pass.', ['on', 'none', 'diff', 'on', 'none']],
+];
+const WORD = { on: '✓ On', off: '○ Off', diff: '◆ Different', bad: '! Can’t read', none: '—' };
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+const S = {
+  screen: 'skills', ai: true, pins: true, phone: false, dialog: null, panel: null, sq: null, toast: null,
+  sk: clone(SK0), undo: null, sel: [], q: '', onlyAttn: false, skill: 'code-review',
+  inl: {}, scan: 0, doctor: 'results', install: { src: 'reg', review: true, risky: false, trusted: false, added: false },
+  tpl: 'Default', prof: 'view', upd: 'review', backup: 'idle', trash: ['security-review', 'debugging-and-error-recovery', 'old-commit-style', 'react-patterns'],
+  restored: '', track: { cc: true, cx: true, oc: true, cu: false, gm: false, sh: true }, add: true, check: true,
+  attnSkipped: [], attnDone: [], palQ: 'code', palSel: 0, notFound: 'skill', dirty: false, descUsed: false,
+  ns: 'describe', ticks: { cc: true }, dlgState: {}, groupsOff: false, firstDone: false, conn: true, aiOffNote: '',
+};
+
+/* ================================================================ helpers */
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const at = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== false).map(([k, v]) => v === true ? ` ${k}` : ` ${k}="${esc(v)}"`).join('');
+function btn(label, act, arg, k = '', extra = {}) { return `<button type="button" class="b ${k}" data-act="${act}"${arg !== undefined ? ` data-arg="${esc(arg)}"` : ''}${at(extra)}>${label}</button>`; }
+function aiBtn(label, which, k = 'sm', hl) { return S.ai ? `<button type="button" class="b ai ${k}" data-act="ai" data-arg="${which}"${hl ? ` data-hl="${hl}"` : ''}>${label} <span class="tag">AI</span></button>` : ''; }
+function go(label, screen, k = '') { return btn(label, 'go', screen, k); }
+function lnk(label, act, arg) { return `<button type="button" class="lnk" data-act="${act}"${arg !== undefined ? ` data-arg="${esc(arg)}"` : ''}>${label}</button>`; }
+const pin = (n) => `<span class="pin" aria-hidden="true">${n}</span>`;
+const pill = (t, k = '') => `<span class="pill ${k}">${t}</span>`;
+const ph = (...w) => w.map((x) => `<span class="ph" style="width:${x}%"></span>`).join('');
+const crumb = (...parts) => `<nav class="crumb" aria-label="Breadcrumb">${parts.map((p) => Array.isArray(p) ? `<button type="button" data-act="go" data-arg="${p[1]}">${p[0]}</button>` : `<span>${p}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`;
+const head = (h1, sub, lede) => `<div class="h1row"><h1 class="h1">${h1}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}</div>${lede ? `<p class="lede">${lede}</p>` : ''}`;
+const box = (title, inner, k = '', hl) => `<section class="box ${k}"${hl ? ` data-hl="${hl}"` : ''}>${title ? `<h2>${title}</h2>` : ''}${inner}</section>`;
+const skillRow = (n) => S.sk.find((r) => r[0] === n) || S.sk[0];
+function toast(t, undo, err) { S.toast = { t, undo, err }; clearTimeout(toast.tm); toast.tm = setTimeout(() => { S.toast = null; render(); }, 7000); }
+function changeSk(fn, msg) { S.undo = clone(S.sk); fn(); toast(msg, 'undo'); }
+
+/* ================================================================ AI actions (one panel; same steps everywhere) */
+const TO = 'Anthropic (Claude) · claude-haiku-5-5', TODAY = '41,200 of 2,000,000 tokens used';
+const AI = {
+  improve: { t: 'Improve with AI', s: 'Rewrites of the description, tested on the skill’s saved requests.', host: 'skill',
+    sent: 'Rewrite this description so the agent picks the skill for the right requests.\n\ncode-review: Review a diff for bugs…\n\nRequests it should win (8 of 12; 4 held back)…', size: '3 rewrites, then 36 trial picks · about 9,800 tokens',
+    res: () => `<div class="tblw"><table><tr><th>Description</th><th>All 12</th><th>Held back 4</th></tr><tr><td><b>Now</b> · Review a diff for bugs…</td><td>7</td><td>2</td></tr><tr class="sel"><td><b>Rewrite A</b> ${pill('Better', 'ok')}<br>Review a diff or pull request… Use before you commit, push or merge.</td><td>11</td><td>4</td></tr><tr><td><b>Rewrite B</b> ${pill('Only on seen requests', 'off')}</td><td>9</td><td>2</td></tr></table></div><p class="hint">Recommended only when it wins more of the requests the AI never saw.</p>`,
+    foot: () => btn('Use rewrite A', 'useRewrite', '', 'p') + '<span class="hint">Saved through the usual edit, with its Undo.</span>' },
+  shorten: { t: 'Shorten code-review', s: 'Keeps the essentials in SKILL.md and moves detail into reference files.', host: 'skill',
+    sent: 'Shorten this skill. Keep essential instructions in SKILL.md and move details into reference files under references/…\n\n[SKILL.md of code-review, 412 lines]', size: 'About 5,200 tokens in, up to 4,000 out',
+    res: () => `${pill('Review required', 'warn')}<div class="tblw"><table><tr><th>Tokens</th><th>Before</th><th>After</th></tr><tr><td>Primary document</td><td>5,200</td><td><b>1,900</b></td></tr><tr><td>New references (2 files)</td><td>—</td><td>2,600</td></tr><tr><td>Primary + new references</td><td>5,200</td><td>4,500</td></tr></table></div><p class="hint">Opens the same file-by-file review as an update. Nothing changes until you apply it; the old folder is kept.</p>`,
+    foot: () => go('Open the review', 'update', 'p') },
+  trigger: { t: 'Which requests pick code-review?', s: 'A simulation with your model of how an agent picks a skill.', host: 'skill',
+    sent: 'Which skill, if any, would you use for this request? Answer with its name or none.\n\nSkills (58 names and descriptions in Claude Code)…\n\nRequest: Look over my changes before I push', size: '8 requests × 3 runs · about 14,000 tokens',
+    res: () => `<div class="box"><b>Picked for 5 of its 6 requests</b><p class="p">security-review took “Review the auth changes for security holes”. Neither near miss went to code-review.</p></div><p class="hint">A simulation with your model. The agent itself may choose differently.</p>`,
+    foot: () => btn('Save as its test requests', 'closePanel', '', 'p') },
+  evals: { t: 'Does code-review still help?', s: 'Its own test cases, with and without the skill.', host: 'skill',
+    sent: 'Case 1, with the skill: [code-review SKILL.md as instructions] + Find the bug in this diff…\nCase 1, without the skill: …\n… 6 cases × 2 × 3 runs', size: '36 requests · about 54,000 tokens',
+    res: () => `<div class="box"><b>It still helps</b><p class="p">16 of 18 case runs passed with it, 9 of 18 without. Difference +39 pts, 95% interval +17 to +61.</p></div><p class="hint">Graded only by the checks in evals.json; no AI judges the answers. Saved in the skill’s eval folder.</p>`,
+    foot: () => btn('Done', 'closePanel') },
+  ablate: { t: 'Does every section earn its place?', s: 'Leave one part out and compare the results.', host: 'skill',
+    sent: 'Each test case twice: with the whole skill, and with “Background” left out.\n… 6 cases × 2 × 3 runs', size: '36 requests · about 61,000 tokens',
+    res: () => `<div class="box"><b>Not worse without “Background”</b><p class="p">15 of 18 with it and 15 of 18 without. Leaving it out saves about 2,100 tokens every load.</p></div><p class="hint">“Not worse” allows a drop of up to 10 points.</p>`,
+    foot: () => go('Review removing it', 'editor', 'p') },
+  similar: { t: 'Do these skills compete?', s: 'code-review, security-review and review-checklist.', host: 'skill',
+    sent: 'Do these two skills compete for the same requests, or give conflicting instructions? Quote the lines.\n\n[code-review SKILL.md]\n[security-review SKILL.md]\n… asked twice, order swapped', size: '2 pairs × 2 orders · about 11,000 tokens',
+    res: () => `<p class="row">${pill('Overlap', 'warn')}<b>security-review</b><span class="hint">same in both orders</span></p><pre class="code">code-review: “Flag risky patterns such as SQL built from strings.”\nsecurity-review: “Find injection risks in a diff.”</pre><p class="p"><b>Suggested boundary:</b> leave security findings to security-review.</p><p class="row">${pill('Fine', 'ok')}<b>review-checklist</b> different jobs</p>`,
+    foot: () => go('Edit code-review', 'editor', 'p') },
+  ask: { t: 'Which skill fits?', s: '“review a database migration before merging”', host: 'skills',
+    sent: 'Question: review a database migration before merging\n\nSkills (name, agents, first line of the description):\nsql-tuning · Claude Code, Codex · Read query plans…\n… 140 more', size: '142 names and descriptions · about 6,100 tokens',
+    res: () => `<div class="box"><b>Use sql-tuning, then code-review</b><p class="p">${lnk('sql-tuning', 'openSkill', 'sql-tuning')} checks new indexes and queries. ${lnk('code-review', 'openSkill', 'code-review')} covers the migration file and its tests.</p></div><p class="p">The model found no skill that checks a migration can be rolled back. Check before you rely on it. ${lnk('Search the registry', 'go', 'install')}</p><p class="hint">Names that aren’t in your library are dropped, so each link opens a real skill.</p>`,
+    foot: () => btn('Close', 'closePanel') },
+  budget: { t: 'Fit Claude Code’s skill list', s: 'Shorter descriptions, kept only when they still get picked.', host: 'attention',
+    sent: 'Shorten each description to about 45% of its length, never under 120 characters. Keep what it does and when to use it.\n\napi-design: …\n… 5 more\n\nThen: the trigger test, before and after.', size: '6 descriptions, then 2 trigger tests · about 24,000 tokens',
+    res: () => `<div class="tblw"><table><tr><th>Skill</th><th>Characters</th><th>Picked</th><th>Verdict</th></tr><tr><td>api-design</td><td>1,240 → 560</td><td>3 → 3</td><td>${pill('Safe', 'ok')}</td></tr><tr><td>uxui-workflow</td><td>980 → 441</td><td>4 → 4</td><td>${pill('Safe', 'ok')}</td></tr><tr><td>sql-tuning</td><td>540 → 243</td><td>3 → 2</td><td>${pill('Picked less', 'warn')}</td></tr></table></div><p class="hint">“Safe” means it still won at least as many of its saved requests.</p>`,
+    foot: () => btn('Use 4 shorter descriptions', 'budgetApply', '', 'p') + '<span class="hint">Saved through the usual edit, with its Undo.</span>' },
+  overlap: { t: 'Do frontend-design and frontend-patterns compete?', s: 'Read by your model, with quotes from both skills.', host: 'attention',
+    sent: 'Do these two skills compete for the same requests? Quote the lines.\n\n[frontend-design SKILL.md]\n[frontend-patterns SKILL.md]\nAsked twice, with the order swapped', size: '1 pair × 2 orders · about 6,400 tokens',
+    res: () => `<p class="row">${pill('Compete', 'bad')}<span class="hint">same answer in both orders</span></p><pre class="code">frontend-design: “Use for any work on React components.”\nfrontend-patterns: “Use whenever you touch a React component.”</pre><p class="p"><b>Suggested boundary:</b> design for look and layout; patterns for state, routing and data.</p>`,
+    foot: () => go('Edit frontend-design', 'editor', 'p') },
+  risk: { t: 'Second opinion on 2 findings', s: 'deploy-helper · it can only argue a finding down, with a quote.', host: 'quality',
+    sent: 'For each finding, is it a real risk in this skill? You may only call it likely a false positive if you quote the line that shows it.\n\n[2 findings with their lines]', size: 'About 1,600 tokens in, up to 530 out',
+    res: () => `<p class="row">${pill('High', 'bad')}<b>Runs a script it downloads</b></p><p class="row">${pill('Likely real', 'bad')}<span class="hint">The script can change at any time. Quotes line 12.</span></p><p class="row">${pill('Medium', 'warn')}<b>Touches a secret</b></p><p class="row">${pill('Likely a false positive', 'info')}<span class="hint">It only checks the secret is set. Quotes line 4.</span></p><p class="hint">Likely real · Likely a false positive (with a quote) · Unclear (no quote). An opinion never hides a finding.</p>`,
+    foot: () => btn('Close', 'closePanel') },
+  conflicts: { t: 'Do these lines conflict?', s: '3 pairs from the api project.', host: 'where',
+    sent: 'Do these two instructions conflict? Answer conflict, compatible or unclear, with one sentence.\n\nA (CLAUDE.md line 14): Use tabs for indentation.\nB (AGENTS.md line 22): Indent with 2 spaces.\n… 2 more pairs, 3 votes each', size: '3 pairs × 3 votes · about 900 tokens',
+    res: () => `<p class="row">${pill('Conflict', 'bad')}<span class="hint">CLAUDE.md 14 · AGENTS.md 22</span></p><p class="row">${pill('Conflict', 'bad')}<span class="hint">AGENTS.md 40 · git-workflow 18</span></p><p class="row">${pill('Compatible', 'ok')}<span class="hint">CLAUDE.md 30 · test-driven-development 9</span></p><p class="hint">3 of 3 votes each. The same verdicts show beside each pair on the page.</p>`,
+    foot: () => go('Edit git-workflow', 'editor', 'p') },
+};
+/* inline AI steps: inside a dialog, review or form */
+const INL = {
+  draft: { label: 'Draft with AI', offer: 'Check what will be sent', sent: 'Write an agent skill from this brief. Return SKILL.md.\n\nBrief: Write release notes from the pull requests merged since the last tag…\n\nSkills already in Claude Code (names and descriptions; up to 10 compared closely)…', size: 'About 3,200 tokens in, up to 1,600 out', send: 'Send and draft',
+    res: () => `<div class="box"><b>Drafted. Check it in the form below.</b><p class="row">${pill('Valid', 'ok')}${pill('Picked 5 of 5', 'ok')}${pill('Takes 1 request from changelog', 'warn')}</p></div>` },
+  port: { label: 'Explain with AI', offer: 'Explain with AI', sent: 'Explain these 3 differences for someone moving code-review from Claude Code to Codex…\n1. allowed-tools…\n2. $ARGUMENTS…\n3. CLAUDE.md…', size: 'About 350 tokens in, up to 530 out', send: 'Send and explain',
+    res: () => `<ol class="p" style="margin:0;padding-left:18px"><li><b>allowed-tools.</b> Say the limit in the steps.</li><li><b>$ARGUMENTS.</b> Replace with “the file the user names”.</li><li><b>CLAUDE.md.</b> Write “the project’s instructions file”.</li></ol>` },
+  brief: { label: 'Explain with AI', offer: 'Explain with AI', sent: 'Summarise this update for a reviewer. Every claim must quote the file it names.\n\n[diff of SKILL.md] [checklist.md, new] [risk findings: none]', size: 'About 4,100 tokens in, up to 900 out', send: 'Send and explain',
+    res: () => `<p class="p">Reads tests first, adds a checklist, posts findings to the pull request. ${pill('Description is partly accurate', 'warn')}</p><p class="hint">network: posts review comments · SKILL.md “gh pr review --comment”. 1 claim dropped: its quote isn’t in the files.</p>` },
+  compare: { label: 'Test old vs new with AI', offer: 'Test old vs new with AI', sent: 'Case 1, current SKILL.md as instructions + Review this diff…\nCase 1, proposed SKILL.md + …\n… 6 cases × 2 versions × 3 trials', size: '36 calls · about 58,000 tokens in', send: 'Send and compare',
+    res: () => `<p class="row">${pill('Inconclusive', 'warn')}Proposed 89% · Current 83% · interval −11 to +22 pts</p><p class="hint">With 6 cases only a difference of about 25 points would reliably show.</p>` },
+  diff: { label: 'Explain changes with AI', offer: 'Explain changes with AI', sent: 'Explain what differs between these two copies and why it might matter. Quote each copy.\n\n[Claude Code excerpt] [OpenCode excerpt]', size: '2 excerpts · about 300 tokens in', send: 'Send and explain',
+    res: () => `<p class="p">OpenCode narrows step 1 to the next behavior and runs only the new test. <span class="mono">“Run only that test.”</span></p>` },
+};
+function egress(sent, size, note) {
+  return `<section class="col" style="gap:6px"><h3 class="lab">What will be sent</h3>${note ? `<p class="hint">${note}</p>` : ''}<pre class="code">${esc(sent)}</pre><dl class="kv"><dt>To</dt><dd>${TO}</dd><dt>Size</dt><dd>${size}</dd><dt>Today</dt><dd>${TODAY}</dd></dl></section>`;
+}
+function connectForm() {
+  return `<div class="box"><b>Connect an AI service first</b><p class="p">Uses your own service and key. Set it up once; every AI action then uses it.</p></div><label class="lab" for="cn-p">Provider</label><select id="cn-p" class="in"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select><label class="lab" for="cn-k">API key</label><input id="cn-k" class="in mono" type="password" placeholder="Paste key"><p class="hint">Or set ANTHROPIC_API_KEY before starting Jackfield. Caps start at 300,000 tokens per run and 2,000,000 per day.</p>`;
+}
+const ERR = `<p class="err" role="alert">Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</p><p class="hint">Check it in ${lnk('Settings → AI service', 'go', 'app-settings')}, or try again.</p>`;
+const OVER = `<div class="box warn" role="alert"><b>This would go past today’s limit</b><p class="p">It needs about 54,000 tokens and 11,800 are left of 2,000,000. Nothing was sent.</p></div>`;
+function panelHtml() {
+  const P = S.panel; if (!P) return '';
+  const d = AI[P.w];
+  let body = '', foot = '';
+  if (P.ph === 'notconn') { body = connectForm(); foot = btn('Test and save', 'phase', 'check', 'p') + btn('Cancel', 'closePanel'); }
+  else if (P.ph === 'check') { body = egress(d.sent, d.size); foot = btn(d.send || 'Send', 'send', '', 'p', { 'data-hl': 'send' }) + btn('Cancel', 'closePanel'); }
+  else if (P.ph === 'sending') { body = `<p class="busy" role="status"><span class="spin" aria-hidden="true"></span>Sending to claude-haiku-5-5…</p><p class="hint">You can keep working. Nothing changes until you use the result.</p>`; foot = btn('Stop', 'closePanel') + '<span class="hint">Stop hides the result. A request already sent may still be billed.</span>'; }
+  else if (P.ph === 'result') { body = d.res(); foot = d.foot() + btn('Try again', 'phase', 'check'); }
+  else if (P.ph === 'error') { body = ERR; foot = btn('Try again', 'phase', 'check', 'p') + btn('Close', 'closePanel'); }
+  else if (P.ph === 'over') { body = OVER + `<p class="hint">Raise the cap in ${lnk('Settings → AI service', 'go', 'app-settings')}, or try tomorrow.</p>`; foot = btn('Close', 'closePanel'); }
+  return `${S.phone ? '<div class="scrim-p" data-act="closePanel"></div>' : ''}<aside class="ai-panel" aria-labelledby="pn-t" data-hl="panel"><div class="pn-h"><div style="flex:1;min-width:0"><div class="row"><h2 id="pn-t" tabindex="-1">${d.t}</h2><span class="src">Your AI service</span></div><p>${d.s}</p></div><button type="button" class="icob" data-act="closePanel" aria-label="Close (Escape)">×</button></div><div class="pn-b">${body}</div><div class="pn-f">${foot}</div></aside>`;
+}
+function inline(w) {
+  if (!S.ai) return '';
+  const d = INL[w], ph = S.inl[w] || 'idle';
+  let h = '';
+  if (ph === 'idle') h = `<div class="row">${btn(d.offer + ' <span class="tag">AI</span>', 'iai', w, 'ai sm')}<span class="hint">Shows what it sends first.</span></div>`;
+  else if (ph === 'notconn') h = connectForm() + `<div class="row">${btn('Test and save', 'iphase', w + ':check', 'p')}${btn('Cancel', 'iphase', w + ':idle')}</div>`;
+  else if (ph === 'check') h = egress(d.sent, d.size) + `<div class="row">${btn(d.send, 'isend', w, 'p')}${btn('Cancel', 'iphase', w + ':idle')}</div>`;
+  else if (ph === 'sending') h = `<p class="busy" role="status"><span class="spin" aria-hidden="true"></span>Sending…</p><div class="row">${btn('Stop', 'iphase', w + ':idle')}<span class="hint">A request already sent may still be billed.</span></div>`;
+  else if (ph === 'result') h = d.res() + `<div class="row">${btn('Try again', 'iphase', w + ':check', 'sm')}</div>`;
+  else if (ph === 'error') h = ERR.replace(/<p class="hint">.*<\/p>/, '') + `<div class="row">${btn('Try again', 'iphase', w + ':check')}</div>`;
+  else if (ph === 'over') h = OVER;
+  return `<div class="inline-ai" role="region" aria-label="${d.label}" data-hl="inline-${w}"><div class="row"><b>${d.label}</b><span class="src">Your AI service</span></div>${h}</div>`;
+}
+
+/* ================================================================ screens */
+const SCR = {};
+function def(id, o) { SCR[id] = Object.assign({ id }, o); }
+
+def('first-launch', { t: 'First launch', g: 'Start', ref: 'A16', nav: 'Skills',
+  notes: ['Shown once, while Jackfield reads each agent’s usual skill folder. Only reading; nothing on disk changes.', 'Agents that aren’t on this computer are listed and left out.', 'The card sits above a placeholder of the table, which fills in when you continue.'],
+  r() {
+    const P = [['Claude Code', '~/.claude/skills', 58], ['Codex', '~/.codex/skills', 41], ['OpenCode', '~/.config/opencode/skills', 43], ['Cursor', '~/.cursor/skills', -1], ['Gemini', '~/.gemini/skills', -1], ['Shared folder', '~/.agents/skills', 21]];
+    const done = S.scan >= P.length;
+    const rows = P.map(([n, p, c], i) => { const st = i < S.scan ? (c > 0 ? `${pill(c + ' skills', 'ok')}` : pill('Not on this computer', 'off')) : i === S.scan ? '<span class="busy"><span class="spin"></span>Looking…</span>' : '<span class="hint">Waiting</span>'; return `<tr><td><b>${n}</b></td><td>${st}</td><td class="mono">${p}</td></tr>`; }).join('');
+    return `${head('Skills', done ? '142 skills in 4 places' : 'Reading skill folders…')}
+    <section class="box" style="max-width:640px;align-self:center;width:100%" data-hl="scan"><span class="hint">Welcome to Jackfield ${pin(1)}</span><h2 class="h1" style="font-size:22px;text-transform:none;letter-spacing:-.01em;color:var(--ink)" role="status">${done ? 'Found 3 agents and 142 skills' : 'Looking for your agents…'}</h2><p class="p">${done ? 'They’re all tracked.' : 'Checking the usual skill folders for each coding agent. This takes a few seconds.'}</p>
+    <div class="tblw"><table>${rows}</table></div> ${pin(2)}
+    ${done ? `<div class="bar"><strong>Tip: click any square in the table to turn a skill on or off for that agent.</strong>${btn('Show my skills', 'firstDone', '', 'p', { 'data-hl': 'show' })}</div><p class="hint">Use other agents too? ${lnk('Choose what to track', 'go', 'tracking')}</p>` : `<p class="hint">Only reading. Nothing on disk changes. ${btn('Skip the wait', 'scanAll', '', 'sm')}</p>`}</section>`;
+  },
+  states: [['Scanning', () => { S.scan = 2; }], ['Found', () => { S.scan = 6; }]] });
+
+def('skills', { t: 'Skills table', g: 'Everyday', ref: 'A01 · ATA-01 · TA-37', nav: 'Skills',
+  notes: ['Attention banner: counts only places you track; “Fix one by one” opens Needs attention.', 'One row per skill, one column per tracked place. Each square opens a side panel that says what will change before it changes.', 'Tick rows to act on several at once: “Make these match in …”.', 'When the filter finds nothing and AI actions are on, a row offers “Ask AI which skill fits”.', '“Manage agents” opens What to track.'],
+  r() {
+    const q = S.q.trim().toLowerCase();
+    const rows = S.sk.map((r, i) => [r, i]).filter(([r]) => !q || (r[0] + ' ' + r[1]).toLowerCase().includes(q)).filter(([r]) => !S.onlyAttn || r[2].some((x) => x === 'diff' || x === 'bad'));
+    const tr = rows.map(([r, i]) => `<tr class="${S.sel.includes(i) ? 'sel' : ''}"><td><input type="checkbox" aria-label="Select ${r[0]}" data-act="selRow" data-arg="${i}"${S.sel.includes(i) ? ' checked' : ''}></td><td style="min-width:220px">${lnk(r[0], 'openSkill', r[0])}<div class="hint">${r[1]}</div></td>${r[2].map((s, a) => `<td><button type="button" class="sq ${s}" data-act="sq" data-arg="${i}:${a}" aria-pressed="${S.sq && S.sq.r === i && S.sq.a === a}" aria-label="${r[0]} in ${AG[a][1]}: ${s}"${i === 1 && a === 1 ? ' data-hl="diffsq"' : ''}>${WORD[s]}</button></td>`).join('')}</tr>`).join('');
+    const empty = !rows.length ? `<section class="box dash"><b>No skill names or descriptions contain all of these words.</b><p class="p">Try fewer words, or clear the filter.</p>${S.ai ? `<div class="row">${aiBtn('Ask AI which skill fits', 'ask', '', 'askrow')}<span class="hint">Sends your words and each skill’s name and short description.</span></div>` : ''} ${pin(4)}</section>` : '';
+    return `${head('Skills', '142 skills in 5 places')}
+    <section class="box warn" data-hl="banner"><div class="row" style="justify-content:space-between"><div><b>3 skills need a look</b> ${pin(1)}<p class="p">Codex and OpenCode each have a different copy of one skill, and Codex can’t read its copy of security-review.</p></div><div class="row">${btn(S.onlyAttn ? 'Show all' : 'Show only these', 'onlyAttn')}${go('Fix one by one', 'attention', 'p')}</div></div></section>
+    <div class="row"><label class="sr" for="flt">Filter skills</label><input id="flt" class="in" style="max-width:340px" placeholder="Filter by name or what it does" value="${esc(S.q)}" data-input="q" data-hl="filter"><select class="in" style="width:auto" aria-label="Project"><option>All places</option><option>Project api</option></select>${btn('Refresh files', 'refresh', '', 'sm')}${go('New skill', 'new-skill', 'p')}</div>
+    ${S.sel.length ? `<div class="bar" data-hl="batch"><strong>${S.sel.length} selected ${pin(3)}</strong>${btn('Make these match in Codex…', 'dlg', 'make-match', 'p')}${btn('Turn off…', 'toastMsg', 'Turned off ' + S.sel.length + ' copies.')}${btn('Move to Trash…', 'dlg', 'move-to-trash')}${btn('Clear', 'clearSel')}</div>` : ''}
+    ${rows.length ? `<div class="tblw" data-hl="table"><table><thead><tr><th><span class="sr">Select</span></th><th>Skill ${pin(2)}</th>${AG.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>${tr}</tbody></table></div><p class="hint">Showing ${rows.length} of 142. ${lnk('Manage agents', 'go', 'tracking')} ${pin(5)}</p>` : empty}`;
+  },
+  states: [['Default', () => { S.q = ''; S.sel = []; S.sq = null; }], ['Square panel', () => { S.sq = { r: 1, a: 1 }; }], ['Rows ticked', () => { S.sel = [1, 9]; }], ['Filter finds nothing', () => { S.q = 'database migration'; }]],
+  drawer() { return S.sq ? sqPanel() : ''; } });
+
+function sqPanel() {
+  const { r, a } = S.sq; const row = S.sk[r], s = row[2][a], ag = AG[a][1];
+  const T = {
+    on: ['On', 'Off', `Turn off in ${ag}`, 'Renames SKILL.md so the agent skips it. Undo is offered.', 'setSq', 'off'],
+    off: ['Off', 'On', `Turn on in ${ag}`, 'Renames the file back so the agent reads it again.', 'setSq', 'on'],
+    none: ['Not here', 'On', `Add to ${ag}`, 'Copies Claude Code’s version, its supporting files and its on/off state.', 'setSq', 'on'],
+    diff: ['Different', 'Same copy', 'Compare the two versions', `${ag} has its own version. The other places share one. You choose which wins.`, 'go', 'copies'],
+    bad: ['Can’t read', '—', 'Show me how', `${ag} can’t parse this copy’s header. Jackfield won’t guess a fix.`, 'dlg', 'broken-copy'],
+  }[s];
+  return `${S.phone ? '<div class="scrim-p" data-act="closeSq"></div>' : ''}<aside class="drawer" aria-labelledby="sq-t" data-hl="drawer"><div class="pn-h"><div style="flex:1"><h2 id="sq-t">${row[0]}</h2><p>${ag}</p></div><button type="button" class="icob" data-act="closeSq" aria-label="Close">×</button></div><div class="pn-b"><p class="row">${pill(T[0], s === 'diff' ? 'warn' : s === 'bad' ? 'bad' : '')} → ${pill(T[1])}</p>${btn(T[2], T[4], T[5], 'p')}<p class="hint">${T[3]}</p>${s === 'diff' ? btn('Use the shared version here', 'setSq', 'on') : ''}<p class="hint">${lnk('Why isn’t it running?', 'go', 'why')} · ${lnk('Open the skill', 'openSkill', row[0])}</p></div></aside>`;
+}
+
+def('skill', { t: 'Skill page', g: 'Everyday', ref: 'A04 · TA-34', nav: 'Skills',
+  notes: ['Free facts first: copies, size, checks, history. AI actions sit beside the fact they help and are never the main button.', 'Shorten with AI sits beside the size figure; it shortens the whole skill through the file-by-file review.', 'Testing: the last result comes from the skill’s eval folder and says when it is out of date.', 'Similar skills: a text match from the hygiene report (the same pairs Quality shows), with what matched.', 'Removal: Move to Trash (choose places, Undo) and a folded Permanent removal (no Undo).'],
+  r() {
+    const row = skillRow(S.skill);
+    return `${crumb(['Skills', 'skills'], row[0])}${head(row[0])}<p class="lede">${row[1]}</p>
+    <div class="row">${S.ai ? `<span class="hint">Agents pick this skill from its description.</span>${aiBtn('Improve with AI', 'improve')}` : ''}</div>
+    <div class="row">${go('Edit', 'editor', 'p')}${btn('Edit with AI', 'dlg', 'edit-with-ai')}${btn('Add to agent', 'dlg', 'add-to-agent')}${btn('Why didn’t this skill run?', 'dlg', 'why-didnt-run')}${go('Why isn’t it running?', 'why')}</div>
+    <div class="row">${AG.map(([, n], i) => `<span class="pill ${row[2][i] === 'on' ? 'ok' : row[2][i] === 'diff' ? 'warn' : row[2][i] === 'bad' ? 'bad' : 'off'}">${n} · ${WORD[row[2][i]]}</span>`).join('')}<label class="hint" for="rc">Read copy</label><select id="rc" class="in" style="width:auto"><option>Claude Code</option><option>Codex</option></select></div>
+    <div class="cols"><article class="box"><h2>SKILL.md</h2>${ph(92, 80, 86)}<b style="margin-top:8px">Steps</b>${ph(70, 64, 76)}<b style="margin-top:8px">Don’t</b>${ph(58, 50)}</article>
+    <div class="col">
+      ${box('Size ' + pin(2), `<p class="p"><b>About 5,200 tokens</b> each time it loads · 412 lines</p><p class="hint">Its description takes under 1% of the estimated skill list space.</p><div class="row">${aiBtn('Shorten with AI', 'shorten', 'sm', 'shorten')}</div>`)}
+      ${box('Testing ' + pin(3), `<div class="row" style="justify-content:space-between"><b>Which requests pick it?</b>${aiBtn('Test with AI', 'trigger')}</div><p class="hint">Not tested yet.</p><div class="row" style="justify-content:space-between"><b>Does it help?</b>${aiBtn('Run again with AI', 'evals')}</div><p class="hint">Last run 21 Nov: passed 5 of 6 cases with it, 3 of 6 without. ${pill('Out of date', 'warn')} Changed on 22 Nov.</p><div class="row" style="justify-content:space-between"><b>Does every section earn its place?</b>${aiBtn('Test with AI', 'ablate')}</div>`)}
+      ${box('Similar skills ' + pin(4), `<p class="p">${lnk('security-review', 'openSkill', 'security-review')} <span class="hint">· shares “review”, “diff”, “risky”</span></p><p class="p">review-checklist <span class="hint">· similar name and headings</span></p><p class="hint">A text match on this computer, not a confirmed overlap.</p><div class="row">${aiBtn('Ask AI to judge', 'similar')}</div>`)}
+      ${box('Checks', `<p class="row">${pill('Valid', 'ok')}${pill('Nothing risky found', 'ok')}</p>`)}
+      ${box('History', `<p class="p">Edited in Claude Code · 22 Nov</p><p class="p">OpenCode’s copy changed outside Jackfield · 12 Nov</p>${lnk('Open history and snapshots', 'go', 'trash')}`)}
+      ${box('Remove ' + pin(5), `${btn('Move to Trash…', 'dlg', 'move-to-trash')}<details><summary>Permanent removal</summary><p class="hint">Deletes selected copies without trash or Undo.</p>${btn('Delete permanently', 'dlg', 'delete-permanently', 'dp sm')}</details>`)}
+    </div></div>`;
+  },
+  states: [['Page', () => { S.panel = null; }], ['Shorten · check', () => openPanel('shorten', 'check')], ['Shorten · result', () => openPanel('shorten', 'result')], ['Not connected', () => openPanel('shorten', 'notconn')], ['Error', () => openPanel('shorten', 'error')], ['Over the limit', () => openPanel('shorten', 'over')]] });
+
+def('editor', { t: 'Editor', g: 'Everyday', ref: 'A05 · TA-35', nav: 'Skills',
+  notes: ['Description with its N / 1024 counter; “Improve with AI” sits under it.', 'If the description has unsaved changes, Improve tests the saved one and says so.', 'A chosen rewrite goes into the field; you save it with the usual Save and its Undo.', '“Edit with AI” in the toolbar changes the instructions (or only the selected text) and shows a diff to review.'],
+  r() {
+    const d = S.descUsed ? 'Review a diff or pull request for bugs, risky patterns and missing tests. Use before you commit, push or merge.' : 'Review a diff for bugs, risky patterns and missing tests before you commit.';
+    return `${crumb(['Skills', 'skills'], ['code-review', 'skill'], 'Edit')}${head('Editing code-review')}
+    <div class="cols"><div class="col"><div class="row" style="justify-content:space-between"><label class="lab" for="ed-d">Description ${pin(1)}</label>${aiBtn('Improve with AI', 'improve', 'sm', 'improve')}</div><textarea id="ed-d" class="in" data-input="dirty">${esc(d)}</textarea><p class="hint">${d.length} / 1024 ${S.dirty || S.descUsed ? '· Unsaved changes ' + pin(3) : ''}</p>
+    <div class="row" style="justify-content:space-between"><span class="lab">Content</span><div class="row">${S.ai ? btn('Edit with AI <span class="tag">AI</span>', 'dlg', 'edit-with-ai', 'ai sm') : ''}${pin(4)}<div class="seg"><button type="button" aria-pressed="true">Write</button><button type="button" aria-pressed="false">Preview</button></div></div></div><textarea class="in mono" style="min-height:220px" aria-label="Instructions">Read the diff and the tests that cover it before you comment.\n\n## Steps\n1. Read the diff and the tests that cover it.\n2. Work through checklist.md.\n3. Report each finding with its file and line.</textarea>${S.ai ? '<p class="hint">Select some text first to have AI change only that part.</p>' : ''}</div>
+    ${box('Save to', ['Claude Code', 'Codex', 'OpenCode'].map((n) => `<label class="chk"><input type="checkbox" checked> ${n}</label>`).join('') + '<p class="hint">Every ticked place gets this exact version.</p>')}</div>
+    <div class="row">${btn('Save to 3 places', 'saveEdit', '', 'p')}${go('Cancel', 'skill')}</div>`;
+  } });
+
+def('new-skill', { t: 'New skill', g: 'Everyday', ref: 'A06 · TA-36', nav: 'Skills',
+  notes: ['Two equal ways to start. With AI actions off, only the form shows.', 'Drafting uses the same steps as the panel, drawn in place: what will be sent, sending, result, error, over the limit.', 'The draft lands in the same form; nothing is created until you press Create.', 'One place is ticked to start with; the name rules are the app’s three.'],
+  r() {
+    const drafted = S.inl.draft === 'result', write = !S.ai || S.ns === 'write';
+    return `${crumb(['Skills', 'skills'], 'New skill')}${head('New skill')}<p class="lede">${S.ai ? 'Write it yourself, or describe it in a sentence and let your AI service draft it.' : 'Name it, describe when to use it, and choose where it goes.'}</p>
+    ${S.ai ? `<div class="cols3" role="group" aria-label="How to start">${['write', 'describe'].map((k) => `<button type="button" class="box" style="text-align:left;cursor:pointer;${S.ns === k ? 'border-color:var(--hot);background:var(--hot-soft)' : ''}" data-act="ns" data-arg="${k}" aria-pressed="${S.ns === k}"><b>${k === 'write' ? 'Write it yourself' : 'Describe it, and AI drafts it'}</b><span class="hint">${k === 'write' ? 'Start from the default or one of your templates.' : 'A sentence or two is enough. You check the draft first.'}</span></button>`).join('')} ${pin(1)}</div>` : ''}
+    ${!write ? `<section class="box"><h2>Describe the skill</h2><label class="lab" for="brief">What should it do, and when?</label><textarea id="brief" class="in">Write release notes from the pull requests merged since the last tag. Group them as Features, Fixes and Chores. Skip bots.</textarea>${inline('draft')} ${pin(2)}</section>` : ''}
+    ${write || drafted ? `<section class="box"><h2>${drafted ? 'The draft, ready to edit' : 'Your skill'} ${pin(3)}</h2><label class="lab" for="nm">Name</label><input id="nm" class="in mono" value="${drafted ? 'release-notes-from-prs' : ''}" placeholder="lowercase-with-hyphens"><ul class="hint" style="margin:0;padding-left:18px"><li>Lowercase letters, numbers and hyphens</li><li>Single hyphens between words</li><li>64 characters or fewer</li></ul><label class="lab" for="ds">Description</label><textarea id="ds" class="in">${drafted ? 'Write release notes from pull requests merged since the last tag. Use when preparing a release.' : ''}</textarea><span class="lab">Add it to ${pin(4)}</span><div class="row">${AG.slice(0, 4).map(([id, n]) => `<label class="tg"><input type="checkbox"${id === 'cc' ? ' checked' : ''}> ${n}</label>`).join('')}</div><div class="row"><span class="lab">Layout</span><select class="in" style="width:auto"><option>Blank</option><option>Step by step</option><option>review-checklist (yours)</option></select></div>${btn('Create in 1 place', 'create', '', 'p')}</section>` : ''}`;
+  },
+  states: [['Write', () => { S.ns = 'write'; }], ['Describe', () => { S.ns = 'describe'; S.inl.draft = 'idle'; }], ['Draft · check', () => { S.ns = 'describe'; S.inl.draft = 'check'; }], ['Drafted', () => { S.ns = 'describe'; S.inl.draft = 'result'; }], ['Error', () => { S.ns = 'describe'; S.inl.draft = 'error'; }]] });
+
+def('why', { t: 'Why isn’t it running?', g: 'Everyday', ref: 'A07', nav: 'Skills',
+  notes: ['Checks each place step by step, top to bottom: fix the first failed step, then check again.', '“Actually loaded” is always Unknown: agents don’t tell other programs which skills they loaded.', 'Jackfield never edits agent settings; it copies the settings path for you.'],
+  r() {
+    const steps = ['File is there', 'Header is valid', 'Turned on', 'Agent’s settings allow it', 'Actually loaded'];
+    const R = { 'Claude Code': ['ok', 'ok', 'ok', 'ok', 'unk'], Codex: ['ok', 'ok', 'ok', 'bad', 'unk'], OpenCode: ['ok', 'ok', 'ok', 'ok', 'unk'] };
+    const cell = (s) => s === 'ok' ? pill('✓ Passed', 'ok') : s === 'bad' ? pill('✕ Failed', 'bad') : pill('? Unknown', 'off');
+    return `${crumb(['Skills', 'skills'], ['code-review', 'skill'], 'Why isn’t it running?')}${head('Why isn’t code-review running?')}<p class="lede">We check each place step by step, from top to bottom. Fix the first failed step, then check again. ${pin(1)}</p>
+    <div class="tblw"><table><tr><th>Step</th>${Object.keys(R).map((k) => `<th>${k}</th>`).join('')}</tr>${steps.map((s, i) => `<tr><td>${s}</td>${Object.values(R).map((v) => `<td>${cell(v[i])}</td>`).join('')}</tr>`).join('')}</table></div>
+    <section class="box warn"><b>Codex: its settings turn code-review off</b><p class="p">Remove the line that turns it off in ~/.codex/config.toml, then check again.</p><div class="row">${btn('Copy settings path', 'toastMsg', 'Copied ~/.codex/config.toml', 'p')} ${pin(3)}${btn('Check again', 'toastMsg', 'Checked again: same result.')}</div></section>
+    ${box('Why “Actually loaded” says Unknown ' + pin(2), '<p class="p">Agents don’t tell other programs which skills they loaded. Ask the agent itself, for example, “Which skills can you use right now?”</p>', 'dash')}`;
+  } });
+
+def('attention', { t: 'Needs attention', g: 'Everyday', ref: 'A08 · TA-38', nav: 'Needs attention',
+  notes: ['Things to fix come first; each says what’s wrong and the fix, with a preview.', 'The budget item comes from the hygiene report; “Fit with AI” is the second button, never the first.', '“Worth a look” holds text-match findings: a possible overlap, not a confirmed duplicate.', '“Skip for now” lasts until you reload; it isn’t stored.'],
+  r() {
+    const I = [
+      ['diff', pill('Two versions', 'warn'), 'OpenCode has a different copy of test-driven-development', 'Changed outside Jackfield on 12 Nov. The other 3 places share one version.', go('Compare the two versions', 'copies', 'p sm')],
+      ['bad', pill('Can’t read', 'bad'), 'Codex can’t read “security-review”', 'Its header is broken on line 3. Claude Code has a working copy.', btn('Replace with Claude Code’s copy', 'fixBad', '', 'p sm')],
+      ['budget', pill('Over budget', 'warn'), '9 skills may be cut from Claude Code’s skill list', 'By this estimate 49 of 58 are listed in full. The 6 longest descriptions take 12% of the space.', aiBtn('Fit with AI', 'budget', 'sm', 'fit') + go('See the list', 'quality', 'sm')],
+    ];
+    const live = I.filter((x) => !S.attnSkipped.includes(x[0]) && !S.attnDone.includes(x[0]));
+    const items = live.map((x) => `<article class="box"><div class="row">${x[1]}<b>${x[2]}</b></div><p class="p">${x[3]}</p><div class="row">${x[4]}${btn('Skip for now', 'skipAttn', x[0], 'sm')}</div></article>`).join('');
+    return `${head('Needs attention', `${live.length} to fix · 1 worth a look`)}<p class="lede">Each one says what’s wrong and how to fix it. ${pin(1)}</p>${items || box('', '<b>All clear</b><p class="p">Nothing to fix right now.</p>')}
+    <h2 class="lab" style="text-transform:uppercase;letter-spacing:.05em;color:var(--mute)">Worth a look · found by a text match, not checked ${pin(3)}</h2>
+    <article class="box" data-hl="overlap"><div class="row">${pill('May overlap', 'info')}<b>frontend-design and frontend-patterns may overlap</b></div><p class="p">Their descriptions share most of their words and their headings are alike.</p><pre class="code">“Use for any work on React components.”\n“Use whenever you touch a React component.”</pre><div class="row">${aiBtn('Ask AI to judge', 'overlap')}${lnk('Open both', 'openSkill', 'frontend-design')}${btn('Skip for now', 'toastMsg', 'Skipped until you reload.', 'sm')} ${pin(4)}</div></article>
+    ${S.attnSkipped.length ? `<p class="hint">Skipped: ${S.attnSkipped.length}. ${lnk('Show them again', 'unskip')}</p>` : ''}`;
+  },
+  states: [['Page', () => { S.panel = null; }], ['Fit · check', () => openPanel('budget', 'check')], ['Fit · result', () => openPanel('budget', 'result')], ['Overlap · result', () => openPanel('overlap', 'result')]] });
+
+def('trash', { t: 'Trash & backups', g: 'Everyday', ref: 'A09 · TA-24 · TA-25 · TA-29', nav: 'Trash & backups',
+  notes: ['Restore asks first and uses the original folder when Jackfield recorded it.', '“Empty library trash” leaves each agent’s own trash folder alone.', 'A backup holds skills in your library only; agent folders need their own backup.', 'Loading a backup shows what changes in the library before anything is written.'],
+  r() {
+    return `${head('Trash &amp; backups')}<p class="lede">Restore skill folders from Trash or back up your library.</p>
+    <section class="box"><div class="row" style="justify-content:space-between"><h2 class="lab" style="font-size:15px">Trash · ${S.trash.length}</h2>${btn('Empty library trash…', 'dlg', 'empty-trash', 'sm')} ${pin(2)}</div>
+    ${S.restored ? `<p class="row" role="status">Restored ${esc(S.restored)} to Claude Code. ${pill('✓ On', 'ok')} ${lnk('Show restored copy', 'openSkill', 'code-review')}</p>` : ''}
+    ${S.trash.length ? `<div class="tblw"><table>${S.trash.map((n, i) => `<tr><td><b>${n}</b><div class="hint">${['Damaged copy, replaced by a fix.', 'Codex’s own version, replaced when you chose the shared one.', 'Moved to Trash from its skill page.', 'Moved to Trash from its skill page.'][i] || 'Moved to Trash.'}</div></td><td>${['From Codex', 'From Codex', 'From Claude Code', 'From Shared folder'][i] || ''}</td><td>${['Today', 'Today', '21 Nov', '14 Nov'][i] || ''}</td><td>${btn('Restore', 'dlg', 'restore:' + n, 'sm')} ${i === 0 ? pin(1) : ''}</td></tr>`).join('')}</table></div>` : '<p class="p">Trash is empty. Removed skills and copies replaced by a fix appear here.</p>'}</section>
+    ${box('Recent changes', '<p class="p">Made debugging-and-error-recovery match in Codex · 10:42</p><p class="p">Replaced the damaged security-review in Codex · 10:40</p><p class="hint">Today and yesterday. Text only.</p>')}
+    <section class="box"><h2>Backups ${pin(3)}</h2><p class="p">A backup holds skills in your library. Skills stored in agent folders need a separate backup.</p><div class="cols3"><div class="box"><b>Download a backup</b><p class="hint">The full archive also includes library trash, templates, and catalog metadata.</p><div class="row">${btn('Download backup', 'toastMsg', 'Preparing backup…', 'p sm')}${btn('Download full archive', 'toastMsg', 'Preparing full archive…', 'sm')}</div></div><div class="box"><b>Load a backup ${pin(4)}</b><p class="hint">You’ll see what changes in the library before anything is written.</p>${S.backup === 'idle' ? btn('Choose a backup file…', 'backupPick', '', 'sm') : `<p class="mono">jackfield-backup-2026-11-20.tar.gz</p><div class="tblw"><table><tr><th>Skill</th><th>Change</th></tr><tr><td>old-commit-style</td><td>${pill('Added', 'ok')}</td></tr><tr><td>code-review</td><td>${pill('Replaced', 'warn')} current goes to Trash</td></tr></table></div><div class="row">${btn('Load backup', 'backupApply', '', 'p sm')}${btn('Cancel', 'backupCancel', '', 'sm')}</div>`}</div></div></section>`;
+  },
+  states: [['Default', () => { S.backup = 'idle'; }], ['Backup preview', () => { S.backup = 'preview'; }]] });
+
+def('search', { t: 'Search (palette)', g: 'Everyday', ref: 'A13', nav: '',
+  notes: ['Opens from the search box or by pressing /. Results: skills, actions, pages.', 'Each AI action has a palette entry; it opens the page where the action lives, with the panel open.', 'The highlighted result is announced to screen readers (aria-activedescendant).'],
+  overlay: true, r() { return SCR.skills.r(); } });
+
+def('not-found', { t: 'Not found', g: 'Everyday', ref: 'A14', nav: '',
+  notes: ['For a skill name: suggests the nearest name and Trash.', 'For any other address: a plain “Page not found”. Old #/advanced/ai-* links redirect to the AI action’s new home instead.'],
+  r() {
+    const sk = S.notFound === 'skill';
+    return `<div class="col" style="max-width:560px;align-self:center;padding-top:40px"><span class="hint">Page not found</span>${head(sk ? 'There’s no skill called test-drivn-development' : 'Page not found')}<p class="p">${sk ? 'It may have been renamed, removed, or the link has a typo. We looked in 5 places.' : 'The link may have changed or the address may have a typo.'}</p><p class="mono">${sk ? 'skills/test-drivn-development' : 'advanced/unknown-tool'}</p>${sk ? `<section class="box"><span class="hint">Did you mean</span>${lnk('test-driven-development', 'openSkill', 'test-driven-development')}</section>` : ''}<div class="row">${go('Go to Skills', 'skills', 'p')}${go('Look in Trash', 'trash')}</div> ${pin(1)}</div>`;
+  },
+  states: [['Skill name', () => { S.notFound = 'skill'; }], ['Any page', () => { S.notFound = 'page'; }]] });
+
+def('advanced', { t: 'Advanced', g: 'Advanced', ref: 'TA-40', nav: 'Advanced',
+  notes: ['Tools you need now and then, in three groups. Search finds each tool and each AI action.', 'No AI group: each AI tool now sits next to the feature it helps (listed below, hidden when AI actions are off).', 'A tool group switched off in What to track disappears here.'],
+  r() {
+    const G = [['Add skills', [['Install', 'install'], ['Templates', 'templates'], ['Profiles', 'profiles'], ['Update from folder', 'update'], ['Skill copies', 'copies']]], ['Check my setup', [['Quality', 'quality'], ['Where agents look', 'where'], ['Doctor', 'doctor']]], ['Settings', [['Settings', 'app-settings'], ['What to track', 'tracking']]]].filter((g) => !(S.groupsOff && g[0] === 'Add skills'));
+    const moved = [['Draft a skill', 'New skill', 'new-skill'], ['Improve with AI, Edit with AI', 'Editor and skill page', 'editor'], ['Shorten, trigger test, Does it help?, Earn its place', 'Skill page', 'skill'], ['Ask your library', 'Skills filter', 'skills'], ['Overlap check, Fit the budget', 'Needs attention and Quality', 'attention'], ['Second opinion on risks', 'Quality and reviews', 'quality'], ['Contradiction check', 'Where agents look', 'where'], ['Porting notes', 'Add to agent', 'skill'], ['Connection', 'Settings → AI service', 'app-settings']];
+    return `${head('Advanced')}<p class="lede">Tools you need now and then. Everyday actions live on the Skills pages.</p><input class="in" style="max-width:380px" placeholder="Find a tool, for example “budget”" aria-label="Find a tool"> ${pin(1)}
+    <div class="cols3">${G.map(([g, it]) => box(g, it.map(([n, s]) => `<p class="p">${lnk(n, 'go', s)}</p>`).join(''))).join('')}</div>${pin(3)}
+    ${S.ai ? box('Looking for the AI tools? ' + pin(2), moved.map(([a, b2, s]) => `<p class="p"><b>${a}</b> → ${lnk(b2, 'go', s)}</p>`).join('')) : ''}`;
+  },
+  states: [['All groups on', () => { S.groupsOff = false; }], ['“Add skills” switched off', () => { S.groupsOff = true; }]] });
+
+def('install', { t: 'Install', g: 'Advanced', ref: 'TA-01', nav: 'Advanced',
+  notes: ['Three sources: the skills.sh registry, a package command, a folder on this computer.', 'Registry: review files, checks, content hash and expiry, then tick “I trust this source”. It goes to your library; you then choose agents in the Skills table.', 'Package command: preview, then run. It can execute third-party code, and Jackfield can’t show the files first.', 'A risky finding is shown with its line; AI can give a second opinion that only argues a finding down.'],
+  r() {
+    const I = S.install;
+    const src = [['reg', 'skills.sh registry'], ['cmd', 'Package command'], ['dir', 'Folder on this computer']];
+    let body = '';
+    if (I.src === 'reg') body = `<input class="in" value="frontend" aria-label="Search skills.sh"><div class="tblw"><table><tr><th>Skill</th><th>From</th><th>Installs</th><th></th></tr><tr class="${I.review ? 'sel' : ''}"><td><b>frontend-design</b></td><td class="mono">anthropics/skills</td><td>41,800</td><td>${btn('Review', 'insReview', '', 'sm')}</td></tr><tr><td><b>web-design-guidelines</b></td><td class="mono">vercel-labs/agent-skills</td><td>22,140</td><td>${btn('Review', 'insReview', '', 'sm')}</td></tr></table></div>`;
+    if (I.src === 'cmd') body = `<p class="err">Running this package command can execute third-party code and change files. Review the source and command first. ${pin(3)}</p><div class="cols3"><div><label class="lab" for="i-s">Source</label><input id="i-s" class="in mono" value="anthropics/skills"></div><div><label class="lab" for="i-r">Runner</label><select id="i-r" class="in"><option>npx</option><option>pnpm</option><option>yarn</option><option>bunx</option></select></div><div><label class="lab" for="i-d">Destination</label><select id="i-d" class="in"><option>Global</option><option>Project</option></select></div></div><pre class="code">npx skills add anthropics/skills --skill frontend-design --agent claude-code --global</pre><div class="row">${btn('Preview command', 'toastMsg', 'Command previewed.')}${btn('Run command', 'toastMsg', 'Ran the command. Refresh the Skills table to see what it added.', 'p')}</div>`;
+    if (I.src === 'dir') body = `<p class="p">Choose a folder that holds a SKILL.md, or a folder of skill folders.</p>${btn('Choose a folder…', 'insReview')}<p class="hint">At most 20 skill documents up to 512 KiB each are shown; companion files are not.</p>`;
+    const review = I.src !== 'cmd' && I.review ? `<section class="box" data-hl="review"><h2>Review before installing ${pin(2)}</h2><dl class="kv"><dt>Comes from</dt><dd class="mono">github.com/anthropics/skills · skills/frontend-design</dd><dt>Content hash</dt><dd class="mono">sha256:9f2c…41ab</dd><dt>Review expires</dt><dd>In 30 minutes</dd><dt>What it adds</dt><dd>SKILL.md (182 lines), LICENSE.txt</dd></dl><p class="row">${pill('Valid', 'ok')}${I.risky ? pill('Risky', 'bad') + '<span class="hint">curl … | sh in scripts/setup.sh, line 12</span>' + aiBtn('Second opinion', 'risk') : pill('Nothing risky found', 'ok')} ${pin(4)}</p><p class="row">${pill('Not checked', 'off')}<span class="hint">skills.sh links audits from Agent Trust Hub, Socket and Snyk; Jackfield can’t confirm them offline.</span></p><label class="tg"><input type="checkbox" data-act="insTrust"${I.trusted ? ' checked' : ''}> ${I.risky ? 'I read the finding and still want to add it' : 'I read it and trust this source'}</label><div class="row">${btn('Add frontend-design to my library', 'insAdd', '', 'p', { disabled: !I.trusted, 'data-hl': 'add' })}<span class="hint">${I.trusted ? 'Then choose agents in the Skills table, with a preview.' : 'Tick the box first.'}</span></div></section>` : '';
+    return `${crumb(['Advanced', 'advanced'], 'Add skills')}${head('Install')}<p class="lede">Bring a skill in. You read it and its checks before anything is added.</p><div class="seg" role="group" aria-label="Where from">${src.map(([k, n]) => `<button type="button" data-act="insSrc" data-arg="${k}" aria-pressed="${I.src === k}">${n}</button>`).join('')}</div> ${pin(1)}${body}${review}`;
+  },
+  states: [['Review', () => { Object.assign(S.install, { src: 'reg', review: true, risky: false, trusted: false }); }], ['Risky', () => { Object.assign(S.install, { src: 'reg', review: true, risky: true, trusted: false }); }], ['Package command', () => { S.install.src = 'cmd'; }], ['Folder', () => { S.install.src = 'dir'; }]] });
+
+def('templates', { t: 'Templates', g: 'Advanced', ref: 'TA-02', nav: 'Advanced',
+  notes: ['One built-in default (it can’t be changed) and your own templates.', '{name} is the only placeholder; it becomes the new skill’s name.', 'To remove one of yours, delete its file; Jackfield never deletes it for you.'],
+  r() {
+    const T = { Default: '---\nname: {name}\ndescription: A concise one-line summary of what this skill does.\nmetadata:\n  category: uncategorized\n---\n\n# {name}\n\nExplain what the skill does, when it should be invoked, and how it behaves.', 'review-checklist': '---\nname: {name}\ndescription: Review a change for bugs and missing tests.\n---\n\n## Look for\n- Bugs and risky patterns\n- Missing tests' };
+    return `${crumb(['Advanced', 'advanced'], 'Add skills')}${head('Templates')}<div class="cols"><div class="col">${S.tpl === 'new' ? `<section class="box"><h2>New template</h2><label class="lab" for="tn">Name</label><input id="tn" class="in mono" value="api-endpoint"><label class="lab" for="tb">Text</label><textarea id="tb" class="in mono">## Request\n\n## Response</textarea><p class="hint">Write {name} where the new skill’s name should go. ${pin(2)}</p><div class="row">${btn('Save template', 'tplSave', '', 'p')}${btn('Cancel', 'tpl', 'Default')}</div></section>` : `<section class="box"><h2>${S.tpl} ${pin(1)}</h2><p class="hint">${S.tpl === 'Default' ? 'Built in. It can’t be changed.' : 'Yours. ~/.local/share/jackfield/templates/review-checklist.md ' + pin(3)}</p><pre class="code">${esc(T[S.tpl] || T.Default)}</pre><div class="row">${go('Use for a new skill', 'new-skill', 'p')}${btn('Copy into a new template', 'tpl', 'new')}</div></section>`}</div>
+    ${box('Templates', `<span class="hint">Built in</span>${lnk('Default', 'tpl', 'Default')}<span class="hint">Yours</span>${lnk('review-checklist', 'tpl', 'review-checklist')}${btn('New template', 'tpl', 'new', 'sm')}`)}</div>`;
+  } });
+
+def('profiles', { t: 'Profiles', g: 'Advanced', ref: 'TA-03', nav: 'Advanced',
+  notes: ['A profile only turns skills on, for the agents you pick. It never installs, deletes or edits.', 'Turning one on shows exactly what changes first; skills that aren’t installed are listed with an Install link.', 'Suggest a profile with AI belongs here and on Add project; that board isn’t drawn yet.'],
+  r() {
+    return `${crumb(['Advanced', 'advanced'], 'Add skills')}${head('Profiles')}<p class="lede">Named sets of skills you turn on together. ${pin(1)}</p><div class="cols"><section class="box"><div class="row" style="justify-content:space-between"><h2 class="lab" style="font-size:15px">Frontend work</h2><div class="row">${btn('Edit', 'toastMsg', 'Editing Frontend work.', 'sm')}${btn('Delete…', 'toastMsg', 'Asks before deleting the profile; skills stay.', 'sm')}</div></div><div class="tblw"><table><tr><th>Skill</th><th>Claude Code</th><th>Codex</th></tr><tr><td>frontend-design</td><td>${pill('On', 'ok')}</td><td>${pill('Off', 'off')}</td></tr><tr><td>webapp-testing</td><td>${pill('Different', 'warn')}</td><td>${pill('On', 'ok')}</td></tr><tr><td>ui-craft</td><td>${pill('Not installed', 'off')}</td><td>${pill('Not installed', 'off')}</td></tr></table></div>
+    ${S.prof === 'preview' ? `<div class="box" data-hl="prof"><b>Turn on Frontend work ${pin(2)}</b><ul class="p" style="margin:0;padding-left:18px"><li>Turns on 4 copies.</li><li>Already on: 5. Nothing else changes.</li><li>Can’t turn on ui-craft: it isn’t installed. ${lnk('Install it', 'go', 'install')}</li></ul><div class="row">${btn('Turn on 4 copies', 'profApply', '', 'p')}${btn('Cancel', 'prof', 'view')}</div></div>` : `<div class="row">${btn('Turn on Frontend work…', 'prof', 'preview', 'p')}<span class="hint">Shows exactly what changes first.</span></div>`}</section>
+    ${box('Profiles', `${lnk('Frontend work', 'prof', 'view')}<span class="p">Writing docs</span><span class="p">Release day</span>${btn('New profile', 'toastMsg', 'New profile.', 'sm')}<p class="hint">Suggest one for a project with AI: not drawn yet. ${pin(3)}</p>`)}</div>`;
+  } });
+
+def('update', { t: 'Update from folder (review)', g: 'Advanced', ref: 'TA-04 · TA-44', nav: 'Advanced',
+  notes: ['Replace one exact copy with a newer folder, after seeing every file that changes.', 'Two optional AI steps, drawn in place with the same steps as the panel: Explain the change, Test old vs new.', 'A full snapshot of the folder is kept first, so you can roll back from Earlier versions.'],
+  r() {
+    return `${crumb(['Advanced', 'advanced'], 'Add skills')}${head('Review the update to code-review')}<p class="lede">From ~/src/team-skills/code-review into the Claude Code copy. ${pin(1)}</p>
+    <section class="box"><h2>3 files change</h2><pre class="code"><span class="r">1. Read the diff.</span><span class="a">1. Read the diff and the tests that cover it.</span><span class="a">2. Work through checklist.md.</span><span class="a">3. Post findings with gh pr review --comment.</span></pre><p class="row">${pill('Valid', 'ok')}${pill('Nothing risky found', 'ok')}</p></section>
+    ${S.ai ? `<section class="box"><h2>Explain with AI ${pin(2)}</h2>${inline('brief')}</section><section class="box"><h2>Test old vs new with AI</h2>${inline('compare')}</section>` : ''}
+    <div class="row">${btn('Replace the Claude Code copy', 'toastMsg', 'Replaced the Claude Code copy of code-review. To go back, review a roll back under Earlier versions.', 'p')}${go('Cancel review', 'advanced')}<span class="hint">A full copy of the folder is kept first. ${pin(3)}</span></div>
+    <details class="box"><summary>Earlier versions of this copy (3)</summary><p class="p">22 Nov · Before an edit in Jackfield ${btn('Review a roll back…', 'toastMsg', 'Opens the same review, in reverse.', 'sm')}</p><p class="hint">The newest five are kept for each copy.</p></details>`;
+  },
+  states: [['Review', () => { S.inl.brief = 'idle'; S.inl.compare = 'idle'; }], ['Explain · check', () => { S.inl.brief = 'check'; }], ['Explained', () => { S.inl.brief = 'result'; }], ['Compared', () => { S.inl.compare = 'result'; }], ['Over the limit', () => { S.inl.compare = 'over'; }]] });
+
+def('copies', { t: 'Skill copies', g: 'Advanced', ref: 'TA-05 · TA-45', nav: 'Advanced',
+  notes: ['Every copy on disk, one row per folder. Select several to act at once, with one preview.', 'Compare two copies that drifted apart, then choose which version wins.', 'AI can explain the differences first; it sends only the excerpts shown.'],
+  r() {
+    const R = [['code-review', 'Claude Code', 'ok', 'On'], ['code-review', 'Codex', 'warn', 'Different'], ['frontend-design', 'Codex', 'ok', 'On'], ['uxui-workflow', 'Shared folder', 'bad', 'Can’t read']];
+    return `${crumb(['Advanced', 'advanced'], 'Add skills')}${head('Skill copies')}<div class="row">${['All 186', 'On 172', 'Off 11', 'Different 2', 'Can’t read 1'].map((c) => `<span class="pill">${c}</span>`).join('')}</div>
+    <div class="tblw"><table><tr><th></th><th>Skill</th><th>Agent</th><th>State</th></tr>${R.map((r) => `<tr><td><input type="checkbox" aria-label="Select ${r[0]} in ${r[1]}"></td><td>${r[0]}</td><td>${r[1]}</td><td>${pill(r[3], r[2])}</td></tr>`).join('')}</table></div>${pin(1)}
+    <section class="box" data-hl="compare"><h2>test-driven-development: Claude Code and OpenCode differ ${pin(2)}</h2><div class="cols3"><div><span class="hint">Claude Code · 22 Nov</span><pre class="code"><span class="r">1. Write one small test.</span>2. Watch it fail.</pre></div><div><span class="hint">OpenCode · 12 Nov</span><pre class="code"><span class="a">1. Write one small test for the next behavior. Run only that test.</span>2. Watch it fail.</pre></div></div><div class="row">${btn('Use Claude Code’s version everywhere', 'matchDone', '', 'p')}${btn('Use OpenCode’s version everywhere', 'matchDone')}</div>${inline('diff')} ${pin(3)}</section>`;
+  },
+  states: [['Compare', () => { S.inl.diff = 'idle'; }], ['Explain · check', () => { S.inl.diff = 'check'; }], ['Explained', () => { S.inl.diff = 'result'; }]] });
+
+def('quality', { t: 'Quality', g: 'Advanced', ref: 'TA-06 · TA-41', nav: 'Advanced',
+  notes: ['Findings from the hygiene report: broken documents, weak descriptions, copies that drifted, near-duplicates.', 'The listing budget is an estimate (about 40,000 characters; 1,536 per entry), shown in amber.', '“Fit with AI” and “Second opinion” are second buttons beside the free facts.', 'Second-opinion labels: Likely real, Likely a false positive (with a quote), Unclear.'],
+  r() {
+    return `${crumb(['Advanced', 'advanced'], 'Check my setup')}${head('Quality')}
+    <section class="box"><div class="row" style="justify-content:space-between"><h2 class="lab" style="font-size:15px">Claude Code’s skill list ${pin(2)}</h2>${pill('Over by about 6%', 'warn')}</div><p class="p">About 42,400 of 40,000 characters. By this estimate 9 of 58 skills may show by name only.</p><div class="meter over"><span style="width:100%"></span></div><div class="row">${aiBtn('Fit with AI', 'budget', 'sm', 'fitq')}<span class="hint">Or shorten the longest descriptions yourself.</span> ${pin(3)}</div></section>
+    <section class="box"><h2>Findings ${pin(1)}</h2>${[['bad', 'Can’t read', 'uxui-workflow · Shared folder: header broken on line 3'], ['warn', 'Different', 'code-review · Codex has a different copy'], ['warn', 'Long description', 'api-design: 1,702 characters; Claude Code cuts each entry at 1,536'], ['info', 'Near-duplicate', 'frontend-design and frontend-patterns may overlap']].map(([k, w, t]) => `<p class="row">${pill(w, k)}<span class="p">${t}</span></p>`).join('')}</section>
+    <section class="box"><h2>Risky patterns</h2><p class="row">${pill('High', 'bad')}<b>deploy-helper runs a script it downloads</b><span class="mono">scripts/setup.sh · line 12</span></p><p class="row">${pill('Medium', 'warn')}<b>deploy-helper touches a secret</b></p><div class="row">${aiBtn('Get a second opinion', 'risk')} ${pin(4)}</div></section>`;
+  },
+  states: [['Page', () => { S.panel = null; }], ['Fit · result', () => openPanel('budget', 'result')], ['Second opinion · result', () => openPanel('risk', 'result')]] });
+
+def('where', { t: 'Where agents look', g: 'Advanced', ref: 'TA-07 · TA-42', nav: 'Advanced',
+  notes: ['Every folder and instruction file each agent reads, for you and for one project. Only reads.', '“Lines that may disagree” are found on your computer by matching opposite rules; the AI judges each pair, 3 votes.', 'Only the two quoted lines of each pair are sent, never whole files.'],
+  r() {
+    return `${crumb(['Advanced', 'advanced'], 'Check my setup')}${head('Where agents look')}<div class="row"><label class="lab" for="pj">Project folder</label><select id="pj" class="in" style="width:auto"><option>api · ~/work/api</option><option>None</option></select>${go('Add project folder', 'add-project', 'sm')}</div>
+    <div class="tblw"><table><tr><th>Agent</th><th>Looks in</th><th>On disk</th><th>Actually loaded</th></tr><tr><td>Claude Code</td><td class="mono">~/.claude/skills · ./CLAUDE.md</td><td>${pill('Exists', 'ok')}</td><td>${pill('Unknown', 'off')}</td></tr><tr><td>Codex</td><td class="mono">~/.codex/skills · ./AGENTS.md</td><td>${pill('Exists', 'ok')}</td><td>${pill('Unknown', 'off')}</td></tr><tr><td>Cursor</td><td class="mono">~/.cursor/skills</td><td>${pill('Partly readable', 'warn')}</td><td>${pill('Unknown', 'off')}</td></tr></table></div>${pin(1)}
+    <section class="box"><h2>Lines that may disagree ${pin(2)}</h2><div class="cols3"><pre class="code">CLAUDE.md · line 14\nUse tabs for indentation.</pre><pre class="code">AGENTS.md · line 22\nIndent with 2 spaces.</pre></div><div class="cols3"><pre class="code">AGENTS.md · line 40\nNever commit directly to main.</pre><pre class="code">git-workflow · line 18\nPush small fixes straight to main.</pre></div><div class="row">${aiBtn('Ask AI to judge', 'conflicts')}<span class="hint">3 pairs found without AI. ${pin(3)}</span></div></section>`;
+  } });
+
+def('doctor', { t: 'Doctor', g: 'Advanced', ref: 'TA-08', nav: 'Advanced',
+  notes: ['Checks the library index and skill folders. It only reports and changes nothing.', 'Index repair lives in Settings → Index maintenance.'],
+  r() {
+    const C = [['Library index matches the skill folders', 'warn', '2 to tidy', '2 index entries point at folders that no longer exist.'], ['No unfinished changes', 'ok', 'Fine', ''], ['Every agent folder can be read', 'bad', '1 problem', 'Can’t read ~/.cursor/skills/team: permission denied.'], ['Each skill’s copies match', 'warn', '2 to review', '2 skills have different copies.']];
+    return `${crumb(['Advanced', 'advanced'], 'Check my setup')}${head('Doctor')}<p class="lede">Check the library index and skill folders for problems. It changes nothing. ${pin(1)}</p>
+    ${S.doctor === 'idle' ? btn('Run the check', 'doctorRun', '', 'p') : S.doctor === 'running' ? '<p class="busy"><span class="spin"></span>Checking… only reading.</p>' : `<section class="box"><div class="row" style="justify-content:space-between"><b>1 problem, 1 to tidy, 1 to review</b>${btn('Run again', 'doctorRun', '', 'sm')}</div>${C.map(([n, k, w, t]) => `<p class="row">${pill(w, k)}<b>${n}</b><span class="hint">${t}</span></p>`).join('')}<p class="hint">To rebuild the index, use ${lnk('Settings → Index maintenance', 'go', 'app-settings')}. ${pin(2)}</p></section>`}`;
+  },
+  states: [['Not run', () => { S.doctor = 'idle'; }], ['Results', () => { S.doctor = 'results'; }]] });
+
+def('app-settings', { t: 'Settings', g: 'Settings', ref: 'TA-39', nav: 'Advanced',
+  notes: ['Appearance is stored in this browser only.', 'Security scanner and Index maintenance match the app.', 'AI service: provider, model, endpoint, key, caps per run and per day, today’s usage, test, past runs.', '“Show AI actions” is the AI assist group in What to track. Off hides every AI button and keeps the connection, caps and history visible.'],
+  r() {
+    return `${crumb(['Advanced', 'advanced'], 'Settings')}${head('Settings')}<p class="lede">Appearance and scanning are stored in this browser only. ${pin(1)}</p>
+    ${box('What to track', `<p class="p">Tracking 4 of 6 agents · 2 project folders</p>${lnk('What to track', 'go', 'tracking')}`)}
+    ${box('Appearance', `<div class="cols3"><label class="lab">Theme <select class="in"><option>System</option><option>Light</option><option>Dark</option></select></label><label class="lab">Text size <select class="in"><option>Standard</option><option>Large</option></select></label><label class="lab">Regional format <select class="in"><option>System</option><option>English (US)</option><option>English (UK)</option><option>English (India)</option></select></label></div>`)}
+    ${box('Security scanner ' + pin(2), '<p class="p">Optionally run SkillSpector during reviews. Its findings never block or allow anything.</p><select class="in" style="max-width:320px" aria-label="Scan during reviews"><option>Off</option><option>Pattern checks</option><option>Pattern checks and LLM review</option></select>')}
+    ${box('Index maintenance', `<p class="p">The files on disk are the truth; the index is a cache.</p><div class="row">${btn('Resync index', 'toastMsg', 'Index resynced: 0 added, 2 dropped.', 'sm')}${btn('Rebuild index', 'toastMsg', 'Index rebuilt from 142 folders.', 'sm')}</div>`)}
+    <section class="box" data-hl="aiservice"><div class="row" style="justify-content:space-between"><h2 class="lab" style="font-size:15px">AI service ${pin(3)}</h2>${pill(S.ai ? 'Connected' : 'Hidden', S.ai ? 'ok' : 'off')}</div><label class="tg"><input type="checkbox" data-act="toggleAi"${S.ai ? ' checked' : ''}> Show AI actions ${pin(4)}</label><p class="hint">Off hides every AI button on every page.</p>
+    ${S.ai ? `<div class="cols3"><label class="lab">Provider <select class="in"><option>Anthropic (Claude)</option><option>OpenAI</option><option>Ollama (local)</option><option>Other OpenAI-compatible endpoint</option></select></label><label class="lab">Model <input class="in mono" value="claude-haiku-5-5"></label><label class="lab">Endpoint <input class="in mono" value="https://api.anthropic.com"></label><label class="lab">API key <input class="in" type="password" placeholder="Paste key"></label></div>` : '<p class="p">Anthropic (Claude) · claude-haiku-5-5 · key from ANTHROPIC_API_KEY. Kept while hidden.</p>'}
+    <div class="cols3"><label class="lab">Cap per run <input class="in" value="300,000 tokens"></label><label class="lab">Cap per day <input class="in" value="2,000,000 tokens"></label></div><p class="hint">Today so far: 41,200 input tokens in 12 calls.</p><div class="meter"><span style="width:2%"></span></div>
+    ${S.ai ? `<div class="row">${btn('Save', 'toastMsg', 'Saved.', 'p sm')}${btn('Test connection', 'toastMsg', 'Connection works · claude-haiku-5-5 · 18 tokens in.', 'sm')}${btn('Turn AI off', 'toastMsg', 'AI service forgotten. Show AI actions only hides buttons.', 'sm')}</div>` : ''}
+    <p class="err">This app has no login. Any program on this computer can reach it and could spend this key up to your caps. Keep the caps low.</p><details><summary>Past AI runs on this computer (20)</summary><p class="p">Today 10:02 · Shorten · code-review · 5,200 in</p></details></section>`;
+  },
+  states: [['AI on', () => { setAi(true); }], ['AI off', () => { setAi(false); }]] });
+
+def('tracking', { t: 'What to track', g: 'Settings', ref: 'ATA-05 · ATA-06', nav: 'Advanced',
+  notes: ['Which agents, project folders and tool groups Jackfield shows. Only changes what you see; nothing on disk changes.', '“Only here” counts skills no other tracked agent has.', 'Tool groups: Add skills, Check my setup, AI assist. AI assist off hides every AI action on every page.'],
+  r() {
+    const A = [['cc', 'Claude Code', 58, 6], ['cx', 'Codex', 41, 2], ['oc', 'OpenCode', 43, 0], ['cu', 'Cursor', 19, 12], ['gm', 'Gemini', 14, 3], ['sh', 'Shared folder', 21, 4]];
+    return `${crumb(['Advanced', 'advanced'], ['Settings', 'app-settings'], 'What to track')}${head('What to track')}<p class="lede">Choose what Jackfield shows. Nothing on disk changes. ${pin(1)}</p>
+    <section class="box"><h2>Agents · ${Object.values(S.track).filter(Boolean).length} of 6 tracked ${pin(2)}</h2>${A.map(([id, n, c, o]) => `<label class="chk"><input type="checkbox" data-act="track" data-arg="${id}"${S.track[id] ? ' checked' : ''}><span><b>${n}</b><span class="hint"> · ${c} skills · ${o} only here</span></span></label>`).join('')}${go('Add other agent', 'add-agent', 'sm')}</section>
+    <section class="box"><h2>Project folders</h2><p class="p mono">~/work/api · ~/work/web</p>${go('Add project folder', 'add-project', 'sm')}</section>
+    <section class="box" data-hl="groups"><h2>Tool groups ${pin(3)}</h2><label class="chk"><input type="checkbox" data-act="groupAdd"${S.groupsOff ? '' : ' checked'}><span><b>Add skills</b><span class="hint"> · Install, Templates, Profiles, Update from folder, Skill copies</span></span></label><label class="chk"><input type="checkbox" checked><span><b>Check my setup</b><span class="hint"> · Quality, Where agents look, Doctor</span></span></label><label class="chk"><input type="checkbox" data-act="toggleAi"${S.ai ? ' checked' : ''}><span><b>AI assist</b><span class="hint"> · AI actions on skill pages, in the editor, New skill, Needs attention and reviews</span></span></label></section>
+    <div class="row">${btn('Save', 'toastMsg', 'Saved. The Skills table now shows your tracked places.', 'p')}</div>`;
+  } });
+
+def('add-agent', { t: 'Add other agent', g: 'Settings', ref: 'ATA-07', nav: 'Advanced',
+  notes: ['For an agent Jackfield doesn’t know. The folder is checked as you type.', 'Saved agents appear as a column and can be edited or removed later.'],
+  r() { return `${crumb(['Advanced', 'advanced'], ['What to track', 'tracking'], 'Add other agent')}${head('Add other agent')}<section class="box" style="max-width:560px"><label class="lab" for="an">Name</label><input id="an" class="in" value="Kilo"><label class="lab" for="af">Its skills folder</label><input id="af" class="in mono" value="~/.kilo/skills"><p class="hint">${pill('Found', 'ok')} 9 skills. ${pin(1)}</p><label class="lab" for="ap">Folder inside a project (optional)</label><input id="ap" class="in mono" value=".kilo/skills"><div class="row">${btn('Add Kilo', 'toastMsg', 'Added Kilo. It shows as a column in Skills.', 'p')}${go('Cancel', 'tracking')}</div> ${pin(2)}</section>`; } });
+
+def('add-project', { t: 'Add project folder', g: 'Settings', ref: 'ATA-08', nav: 'Advanced',
+  notes: ['Folder first: Jackfield lists the skill folders and instruction files it finds inside.', 'Suggest which skills this project needs (AI) and a contradiction step belong here; not drawn yet.'],
+  r() { return `${crumb(['Advanced', 'advanced'], ['What to track', 'tracking'], 'Add project folder')}${head('Add project folder')}<section class="box" style="max-width:620px"><label class="lab" for="pf">Project folder</label><input id="pf" class="in mono" value="~/work/shop"><p class="hint">Found inside: ${pill('.claude/skills · 4', 'ok')} ${pill('AGENTS.md', 'ok')} ${pill('.codex/skills', 'off')} ${pin(1)}</p><div class="row">${btn('Add shop', 'toastMsg', 'Added ~/work/shop. Pick it in the Skills table.', 'p')}${go('Cancel', 'tracking')}</div><p class="hint">AI suggestions for this project: not drawn yet. ${pin(2)}</p></section>`; } });
+
+/* ---------------- dialogs (drawn over their host page) */
+const DLG = {
+  'add-to-agent': { t: 'Add to another agent', host: 'skill', ref: 'TA-26 · TA-43', notes: ['Nothing is ticked when there are several places; the button says “Add”.', 'Ticking Codex shows what changes there, from each agent’s documentation, with “Explain with AI” drawn in place.', 'A partial result says how many copies changed and that Undo isn’t available.'],
+    r() { const cx = !!S.dlgState.cx; return `<h2>Add “code-review” to another agent</h2><p class="p">Choose where to copy it. The copy comes from Claude Code. Whether it is on or off, and its supporting files, are copied too. ${pin(1)}</p><div role="group" aria-label="Agents"><label class="chk"><input type="checkbox" data-act="dlgTick" data-arg="cx"${cx ? ' checked' : ''}><span><b>Codex</b><span class="hint mono"> ~/.codex/skills</span></span></label>${cx ? `<div class="box" style="margin:6px 0 6px 24px"><b>What changes in Codex ${pin(2)}</b><ul class="p" style="margin:0;padding-left:18px"><li>allowed-tools is ignored.</li><li>$ARGUMENTS isn’t filled in.</li><li>It mentions CLAUDE.md; Codex reads AGENTS.md.</li></ul><p class="hint">From each agent’s documentation. No AI was used.</p>${inline('port')}</div>` : ''}<label class="chk" style="margin-top:6px"><input type="checkbox"><span><b>Gemini</b><span class="hint mono"> ~/.gemini/skills</span></span></label></div><div class="acts">${btn('Cancel', 'closeDlg')}${btn('Add', 'addDone', '', 'p', { disabled: !cx })}</div>`; } },
+  'move-to-trash': { t: 'Move to trash', host: 'skill', ref: 'TA-27', notes: ['Choose places; nothing is pre-ticked with several. Undo follows.', 'If every copy goes, the app returns to Skills; Undo stays in the message.'],
+    r() { return `<h2>Move “code-review” to the trash?</h2><p class="p" id="mt-d">Each agent keeps its own trash folder, and every copy you remove here can be restored from Trash &amp; backups or with Undo. ${pin(1)}</p><label class="chk"><input type="checkbox"> Claude Code</label><label class="chk"><input type="checkbox"> Codex</label><div class="acts">${btn('Cancel', 'closeDlg')}${btn('Move to trash', 'trashDone', '', 'd')}</div>`; } },
+  'delete-permanently': { t: 'Delete permanently', host: 'skill', ref: 'TA-28', notes: ['No Undo and no trash restore. Nothing is ticked.', 'A library backup doesn’t include copies in agent folders.', 'Copies are deleted one at a time; a failure says what was already deleted.'],
+    r() { return `<h2>Permanently delete “code-review”?</h2><p class="p">This removes the selected copies without moving them to trash. <b>There is no Undo or trash restore for this action.</b> ${pin(1)}</p><label class="chk"><input type="checkbox"> Claude Code</label><label class="chk"><input type="checkbox"> OpenCode</label><p class="hint">Want a way back? Use Move to Trash instead. A library backup doesn’t include copies in agent folders. ${pin(2)}</p><div class="acts">${btn('Cancel', 'closeDlg')}${btn('Delete permanently', 'permDone', '', 'dp')}</div>`; } },
+  restore: { t: 'Restore from trash', host: 'trash', ref: 'TA-29', notes: ['Restore keeps supporting files and on/off state.', 'If the name is taken, the backend’s message says so and nothing moves.'],
+    r() { return `<h2>Restore ${esc(S.dlgState.name || 'security-review')}?</h2><p class="p">Restore keeps the supporting files and on/off state. It uses the original folder when Jackfield recorded it. ${pin(1)}</p><dl class="kv"><dt>Restore to</dt><dd>Codex</dd><dt>Saved copy</dt><dd>Today, 10:40</dd></dl><div class="acts">${btn('Cancel', 'closeDlg')}${btn('Restore folder', 'restoreDone', '', 'p')}</div>`; } },
+  'make-match': { t: 'Make these match', host: 'skills', ref: 'TA-30', notes: ['Copies come from each skill’s reference version (here Claude Code’s).', 'Existing folders that get replaced go to Trash; the rest are new.', 'A partial result says how many changed and that Undo isn’t available.'],
+    r() { return `<h2>Make these match in Codex?</h2><p class="p">${S.sel.length || 2} copies will match their reference versions. Existing folders go to Trash; the others are new. ${pin(1)}</p><p class="hint">Codex ignores allowed-tools, which 1 of these skills uses.</p><div class="acts">${btn('Cancel', 'closeDlg')}${btn('Make these match', 'matchDone', '', 'p')}</div>`; } },
+  'edit-with-ai': { t: 'Edit with AI', host: 'editor', ref: 'TA-31', wide: true, notes: ['Describe the change; the request is previewed before anything is sent.', 'Review the diff; keep some changes; a proposal that fails validation can’t be saved.', 'Saved without an Undo: the previous folder goes to Trash &amp; backups.'],
+    r() { const st = S.dlgState.ae || 'describe'; return `<h2>Edit with AI</h2><p class="hint">code-review in Claude Code · the proposal covers the full instructions.</p><label class="lab" for="ae">What should change?</label><textarea id="ae" class="in">Stop the agent adding features no test asks for, and keep bug tests.</textarea>${st === 'describe' ? `<div class="row">${btn('Preview AI request', 'ae', 'preview')} ${pin(1)}</div>` : ''}${st === 'preview' ? egress('Instruction: Stop the agent adding features…\nSkill: the full SKILL.md of code-review', 'About 830 tokens in, up to 1,200 out') + `<div class="row">${btn('Generate edit', 'ae', 'review', 'p')}</div>` : ''}${st === 'review' ? `<h3 class="lab">Review changes ${pin(2)}</h3><pre class="code">2. Write the simplest code that makes it pass.<span class="a">   Don’t add behaviour no test asks for.</span><span class="a">4. When fixing a bug, keep the failing test.</span></pre><label class="tg"><input type="checkbox" checked> Change at line 3</label><label class="tg"><input type="checkbox" checked> Change at line 5</label>` : ''}<div class="acts">${btn('Cancel', 'closeDlg')}${st === 'review' ? btn('Save reviewed edit', 'aeSave', '', 'p') : ''}</div>`; } },
+  'why-didnt-run': { t: 'Why didn’t this skill run?', host: 'skill', ref: 'TA-32', wide: true, notes: ['Discovery on disk: by each agent’s documented rules, which copy wins in a project.', 'Simulate a request with your model (AI); save it as a regression case or edit the skill with it.', 'Read an OpenCode trace in the browser; nothing is sent.'],
+    r() { return `<h2>Why didn’t this skill run?</h2><p class="p"><b>code-review</b> in Claude Code</p>${box('Discovery on disk ' + pin(1), `<div class="cols3"><label class="lab">Agent <select class="in"><option>Claude Code</option></select></label><label class="lab">Project path <input class="in mono" value="~/code/shop"></label></div>${btn('Check discovery', 'toastMsg', 'A project copy in ~/code/shop comes before your personal one.', 'sm')}`)}${S.ai ? box('Simulate a request ' + pin(2), `<textarea class="in">add a failing test for the slug bug, then fix it</textarea>${egress('Request: add a failing test for the slug bug…\nSkills: names and descriptions of the 23 skills on', 'About 2,500 tokens in, 80 out')}${btn('Send and simulate', 'toastMsg', 'Simulated 3 times. This scope supplied 23 skill descriptions: bug-triage 2, code-review 1.', 'p sm')}`) : ''}<details class="box"><summary>Observed invocation from an OpenCode trace ${pin(3)}</summary><p class="hint">Select OpenCode JSONL from one completed run. The file is read in this browser.</p></details><div class="acts">${btn('Close', 'closeDlg')}</div>`; } },
+  'broken-copy': { t: 'Broken copy: what to do', host: 'attention', ref: 'TA-33', notes: ['Opens only when Jackfield can’t fix it for you (no working copy elsewhere, or a name/encoding problem).', 'With a working copy elsewhere, the item offers “Replace with that copy” instead.'],
+    r() { return `<h2>Codex can’t read “security-review”</h2><p class="p">The app cannot parse this skill’s document. Agent loading is not checked. ${pin(1)}</p><div class="box"><b>What to do</b><p class="p">Replace it with a working copy, or repair the first lines by hand.</p><p class="mono">~/.codex/skills/security-review/SKILL.md</p></div><div class="acts">${btn('Close', 'closeDlg', '', 'p')}</div>`; } },
+  'empty-trash': { t: 'Empty library trash', host: 'trash', ref: 'TA-25', notes: ['Empties the library trash only; agents’ own trash folders are left alone.', 'No Undo.'],
+    r() { return `<h2>Empty the library trash?</h2><p class="p">Permanently deletes ${S.trash.length} items in the library trash. Agents’ own trash folders are left alone. There is no Undo. ${pin(1)}</p><div class="acts">${btn('Cancel', 'closeDlg')}${btn('Empty library trash', 'emptyDone', '', 'dp')}</div>`; } },
+  help: { t: 'Help and shortcuts', host: 'skills', ref: 'TA-23', notes: ['Version 1.1.0. The Doctor report lists folder paths and skill names; read it before you share it.'],
+    r() { return `<h2>Keyboard shortcuts</h2><dl class="kv">${[['/', 'Search skills, actions and pages'], ['Ctrl K', 'Open search'], ['?', 'Show this list'], ['Esc', 'Close a dialog or panel'], ['Ctrl S', 'Save while editing'], ['J  K', 'Next or previous issue in Needs attention'], ['F', 'Fix the reviewed issue']].map(([k, t]) => `<dt><kbd>${k}</kbd></dt><dd>${t}</dd>`).join('')}</dl><p class="hint">Jackfield 1.1.0 ${pin(1)}</p><div class="acts">${btn('Close', 'closeDlg', '', 'p')}</div>`; } },
+};
+
+/* ---------------- site map */
+const MAP = [
+  ['Start', ['first-launch']],
+  ['Everyday', ['skills', 'skill', 'editor', 'new-skill', 'why', 'attention', 'trash', 'search', 'not-found']],
+  ['Advanced', ['advanced', 'install', 'templates', 'profiles', 'update', 'copies', 'quality', 'where', 'doctor']],
+  ['Settings', ['app-settings', 'tracking', 'add-agent', 'add-project']],
+  ['Dialogs', Object.keys(DLG).map((k) => 'dlg-' + k)],
+  ['AI side panel', Object.keys(AI).map((k) => 'ai-' + k)],
+];
+function entry(id) {
+  if (id.startsWith('dlg-')) { const d = DLG[id.slice(4)]; return { t: d.t, ref: d.ref.split(' ')[0] }; }
+  if (id.startsWith('ai-')) { const d = AI[id.slice(3)]; return { t: d.t.replace('code-review', 'a skill'), ref: '' }; }
+  return { t: SCR[id].t, ref: SCR[id].ref.split(' ')[0] };
+}
+
+/* ================================================================ actions */
+function nav(id) {
+  if (id.startsWith('dlg-')) { const k = id.slice(4); S.screen = DLG[k].host; S.dialog = k; S.panel = null; S.dlgState = {}; }
+  else if (id.startsWith('ai-')) { const k = id.slice(3); S.screen = AI[k].host; S.dialog = null; openPanel(k, 'check'); }
+  else { S.screen = SCR[id] ? id : 'not-found'; S.dialog = null; S.panel = null; }
+  S.sq = null; S.current = id;
+  try { if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id); } catch (e) { /* sandboxed */ }
+  if (S.screen === 'first-launch' && S.scan < 6) startScan();
+  render(); focusMain();
+}
+function openPanel(w, ph) { S.panel = { w, ph: S.ai ? (ph || 'check') : 'check' }; S.sq = null; if (!S.ai) S.panel = null; }
+function setAi(on) { S.ai = on; if (!on) { S.panel = null; } document.getElementById('opt-ai').checked = on; }
+let scanTm;
+function startScan() { clearInterval(scanTm); scanTm = setInterval(() => { S.scan++; if (S.scan >= 6) clearInterval(scanTm); if (S.screen === 'first-launch') render(); }, 650); }
+const ACT = {
+  go: (a) => nav(a), openSkill: (a) => { S.skill = a; nav('skill'); },
+  dlg: (a) => { const [k, n] = a.split(':'); S.dialog = k; S.dlgState = n ? { name: n } : {}; },
+  closeDlg: () => { S.dialog = null; }, closePanel: () => { S.panel = null; }, closeSq: () => { S.sq = null; },
+  ai: (w) => { openPanel(w, S.conn ? 'check' : 'notconn'); },
+  phase: (p) => { if (S.panel) S.panel.ph = p; },
+  send: () => { S.panel.ph = 'sending'; const w = S.panel.w; setTimeout(() => { if (S.panel && S.panel.w === w && S.panel.ph === 'sending') { S.panel.ph = 'result'; render(); } }, 1100); },
+  iai: (w) => { S.inl[w] = S.conn ? 'check' : 'notconn'; },
+  iphase: (a) => { const [w, p] = a.split(':'); S.inl[w] = p; },
+  isend: (w) => { S.inl[w] = 'sending'; setTimeout(() => { if (S.inl[w] === 'sending') { S.inl[w] = 'result'; render(); } }, 1000); },
+  sq: (a) => { const [r, c] = a.split(':').map(Number); S.sq = { r, a: c }; S.panel = null; },
+  setSq: (to) => { const { r, a } = S.sq; const name = S.sk[r][0], ag = AG[a][1]; changeSk(() => { S.sk[r][2][a] = to; }, `${to === 'off' ? 'Turned off' : 'Turned on'} ${name} in ${ag}.`); S.sq = null; },
+  undo: () => { if (S.undo) { S.sk = S.undo; S.undo = null; } S.toast = null; },
+  selRow: (i) => { i = Number(i); S.sel = S.sel.includes(i) ? S.sel.filter((x) => x !== i) : S.sel.concat(i); },
+  clearSel: () => { S.sel = []; }, onlyAttn: () => { S.onlyAttn = !S.onlyAttn; },
+  refresh: () => toast('Read every folder again. Nothing changed on disk.'),
+  toastMsg: (t) => toast(t),
+  matchDone: () => { S.dialog = null; S.sel = []; changeSk(() => { S.sk[1][2][1] = 'on'; S.sk[9][2][2] = 'on'; }, '2 copies changed in Codex.'); },
+  addDone: () => { S.dialog = null; toast('code-review added to Codex.', 'undo'); },
+  trashDone: () => { S.dialog = null; toast('code-review moved to the trash in Claude Code.', 'undo'); },
+  permDone: () => { S.dialog = null; toast('Selected copies permanently deleted.'); },
+  restoreDone: () => { S.restored = S.dlgState.name || 'security-review'; S.trash = S.trash.filter((n) => n !== S.restored); S.dialog = null; },
+  emptyDone: () => { S.trash = []; S.dialog = null; toast('Library trash emptied.'); },
+  aeSave: () => { S.dialog = null; S.dlgState = {}; toast('AI edit saved. The previous folder is available in Trash & backups.'); },
+  ae: (st) => { S.dlgState.ae = st; },
+  dlgTick: (k) => { S.dlgState[k] = !S.dlgState[k]; },
+  useRewrite: () => { S.panel = null; S.descUsed = true; S.screen = 'editor'; S.current = 'editor'; toast('Rewrite A is in the field. Press Save to keep it.'); },
+  budgetApply: () => { S.panel = null; toast('Shortened 4 descriptions. By this estimate every skill fits.', 'undo'); },
+  skipAttn: (k) => { S.attnSkipped.push(k); }, unskip: () => { S.attnSkipped = []; },
+  fixBad: () => { S.attnDone.push('bad'); changeSk(() => { S.sk[7][2][1] = 'on'; }, 'Replaced the damaged security-review in Codex.'); },
+  saveEdit: () => { S.dirty = false; S.descUsed = false; toast('Saved code-review to 3 places.', 'undo'); },
+  create: () => toast('Created release-notes-from-prs in Claude Code.', 'undo'),
+  ns: (k) => { S.ns = k; },
+  firstDone: () => { S.firstDone = true; nav('skills'); }, scanAll: () => { S.scan = 6; clearInterval(scanTm); },
+  backupPick: () => { S.backup = 'preview'; }, backupCancel: () => { S.backup = 'idle'; }, backupApply: () => { S.backup = 'idle'; toast('Loaded the backup: 1 added, 1 replaced (the old copy is in Trash).'); },
+  doctorRun: () => { S.doctor = 'running'; setTimeout(() => { S.doctor = 'results'; render(); }, 900); },
+  insSrc: (k) => { S.install.src = k; }, insReview: () => { S.install.review = true; },
+  insTrust: () => { S.install.trusted = !S.install.trusted; },
+  insAdd: () => { toast('Added frontend-design to your library. Choose agents in the Skills table.'); S.install.trusted = false; },
+  tpl: (k) => { S.tpl = k; }, tplSave: () => { S.tpl = 'review-checklist'; toast('Saved the template api-endpoint.'); },
+  prof: (k) => { S.prof = k; }, profApply: () => { S.prof = 'view'; toast('Turned on 4 copies for Frontend work.', 'undo'); },
+  track: (k) => { S.track[k] = !S.track[k]; }, toggleAi: () => setAi(!S.ai), groupAdd: () => { S.groupsOff = !S.groupsOff; },
+  palPick: (a) => { const [kind, v] = a.split('|'); if (kind === 'skill') { S.skill = v; nav('skill'); } else if (kind === 'ai') nav('ai-' + v); else nav(v); },
+  dismissToast: () => { S.toast = null; },
+  state: (i) => { const sc = SCR[S.screen]; sc.states[Number(i)][1](); S.stateIdx = Number(i); },
+};
+
+/* ================================================================ render */
+const dev = document.getElementById('device');
+function palette() {
+  const q = S.palQ.trim().toLowerCase();
+  const hit = (s) => !q || s.toLowerCase().includes(q);
+  const sk = S.sk.filter((r) => hit(r[0] + ' ' + r[1])).slice(0, 5).map((r) => ['skill|' + r[0], r[0], r[1] + ' · Claude Code, Codex, OpenCode']);
+  const acts = [['go|new-skill', 'New skill', 'Create a skill in one or more places'], ['go|attention', 'Fix problems one by one', '3 skills need your attention'], ['go|trash', 'Download a backup', 'Skills in your library, in one file']].concat(S.ai ? [['ai|shorten', 'Shorten a skill with AI', 'Opens its page with the panel'], ['ai|improve', 'Improve a description with AI', 'Opens the panel on the skill page'], ['ai|ask', 'Ask AI which skill fits', 'Opens the Skills filter with your words']] : []).filter((a) => hit(a[1] + ' ' + a[2]));
+  const pages = [['go|skills', 'Skills', 'The table of every skill and agent'], ['go|advanced', 'Advanced', 'Install, Quality, Doctor and more'], ['go|app-settings', 'Settings', 'Theme, text size, maintenance and the AI service']].filter((a) => hit(a[1] + ' ' + a[2]));
+  let n = 0;
+  const grp = (t, L) => L.length ? `<div class="grp" role="group" aria-label="${t}"><h3>${t}</h3>${L.map(([a, title, sub]) => { const k = n++; return `<button type="button" role="option" id="po-${k}" class="opt" aria-selected="${k === S.palSel}" data-act="palPick" data-arg="${esc(a)}"><span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`; }).join('')}</div>` : '';
+  const all = (q ? [['go|skills', `Show all ${sk.length} matches in Skills`, 'Filter the Skills table by these words']] : []);
+  return `<div class="scrim" data-act="closePal"><div class="pal" role="dialog" aria-label="Search" data-stop="1"><label class="sr" for="pal-q">Search</label><input id="pal-q" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-activedescendant="po-${S.palSel}" value="${esc(S.palQ)}" data-input="palQ" placeholder="Search skills and actions"><div id="pal-list" role="listbox">${grp('Skills', sk)}${grp('Actions', all.concat(acts))}${grp('Pages', pages)}${n ? '' : '<p class="p" style="padding:12px 14px">No matches. Try fewer letters.</p>'}</div></div></div>`;
+}
+function appHeader(navName) {
+  const NV = [['Skills', 'skills'], ['Needs attention', 'attention'], ['Trash & backups', 'trash'], ['Advanced', 'advanced']];
+  return `<header class="app-h"><button type="button" class="logo" data-act="go" data-arg="skills" style="border:0;background:none;cursor:pointer"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>jackfield</button><nav class="nav" aria-label="Main">${NV.map(([n, s]) => `<button type="button" data-act="go" data-arg="${s}"${navName === n ? ' aria-current="page"' : ''}>${n}${n === 'Needs attention' ? '<span class="n">3</span>' : ''}</button>`).join('')}</nav><span class="sp"></span><button type="button" class="srch" data-act="go" data-arg="search" aria-label="Search skills and actions"><span>Search skills and actions</span><kbd>/</kbd></button><button type="button" class="icob" data-act="dlg" data-arg="help" aria-label="Help and shortcuts">?</button></header>`;
+}
+function tabBar(navName) {
+  const NV = [['Skills', 'skills'], ['Needs attention', 'attention'], ['Trash & backups', 'trash'], ['Advanced', 'advanced']];
+  return `<nav class="tabbar" aria-label="Main">${NV.map(([n, s]) => `<button type="button" data-act="go" data-arg="${s}"${navName === n ? ' aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
+}
+function render() {
+  const sc = SCR[S.screen];
+  const isSearch = S.screen === 'search';
+  const mainHtml = isSearch ? SCR.skills.r() : sc.r();
+  const side = S.panel ? panelHtml() : (S.screen === 'skills' && S.sq ? sqPanel() : '');
+  const d = S.dialog ? DLG[S.dialog] : null;
+  dev.className = 'device app' + (S.phone ? ' phone' : '') + (side ? ' with-panel' : '');
+  dev.innerHTML = appHeader(isSearch ? 'Skills' : sc.nav) + `<div class="app-body"><main class="main" id="app-main" tabindex="-1">${mainHtml}</main>${side}</div>` + tabBar(isSearch ? 'Skills' : sc.nav)
+    + (d ? `<div class="scrim" data-act="closeDlgScrim"><section class="dlg${d.wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(d.t)}" data-stop="1">${d.r()}</section></div>` : '')
+    + (isSearch ? palette() : '')
+    + (S.toast ? `<div class="toast${S.toast.err ? ' err' : ''}" role="status"><span>${esc(S.toast.t)}</span>${S.toast.undo ? '<button type="button" data-act="undo">Undo</button>' : ''}<button type="button" data-act="dismissToast" aria-label="Dismiss">×</button></div>` : '');
+  renderMap(); renderNotes();
+  document.body.classList.toggle('hide-pins', !S.pins);
+  applyHl();
+  if (isSearch) { const i = document.getElementById('pal-q'); if (i && document.activeElement !== i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+  if (S.panel && !render.lastPanel) { const h = document.getElementById('pn-t'); if (h) h.focus(); }
+  render.lastPanel = !!S.panel;
+}
+function focusMain() { const m = document.getElementById('app-main'); if (m && !S.panel && !S.dialog && S.screen !== 'search') m.focus({ preventScroll: true }); }
+function renderMap() {
+  const cur = S.current || S.screen;
+  let total = 0;
+  document.getElementById('map').innerHTML = MAP.map(([g, ids]) => `<h2>${g}</h2>${ids.map((id) => { total++; const e = entry(id); return `<a href="#${id}" data-map="${id}"${cur === id ? ' aria-current="true"' : ''}><span>${esc(e.t)}</span>${e.ref ? `<span class="ref">${e.ref}</span>` : ''}</a>`; }).join('')}`).join('') + `<p class="count">${total} views: ${MAP[1][1].length + MAP[2][1].length + MAP[3][1].length + 1} pages, ${MAP[4][1].length} dialogs, ${MAP[5][1].length} AI actions in one panel, plus 5 inline AI steps.</p>`;
+  const sel = document.getElementById('map-select');
+  sel.innerHTML = MAP.map(([g, ids]) => `<optgroup label="${g}">${ids.map((id) => `<option value="${id}"${cur === id ? ' selected' : ''}>${esc(entry(id).t)}</option>`).join('')}</optgroup>`).join('');
+}
+function renderNotes() {
+  let t, ref, notes, states = [];
+  if (S.dialog) { const d = DLG[S.dialog]; t = d.t + ' (dialog)'; ref = d.ref; notes = d.notes; }
+  else { const sc = SCR[S.screen]; t = sc.t; ref = sc.ref; notes = sc.notes; states = sc.states || []; }
+  const ph = S.panel ? `<h3>AI panel step</h3><div class="states">${[['notconn', 'Not connected'], ['check', 'What will be sent'], ['sending', 'Sending'], ['result', 'Result'], ['error', 'Error'], ['over', 'Over the limit']].map(([k, n]) => `<button type="button" data-act="phase" data-arg="${k}" aria-pressed="${S.panel.ph === k}">${n}</button>`).join('')}</div><p class="hint">Same steps for every AI action. On a page the panel moves the page aside; on a phone it is a sheet over a scrim. Escape closes it.</p>` : '';
+  document.getElementById('notes').innerHTML = `<h2>${esc(t)}</h2><p class="board">Canvas: ${esc(ref)}</p>${states.length ? `<h3>States</h3><div class="states">${states.map(([n], i) => `<button type="button" data-act="state" data-arg="${i}" aria-pressed="${S.stateIdx === i && S.stateFor === S.screen}">${n}</button>`).join('')}</div>` : ''}${ph}<h3>Notes</h3><ol>${notes.map((n, i) => `<li>${pin(i + 1)}<span>${n}</span></li>`).join('')}</ol><h3>Data</h3><p class="hint">${DATA[S.dialog || S.screen] || 'Reads the skills list the Skills table already loads.'}</p>`;
+}
+const DATA = {
+  skill: 'Copies and checks from GET /api/skills/<name>; similar skills from GET /api/doctor?scope=all&hygiene=1; last test result needs one read-only “latest” block in POST /api/validate’s eval answer.',
+  attention: 'Items from the skills list plus the hygiene report (budget and near-duplicate findings).',
+  quality: 'GET /api/doctor?scope=all&hygiene=1 (the hygiene report).',
+  'app-settings': 'Appearance in this browser; AI settings and today’s usage from GET /api/ai/settings.',
+  trash: 'Library trash and recent changes; backups are the library only.',
+  doctor: 'GET /api/doctor?scope=all.',
+  where: 'Agent folders and instruction files read from disk; candidate pairs found locally.',
+};
+function applyHl() {
+  document.querySelectorAll('.hl').forEach((e) => e.classList.remove('hl'));
+  if (!TOUR.on) return;
+  const st = TOURS[TOUR.i].steps[TOUR.s];
+  if (st.hl) { const el = dev.querySelector(`[data-hl="${st.hl}"]`); if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+}
+
+/* ================================================================ tours */
+const TOURS = [
+  { n: 'Fix a copy that drifted', d: 'Skills → Needs attention → compare → choose the version', steps: [
+    ['Every skill and every place, in one table. The banner counts what needs a look.', () => nav('skills'), 'banner'],
+    ['Click a square to see exactly what would change. Codex has its own version of this skill.', () => { nav('skills'); S.sq = { r: 1, a: 1 }; }, 'drawer'],
+    ['Needs attention lists each problem with its fix. Free facts first; AI is a second button.', () => nav('attention'), ''],
+    ['Compare the two versions side by side, then choose which one wins everywhere.', () => nav('copies'), 'compare'],
+    ['AI can explain the differences first. It shows what it will send and the cost, then waits for Send.', () => { nav('copies'); S.inl.diff = 'check'; }, 'inline-diff'],
+  ] },
+  { n: 'Shorten a skill with AI', d: 'Skill page → Shorten → what will be sent → result → review', steps: [
+    ['The skill page shows its size. “Shorten with AI” sits right beside it.', () => nav('skill'), 'shorten'],
+    ['The panel opens on the same page and moves the page aside. First: exactly what will be sent, to whom, and the cost.', () => { nav('skill'); openPanel('shorten', 'check'); }, 'panel'],
+    ['While it runs you can keep working. Stop hides the result; a sent request may still be billed.', () => { nav('skill'); openPanel('shorten', 'sending'); }, 'panel'],
+    ['The result is a proposal with real figures. Nothing changes yet.', () => { nav('skill'); openPanel('shorten', 'result'); }, 'panel'],
+    ['Applying goes through the usual file-by-file review, with a snapshot to roll back.', () => nav('update'), ''],
+  ] },
+  { n: 'Install a skill safely', d: 'Advanced → Install → review → trust → add', steps: [
+    ['Advanced holds the tools you need now and then.', () => nav('advanced'), ''],
+    ['Search the registry and review a skill: its files, checks, content hash and expiry.', () => { nav('install'); Object.assign(S.install, { src: 'reg', review: true, risky: false, trusted: false }); }, 'review'],
+    ['A risky finding shows its line. AI can give a second opinion that can only argue a finding down.', () => { nav('install'); Object.assign(S.install, { risky: true, trusted: false }); }, 'review'],
+    ['You decide what to trust. Then it goes to your library; you pick agents in the Skills table.', () => { nav('install'); Object.assign(S.install, { risky: false, trusted: true }); }, 'add'],
+  ] },
+  { n: 'Turn AI actions off', d: 'One switch hides every AI button everywhere', steps: [
+    ['With AI actions on, AI buttons sit next to the features they help (dashed, tagged AI).', () => { setAi(true); nav('skill'); }, 'shorten'],
+    ['One switch: Settings → Show AI actions (the same as What to track’s AI assist group).', () => { nav('app-settings'); }, 'aiservice'],
+    ['Off: every AI button disappears. The connection, caps and past runs stay visible.', () => { setAi(false); nav('app-settings'); }, 'aiservice'],
+    ['The skill page without AI: only the free facts and the usual actions.', () => { setAi(false); nav('skill'); }, ''],
+    ['Back on.', () => { setAi(true); nav('skill'); }, ''],
+  ] },
+  { n: 'Remove and restore', d: 'Move to trash → Undo → Trash → Restore', steps: [
+    ['Move to Trash lets you choose places; every copy can be restored.', () => { nav('skill'); S.dialog = 'move-to-trash'; }, ''],
+    ['Permanent removal is folded away and says there is no Undo.', () => { nav('skill'); S.dialog = 'delete-permanently'; }, ''],
+    ['Trash lists removed skills with where they came from.', () => nav('trash'), ''],
+    ['Restore asks first, then offers “Show restored copy”.', () => { nav('trash'); S.dialog = 'restore'; S.dlgState = { name: 'security-review' }; }, ''],
+  ] },
+  { n: 'First launch to first fix', d: 'Scan → table → side panel', steps: [
+    ['On first launch Jackfield reads each agent’s usual folder. Only reading.', () => { S.scan = 0; nav('first-launch'); }, 'scan'],
+    ['It reports what it found and offers the table.', () => { S.scan = 6; clearInterval(scanTm); nav('first-launch'); }, 'show'],
+    ['The table: one row per skill, one column per place.', () => nav('skills'), 'table'],
+    ['Tick rows to act on several at once.', () => { nav('skills'); S.sel = [1, 9]; }, 'batch'],
+  ] },
+];
+const TOUR = { on: false, i: 0, s: 0 };
+function tourRender() {
+  const el = document.getElementById('tour');
+  if (!TOUR.on) { el.hidden = true; return; }
+  const T = TOURS[TOUR.i], st = T.steps[TOUR.s];
+  el.hidden = false;
+  el.innerHTML = `<div class="t"><b>${esc(T.n)} · step ${TOUR.s + 1} of ${T.steps.length}</b>${esc(st[0])}</div><button type="button" data-tour="prev"${TOUR.s === 0 ? ' disabled' : ''}>Back</button>${TOUR.s < T.steps.length - 1 ? '<button type="button" class="go" data-tour="next">Next</button>' : '<button type="button" class="go" data-tour="end">Finish</button>'}<button type="button" data-tour="end" aria-label="End tour">×</button>`;
+}
+function tourReset() { S.q = ''; S.sel = []; S.onlyAttn = false; S.sq = null; S.inl = {}; S.dialog = null; S.panel = null; S.groupsOff = false; setAi(true); }
+function tourGo(i, s) { if (s === 0 || TOUR.i !== i) tourReset(); TOUR.on = true; TOUR.i = i; TOUR.s = s; const st = TOURS[i].steps[s]; st[1](); render(); tourRender(); }
+document.getElementById('tour').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tour]'); if (!b) return;
+  const k = b.dataset.tour;
+  if (k === 'next') tourGo(TOUR.i, TOUR.s + 1); else if (k === 'prev') tourGo(TOUR.i, TOUR.s - 1); else { TOUR.on = false; tourRender(); render(); }
+});
+const tm = document.getElementById('tour-menu'), tob = document.getElementById('tour-open');
+tm.innerHTML = TOURS.map((t, i) => `<button type="button" data-start="${i}"><b>${esc(t.n)}</b><small>${esc(t.d)} · ${t.steps.length} steps</small></button>`).join('');
+tob.addEventListener('click', () => { tm.hidden = !tm.hidden; tob.setAttribute('aria-expanded', String(!tm.hidden)); });
+tm.addEventListener('click', (e) => { const b = e.target.closest('[data-start]'); if (!b) return; tm.hidden = true; tob.setAttribute('aria-expanded', 'false'); tourGo(Number(b.dataset.start), 0); });
+
+/* ================================================================ events */
+dev.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (!t || !dev.contains(t)) return;
+  const act = t.dataset.act;
+  if ((act === 'closeDlgScrim' || act === 'closePal') && e.target.closest('[data-stop]')) return;
+  if (act === 'closeDlgScrim') { S.dialog = null; render(); return; }
+  if (act === 'closePal') { nav('skills'); return; }
+  if (t.tagName === 'INPUT' && t.type === 'checkbox') { ACT[act] && ACT[act](t.dataset.arg); render(); return; }
+  e.preventDefault();
+  if (act === 'state') { S.stateFor = S.screen; }
+  if (ACT[act]) { ACT[act](t.dataset.arg); if (act !== 'go' && act !== 'openSkill' && act !== 'palPick' && act !== 'firstDone') render(); }
+});
+dev.addEventListener('input', (e) => {
+  const k = e.target.dataset.input; if (!k) return;
+  if (k === 'q') { S.q = e.target.value; const pos = e.target.selectionStart; render(); const f = document.getElementById('flt'); if (f) { f.focus(); f.setSelectionRange(pos, pos); } }
+  else if (k === 'palQ') { S.palQ = e.target.value; S.palSel = 0; render(); }
+  else if (k === 'dirty') { S.dirty = true; }
+});
+document.getElementById('notes').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  if (t.dataset.act === 'state') { S.stateFor = S.screen; ACT.state(t.dataset.arg); }
+  else ACT[t.dataset.act](t.dataset.arg);
+  render();
+});
+document.getElementById('map').addEventListener('click', (e) => { const a = e.target.closest('[data-map]'); if (!a) return; e.preventDefault(); TOUR.on = false; tourRender(); nav(a.dataset.map); });
+document.getElementById('map-select').addEventListener('change', (e) => nav(e.target.value));
+document.getElementById('opt-ai').addEventListener('change', (e) => { setAi(e.target.checked); render(); });
+document.getElementById('opt-pins').addEventListener('change', (e) => { S.pins = e.target.checked; render(); });
+const wd = document.getElementById('w-desk'), wp = document.getElementById('w-phone');
+function setW(p) { S.phone = p; wd.setAttribute('aria-pressed', String(!p)); wp.setAttribute('aria-pressed', String(p)); render(); }
+wd.addEventListener('click', () => setW(false)); wp.addEventListener('click', () => setW(true));
+document.addEventListener('keydown', (e) => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (e.key === 'Escape') {
+    if (S.screen === 'search') { nav('skills'); return; }
+    if (S.dialog) { S.dialog = null; render(); return; }
+    if (S.panel) { S.panel = null; render(); return; }
+    if (S.sq) { S.sq = null; render(); return; }
+    if (!tm.hidden) { tm.hidden = true; return; }
+  }
+  if (S.screen === 'search' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); const n = dev.querySelectorAll('.opt').length; S.palSel = (S.palSel + (e.key === 'ArrowDown' ? 1 : n - 1)) % Math.max(n, 1); render(); return; }
+  if (S.screen === 'search' && e.key === 'Enter') { const o = document.getElementById('po-' + S.palSel); if (o) o.click(); return; }
+  if (typing) return;
+  if (e.key === '/') { e.preventDefault(); nav('search'); }
+  else if (e.key === '?') { S.dialog = 'help'; render(); }
+});
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== S.current) nav(h); });
+
+/* start */
+(function start() {
+  const h = (location.hash || '').slice(1);
+  const valid = h && (SCR[h] || (h.startsWith('dlg-') && DLG[h.slice(4)]) || (h.startsWith('ai-') && AI[h.slice(3)]));
+  if (window.matchMedia && matchMedia('(max-width: 640px)').matches) { S.phone = true; wd.setAttribute('aria-pressed', 'false'); wp.setAttribute('aria-pressed', 'true'); }
+  nav(valid ? h : 'skills');
+})();
+</script>
