@@ -81,7 +81,7 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _data_path(data_dir: str | Path) -> Path:
+def data_path(data_dir: str | Path) -> Path:
     return Path(data_dir).expanduser().resolve()
 
 
@@ -143,7 +143,7 @@ def _write_record(directory: Path, record: dict) -> None:
         raise SourceUpdateError("commit-failed", "could not protect update review evidence") from exc
 
 
-def _load_record(data_dir: Path, review_id: str) -> tuple[Path, dict]:
+def load_record(data_dir: Path, review_id: str) -> tuple[Path, dict]:
     directory = _review_dir(data_dir, review_id)
     path = directory / "review.json"
     record = read_bounded_json(
@@ -273,7 +273,7 @@ def _target_record(record: dict, scope: str, name: str, ambiguous: bool) -> dict
     }
 
 
-def _resolve_target(data_dir: Path, name: str, scope: str, target_path: str | Path | None) -> dict:
+def resolve_target(data_dir: Path, name: str, scope: str, target_path: str | Path | None) -> dict:
     try:
         validate_skill_name(name)
     except ValueError as exc:
@@ -444,7 +444,7 @@ def _prepare_from_source(
     local_edit: bool = False,
     provenance: dict | None = None,
 ) -> dict:
-    target = _resolve_target(data_dir, name, scope, target_path)
+    target = resolve_target(data_dir, name, scope, target_path)
     try:
         source_identity("local", source_record["value"])
     except (KeyError, SourceLockError) as exc:
@@ -538,7 +538,7 @@ def prepare_local_update(
     taken when the review is applied, so Recovery can say which AI change a
     snapshot undoes.
     """
-    data = _data_path(data_dir)
+    data = data_path(data_dir)
     source = Path(source_dir).expanduser()
     try:
         value = source_value if source_value is not None else str(source)
@@ -575,10 +575,10 @@ def _provenance_field(value) -> dict:
 def _snapshot_provenance(data_dir: Path, target: dict, snapshot_id: str) -> dict | None:
     """Provenance of the applied review that took this snapshot, when it was AI-generated."""
     try:
-        _, record = _load_record(data_dir, snapshot_id)
+        _, record = load_record(data_dir, snapshot_id)
     except SourceUpdateError:
         return None
-    if record.get("status") != "committed" or not _same_target(record.get("target", {}), target):
+    if record.get("status") != "committed" or not same_target(record.get("target", {}), target):
         return None
     provenance = record.get("provenance")
     return _clean_provenance(provenance) if isinstance(provenance, dict) else None
@@ -675,17 +675,17 @@ def _active_rollback_ids(data_dir: Path, target: dict) -> set[str]:
         if directory.is_symlink() or not directory.is_dir() or not is_valid_review_id(directory.name):
             continue
         try:
-            _, record = _load_record(data_dir, directory.name)
+            _, record = load_record(data_dir, directory.name)
         except SourceUpdateError:
             continue
         if record.get("status") != "pending" or _expired(record):
             continue
-        if record.get("rollback_from_snapshot") and _same_target(record.get("target", {}), target):
+        if record.get("rollback_from_snapshot") and same_target(record.get("target", {}), target):
             protected.add(record["rollback_from_snapshot"])
     return protected
 
 
-def _same_target(left: dict, right: dict) -> bool:
+def same_target(left: dict, right: dict) -> bool:
     return (
         left.get("scope") == right.get("scope")
         and left.get("name") == right.get("name")
@@ -714,8 +714,8 @@ def prepare_snapshot_update(
     external_scan: dict | None = None,
 ) -> dict:
     """Prepare a normal update review whose source is a retained snapshot."""
-    data = _data_path(data_dir)
-    target = _resolve_target(data, name, scope, target_path)
+    data = data_path(data_dir)
+    target = resolve_target(data, name, scope, target_path)
     snapshot = _snapshot_folder(data, target, _valid_review_id(snapshot_id))
     source_record = source_identity("local", f"snapshot:{snapshot_id}")
     return _prepare_from_source(
@@ -732,8 +732,8 @@ def prepare_snapshot_update(
 
 def read_update_review(data_dir: str | Path, review_id: str) -> dict:
     """Read public evidence for one durable update review."""
-    data = _data_path(data_dir)
-    directory, record = _load_record(data, _valid_review_id(review_id))
+    data = data_path(data_dir)
+    directory, record = load_record(data, _valid_review_id(review_id))
     if record["status"] == "pending" and _expired(record):
         with mutation_lock(directory / ".review.lock"):
             _mark_expired(directory, record)
@@ -743,10 +743,10 @@ def read_update_review(data_dir: str | Path, review_id: str) -> dict:
 
 def cancel_update_review(data_dir: str | Path, review_id: str) -> dict:
     """Cancel a pending review while retaining its audit record."""
-    data = _data_path(data_dir)
-    directory, _ = _load_record(data, _valid_review_id(review_id))
+    data = data_path(data_dir)
+    directory, _ = load_record(data, _valid_review_id(review_id))
     with mutation_lock(directory / ".review.lock"):
-        _, record = _load_record(data, review_id)
+        _, record = load_record(data, review_id)
         if record["status"] == "pending" and _expired(record):
             _mark_expired(directory, record)
             raise SourceUpdateError("review-expired", "update review has expired")
@@ -760,7 +760,7 @@ def cancel_update_review(data_dir: str | Path, review_id: str) -> dict:
         return _copy_public_preview(record)
 
 
-def _review_candidate(data_dir: Path, review_id: str) -> Path:
+def review_candidate(data_dir: Path, review_id: str) -> Path:
     directory = _review_dir(data_dir, review_id)
     candidate = directory / "candidate"
     if candidate.is_symlink() or not candidate.is_dir():
@@ -834,9 +834,9 @@ def commit_update_review(
     """Apply one pending review through the source-lock mutation seam."""
     if approve is not True:
         raise SourceUpdateError("approval-required", "explicit approval is required to apply an update")
-    data = _data_path(data_dir)
+    data = data_path(data_dir)
     review_id = _valid_review_id(review_id)
-    directory, _ = _load_record(data, review_id)
+    directory, _ = load_record(data, review_id)
     # STORE-11: the review lock only excludes other reviews. A concurrent
     # Store.edit/create/remove takes the library index lock plus the skill's own
     # lock and nothing else, so an edit could land between the target-hash
@@ -847,17 +847,17 @@ def commit_update_review(
     # window rather than only the post-hoc resync.
     with mutation_lock(index_lock_path(Store(data_dir=data).skills_dir)):
         with mutation_lock(directory / ".review.lock"):
-            _, record = _load_record(data, review_id)
+            _, record = load_record(data, review_id)
             if record["status"] == "pending" and _expired(record):
                 _mark_expired(directory, record)
                 raise SourceUpdateError("review-expired", "update review has expired")
             require_status(record, "pending", _not_pending, "update review is no longer pending")
             if record.get("target", {}).get("name") != name or record.get("target", {}).get("scope") != scope:
                 raise SourceUpdateError("target-mismatch", "apply arguments do not match the reviewed target")
-            target = _resolve_target(data, name, scope, target_path)
-            if not _same_target(record["target"], target) or record["target"].get("disabled") != target.get("disabled"):
+            target = resolve_target(data, name, scope, target_path)
+            if not same_target(record["target"], target) or record["target"].get("disabled") != target.get("disabled"):
                 raise SourceUpdateError("target-changed", "installed target identity changed after review")
-            candidate = _review_candidate(data, review_id)
+            candidate = review_candidate(data, review_id)
             try:
                 if local_manifest(candidate)["sha256"] != record["candidate"]["content_hash"]:
                     raise SourceUpdateError("review-candidate-changed", "staged review candidate changed")
@@ -907,10 +907,17 @@ def list_update_snapshots(
     target_path: str | Path | None = None,
 ) -> list[dict]:
     """List retained recovery snapshots for one exact observed target."""
-    data = _data_path(data_dir)
-    target = _resolve_target(data, name, scope, target_path)
+    data = data_path(data_dir)
+    target = resolve_target(data, name, scope, target_path)
     return _snapshot_entries(data, target)
 
+
+# Aliases to drop once the ai_* modules use the public names.
+_data_path = data_path
+_load_record = load_record
+_resolve_target = resolve_target
+_same_target = same_target
+_review_candidate = review_candidate
 
 __all__ = [
     "SourceUpdateError",

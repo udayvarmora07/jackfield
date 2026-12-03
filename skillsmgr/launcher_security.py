@@ -17,36 +17,49 @@ from pathlib import Path
 from typing import Callable
 
 
-def _trusted_path(path: str | os.PathLike[str] | None) -> str | None:
-    """Return a resolved executable path only when its trust checks pass."""
+def _inspect(path: str | os.PathLike[str] | None) -> tuple[str | None, str | None]:
+    """Return ``(resolved, None)`` when the trust checks pass, else ``(None, reason)``."""
     if not path:
-        return None
+        return None, "rejected: no path"
     try:
         resolved = Path(path).expanduser().resolve(strict=True)
         file_info = resolved.stat()
-    except (OSError, RuntimeError, ValueError):
-        return None
+    except (OSError, RuntimeError, ValueError) as exc:
+        return None, f"rejected: {path} is not stat-able: {exc}"
     if not stat.S_ISREG(file_info.st_mode) or not os.access(resolved, os.X_OK):
-        return None
+        return None, "rejected: not a regular executable file"
     if os.name == "nt":
-        return str(resolved)
+        return str(resolved), None
 
     trusted_uids = {os.getuid(), 0}
-    if file_info.st_uid not in trusted_uids or file_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-        return None
+    if file_info.st_uid not in trusted_uids:
+        return None, f"rejected: uid {file_info.st_uid} is not this user or root"
+    if file_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        return None, "rejected: the file is group/world writable"
     for parent in resolved.parents:
         try:
             directory_info = parent.stat()
         except OSError:
-            return None
+            return None, f"rejected: {parent} is not stat-able"
         if not stat.S_ISDIR(directory_info.st_mode):
-            return None
+            return None, f"rejected: {parent} is not a directory"
         if directory_info.st_uid not in trusted_uids:
-            return None
+            return None, f"rejected: {parent} is owned by uid {directory_info.st_uid}"
         writable_by_others = directory_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
         if writable_by_others and not directory_info.st_mode & stat.S_ISVTX:
-            return None
-    return str(resolved)
+            return None, (f"rejected: {parent} is group/world writable "
+                          f"(mode {oct(directory_info.st_mode & 0o777)})")
+    return str(resolved), None
+
+
+def _trusted_path(path: str | os.PathLike[str] | None) -> str | None:
+    """Return a resolved executable path only when its trust checks pass."""
+    return _inspect(path)[0]
+
+
+def untrusted_reason(path: str | os.PathLike[str] | None) -> str | None:
+    """Say why *path* fails the trust checks, or ``None`` when it passes."""
+    return _inspect(path)[1]
 
 
 def trusted_executable(
