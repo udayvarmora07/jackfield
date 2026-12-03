@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the checked-in web UI token sheet from the approved design export."""
+"""Generate the checked-in web UI token sheet from the approved design export.
 
-import argparse
+check_design_tokens.py verifies the checked-in sheet is current.
+"""
+
 import json
 from pathlib import Path
 
@@ -82,14 +84,7 @@ def render_tokens(source: dict) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Check the generated sheet without editing it.")
-    args = parser.parse_args()
     css = render_tokens(json.loads(SOURCE.read_text(encoding="utf-8")))
-    if args.check:
-        if OUTPUT.is_file() and OUTPUT.read_text(encoding="utf-8") == css:
-            return 0
-        parser.exit(1, "tokens.css is stale. Run python3 tools/gen_tokens.py.\n")
     OUTPUT.write_text(css, encoding="utf-8", newline="\n")
     return 0
 

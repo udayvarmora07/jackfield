@@ -53,7 +53,7 @@ historical checkpoints.
 **1,232 tests, 689 complexity-tracked functions**, both measured on `8017cb5`.
 **The design contract is now `DESIGN.md` at the repository root**, and
 `check_design_tokens.py` re-derives every contrast ratio in `styles.css` on
-every run; `.ui-craft/*` is the superseded system. Verified on **3.11, 3.12,
+every run; the superseded `.ui-craft/` system was removed (git history). Verified on **3.11, 3.12,
 3.13 and 3.14**, plus both smokes, `check_docs`, Bandit (0 issues), Ruff
 (clean), and a six-viewport browser harness with zero console errors and no
 overflow. Three things a session must not undo, each learned the hard way:

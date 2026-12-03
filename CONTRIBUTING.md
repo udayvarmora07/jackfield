@@ -73,12 +73,13 @@ Disposable static-analysis environment:
 ```bash
 python3 -m venv /tmp/skillsmgr-analysis
 /tmp/skillsmgr-analysis/bin/python -m pip install ruff==0.16.8 bandit==1.9.4
-/tmp/skillsmgr-analysis/bin/ruff check --select F skillsmgr tests smoke_store.py smoke_web.py browser_harness.py desktop_launcher.py check_complexity.py check_docs.py check_package_data.py
+/tmp/skillsmgr-analysis/bin/ruff check
 /tmp/skillsmgr-analysis/bin/bandit -r skillsmgr -q
 ```
 
 Ruff and Bandit are disposable developer/CI tools, not runtime dependencies.
-Ruff is intentionally limited to undefined-name correctness. Bandit findings
+Ruff checks the whole repository (scope and rules in `pyproject.toml`) and is
+limited to the pyflakes (`F`) family. Bandit findings
 must be fixed or recorded with a named line-local suppression and a test
 anchor in `docs/STATIC-ANALYSIS.md`; a clean Bandit scan is advisory evidence,
 not a security proof. Package metadata uses SPDX `MIT` plus

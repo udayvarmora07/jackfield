@@ -29,12 +29,12 @@ class PublicationPending(VerificationError):
     """PyPI has yet to list every expected file."""
 
 
-class _NoRedirect(HTTPRedirectHandler):
+class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
 
-def _read(url, limit, opener):
+def read_limited(url, limit, opener):
     with opener.open(url, timeout=15) as response:
         payload = response.read(limit + 1)
     if len(payload) > limit:
@@ -59,7 +59,7 @@ def _local_artifacts(directory):
 
 
 def _release_files(version, expected, opener):
-    payload = _read(f"https://pypi.org/pypi/{PROJECT}/{quote(version, safe='')}/json", METADATA_LIMIT, opener)
+    payload = read_limited(f"https://pypi.org/pypi/{PROJECT}/{quote(version, safe='')}/json", METADATA_LIMIT, opener)
     try:
         obj = json.loads(payload)
     except (ValueError, RecursionError) as exc:
@@ -80,7 +80,7 @@ def verify_release(directory: Path, version: str, *, opener=None) -> tuple[str, 
     if not re.fullmatch(r"[0-9][A-Za-z0-9.!+-]{0,63}", version):
         raise VerificationError("invalid PyPI release version")
     expected = _local_artifacts(directory)
-    opener = opener if opener is not None else build_opener(_NoRedirect())
+    opener = opener if opener is not None else build_opener(NoRedirect())
     files = _release_files(version, expected, opener)
     if files.keys() != expected.keys():
         raise PublicationPending("PyPI has not yet listed all expected release files")
@@ -96,7 +96,7 @@ def verify_release(directory: Path, version: str, *, opener=None) -> tuple[str, 
         parsed = urlsplit(url) if isinstance(url, str) else None
         if parsed is None or parsed.scheme != "https" or parsed.netloc != "files.pythonhosted.org":
             raise VerificationError("PyPI returned an unexpected download host")
-        actual = _read(url, size, opener)
+        actual = read_limited(url, size, opener)
         if len(actual) != size or hashlib.sha256(actual).hexdigest() != digest:
             raise VerificationError(f"PyPI download differs from the tested artifact {name}")
     return tuple(expected)

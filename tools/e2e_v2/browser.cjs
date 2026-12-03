@@ -4183,15 +4183,14 @@ async function takeStyleSnapshot(page, label) {
   await test('Phase 6 phone target and overflow sweep', async () => {
     const findings = [];
     const widths = [[320,568],[375,812],[390,844]];
-    const toolIds = ['install','instances','profiles','templates','quality','workspaces','source-update','doctor',
-      'ai-settings','ai-ask','ai-draft','ai-concise','ai-profile','ai-trigger','ai-improve','ai-budget',
-      'ai-evals','ai-ablate','ai-conflicts','ai-overlap','ai-explain','ai-port'];
+    const scopes = url => url.pathname === '/api/scopes';
+    await go('settings');
+    // The sweep covers every Advanced tool the model defines, so a new tool is swept without editing this list.
+    const toolIds = await page.evaluate(() => window.SkillsV2Model.toolIds);
     const routes = ['skills','skills/markdown-reader','skills/same-everywhere','skills/same-everywhere/why','skills/same-everywhere/edit',
       'skills/split-even','new','attention','trash','advanced','settings','settings/tracking',
       'settings/tracking/add-agent','settings/tracking/add-project','not-a-real-page',
       ...toolIds.map(id => 'advanced/' + id)];
-    const scopes = url => url.pathname === '/api/scopes';
-    await go('settings');
     const oldFirstTable = await page.evaluate(() => localStorage.getItem('jackfield-first-table'));
     const audit = async state => {
       for (const [width,height] of widths) {

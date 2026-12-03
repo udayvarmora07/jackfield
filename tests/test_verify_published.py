@@ -114,7 +114,7 @@ class InstalledBuildToolTests(unittest.TestCase):
             environment = {"PIP_CONFIG_FILE": "/example/devnull"}
             with patch.object(check_package_data.sys, "executable", str(launcher)), \
                     patch.object(check_package_data.subprocess, "run", return_value=Mock(returncode=0)) as run:
-                child = check_package_data._create_install_venv(root / "venv", env=environment)
+                child = check_package_data.create_install_venv(root / "venv", env=environment)
             self.assertEqual(child, check_package_data._venv_python(root / "venv"))
             argv = run.call_args.args[0]
             self.assertEqual(argv[:6], [str(interpreter), "-I", "-X", "utf8", "-m", "venv"])
