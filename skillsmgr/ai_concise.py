@@ -11,6 +11,7 @@ from pathlib import Path
 from . import frontmatter, source_update
 from .ai import AiError, AiRun, untrusted_block
 from .ai_skills import _save_run
+from .file_reads import open_directory
 from .sidecar_binding import MANAGER_SIDECARS
 from .source_lock import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TOTAL_BYTES,
                           MAX_SOURCE_PATH_DEPTH)
@@ -33,20 +34,6 @@ def _guard_available() -> None:
             or not getattr(os, 'O_DIRECTORY', 0) or os.open not in os.supports_dir_fd
             or os.stat not in os.supports_dir_fd or os.scandir not in os.supports_fd):
         raise AiError('safe tree capture is unavailable on this platform', 'ai-input')
-
-
-def _open_root(path: Path) -> int:
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    descriptor = os.open('/', flags)
-    try:
-        for part in path.parts[1:]:
-            child = os.open(part, flags, dir_fd=descriptor)
-            os.close(descriptor)
-            descriptor = child
-        return descriptor
-    except BaseException:
-        os.close(descriptor)
-        raise
 
 
 def _read_file(parent: int, name: str) -> tuple[bytes, int]:
@@ -117,7 +104,7 @@ def _tree_hash(files: dict) -> str:
 def _capture(path: Path) -> tuple[dict, dict, str]:
     _guard_available()
     try:
-        fd = _open_root(path)
+        fd = open_directory(path)
         try:
             files, directories = {}, {'': stat.S_IMODE(os.fstat(fd).st_mode) & 0o777}
             _walk(fd, '', files, directories, [0])

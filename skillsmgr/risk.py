@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 
 from .sidecar_binding import MANAGER_SIDECARS
 from .file_reads import (
-    FileTooLarge, NotRegularFile, SymlinkNotAllowed, _read_bounded,
+    FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_bounded,
     read_regular_file,
 )
 
@@ -938,7 +938,7 @@ def _read_risk_child(directory_fd: int, name: str, limit: int,
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
             raise NotRegularFile(str(diagnostic_path))
-        return _read_bounded(descriptor, limit, diagnostic_path)
+        return read_bounded(descriptor, limit, diagnostic_path)
     finally:
         os.close(descriptor)
 

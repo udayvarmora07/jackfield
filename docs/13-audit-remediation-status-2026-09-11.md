@@ -152,7 +152,7 @@ and names are validated before lookup.
   list graphs before the dumper's recursive renderers can reach Python's
   recursion limit; valid parser-compatible structures remain unchanged.
 - **`FM-21`** — `templates.template_path()` delegates to
-  `validator.validate_skill_name()`, keeping the historical regex export while
+  `names.validate_skill_name()`, keeping the historical regex export while
   enforcing the shared length and reserved-device-name rules.
 - **`INS-1`** — script matches are broader for common shell/destructive forms,
   but `risk_scan()` labels every finding `advisory` with heuristic confidence;

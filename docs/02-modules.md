@@ -476,7 +476,7 @@ its ephemeral DevTools listener to `127.0.0.1`.
 
 ## `check_complexity.py`
 
-Repository-only AST complexity ratchet for the web, CLI, store, and frontmatter hotspots. `complexity-baseline.json` records existing violations and fails on new over-budget functions or metric increases.
+Repository-only AST complexity ratchet over every package module. `complexity-baseline.json` records each function's complexity; the check fails on new over-budget functions or metric increases.
 
 ## `atomic_io.py`, `archive.py`, `path_safety.py`, `root_discovery.py`
 
@@ -895,15 +895,23 @@ roots are canonicalized through `path_safety.trusted_root()` and fail closed on
 unsafe ownership, permissions, filesystem roots, or non-directories. Subdirs
 resolved relative to data dir: `skills/`, `trash/`, `templates/`, `backups/`.
 `contained_path()` resolves and rejects paths outside a managed root;
-`safe_skill_path()` combines it with `validator.validate_skill_name()`.
+`safe_skill_path()` combines it with `names.validate_skill_name()`.
 
 ## `frontmatter.py`
 
 SKILL.md frontmatter (YAML-ish, delimited by `_DOC_MARKER`): `parse_frontmatter(text)` -> (frontmatter dict, body), `dump_frontmatter(frontmatter, body)`; bool/None/str coercion; raises `FrontmatterError` on malformed input. Duplicate keys are rejected as clean `FrontmatterError` in every mapping form (block, inline `- key:`, continuation, flow maps) instead of resolving last-wins. The dumper round-trips its own output (flow items with special characters and keys with quotes are quoted) and raises `TypeError` for mappings nested inside flow lists, which the parser grammar cannot express.
 
+## `names.py`
+
+Name rule: `NAME_RE = ^[a-z0-9]+(-[a-z0-9]+)*$` (rejects `--`, leading/trailing hyphens), `MAX_NAME=64`. `validate_skill_name(name)` is the authoritative fail-closed primitive used by Store, scopes, CLI, and REST-adjacent path handling.
+
+## `tree_hash.py`
+
+`reviewed_tree_hash(path)` binds a reviewed change to a tree's exact names, modes and bytes, within entry, depth and size limits.
+
 ## `validator.py`
 
-Name rule: `NAME_RE = ^[a-z0-9]+(-[a-z0-9]+)*$` (rejects `--`, leading/trailing hyphens); limits: `MAX_NAME=64`, `MAX_DESCRIPTION=1024`, `MAX_COMPATIBILITY=500`, `MAX_BODY_LINES=500`, `MAX_BODY_TOKENS=5000`. `validate_skill_name(name)` is the authoritative fail-closed primitive used by Store, scopes, CLI, and REST-adjacent path handling. `Issue` dataclass (level, message, key). `validate_skill(name, skill_dir)` -> `ValidationResult` (`.valid`, `.errors`, `.warnings`, `.issues`). `description_score(text)` -> `{has_use_context, filler_hits, word_count}`. Validators cover: name format, frontmatter name vs directory name, description length + use-context/filler warnings, compatibility length, body line count + token warning, `scripts/`/`references/`/`assets/` layout mentions, and relative link targets normalized for URL fragments, queries, percent-encoding, and sentence punctuation. Three advisory warnings cover frontmatter an agent's parser would silently drop: an empty delimited block (`frontmatter` key), an unquoted `: ` inside a top-level plain scalar (that key), and a UTF-8 byte-order mark before `---` (`frontmatter` key; Codex skips such a skill, openai/codex#13918), all read from the raw text and never changing `valid`. A Markdown link to a `file:` URL or an absolute `/Users/<u>/`, `/home/<u>/` or `C:\Users\` path gets a `body` warning that it is a path on one machine only (google-gemini/gemini-cli#29548); hygiene reports it as `broken-reference` kind `machine-local`.
+Limits: `MAX_DESCRIPTION=1024`, `MAX_COMPATIBILITY=500`, `MAX_BODY_LINES=500`, `MAX_BODY_TOKENS=5000`. `Issue` dataclass (level, message, key). `validate_skill(name, skill_dir)` -> `ValidationResult` (`.valid`, `.errors`, `.warnings`, `.issues`). `description_score(text)` -> `{has_use_context, filler_hits, word_count}`. Validators cover: name format, frontmatter name vs directory name, description length + use-context/filler warnings, compatibility length, body line count + token warning, `scripts/`/`references/`/`assets/` layout mentions, and relative link targets normalized for URL fragments, queries, percent-encoding, and sentence punctuation. Three advisory warnings cover frontmatter an agent's parser would silently drop: an empty delimited block (`frontmatter` key), an unquoted `: ` inside a top-level plain scalar (that key), and a UTF-8 byte-order mark before `---` (`frontmatter` key; Codex skips such a skill, openai/codex#13918), all read from the raw text and never changing `valid`. A Markdown link to a `file:` URL or an absolute `/Users/<u>/`, `/home/<u>/` or `C:\Users\` path gets a `body` warning that it is a path on one machine only (google-gemini/gemini-cli#29548); hygiene reports it as `broken-reference` kind `machine-local`.
 
 ## `search.py`
 

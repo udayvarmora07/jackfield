@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .atomic_io import atomic_write_text, mutation_lock
-from .validator import NAME_RE, validate_skill_name
+from .names import NAME_RE, validate_skill_name
 
 __all__ = [
     "TEMPLATE_NAME_RE",

@@ -186,7 +186,7 @@ class BatchPlanBindingTests(unittest.TestCase):
         (self.agents / "linked").symlink_to(outside, target_is_directory=True)
         row = {"name": "linked", "scope": "agents", "path": str(self.agents / "linked"),
                "physical_path": str(outside), "instance_state": "link_escape"}
-        with mock.patch.object(batch, "_batch_tree_hash") as hashed:
+        with mock.patch.object(batch, "reviewed_tree_hash") as hashed:
             with self.assertRaises(webapp.StoreError):
                 batch.resolve_target(row, [row], set())
             hashed.assert_not_called()
@@ -198,7 +198,7 @@ class BatchPlanBindingTests(unittest.TestCase):
         (self.agents / "demo").symlink_to(outside, target_is_directory=True)
         row = {"name": "demo", "scope": "agents", "path": str(self.agents / "demo"),
                "physical_path": str(outside), "read_only": True}
-        with mock.patch.object(batch, "_batch_tree_hash") as hashed:
+        with mock.patch.object(batch, "reviewed_tree_hash") as hashed:
             with self.assertRaises(webapp.StoreError):
                 batch._sync_destinations("demo", {"to_scopes": ["agents"]}, [row])
             hashed.assert_not_called()

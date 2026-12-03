@@ -20,7 +20,7 @@ from pathlib import Path
 from . import key_support, scopes
 from .ai import AiError, AiRun, untrusted_block
 from .ai_skills import _items
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 MAX_BODY_CHARS = 4_000
 _PATTERNS = (

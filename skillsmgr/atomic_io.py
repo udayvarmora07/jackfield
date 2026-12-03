@@ -355,6 +355,20 @@ def _replace(source: Path, destination: Path) -> None:
             time.sleep(_WINDOWS_REPLACE_DELAY)
 
 
+def fsync_directory(directory: Path) -> None:
+    """Best-effort directory fsync so a completed rename survives a crash."""
+    try:
+        directory_fd = os.open(directory, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(directory_fd)
+    except OSError:
+        pass
+    finally:
+        os.close(directory_fd)
+
+
 def atomic_write_text(
     path: Path,
     text: str,
@@ -374,17 +388,7 @@ def atomic_write_text(
             handle.flush()
             os.fsync(handle.fileno())
         _replace(temp_path, path)
-        try:
-            directory_fd = os.open(path.parent, os.O_RDONLY)
-        except OSError:
-            directory_fd = None
-        if directory_fd is not None:
-            try:
-                os.fsync(directory_fd)
-            except OSError:
-                pass
-            finally:
-                os.close(directory_fd)
+        fsync_directory(path.parent)
     except Exception:
         try:
             temp_path.unlink(missing_ok=True)

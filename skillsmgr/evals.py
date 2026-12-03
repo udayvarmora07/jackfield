@@ -26,7 +26,7 @@ from pathlib import Path
 from .atomic_io import atomic_write_text, mutation_lock
 from .file_reads import FileTooLarge, read_regular_file
 from .path_safety import contained_path
-from .validator import validate_skill_name
+from .names import validate_skill_name
 from .clock import now_iso
 
 EVALS_DIRNAME = "evals"

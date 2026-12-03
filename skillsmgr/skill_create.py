@@ -2,7 +2,8 @@
 
 from .errors import StoreError
 from .frontmatter import dump_frontmatter
-from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION, validate_skill_name
+from .names import validate_skill_name
+from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 
 
 def new_skill_fields(name: str, description: str, compatibility: str | None) -> tuple[str, str]:

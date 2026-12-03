@@ -27,7 +27,7 @@ from .ai import AiError, AiRun, untrusted_block
 from .ai_skills import _save_run
 from .errors import StoreError
 from .path_safety import contained_path
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 MAX_CASES_PER_RUN = 20
 MAX_INPUT_FILE_CHARS = 8_000

@@ -12,7 +12,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from .file_reads import read_regular_file
+from .file_reads import read_regular_file, unique_keys
 from .paths import home_dir
 from .validator import MAX_COMBINED_DESCRIPTION
 
@@ -64,13 +64,7 @@ _CODEX_REASON = (
 )
 
 
-def _unique_object(pairs: list) -> dict:
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError('duplicate key')
-        result[key] = value
-    return result
+_unique_object = unique_keys(lambda: ValueError('duplicate key'))
 
 
 def _load(path: Path | None) -> tuple[str, dict | None]:

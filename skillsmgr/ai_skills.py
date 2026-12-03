@@ -30,7 +30,7 @@ from .ai import AiError, AiRun, committed_day_tokens, untrusted_block
 from .atomic_io import atomic_write_text, mutation_lock
 from .path_safety import mkdir_private
 from .file_reads import read_regular_file
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 DESCRIPTION_CAP = 1536          # Claude Code's per-entry listing cap (docs/34)
 MAX_LISTED = 600

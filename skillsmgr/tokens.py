@@ -32,18 +32,16 @@ try:
     import tiktoken as _tiktoken  # type: ignore
 
     _ENC = _tiktoken.get_encoding("cl100k_base")
-
-    def _exact_tokens(text: str) -> int | None:
-        try:
-            return len(_ENC.encode(text))
-        except Exception:
-            return None
-
-    _HAS_TIKTOKEN = True
 except Exception:
-    _HAS_TIKTOKEN = False
+    _ENC = None
 
-    def _exact_tokens(text: str) -> int | None:  # type: ignore[no-redef]
+
+def _exact_tokens(text: str) -> int | None:
+    if _ENC is None:
+        return None
+    try:
+        return len(_ENC.encode(text))
+    except Exception:
         return None
 
 
@@ -91,7 +89,7 @@ def estimate(text: str, window: str = DEFAULT_WINDOW) -> dict:
         "window": window,
         "window_tokens": win,
         "pct_window": round(pct, 2),
-        "has_tiktoken": _HAS_TIKTOKEN,
+        "has_tiktoken": _ENC is not None,
     }
 
 
@@ -106,7 +104,7 @@ def aggregate(skills: list[dict], window: str = DEFAULT_WINDOW) -> dict:
         "max_tokens": max((s.get("tokens", 0) for s in skills), default=0),
         "count": len(skills),
         "largest": [{"name": s.get("name"), "tokens": s.get("tokens", 0), "scope": s.get("scope")} for s in largest],
-        "has_tiktoken": _HAS_TIKTOKEN,
+        "has_tiktoken": _ENC is not None,
         "window": window,
         "window_tokens": window_tokens,
         "pct_window": round(total / window_tokens * 100, 1),

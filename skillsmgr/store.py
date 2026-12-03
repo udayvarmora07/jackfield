@@ -45,16 +45,15 @@ from .errors import (  # noqa: F401  (re-exported for compatibility)
     StoreLayoutError,
 )
 from .frontmatter import dump_frontmatter, parse_frontmatter, FrontmatterError
-from .validator import (
-    MAX_COMPATIBILITY,
-    MAX_DESCRIPTION,
-    validate_skill_name,
-)
+from .names import validate_skill_name
+from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 from .clock import iso, now_iso, stamp
 from .catalog import catalog_path, load_catalog
 from .loader import document_reuse_worthwhile, husk_record, load_skill, name_is_addressable, scan_dir
+from .file_reads import read_regular_file
 from .search import rank_results
 from .skill_create import new_skill_document, new_skill_fields
+from .tree_hash import reviewed_tree_hash
 
 SCHEMA_VERSION = "1"
 
@@ -897,10 +896,8 @@ def _import_destination_evidence(path: Path, *, presence_only: bool = False) -> 
     if stat.S_ISLNK(info.st_mode):
         return {"type": "link", "target": os.readlink(path)}
     if stat.S_ISDIR(info.st_mode):
-        from .batch import _batch_tree_hash
-        return {"type": "directory", "hash": _batch_tree_hash(path)}
+        return {"type": "directory", "hash": reviewed_tree_hash(path)}
     if stat.S_ISREG(info.st_mode):
-        from .file_reads import read_regular_file
         return {"type": "file", "mode": stat.S_IMODE(info.st_mode),
                 "hash": hashlib.sha256(read_regular_file(path, 16 * 1024 * 1024, follow_symlinks=False)).hexdigest()}
     raise StoreError("cannot safely review a special-file import destination")
@@ -975,7 +972,6 @@ def _apply_import_skills(store: "Store", planned: list, force: bool, checked, gu
 
 def _snapshot_import_archive(source: Path, tmp: Path) -> tuple[Path, str]:
     """Bind the plan to exactly the bounded bytes subsequently extracted."""
-    from .file_reads import read_regular_file
     try:
         payload = read_regular_file(source, _archive.MAX_ARCHIVE_COMPRESSED_BYTES)
         snapshot = tmp / ".archive-input"

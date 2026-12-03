@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import os
 import stat
+from collections.abc import Callable
 from pathlib import Path
 
 
@@ -31,7 +32,7 @@ def _verify_identity(path: Path, before, opened) -> None:
                       "file identity changed or is unavailable", str(path))
 
 
-def _read_bounded(descriptor: int, limit: int, path: Path) -> bytes:
+def read_bounded(descriptor: int, limit: int, path: Path) -> bytes:
     chunks = []
     remaining = limit + 1
     while remaining:
@@ -90,6 +91,31 @@ def read_regular_file_with_stat(
             raise NotRegularFile(str(path))
         if verify_identity:
             _verify_identity(path, before, opened)
-        return _read_bounded(descriptor, limit, path), opened
+        return read_bounded(descriptor, limit, path), opened
     finally:
         os.close(descriptor)
+
+
+def open_directory(path: Path) -> int:
+    """Open an absolute directory, refusing a link at every component."""
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptor = os.open(path.anchor, flags)
+    try:
+        for component in path.parts[1:]:
+            child = os.open(component, flags, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+def unique_keys(fail: Callable[[], Exception]):
+    """Build a ``json`` object hook that raises ``fail()`` on a repeated key."""
+    def collect(pairs: list) -> dict:
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise fail()
+        return result
+    return collect

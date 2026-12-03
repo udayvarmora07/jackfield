@@ -32,7 +32,7 @@ from .review_artifacts import (
     review_expiry,
 )
 from .source_lock import local_manifest, review_local_update, commit_local_update
-from .validator import validate_skill_name
+from .names import validate_skill_name
 from .clock import iso
 from .atomic_io import is_sha256_hex
 from .launcher_security import trusted_executable

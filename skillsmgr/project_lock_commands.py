@@ -11,11 +11,11 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import lockfiles
-from .atomic_io import atomic_write_text
+from .atomic_io import atomic_write_text, fsync_directory
 from .diagnostics import diagnose
 from .file_reads import file_revision, read_regular_file, read_regular_file_with_stat
 from .path_safety import mkdir_private, trusted_root
-from .review_artifacts import _fsync_directory, is_plan_token, issue_plan_token, matches_plan_token
+from .review_artifacts import is_plan_token, issue_plan_token, matches_plan_token
 
 
 def _has_contained_document(skill: Path) -> bool:
@@ -235,7 +235,7 @@ def _atomic_bytes(path, content, mode, before_replace, *, record_staged=None):
             record_staged(revision)
         before_replace()
         os.replace(name, path)
-        _fsync_directory(path.parent)
+        fsync_directory(path.parent)
     finally:
         if os.path.exists(name):
             os.unlink(name)
@@ -289,7 +289,7 @@ def _record_lock_replacement(path, receipt, revision):
         handle.write(payload)
         handle.flush()
         os.fsync(handle.fileno())
-    _fsync_directory(path.parent)
+    fsync_directory(path.parent)
 
 
 def apply_project_lock_write(project_root: str | Path, names: list[str], plan_hash: str, *, data_dir: str | Path, local_sources: dict[str, str] | None = None) -> dict:
@@ -373,7 +373,7 @@ def undo_project_lock_write(project_root: str | Path, plan_hash: str, *, data_di
         check_postimage()
         if before is None:
             path.unlink()
-            _fsync_directory(path.parent)
+            fsync_directory(path.parent)
         else:
             _atomic_bytes(path, before, mode, check_postimage)
         receipt["state"] = "undone"

@@ -169,7 +169,7 @@ def _candidate_mtime(record):
 
 
 def _candidate_rows(records, physical_root, named_root):
-    from .validator import validate_skill_name
+    from .names import validate_skill_name
 
     for record in records:
         try:

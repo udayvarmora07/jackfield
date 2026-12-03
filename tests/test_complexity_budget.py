@@ -102,7 +102,7 @@ class ComplexityRatchetTests(unittest.TestCase):
 
         baseline = check_complexity.build_baseline(metrics, threshold=7)
 
-        self.assertEqual(baseline["version"], 1)
+        self.assertEqual(baseline["version"], 2)
         self.assertEqual(baseline["threshold"], 7)
         self.assertEqual(list(baseline["functions"]), ["a.py::first", "b.py::second"])
 
@@ -115,12 +115,12 @@ class ComplexityRatchetTests(unittest.TestCase):
         """
         metrics = [check_complexity.FunctionMetric("a.py", "kept", 1, 2, 1)]
         baseline = {
-            "version": 1,
+            "version": 2,
             "threshold": 15,
             "functions": {
-                "a.py::kept": {"complexity": 1},
-                "a.py::renamed_away": {"complexity": 3},
-                "gone.py::removed": {"complexity": 2},
+                "a.py::kept": 1,
+                "a.py::renamed_away": 3,
+                "gone.py::removed": 2,
             },
         }
 
@@ -143,7 +143,7 @@ class ComplexityRatchetTests(unittest.TestCase):
         ) + "    return -1\n"
         metrics = check_complexity.collect_metrics(source, "synthetic.py")
         self.assertEqual(13, metrics[0].complexity)
-        baseline = {"threshold": 15, "functions": {metrics[0].key: {"complexity": 96}}}
+        baseline = {"threshold": 15, "functions": {metrics[0].key: 96}}
         slack = check_complexity.slack_baseline_keys(metrics, baseline)
         self.assertEqual([f"{metrics[0].key}: baseline 96 > measured 13"], slack)
         # ... and it is not a violation-of-budget in its own right: 13 <= 15.
@@ -158,7 +158,7 @@ class ComplexityRatchetTests(unittest.TestCase):
             with self.subTest(recorded=recorded):
                 baseline = {
                     "threshold": 15,
-                    "functions": {metrics[0].key: {"complexity": recorded}},
+                    "functions": {metrics[0].key: recorded},
                 }
                 self.assertEqual([], check_complexity.slack_baseline_keys(metrics, baseline))
 
@@ -173,25 +173,10 @@ class ComplexityRatchetTests(unittest.TestCase):
             "a baseline entry is above its measured metric; regenerate with --write-baseline",
         )
 
-    def test_the_ratchet_covers_the_modules_that_hold_the_logic(self) -> None:
-        """The 2026-09-09 CLI split left 2,076 lines outside the ratchet.
+    def test_the_ratchet_covers_every_package_module(self) -> None:
+        modules = {f"skillsmgr/{path.name}" for path in (check_complexity.ROOT / "skillsmgr").glob("*.py")}
 
-        ``cli.py`` became a 160-line adapter, so the gate must follow the logic
-        into cli_handlers.py / cli_parser.py and the other real modules rather
-        than continuing to measure an adapter.
-        """
-        targets = set(check_complexity.TARGET_FILES)
-
-        self.assertIn("skillsmgr/cli_handlers.py", targets)
-        self.assertIn("skillsmgr/cli_parser.py", targets)
-        self.assertIn("skillsmgr/scopes.py", targets)
-        self.assertIn("skillsmgr/registry.py", targets)
-        self.assertIn("skillsmgr/validator.py", targets)
-        # No measured target may be missing from disk: that would silently
-        # shrink coverage the same way the adapter swap did.
-        for target in targets:
-            with self.subTest(target=target):
-                self.assertTrue((check_complexity.ROOT / target).is_file())
+        self.assertLessEqual(modules, set(check_complexity.TARGET_FILES))
 
     def test_every_baseline_entry_resolves_against_the_real_repository(self) -> None:
         """The live baseline must not contain a single orphaned key."""
@@ -200,9 +185,6 @@ class ComplexityRatchetTests(unittest.TestCase):
 
         self.assertEqual(parse_errors, [])
         self.assertEqual(check_complexity.unresolved_baseline_keys(metrics, baseline), [])
-        self.assertEqual(
-            set(baseline["targets"]), set(check_complexity.TARGET_FILES)
-        )
 
 
 if __name__ == "__main__":

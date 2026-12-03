@@ -9,12 +9,13 @@ from pathlib import Path
 
 from . import adapters, catalog, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_concise import _guard_available, _open_root
+from .ai_concise import _guard_available
 from .ai_skills import _listing_text, _save_run
 from .context import bound_store
+from .file_reads import open_directory
 from .loader import scan_dir
 from .store import Store, StoreError
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 MAX_ENTRIES = 10_000
 MAX_PER_DIR = 1_000
@@ -52,7 +53,7 @@ def _open_project(project: Path, roots: list[Path]) -> int:
         raise AiError('the project is unavailable or outside managed roots', 'ai-input', 403)
     root = max(candidates, key=lambda p: len(p.parts))
     try:
-        fd = _open_root(root)
+        fd = open_directory(root)
         try:
             for component in project.relative_to(root).parts:
                 child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)

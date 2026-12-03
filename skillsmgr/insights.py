@@ -10,7 +10,7 @@ import copy
 import difflib
 from typing import Callable
 
-from .validator import validate_skill_name
+from .names import validate_skill_name
 from .risk import MAX_RISK_FINDINGS, SCRIPT_SCAN_POLICY, risk_scan
 from .registry import MAX_REGISTRY_SEGMENT, REGISTRY_AUDIT_PROVIDERS, REGISTRY_BASE_URL, registry_reference
 from .install import REGISTRY_PREVIEW_POLICY, RUNNERS, offline_registry_gate, install_value

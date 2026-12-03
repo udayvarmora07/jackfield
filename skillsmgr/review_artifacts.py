@@ -72,6 +72,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable
 
+from .atomic_io import fsync_directory
 from .path_safety import fchmod_private
 
 
@@ -250,7 +251,7 @@ def write_private_bytes(path: str | Path, payload: bytes) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary_path, path)
-        _fsync_directory(path.parent)
+        fsync_directory(path.parent)
     finally:
         temporary_path.unlink(missing_ok=True)
 
@@ -284,17 +285,3 @@ def require_status(record: object, expected: str, fail: Fail, message: str) -> N
     """Enforce the single-use gate: *record* must still hold *expected*."""
     if not isinstance(record, dict) or record.get("status") != expected:
         raise fail(message)
-
-
-def _fsync_directory(directory: Path) -> None:
-    """Best-effort directory fsync so a completed review survives a crash."""
-    try:
-        directory_fd = os.open(directory, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        os.fsync(directory_fd)
-    except OSError:
-        pass
-    finally:
-        os.close(directory_fd)

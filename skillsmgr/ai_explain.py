@@ -23,7 +23,7 @@ from . import scopes
 from .ai import AiError, AiRun, untrusted_block
 from .ai_skills import _items, _save_run
 from .risk import risk_file_listing, risk_scan
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 MAX_FINDINGS = 30
 MAX_BODY_CHARS = 20_000

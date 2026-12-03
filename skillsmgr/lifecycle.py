@@ -13,10 +13,10 @@ from pathlib import Path
 from .atomic_io import atomic_write_text, mutation_lock, register_lock_root
 from .diagnostics import diagnose
 from .errors import StoreError
-from .file_reads import read_regular_file
+from .file_reads import read_regular_file, unique_keys
 from .path_safety import mkdir_private, trusted_root
 from .review_artifacts import is_plan_token, issue_plan_token, matches_plan_token
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 MAX_SKILLS = 10_000
 MAX_USAGE_ROWS = 100_000
@@ -47,13 +47,7 @@ def _root(data_dir, *, create=False):
         raise StoreError("cannot access private lifecycle data directory") from exc
 
 
-def _unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise StoreError("pins file has duplicate keys")
-        result[key] = value
-    return result
+_unique_object = unique_keys(lambda: StoreError("pins file has duplicate keys"))
 
 
 def _load(root):

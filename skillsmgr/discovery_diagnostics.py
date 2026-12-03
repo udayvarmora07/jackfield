@@ -4,6 +4,7 @@ import os
 import stat
 from pathlib import Path
 
+from .file_reads import open_directory
 from .paths import home_dir
 
 MAX_ENTRIES = 4096
@@ -24,16 +25,7 @@ def _supports_safe_scan():
 def _open_root(home):
     """Open each path component without following links."""
     path = Path(os.path.abspath(os.fspath(home))) / ".claude" / "skills"
-    fd = os.open(os.path.sep, _DIR_FLAGS)
-    try:
-        for part in path.parts[1:]:
-            next_fd = os.open(part, _DIR_FLAGS, dir_fd=fd)
-            os.close(fd)
-            fd = next_fd
-        return fd
-    except BaseException:
-        os.close(fd)
-        raise
+    return open_directory(path)
 
 
 def _safe_name(name, observation):

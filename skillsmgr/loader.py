@@ -28,7 +28,7 @@ from .documents import (
 from .errors import SkillNotFound, StoreError
 from .tokens import estimate as _estimate_tokens
 from .registry import read_provenance
-from .validator import validate_skill_name
+from .names import validate_skill_name
 from .clock import now_iso
 
 

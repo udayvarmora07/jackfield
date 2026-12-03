@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import tomllib
 
-from .file_reads import read_regular_file
+from .file_reads import open_directory, read_regular_file
 
 MAX_BYTES = 1024 * 1024
 MAX_RULES = 50
@@ -39,17 +39,7 @@ def _open_project(project: Path) -> int:
     if '..' in expanded.parts:
         raise OSError('parent traversal is unavailable')
     path = Path(os.path.abspath(expanded))
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    fd = os.open(path.anchor, flags)
-    try:
-        for component in path.parts[1:]:
-            child = os.open(component, flags, dir_fd=fd)
-            os.close(fd)
-            fd = child
-        return fd
-    except BaseException:
-        os.close(fd)
-        raise
+    return open_directory(path)
 
 
 def _read_config(project: Path) -> bytes:

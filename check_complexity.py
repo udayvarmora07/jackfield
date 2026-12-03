@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check complexity budgets for the selected Python modules.
+"""Check complexity budgets for the Python modules.
 
 This is a repository check, not a product CLI command.  It parses source with
 only the standard-library :mod:`ast` module, reports the largest functions in
-the web, CLI, store, and frontmatter modules, and applies a checked-in ratchet
+every package module, and applies a checked-in ratchet
 from ``complexity-baseline.json``.  Existing functions may be above the global
 threshold while they are being decomposed; their current metric is recorded in
 the baseline and any later increase fails CI.  New functions must be at or
@@ -22,68 +22,16 @@ from typing import Iterable, Mapping
 
 ROOT = Path(__file__).resolve().parent
 BASELINE_PATH = ROOT / "complexity-baseline.json"
-# The ratchet only guards the files it measures.  `cli.py` was reduced to a
-# 160-line adapter in the 2026-09-09 CLI split, so leaving it as a target left
-# 2,076 lines of real logic in `cli_handlers.py` / `cli_parser.py` completely
-# unguarded -- 25% of the baseline's own entries no longer resolved to a
-# measured function.  The targets now cover the modules that actually hold the
-# logic, not the adapters that used to.
+# Every package module is guarded, so a new or moved one can never escape the ratchet.
 TARGET_FILES = (
-    "skillsmgr/webapp.py",
-    "skillsmgr/cli.py",
-    "skillsmgr/cli_parser.py",
-    "skillsmgr/cli_handlers.py",
-    "skillsmgr/cli_ai.py",
-    "skillsmgr/store.py",
-    "skillsmgr/errors.py",
-    "skillsmgr/frontmatter.py",
-    "skillsmgr/scopes.py",
-    "skillsmgr/registry.py",
-    "skillsmgr/review_artifacts.py",
-    "skillsmgr/validator.py",
-    "skillsmgr/effective.py",
-    "skillsmgr/hygiene.py",
-    "skillsmgr/project_config.py",
-    "skillsmgr/discovery_diagnostics.py",
-    "skillsmgr/authoring.py",
-    "skillsmgr/source_lock.py",
-    "skillsmgr/source_update.py",
-    "skillsmgr/backup_sync.py",
-    "skillsmgr/archive.py",
-    "skillsmgr/lifecycle_archive.py",
-    "skillsmgr/evals.py",
-    "skillsmgr/external_scan.py",
-    "skillsmgr/lockfiles.py",
-    "skillsmgr/key_support.py",
-    "skillsmgr/install.py",
-    "skillsmgr/documents.py",
-    "skillsmgr/editor_copy.py",
-    "skillsmgr/doctor.py",
-    "skillsmgr/batch.py",
-    "skillsmgr/atomic_io.py",
-    "skillsmgr/risk.py",
-    "skillsmgr/ai.py",
-    "skillsmgr/ai_skills.py",
-    "skillsmgr/ai_draft.py",
-    "skillsmgr/ai_concise.py",
-    "skillsmgr/ai_profiles.py",
+    *sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "skillsmgr").glob("*.py")),
     "tools/ai_fidelity/run.py",
     "tools/ai_fidelity/study_fixture.py",
     "tools/verify_ai.py",
-    "skillsmgr/ai_overlap.py",
-    "skillsmgr/ai_budget.py",
-    "skillsmgr/ai_review.py",
-    "skillsmgr/ai_evals.py",
-    "skillsmgr/ai_ask.py",
-    "skillsmgr/ai_port.py",
-    "skillsmgr/ai_explain.py",
-    "skillsmgr/read_flights.py",
-    "skillsmgr/file_reads.py",
-    "skillsmgr/insights.py",
 )
 DEFAULT_THRESHOLD = 15
 DEFAULT_TOP_N = 10
-BASELINE_VERSION = 1
+BASELINE_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -104,15 +52,6 @@ class FunctionMetric:
     def loc(self) -> int:
         """Return the inclusive source span, for reporting and tie-breaking."""
         return max(1, self.end_lineno - self.lineno + 1)
-
-    def as_baseline_record(self) -> dict[str, int]:
-        # Keep source spans as useful diagnostics, but never use them for the
-        # ratchet: inserting lines should not look like a complexity increase.
-        return {
-            "complexity": self.complexity,
-            "lineno": self.lineno,
-            "end_lineno": self.end_lineno,
-        }
 
 
 @dataclass(frozen=True)
@@ -270,12 +209,6 @@ def collect_metrics(source: str, path: str = "<source>") -> list[FunctionMetric]
     )
 
 
-def discover_python_files(root: Path = ROOT) -> list[Path]:
-    """Return exactly the configured hotspot files that exist under *root*."""
-
-    return [root / relative for relative in TARGET_FILES if (root / relative).is_file()]
-
-
 def scan_repository(root: Path = ROOT) -> tuple[list[FunctionMetric], list[str]]:
     """Collect target metrics and parse/missing-file errors for *root*."""
 
@@ -332,36 +265,29 @@ def build_baseline(
     if threshold < 1:
         raise ValueError("threshold must be positive")
     functions = {
-        metric.key: metric.as_baseline_record()
+        metric.key: metric.complexity
         for metric in sorted(metrics, key=lambda item: item.key)
     }
     return {
         "version": BASELINE_VERSION,
         "threshold": threshold,
-        "targets": list(TARGET_FILES),
         "functions": functions,
     }
 
 
 def load_baseline(path: Path = BASELINE_PATH) -> dict[str, object]:
-    """Load and validate a target-aware baseline file."""
+    """Load and validate the baseline file."""
 
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("version") != BASELINE_VERSION:
         raise ValueError(f"{path}: unsupported baseline version")
     threshold = data.get("threshold")
-    targets = data.get("targets")
     functions = data.get("functions")
     if not isinstance(threshold, int) or threshold < 1:
         raise ValueError(f"{path}: threshold must be a positive integer")
-    if targets != list(TARGET_FILES):
-        raise ValueError(f"{path}: targets do not match configured hotspot files")
     if not isinstance(functions, dict):
         raise ValueError(f"{path}: functions must be an object")
-    for key, record in functions.items():
-        if not isinstance(key, str) or not isinstance(record, dict):
-            raise ValueError(f"{path}: invalid function record")
-        complexity = record.get("complexity")
+    for key, complexity in functions.items():
         if not isinstance(complexity, int) or complexity < 1:
             raise ValueError(f"{path}: invalid complexity for {key}")
     return data
@@ -408,10 +334,7 @@ def slack_baseline_keys(
         raise ValueError("baseline must contain functions")
     slack: list[str] = []
     for metric in metrics:
-        record = functions.get(metric.key)
-        if not isinstance(record, Mapping):
-            continue
-        recorded = record.get("complexity")
+        recorded = functions.get(metric.key)
         if isinstance(recorded, int) and recorded > metric.complexity:
             slack.append(f"{metric.key}: baseline {recorded} > measured {metric.complexity}")
     return sorted(slack)
@@ -429,14 +352,11 @@ def evaluate_metrics(
 
     violations: list[ComplexityViolation] = []
     for metric in sorted(metrics, key=lambda item: (item.path, item.lineno, item.name)):
-        record = functions.get(metric.key)
-        if record is None:
+        previous = functions.get(metric.key)
+        if previous is None:
             if metric.complexity > threshold:
                 violations.append(ComplexityViolation("new violation", metric))
             continue
-        if not isinstance(record, Mapping) or not isinstance(record.get("complexity"), int):
-            raise ValueError(f"invalid baseline record for {metric.key}")
-        previous = int(record["complexity"])
         if metric.complexity > previous:
             violations.append(ComplexityViolation("metric increase", metric, previous))
     return violations

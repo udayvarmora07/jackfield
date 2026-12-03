@@ -43,7 +43,7 @@ from .source_lock import (
     source_identity,
 )
 from .store import Store, StoreError, index_lock_path
-from .validator import validate_skill_name
+from .names import validate_skill_name
 from .clock import iso
 from .external_scan import skillspector_evidence
 

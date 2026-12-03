@@ -30,7 +30,7 @@ from .diagnostics import diagnose as _diagnose
 from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT, DOCUMENT_NAMES
 from .file_reads import read_regular_file_with_stat
 from .frontmatter import FrontmatterError, parse_frontmatter
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 
 class ArchiveError(StoreError):

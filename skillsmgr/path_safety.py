@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Iterator
 
 from .clock import trash_stamp
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 
 def fchmod_private(fd: int) -> None:

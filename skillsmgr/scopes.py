@@ -22,7 +22,7 @@ from . import paths
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
 from .frontmatter import FrontmatterError, dump_frontmatter, parse_frontmatter
-from .file_reads import read_regular_file
+from .file_reads import read_regular_file, unique_keys
 from .documents import (
     ACTIVE_DOCUMENT,
     DOCUMENT_NAMES,
@@ -50,7 +50,7 @@ from .native_state import observe_native_entries
 from .search import MAX_SEARCH_LENGTH, rank_results
 from .store import list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
 from .tokens import aggregate, estimate
-from .validator import validate_skill_name
+from .names import validate_skill_name
 from .skill_create import new_skill_document, new_skill_fields
 from .clock import STAMP_FORMAT, iso
 
@@ -1186,13 +1186,7 @@ def _move_scoped_recovery(scope: Scope, scope_id: str, name: str, source: Path,
         raise
 
 
-def _origin_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("duplicate recovery metadata key")
-        result[key] = value
-    return result
+_origin_object = unique_keys(lambda: ValueError("duplicate recovery metadata key"))
 
 
 def _origin_parts(raw: bytes, scope_id: str, name: str, trash_name: str) -> list[str]:

@@ -38,7 +38,7 @@ from .errors import StoreError
 from .file_reads import read_regular_file
 from .frontmatter import parse_frontmatter
 from .loader import required_field_gaps, scan_dir
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 #: Bounds: a diagnostic must never walk an unbounded tree. ``MAX_ROOTS`` caps
 #: the nested-root search results, ``MAX_INSTANCES`` the instances read overall,

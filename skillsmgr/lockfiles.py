@@ -19,7 +19,7 @@ import stat
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
-from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
+from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file, unique_keys
 
 
 MAX_LOCK_BYTES = 4 * 1024 * 1024
@@ -397,13 +397,7 @@ def _missing_lock(target: Path, kind: str) -> dict:
     }
 
 
-def _unique_lock_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise LockfileError("duplicate JSON key in lockfile")
-        result[key] = value
-    return result
+_unique_lock_object = unique_keys(lambda: LockfileError("duplicate JSON key in lockfile"))
 
 
 def _load_lock_document(target: Path, kind: str) -> tuple[dict | None, dict | None]:

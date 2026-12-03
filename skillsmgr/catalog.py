@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 from .atomic_io import atomic_write_text, mutation_lock
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 CATALOG_DIRNAME = "catalog"
 CATALOG_FILENAME = "metadata.json"

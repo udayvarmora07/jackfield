@@ -19,7 +19,7 @@ from .diagnostics import diagnose
 from .file_reads import file_revision
 from .native_state import MAX_CONFIG_BYTES, _glob_match, _unique_object
 from .project_config import _open_project
-from .validator import validate_skill_name
+from .names import validate_skill_name
 
 _TARGETS = {
     'claude-code': ('.claude', 'settings.local.json'),

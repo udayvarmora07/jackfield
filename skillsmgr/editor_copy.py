@@ -7,7 +7,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import batch, scopes
+from . import scopes
 from .atomic_io import EDIT_STAGE_PREFIX, atomic_write_text, rename_new_directory
 from .diagnostics import diagnose
 from .documents import ACTIVE_DOCUMENT, check_edit_target, reject_conflicting_documents
@@ -15,7 +15,8 @@ from .errors import StoreError
 from .file_reads import read_regular_file
 from .path_safety import mkdir_private
 from .store import MAX_COMPATIBILITY, MAX_DESCRIPTION, _skill_and_index_locks
-from .validator import validate_skill_name
+from .tree_hash import reviewed_tree_hash
+from .names import validate_skill_name
 
 
 @contextmanager
@@ -58,17 +59,17 @@ def _prepare_source(scope: scopes.Scope, name: str, expected: tuple[str, str],
     source = _active_source(scope, name, expected[0])
     with _mutation_lock(scope, source):
         _active_source(scope, name, expected[0])
-        original_tree = batch._batch_tree_hash(source)
+        original_tree = reviewed_tree_hash(source)
         document = source / ACTIVE_DOCUMENT
         original = read_regular_file(document, 4 * 1024 * 1024, follow_symlinks=False).decode("utf-8")
         check_edit_target(document, original, expected)
         scopes._copy_skill_tree(source, prepared)
-        if batch._batch_tree_hash(prepared) != original_tree or batch._batch_tree_hash(source) != original_tree:
+        if reviewed_tree_hash(prepared) != original_tree or reviewed_tree_hash(source) != original_tree:
             raise StoreError("The source files changed while copying. Refresh files before saving.")
     content, changed = scopes.edited_skill_text(original, name, scope.id, **fields)
     if changed:
         atomic_write_text(prepared / ACTIVE_DOCUMENT, content)
-    return batch._batch_tree_hash(prepared)
+    return reviewed_tree_hash(prepared)
 
 
 def _missing_destination(scope: scopes.Scope, dest: Path) -> None:
@@ -96,7 +97,7 @@ def _install(scope: scopes.Scope, name: str, root: Path, prepared: Path, tree_ha
         with _staging_directory(dest.parent) as staging:
             stage = staging / "copy.skillsmgr-stage"
             scopes._copy_skill_tree(prepared, stage)
-            if batch._batch_tree_hash(stage) != tree_hash:
+            if reviewed_tree_hash(stage) != tree_hash:
                 raise StoreError("The staged copy could not be verified.")
             _missing_destination(scope, dest)
             rename_new_directory(stage, dest)
@@ -145,7 +146,7 @@ def undo_copy(scope_id: str, name: str, expected: tuple[str, str]) -> dict:
     path, tree_hash = expected
     try:
         with _mutation_lock(scope, dest):
-            if dest != Path(path) or dest.parent != scope.base.resolve() or batch._batch_tree_hash(dest) != tree_hash:
+            if dest != Path(path) or dest.parent != scope.base.resolve() or reviewed_tree_hash(dest) != tree_hash:
                 raise StoreError("This added copy changed on disk. It was kept in place.")
             if scope_id == "global":
                 return scopes._global_store()._remove_unlocked(name, report_index_failure=True)
