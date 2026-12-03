@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from secrets import randbelow
 from time import monotonic_ns
@@ -9,6 +10,17 @@ from time import monotonic_ns
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 #: The filename-safe form used in trash names, snapshot ids and backups.
 STAMP_FORMAT = "%Y-%m-%d_%H-%M-%SZ"
+
+#: The digits of :data:`STAMP_FORMAT` (without the ``Z``), for the parsers below.
+_STAMP_DIGITS = r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}"
+#: Trash-entry suffix.  New removals add a numeric serial after ``Z``; bare
+#: stamps and historical collision counters on either side of ``Z`` still match.
+TRASH_SUFFIX_RE = re.compile(rf"-{_STAMP_DIGITS}(?:-\d+)?Z?(?:-\d+)?$")
+#: The same suffix with its pieces captured, for ordering only (never validity).
+TRASH_ORDER_RE = re.compile(rf"-(?P<stamp>{_STAMP_DIGITS})(?:-(?P<early>\d+))?Z?(?:-(?P<late>\d+))?$")
+#: A whole agent-scope trash entry ``<name>-<stamp>Z[-<copy>]`` (the prefix removed by the caller).
+TRASH_TAIL_RE = re.compile(rf"^(?P<name>.+)-(?P<stamp>{_STAMP_DIGITS}Z)(?:-(?P<copy>\d+))?$")
+SNAPSHOT_ID_RE = re.compile(rf"^{_STAMP_DIGITS}Z?(?:-\d+)?$")
 
 
 def iso(moment: datetime | float | None = None) -> str:

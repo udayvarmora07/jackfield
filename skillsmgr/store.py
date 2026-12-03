@@ -13,7 +13,6 @@ import json
 import hashlib
 import stat
 import os
-import re
 import shutil
 import sqlite3
 import tarfile
@@ -36,7 +35,7 @@ from .atomic_io import move_trash_tree, stage_sibling
 from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
 from .path_safety import mkdir_private
-from .documents import check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, toggle_document
+from .documents import check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, toggle_document
 from .read_flights import coalesced_read
 from .errors import (  # noqa: F401  (re-exported for compatibility)
     LockTimeoutError,
@@ -44,15 +43,22 @@ from .errors import (  # noqa: F401  (re-exported for compatibility)
     StoreError,
     StoreLayoutError,
 )
-from .frontmatter import dump_frontmatter, parse_frontmatter, FrontmatterError
+from .frontmatter import FrontmatterError, parse_frontmatter
 from .names import validate_skill_name
-from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
-from .clock import iso, now_iso, stamp
+from .clock import SNAPSHOT_ID_RE, TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
+from .snapshots import (
+    SNAPSHOT_KEEP as SNAPSHOT_KEEP,  # re-exported: callers import the snapshot API from here
+    begin_document_restore,
+    list_snapshots as list_snapshots,
+    read_snapshot as read_snapshot,
+    write_snapshot as write_snapshot,
+    write_snapshot_bytes as write_snapshot_bytes,
+)
 from .catalog import catalog_path, load_catalog
 from .loader import document_reuse_worthwhile, husk_record, load_skill, name_is_addressable, scan_dir
 from .file_reads import read_regular_file
 from .search import rank_results
-from .skill_create import new_skill_document, new_skill_fields
+from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
 from .tree_hash import reviewed_tree_hash
 
 SCHEMA_VERSION = "1"
@@ -83,17 +89,6 @@ CREATE TABLE IF NOT EXISTS meta (
 CREATE INDEX IF NOT EXISTS idx_skills_status ON skills(status);
 """
 
-# New removals add a numeric serial after ``Z``. Keep accepting bare stamps
-# and historical counters on either side of an optional ``Z``.
-_TRASH_TS_RE = re.compile(r"-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:-\d+)?Z?(?:-\d+)?$")
-# Same shape with the pieces captured, for ordering only (never for validity).
-_TRASH_ORDER_RE = re.compile(
-    r"-(?P<stamp>\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})(?:-(?P<early>\d+))?Z?(?:-(?P<late>\d+))?$"
-)
-
-SNAPSHOT_KEEP = 5
-_SNAPSHOT_ID_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}Z?(?:-\d+)?$")
-_SCOPE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 def _with_skill_lock(skill_dir: Path, func, *args, **kwargs):
@@ -394,72 +389,11 @@ def _driver_errors(action: str):
         raise StoreError(f"skill index {action} failed: {exc}") from exc
 
 
-def _check_snapshot_target(scope: str, name: str) -> None:
-    if not _SCOPE_ID_RE.fullmatch(scope) or scope in (".", ".."):
-        raise StoreError(f"invalid scope {scope!r}")
-    try:
-        validate_skill_name(name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
-
-
-def write_snapshot(data_dir: Path, scope: str, name: str, text: str) -> str:
-    """Save pre-write skill content and retain only the newest five snapshots."""
-    return write_snapshot_bytes(data_dir, scope, name, text.encode("utf-8"))
-
-
-def write_snapshot_bytes(data_dir: Path, scope: str, name: str, content: bytes) -> str:
-    """Preserve exact bytes in the ordinary snapshot location."""
-    _check_snapshot_target(scope, name)
-    snap_dir = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name)
-    snap_dir.mkdir(parents=True, exist_ok=True)
-    with mutation_lock(snap_dir):
-        snapshot_path = path_safety.unique_child(snap_dir, stamp(), ".md")
-        snap_id = snapshot_path.stem
-        atomic_write_text(snapshot_path, content.decode("latin-1"), encoding="latin-1")
-        files = sorted(snap_dir.glob("*.md"), key=lambda p: p.name)
-        while len(files) > SNAPSHOT_KEEP:
-            files.pop(0).unlink()
-    return snap_id
-
-
-def list_snapshots(data_dir: Path, scope: str, name: str) -> list[str]:
-    """Return valid snapshot ids for a skill, newest first."""
-    _check_snapshot_target(scope, name)
-    snap_dir = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name)
-    if not snap_dir.is_dir():
-        return []
-    return sorted(
-        (p.stem for p in snap_dir.glob("*.md") if _SNAPSHOT_ID_RE.fullmatch(p.stem)),
-        reverse=True,
-    )
-
-
-def read_snapshot(data_dir: Path, scope: str, name: str, snapshot: str) -> str:
-    """Read a validated snapshot id for a skill."""
-    _check_snapshot_target(scope, name)
-    if not _SNAPSHOT_ID_RE.fullmatch(snapshot):
-        raise StoreError(f"invalid snapshot id {snapshot!r}")
-    path = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name, f"{snapshot}.md")
-    if not path.is_file():
-        raise StoreError(f"no snapshot {snapshot!r} for '{name}' in scope '{scope}'")
-
-    return read_skill_text_strict(path, subject=f"snapshot {snapshot!r} for '{name}'")
-
-
-def _coerce_str(value) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, str):
-        return value
-    return str(value)
-
-
 def _trash_entry_name(path: Path) -> str | None:
     """Return a canonical skill name for a valid trash directory name."""
     if path.is_symlink() or not path.is_dir():
         return None
-    match = _TRASH_TS_RE.search(path.name)
+    match = TRASH_SUFFIX_RE.search(path.name)
     if match is None or match.end() != len(path.name):
         return None
     name = path.name[: match.start()]
@@ -477,7 +411,7 @@ def _trash_order_key(path: Path, mtime: float) -> tuple[str, int, float]:
     as text; the serial is the monotonic counter (or a legacy ``-N`` collision
     counter before or after the ``Z``).
     """
-    match = _TRASH_ORDER_RE.search(path.name)
+    match = TRASH_ORDER_RE.search(path.name)
     if match is None:
         return ("", 0, mtime)
     serial = match.group("late") or match.group("early") or "0"
@@ -570,7 +504,7 @@ def _stale_snapshots(data_dir: Path) -> list[str]:
         if path.is_file()
         and (
             path.suffix != ".md"
-            or not _SNAPSHOT_ID_RE.fullmatch(path.stem)
+            or not SNAPSHOT_ID_RE.fullmatch(path.stem)
             or len(path.relative_to(snapshots_root).parts) != 3
         )
     )
@@ -587,7 +521,7 @@ TRANSACTION_ARTIFACT_GRACE_SECONDS = 300
 
 def _under_trash_copy(parts: tuple[str, ...]) -> bool:
     """Recovery payloads can contain files whose names resemble staging files."""
-    return len(parts) > 2 and parts[0] == "trash" and _TRASH_TS_RE.search(parts[1]) is not None
+    return len(parts) > 2 and parts[0] == "trash" and TRASH_SUFFIX_RE.search(parts[1]) is not None
 
 
 def _disposable_artifact(path: Path, data_dir: Path) -> bool:
@@ -1865,80 +1799,17 @@ class Store:
         skill_dir = _safe_skill_path(self.skills_dir, name)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed")
-        md_file = skill_dir / "SKILL.md"
-        if not md_file.is_file():
-            if (skill_dir / "SKILL.md.disabled").is_file():
-                raise StoreError(f"skill '{name}' is disabled; enable it first")
-            raise SkillNotFound(f"skill '{name}' has no SKILL.md")
-
+        md_file = require_enabled_document(skill_dir, name)
         text = read_skill_text_strict(md_file, subject=f"skill '{name}'")
         check_edit_target(md_file, text, expected)
-        try:
-            data, original_body = parse_frontmatter(text)
-        except FrontmatterError as exc:
-            # CLI-2 / SCOPE-12: treating an unparseable document as "no
-            # frontmatter" made the rewrite re-emit the corrupt document as the
-            # *body* and dump a fresh frontmatter block above it -- four '---'
-            # fences and no 'name', with exit 0.  Fail closed, mirroring the
-            # undecodable-document policy.
-            raise StoreError(
-                f"cannot safely edit skill '{name}': its frontmatter is "
-                f"malformed ({exc}); repair it by hand first"
-            ) from exc
-        original_keys = list(data.keys())
-
-        changed = False
-        if description is not None:
-            description = description.strip()
-            if not description:
-                raise StoreError("description cannot be empty")
-            if len(description) > MAX_DESCRIPTION:
-                raise StoreError(f"description exceeds {MAX_DESCRIPTION} characters")
-            if data.get("description") != description:
-                data["description"] = description
-                changed = True
-        if license is not None and data.get("license") != license:
-            data["license"] = license
-            changed = True
-        if compatibility is not None:
-            if len(compatibility) > MAX_COMPATIBILITY:
-                raise StoreError(
-                    f"compatibility exceeds {MAX_COMPATIBILITY} characters"
-                )
-            if data.get("compatibility") != compatibility:
-                data["compatibility"] = compatibility
-                changed = True
-        if version is not None and data.get("version") != version:
-            data["version"] = version
-            changed = True
-        if allowed_tools is not None and data.get("allowed-tools") != allowed_tools.strip():
-            data["allowed-tools"] = allowed_tools.strip()
-            changed = True
-        if category is not None:
-            if not isinstance(data.get("metadata"), dict):
-                data["metadata"] = {}
-            if data["metadata"].get("category") != category:
-                data["metadata"]["category"] = category
-                changed = True
-        if metadata_extra:
-            if not isinstance(data.get("metadata"), dict):
-                data["metadata"] = {}
-            for key, value in metadata_extra.items():
-                if data["metadata"].get(key) != value:
-                    data["metadata"][key] = value
-                    changed = True
-        if body is not None:
-            if not body.endswith("\n"):
-                body += "\n"
-            if body != original_body:
-                original_body = body
-                changed = True
+        content, changed = edited_skill_text(
+            text, name, description=description, license=license, category=category,
+            compatibility=compatibility, version=version, allowed_tools=allowed_tools,
+            body=body, metadata_extra=metadata_extra, enforce_limits=True,
+        )
 
         snapshot = None
-        content = text
         if changed:
-            key_order = original_keys + [k for k in data if k not in original_keys]
-            content = dump_frontmatter(data, key_order=key_order) + original_body
             replaced = False
             try:
                 snapshot = write_snapshot(self.data_dir, "global", name, text)
@@ -2066,16 +1937,11 @@ class Store:
         if snapshot is not None:
             skill_dir = _safe_skill_path(self.skills_dir, name)
             content = read_snapshot(self.data_dir, "global", name, snapshot)
-            md_file = skill_dir / "SKILL.md"
-            if not md_file.is_file():
-                if (skill_dir / "SKILL.md.disabled").is_file():
-                    raise StoreError(f"skill '{name}' is disabled; enable it first")
-                raise SkillNotFound(f"skill '{name}' has no SKILL.md")
+            md_file = require_enabled_document(skill_dir, name)
             with mutation_lock(index_lock_path(self.skills_dir)):
-
-                current = read_skill_text_strict(md_file, subject=f"skill '{name}'")
-                check_edit_target(md_file, current, expected)
-                write_snapshot(self.data_dir, "global", name, current)
+                current = begin_document_restore(
+                    md_file, self.data_dir, "global", name, subject=f"skill '{name}'", expected=expected,
+                )
                 try:
                     atomic_write_text(md_file, content)
                     self._upsert_entry(name)

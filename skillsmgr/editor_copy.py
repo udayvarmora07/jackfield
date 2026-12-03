@@ -10,11 +10,13 @@ from pathlib import Path
 from . import scopes
 from .atomic_io import EDIT_STAGE_PREFIX, atomic_write_text, rename_new_directory
 from .diagnostics import diagnose
+from .skill_create import edited_skill_text
 from .documents import ACTIVE_DOCUMENT, check_edit_target, reject_conflicting_documents
 from .errors import StoreError
 from .file_reads import read_regular_file
 from .path_safety import mkdir_private
-from .store import MAX_COMPATIBILITY, MAX_DESCRIPTION, _skill_and_index_locks
+from .store import _skill_and_index_locks
+from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 from .tree_hash import reviewed_tree_hash
 from .names import validate_skill_name
 
@@ -66,7 +68,7 @@ def _prepare_source(scope: scopes.Scope, name: str, expected: tuple[str, str],
         scopes._copy_skill_tree(source, prepared)
         if reviewed_tree_hash(prepared) != original_tree or reviewed_tree_hash(source) != original_tree:
             raise StoreError("The source files changed while copying. Refresh files before saving.")
-    content, changed = scopes.edited_skill_text(original, name, scope.id, **fields)
+    content, changed = edited_skill_text(original, name, scope.id, **fields)
     if changed:
         atomic_write_text(prepared / ACTIVE_DOCUMENT, content)
     return reviewed_tree_hash(prepared)

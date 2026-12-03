@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import shutil
 import stat
 import threading
@@ -21,7 +20,7 @@ from pathlib import Path
 from . import paths
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
-from .frontmatter import FrontmatterError, dump_frontmatter, parse_frontmatter
+from .frontmatter import parse_frontmatter
 from .file_reads import read_regular_file, unique_keys
 from .documents import (
     ACTIVE_DOCUMENT,
@@ -34,6 +33,7 @@ from .documents import (
     read_skill_text,
     read_skill_text_strict,
     reject_conflicting_documents,
+    require_enabled_document,
     toggle_document,
 )
 from .loader import load_skill, scan_dir
@@ -48,11 +48,11 @@ from .store import (
 )
 from .native_state import observe_native_entries
 from .search import MAX_SEARCH_LENGTH, rank_results
-from .store import list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
+from .snapshots import begin_document_restore, list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
 from .tokens import aggregate, estimate
 from .names import validate_skill_name
-from .skill_create import new_skill_document, new_skill_fields
-from .clock import STAMP_FORMAT, iso
+from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
+from .clock import STAMP_FORMAT, TRASH_TAIL_RE, iso
 
 _SCOPE_READ_FLIGHTS: dict = {}
 _SCOPE_READ_FLIGHTS_LOCK = threading.Lock()
@@ -1024,11 +1024,7 @@ def edit_skill(
         _check_mutation_documents(skill_dir)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed in scope '{scope_id}'")
-        md = skill_dir / "SKILL.md"
-        if not md.is_file():
-            if (skill_dir / "SKILL.md.disabled").is_file():
-                raise StoreError(f"skill '{name}' is disabled in scope '{scope_id}'; enable it first")
-            raise SkillNotFound(f"skill '{name}' has no SKILL.md in scope '{scope_id}'")
+        md = require_enabled_document(skill_dir, name, scope_id=scope_id)
         text = read_skill_text_strict(md, subject=f"skill '{name}'")
         check_edit_target(md, text, expected)
         content, changed = edited_skill_text(
@@ -1043,71 +1039,6 @@ def edit_skill(
             except OSError as exc:
                 raise StoreError(f"could not edit skill '{name}' safely: {exc}") from exc
         return {"name": name, "changed": changed, "scope": scope_id, **edit_receipt(expected, snapshot, content)}
-
-
-def edited_skill_text(
-    text: str,
-    name: str,
-    scope_id: str,
-    *,
-    description: str | None = None,
-    license: str | None = None,
-    category: str | None = None,
-    compatibility: str | None = None,
-    version: str | None = None,
-    allowed_tools: str | None = None,
-    body: str | None = None,
-) -> tuple[str, bool]:
-    """Apply editor fields without replacing unrelated frontmatter or files."""
-    try:
-        data, orig_body = parse_frontmatter(text)
-    except FrontmatterError as exc:
-        # SCOPE-12: treating an unparseable document as "no frontmatter" made
-        # the rewrite re-emit the corrupt document as the *body* and dump a
-        # fresh block above it -- four '---' fences, no 'name', and no error.
-        # Fail closed, mirroring the undecodable-document policy above.
-        raise StoreError(
-            f"cannot safely edit skill '{name}' in scope '{scope_id}': its "
-            f"frontmatter is malformed ({exc}); repair it by hand first"
-        ) from exc
-    orig_keys = list(data.keys())
-    changed = False
-    if description is not None:
-        description = description.strip()
-        if not description:
-            raise StoreError("description cannot be empty")
-    updates = {
-        "description": description,
-        "license": license,
-        "compatibility": compatibility,
-        "version": version,
-        "allowed-tools": allowed_tools.strip() if allowed_tools is not None else None,
-    }
-    for key, value in updates.items():
-        if value is not None and data.get(key) != value:
-            data[key] = value
-            changed = True
-    if category is not None and _update_edit_category(data, category):
-        changed = True
-    if body is not None:
-        if not body.endswith("\n"):
-            body += "\n"
-        if body != orig_body:
-            orig_body = body
-            changed = True
-    if not changed:
-        return text, False
-    order = orig_keys + [key for key in data if key not in orig_keys]
-    return dump_frontmatter(data, key_order=order) + orig_body, True
-
-
-def _update_edit_category(data: dict, category: str) -> bool:
-    if not isinstance(data.get("metadata"), dict):
-        data["metadata"] = {}
-    if data["metadata"].get("category") == category:
-        return False
-    data["metadata"]["category"] = category
-    return True
 
 
 def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
@@ -1134,11 +1065,6 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 
 MAX_SCOPE_TRASH_ROWS = 500
-# New removals write a numeric serial in the same suffix older versions used
-# for a collision counter. The fixed-width timestamp follows the skill name.
-_TRASH_TAIL_RE = re.compile(
-    r"^(?P<name>.+)-(?P<stamp>\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}Z)(?:-(?P<copy>\d+))?$"
-)
 
 _TRASH_ORIGIN_SUFFIX = ".origin.json"
 _MAX_TRASH_ORIGIN_BYTES = 4096
@@ -1321,7 +1247,7 @@ def _parse_scope_trash_entry(scope_id: str, entry: Path) -> dict | None:
             return None
     except OSError:
         return None
-    match = _TRASH_TAIL_RE.match(entry.name[len(prefix):])
+    match = TRASH_TAIL_RE.match(entry.name[len(prefix):])
     if match is None:
         return None
     try:
@@ -1754,16 +1680,13 @@ def restore_snapshot(scope_id: str, name: str, snapshot: str, *, expected: tuple
         raise unknown_scope_error(scope_id)
     content = read_snapshot(_global_store().data_dir, scope_id, name, snapshot)
     skill_dir = safe_scope_skill_path(scope, name)
-    md = skill_dir / "SKILL.md"
     with _scope_mutation_lock(skill_dir):
         _check_mutation_documents(skill_dir)
-        if not md.is_file():
-            if (skill_dir / "SKILL.md.disabled").is_file():
-                raise StoreError(f"skill '{name}' is disabled in scope '{scope_id}'; enable it first")
-            raise SkillNotFound(f"skill '{name}' has no SKILL.md in scope '{scope_id}'")
-        current = read_skill_text_strict(md, subject=f"skill '{name}' in scope '{scope_id}'")
-        check_edit_target(md, current, expected)
-        write_snapshot(_global_store().data_dir, scope_id, name, current)
+        md = require_enabled_document(skill_dir, name, scope_id=scope_id)
+        begin_document_restore(
+            md, _global_store().data_dir, scope_id, name,
+            subject=f"skill '{name}' in scope '{scope_id}'", expected=expected,
+        )
         try:
             atomic_write_text(md, content)
         except OSError as exc:
