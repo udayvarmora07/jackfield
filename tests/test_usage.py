@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import usage
+from skillsmgr import usage, usage_parsers
 
 
 def _line(obj: dict) -> bytes:
@@ -374,7 +374,7 @@ class UsageTests(unittest.TestCase):
     def test_older_text_watermark_is_rescanned_without_duplicate_counts(self):
         self._transcript([self._skill_record(), self._skill_record("tool-2")])
         usage.enable(self.data, ["claude-code"], home=self.home)
-        parse_events = usage._events
+        parse_events = usage_parsers.events
 
         def older_parser(*args, **kwargs):
             return [event for event in parse_events(*args, **kwargs) if event[-1] != "tool-2"]
@@ -383,7 +383,7 @@ class UsageTests(unittest.TestCase):
                 patch.object(usage, "_events", side_effect=older_parser):
             initial = usage.report(self.data, home=self.home, refresh=True)
         self.assertEqual(initial["counts"][0]["explicit"], 1)
-        with patch.object(usage, "_WINDOWS", True):
+        with patch.object(usage_parsers, "_WINDOWS", True):
             for _ in range(2):
                 current = usage.report(self.data, home=self.home, refresh=True)
                 self.assertEqual(current["counts"][0]["explicit"], 2)
@@ -745,8 +745,8 @@ class UsageTests(unittest.TestCase):
 
     def test_codex_windows_commands_keep_quoted_paths_and_backslashes(self):
         pathname = r"C:\Test Home\.agents\skills\codex-skill\SKILL.md"
-        self.assertEqual(usage._codex_command_words(f'cat "{pathname}"', windows=True), ["cat", pathname])
-        self.assertEqual(usage._codex_command_words(["cat", pathname], windows=True), ["cat", pathname])
+        self.assertEqual(usage_parsers._codex_command_words(f'cat "{pathname}"', windows=True), ["cat", pathname])
+        self.assertEqual(usage_parsers._codex_command_words(["cat", pathname], windows=True), ["cat", pathname])
 
     def test_codex_reports_multiple_reads_in_one_call_and_tolerates_unknown_items(self):
         root = self.home / ".codex" / "sessions"

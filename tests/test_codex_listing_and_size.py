@@ -146,7 +146,7 @@ class OpenCodeTruncationTests(_Fixture):
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "needs FIFOs")
     def test_a_fifo_document_is_never_opened_for_a_blocking_read(self):
-        from skillsmgr.hygiene import _document_size
+        from skillsmgr.hygiene_opencode import _document_size
         fifo = self.home / "pipe"
         os.mkfifo(fifo)
         self.assertIsNone(_document_size(fifo))

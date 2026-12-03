@@ -4,19 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import effective
+from . import agents, effective
 from .errors import StoreError
 from .root_discovery import project_scope_specs
 
 VERIFIED_ON = "2026-09-09"
-_RELOAD = {
-    "claude-code": "live change detection is documented",
-    "cursor": "startup discovery is documented; refresh behavior is unknown",
-    "gemini": "use /skills reload",
-    "opencode": "runtime loads the winning definition; cross-root refresh is undocumented",
-    "codex": "restart when auto-detection misses a change",
-    "commandcode": "live discovery and edits are documented",
-}
 
 
 def _root_record(root: dict) -> dict:
@@ -62,15 +54,11 @@ def catalog() -> list[dict]:
                 "evidence": spec.get("source"),
                 "notes": spec.get("notes", ""),
             },
-            "reload": _RELOAD.get(adapter_id, "reload behavior is undocumented"),
+            "reload": agents.reload_note(adapter_id),
             "platform_support": "portable path rules; availability is observed at runtime",
             "last_verified": VERIFIED_ON,
         })
     return records
-
-
-def _under_any(path: Path, roots: list[Path]) -> bool:
-    return any(path == root or root in path.parents for root in roots)
 
 
 def project_observation(project: str | Path | None, allowed_roots: list[Path] | None = None) -> dict:
@@ -82,22 +70,22 @@ def project_observation(project: str | Path | None, allowed_roots: list[Path] | 
     except (RuntimeError, ValueError):
         raise StoreError("invalid project path") from None
     except OSError:
-        return {"status": "inaccessible", "path": "<redacted>", "skills_roots": []}
+        return {"status": "inaccessible", "path": effective.REDACTED_ROOT, "skills_roots": []}
     roots = [Path(root).resolve() for root in (allowed_roots or [])]
-    if roots and not _under_any(resolved, roots):
+    if roots and not effective.under_any(roots, resolved):
         return {
             "status": "outside-managed-roots",
-            "path": "<redacted>",
+            "path": effective.REDACTED_ROOT,
             "skills_roots": [],
             "paths_redacted": True,
         }
     if not resolved.is_dir():
         return {"status": "missing", "path": str(resolved), "skills_roots": []}
     candidates = []
-    for _, rel, _, consumer in project_scope_specs():
-        if consumer is not None:
-            root = resolved / rel
-            candidates.append({"path": str(root), "exists": root.is_dir(), "relative": rel})
+    for spec in project_scope_specs():
+        if spec.consumer is not None:
+            root = resolved / spec.rel
+            candidates.append({"path": str(root), "exists": root.is_dir(), "relative": spec.rel})
     return {"status": "accepted", "path": str(resolved), "skills_roots": candidates, "paths_redacted": False}
 
 
@@ -107,4 +95,30 @@ def workspaces_payload(project: str | None = None, allowed_roots: list[Path] | N
         "project": project_observation(project, allowed_roots),
         "managed_roots": list(dict.fromkeys(str(Path(root).resolve()) for root in allowed_roots or ())),
         "model": "read-only adapter evidence; effective_state remains unresolved",
+    }
+
+
+def archive_readiness(scope_ids, usage_coverage, *, project_paths=None, observed_roots=None):
+    """Report documented consumer hints and the outstanding archive prerequisites."""
+    documented = {scope: [] for scope in scope_ids}
+    project_paths = project_paths or {}
+    observed_roots = observed_roots or {}
+    peers = {}
+    for scope, root in observed_roots.items():
+        peers.setdefault(root, set()).add(scope)
+    for adapter in sorted(catalog(), key=lambda adapter: adapter["id"]):
+        consumer = adapter["id"]
+        observed = usage_coverage.get(consumer)
+        status = observed.get("status") if isinstance(observed, dict) else None
+        direct = {root["scope"] for root in adapter["candidate_roots"]}
+        relative = {root["relative_path"] for root in adapter["candidate_roots"] if root["relative_path"]}
+        for scope, readers in documented.items():
+            aliases = peers.get(observed_roots.get(scope), (scope,))
+            if any(alias in direct or project_paths.get(alias) in relative for alias in aliases):
+                readers.append({"consumer": consumer, "transcript_scan": status or "no-reader"})
+    return {
+        "consumer_mapping": "partial",
+        "usage_continuity": "unverified",
+        "edit_install_continuity": "unverified",
+        "documented_scope_consumers": documented,
     }

@@ -73,6 +73,7 @@ from pathlib import Path
 from typing import Callable
 
 from .atomic_io import fsync_directory
+from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
 from .path_safety import fchmod_private
 
 
@@ -267,17 +268,17 @@ def read_bounded_json(
 ) -> object:
     """Read JSON after checking file size, refusing links and oversized files."""
     path = Path(path)
-    if path.is_symlink() or not path.is_file():
-        raise fail(missing_message)
     try:
-        size = path.stat().st_size
-    except OSError as exc:
+        raw = read_regular_file(path, limit, follow_symlinks=False)
+    except FileTooLarge:
+        raise fail(size_message) from None
+    except (SymlinkNotAllowed, NotRegularFile, FileNotFoundError, NotADirectoryError):
+        raise fail(missing_message) from None
+    except (OSError, ValueError) as exc:
         raise fail(unreadable_message.format(exc=exc)) from exc
-    if size > limit:
-        raise fail(size_message)
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, ValueError) as exc:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError) as exc:
         raise fail(unreadable_message.format(exc=exc)) from exc
 
 

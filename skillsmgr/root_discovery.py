@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePath
+from typing import NamedTuple
+
+from .agents import AGENTS
 
 
 def resolved_root(scope) -> Path:
@@ -22,6 +25,17 @@ def unique_physical_scopes(scopes: list) -> list:
         seen.add(root)
         unique.append(scope)
     return unique
+
+
+def home_label(path: str | PurePath, home: str | PurePath | None) -> str:
+    """*path* with the home folder shown as ``~`` and ``/`` as the separator."""
+    if not home:
+        return str(path)
+    where, base = PurePath(path) if isinstance(path, str) else path, PurePath(home) if isinstance(home, str) else home
+    if not where.is_relative_to(base):
+        return str(path)
+    relative = where.relative_to(base)
+    return "~/" + relative.as_posix() if relative.parts else "~"
 
 
 def availability(scope) -> str:
@@ -67,14 +81,17 @@ def annotate_instance_states(records: list[dict]) -> list[dict]:
     return records
 
 
-def project_scope_specs() -> tuple[tuple[str, str, bool, str | None], ...]:
+class ProjectScope(NamedTuple):
+    label: str
+    rel: str
+    recursive: bool
+    consumer: str | None
+
+
+def project_scope_specs() -> tuple[ProjectScope, ...]:
     """Return project-local scope descriptors and discovery capabilities."""
-    return (
-        ("Project .agents", ".agents/skills", True, "shared-agent-skills"),
-        ("Project .claude", ".claude/skills", False, "claude-code"),
-        ("Project .cursor", ".cursor/skills", True, "cursor"),
-        ("Project .opencode", ".opencode/skills", True, "opencode"),
-        ("Project .gemini", ".gemini/skills", False, "gemini"),
-        ("Project .commandcode", ".commandcode/skills", True, "commandcode"),
-        ("Project skills", "skills", False, None),
-    )
+    specs = tuple(
+        ProjectScope(f"Project {agent.project_dir}", f"{agent.project_dir}/skills",
+                     agent.recursive, consumer)
+        for consumer, agent in AGENTS.items() if agent.project_dir)
+    return specs + (ProjectScope("Project skills", "skills", False, None),)
