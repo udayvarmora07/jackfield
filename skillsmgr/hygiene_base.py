@@ -3,6 +3,7 @@ path redaction. The per-agent analyses and the composer import from here."""
 
 from __future__ import annotations
 
+import os
 import contextvars
 import hashlib
 import json
@@ -10,7 +11,6 @@ from pathlib import Path
 
 from . import paths
 from .lockfiles import MAX_STRING, bounded_text as _bounded
-from .root_discovery import home_label
 
 
 MAX_GROUP_INSTANCES = 100
@@ -172,11 +172,13 @@ def _home_prefix(home) -> str:
 
 
 def _redacted_path(value, home_prefix: str) -> str:
-    """A bounded path with the home directory shown as ``~``."""
+    """A bounded path with the home directory shown as ``~``, in native separators."""
     if not value:
         return "path unavailable"
     text = _bounded(value, MAX_STRING)
-    return home_label(text, home_prefix)
+    if home_prefix and (text == home_prefix or text.startswith(home_prefix + os.sep)):
+        return "~" + text[len(home_prefix):]
+    return text
 
 
 def _record_scopes(record: dict) -> set[str]:
