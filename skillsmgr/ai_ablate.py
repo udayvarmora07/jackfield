@@ -24,16 +24,14 @@ nothing is written. The saved evidence holds pass counts, never outputs.
 from __future__ import annotations
 
 import io
-import random
 from pathlib import Path
 
-from . import ai_concise, ai_evals, ai_runs, evals, source_update, trial_stats
+from . import ai_concise, ai_evals, ai_runs, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun
 from .ai_runs import evidence, save_run
 from .tokens import count_tokens
 
 MARGIN = 0.10
-MAX_TRIALS = 5
 _REQUEST_SUMMARY = 200
 
 
@@ -73,14 +71,6 @@ def _without(body: str, section: dict) -> str:
     return body[:section['start']] + body[section['end']:]
 
 
-def _trial_count(value) -> int:
-    if value is None:
-        return 1
-    if type(value) is not int or not 1 <= value <= MAX_TRIALS:
-        raise AiError(f'trials must be a whole number from 1 to {MAX_TRIALS}', 'ai-input')
-    return value
-
-
 def _chosen(listed: list, value):
     if value is None:
         return None
@@ -102,31 +92,15 @@ def _library_skill(store, name) -> tuple[dict, dict, dict, str, str, str, str]:
     return target, files, directories, digest, primary, prefix, body
 
 
-def _system(document: str) -> str:
-    if not document:
-        return ai_evals._BASE
-    return ai_evals._BASE + '\n\nFollow this skill whenever it applies:\n\n' + document
-
-
 def _calls(run: AiRun, cases: list, prompts: dict, documents: dict, trials: int) -> list:
-    """Every (trial, case, variant) call in a random order; one graded row per answer."""
-    order = [(trial, case, label) for trial in range(1, trials + 1) for case in cases for label in documents]
-    random.SystemRandom().shuffle(order)
+    """Every (trial, case, variant) answer, graded; one row each."""
+    systems = {label: ai_trials.system_for(document) for label, document in documents.items()}
     rows = []
-    for trial, case, label in order:
-        before = run.output_tokens
-        output = run.ask_text(_system(documents[label]), prompts[case['id']], max_output=ai_evals.MAX_EVAL_OUTPUT)
-        if output is None:
-            continue
-        output = output[:evals.MAX_OUTPUT_TEXT]
-        complete = bool(output.strip()) and not run.last_truncated
-        grade = evals.grade_output(case, output) if complete else None
-        graded = bool(grade and grade['graded'])
-        rows.append({'case': case['id'], 'variant': label, 'trial': trial,
-                     'passed': grade['passed'] == grade['total'] if graded else None,
-                     'tokens': run.output_tokens - before,
-                     'assertions': [item['passed'] for item in grade['assertions']] if graded else None,
-                     'output': output})
+    for answer in ai_trials.run_trials(run, [prompts[case['id']] for case in cases], systems, trials):
+        case = cases[answer.index]
+        grade = evals.grade_output(case, answer.output) if answer.complete else None
+        rows.append({**trial_stats.observation(case['id'], answer.variant, answer.trial, grade, answer.tokens),
+                     'output': answer.output})
     return rows
 
 
@@ -307,7 +281,7 @@ def ablate(store, payload: dict) -> dict:
     target, files, directories, digest, primary, prefix, body = _library_skill(store, name)
     listed = sections(body)
     section = _chosen(listed, payload.get('section'))
-    trials = _trial_count(payload.get('trials'))
+    trials = ai_trials.trial_count(payload.get('trials'))
     skill_dir = Path(target['physical_path'])
     cases = ai_evals._cases(skill_dir, 10 if payload.get('max_cases') is None else payload['max_cases'])
     documents, remaining = _documents(prefix, body, section, _placebo(payload.get('placebo')))

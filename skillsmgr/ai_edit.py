@@ -4,10 +4,9 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
-import random
 from pathlib import Path
 
-from . import ai_concise, ai_evals, evals, source_update, trial_stats
+from . import ai_concise, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun, _validated_model, untrusted_block
 from .ai_runs import evidence, save_run
 from .atomic_io import is_sha256_hex
@@ -268,39 +267,16 @@ def _comparison_case(raw) -> dict:
     return {'prompt': prompt, 'assertions': assertions}
 
 
-MAX_TRIALS = 5
-
-
-def _trial_count(value) -> int:
-    if value is None:
-        return 1
-    if type(value) is not int or not 1 <= value <= MAX_TRIALS:
-        raise AiError(f'trials must be a whole number from 1 to {MAX_TRIALS}', 'ai-input')
-    return value
-
-
-def _call(run: AiRun, document: str, case: dict) -> dict | None:
-    system = ai_evals._BASE + ('\n\nUse these skill instructions when applicable:\n' + document if document else '')
-    before = run.output_tokens
-    output = run.ask_text(system, case['prompt'], max_output=ai_evals.MAX_EVAL_OUTPUT)
-    if output is None:
-        return None
-    output = output[:evals.MAX_OUTPUT_TEXT]
-    complete = bool(output.strip()) and not run.last_truncated
-    return {'output': output, 'complete': complete, 'tokens': run.output_tokens - before,
-            'grade': evals.grade_output(case, output) if complete else None}
-
-
 def _run_trials(run: AiRun, cases: list, documents: dict, trials: int) -> list:
-    """Every (trial, case, variant) call in a random order, so drift is not confounded with a variant."""
-    order = [(trial, index, label) for trial in range(1, trials + 1)
-             for index in range(len(cases)) for label in documents]
-    random.SystemRandom().shuffle(order)
+    """Every (trial, case, variant) answer, graded; one row each."""
+    systems = {label: ai_trials.system_for(document, ai_trials.APPLICABLE)
+               for label, document in documents.items()}
     rows = []
-    for trial, index, label in order:
-        row = _call(run, documents[label], cases[index])
-        if row is not None:
-            rows.append({'trial': trial, 'case': index, 'variant': label, **row})
+    for answer in ai_trials.run_trials(run, [case['prompt'] for case in cases], systems, trials):
+        grade = evals.grade_output(cases[answer.index], answer.output) if answer.complete else None
+        rows.append({'trial': answer.trial, 'case': answer.index, 'variant': answer.variant,
+                     'output': answer.output, 'complete': answer.complete, 'tokens': answer.tokens,
+                     'grade': grade})
     return rows
 
 
@@ -335,10 +311,8 @@ def _by_case(rows: list, count: int) -> list:
 
 
 def _statistics(rows: list, labels) -> dict:
-    observations = [{'case': row['case'], 'variant': row['variant'], 'trial': row['trial'],
-                     'passed': _passed(row), 'tokens': row['tokens'],
-                     'assertions': [item['passed'] for item in row['grade']['assertions']]
-                     if _passed(row) is not None else None} for row in rows]
+    observations = [trial_stats.observation(row['case'], row['variant'], row['trial'], row['grade'],
+                                            row['tokens']) for row in rows]
     result = {'candidate_vs_current': trial_stats.summarize(observations, 'candidate', 'current')}
     if 'without_skill' in labels:
         result['candidate_vs_without_skill'] = trial_stats.summarize(observations, 'candidate', 'without_skill')
@@ -363,7 +337,7 @@ def compare_edit(data_dir: Path, payload: dict) -> dict:
     if payload.get('without_skill') is True:
         documents['without_skill'] = ''
     estimate = payload.get('estimate') is True
-    trials = _trial_count(payload.get('trials'))
+    trials = ai_trials.trial_count(payload.get('trials'))
     alternate = _validated_model(payload['comparison_model']) if payload.get('comparison_model') else None
     run = AiRun(data_dir, 'compare-edit', estimate_only=estimate)
     if alternate and run.config['model'] == alternate:

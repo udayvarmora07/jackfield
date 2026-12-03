@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_ablate, context, source_update, trial_stats, ai_runs
+from skillsmgr import ai, ai_ablate, context, source_update, trial_stats, ai_runs, ai_trials
 from skillsmgr.store import Store
 
 _CONFIG = {'provider': 'custom', 'label': 'Fake', 'model': 'primary-model', 'local': True,
@@ -147,7 +147,7 @@ class AblateTests(unittest.TestCase):
                          ['slash-only', 'disable', 'archive'])
         self.assertIn('jackfield disable magic', [s['action'] for s in result['proposal']['ladder']])
         self.assertNotIn('review', result['proposal'])
-        self.assertTrue(any(system == ai_ablate._system('') for system in self.sent))
+        self.assertTrue(any(system == ai_trials.system_for('') for system in self.sent))
 
     def test_useful_whole_skill_is_kept(self):
         self.assertEqual(self.run_ablation()['decision'], 'keep')
