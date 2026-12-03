@@ -64,13 +64,13 @@ class CliRouter:
             except OSError:
                 raise ValueError('simulator unavailable') from None
             try:
-                raw, error = fidelity._drain(process, SIM_TIMEOUT)
+                raw, error = fidelity.drain_process(process, SIM_TIMEOUT)
                 if error:
                     raise ValueError('simulator ' + error)
                 if process.returncode != 0:
                     raise ValueError('simulator failed')
             finally:
-                fidelity._stop(process)
+                fidelity.stop_process(process)
                 process.stdout.close()
                 process.stderr.close()
         answer, self.usage = decode_response(raw)

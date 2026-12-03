@@ -348,7 +348,7 @@ class AiCliTests(unittest.TestCase):
         result = {"kind": "trigger-test", "listing_snapshot": listing, "run": {"model": "fake-model"}}
         run_id = ai_skills._save_run(self.data, result)
         self.assertEqual(ai_skills.read_run(self.data, run_id), result)
-        observed, _ = fidelity._read_json(str(self.data / "ai/runs" / f"{run_id}.json"))
+        observed, _ = fidelity.read_json(str(self.data / "ai/runs" / f"{run_id}.json"))
         self.assertEqual(observed, result)
 
     def test_human_output_sanitizes_model_labels(self):
