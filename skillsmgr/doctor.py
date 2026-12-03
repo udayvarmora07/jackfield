@@ -30,6 +30,14 @@ def require_scope(scope: str) -> None:
         raise StoreError(f"unknown scope {scope!r}")
 
 
+def reject_hygiene_with_explain(hygiene: bool, explain: object, *, flag_prefix: str = "") -> None:
+    """Refuse the two diagnostic modes together; ``--`` prefixes CLI flag names."""
+    if hygiene and explain:
+        raise StoreError(
+            f"doctor {flag_prefix}hygiene cannot be combined with {flag_prefix}explain"
+        )
+
+
 def scope_doctor_report(scope_id: str, *, _snapshot=None) -> dict:
     """Audit one agent scope directly from its filesystem tree.
 

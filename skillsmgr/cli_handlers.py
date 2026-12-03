@@ -154,56 +154,55 @@ def validate_cli_combinations(args) -> None:
         if getattr(args, "name", None) and getattr(args, "text", None) is not None:
             raise StoreError("tokens NAME cannot be combined with --text")
     elif command == "doctor":
-        if getattr(args, "hygiene", False) and getattr(args, "explain", None):
-            raise StoreError("doctor --hygiene cannot be combined with --explain")
+        doctor.reject_hygiene_with_explain(
+            getattr(args, "hygiene", False), getattr(args, "explain", None), flag_prefix="--"
+        )
     elif command == "install":
-        operation = any(
-            getattr(args, flag, False)
-            for flag in ("browse", "curated", "fetch")
-        ) or getattr(args, "search", None) is not None
-        if operation and getattr(args, "preview", False):
-            raise StoreError("registry operations cannot be combined with --preview")
-        if operation and getattr(args, "dry_run", False):
-            raise StoreError("registry operations cannot be combined with --dry-run")
-        if operation and getattr(args, "trust_confirmed", False) and not getattr(args, "fetch", False):
-            raise StoreError("--trust-confirmed applies to --preview or --fetch only")
-        if operation and getattr(args, "runner", "npx") != "npx":
-            raise StoreError("registry operations cannot be combined with --runner")
-        if operation and getattr(args, "agent", None):
-            raise StoreError("registry operations cannot be combined with --agent")
-        if operation and getattr(args, "skill", None):
-            raise StoreError("registry operations cannot be combined with --skill")
-        if operation and getattr(args, "copy", False):
-            raise StoreError("registry operations cannot be combined with --copy")
-        if operation and getattr(args, "list_only", False):
-            raise StoreError("registry operations cannot be combined with --list-only")
-        if getattr(args, "review", None) and not getattr(args, "fetch", False):
-            raise StoreError("install --review requires --fetch")
-        if getattr(args, "review", None) and getattr(args, "source", None):
-            raise StoreError("install --fetch --review does not accept a source; use the review id")
-        if getattr(args, "trust_confirmed", False) and not (
-            getattr(args, "preview", False) or getattr(args, "fetch", False)
-        ):
-            raise StoreError("install --trust-confirmed requires --preview or --fetch")
-        if getattr(args, "registry_hash", None) is not None and not (
-            getattr(args, "preview", False) or getattr(args, "fetch", False)
-        ):
-            raise StoreError("install --registry-hash requires --preview or --fetch")
-        if operation and getattr(args, "curated", False) and getattr(args, "source", None):
-            raise StoreError("install --curated does not accept a source")
-        if operation and getattr(args, "search", None) is not None and getattr(args, "source", None):
-            raise StoreError("install --search does not accept a source")
-        if operation and getattr(args, "browse", False) and getattr(args, "source", None):
-            raise StoreError("install --browse does not accept a source")
-        if operation and not getattr(args, "fetch", False) and getattr(args, "registry_hash", None) is not None:
-            raise StoreError("--registry-hash requires --fetch or --preview")
-        if getattr(args, "fetch", False) and not getattr(args, "review", None) and not getattr(args, "source", None):
-            raise StoreError("install --fetch requires a registry skill id")
-        if getattr(args, "review", None) and not getattr(args, "trust_confirmed", False):
-            raise StoreError("install --fetch --review requires --trust-confirmed after reviewing the source")
+        _validate_install_combinations(args)
     elif command == "update":
         if scope_from_args(args) == "all":
             raise StoreError("update mutations cannot use --scope all; choose one exact scope")
+
+
+#: (option, value meaning "not given", flag text) for the options a registry
+#: operation cannot be combined with, in the order they are reported.
+_REGISTRY_EXCLUDES = (
+    ("preview", False, "--preview"), ("dry_run", False, "--dry-run"),
+    ("runner", "npx", "--runner"), ("agent", None, "--agent"), ("skill", None, "--skill"),
+    ("copy", False, "--copy"), ("list_only", False, "--list-only"),
+)
+
+
+def _reject_registry_excludes(args, excludes) -> None:
+    for option, unset, flag in excludes:
+        if getattr(args, option, unset) != unset:
+            raise StoreError(f"registry operations cannot be combined with {flag}")
+
+
+def _validate_install_combinations(args) -> None:
+    operation = install.registry_operation(vars(args))
+    fetch = operation == "fetch"
+    if operation:
+        _reject_registry_excludes(args, _REGISTRY_EXCLUDES[:2])
+        if getattr(args, "trust_confirmed", False) and not fetch:
+            raise StoreError("--trust-confirmed applies to --preview or --fetch only")
+        _reject_registry_excludes(args, _REGISTRY_EXCLUDES[2:])
+    review = getattr(args, "review", None)
+    if review and not fetch:
+        raise StoreError("install --review requires --fetch")
+    if review and getattr(args, "source", None):
+        raise StoreError("install --fetch --review does not accept a source; use the review id")
+    if (getattr(args, "trust_confirmed", False) or getattr(args, "registry_hash", None) is not None) and not (
+        getattr(args, "preview", False) or fetch
+    ):
+        flag = "--trust-confirmed" if getattr(args, "trust_confirmed", False) else "--registry-hash"
+        raise StoreError(f"install {flag} requires --preview or --fetch")
+    if operation and not fetch and getattr(args, "source", None):
+        raise StoreError(f"install --{operation} does not accept a source")
+    if fetch and not review and not getattr(args, "source", None):
+        raise StoreError("install --fetch requires a registry skill id")
+    if review and not getattr(args, "trust_confirmed", False):
+        raise StoreError("install --fetch --review requires --trust-confirmed after reviewing the source")
 
 
 # Commands that do not need a SQLite index, including standalone sidecar writes.
@@ -1046,23 +1045,10 @@ def _install_preview_output(args, source, runner, scope, agents, skills_filter,
     return EXIT_OK
 
 
-def _registry_operation(args, store: Store) -> int:
+def _registry_operation(args, store: Store, operation: str) -> int:
     """Run an explicit registry read or review/commit through install."""
-    client = install.registry_client(store)
     allow_stale = bool(getattr(args, "allow_stale", False))
-    if getattr(args, "browse", False):
-        result = client.browse(
-            page=args.page, per_page=args.per_page, view=args.view,
-            allow_stale=allow_stale,
-        )
-        title = "registry leaderboard"
-    elif getattr(args, "search", None) is not None:
-        result = client.search(args.search, allow_stale=allow_stale)
-        title = "registry search"
-    elif getattr(args, "curated", False):
-        result = client.curated(allow_stale=allow_stale)
-        title = "registry curated"
-    else:
+    if operation == "fetch":
         result = install.registry_fetch(
             store,
             source=args.source,
@@ -1073,11 +1059,13 @@ def _registry_operation(args, store: Store) -> int:
             allow_stale=allow_stale,
             external_scan=_external_scan_flag(args),
         )
-        title = "registry fetch"
+    else:
+        result = install.read_registry(install.registry_client(store), operation, vars(args), allow_stale)
+    title = f"registry {operation}" if operation != "browse" else "registry leaderboard"
     if args.json:
         _print_json(result)
         return EXIT_OK
-    if getattr(args, "fetch", False):
+    if operation == "fetch":
         if result.get("review_id"):
             print(f"review required for {result['registry']['id']}")
             print(f"  review id     {result['review_id']}")
@@ -1092,7 +1080,7 @@ def _registry_operation(args, store: Store) -> int:
         return EXIT_OK
     print(title)
     rows = result.get("data", [])
-    if title == "registry curated":
+    if operation == "curated":
         for owner in rows:
             if isinstance(owner, dict):
                 print(f"  {owner.get('owner', '-')}: {owner.get('totalSkills', 0)} skills")
@@ -1110,13 +1098,9 @@ def _registry_operation(args, store: Store) -> int:
 
 
 def cmd_install(args, store: Store) -> int:
-    if (
-        getattr(args, "browse", False)
-        or getattr(args, "search", None) is not None
-        or getattr(args, "curated", False)
-        or getattr(args, "fetch", False)
-    ):
-        return _registry_operation(args, store)
+    operation = install.registry_operation(vars(args))
+    if operation:
+        return _registry_operation(args, store, operation)
     runner = install.install_runner(getattr(args, "runner", None))
     agents = getattr(args, "agent", None)
     skills_filter = getattr(args, "skill", None)
@@ -1172,8 +1156,6 @@ def _external_scan_flag(args) -> dict | None:
 def cmd_update(args, store: Store) -> int:
     """Run the approved local source-update review/apply/snapshot surface."""
     scope = scope_from_args(args)
-    if scope == "all":
-        raise StoreError("update mutations cannot use --scope all; choose one exact scope")
     operation = getattr(args, "update_command", None)
     if operation == "preview":
         if args.source_dir:

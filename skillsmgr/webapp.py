@@ -123,19 +123,6 @@ def _install_command(data: dict) -> tuple[str, str, list[str]]:
     return source, runner, cmd_parts
 
 
-def _registry_operation_kind(data: dict) -> str | None:
-    """Validate and identify a registry operation in an install payload."""
-    for flag in ("browse", "curated", "fetch"):
-        if flag in data and not isinstance(data[flag], bool):
-            raise StoreError(f"{flag} must be a boolean")
-    operations = [flag for flag in ("browse", "curated", "fetch") if data.get(flag)]
-    if data.get("search") is not None:
-        operations.append("search")
-    if len(operations) > 1:
-        raise StoreError("install accepts only one registry operation")
-    return operations[0] if operations else None
-
-
 def _option_list(value) -> list | None:
     """Coerce one repeated install option into a list, or drop it.
 
@@ -147,27 +134,9 @@ def _option_list(value) -> list | None:
     return [value] if isinstance(value, str) else None
 
 
-def _registry_read_result(client, operation: str, data: dict, allow_stale: bool) -> dict:
-    """Run a read-only registry operation from an install payload."""
-    if operation == "browse":
-        return client.browse(
-            page=data.get("page", 0), per_page=data.get("per_page", 25),
-            view=data.get("view", "all-time"), allow_stale=allow_stale,
-        )
-    if operation == "search":
-        if not isinstance(data.get("search"), str):
-            raise StoreError("search must be a string")
-        return client.search(
-            data["search"], limit=data.get("limit", 50), owner=data.get("owner"),
-            allow_stale=allow_stale,
-        )
-    if operation == "curated":
-        return client.curated(allow_stale=allow_stale)
-
-
 def _registry_install_result(store: Store, data: dict) -> dict | None:
     """Handle registry operations carried by the existing install route."""
-    operation = _registry_operation_kind(data)
+    operation = install.registry_operation(data)
     if operation is None:
         return None
     if data.get("run") or data.get("preview"):
@@ -184,7 +153,8 @@ def _registry_install_result(store: Store, data: dict) -> dict | None:
             allow_stale=allow_stale,
             external_scan=scan_options(data.get("external_scan")),
         )
-    return _registry_read_result(install.registry_client(store), operation, data, allow_stale)
+    params = {"limit": 50, "owner": None, **data}
+    return install.read_registry(install.registry_client(store), operation, params, allow_stale)
 
 
 def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
@@ -212,8 +182,7 @@ def _doctor_query(qs: dict) -> tuple[str, bool, str]:
 
 def _validated_doctor_query(qs: dict) -> tuple[str, bool, str]:
     scope, hygiene, consumer = _doctor_query(qs)
-    if hygiene and consumer:
-        raise StoreError("doctor hygiene cannot be combined with explain")
+    doctor.reject_hygiene_with_explain(hygiene, consumer)
     return scope, hygiene, consumer
 
 
