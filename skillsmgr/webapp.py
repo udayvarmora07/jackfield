@@ -41,7 +41,7 @@ from .skill_reader import read_skill_view
 from .source_update import cancel_update_review, commit_update_review, list_update_snapshots, prepare_local_update, prepare_snapshot_update, read_update_review
 from .templates import create_template, list_templates, read_template, template_path
 from .validator import validate_skill
-from .web_upload import MAX_UPLOAD_BYTES, parse_multipart, staged_single_skill, upload_folder
+from .web_upload import MAX_UPLOAD_BYTES, multipart_boundary, parse_multipart, staged_single_skill, upload_folder
 
 _WEBUI_DIR = Path(__file__).resolve().parent / "webui"
 _STATIC_TYPES = {
@@ -383,6 +383,7 @@ _STATUS_CODES = {
 
 
 _INT_RE = re.compile(r"^[0-9]+$")
+_SHA256_HEX = re.compile(r"[a-f0-9]{64}")
 
 
 def _int_param(qs: dict[str, list[str]], name: str, default: int, *, maximum: int | None = None) -> int:
@@ -611,14 +612,9 @@ def _expected_skill_edit(data: dict, hash_field: str = "content_hash") -> dict:
         raise StoreError("expected must be an object")
     folder = _expected_folder(value.get("path"), "expected.path")
     digest = value.get(hash_field)
-    if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+    if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest):
         raise StoreError(f"expected.{hash_field} must be a SHA-256 hash")
     return {"expected": (str(folder), digest)}
-
-
-def _head_safe_body(command: str, body: bytes) -> bytes:
-    """Return the bytes to write for *command*: none at all for HEAD (BUG-9)."""
-    return b"" if command == "HEAD" else body
 
 
 #: BUG-9: the verbs this server routes, advertised on a 405.
@@ -645,31 +641,36 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def store(self) -> Store:
         return self.server.store  # type: ignore[attr-defined]
 
+    @property
+    def diagnostics_roots(self) -> list[Path]:
+        return self.server.diagnostics_roots  # type: ignore[attr-defined]
+
     # -- plumbing ---------------------------------------------------------
 
     def log_message(self, fmt, *args):  # quiet by default
         pass
 
-    def _send(self, status: int, body: bytes, ctype: str = "application/json; charset=utf-8",
-              extra_headers: dict[str, str] | None = None):
+    def _begin_response(self, status: int, ctype: str, length: int,
+                        extra_headers: dict[str, str] | None = None) -> None:
+        """Send the status line and every header: the one place a response starts."""
         self.send_response(status)
         self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         # Added after the status line: a header set before ``send_response``
         # lands in the buffer ahead of it and corrupts the response.
-        self._send_extra_headers(extra_headers)
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self._send_security_headers()
         self.end_headers()
+
+    def _send(self, status: int, body: bytes, ctype: str = "application/json; charset=utf-8",
+              extra_headers: dict[str, str] | None = None):
+        self._begin_response(status, ctype, len(body), extra_headers)
         # A HEAD response carries the same headers as the equivalent GET but no
         # body (BUG-9); Content-Length still describes the entity that a GET
         # would have returned.
-        self._write_body(_head_safe_body(self.command, body))
-
-    def _send_extra_headers(self, extra_headers: dict[str, str] | None) -> None:
-        """Emit per-response headers (``X-Total-Count`` and friends)."""
-        for name, value in (extra_headers or {}).items():
-            self.send_header(name, value)
+        self._write_body(b"" if self.command == "HEAD" else body)
 
     def _write_body(self, body: bytes) -> None:
         """Write a response without treating a disconnected client as a bug."""
@@ -722,15 +723,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 dest=Path(staging) / f"{'full-export' if full else 'export'}.tar.gz",
                 full=full,
             )
-            self.send_response(200)
-            self.send_header("Content-Type", "application/gzip")
-            self.send_header(
-                "Content-Disposition", f'attachment; filename="{archive.name}"'
+            self._begin_response(
+                200, "application/gzip", archive.stat().st_size,
+                {"Content-Disposition": f'attachment; filename="{archive.name}"'},
             )
-            self.send_header("Content-Length", str(archive.stat().st_size))
-            self.send_header("Cache-Control", "no-store")
-            self._send_security_headers()
-            self.end_headers()
             if self.command != "HEAD":
                 self._stream_file(archive)
         finally:
@@ -846,14 +842,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _method_not_allowed(self) -> None:
         """Refuse an unrouted verb with the standard policy and headers."""
-        self.send_response(405)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Allow", _ALLOWED_METHODS)
-        self.send_header("Content-Length", str(len(_METHOD_NOT_ALLOWED_BODY)))
-        self.send_header("Cache-Control", "no-store")
-        self._send_security_headers()
-        self.end_headers()
-        self._write_body(_METHOD_NOT_ALLOWED_BODY)
+        self._send(405, _METHOD_NOT_ALLOWED_BODY, extra_headers={"Allow": _ALLOWED_METHODS})
 
     def _require_post_media_type(self) -> None:
         """Every POST must declare ``application/json``, body or not (R9/S4).
@@ -881,7 +870,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         elif isinstance(exc, ValueError):
             self._send_error(400, str(exc))
         else:
-            print(f"webui internal error: {exc!r}", file=sys.stderr)
+            _diagnose("webui internal error", exc)
             self._send_error(500, "internal error")
 
 
@@ -998,12 +987,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _workspaces(self, qs: dict[str, list[str]]) -> dict:
         """The adapter catalog plus a contained project, without untracked agents."""
         project = (qs.get("project", [""])[0] or "").strip() or None
-        roots = getattr(self.server, "diagnostics_roots", None) or [self.store.data_dir]
-        payload = workspaces_payload(project, roots)
-        overlay = getattr(self.server, "tracking_overlay", None)
-        if overlay is not None:
-            keep = tracking.adapters_filter(overlay.view())
-            payload["adapters"] = [record for record in payload["adapters"] if keep(record)]
+        payload = workspaces_payload(project, self.diagnostics_roots)
+        keep = tracking.adapters_filter(self.server.tracking_overlay.view())  # type: ignore[attr-defined]
+        payload["adapters"] = [record for record in payload["adapters"] if keep(record)]
         return payload
 
     def _route_profile_preview_get(self, parts: list[str]) -> bool:
@@ -1160,11 +1146,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if self._route_templates_get(parts):
             return True
         if parts == ["api", "doctor"]:
-            self._send_json(
-                _doctor_payload(
-                    self.store, qs, getattr(self.server, "diagnostics_roots", None) or [self.store.data_dir]
-                )
-            )
+            self._send_json(_doctor_payload(self.store, qs, self.diagnostics_roots))
             return True
         if parts == ["api", "export"]:
             self._serve_export(qs)
@@ -1365,12 +1347,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
             content_type = self.headers.get("Content-Type", "")
             if not content_type.lower().startswith("multipart/form-data"):
                 raise RequestError(415, "multipart/form-data request body required")
-            boundary = re.search(r"boundary=([^;]+)", content_type)
-            if not boundary:
-                raise StoreError("multipart boundary missing")
-            fields, files = self._multipart_fields(
-                parse_multipart(self._read_body(), boundary.group(1).strip('"'))
-            )
+            boundary = multipart_boundary(content_type)
+            fields, files = self._multipart_fields(parse_multipart(self._read_body(), boundary))
             options = scan_options(fields.get("external_scan"))
             with staged_single_skill(files) as source_dir:
                 result = prepare_local_update(
@@ -1802,11 +1780,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if ctype.lower().startswith("multipart/form-data"):
             if "preview" in qs or "plan_id" in qs:
                 raise StoreError("Archive preview is not available for folder uploads")
-            boundary_m = re.search(r"boundary=([^;]+)", ctype)
-            if not boundary_m:
-                self._send_error(400, "multipart boundary missing")
-                return
-            file_parts = parse_multipart(self._read_body(), boundary_m.group(1).strip('"'))
+            boundary = multipart_boundary(ctype)
+            file_parts = parse_multipart(self._read_body(), boundary)
             uploaded = upload_folder(file_parts, self.store.add)
             self._send_json(uploaded)
         else:
@@ -1820,7 +1795,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             full = _flag(qs, "full")
             preview = _preview_skill_create(qs)
             plan_values = qs.get("plan_id")
-            if plan_values is not None and (len(plan_values) != 1 or not re.fullmatch(r"[a-f0-9]{64}", plan_values[0])):
+            if plan_values is not None and (len(plan_values) != 1 or not _SHA256_HEX.fullmatch(plan_values[0])):
                 raise StoreError("plan_id must be a SHA-256 hash")
             if preview and plan_values is not None:
                 raise StoreError("Choose either preview or checked import")
@@ -1864,14 +1839,11 @@ class _StoreBoundHTTPServer(ThreadingHTTPServer):
     share the process.
     """
 
-    store = None  # type: ignore[assignment]
-
     def process_request_thread(self, request, client_address):
-        if self.store is not None:  # type: ignore[attr-defined]
-            set_active_store(self.store)  # type: ignore[attr-defined]
+        set_active_store(self.store)  # type: ignore[attr-defined]
         # Agent tracking (B1): this server's view of which scopes exist.  Only
         # request threads bind it, so the CLI and direct callers never see it.
-        set_scope_overlay(getattr(self, "tracking_overlay", None))
+        set_scope_overlay(self.tracking_overlay)  # type: ignore[attr-defined]
         super().process_request_thread(request, client_address)
 
 

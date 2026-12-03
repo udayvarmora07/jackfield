@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from contextlib import contextmanager
 from email.parser import BytesParser
@@ -19,37 +20,12 @@ MAX_UPLOAD_PARTS = 200
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 
-def _contained(target: Path, root: Path) -> bool:
-    """Return whether the resolved *target* is inside the staging *root*."""
-
-    return target.is_relative_to(root)
-
-
-def _stage_path(tmp_root: Path, rel: str) -> Path:
-    """Return the staging path for one uploaded part, refusing name conflicts.
-
-    SEC-6: one upload may contain both ``a`` (a file) and ``a/b/SKILL.md``
-    (which requires ``a`` to be a directory).  Either order used to escape as a
-    raw ``IsADirectoryError``/``NotADirectoryError`` — an HTTP 500 that also
-    printed the exception to the server log — so both are reported here as the
-    same actionable conflict: one name is both a file and a directory.
-    """
-
-    if "\x00" in rel:
-        raise StoreError(f"uploaded file name contains a NUL byte: {rel!r}")
-    parts = PurePosixPath(rel).parts
-    if not parts:
-        raise StoreError(f"uploaded file name is empty: {rel!r}")
-    current = tmp_root
-    for index, part in enumerate(parts):
-        current = current / part
-        if index == len(parts) - 1:
-            if current.is_dir():
-                raise StoreError(f"a file and a directory share the name {part!r}")
-            return current
-        if current.is_file():
-            raise StoreError(f"a file and a directory share the name {part!r}")
-    return current  # unreachable: the loop returns or raises on the last part
+def multipart_boundary(content_type: str) -> str:
+    """The boundary token of a ``multipart/form-data`` Content-Type header."""
+    match = re.search(r"boundary=([^;]+)", content_type)
+    if not match:
+        raise StoreError("multipart boundary missing")
+    return match.group(1).strip('"')
 
 
 def parse_multipart(raw: bytes, boundary: str) -> list[dict]:
@@ -216,18 +192,18 @@ def _plan_staging(file_parts: list[dict]) -> list[tuple[str, bytes]]:
     return planned
 
 
-def _check_limits(file_parts: list[dict], max_parts: int, max_bytes: int) -> None:
-    if len(file_parts) > max_parts:
-        raise StoreError(f"too many upload parts (max {max_parts})")
-    if sum(len(part.get("content") or b"") for part in file_parts) > max_bytes:
+def _check_limits(file_parts: list[dict]) -> None:
+    if len(file_parts) > MAX_UPLOAD_PARTS:
+        raise StoreError(f"too many upload parts (max {MAX_UPLOAD_PARTS})")
+    if sum(len(part.get("content") or b"") for part in file_parts) > MAX_UPLOAD_BYTES:
         raise StoreError("upload too large")
 
 
 def _write_staged(tmp_root: Path, planned: list[tuple[str, bytes]]) -> None:
     """Write planned parts below *tmp_root*, refusing anything that escapes it."""
     for rel, content in planned:
-        target = _stage_path(tmp_root, rel).resolve()
-        if not _contained(target, tmp_root):
+        target = (tmp_root / rel).resolve()
+        if not target.is_relative_to(tmp_root):
             raise StoreError(f"uploaded file {rel!r} is unsafe: it escapes the upload root")
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -239,13 +215,7 @@ def _write_staged(tmp_root: Path, planned: list[tuple[str, bytes]]) -> None:
             raise StoreError(f"cannot stage uploaded file {rel!r}: {reason}") from exc
 
 
-def upload_folder(
-    file_parts: list[dict],
-    add_skill: Callable[[Path], dict],
-    *,
-    max_parts: int = MAX_UPLOAD_PARTS,
-    max_bytes: int = MAX_UPLOAD_BYTES,
-) -> dict:
+def upload_folder(file_parts: list[dict], add_skill: Callable[[Path], dict]) -> dict:
     """Stage a webkitdirectory upload, then add each discovered skill.
 
     ``add_skill`` is the Store adapter supplied by the handler.  Keeping the
@@ -258,7 +228,7 @@ def upload_folder(
     staging tree, and answers ``400`` naming the part the client sent.
     """
 
-    _check_limits(file_parts, max_parts, max_bytes)
+    _check_limits(file_parts)
     skill_files = [
         part
         for part in file_parts
@@ -287,12 +257,7 @@ def upload_folder(
 
 
 @contextmanager
-def staged_single_skill(
-    file_parts: list[dict],
-    *,
-    max_parts: int = MAX_UPLOAD_PARTS,
-    max_bytes: int = MAX_UPLOAD_BYTES,
-):
+def staged_single_skill(file_parts: list[dict]):
     """Yield one bounded uploaded skill root for review-first operations.
 
     Unlike ``upload_folder`` this helper never installs anything. It accepts a
@@ -300,7 +265,7 @@ def staged_single_skill(
     removes the temporary bytes when the caller has copied them into its own
     durable review artifact.
     """
-    _check_limits(file_parts, max_parts, max_bytes)
+    _check_limits(file_parts)
     names = [part.get("filename") for part in file_parts if part.get("filename")]
     primary = [name for name in names if PurePosixPath(name).name in DOCUMENT_NAMES]
     if len(primary) != 1:
@@ -313,10 +278,14 @@ def staged_single_skill(
     planned = _plan_staging(file_parts)
     tmp_root = canonical_mkdtemp("skillsmgr-update-")
     try:
-        _write_staged(tmp_root, planned)
+        # Only the staging is wrapped: an error the caller raises inside its
+        # ``with`` block re-enters here at the ``yield`` and must not be
+        # relabelled as a staging failure.
+        try:
+            _write_staged(tmp_root, planned)
+        except (OSError, ValueError) as exc:
+            reason = getattr(exc, "strerror", None) or "unsupported file name"
+            raise StoreError(f"cannot stage uploaded file: {reason}") from exc
         yield tmp_root if str(root_name) == "." else tmp_root / root_name
-    except (OSError, ValueError) as exc:
-        reason = getattr(exc, "strerror", None) or "unsupported file name"
-        raise StoreError(f"cannot stage uploaded file: {reason}") from exc
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)

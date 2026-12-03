@@ -16,6 +16,7 @@ __all__ = [
     "SkillNotFound",
     "LockTimeoutError",
     "StoreLayoutError",
+    "RequestError",
 ]
 
 
@@ -54,3 +55,11 @@ class StoreLayoutError(StoreError):
     # broken layout answers 404 -- the resource cannot be read, and nothing the
     # caller sent caused it -- instead of 400 with an internal path.
     status = 404
+
+
+class RequestError(StoreError):
+    """A clean HTTP error raised while validating an incoming request."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
