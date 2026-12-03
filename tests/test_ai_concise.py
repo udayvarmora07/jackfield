@@ -193,7 +193,7 @@ class ConciseTests(unittest.TestCase):
         self.assertIn('```python\nprint(1)\n```', result['proposal']['body'])
 
     def test_run_save_failure_cancels_pending_review(self):
-        with patch.object(ai_concise, '_save_run', side_effect=OSError('disk full')):
+        with patch.object(ai_concise, 'save_run', side_effect=OSError('disk full')):
             with self.assertRaises(OSError):
                 self.concise()
         reviews = list((self.data / 'source-update-reviews').iterdir())

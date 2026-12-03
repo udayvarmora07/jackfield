@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import frontmatter, source_update
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _save_run
+from .ai_runs import save_run
 from .file_reads import open_directory
 from .sidecar_binding import MANAGER_SIDECARS
 from .source_lock import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TOTAL_BYTES,
@@ -309,7 +309,7 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
         result.update({'status': status, 'proposal': proposal, 'review': review,
                        'tokens': _counts(original_text, prefix + proposal['body'], proposal['references'])})
         try:
-            result['run_id'] = _save_run(data_dir, result)
+            result['run_id'] = save_run(data_dir, result)
         except Exception:
             if review.get('review_id'):
                 source_update.cancel_update_review(data_dir, review['review_id'])

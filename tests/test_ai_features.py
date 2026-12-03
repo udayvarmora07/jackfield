@@ -17,7 +17,7 @@ from unittest import mock
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import ai, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update
+from skillsmgr import ai, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
 from skillsmgr.store import Store
 from smoke_fixtures import start_server, stop_server
 
@@ -335,7 +335,7 @@ class AiFeatureTests(unittest.TestCase):
         self.assertEqual(result["false_trigger_rate"], 0)
         self.assertIn("pdf-forms", result["never_chosen"])
         self.assertTrue(result["run_id"].startswith("trigger-test-"))
-        self.assertEqual(ai_skills.read_run(self.store.data_dir, result["run_id"])["scope"], "claude-code")
+        self.assertEqual(ai_runs.read_run(self.store.data_dir, result["run_id"])["scope"], "claude-code")
 
     def test_prompts_expecting_an_unlisted_skill_are_refused(self):
         self._configure()

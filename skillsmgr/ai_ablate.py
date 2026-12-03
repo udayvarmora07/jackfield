@@ -27,9 +27,9 @@ import io
 import random
 from pathlib import Path
 
-from . import ai_concise, ai_evals, ai_skills, evals, source_update, trial_stats
+from . import ai_concise, ai_evals, ai_runs, evals, source_update, trial_stats
 from .ai import AiError, AiRun
-from .ai_skills import _save_run
+from .ai_runs import evidence, save_run
 from .tokens import count_tokens
 
 MARGIN = 0.10
@@ -254,8 +254,7 @@ def _egress(run: AiRun, name: str, count: int, trials: int, section, variants: i
 
 
 def _evidence(result: dict) -> dict:
-    kept = {key: value for key, value in result.items()
-            if key not in ('plan', 'destination', 'cases', 'proposal', 'sections')}
+    kept = evidence(result, 'cases', 'proposal', 'sections')
     kept['cases'] = [{'case': row['case'], **{label: {k: row[label][k] for k in ('passed', 'graded', 'answers')}
                                               for label in result['variants']}} for row in result['cases']]
     return kept
@@ -270,17 +269,15 @@ def _previous(data_dir, name: str, section, model: str, digest: str) -> dict | N
     gone. Run files are local data that may be damaged; a malformed one is
     skipped, never trusted.
     """
-    files = sorted(ai_skills._runs_dir(data_dir).glob('ablate-*.json'),
-                   key=lambda path: (ai_skills._run_mtime(path), path.name), reverse=True)
-    for path in files[:ai_skills.KEEP_RUNS]:
+    for run_id in ai_runs.recent_ids(data_dir, 'ablate'):
         try:
-            old = ai_skills.read_run(data_dir, path.stem)
+            old = ai_runs.read_run(data_dir, run_id)
         except AiError:
             continue
         found = _previous_row(old, name, section, digest)
         if found:
             tree = found.pop('tree_hash')
-            return {'run_id': path.stem, **found, 'same_model': found['model'] == model,
+            return {'run_id': run_id, **found, 'same_model': found['model'] == model,
                     'same_revision': tree == digest}
     return None
 
@@ -352,7 +349,7 @@ def ablate(store, payload: dict) -> dict:
         result['status'] = 'estimate'
         return result
     result['previous'] = _previous(store.data_dir, name, result['section'], run.config['model'], digest)
-    result['run_id'] = _save_run(store.data_dir, _evidence(result))
+    result['run_id'] = save_run(store.data_dir, _evidence(result))
     if result['decision'] == 'remove' and section is None:
         result['proposal'] = {'kind': 'retire', 'ladder': _ladder(name)}
     elif result['decision'] == 'remove' and remaining.strip():

@@ -14,7 +14,7 @@ from pathlib import Path
 from . import conflicts
 from .adapters import project_observation
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _save_run
+from .ai_runs import evidence, save_run
 from .errors import StoreError
 
 MAX_JUDGED = 40
@@ -152,6 +152,5 @@ def check(data_dir: Path, payload: dict, *, allowed_roots=None) -> dict:
                            if (pair.get("judge") or {}).get("verdict") == "conflict"]
     result["judged"] = len(verdicts)
     result["status"] = "complete" if len(verdicts) == len(chosen) else "partial"
-    evidence = {key: value for key, value in result.items() if key not in ("plan", "destination")}
-    result["run_id"] = _save_run(data_dir, evidence)
+    result["run_id"] = save_run(data_dir, evidence(result))
     return result

@@ -21,7 +21,8 @@ from pathlib import Path
 
 from . import hygiene, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _items, _save_run, build_listing
+from .ai_skills import _items, build_listing
+from .ai_runs import save_run
 
 MAX_PAIRS = 12
 MAX_BODY_CHARS = 2_500
@@ -234,5 +235,5 @@ def overlap_judge(data_dir: Path, payload: dict) -> dict:
     order = {"same-purpose": 0, "uncertain": 1, "overlapping": 2, "unknown": 3, "distinct": 4}
     judged.sort(key=lambda j: (order.get(j["relation"], 5), -j["score"]))
     result["judgements"] = judged
-    result["run_id"] = _save_run(data_dir, result)
+    result["run_id"] = save_run(data_dir, result)
     return result

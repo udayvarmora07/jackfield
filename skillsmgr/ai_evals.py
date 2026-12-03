@@ -24,7 +24,7 @@ from pathlib import Path
 
 from . import evals, trial_stats
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _save_run
+from .ai_runs import save_run
 from .errors import StoreError
 from .path_safety import contained_path
 from .names import validate_skill_name
@@ -190,5 +190,5 @@ def run_evals(store, payload: dict) -> dict:
         result.update(_record_trials(store, name, cases, runs))
     result["run"] = run.label()
     if not run.estimate_only:
-        result["run_id"] = _save_run(store.data_dir, result)
+        result["run_id"] = save_run(store.data_dir, result)
     return result

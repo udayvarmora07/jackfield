@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_skills, webapp
+from skillsmgr import ai, ai_skills, webapp, ai_runs
 from skillsmgr.atomic_io import register_lock_root
 
 
@@ -85,9 +85,9 @@ class DisconnectTests(unittest.TestCase):
                     with self.assertRaises(ai.ClientDisconnected):
                         run.ask_json('system', 'second')
             self.assertEqual(len(calls), 1)
-            runs = ai_skills.list_runs(Path(tmp))
+            runs = ai_runs.list_runs(Path(tmp))
             self.assertEqual(len(runs), 1)
-            partial = ai_skills.read_run(Path(tmp), runs[0]['run_id'])
+            partial = ai_runs.read_run(Path(tmp), runs[0]['run_id'])
             self.assertEqual(partial['status'], 'disconnected')
             self.assertEqual(partial['run']['calls'], 1)
 
@@ -160,11 +160,11 @@ class HttpDisconnectTests(unittest.TestCase):
                 client.close()
                 release.set()
                 deadline = time.monotonic() + 5
-                while time.monotonic() < deadline and not ai_skills.list_runs(root):
+                while time.monotonic() < deadline and not ai_runs.list_runs(root):
                     time.sleep(0.01)
-                runs = ai_skills.list_runs(root)
+                runs = ai_runs.list_runs(root)
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(len(runs), 1)
                 self.assertEqual(runs[0]['status'], 'disconnected')
                 self.assertEqual(runs[0]['scope'], 'agents')
-                self.assertEqual(ai_skills.read_run(root, runs[0]['run_id'])['run']['calls'], 1)
+                self.assertEqual(ai_runs.read_run(root, runs[0]['run_id'])['run']['calls'], 1)

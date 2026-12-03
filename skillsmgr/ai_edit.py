@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import ai_concise, ai_evals, evals, source_update, trial_stats
 from .ai import AiError, AiRun, _validated_model, untrusted_block
-from .ai_skills import _save_run
+from .ai_runs import evidence, save_run
 from .atomic_io import is_sha256_hex
 
 
@@ -389,9 +389,8 @@ def compare_edit(data_dir: Path, payload: dict) -> dict:
         complete = (not alternate_error and len(primary) == expected and all(row['complete'] for row in primary)
                     and (not alternate or (len(other) == expected and all(row['complete'] for row in other))))
         result['status'] = 'complete' if complete else 'partial'
-        evidence = {key: value for key, value in result.items()
-                    if key not in ('plan', 'destination', 'cases', 'alternate_cases')}
-        evidence['cases'] = _evidence_cases(result['cases'])
-        evidence['alternate_cases'] = _evidence_cases(result['alternate_cases'])
-        result['run_id'] = _save_run(data_dir, evidence)
+        saved = evidence(result, 'cases', 'alternate_cases')
+        saved['cases'] = _evidence_cases(result['cases'])
+        saved['alternate_cases'] = _evidence_cases(result['alternate_cases'])
+        result['run_id'] = save_run(data_dir, saved)
     return result

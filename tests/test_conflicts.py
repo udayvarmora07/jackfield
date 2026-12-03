@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_conflicts, ai_skills, conflicts, context
+from skillsmgr import ai, ai_conflicts, conflicts, context, ai_runs
 
 _CONFIG = {'provider': 'custom', 'label': 'Fake', 'model': 'primary-model', 'local': True,
            'base_url': 'http://127.0.0.1:9/v1', 'max_run_tokens': 10 ** 9, 'max_day_tokens': 10 ** 9}
@@ -268,7 +268,7 @@ class CheckTests(ConflictFixture):
         self.assertNotIn('invented text', json.dumps(result))
         self.assertEqual((result['judged'], result['status']), (1, 'partial'))
         self.assertNotIn(USER_RULES.splitlines()[3], ''.join(sent))  # unrelated line never sent
-        saved = ai_skills.read_run(self.data, result['run_id'])
+        saved = ai_runs.read_run(self.data, result['run_id'])
         self.assertEqual(saved['conflicts'][0]['id'], conflict['id'])
 
     def test_verdicts_must_survive_swapping_the_order(self):

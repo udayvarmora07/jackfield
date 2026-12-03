@@ -23,7 +23,8 @@ from pathlib import Path
 
 from . import registry, source_update
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _items, _save_run
+from .ai_skills import _items
+from .ai_runs import save_run
 
 MAX_EVIDENCE_CHARS = 40_000
 MAX_FILE_CHARS = 8_000
@@ -217,5 +218,5 @@ def review_briefing(data_dir: Path, payload: dict) -> dict:
         result.update(_brief(answer, evidence))
     result["run"] = run.label()
     if answer is not None:
-        result["run_id"] = _save_run(data_dir, result)
+        result["run_id"] = save_run(data_dir, result)
     return result

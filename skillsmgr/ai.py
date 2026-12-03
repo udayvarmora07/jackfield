@@ -41,8 +41,9 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import key_support
+from .ai_errors import AiError
+from .ai_runs import save_run
 from .atomic_io import atomic_write_text, mutation_lock
-from .errors import StoreError
 from .path_safety import mkdir_private
 from .tokens import count_tokens
 
@@ -125,15 +126,6 @@ _OBSERVED_REASONING_MODELS = frozenset({"deepseek/deepseek-v4.1-flash", "meta/mu
 RESERVATION_TTL = 900.0
 _MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$")
 _SETTINGS_LOCK = threading.Lock()
-
-
-class AiError(StoreError):
-    """A clean, user-facing AI failure with a stable ``code``."""
-
-    def __init__(self, message: str, code: str = "ai-error", status: int = 400):
-        super().__init__(message)
-        self.code = code
-        self.status = status
 
 
 # -- settings ---------------------------------------------------------------
@@ -923,8 +915,7 @@ class AiRun:
     def _check_disconnected(self) -> None:
         check = _disconnect_check.get()
         if not self.estimate_only and check is not None and check():
-            from .ai_skills import _save_run
-            _save_run(self.data_dir, {**(_run_context.get() or {}), "kind": self.feature,
+            save_run(self.data_dir, {**(_run_context.get() or {}), "kind": self.feature,
                                       "status": "disconnected", "run": self.label()})
             raise ClientDisconnected()
 
@@ -940,6 +931,20 @@ class AiRun:
         """
         text = self.ask_text(system, user, max_output=max_output, json_output=True, prefix=prefix)
         return None if text is None else extract_json(text)
+
+    def check_day_budget(self, plan) -> None:
+        """Run ``plan`` (a callable that asks) as an estimate and refuse if today's cap would be passed."""
+        if self.estimate_only:
+            return
+        estimated_before = self.estimated_input
+        self.estimate_only = True
+        try:
+            plan()
+            if committed_day_tokens(self.data_dir) + self.estimated_input > self.config["max_day_tokens"]:
+                raise AiError("the planned run exceeds today's AI token cap", "ai-budget", 409)
+        finally:
+            self.estimate_only = False
+            self.estimated_input = estimated_before
 
     def _admit(self, estimate: int) -> None:
         if self.estimated_input + estimate > self.config["max_run_tokens"]:

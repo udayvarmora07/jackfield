@@ -16,7 +16,8 @@ from pathlib import Path
 
 from . import hygiene, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import (_egress, _items, _route, _save_run, _summarize, build_listing,
+from .ai_runs import save_run
+from .ai_skills import (_egress, _items, _route, _summarize, build_listing,
                         generate_prompts, normalize_prompts)
 
 MAX_SKILLS = 10
@@ -133,5 +134,5 @@ def fit_budget(data_dir: Path, payload: dict) -> dict:
         result.update({"proposals": proposals, "safe_savings": saved, "fits": saved >= need})
     result["run"] = run.label()
     if not run.estimate_only:
-        result["run_id"] = _save_run(data_dir, result)
+        result["run_id"] = save_run(data_dir, result)
     return result

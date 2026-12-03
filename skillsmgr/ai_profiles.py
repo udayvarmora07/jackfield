@@ -10,7 +10,8 @@ from pathlib import Path
 from . import adapters, catalog, scopes
 from .ai import AiError, AiRun, untrusted_block
 from .ai_concise import _guard_available
-from .ai_skills import _listing_text, _save_run
+from .ai_skills import _listing_text
+from .ai_runs import save_run
 from .context import bound_store
 from .file_reads import open_directory
 from .loader import scan_dir
@@ -229,5 +230,5 @@ def suggest_profile(data_dir: Path, payload: dict, *, allowed_roots=None) -> dic
                               'and selected-scope skill names and descriptions go to the configured model.']})
     if not estimate:
         result['profile'], result['dropped_names'] = _profile(answer, scope, skills)
-        result['run_id'] = _save_run(data_dir, result)
+        result['run_id'] = save_run(data_dir, result)
     return result

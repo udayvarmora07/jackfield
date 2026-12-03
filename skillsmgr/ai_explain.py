@@ -21,7 +21,8 @@ from pathlib import Path
 
 from . import scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _items, _save_run
+from .ai_skills import _items
+from .ai_runs import save_run
 from .risk import risk_file_listing, risk_scan
 from .names import validate_skill_name
 
@@ -139,5 +140,5 @@ def explain_findings(data_dir: Path, payload: dict) -> dict:
                               f"{len(findings)} finding(s) go to the configured model."]})
     if answer is not None:
         result.update(_opinions(answer, findings, texts))
-        result["run_id"] = _save_run(data_dir, result)
+        result["run_id"] = save_run(data_dir, result)
     return result

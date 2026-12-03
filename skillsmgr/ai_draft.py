@@ -8,8 +8,9 @@ from pathlib import Path
 from . import scopes, validator
 from .loader import scan_dir
 from .ai import AiError, AiRun, untrusted_block
+from .ai_runs import save_run
 from .ai_skills import (MAX_LISTED, _egress, _generation_request, _GEN_SYSTEM, _hidden,
-                        _items, _listing_text, _route, _save_run, normalize_prompts)
+                        _items, _listing_text, _route, normalize_prompts)
 
 MAX_BRIEF = 10_000
 MAX_DRAFT = 64_000
@@ -263,5 +264,5 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
             result['status'] = 'verified' if verification['complete'] else 'unverified'
     result['run'] = run.label()
     if not estimate:
-        result['run_id'] = _save_run(data_dir, result)
+        result['run_id'] = save_run(data_dir, result)
     return result

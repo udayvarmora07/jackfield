@@ -24,7 +24,7 @@ class LocalOnlyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(ai_explain, "_record", return_value=record), \
              patch.object(ai_explain, "_files", return_value=[]), \
              patch.object(ai_explain, "AiRun", side_effect=AssertionError("provider prepared")), \
-             patch.object(ai_explain, "_save_run", side_effect=AssertionError("run saved")):
+             patch.object(ai_explain, "save_run", side_effect=AssertionError("run saved")):
             result = ai_explain.explain_findings(Path(tmp), {"scope": "codex", "name": "example", "local_only": True})
             self.assertTrue(result["local_only"])
             self.assertFalse(result["clean"])
