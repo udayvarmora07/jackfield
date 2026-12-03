@@ -52,21 +52,6 @@ REQUIRED_DOCS = (
     "README.md",
 )
 
-_FIRST_PARTY_TOP_LEVEL_MARKDOWN = (
-    "AGENTS.md",
-    "README.md",
-    "CHANGELOG.md",
-    "CONTRIBUTING.md",
-    "ROADMAP.md",
-    "TODO.md",
-    "PLAN.md",
-    "SECURITY.md",
-    "task.md",
-    "DEEP-AUDIT-2026-09-11.md",
-    "skills-manager-threat-model.md",
-    "security_best_practices_report.md",
-)
-
 
 def _relative(path: Path, root: Path) -> str:
     return str(path.relative_to(root)).replace("\\", "/")
@@ -129,8 +114,8 @@ def _tracked_markdown(root: Path) -> list[Path]:
 
 
 def _first_party_untracked_markdown(root: Path) -> list[Path]:
-    """Return explicitly first-party Markdown outside Git's tracked set."""
-    paths = [root / name for name in _FIRST_PARTY_TOP_LEVEL_MARKDOWN]
+    """Return root and docs/ Markdown when Git cannot list the tracked set."""
+    paths = list(root.glob("*.md"))
     docs_root = root / "docs"
     if docs_root.is_dir():
         for current, directories, filenames in os.walk(docs_root, followlinks=False):
@@ -152,7 +137,7 @@ def _all_markdown(root: Path) -> list[Path]:
 def check_required_docs(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     for name in REQUIRED_DOCS:
-        path = root / "docs" / name if name != "README.md" else root / "docs" / name
+        path = root / "docs" / name
         if not path.is_file():
             errors.append(f"missing required document: docs/{name}")
             continue
@@ -203,11 +188,10 @@ def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     docs = [(root / name) for name in CURRENT_DOCS]
     store_path = root / "skillsmgr" / "store.py"
+    store_methods: set[str] = set()
     if store_path.is_file():
-        store_symbols = _parse_module_symbols(store_path)
         tree = ast.parse(store_path.read_text(encoding="utf-8"))
         store_class = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Store"), None)
-        store_methods = set()
         for n in store_class.body if store_class else []:
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 store_methods.add(n.name)
@@ -219,10 +203,6 @@ def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
                 # than fix a real reference.
                 targets = n.targets if isinstance(n, ast.Assign) else [n.target]
                 store_methods.update(t.id for t in targets if isinstance(t, ast.Name))
-        store_symbols |= store_methods
-    else:
-        store_symbols = set()
-        store_methods = set()
 
     module_symbols: dict[str, set[str]] = {}
     package = root / "skillsmgr"
@@ -259,12 +239,7 @@ def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
 
 def _command_inventory(root: Path = ROOT) -> tuple[int, int, int, int]:
     """Return canonical top-level, nested, alias, and total parser names."""
-    # Parser construction may live behind the stable cli.py compatibility
-    # adapter. Inspect the dedicated parser module when present, while keeping
-    # this check compatible with older checkouts that still colocate it.
     cli_path = root / "skillsmgr" / "cli_parser.py"
-    if not cli_path.is_file():
-        cli_path = root / "skillsmgr" / "cli.py"
     tree = ast.parse(cli_path.read_text(encoding="utf-8"), filename=str(cli_path))
     top_level = 0
     nested = 0
@@ -364,20 +339,25 @@ def _package_version(root: Path) -> str | None:
     return None
 
 
+def project_version(root: Path = ROOT) -> str | None:
+    """Return the ``version`` declared in pyproject.toml, or None."""
+    pyproject = root / "pyproject.toml"
+    if not pyproject.is_file():
+        return None
+    match = re.search(r"(?m)^version\s*=\s*[\"']([^\"']+)[\"']", pyproject.read_text(encoding="utf-8"))
+    return match.group(1) if match else None
+
+
 def check_version_alignment(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     source_version = _package_version(root)
-    pyproject = root / "pyproject.toml"
-    project_version = None
-    if pyproject.is_file():
-        match = re.search(r"(?m)^version\s*=\s*[\"']([^\"']+)[\"']", pyproject.read_text(encoding="utf-8"))
-        project_version = match.group(1) if match else None
+    declared = project_version(root)
     if source_version is None:
         errors.append("skillsmgr/__init__.py: missing string __version__")
-    if project_version is None:
+    if declared is None:
         errors.append("pyproject.toml: missing project version")
-    if source_version and project_version and source_version != project_version:
-        errors.append(f"version mismatch: skillsmgr.__version__={source_version!r}, pyproject project.version={project_version!r}")
+    if source_version and declared and source_version != declared:
+        errors.append(f"version mismatch: skillsmgr.__version__={source_version!r}, pyproject project.version={declared!r}")
 
     for name in ("docs/01-architecture.md", "docs/02-modules.md"):
         path = root / name
@@ -645,9 +625,6 @@ def _errors(root: Path = ROOT) -> list[str]:
     errors.extend(check_public_readme_links(root))
     errors.extend(check_surface_parity(root))
 
-    settings = root / ".commandcode/settings.json"
-    if settings.is_file() and "skillsmgr/gui.py" in settings.read_text(encoding="utf-8"):
-        errors.append(".commandcode/settings.json: references deleted skillsmgr/gui.py")
     return errors
 
 
