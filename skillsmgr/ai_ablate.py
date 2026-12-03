@@ -29,6 +29,7 @@ from pathlib import Path
 from . import ai_concise, ai_evals, ai_runs, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun
 from .ai_runs import evidence, save_run
+from .ai_parse import bounded_int, estimate_flag
 from .tokens import count_tokens
 
 MARGIN = 0.10
@@ -74,9 +75,7 @@ def _without(body: str, section: dict) -> str:
 def _chosen(listed: list, value):
     if value is None:
         return None
-    if type(value) is not int or not 0 <= value < len(listed):
-        raise AiError('choose one of the listed sections', 'ai-input')
-    return listed[value]
+    return listed[bounded_int(value, 0, len(listed) - 1, 'choose one of the listed sections')]
 
 
 def _library_skill(store, name) -> tuple[dict, dict, dict, str, str, str, str]:
@@ -170,10 +169,8 @@ def _ladder(name: str) -> list:
 
 
 def _stage_removal(store, target, files, directories, digest, primary, prefix, body, proposed, run, section):
-    provenance = {'feature': 'ablate', 'model': run.config['model'], 'provider': run.config['label'],
-                  'local': bool(run.config['local']),
-                  'request': f'Remove section "{section["heading"]}"'[:_REQUEST_SUMMARY],
-                  'section': section['heading'][:40]}
+    provenance = run.provenance(f'Remove section "{section["heading"]}"'[:_REQUEST_SUMMARY],
+                                section['heading'][:40])
     disk = proposed.replace('\n', '\r\n') if prefix.endswith('\r\n') else proposed
     review = ai_concise._stage(store.data_dir, target, files, directories, digest, primary, prefix,
                                {'body': disk, 'references': []}, local_edit=True, provenance=provenance)
@@ -219,8 +216,7 @@ def _placebo(value) -> bool:
 
 
 def _egress(run: AiRun, name: str, count: int, trials: int, section, variants: int) -> str:
-    where = ('a model running on this machine' if run.config['local']
-             else f"{run.config['label']} ({run.config['base_url']})")
+    where = run.destination()
     what = 'without the skill' if section is None else f'without the section "{section["heading"]}"'
     placebo = ', and with same-length filler in its place' if variants == 3 else ''
     return (f"{name}'s SKILL.md and {count} eval prompts (with their input files) go to {where}, "
@@ -286,7 +282,7 @@ def ablate(store, payload: dict) -> dict:
     cases = ai_evals._cases(skill_dir, 10 if payload.get('max_cases') is None else payload['max_cases'])
     documents, remaining = _documents(prefix, body, section, _placebo(payload.get('placebo')))
     prompts = {case['id']: ai_evals._case_prompt(skill_dir, case) for case in cases}
-    estimate = payload.get('estimate') is True
+    estimate = estimate_flag(payload)
     run = AiRun(store.data_dir, 'ablate', estimate_only=estimate)
     plan = run.review_plan(payload, [name, digest, None if section is None else
                                      [section['index'], section['start'], section['end']],

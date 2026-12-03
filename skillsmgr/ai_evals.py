@@ -24,6 +24,7 @@ from . import evals, trial_stats
 from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import save_run
 from .ai_trials import run_trials, system_for, trial_count
+from .ai_parse import bounded_int, estimate_flag
 from .errors import StoreError
 from .path_safety import contained_path
 from .names import validate_skill_name
@@ -47,8 +48,7 @@ def _cases(skill_dir: Path, limit) -> list[dict]:
     errors = [i["message"] for i in report["issues"] if i["level"] == "error"]
     if errors:
         raise AiError(f"evals.json has problems: {errors[0]}", "ai-input")
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_CASES_PER_RUN:
-        raise AiError(f"max_cases must be 1 to {MAX_CASES_PER_RUN}", "ai-input")
+    bounded_int(limit, 1, MAX_CASES_PER_RUN, f"max_cases must be 1 to {MAX_CASES_PER_RUN}")
     return report["cases"][:limit]
 
 
@@ -121,8 +121,7 @@ def _record_trials(store, name: str, cases: list, runs: list) -> dict:
 
 
 def _egress(run: AiRun, name: str, count: int, trials: int) -> str:
-    where = ("a model running on this machine" if run.config["local"]
-             else f"{run.config['label']} ({run.config['base_url']})")
+    where = run.destination()
     times = "twice" if trials == 1 else f"{trials * 2} times"
     return (f"{name}'s SKILL.md and {count} eval prompts (with their input files) go to {where}, "
             f"each case {times} (with and without the skill).")
@@ -144,7 +143,7 @@ def run_evals(store, payload: dict) -> dict:
         if (skill_dir / "SKILL.md").is_file() else ""
     if not body:
         raise AiError("this skill's SKILL.md cannot be read (it may be turned off)", "ai-input")
-    run = AiRun(store.data_dir, "eval-run", estimate_only=bool(payload.get("estimate")))
+    run = AiRun(store.data_dir, "eval-run", estimate_only=estimate_flag(payload))
     systems = {"with_skill": system_for(body), "without_skill": system_for("")}
     prompts = [_case_prompt(skill_dir, case) for case in cases]
     runs = _by_trial(cases, run_trials(run, prompts, systems, trials), trials)

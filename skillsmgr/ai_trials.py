@@ -12,7 +12,8 @@ import time
 from typing import NamedTuple
 
 from . import evals
-from .ai import AiError, AiRun
+from .ai import AiRun
+from .ai_parse import bounded_int
 
 __all__ = ["APPLICABLE", "BASE", "FOLLOW", "MAX_EVAL_OUTPUT", "MAX_TRIALS", "Trial", "run_trials",
            "system_for", "trial_count"]
@@ -41,9 +42,7 @@ class Trial(NamedTuple):
 def trial_count(value) -> int:
     if value is None:
         return 1
-    if type(value) is not int or not 1 <= value <= MAX_TRIALS:
-        raise AiError(f"trials must be a whole number from 1 to {MAX_TRIALS}", "ai-input")
-    return value
+    return bounded_int(value, 1, MAX_TRIALS, f"trials must be a whole number from 1 to {MAX_TRIALS}")
 
 
 def system_for(document: str, lead: str = FOLLOW) -> str:

@@ -12,6 +12,7 @@ from .ai import AiError, AiRun, untrusted_block
 from .ai_concise import _guard_available
 from .ai_skills import _listing_text
 from .ai_runs import save_run
+from .ai_parse import estimate_flag
 from .context import bound_store
 from .file_reads import open_directory
 from .loader import scan_dir
@@ -219,7 +220,7 @@ def suggest_profile(data_dir: Path, payload: dict, *, allowed_roots=None) -> dic
               'profile': None, 'dropped_names': 0, 'egress': [], 'run': None}
     if not skills:
         return result
-    estimate = bool(payload.get('estimate'))
+    estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'suggest-profile', estimate_only=estimate)
     user = ('Project metadata:\n' + untrusted_block('project-metadata', json.dumps(signals, sort_keys=True))
             + '\n\nAvailable skills:\n' + untrusted_block('skill-listing', json.dumps(skills, sort_keys=True))

@@ -42,6 +42,7 @@ from urllib.parse import urlparse
 
 from . import key_support
 from .ai_errors import AiError
+from .ai_parse import bounded_int
 from .ai_runs import save_run
 from .atomic_io import atomic_write_text, mutation_lock
 from .path_safety import mkdir_private
@@ -198,10 +199,8 @@ def _is_loopback(host: str) -> bool:
 def _cap(value, default: int, name: str) -> int:
     if value is None or value == "":
         return default
-    if isinstance(value, bool) or not isinstance(value, int) or not 1_000 <= value <= MAX_CAP_TOKENS:
-        raise AiError(f"{name} must be an integer between 1000 and {MAX_CAP_TOKENS}",
-                      "ai-settings")
-    return value
+    return bounded_int(value, 1_000, MAX_CAP_TOKENS,
+                       f"{name} must be an integer between 1000 and {MAX_CAP_TOKENS}", "ai-settings")
 
 
 #: Operator opt-in: the one custom endpoint an environment key may be sent to.
@@ -1012,6 +1011,18 @@ class AiRun:
         if not self.estimate_only and payload.get('plan') != digest:
             raise AiError('the inputs or model connection changed. Preview the request again', 'ai-conflict', 409)
         return {'plan': digest, 'destination': destination['base_url']}
+
+    def destination(self) -> str:
+        """Where requests go, in the words of every egress notice."""
+        if self.config["local"]:
+            return "a model running on this machine"
+        return f"{self.config['label']} ({self.config['base_url']})"
+
+    def provenance(self, request: str, section: str) -> dict:
+        """Who proposed a staged edit, for its review record."""
+        return {"feature": self.feature, "model": self.config["model"],
+                "provider": self.config["label"], "local": bool(self.config["local"]),
+                "request": request, "section": section}
 
     def label(self) -> dict:
         """Provenance attached to every result: who answered, what it cost."""

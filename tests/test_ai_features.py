@@ -319,6 +319,16 @@ class AiFeatureTests(unittest.TestCase):
         self.assertGreater(result["run"]["estimated_input_tokens"], 0)
         self.assertTrue(any("3 skills" in line for line in result["egress"]))
 
+    def test_any_truthy_estimate_flag_is_a_free_estimate(self):
+        # `1` used to be an estimate for most features but a paid send for copy-diff.
+        self._configure()
+        for flag in (True, 1, "yes"):
+            with self.subTest(flag=flag):
+                result = ai_review.explain_copy_diff(
+                    self.store.data_dir, {"before": "a\n", "after": "b\n", "estimate": flag})
+                self.assertTrue(result["run"]["estimate_only"])
+        self.assertEqual(FakeProvider.calls, [])
+
     def test_trigger_test_finds_the_skill_that_never_fires(self):
         self._configure()
         result = ai_skills.trigger_test(self.store.data_dir, {

@@ -9,6 +9,7 @@ from pathlib import Path
 from . import ai_concise, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun, _validated_model, untrusted_block
 from .ai_runs import evidence, save_run
+from .ai_parse import answer_field, estimate_flag
 from .atomic_io import is_sha256_hex
 
 
@@ -64,7 +65,7 @@ def _check_revision(payload: dict, document: bytes, digest: str) -> bool:
     observed = payload.get('document_hash')
     if not is_sha256_hex(observed) or hashlib.sha256(document).hexdigest() != observed:
         raise AiError('the skill changed on disk. Reopen it before editing', 'ai-conflict', 409)
-    estimate = payload.get('estimate') is True
+    estimate = estimate_flag(payload)
     if not estimate and payload.get('tree_hash') != digest:
         raise AiError('the skill folder changed. Preview the request again', 'ai-conflict', 409)
     return estimate
@@ -89,9 +90,8 @@ def propose_edit(data_dir: Path, payload: dict) -> dict:
               'egress': ['Your edit request, current editor instructions, and optional example go to the configured model.']}
     if estimate:
         return result
-    provenance = {'feature': 'edit-skill', 'model': run.config['model'], 'provider': run.config['label'],
-                  'local': bool(run.config['local']), 'request': instruction[:_REQUEST_SUMMARY],
-                  'section': 'selection' if payload.get('selection') is not None else 'whole body'}
+    provenance = run.provenance(instruction[:_REQUEST_SUMMARY],
+                                'selection' if payload.get('selection') is not None else 'whole body')
     return _review_edit(data_dir, target, files, directories, primary, prefix, current, body,
                         (start, end), answer, {**result, 'provenance': provenance})
 
@@ -101,7 +101,7 @@ def _disk_body(body: str, prefix: str) -> str:
 
 
 def _review_edit(data_dir, target, files, directories, primary, prefix, current, body, selection, answer, result):
-    replacement = answer.get('replacement') if isinstance(answer, dict) else None
+    replacement = answer_field(answer, 'replacement')
     if not isinstance(replacement, str) or '\x00' in replacement or len(replacement) > ai_concise.MAX_BODY:
         raise AiError('model returned an invalid replacement', 'ai-bad-output', 502)
     start, end = selection
@@ -190,7 +190,7 @@ def select_hunks(data_dir: Path, payload: dict) -> dict:
     """
     payload = payload if isinstance(payload, dict) else {}
     review = source_update.read_update_review(data_dir, payload.get('review_id'))
-    if (review['review_state'] != 'pending' or review.get('source', {}).get('value') != 'skillsmgr-ai-edit'
+    if (review['review_state'] != 'pending' or review.get('source', {}).get('value') != ai_concise.LOCAL_EDIT_SOURCE
             or not review['validation'].get('valid')):
         raise AiError('a pending, valid AI edit review is required', 'ai-conflict', 409)
     before = _text(payload.get('body'), ai_concise.MAX_BODY, 'editor instructions', allow_empty=True)
@@ -336,7 +336,7 @@ def compare_edit(data_dir: Path, payload: dict) -> dict:
     documents = _review_documents(data_dir, review)
     if payload.get('without_skill') is True:
         documents['without_skill'] = ''
-    estimate = payload.get('estimate') is True
+    estimate = estimate_flag(payload)
     trials = ai_trials.trial_count(payload.get('trials'))
     alternate = _validated_model(payload['comparison_model']) if payload.get('comparison_model') else None
     run = AiRun(data_dir, 'compare-edit', estimate_only=estimate)

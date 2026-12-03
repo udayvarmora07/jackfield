@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import ai, ai_runs, ai_skills, ai_trigger_evidence, cli, cli_ai, context
+from skillsmgr import ai, ai_runs, ai_skills, ai_trigger_evidence, cli, context
 from tests.test_ai_features import FakeProvider, SECRET
 from tools.ai_fidelity import run as fidelity
 
@@ -292,7 +292,7 @@ class AiCliTests(unittest.TestCase):
             return result
 
         FakeProvider.calls = []
-        with mock.patch.object(cli_ai, "_validate_baseline", side_effect=change_after_validation):
+        with mock.patch.object(ai_trigger_evidence, "validate_baseline", side_effect=change_after_validation):
             code, report, _ = self.invoke("--run", "--seed", "17", "--repeats", "2",
                                          "--baseline", baseline, "--fail-on-regression")
         self.assertEqual(code, 0)

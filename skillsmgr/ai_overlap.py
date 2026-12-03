@@ -21,8 +21,9 @@ from pathlib import Path
 
 from . import hygiene, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _items, build_listing
+from .ai_skills import build_listing
 from .ai_runs import save_run
+from .ai_parse import answer_field, bounded_int, clip, estimate_flag, items, quote_in, squash
 
 MAX_PAIRS = 12
 MAX_BODY_CHARS = 2_500
@@ -111,27 +112,23 @@ def _judge_request(first: dict, second: dict) -> str:
               '"merged_description":"<if merge, a description for the merged skill, else empty>"}')
 
 
-def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", str(text)).strip().lower()
-
-
 def _verified_conflicts(answer, first: dict, second: dict) -> tuple[list[dict], int]:
     """Keep conflicts whose quotes really occur in the skills they cite."""
-    haystack_a = _norm(f"{first.get('description') or ''} {first.get('body') or ''}")
-    haystack_b = _norm(f"{second.get('description') or ''} {second.get('body') or ''}")
+    haystack_a = squash(f"{first.get('description') or ''} {first.get('body') or ''}")
+    haystack_b = squash(f"{second.get('description') or ''} {second.get('body') or ''}")
     kept, dropped = [], 0
-    for item in _items(answer, "conflicts")[:6]:
-        qa, qb = _norm(item.get("a_quote", "")), _norm(item.get("b_quote", ""))
-        if len(qa) >= 8 and len(qb) >= 8 and qa in haystack_a and qb in haystack_b:
+    for item in items(answer, "conflicts")[:6]:
+        qa, qb = squash(item.get("a_quote", "")), squash(item.get("b_quote", ""))
+        if quote_in(qa, haystack_a, 8) and quote_in(qb, haystack_b, 8):
             kept.append({"a_quote": str(item["a_quote"])[:300], "b_quote": str(item["b_quote"])[:300],
-                         "why": str(item.get("why") or "")[:300]})
+                         "why": clip(item.get("why"), 300)})
         else:
             dropped += 1
     return kept, dropped
 
 
 def _text(answer, key: str, limit: int) -> str:
-    value = answer.get(key) if isinstance(answer, dict) else None
+    value = answer_field(answer, key)
     return re.sub(r"\s+", " ", value).strip()[:limit] if isinstance(value, str) else ""
 
 
@@ -139,13 +136,13 @@ def _one_order(run: AiRun, first: dict, second: dict) -> dict | None:
     answer = run.ask_json(_JUDGE_SYSTEM, _judge_request(first, second), max_output=900)
     if answer is None:
         return None
-    relation = answer.get("relation") if isinstance(answer, dict) else None
+    relation = answer_field(answer, "relation")
     conflicts, dropped = _verified_conflicts(answer, first, second)
     shared = [str(s)[:300] for s in (answer.get("shared_requests") or [])
               if isinstance(s, str)][:4] if isinstance(answer, dict) else []
-    action = answer.get("recommendation") if isinstance(answer, dict) else None
+    action = answer_field(answer, "recommendation")
     return {"relation": relation if relation in _RELATIONS else "unknown",
-            "router_confusion": bool(answer.get("router_confusion")) if isinstance(answer, dict) else False,
+            "router_confusion": bool(answer_field(answer, "router_confusion")),
             "shared_requests": shared, "conflicts": conflicts, "unverified_quotes": dropped,
             "recommendation": action if action in _ACTIONS else "keep-both",
             "boundaries": {first["name"]: _text(answer, "a_boundary", 400),
@@ -156,9 +153,9 @@ def _one_order(run: AiRun, first: dict, second: dict) -> dict | None:
 def _merged_conflicts(forward: list[dict], backward: list[dict]) -> list[dict]:
     """Union of both orders' conflicts, re-oriented so ``a_quote`` is always skill A."""
     merged = list(forward)
-    seen = {(_norm(c["a_quote"]), _norm(c["b_quote"])) for c in forward}
+    seen = {(squash(c["a_quote"]), squash(c["b_quote"])) for c in forward}
     for c in backward:
-        key = (_norm(c["b_quote"]), _norm(c["a_quote"]))
+        key = (squash(c["b_quote"]), squash(c["a_quote"]))
         if key not in seen:
             seen.add(key)
             merged.append({"a_quote": c["b_quote"], "b_quote": c["a_quote"], "why": c["why"]})
@@ -203,14 +200,12 @@ def overlap_judge(data_dir: Path, payload: dict) -> dict:
     payload = payload if isinstance(payload, dict) else {}
     listing = build_listing(payload.get("scope"))
     explicit = _explicit_pairs(payload.get("pairs"))
-    limit = payload.get("max_pairs") or 6
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_PAIRS:
-        raise AiError(f"max_pairs must be 1 to {MAX_PAIRS}", "ai-input")
+    limit = bounded_int(payload.get("max_pairs") or 6, 1, MAX_PAIRS, f"max_pairs must be 1 to {MAX_PAIRS}")
     names = {e["name"] for e in listing["entries"]}
     records = _records_with_bodies(listing["scope"], names)
     candidates = candidate_pairs(listing, records, explicit)
     chosen = candidates[:limit]
-    estimate = bool(payload.get("estimate"))
+    estimate = estimate_flag(payload)
     run = AiRun(data_dir, "overlap-judge", estimate_only=estimate)
     judged = []
     for pair in chosen:
@@ -219,8 +214,7 @@ def overlap_judge(data_dir: Path, payload: dict) -> dict:
         backward = _one_order(run, second, first)
         if forward and backward:
             judged.append({**pair, **_combine(forward, backward)})
-    where = ("a model running on this machine" if run.config["local"]
-             else f"{run.config['label']} ({run.config['base_url']})")
+    where = run.destination()
     result = {
         "kind": "overlap-judge", "scope": listing["scope"],
         "candidates_found": len(candidates), "pairs_judged": len(chosen),
