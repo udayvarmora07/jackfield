@@ -42,6 +42,7 @@ MARKDOWN_SHA256 = "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778
 #: tool safely.  Shipping it as package data is what makes it reachable; the
 #: checks below are what stop that from silently regressing.
 EXAMPLES_ROOT = Path("skillsmgr") / "examples"
+COMPLETION_FILES = ("skills-mgr.bash", "_skills-mgr")
 
 # The probe runs as installed code, with no source checkout on sys.path.
 INSTALL_PROBE = """
@@ -480,10 +481,10 @@ def inspect_archive(path: Path, project_root: Path = ROOT) -> ArchiveReport:
         if unexpected:
             details.append(f"unexpected={unexpected}")
         raise AssertionError(f"{path.name} web UI package-data mismatch: " + "; ".join(details))
-    completion_members = {"skillsmgr/completions/skills-mgr.bash", "skillsmgr/completions/_skills-mgr"}
+    completion_members = {f"skillsmgr/completions/{name}" for name in COMPLETION_FILES}
     if {name for name in files if name.startswith("skillsmgr/completions/")} != completion_members:
         raise AssertionError(f"{path.name} completion package-data members differ from expected")
-    for name in ("skills-mgr.bash", "_skills-mgr"):
+    for name in COMPLETION_FILES:
         member = f"skillsmgr/completions/{name}"
         source = project_root / member
         if not source.is_file() or files.get(member) != source.read_bytes():
@@ -535,7 +536,7 @@ def _venv_python(venv_dir: Path) -> Path:
     return venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
-def _create_install_venv(venv_dir: Path, *, env: Mapping[str, str]) -> Path:
+def create_install_venv(venv_dir: Path, *, env: Mapping[str, str]) -> Path:
     """Bootstrap from the real interpreter so a launcher symlink supplies no home path."""
     try:
         interpreter = Path(sys.executable).resolve(strict=True)
@@ -558,7 +559,7 @@ def clean_install(artifact: Path, temporary_root: Path, *, wheelhouse: Path | No
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     env["PIP_CONFIG_FILE"] = os.devnull
-    python = _create_install_venv(venv_dir, env=env)
+    python = create_install_venv(venv_dir, env=env)
     pip = [str(python), "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "install"]
     if not artifact.name.endswith(".whl"):
         source = (["--index-url", "https://pypi.org/simple"] if wheelhouse is None else
@@ -637,34 +638,12 @@ def run_check(project_root: Path = ROOT, *, install: bool = False, require_build
                 file=sys.stderr,
             )
             return 1
-        try:
-            reports = [inspect_archive(wheels[0], project_root), inspect_archive(sdists[0], project_root)]
-        except (AssertionError, *_ARCHIVE_ERRORS) as exc:
-            print(f"FAIL: {exc}", file=sys.stderr)
-            return 1
-        for report in reports:
-            print(
-                f"PASS: {report.kind} {report.path.name} ({len(report.webui_members)} web UI files; "
-                f"{len(report.example_members)} example files; "
-                f"Vue {report.vue_size} bytes; {report.license_expression} license)"
-            )
-        if install:
-            # Release jobs inspect exact artifacts and then install those exact
-            # artifacts; a silently ignored --install would look like verified
-            # installation without running one.
-            with tempfile.TemporaryDirectory(prefix="skillsmgr-package-install-") as temp:
-                temp_root = Path(temp)
-                try:
-                    for artifact in (wheels[0], sdists[0]):
-                        clean_install(artifact, temp_root, wheelhouse=wheelhouse)
-                        print(f"PASS: clean install {artifact.name}")
-                except (BuildUnavailable, BuildFailed, AssertionError) as exc:
-                    print(f"UNAVAILABLE: {exc}" if isinstance(exc, BuildUnavailable) else f"FAIL: {exc}", file=sys.stderr)
-                    return 2 if isinstance(exc, BuildUnavailable) and not require_build else 1
-        return 0
+        return _verify_artifacts(
+            wheels[0], sdists[0], project_root=project_root, install=install,
+            require_build=require_build, wheelhouse=wheelhouse,
+        )
     with tempfile.TemporaryDirectory(prefix="skillsmgr-package-check-") as temp:
-        temp_root = Path(temp)
-        output_dir = temp_root / "dist"
+        output_dir = Path(temp) / "dist"
         try:
             wheel, sdist = build_distributions(project_root, output_dir)
         except BuildUnavailable as exc:
@@ -674,25 +653,36 @@ def run_check(project_root: Path = ROOT, *, install: bool = False, require_build
         except (BuildFailed, AssertionError, ValueError) as exc:
             print(f"FAIL: {exc}", file=sys.stderr)
             return 1
+        return _verify_artifacts(
+            wheel, sdist, project_root=project_root, install=install,
+            require_build=require_build, wheelhouse=wheelhouse,
+        )
+
+
+def _verify_artifacts(wheel: Path, sdist: Path, *, project_root: Path, install: bool,
+                      require_build: bool, wheelhouse: Path | None) -> int:
+    """Inspect one wheel and one sdist, then optionally install each cleanly."""
+    try:
+        reports = [inspect_archive(wheel, project_root), inspect_archive(sdist, project_root)]
+    except (AssertionError, *_ARCHIVE_ERRORS) as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+    for report in reports:
+        print(
+            f"PASS: {report.kind} {report.path.name} ({len(report.webui_members)} web UI files; "
+            f"{len(report.example_members)} example files; "
+            f"Vue {report.vue_size} bytes; {report.license_expression} license)"
+        )
+    if not install:
+        return 0
+    with tempfile.TemporaryDirectory(prefix="skillsmgr-package-install-") as temp:
         try:
-            reports = [inspect_archive(wheel, project_root), inspect_archive(sdist, project_root)]
-        except (AssertionError, *_ARCHIVE_ERRORS) as exc:
-            print(f"FAIL: {exc}", file=sys.stderr)
-            return 1
-        for report in reports:
-            print(
-                f"PASS: {report.kind} {report.path.name} ({len(report.webui_members)} web UI files; "
-                f"{len(report.example_members)} example files; "
-                f"Vue {report.vue_size} bytes; {report.license_expression} license)"
-            )
-        if install:
-            try:
-                for artifact in (wheel, sdist):
-                    clean_install(artifact, temp_root, wheelhouse=wheelhouse)
-                    print(f"PASS: clean install {artifact.name}")
-            except (BuildUnavailable, BuildFailed, AssertionError) as exc:
-                print(f"UNAVAILABLE: {exc}" if isinstance(exc, BuildUnavailable) else f"FAIL: {exc}", file=sys.stderr)
-                return 2 if isinstance(exc, BuildUnavailable) and not require_build else 1
+            for artifact in (wheel, sdist):
+                clean_install(artifact, Path(temp), wheelhouse=wheelhouse)
+                print(f"PASS: clean install {artifact.name}")
+        except (BuildUnavailable, BuildFailed, AssertionError) as exc:
+            print(f"UNAVAILABLE: {exc}" if isinstance(exc, BuildUnavailable) else f"FAIL: {exc}", file=sys.stderr)
+            return 2 if isinstance(exc, BuildUnavailable) and not require_build else 1
     return 0
 
 
