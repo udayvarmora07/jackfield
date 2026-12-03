@@ -28,7 +28,6 @@ from pathlib import Path
 
 from . import paths
 from . import path_safety
-from . import __version__
 from .diagnostics import diagnose as _diagnose
 from .atomic_io import atomic_write_text, mutation_lock
 from .atomic_io import BACKUP_MARKER, is_temporary_file, is_transaction_artifact, move_trash_tree, stage_sibling
@@ -692,18 +691,24 @@ def _record_imported_skill(store: "Store", name: str) -> None:
         store._commit_history(conn, name, "import")
 
 
-def _restore_full_entries(
-    store: "Store", entries: list[tuple[str, str, Path, Path]], *, replace: bool,
-    checked_entries=None, check_destination=None
-) -> tuple[list[str], list[str], list[str], bool]:
-    """Serialize with library and trash mutations, template creation and catalog edits."""
+@contextmanager
+def _full_import_locks(store: "Store"):
+    """The mutation locks a full import holds: library, trash, templates and catalog."""
     with (
         mutation_lock(index_lock_path(store.skills_dir)),
         mutation_lock(_trash_lock_dir(store.trash_dir)),
         mutation_lock(store.templates_dir),
         mutation_lock(catalog_path(store.data_dir)),
-        _driver_errors("reconciling imported trash"),
     ):
+        yield
+
+
+def _restore_full_entries(
+    store: "Store", entries: list[tuple[str, str, Path, Path]], *, replace: bool,
+    checked_entries=None, check_destination=None
+) -> tuple[list[str], list[str], list[str], bool]:
+    """Serialize with library and trash mutations, template creation and catalog edits."""
+    with _full_import_locks(store), _driver_errors("reconciling imported trash"):
         return _archive.restore_full_payload(
             entries, replace=replace, reconcile_trash=partial(_record_restored_trash, store),
             checked_entries=checked_entries, check_destination=check_destination
@@ -773,10 +778,7 @@ def _checked_archive_lock(func):
     def run(store, archive, force=False, full=False, *, preview=False, plan_id=None):
         if preview or plan_id is None:
             return func(store, archive, force=force, full=full, preview=preview)
-        with (mutation_lock(index_lock_path(store.skills_dir)),
-              mutation_lock(_trash_lock_dir(store.trash_dir)),
-              mutation_lock(store.templates_dir),
-              mutation_lock(catalog_path(store.data_dir))):
+        with _full_import_locks(store):
             return func(store, archive, force=force, full=full, preview=preview, plan_id=plan_id)
     return run
 
@@ -1328,7 +1330,6 @@ class Store:
         )
 
     def _list_uncached(self) -> list[dict]:
-        """Return installed skills (active and disabled) sorted by name."""
         on_disk = self._skill_names_on_disk()
         rows = self._index_rows(
             "SELECT name, status, description, category, license, version, "
@@ -1453,7 +1454,6 @@ class Store:
         )
 
     def _search_uncached(self, term: str) -> list[dict]:
-        """Case-insensitive search over name, description and body."""
         on_disk = self._skill_names_on_disk()
         rows = self._index_rows(
             "SELECT name, description, category, license, version, disabled, "
@@ -2065,22 +2065,7 @@ class Store:
         requested, dest = _prepare_export_destination(self, dest)
         source_revisions = _archive.export_root_revisions(_export_roots(self, full))
         entries = self._scan_dir(self.skills_dir)
-        manifest = {
-            "app": "skills-mgr",
-            "version": __version__,
-            "created": now_iso(),
-            "full": bool(full),
-            "skills": [
-                {
-                    "name": e["name"],
-                    "description": e["description"],
-                    "license": e["license"],
-                    "version": e["version"],
-                    "category": e["category"],
-                }
-                for e in entries
-            ],
-        }
+        manifest = _archive.new_manifest(entries, full=full)
         trash_names: list[str] = []
         template_names: list[str] = []
         catalog_payload = b""

@@ -98,7 +98,7 @@ def _probe_once(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
     probing with it made the same store report drift on one version and raise
     ``SkillNotFound`` on another -- issue #13's contract, silently split by
     the interpreter.  Stat-ing directly tells "absent" apart from "cannot be
-    read" on every supported version (3.10-3.14).
+    read" on every supported version (3.11-3.14).
 
     ``conflict`` is the same answer :func:`conflicting_documents` gives, taken
     from the probe this function has to make anyway instead of re-stat'ing
@@ -461,7 +461,7 @@ def document_cache_size() -> int:
 
 
 def clear_document_cache() -> None:
-    """Drop every derived record.  Nothing on disk is affected."""
+    """Drop every derived record.  Nothing on disk is affected.  Used by tests only."""
     with _document_cache_lock:
         _document_cache.clear()
 

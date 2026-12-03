@@ -579,10 +579,10 @@ def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
     return entries
 
 
-def _enrich_global_row(
+def stamp_global_row(
     r: dict, store: Store, physical_root: str, parents: dict[str, str] | None = None
 ) -> None:
-    """Stamp the global-scope fields on one row from ``Store.list()``."""
+    """Stamp one ``Store.list()`` row with its scope, physical-path and token fields."""
     r["scope"] = "global"
     r["scope_label"] = "Global"
     if not r.get("path"):
@@ -624,12 +624,19 @@ def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[di
         physical_root = str(store.skills_dir.resolve())
         parents: dict[str, str] = {}
         for r in rows:
-            _enrich_global_row(r, store, physical_root, parents)
+            stamp_global_row(r, store, physical_root, parents)
         return _annotate_instance_states(rows)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
     return _scan_agent_scope(scope, include_husks=include_husks, collector=collector)
+
+
+def rows_for_scope(scope_id: str | None) -> list[dict]:
+    """Annotated rows for one scope id, or for every scope when it is ``""``, ``None`` or ``"all"``."""
+    if scope_id in ("all", "", None):
+        return list_all()
+    return scan_scope(scope_id)
 
 
 def _scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> list[dict]:

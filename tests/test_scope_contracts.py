@@ -371,3 +371,20 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGetRawUsesTheBoundStore(IsolatedScopeTestCase):
+    def test_global_fallback_never_reads_the_environment_data_root(self):
+        """An indexed row with no directory must not fall back to ``$SKILLS_MANAGER_DATA``."""
+        bound_data = Path(self._tmp.name) / "bound"
+        bound = scopes.Store(data_dir=bound_data)
+        bound.init_db()
+        bound.create("ghost", "Bound store skill")
+        import shutil
+        shutil.rmtree(bound.skills_dir / "ghost")
+        env_skill = self.store.skills_dir / "ghost"
+        env_skill.mkdir()
+        (env_skill / "SKILL.md").write_text("---\nname: ghost\ndescription: env\n---\nENV\n", encoding="utf-8")
+        context.set_active_store(bound)
+        with self.assertRaises(SkillNotFound):
+            scopes.get_raw("global", "ghost")
