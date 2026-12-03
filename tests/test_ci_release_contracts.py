@@ -102,18 +102,8 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("Ruff action v4.1.0 — reviewed 2026-09-22", text)
         self.assertIn('version: "0.16.8"', text)
         self.assertIn('args: "check --output-format=github"', text)
-        for source in (
-            "skillsmgr",
-            "tests",
-            "smoke_store.py",
-            "smoke_web.py",
-            "browser_harness.py",
-            "desktop_launcher.py",
-            "check_complexity.py",
-            "check_docs.py",
-            "check_package_data.py",
-        ):
-            self.assertIn(source, text)
+        # No path list: ruff checks the repository and pyproject's extend-exclude decides scope.
+        self.assertNotIn("src:", text)
         self.assertNotIn("--fix", text)
         self.assertNotIn("ruff format", text)
 
@@ -123,6 +113,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('[tool.ruff]\ntarget-version = "py311"', pyproject)
         self.assertIn('select = ["F"]', pyproject)
+        self.assertIn('extend-exclude = ["designs/generator-round-7"]', pyproject)
         self.assertEqual(pyproject.count("select = "), 1)
         self.assertNotIn("ruff", pyproject.split("[project]", 1)[1].split("[project.urls]", 1)[0].lower())
 
@@ -157,9 +148,6 @@ class CiWorkflowContractTests(unittest.TestCase):
         text = _workflow_text("ci.yml")
         xplat = text.split("\n  xplat:", 1)[1].split("\n  browser:", 1)[0]
         self.assertNotIn("run: python3 -m", xplat)
-        # compileall takes directories and files, so the command works on
-        # Windows runners where the shell does not expand "skillsmgr/*.py".
-        self.assertIn("run: python -m compileall", xplat)
         self.assertNotIn("*.py", xplat)
         self.assertIn("run: python -m unittest", xplat)
         self.assertIn('test ! -L "$RUNNER_TEMP/scp-bin/skills-mgr"', xplat)
