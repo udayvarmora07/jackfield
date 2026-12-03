@@ -22,6 +22,11 @@ clean wheel and source installs. The isolated OpenCode replay passed its
 12 archived cases with 32 scripted requests. Local timeouts during the
 overlapping runs were followed by clean verification runs.
 
+Both hosted Windows suites exposed a relay test assumption that a 1 MiB
+write would fill the socket buffer and block. The timeout test now
+supplies a partial send and then a timeout, and checks the remaining
+deadline and exact unsent bytes. Real-socket round-trip tests still run.
+
 ## 2026-11-30 — Wireframe rebuilt from the finalized boards
 
 **[NOTE]** The first wireframe was drawn from notes and didn't match the

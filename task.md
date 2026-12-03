@@ -778,6 +778,8 @@ section. Participant research remains in the pilot protocol.
   The guarded replay now checks request limits before sending and validates
   streamed model and usage evidence. The paired OpenRouter path locks the
   simulation and capture to one backend, verified with mocked transports.
+  The writer timeout test now checks a partial send and timeout without
+  depending on the host's socket buffer size.
   The isolated relay passed all 12 archived cases with pinned OpenCode 2.3.2
   and scripted responses. A separate paired run exercised the saved simulator
   and the same relay against a mocked OpenRouter backend. Route-specific

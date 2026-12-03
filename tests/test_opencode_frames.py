@@ -3,6 +3,7 @@ import struct
 import threading
 import time
 import unittest
+from unittest.mock import Mock, call, patch
 
 from tools.ai_fidelity.opencode_frames import read_frame, write_frame
 from tools.ai_fidelity.run import FidelityError
@@ -63,10 +64,17 @@ class FrameTests(unittest.TestCase):
             worker.join()
 
     def test_blocked_writer_times_out(self):
-        self.sender.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
-        with self.assertRaises(FidelityError):
-            write_frame(self.sender, b'R', b'x' * (1024 * 1024),
-                        deadline=time.monotonic() + .03)
+        writer = Mock(spec=socket.socket)
+        writer.send.side_effect = [3, socket.timeout('socket write timed out')]
+        with patch('tools.ai_fidelity.opencode_frames.time.monotonic', side_effect=[10, 10.25]), \
+                self.assertRaises(FidelityError) as caught:
+            write_frame(writer, b'R', b'payload', deadline=11)
+        frame = b'R' + struct.pack('!I', 7) + b'payload'
+        self.assertEqual(writer.mock_calls, [
+            call.settimeout(1), call.send(frame),
+            call.settimeout(.75), call.send(frame[3:]),
+        ])
+        self.assertEqual(str(caught.exception), 'invalid or incomplete relay frame')
 
     def test_timeout_and_invalid_arguments_are_generic(self):
         for operation in (
