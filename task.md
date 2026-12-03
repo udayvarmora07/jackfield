@@ -140,6 +140,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   [Review and walkthrough](ux-review.md) records the keyboard Undo fix,
   the New skill retry fix, design differences and open acceptance checks.
   New skill also rechecks a failed destination if its configured folder moves.
+  The browser runner allows nine minutes for the complete suite.
   The follow-up adds keyboard focus fixes for tracking, comparison and the
   first-launch welcome, plus the phone Undo bar width correction.
   The editor retains keyboard focus during Save and restores the reader

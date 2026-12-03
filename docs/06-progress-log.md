@@ -27,6 +27,13 @@ write would fill the socket buffer and block. The timeout test now
 supplies a partial send and then a timeout, and checks the remaining
 deadline and exact unsent bytes. Real-socket round-trip tests still run.
 
+Both Windows jobs passed on the follow-up. Two hosted Chromium attempts
+passed 161 scenarios before the six-minute watchdog interrupted the
+final phone sweep. The preceding successful hosted run used nearly all
+six minutes. The ordinary runner now uses the existing nine-minute
+watchdog for the whole suite. Scenario timeouts and performance
+assertions keep their existing limits.
+
 ## 2026-11-30 — Wireframe rebuilt from the finalized boards
 
 **[NOTE]** The first wireframe was drawn from notes and didn't match the

@@ -192,6 +192,10 @@ Playwright-managed Firefox build. Setup is in
 @docs/32-continuation-verification-2026-11-06.md. The runner reports the
 engine and version with its results.
 
+The runner gives the browser suite nine minutes to complete, including
+the full phone layout sweep. Individual scenario limits and performance
+budgets apply within that window.
+
 **[NOTE]** For a computed-style comparison, collect a fresh baseline and
 candidate with the same snapshot harness revision, operating system, browser
 version and installed fonts. Each run creates its own private synthetic library. Point
