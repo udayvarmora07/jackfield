@@ -24,6 +24,8 @@ from . import sidecar_binding
 from .atomic_io import mutation_lock
 from .sidecar_binding import MANAGER_SIDECARS, PROVENANCE_FILENAME
 from .errors import StoreError
+from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
+from .tree_walk import sorted_tree
 from .path_safety import fchmod_private
 from .review_artifacts import (
     encode_review,
@@ -711,9 +713,8 @@ class RegistryClient:
         if not path.is_file():
             return None
         try:
-            if path.stat().st_size > MAX_CACHE_BYTES:
-                return None
-            value = json.loads(path.read_text(encoding="utf-8"))
+            value = json.loads(read_regular_file(
+                path, MAX_CACHE_BYTES, follow_symlinks=False).decode("utf-8"))
         except (OSError, ValueError, UnicodeError):
             return None
         if (
@@ -1169,14 +1170,8 @@ def _local_file_manifest(root: Path) -> tuple[list[dict], str]:
     files: list[dict] = []
     total = 0
     try:
-        # Sort by the POSIX relative string, the order the snapshot and its hash
-        # use.  Sorting ``Path`` objects is case-insensitive on Windows, which
-        # put ``references/x`` before ``SKILL.md`` and made every provenance
-        # sidecar for a mixed-case tree look like drift.
-        paths = sorted(
-            (path for path in root.rglob("*") if path.is_file()),
-            key=lambda path: path.relative_to(root).as_posix(),
-        )
+        paths = sorted_tree(
+            root, lambda path: path.relative_to(root).as_posix(), Path.is_file)
     except OSError as exc:
         raise RegistryError(f"could not inspect skill files: {exc}") from exc
     for path in paths:
@@ -1187,11 +1182,15 @@ def _local_file_manifest(root: Path) -> tuple[list[dict], str]:
         try:
             if path.is_symlink():
                 raise RegistryError("provenance cannot describe symlinked files")
-            raw_size = path.stat().st_size
-            if raw_size > MAX_FILE_BYTES or total + raw_size > MAX_TOTAL_FILE_BYTES:
+            try:
+                raw = read_regular_file(path, MAX_FILE_BYTES, follow_symlinks=False)
+            except FileTooLarge:
+                raise RegistryError("local skill files exceed the registry limit") from None
+            if total + len(raw) > MAX_TOTAL_FILE_BYTES:
                 raise RegistryError("local skill files exceed the registry limit")
-            contents = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            # ``read_text`` semantics: universal newlines, as the digest has always used.
+            contents = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        except (OSError, UnicodeError, NotRegularFile, SymlinkNotAllowed) as exc:
             raise RegistryError(f"could not read skill file {relative!r}: {exc}") from exc
         size = len(contents.encode("utf-8"))
         if size > MAX_FILE_BYTES:
@@ -1316,9 +1315,10 @@ def read_provenance(skill_dir: str | Path) -> dict | None:
     if path.is_symlink():
         raise RegistryError("registry provenance sidecar cannot be a symlink")
     try:
-        if path.stat().st_size > 256 * 1024:
-            raise RegistryError("registry provenance sidecar is too large")
-        raw = path.read_bytes()
+        try:
+            raw = read_regular_file(path, 256 * 1024, follow_symlinks=False)
+        except FileTooLarge:
+            raise RegistryError("registry provenance sidecar is too large") from None
         value = json.loads(raw.decode("utf-8"))
     except RegistryError:
         raise

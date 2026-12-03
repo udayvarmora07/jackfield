@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .atomic_io import mutation_lock
 from .diagnostics import diagnose
-from .file_reads import file_revision
+from .file_reads import FileTooLarge, NotRegularFile, file_revision, read_child_file
 from .native_state import MAX_CONFIG_BYTES, _glob_match, _unique_object
 from .project_config import _open_project
 from .names import validate_skill_name
@@ -73,27 +73,12 @@ def _parent(project: Path, agent: str) -> int:
 
 def _read_snapshot(fd: int, name: str) -> tuple[bytes | None, os.stat_result | None]:
     try:
-        target = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0), dir_fd=fd)
+        data, info = read_child_file(fd, name, MAX_CONFIG_BYTES, Path(name))
     except FileNotFoundError:
         return None, None
-    try:
-        info = os.fstat(target)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
-            raise NativeProfileError('Settings file is not regular or exceeds 1 MiB.')
-        chunks = []
-        remaining = MAX_CONFIG_BYTES + 1
-        while remaining:
-            chunk = os.read(target, min(remaining, 65536))
-            if not chunk:
-                break
-            chunks.append(chunk)
-            remaining -= len(chunk)
-        data = b''.join(chunks)
-        if len(data) > MAX_CONFIG_BYTES:
-            raise NativeProfileError('Settings file exceeds 1 MiB.')
-        return data, info
-    finally:
-        os.close(target)
+    except (NotRegularFile, FileTooLarge):
+        raise NativeProfileError('Settings file is not regular or exceeds 1 MiB.') from None
+    return data, info
 
 
 def _read(fd: int, name: str) -> tuple[bytes | None, int | None]:

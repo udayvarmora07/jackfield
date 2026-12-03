@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import atomic_io
 from .context import active_store
+from .file_reads import read_regular_file
 from . import paths
 from .path_safety import mkdir_private
 from .clock import now_iso
@@ -117,11 +118,8 @@ def record_binding(skill_dir: str | Path, sidecar_name: str, sidecar_bytes: byte
 def _read_record(path: Path) -> dict | None:
     """Return a bounded binding record, or ``None`` when none can be used."""
     try:
-        if os.path.islink(path) or not path.is_file():
-            return None
-        if os.stat(path).st_size > MAX_BINDING_BYTES:
-            return None
-        value = json.loads(path.read_text(encoding="utf-8"))
+        raw = read_regular_file(path, MAX_BINDING_BYTES, follow_symlinks=False)
+        value = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeError, ValueError):
         return None
     return value if isinstance(value, dict) else None
