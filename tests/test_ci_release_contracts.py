@@ -148,6 +148,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         text = _workflow_text("ci.yml")
         xplat = text.split("\n  xplat:", 1)[1].split("\n  browser:", 1)[0]
         self.assertNotIn("run: python3 -m", xplat)
+        self.assertIn("run: python -m compileall -q .", xplat)
         self.assertNotIn("*.py", xplat)
         self.assertIn("run: python -m unittest", xplat)
         self.assertIn('test ! -L "$RUNNER_TEMP/scp-bin/skills-mgr"', xplat)

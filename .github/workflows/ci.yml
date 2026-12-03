@@ -53,6 +53,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 — 2026-11-07 reviewed
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Compile
+        run: python3 -m compileall -q .
       - name: Complexity budget ratchet
         run: python3 check_complexity.py
       - name: Unit tests (stdlib only, no deps)
@@ -134,6 +136,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 — 2026-11-07 reviewed
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Compile
+        run: python -m compileall -q .
       - name: Full unit suite (stdlib only, every supported OS)
         # unittest gained --durations in Python 3.12. Keep the 3.11 gate portable.
         run: python -m unittest discover -s tests ${{ runner.os == 'Windows' && matrix.python-version == '3.14' && '--durations=20' || '' }}
