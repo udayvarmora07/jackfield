@@ -6,7 +6,7 @@ from datetime import datetime
 
 
 def configure(seed, root):
-    from skillsmgr import clock, hygiene
+    from skillsmgr import clock, hygiene, hygiene_base
 
     original_iso = clock.iso
     instant = datetime.fromisoformat(seed.replace('Z', '+00:00'))
@@ -29,4 +29,4 @@ def configure(seed, root):
                              default=hygiene._json_default).encode('utf-8')
         return hashlib.sha256(payload).hexdigest()[:16]
 
-    hygiene._stable_finding_id = stable_finding_id
+    hygiene_base._stable_finding_id = stable_finding_id
