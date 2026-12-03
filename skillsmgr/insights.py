@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import copy
 import difflib
+from pathlib import Path
 from typing import Callable
 
 from .names import validate_skill_name
 from .risk import MAX_RISK_FINDINGS, SCRIPT_SCAN_POLICY, risk_scan
 from .registry import MAX_REGISTRY_SEGMENT, REGISTRY_AUDIT_PROVIDERS, REGISTRY_BASE_URL, registry_reference
+from . import install as _install
+from .validator import validate_skill
 from .install import REGISTRY_PREVIEW_POLICY, RUNNERS, offline_registry_gate, install_value
 from .errors import StoreError
 
@@ -161,10 +164,6 @@ def _record_invalid(record: dict) -> bool:
     if not isinstance(path, str) or not path or not isinstance(name, str):
         return False
     try:
-        from pathlib import Path
-
-        from .validator import validate_skill
-
         candidate = Path(path)
         skill_dir = candidate if candidate.is_dir() else candidate.parent
         return bool(validate_skill(name, skill_dir).errors)
@@ -362,14 +361,12 @@ def install_argv(source: str, runner: str = "npx", scope: str = "global",
                  agents=None, skills=None, copy: bool = False,
                  list_only: bool = False) -> list[str]:
     """Render an install command with the original strict argument contract."""
-    from .install import install_argv as render
-
     source = _safe_install_value(source, "install source")
     if runner not in tuple(RUNNERS):
         raise ValueError(f"unsupported runner {runner!r}")
     safe_agents = [_safe_install_value(value, "agent") for value in agents or []]
     safe_skills = [_safe_install_value(value, "skill") for value in skills or []]
-    return render(source, runner, scope, safe_agents, safe_skills, copy, list_only)
+    return _install.install_argv(source, runner, scope, safe_agents, safe_skills, copy, list_only)
 
 
 def install_command_line(source: str, runner: str = "npx", scope: str = "global",
@@ -385,13 +382,11 @@ def registry_bridge_plan(spec: str, runner: str = "npx", scope: str = "global",
                          description: str | None = None,
                          content_hash: str | None = None) -> dict:
     """Create an offline plan while retaining the legacy strict input rules."""
-    from .install import registry_bridge_plan as plan
-
     reference = registry_reference(spec)
     scope = _require_optional_str(scope, "scope") or "global"
     content_hash = _require_optional_str(content_hash, "content_hash")
     targets = list(skills or []) or ([reference["slug"]] if reference["slug"] else [])
     agent_values = list(agents or [])
     install_argv(reference["source"], runner, scope, agent_values, targets, copy, list_only)
-    return plan(spec, runner, scope, agent_values, targets, copy, list_only,
+    return _install.registry_bridge_plan(spec, runner, scope, agent_values, targets, copy, list_only,
                 trust_confirmed, description, content_hash)

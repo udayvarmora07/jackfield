@@ -46,7 +46,6 @@ from .atomic_io import is_sha256_hex
 
 
 REGISTRY_BASE_URL = "https://skills.sh"
-REGISTRY_API_BASE = f"{REGISTRY_BASE_URL}/api/v1"
 # Endpoint tiers.  skills.sh moved its read API behind Vercel-project OIDC on
 # 2026-10-04: everything under /api/v1 now answers 401 without a project
 # token, and a binary on a user's laptop cannot mint one.  Three routes remain
@@ -56,7 +55,6 @@ REGISTRY_SKILLS_PATH = "/api/v1/skills"          # authenticated: browse/detail
 REGISTRY_CURATED_PATH = "/api/v1/skills/curated"  # authenticated: curated feed
 REGISTRY_SEARCH_PATH = "/api/search"              # public: catalog search
 REGISTRY_DOWNLOAD_PATH = "/api/download"          # public: skill snapshot
-REGISTRY_AUDIT_PATH = "/api/v1/skills/audit"      # public: third-party audits
 REGISTRY_CACHE_DIRNAME = "registry-cache"
 REGISTRY_REVIEW_DIRNAME = "registry-reviews"
 
@@ -101,18 +99,30 @@ def _iso(timestamp: float | None = None) -> str:
     return iso(timestamp or _now())
 
 
+def _origin_fault(parsed) -> str | None:
+    """Name why a parsed URL is not a plain skills.sh HTTPS origin, or ``None``."""
+    if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_HOSTS:
+        return "host"
+    try:
+        port = parsed.port
+    except ValueError:
+        return "port"
+    if parsed.username or parsed.password or port is not None:
+        return "credentials"
+    return None
+
+
 def _registry_url(url: str) -> str:
     """Validate that *url* is a registry HTTPS URL with no user-controlled host."""
     if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:
         raise RegistryError("registry URL is invalid or too long")
     parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_HOSTS:
+    fault = _origin_fault(parsed)
+    if fault == "host":
         raise RegistryError("registry URL must use the skills.sh HTTPS host")
-    try:
-        port = parsed.port
-    except ValueError as exc:
-        raise RegistryError("registry URL cannot carry a custom port") from exc
-    if parsed.username or parsed.password or port is not None:
+    if fault == "port":
+        raise RegistryError("registry URL cannot carry a custom port")
+    if fault:
         raise RegistryError("registry URL cannot carry credentials or a custom port")
     if not parsed.path.startswith("/api/"):
         raise RegistryError("registry URL must target a documented API endpoint")
@@ -1086,15 +1096,7 @@ def _validate_provenance(value: object) -> dict:
         if not isinstance(page, str) or len(page) > MAX_URL_LENGTH:
             raise RegistryError("registry provenance page URL is invalid")
         parsed = urlparse(page)
-        try:
-            page_port = parsed.port
-        except ValueError as exc:
-            raise RegistryError("registry provenance page URL is invalid") from exc
-        if (
-            parsed.scheme != "https" or parsed.hostname not in _ALLOWED_HOSTS
-            or parsed.username or parsed.password or page_port is not None
-            or parsed.query or parsed.fragment
-        ):
+        if _origin_fault(parsed) or parsed.query or parsed.fragment:
             raise RegistryError("registry provenance page URL is invalid")
     for field in ("remote_hash",):
         if value.get(field) is not None and (

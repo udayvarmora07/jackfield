@@ -48,12 +48,6 @@ def _binding_root(resolved: Path) -> Path:
     return containing if containing is not None else paths.data_dir()
 
 
-def _binding_dir(skill_dir: str | Path) -> Path:
-    """Return the private directory holding this install's binding records."""
-    resolved = _real_skill_dir(skill_dir)
-    return _binding_root(resolved) / BINDING_DIRNAME
-
-
 def _record_name(resolved: Path, sidecar_name: str) -> str:
     """Return the record filename for one resolved path and sidecar name."""
     key = str(resolved).encode("utf-8") + b"\x00" + sidecar_name.encode("utf-8")

@@ -30,7 +30,9 @@ import re
 from pathlib import Path
 
 from . import file_reads, frontmatter, paths, scopes
+from .agents import AGENTS
 from .errors import StoreError
+from .root_discovery import home_label
 
 MAX_FILE_BYTES = 256 * 1024
 MAX_RULES_PER_SOURCE = 300
@@ -40,8 +42,8 @@ MAX_FACET_LINES = 2000
 MAX_QUOTE = 400
 _COMMON_TOKEN = 40
 
-USER_FILES = (("claude-code", ".claude/CLAUDE.md"), ("codex", ".codex/AGENTS.md"),
-              ("gemini", ".gemini/GEMINI.md"))
+USER_FILES = tuple((consumer, agent.instructions)
+                   for consumer, agent in AGENTS.items() if agent.instructions)
 PROJECT_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md", "AGENTS.md", "GEMINI.md")
 
 _LAYERS = {
@@ -92,13 +94,6 @@ _FACET_CONTEXT = {"indentation": re.compile(
     r"\bindent|^(?:(?:always|never|only|do not|don't)\s+)?(?:use|prefer)\s+(?:tabs|spaces)\s*[.!]?\s*$",
     re.I),
                   "indent width": re.compile(r"\bindent", re.I)}
-
-
-def _home_label(path: Path, home: Path | None) -> str:
-    if home is not None and path.is_relative_to(home):
-        relative = path.relative_to(home)
-        return "~/" + relative.as_posix() if relative.parts else "~"
-    return str(path)
 
 
 def _quote(line: str) -> str:
@@ -171,10 +166,10 @@ def _instruction_sources(project: Path | None, home: Path | None) -> tuple[list,
                 raise ValueError("links outside the project")
             text = file_reads.read_regular_file(path, MAX_FILE_BYTES).decode("utf-8")
         except (OSError, ValueError, UnicodeError, RuntimeError):
-            unreadable.append(_home_label(path, home))
+            unreadable.append(home_label(path, home))
             continue
         sources.append({"kind": "instructions", "layer": layer, "agent": agent,
-                        "label": _home_label(path, home), "text": text})
+                        "label": home_label(path, home), "text": text})
     return sources, unreadable
 
 
@@ -207,7 +202,7 @@ def _skill_sources(scope: str, home: Path | None) -> list:
         seen.add(name)
         sources.append({"kind": "skill", "layer": "skill", "agent": scope, "name": name,
                         "label": f"skill {name} ({scope})",
-                        "path": _home_label(Path(str(where)), home) if where else "", "text": body})
+                        "path": home_label(Path(str(where)), home) if where else "", "text": body})
     return sources
 
 
@@ -502,7 +497,7 @@ def check(scope: str = "global", project: Path | None = None, *, home: Path | No
         sources = sources[:MAX_SOURCES]
     pairs, truncated = candidates(sources, limits)
     return {
-        "kind": "conflicts", "scope": scope, "project": _home_label(project, home) if project else None,
+        "kind": "conflicts", "scope": scope, "project": home_label(project, home) if project else None,
         "sources": [{key: source[key] for key in ("kind", "layer", "label") if key in source}
                     for source in sources],
         "unreadable": unreadable, "candidates": pairs, "candidates_truncated": truncated,

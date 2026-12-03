@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import authoring, discovery_diagnostics, file_reads, key_support, loader, lockfiles, native_state, paths, project_config, source_lock, validator
 from .lockfiles import MAX_STRING, bounded_text as _bounded
+from .root_discovery import home_label
 from .tokens import DEFAULT_WINDOW, WINDOWS, count_tokens, estimate, window_name
 
 
@@ -1016,9 +1017,7 @@ def _redacted_path(value, home_prefix: str) -> str:
     if not value:
         return "path unavailable"
     text = _bounded(value, MAX_STRING)
-    if home_prefix and (text == home_prefix or text.startswith(home_prefix + os.sep)):
-        return "~" + text[len(home_prefix):]
-    return text
+    return home_label(text, home_prefix)
 
 
 def _listing_path(record: dict, home_prefix: str) -> str:

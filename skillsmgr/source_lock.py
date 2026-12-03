@@ -43,16 +43,32 @@ class SourceLockError(ValueError):
     """Raised when a candidate source cannot be inspected safely."""
 
 
+def source_text_fault(text: str, limit: int) -> str | None:
+    """Name what makes a stripped source string unsafe to store, or ``None``.
+
+    Returns ``"size"`` (too long or a NUL byte), ``"credentials"`` or
+    ``"query"``; each caller words the refusal for its own protocol.
+    """
+    if len(text) > limit or "\x00" in text:
+        return "size"
+    parsed = urlparse(text)
+    if parsed.username or parsed.password:
+        return "credentials"
+    if parsed.query or parsed.fragment:
+        return "query"
+    return None
+
+
 def _source_text(value: object, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise SourceLockError(f"{label} must be a non-empty string")
     value = value.strip()
-    if len(value) > 2048 or "\x00" in value:
+    fault = source_text_fault(value, 2048)
+    if fault == "size":
         raise SourceLockError(f"{label} is too long or contains a NUL byte")
-    parsed = urlparse(value)
-    if parsed.username or parsed.password:
+    if fault == "credentials":
         raise SourceLockError(f"{label} cannot contain credentials")
-    if parsed.query or parsed.fragment:
+    if fault:
         raise SourceLockError(f"{label} cannot contain query or fragment data")
     return value
 

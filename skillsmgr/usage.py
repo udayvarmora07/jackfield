@@ -20,6 +20,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Iterator, Sequence
 
+from .agents import config_root
 from .atomic_io import atomic_write_text, mutation_lock, register_lock_root
 from .file_reads import read_regular_file
 from .path_safety import mkdir_private
@@ -93,8 +94,8 @@ def _opencode_database(home: Path) -> Path | None:
 def _roots(home: Path | None = None) -> dict[str, Path]:
     """Resolve roots from agent conventions without opening any of them."""
     base = home or _paths.home_dir()
-    claude = Path(os.environ.get("CLAUDE_CONFIG_DIR", str(base / ".claude"))).expanduser()
-    codex = Path(os.environ.get("CODEX_HOME", str(base / ".codex"))).expanduser()
+    claude = config_root("claude-code", base)
+    codex = config_root("codex", base)
     roots = {
         "claude-code": claude / "projects",
         "codex": codex / "sessions",
@@ -343,8 +344,8 @@ def _valid_name(value: object) -> str | None:
 
 def _known_skill_roots(home: Path | None = None) -> tuple[Path, ...]:
     base = home or _paths.home_dir()
-    claude = Path(os.environ.get("CLAUDE_CONFIG_DIR", str(base / ".claude"))).expanduser()
-    codex = Path(os.environ.get("CODEX_HOME", str(base / ".codex"))).expanduser()
+    claude = config_root("claude-code", base)
+    codex = config_root("codex", base)
     return (base / ".agents" / "skills", claude / "skills", codex / "skills",
             base / ".gemini" / "skills", base / ".commandcode" / "skills",
             base / ".cursor" / "skills", base / ".opencode" / "skills")

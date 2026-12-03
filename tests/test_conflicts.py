@@ -26,8 +26,8 @@ class ExtractionTests(unittest.TestCase):
         home = PureWindowsPath('C:/Users/Example')
         inside = PureWindowsPath('c:/users/example/.claude/CLAUDE.md')
         outside = PureWindowsPath('C:/Users/Example-old/.claude/CLAUDE.md')
-        self.assertEqual(conflicts._home_label(inside, home), '~/.claude/CLAUDE.md')
-        self.assertEqual(conflicts._home_label(outside, home), str(outside))
+        self.assertEqual(conflicts.home_label(inside, home), '~/.claude/CLAUDE.md')
+        self.assertEqual(conflicts.home_label(outside, home), str(outside))
 
     def test_stances_follow_clauses_and_negation(self):
         self.assertEqual(conflicts.stances('Use pnpm instead of npm')['JavaScript package manager'],
