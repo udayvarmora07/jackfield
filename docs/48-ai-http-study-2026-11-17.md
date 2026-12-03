@@ -178,3 +178,149 @@ metered offerings. A comparison through a different provider needs a new
 simulation and native run using the same exact model and provider route.
 [DeepSeek V4.1 Flash](https://openrouter.ai/deepseek/deepseek-v4.1-flash)
 [Muse Ember](https://openrouter.ai/meta/muse-ember)
+
+## 2026-11-30 — Offline replay recheck
+
+**[NOTE]** All ten retained evidence hashes matched, the no-send join
+validated all 12 cases and the 17 fidelity harness tests passed. A private
+copy of OpenCode 2.3.2 matched the upstream release SHA-256 and ran in a
+loopback-only network namespace. The replay observed eight scripted skill
+calls with follow-up requests and four scripted no-call cases in 32
+requests. The result verifies listing and observation compatibility for
+these fixtures. Same-model native routing still needs an attended run
+with a working provider. [OpenCode release](https://github.com/anomalyco/opencode/releases/tag/v2.3.2)
+
+## 2026-11-30 — Offline comparison validation
+
+**[NOTE]** The offline verifier requires a complete OpenCode-scoped saved
+simulation, matching file and endpoint hashes, and one record for every
+prompt and repeat. It uses the model returned by the provider on each
+request. It excludes cases with a missing model or usage, a prompt or
+listing mismatch, incomplete termination, or insufficient tool-result
+evidence. Agreement measures the simulator's choice against the first
+completed skill or a confirmed no-call. The report includes the number of
+inconclusive and multiple-call cases.
+
+The separate loopback replay exercised the request and stream extractor
+with all 12 prompts on OpenCode 2.3.2. The stub produced eight successful
+skill calls and four successful no-calls over 32 requests. Each
+skill-capable request had the expected listing and prompt hashes. The
+verifier rejects the replay's synthetic evidence. It checks the supplied
+accounting and limits, and a future attended capture still needs to enforce
+those limits as requests are sent. Native agreement remains unavailable.
+See @tools/ai_fidelity/README.md.
+
+## 2026-11-30 — Guarded OpenCode replay
+
+**[NOTE]** The native capture guard now checks the wire request, reserves
+estimated input and capped output before each send, and checks the
+returned model and usage in the complete Chat Completions stream. The
+request, run and day limits apply to admission in this process. An
+unverified or over-limit response retains the attempt's accounting and
+stops subsequent sends. Concurrent cases share the same reservations.
+
+The loopback replay exercises the guard with the exact OpenCode 2.3.2
+executable and scripted usage. All 32 requests across the 12 prompts settled
+within the fixture limits. A separate one-request case refused the second
+request, and a fixture with usage on the terminal choice settled three
+requests. The replay remains synthetic evidence. The
+attended study still needs a live transport with a verified estimator and
+day accounting for the selected provider route, plus a fresh paired
+simulation. See @tools/ai_fidelity/README.md.
+
+Public OpenRouter endpoint records for both permitted IDs advertise tool
+calling and an output-token parameter. Their underlying providers have
+different limits. OpenRouter can route the same model and base URL to more
+than one backend, so a paired study needs to constrain or record the
+backend used by both sides. These records describe advertised capabilities.
+Live interoperability still needs an attended check.
+[DeepSeek endpoints](https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash/endpoints)
+[Muse Ember endpoints](https://openrouter.ai/api/v1/models/meta/muse-ember/endpoints)
+[Provider routing](https://openrouter.ai/docs/guides/routing/provider-selection)
+
+## 2026-11-30 — Paired OpenRouter route binding
+
+**[NOTE]** The development path binds a saved OpenCode simulation and
+native capture to the default OpenRouter endpoint and one backend slug.
+The product simulator uses that policy only inside the private study
+context. It checks observed model, backend and usage before a response
+can enter the saved result. The native transport applies the same route
+policy under the existing request guard. Comparison excludes missing or
+different observed backends.
+
+The mocked paired run produced the exact saved fixture through the
+product simulator and passed a native exchange through the guard. A
+route override was refused before transport. A live isolated OpenCode
+relay, route-specific input estimates and attended provider verification
+remain open. No live requests were sent for these checks.
+
+The no-send preflight read the real synthetic skill folders and saved
+prompt set under a disposable home. It estimated 28,863 tokens for three
+passes. The check used the host UID with outbound calls blocked. The
+remapped network-namespace attempt refused the data root because its
+host-owned ancestors did not map to a trusted UID.
+
+A separate prerequisite test passed a Unix socket pair into a child with
+only the loopback interface. The child and host exchanged synthetic bytes,
+and a subsequent subprocess launched with closed inherited descriptors had
+no reference to that socket. This verifies the channel needed by an isolated
+relay. An end-to-end relay and its confinement still need verification.
+
+## 2026-11-30 — Isolated OpenCode relay
+
+**[NOTE]** The pinned OpenCode 2.3.2 binary ran all 12 archived prompts
+inside Bubblewrap. The development-only replay observed the expected eight
+scripted skill calls and four scripted no-call outcomes across 32 requests.
+A separate mocked OpenRouter run joined a saved simulation with all 12
+native cases and verified the pinned backend across 24 native requests.
+Both runs used scripted responses.
+
+A local probe of the relay's launch arguments saw only the loopback
+interface, no host environment marker, and no host home, config, run or var
+directories. It also confirmed that a descendant launched with inherited
+descriptors closed had no copy of the relay socket. The relay uses a fresh
+bearer for each private listener and removes the CLI's case directory when
+the case exits. Only the host guard holds the provider key. The fixed TLS
+transport has a 30-second subprocess timeout. A sleeping child verified
+timeout handling without a network request.
+
+Route-specific input estimates and known day usage remain prerequisites to
+attended capture. These checks supply no live same-model agreement result.
+See @tools/ai_fidelity/README.md.
+
+## 2026-11-30 — Shared paired-study accounting
+
+**[NOTE]** The development path charges each simulator and native request
+against the same study budget before sending. Each reservation includes a
+caller-supplied estimate of the serialized request and the actual output
+cap. The budget keeps reservations after settlement, records known overruns
+and refuses further sends after an unverified exchange or an input count
+above its estimate, even when the total still fits. The handoff uses
+the same in-memory budget, saved simulation digest and OpenRouter key.
+Native evidence includes the simulation charge for comparison against the
+combined run limit. The ordinary product ledger still runs.
+
+The checks cover one process and one study. Prior day usage is supplied by
+the operator and must cover other activity using the same account. An
+offline DeepSeek V4.1 renderer and tokenizer can help evaluate an estimator.
+Their equivalence to a selected backend's request conversion still needs
+verification. OpenRouter documents per-key spending and per-generation
+usage, so an account's prior token usage needs a separate verified source.
+[DeepSeek tokenizer](https://github.com/deepseek-ai/deepseek-recipe/blob/main/docs/tokenizer.md)
+[OpenRouter key usage](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key)
+[OpenRouter generation usage](https://openrouter.ai/docs/api/api-reference/generations/get-generation)
+
+For one scripted paired pass, the hash-verified Linux x86-64
+`deepseek-recipe` 0.2.0 wheel and V4.1 tokenizer ran in a separate
+loopback-only namespace. The probe passed each exact request body to the
+recipe, with the OpenRouter model name registered as an alias of the V4.1
+Flash template. The tokenizer counted 985 input tokens over the two
+simulator requests and 27,147 over the 32 OpenCode requests, including
+bootstrap and scripted tool follow-ups. The simulator reserved 8,852 output
+tokens. The native fixture reserved 2,048 output tokens using a 64-token
+cap per send. That totals 39,032 tokens under the fixture assumptions.
+This is a local feasibility estimate. The chosen backend's prompt
+conversion and live usage still need verification. PyPI publishes the
+wheel hash and lists no attestation for that wheel.
+[Pinned tokenizer documentation](https://github.com/deepseek-ai/deepseek-recipe/blob/935817c66f5d6e64838f419692545f06787e485f/static/tokenizers/v41/README.md)
+[DeepSeek recipe wheel](https://pypi.org/project/deepseek-recipe/0.2.0/#files)

@@ -7,6 +7,21 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-04 — Session integration review
+
+**[NOTE]** The acceptance and AI study changes were replayed on `34a4c3e`,
+keeping the newer design updates and both sets of progress notes. New
+skill now checks the current folder when a failed destination moves.
+A failed or mismatched read keeps retry blocked. A matching absence check
+returns the destination to the preview for explicit creation.
+
+Local verification passed discovery on Python 3.11–3.14, the targeted
+retry regression on all four versions, all 163 Chromium scenarios with
+CSS coverage, focused Firefox and headed zoom checks, both smokes, and
+clean wheel and source installs. The isolated OpenCode replay passed its
+12 archived cases with 32 scripted requests. Local timeouts during the
+overlapping runs were followed by clean verification runs.
+
 ## 2026-11-30 — Wireframe rebuilt from the finalized boards
 
 **[NOTE]** The first wireframe was drawn from notes and didn't match the
@@ -126,6 +141,480 @@ and the CLI rewrite is removed. The What to track form's new-column note
 and a `tool-center.js` comment no longer mention the Sync map. The guidance
 contract now checks the web payload, and a new contract rejects "Sync map"
 in shipped Python, JavaScript and HTML.
+
+## 2026-11-30 — Shorten preview and send
+
+**[NOTE]** The configured TA-18/TD-18 comparison used the real Shorten
+preview and review staging with a scripted model response. The preview
+shows the exact request text, destination and output allowance. The
+generation request must carry the preview plan for the same physical
+copy, tree and destination. Editing the fixture after preview returned
+409 before any model call. Rechecking and sending staged a review and
+kept the source bytes unchanged. The final run passed 163 Chromium
+scenarios with CSS coverage, the focused Firefox regression, Python 3.12
+discovery with 2,669 tests, both smokes, and clean wheel and sdist
+installs. See @ux-review.md.
+
+## 2026-11-30 — Offline v58 board preview
+
+**[NOTE]** The historical handoff runtime mounted all 50 tracked v58
+boards in offline Chrome 158 at 1440 × 900 with bundled IBM Plex fonts.
+Each default render produced content with no console errors or external
+requests. Side-panel selection and palette filtering worked in both
+themes. The desktop tracking confirmation changed visible state and
+logged runtime errors. Escape did not dismiss the light palette.
+
+The private ZIP opens from a 50-link index, includes the font licence
+under each theme and contains 74 verified member checksums. Independently
+generated ZIP bytes matched. An extracted desktop board and the 390 px
+dark tracking board both rendered. The full v13 export and runtime from
+the approved export are still needed for the Q9 handoff. See
+@docs/redesign-build/09-open-questions-and-risks.md.
+
+## 2026-11-30 — Connection setup and test status
+
+**[NOTE]** Paired the configured Connection form with TA-09/TD-09 at three
+desktop widths and 390 px in both themes. The page showed “Connected”
+immediately after reading the fixture settings. It now shows “Configured”
+for a saved model and reports a passed test after the response arrives.
+Unsaved connection edits disable the test button. A retry clears its old
+result before sending. Saving a different endpoint drops the stored key
+unless a replacement is supplied. The final run passed 162 Chromium
+scenarios with CSS coverage and the focused Firefox regression. Python
+3.12 discovery ran 2,667 tests, and both clean package installs passed.
+See @ux-review.md.
+
+## 2026-11-30 — Tool action assertions in eval imports
+
+**[NOTE]** The existing eval import now grades ordered, case-sensitive
+tool names against a supplied trace. A missing or incomplete trace leaves
+the case out of the pass-rate denominator, and a complete empty trace can
+establish that a tool was absent. The text-only AI eval and ablation paths
+refuse cases that require action evidence before calling a model. The
+installed-wheel CLI graded a complete trace and excluded an incomplete
+trace. Linux discovery ran 2,667 tests per version on Python 3.11–3.14.
+Both smoke tests and clean installs of the wheel and sdist passed. See
+@docs/03-cli-surface.md.
+
+## 2026-11-30 — Shared OpenRouter study budget
+
+**[NOTE]** The saved simulator and the isolated native capture now reserve
+against the same one-use budget in a single process. The handoff binds the
+reviewed backend, the exact saved result and the same credential. An
+unverified exchange retains its reservation and stops further admissions.
+The comparison can check the recorded simulation charge alongside the
+native request records. The mocked pair verified 24 native requests and
+stopped after one on a backend mismatch. Linux discovery ran 2,659 tests
+per Python version from 3.11 through 3.14. Both smokes and both clean
+package installs passed. DeepSeek's offline recipe counted all 34 bodies
+in a separate scripted paired pass. The study still needs a conservative
+estimator for the selected backend and verified prior day usage. See
+@docs/48-ai-http-study-2026-11-17.md.
+
+## 2026-11-30 — Isolated OpenCode relay
+
+**[NOTE]** Pinned OpenCode 2.3.2 completed the 12 archived prompts through a
+Bubblewrap relay and the host request guard. A separate paired run verified
+the saved simulator and the relay against the same scripted OpenRouter
+backend. The local checks confirmed a loopback-only network, a private host
+socket and removal of per-case working files. The fixed TLS transport now
+puts DNS, connection setup, HTTP headers and the SSE body under a subprocess
+deadline. A mismatched backend stopped capture after the first guarded
+request and preserved its accounting. Linux discovery ran 2,646 tests per
+Python version from 3.11 through 3.14. Both smoke tests and clean installs of
+the built wheel and sdist passed. An estimator and verified usage already
+incurred on the selected route are still needed before attended capture. See
+@docs/48-ai-http-study-2026-11-17.md.
+
+## 2026-11-30 — Paired OpenRouter route binding
+
+**[NOTE]** The private study path checks the archived fixture and pins the
+product simulator and guarded capture to the same OpenRouter backend.
+Mocked exchanges verified that a complete saved result can feed the native
+guard, that fallback overrides are refused before sending, and that
+comparison excludes unverified backends. The standalone transport fixes
+the TLS destination and bounds response size. The isolated OpenCode relay
+and attended provider verification remain open.
+
+The filesystem-backed estimate found all four archived skills and 12
+prompts and estimated 28,863 tokens for three passes with zero calls.
+The rebuilt wheel and sdist both contained the study module and passed
+clean-install checks. The pinned loopback replay still passed all 12 cases.
+
+## 2026-11-30 — OpenCode capture guard
+
+**[NOTE]** The loopback replay now reserves tokens before each scripted
+provider request. It counts bootstrap traffic, caps output at the request,
+checks model identity and usage from the completed response stream, and
+preserves the accounting for a failed attempt. The guard serializes
+admission across cases and stops further sends when a response cannot be
+verified. The pinned CLI settled 32 scripted requests for 12 prompts,
+accepted a terminal-choice usage fixture, and refused a second request
+under a one-request limit. Live same-model evidence remains open. See
+@docs/48-ai-http-study-2026-11-17.md.
+
+## 2026-11-30 — Populated Skill reader review
+
+**[NOTE]** Paired the Skill reader, with two divergent copies and a long
+project path, with A04/D04 at 1280, 1440, 1920 and 390 px in both themes.
+The copy selector now stays beside its label and the first document
+paragraph moved about 30 px higher in the checked fixture. At 390 px the
+selector stayed 44 px tall and the page had no horizontal overflow. The
+board’s desktop layout adapts at 390 px. The live screen uses a place grid
+and a bottom sheet for the selected square. See @ux-review.md.
+
+The same walkthrough found that reviewing a selected OpenCode comparison
+opened Codex. The reader now checks that the replacement panel represents
+the exact pair. It offers Needs attention when the panel cannot review
+that pair, and the comparison stays available for reading. Closing the
+review returns focus to the button that opened it without jumping back
+to the square.
+
+The final patch passed all 161 Chromium scenarios with CSS coverage, the
+focused Firefox regression, Python 3.12 discovery with 2,596 tests and
+both smokes. The phone keyboard check preserved focus and scroll position,
+and all six fixture file hashes matched.
+
+## 2026-11-30 — Contradiction judge review
+
+**[NOTE]** Added an offline review packet and scorer for saved contradiction
+checks. The packet includes the stored quotes and layers and withholds model
+verdicts and candidate ranking. The scorer checks the exact run hash
+and reports positive predictive value only when the run is complete and every
+flagged pair has a decisive independent label. No predictive value has been
+measured because the repository has no such labeled run.
+
+## 2026-11-30 — OpenCode evidence verifier
+
+**[NOTE]** Added an offline verifier for supplied attended OpenCode
+observations. It binds the observations to a complete saved simulation,
+validates matching prompt and listing hashes, compares first successful
+skill calls, and excludes inconclusive trials. The loopback probe now emits
+sanitized observations. Its OpenCode 2.3.2 replay checked 12 prompts across
+32 requests, with eight scripted calls and four scripted no-calls. The
+verifier rejects synthetic replay evidence. Live capture with enforced
+limits and attended same-model agreement remain open.
+
+Full discovery collected 2,590 tests on each of Python 3.11–3.14, with
+13 skips on 3.11–3.13 and 12 on 3.14. Static, documentation, design token,
+complexity, Store and web smoke, and retained AI evidence checks passed.
+
+## 2026-11-30 — Handoff source preparation
+
+**[NOTE]** Q9 now has a local archive of verified inputs. All 50 v58 boards
+matched their tracked files at `4417012`, including four whose sample paths
+were normalized before commit. Three briefs matched the same commit. The
+Phase 0 token JSON, CSS, component implementation and font assets came from
+`c3087ec`. Its token generator reproduced the checked-in CSS byte for byte.
+Two builds of the 75-file input archive matched, and the archive's CRCs and
+member bytes verified. The full design-system export and compatible canvas
+runtime remain unverified. Q9 remains open.
+
+The historical ZIP passes its CRC check and has all 168 file paths from
+the tracked handoff folder. One IBM Plex licence file differs in line
+endings and a single trailing space. The difference is present in the
+introducing commit `3c67c42`. The folder copy matches the current app's
+licence bytes. Both historical copies were preserved.
+
+## 2026-11-30 — Editor reload confirmation
+
+**[NOTE]** Headed Chrome received Ctrl+R with an unsaved editor draft at
+1440 and 390 px in both themes. Browser dialog events confirmed the native
+reload prompt. Cancel kept the draft and editor focus. Confirming a second
+reload reopened the same editor with the saved text. The file hash matched
+throughout, and a clean reload showed no prompt. The browser regression
+exercises both choices in fresh tabs and passed in Chromium and Firefox.
+The local patch against `24d3e8c` passed all 160 Chromium scenarios with
+CSS coverage, Python 3.12 discovery with 2,576 tests and both smokes.
+
+## 2026-11-30 — Round 7 visual comparison and install review
+
+**[NOTE]** Compared the Round 7 static boards with the running app using
+disposable data. The directory, Install and Skill copies were checked at
+1280, 1440 and 1920 px and 390 px in both themes. Quality, Connection,
+Shorten, shortcuts, backup and Empty trash states were sampled at 1440
+and 390 px. A second pass opened the remaining Round 7 tool entry states.
+The review records mismatched fixture states and layout decisions.
+
+The filled Open Connection link now uses its button text color. Computed
+contrast measured 16.86:1 in light and 15.98:1 in dark at 390 px. The
+desktop and phone browser checks also passed on hover. Install discards an
+obsolete registry lookup after the source or tab changes, including a late
+failure. Editing the source also clears a completed review and its trust
+confirmation. The browser regression uses stubbed responses and checks
+that only the requested new artifact can appear for review.
+
+The isolated replay also corrects the Round 7 directory's Shorten wording
+in the generator and both boards. Shorten proposes an update to the whole
+document and references. The offline Contradiction result was separately
+checked with “1 source read” and “5 sources read” on the fixture.
+
+The exact patch against `24d3e8c` passed all 159 Chromium scenarios in CSS
+coverage mode and discovered 2,576 Python 3.12 tests with the two-shard
+coverage check. Focused Firefox tests covered the connection link and
+registry review. Both smokes, static documentation and token checks,
+complexity, Ruff, clean package installs and wheel AI verification passed.
+The 58 current Round 7 artboards passed their offline design checks.
+
+## 2026-11-30 — Backup replacement review
+
+**[NOTE]** The preview follows the Round 7 Backups board's warning when
+the plan has a Replace row. Loading overwrites those matching entries
+without moving the previous entries to Trash. The Load action references
+the warning for assistive technology. A malformed plan leaves the chosen
+file ready for another preview and prevents loading.
+
+The combined tracking and backup changes passed 157 Chromium scenarios in
+CSS coverage mode against `24d3e8c`. Python 3.12 discovery found 2,576 tests
+and passed the two-shard coverage check. Documentation, design tokens,
+complexity, Ruff, both smokes, clean wheel and source installs, and wheel AI
+verification passed. The six frontend files covered by these fixes matched
+that checkout in both artifacts. Firefox passed the focused tracking recovery,
+folder feedback and backup preview checks. Two earlier instrumented runs
+reached the phone sweep before their process deadline. The final run
+completed the sweep and produced the coverage report.
+
+## 2026-11-30 — Tracking form feedback
+
+**[NOTE]** Add agent and Add project display the reason beside an unavailable
+submit action. The action stays focusable and its description gives the
+same reason. A rejected path withholds the preview, and a valid empty
+project can still be added. When validation itself cannot complete, Check
+folder again keeps the path and reruns the check. The check sends no
+tracking write.
+
+Both themes passed the form regression. Phone-layout checks at 320 and
+390 px found 44 px Add controls, the reason associated with the control
+and no horizontal overflow.
+
+## 2026-11-30 — Tracking save recovery
+
+**[NOTE]** What to track checks current settings after a conflicting revision
+or an unconfirmed write. When the read succeeds, the notice explains the
+outcome and the current controls reflect the saved settings. When the read
+fails, Reload tracking settings is available and changes wait for a
+successful read. Reload sends only reads. A confirmed save keeps Undo
+available when refreshing the Skills table fails. An edit keeps its draft
+when the same agent changes in another window and blocks saving it over the
+current settings. Undo checks the current settings when its response is
+lost. A delayed read that started before a confirmed save cannot overwrite
+the new values.
+
+A 390 px keyboard check confirmed a 44 px Reload action, only reads after
+activation and focus returning to the What to track heading.
+The tracking recovery checkpoint passed 2,576 discovered tests per
+interpreter on Python 3.11–3.14 against `24d3e8c`.
+
+## 2026-11-30 — Editor keyboard focus and palette ordering
+
+**[NOTE]** A keyboard save keeps focus on the Save control while the write
+is pending. After the reader replaces the editor, the heading receives lost
+focus. Keyboard Undo restores that heading if the user stays on the same
+visit and focus has not moved elsewhere. A held write tested one write after
+a repeat Enter. The test also checks focus after an external file change
+rejects the save. Manual runs at 1440 px light and 390 px dark restored the
+original bytes after Undo.
+
+The palette ranks skill name prefixes, then other name and description
+matches. Category and agent matches stay in the results and count. A live
+synthetic search put the direct matches first, opened the highlighted skill
+with Enter and showed all 19 matches in the Skills table.
+
+All 151 Chromium scenarios passed in CSS coverage mode, and Firefox passed
+the focused editor regression. Python 3.11–3.14 each discovered 2,568 tests
+and passed the two-shard coverage check. Both smokes, the documentation,
+token, complexity and Ruff checks, clean package installs and installed
+wheel AI verification passed. Palette fixtures with zero, one and 10,000
+skills preserved the matching count and the five-result display limit.
+
+## 2026-11-30 — New skill retry after a lost connection
+
+**[NOTE]** New skill can check failed places without losing the draft.
+The check refreshes the inventory and tests the exact flat destination
+on disk before another Create can send a write. The create call still
+rechecks the path. A committed file whose response was lost stays excluded,
+and a place that is still unavailable keeps the form open even when another
+retry writes successfully. Recheck occupied places can confirm that a
+previously occupied destination has become vacant.
+
+All 151 Chromium scenarios passed in CSS coverage mode. The three new
+retry cases passed in Firefox across two runs. The combined Firefox run
+timed out, and the occupied-place case passed when run independently.
+Python 3.11–3.14 each discovered 2,567 tests and passed the two-shard
+coverage check. Both smokes, the documentation, token, complexity and
+Ruff gates, clean wheel and source installs, the same-name upgrade and
+AI evidence and artifact verification passed.
+
+The F5 keyboard sample verified the leave guard at both widths and in
+both themes, and Save and Undo in one combination. The T3 keyboard sample
+verified preview, save and Undo at 390 px dark and 1440 px light, with
+invalid paths checked at the phone size. [UX review](../ux-review.md)
+
+## 2026-11-30 — Real-wheel distribution rename rehearsal
+
+**[NOTE]** Tested the hash-pinned PyPI `skill-control-plane` 1.0.2 wheel
+with a private 1.1.0 `jackfield` build and a metadata-only 1.1.0 pointer.
+The replacement changed only the distribution name in the source copy.
+The pointer depends on `jackfield>=1.1.0`. Both candidate archives passed
+the package-data checks and clean installations with the install probe
+set to `jackfield`. The checked-in probe still expects `skill-control-plane`.
+The ordinary same-name 1.0.2 to 1.1.0 release harness also passed upgrade,
+backup restore and reopening the library on 1.0.2.
+
+| Linux installer, Python 3.12.3 | Ordinary upgrade to the pointer | Explicit uninstall and install of Jackfield |
+|---|---|---|
+| pip 24.0 | Exited successfully and dependency checks passed. `python -m skillsmgr` failed and `skills-mgr` was absent. `jackfield --help` still exited successfully. | Both launchers and the module worked. Original fixture bytes, a backup restore and a downgrade to reopen the original library were verified. |
+| pipx 1.19.2 | Exited successfully. The exposed legacy launcher disappeared and `skillsmgr.cli` failed to import. Fresh pointer installation needs `--include-deps` to expose both launchers in this version. | Both launchers and isolated import worked. The synthetic file count and marker hash matched. |
+| `uv pip` 0.13.8 | Both launchers and module version 1.1.0 worked. Original fixture bytes and a backup restore matched. | Both launchers, original fixture bytes, backup restore and baseline reopening passed. |
+| `uv tool` 0.13.8 | With an unpinned old tool, upgrade returned an error and removed it because the pointer declares no executable. A fresh pointer install also failed. | Both launchers worked. Original fixture bytes, backup restore and baseline reopening passed. |
+
+Pip recovered after the replacement wheel was forcibly reinstalled.
+Installing Jackfield alongside the old full package and then uninstalling
+the old package removed `skills-mgr` and broke both the module entry point
+and the `jackfield` launcher, even though `pip check` passed. In pip and
+`uv pip`, uninstalling the old full package before installing the
+replacement also allowed the pointer to be added and removed separately.
+The pointer design, publishing configuration and Windows and macOS
+transition evidence remain open.
+
+**[NOTE]** A separate Phase 8 keyboard sample checked F8 at 1440 and 390 px
+in both themes. Tab reached Refresh and Enter updated the row, cleared the
+notice and returned focus to the Skills heading. The two dark variants
+captured the transient row highlight. File hashes matched in all four
+variants. [UX review](../ux-review.md)
+
+## 2026-11-30 — Phase 8 tracking, first launch and search comparisons
+
+**[NOTE]** Recorded 136 board and product pairs across four widths and
+both themes. Six What to track modes used the default settings, an
+existing configuration, a deliberately unreadable file, a held read, a
+blocked save and a real revision conflict from a second client. The
+failed saves left the last confirmed agent selection in place. The
+revision conflict preserved the other client's tool-group change.
+
+The add forms were captured with valid and outside-home paths, and the
+project form with a valid empty folder. The forms validate the paths.
+Their unavailable actions and the tracking save guidance differ from
+the boards. Skills captures include a held scan, its welcome card, a
+filesystem with no skills and a notice after a real synthetic file
+rename. The `code` search sample confirmed agent labels can promote
+unrelated skills. A synthetic Improve a description proposal was used to
+compare the tool page layout. No provider calls were made. [Review](../ux-review.md)
+
+## 2026-11-30 — Phase 8 Orca speech spot checks
+
+**[NOTE]** Orca 46.1 and headed Chrome 158 completed the F2 and T1 spot
+checks in an isolated X11 and AT-SPI session. Connecting a private Speech
+Dispatcher to the local PulseAudio-compatible socket let its dummy output
+module initialize. Orca recorded its utterances and the dispatcher
+recorded delivery to the module.
+
+F2 spoke the Codex copy's state, the available Undo, and the restored On
+square with “Undone.” T1 spoke the Cursor dialog, its disk-impact text,
+and tracking again after Undo. The Skills table lost and regained the
+Cursor column, and hash checks confirmed that its files stayed intact.
+The F2 square's pressed state describes the open panel, which was adding
+an ambiguous cue alongside the copy's On state. The review records that
+finding and the remaining physical-device checks. [Review](../ux-review.md)
+
+The Q8 record and status boards now agree on the November 28 decision to
+include the existing handoff. Q9 still covers refreshing it from the
+approved design system and canvas. [Decision register](redesign-build/09-open-questions-and-risks.md)
+
+## 2026-11-30 — Phase 8 matched visual and Orca follow-up
+
+**[NOTE]** Captured the four A15/D15 side-panel states at four widths in
+both themes, for 32 board and product pairs. The Working sample held
+the fixture's file lock. The Failed samples exercised both a failed
+preview and an unconfirmed execution.
+
+The editor and Needs attention comparisons use an unsaved TDD draft and
+a Different item, respectively. When opening lines match, the revision
+details are visible in the comparison after a version is selected and
+before any write. The switched-off AI tool was tested from bookmarks.
+It can be turned on and undone on the selected route. The board's longer
+explanation and the indistinguishable initial version previews are open
+review findings. [Review and walkthrough](../ux-review.md)
+
+The isolated Orca preflight emitted speech text without an audio server.
+In the app, Firefox stalled after loading. Chrome emitted the Skills
+heading, filter and result count before stalling. The preflight proves
+the capture path, while F2 and T1 speech remain unverified.
+
+## 2026-11-30 — Phase 8 keyboard and phone follow-up
+
+**[NOTE]** Agent tracking, project counts, project selection and tool-group
+controls keep focus during a save and show the most recent confirmed
+setting. The browser regression holds a response, exercises a rejected
+save, and checks that a repeat keypress sends one write. Keyboard focus
+moves to the relevant heading when the Skills welcome or a notice is
+dismissed or a copy comparison opens. Back returns to the comparison
+action. The Add other agent preview names the Skills table.
+
+The phone Undo bar uses both gutters for its available width. The
+synthetic Trash message wrapped from about nine lines to two at 390 px
+while keeping the actions visible. The typo and populated Trash board
+comparisons added evidence for the missing-skill recovery and Restore
+flows. Physical phones, the F2 and T1 speech checks, and the maintainer's
+review and walkthrough are still open. [Review and walkthrough](../ux-review.md)
+
+All 148 Chromium scenarios passed with CSS coverage against frozen
+production assets. Headed Chrome passed at actual 200% and 400% zoom.
+Python 3.11–3.14 each ran 2,566 tests with 12–13 skips. Both smokes, all
+local gates, clean wheel and source distribution installs, and the AI
+verification checks passed. The tracking regression also passed in
+Chromium and Firefox after its test used Shift+Tab to reach the preceding
+control. Firefox passed the comparison regression as well.
+
+## 2026-11-30 — Phase 8 acceptance in progress
+
+**[NOTE]** The Skills table restores the refreshed square's focus when a
+keyboard user invokes Undo on a toggle and stays on that visit. The browser
+test also holds an Undo response while the user moves focus and verifies
+that the new focus stays put. Python 3.11–3.14 each ran 2,566 tests with
+12–13 skips. Both smokes, the token, documentation, complexity and Ruff
+gates, the build and clean installs, and AI artifact verification passed.
+All 146 Chromium scenarios passed with CSS coverage enabled after two
+default runs reached the six-minute timeout. Focused F2 scenarios passed
+in Chromium and Firefox. The prior commit `5bb4c0c` passed all 17 hosted
+CI jobs.
+
+The local Phase 8 review also passed the headed Chrome 200% and 400% zoom
+check and found zero automated axe violations in 20 sampled states. The
+review records the reproducible New skill offline retry blocker and
+differences in Settings, What to track and global search. Physical phones,
+the F2 and T1 Orca walkthroughs, S9 and the maintainer's five-task trial
+remain open. [Review and walkthrough](../ux-review.md)
+
+## 2026-11-30 — Release brand checks
+
+**[NOTE]** The public USPTO and EUIPO searches both show **IP JACKFIELD** in
+software-related classes. `.com`, `.org` and `.app` have RDAP registrations.
+The agent mark terms review identified restrictions or unverified permission
+for the small monochrome masks. The maintainer owns the release decisions on
+the name and the four marks. [Source records](../branding/jackfield/release-brand-check.md)
+
+The release rename audit identified the pinned distribution names in the
+installers and verification scripts. In a disposable three-wheel test,
+pip 24.0 installed the new dependency before uninstalling the old full
+distribution. The upgrade reported success even though uninstall removed
+the shared module and command. The old-name pointer requires an upgrade
+test that checks ownership of both.
+
+A fresh synthetic bridge and the explicit uninstall-old, install-new,
+install-bridge order both ran the expected code under pip 24.0. With uv
+0.13.8, the fresh bridge worked, but the ordered run loaded old bytecode
+when old and new source files shared a byte length and timestamp second.
+Both dependency checks passed. The real artifacts and pipx still need
+runtime verification.
+
+## 2026-11-30 — Offline fidelity evidence recheck
+
+**[NOTE]** The retained hashes, no-send prompt join and harness tests passed.
+A private, hash-verified OpenCode 2.3.2 repeated all 12 cases in a network
+namespace with only loopback. The fake provider scripted eight skill calls
+and four no-call outcomes. The attended same-model comparison remains
+open. [Study](48-ai-http-study-2026-11-17.md)
 
 ## 2026-11-30 — Repeatable computed-style captures
 

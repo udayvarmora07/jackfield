@@ -134,6 +134,18 @@ class LoadCasesTests(unittest.TestCase):
                 self.assertEqual([issue["level"] for issue in report["issues"]], ["error"])
                 self.assertIn(expected, report["issues"][0]["message"])
 
+    def test_action_assertion_names_are_bounded_ascii_identifiers(self):
+        for kind in ("first_tool_call", "tool_called", "tool_not_called"):
+            for value, valid in (("Read.File:1-x", True), ("pkg/Read", True), ("_" + "a" * 127, True),
+                                 ("", False), ("a" * 129, False), (".tool", False),
+                                 ("pkg/../tool", False), ("/tool", False), ("pkg/", False),
+                                 ("two words", False), ("réad", False), (None, False)):
+                with self.subTest(kind=kind, value=value):
+                    _write_evals(self.skill, [{"prompt": "p", "expected_output": "e",
+                                              "assertions": [{"type": kind, "value": value}]}])
+                    report = evals.load_cases(self.skill)
+                    self.assertEqual(not any(i["level"] == "error" for i in report["issues"]), valid)
+
 
 class GradingTests(unittest.TestCase):
     def _case(self, assertions):
@@ -210,6 +222,34 @@ class GradingTests(unittest.TestCase):
             evals.grade_output(self._case([]), "x" * (evals.MAX_OUTPUT_TEXT + 1))
         with self.assertRaises(ValueError):
             evals.grade_output(self._case([]), 5)
+
+    def test_action_assertions_use_exact_case_and_order(self):
+        assertions = [
+            {"type": "first_tool_call", "value": "Read.File"},
+            {"type": "tool_called", "value": "edit_file"},
+            {"type": "tool_not_called", "value": "read.file"},
+        ]
+        case = self._case(assertions)
+        trace = {"complete": True, "tool_calls": ["Read.File", "edit_file", "edit_file"]}
+        result = evals.grade_output(case, "", action_trace=trace)
+        self.assertTrue(result["graded"])
+        self.assertEqual(result["passed"], 3)
+        self.assertEqual([a["passed"] for a in result["assertions"]], [True, True, True])
+        reversed_trace = {"complete": True, "tool_calls": ["edit_file", "Read.File"]}
+        self.assertEqual(evals.grade_output(case, "", action_trace=reversed_trace)["passed"], 2)
+        empty = evals.grade_output(case, "", action_trace={"complete": True, "tool_calls": []})
+        self.assertEqual([a["passed"] for a in empty["assertions"]], [False, False, True])
+
+    def test_missing_and_partial_action_evidence_make_mixed_case_ungraded(self):
+        case = self._case([{"type": "contains", "value": "done"},
+                           {"type": "tool_called", "value": "Read"},
+                           {"type": "tool_not_called", "value": "Write"}])
+        for trace in (None, {"complete": False, "tool_calls": ["Read"]}):
+            with self.subTest(trace=trace):
+                result = evals.grade_output(case, "done", action_trace=trace)
+                self.assertFalse(result["graded"])
+                self.assertIsNone(result["passed"])
+                self.assertEqual([a["passed"] for a in result["assertions"]], [True, None, None])
 
 
 class WorkspaceTests(unittest.TestCase):
@@ -305,6 +345,8 @@ class ScoreAndRecordTests(unittest.TestCase):
     def test_invalid_runs_are_rejected(self):
         for runs, expected in (
             ([{"case": 99, "output": "x"}], "unknown eval case"),
+            ([{"case": True, "output": "x"}], "unknown eval case"),
+            ([{"case": [1], "output": "x"}], "unknown eval case"),
             ([{"case": 1, "variant": "nope", "output": "x"}], "unsupported variant"),
             ([{"case": 1}], "output must be a string"),
             ([{"case": 1, "output": "x", "tokens": -1}], "non-negative"),
@@ -317,6 +359,49 @@ class ScoreAndRecordTests(unittest.TestCase):
                 with self.assertRaises(ValueError) as caught:
                     evals.score_runs(self.cases, runs)
                 self.assertIn(expected, str(caught.exception))
+
+    def test_action_trace_validation_rejects_malformed_data_before_mutation(self):
+        workspace = self.root / "workspace"
+        evals.record_runs(workspace, 1, self.cases, self.runs)
+        before = {p.relative_to(workspace): p.read_bytes() for p in workspace.rglob("*") if p.is_file()}
+        boundary = {"complete": True, "tool_calls": ["x" * 128] * 128}
+        normalized = evals.normalize_runs(self.cases, [{"case": 1, "output": "ok", "action_trace": boundary}])
+        self.assertEqual(normalized[0]["action_trace"], boundary)
+        bad_traces = [None, {}, {"complete": True}, {"complete": 1, "tool_calls": []},
+                      {"complete": True, "tool_calls": None},
+                      {"complete": True, "tool_calls": [], "extra": 1},
+                      {"complete": True, "tool_calls": ["x"] * 129},
+                      {"complete": True, "tool_calls": [""]},
+                      {"complete": True, "tool_calls": ["bad name"]},
+                      {"complete": True, "tool_calls": ["é"]},
+                      {"complete": True, "tool_calls": ["x" * 129]}]
+        for trace in bad_traces:
+            with self.subTest(trace=repr(trace)[:100]):
+                with self.assertRaises(ValueError):
+                    evals.record_runs(workspace, 1, self.cases,
+                                      [{"case": 1, "output": "ok", "action_trace": trace}])
+                after = {p.relative_to(workspace): p.read_bytes() for p in workspace.rglob("*") if p.is_file()}
+                self.assertEqual(after, before)
+
+    def test_action_traces_flow_into_scoring_and_persisted_grading(self):
+        cases = [{"id": 1, "prompt": "action", "expected_output": "done",
+                  "assertions": [{"type": "contains", "value": "done"},
+                                 {"type": "tool_called", "value": "Read"}]},
+                 {"id": 2, "prompt": "incomplete", "expected_output": "done",
+                  "assertions": [{"type": "tool_not_called", "value": "Write"}]}]
+        trace = {"complete": True, "tool_calls": ["Read", "Read"]}
+        runs = [{"case": 1, "output": "done", "action_trace": trace},
+                {"case": 2, "output": "done", "action_trace": {"complete": False, "tool_calls": []}}]
+        scored = evals.score_runs(cases, runs)
+        bucket = scored["benchmark"]["variants"]["with_skill"]
+        self.assertEqual((bucket["cases"], bucket["graded"], bucket["cases_passed"], bucket["pass_rate"]),
+                         (2, 1, 1, 1.0))
+        self.assertFalse(scored["runs"][1]["graded"])
+        self.assertIsNone(scored["runs"][1]["passed"])
+        workspace = self.root / "action-workspace"
+        evals.record_runs(workspace, 1, cases, runs)
+        grading = json.loads((workspace / "iteration-1" / "eval-action" / "with_skill" / "grading.json").read_text())
+        self.assertEqual(grading["action_trace"], trace)
 
     def test_record_runs_writes_the_documented_workspace_layout(self):
         workspace = self.root / "workspace"
@@ -602,6 +687,21 @@ class EvalCliTests(unittest.TestCase):
         report = payload["skills"][0]["evals"]
         self.assertEqual(report["recording"]["iteration"], 1)
         self.assertEqual(report["recording"]["benchmark"]["variants"]["with_skill"]["pass_rate"], 1.0)
+
+    def test_validate_evals_run_imports_action_trace(self):
+        skill = self._skill_with_evals()
+        _write_evals(skill, [{"id": 1, "prompt": "demo", "expected_output": "done",
+                              "assertions": [{"type": "first_tool_call", "value": "Read"},
+                                             {"type": "tool_not_called", "value": "Write"}]}])
+        runs = Path(self._tmp.name) / "runs.json"
+        trace = {"complete": True, "tool_calls": ["Read", "Read"]}
+        runs.write_text(json.dumps([{"case": 1, "output": "done", "action_trace": trace}]), encoding="utf-8")
+        code, out, err = self.invoke(["validate", "demo", "--evals-run", str(runs), "--json"])
+        self.assertEqual((code, err), (cli.EXIT_OK, ""))
+        recording = json.loads(out)["skills"][0]["evals"]["recording"]
+        self.assertEqual(recording["benchmark"]["variants"]["with_skill"]["pass_rate"], 1.0)
+        grading = Path(recording["workspace"]) / "eval-demo" / "with_skill" / "grading.json"
+        self.assertEqual(json.loads(grading.read_text())["action_trace"], trace)
 
     def test_validate_evals_run_rejects_workspace_inside_managed_skills_tree(self):
         # CLI-4: eval output must not become managed skill data.

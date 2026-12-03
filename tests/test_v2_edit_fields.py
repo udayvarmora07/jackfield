@@ -223,3 +223,17 @@ class EditFieldsTests(ScopedHomeTestCase):
             status, result = self.request("POST", f"/api/skills?scope={scope}", fields)
             self.assertEqual(status, 201)
             self.assertEqual((Path(result["path"]) / "SKILL.md").read_bytes(), preview["content"].encode("utf-8"))
+
+    def test_create_place_checks_the_named_entry_without_creating_it(self):
+        for scope in ("global", "codex"):
+            with self.subTest(scope=scope):
+                root = scopes.scope_by_id(scope).base
+                target = root / "retry-check"
+                route = f"/api/skills/retry-check?scope={scope}&view=create-place"
+                self.assertEqual(self.request("GET", route, {}), (200, {"path": str(root), "occupied": False}))
+                self.assertFalse(target.exists())
+                target.mkdir(parents=True)
+                # A directory with no readable SKILL.md still blocks create.
+                self.assertEqual(self.request("GET", route, {}), (200, {"path": str(root), "occupied": True}))
+                self.assertEqual(list(target.iterdir()), [])
+        self.assertEqual(self.request("GET", "/api/skills/Not%20Valid?scope=codex&view=create-place", {})[0], 400)

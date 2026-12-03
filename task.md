@@ -79,6 +79,11 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   widths during design acceptance.
 - [ ] Remaining open questions Q6–Q7, Q9 and Q11–Q12 in
   @docs/redesign-build/09-open-questions-and-risks.md.
+  Q9 source preparation verified the tracked v58 boards, briefs and Phase 0
+  design-system imports. A separate private preview mounted all 50 v58
+  boards using the archived canvas runtime and bundled fonts. Some
+  interactions still need verification with the runtime from the approved
+  export. The full v13 export and final handoff remain open.
 - [x] Phase 0 implementation and local checks · Foundations: tokens pipeline, `system.css`, fonts + OFL, logo,
   agent marks, rewritten token gate, `var()` reference test, `DESIGN.md`; the
   whole app changes look in one commit.
@@ -130,8 +135,56 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   The What to track form no longer mentions the Sync map (Phase 7 review, 2026-11-30).
   Review follow-ups: stronger alias gate, 80 more unreachable CSS blocks removed, shard timeout, Firefox coverage refusal.
   The docs describe the four shipped places, with three synthetic Skills table screenshots.
-- [ ] Phase 8 · Acceptance: ladder, accessibility, visual check against the
+- [/] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.
+  [Review and walkthrough](ux-review.md) records the keyboard Undo fix,
+  the New skill retry fix, design differences and open acceptance checks.
+  New skill also rechecks a failed destination if its configured folder moves.
+  The follow-up adds keyboard focus fixes for tracking, comparison and the
+  first-launch welcome, plus the phone Undo bar width correction.
+  The editor retains keyboard focus during Save and restores the reader
+  heading after Save and Undo. The palette ranks direct skill matches first
+  and keeps the full matching count.
+  F5 now has headed Ctrl+R evidence for Cancel, reload and unchanged file
+  bytes. An automated native-dialog regression passed in Chromium and Firefox.
+  What to track distinguishes a stale revision, an unconfirmed write and
+  a confirmed save with a failed table refresh. Reload reads the current
+  tracking settings before another change can be sent.
+  Add agent and Add project explain why Add is unavailable. A failed folder
+  check can be rerun with the same path.
+  The backup preview explains what Replace does before Load and keeps an
+  archive selected if its preview could not be read.
+  The Round 7 review paired the directory, Install, Skill copies, Quality,
+  Connection, Shorten, shortcuts and backup states with the running app.
+  The remaining tool routes were opened at desktop and phone widths, and
+  the Empty trash confirmation was cancelled against a disposable entry.
+  The Open Connection link uses the filled button's text color. Changing
+  the registry source or Install tab discards the earlier review and trust.
+  The combined patch passed all 160 Chromium scenarios in CSS coverage mode,
+  Python 3.12 discovery and both smokes against `24d3e8c`. Clean package
+  installs passed during Round 7. The tracking recovery checkpoint also
+  passed Python 3.11–3.14 against that base. Headed zoom passed in the earlier
+  acceptance run.
+  Matched visual samples now include the four A15/D15 panel states, the
+  Different item, the unsaved TDD draft and a switched-off AI tool.
+  Six What to track states, five add-form states, four Skills states, the
+  `code` palette and a structural tool comparison were paired with their
+  boards at the four widths in both themes. The review records the
+  remaining design differences and the limits of the tool comparison.
+  The populated Skill reader was paired with A04/D04 at all four widths
+  in both themes. The Read copy label now stays beside a long selector.
+  Replacement review follows the exact pair chosen in the reader and
+  returns focus to its opener.
+  F8 Refresh was also exercised by keyboard at 1440 and 390 px in both
+  themes, with the updated row, focus return and file bytes checked.
+  The configured Connection form was paired with TA-09/TD-09 at all four
+  widths in both themes. Saved configuration now has its own status, and
+  connection success follows an explicit successful test.
+  Shorten a skill was paired with TA-18/TD-18 using a scripted model
+  response. Send now requires a fresh preview of the selected copy and
+  model destination.
+  Orca completed the F2 and T1 Linux speech spot checks with a dummy
+  output module. Q13 and the maintainer's acceptance walkthrough remain open.
 
 ## Test workflow follow-up (2026-11-29)
 
@@ -158,17 +211,33 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [ ] At the next release: publish as `jackfield` on PyPI (trusted publisher for
   the new project, installers' `DIST`/`COMMAND`, `tools/verify_published.py`,
   README badge) and a final `skill-control-plane` that points to it.
-  [?] 2026-11-27: `jackfield` is still unclaimed on PyPI and TestPyPI, and a
-  pending publisher does not reserve a name. The GitHub repository was renamed,
-  so the existing `skill-control-plane` trusted publisher very likely still
-  names `skills-manager` and must be updated before that final release
-  (not checked: needs the maintainer's PyPI account).
+  [NOTE] 2026-11-30: public JSON endpoints returned 404 for `jackfield` on
+  PyPI and TestPyPI, and 200 for `skill-control-plane` on PyPI. A pending
+  publisher does not reserve a project name. The maintainer needs to check
+  the publisher settings for the renamed GitHub repository and decide the
+  release name after the trademark review. [PyPI guidance](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+  The migration needs distinct old and new distribution identities in the
+  release verifiers, a tested pip, pipx and uv transition for the shared
+  `skillsmgr` package and command launchers, and a separate publication step
+  for the old-name pointer after the new project is available. The existing
+  workflow verifies one distribution per tag.
+  The Linux rehearsal with the published 1.0.2 wheel and private 1.1.0
+  replacement and pointer wheels confirmed that ordinary upgrades through
+  pip and pipx can leave broken commands behind a successful exit. An
+  unpinned `uv tool upgrade` removed the old tool and returned an error.
+  Installing Jackfield after explicitly uninstalling the old distribution
+  worked in the tested environments. Decide how existing users will migrate
+  before publishing the pointer. [Rehearsal results](docs/06-progress-log.md#2026-11-30--real-wheel-distribution-rename-rehearsal)
 - [x] Seven-day session audit, cleanup of merged worktrees/branches (tips kept
   in `refs/wip/branches/*`) and suite isolation from the checkout's own
   project skills (2026-11-27; see the progress log).
 - [x] Brand working files in `branding/jackfield/` and `project-status.md`
-  committed; `handoff/` stays untracked per Q8 (2026-11-27).
-- [ ] Trademark (USPTO/EUIPO) and domain check for "Jackfield".
+  committed (2026-11-27). The later Phase 5 commit `3c67c42` added `handoff/`
+  following the maintainer's 2026-11-28 push request. Its refresh remains Q9.
+- [x] Preliminary trademark (USPTO/EUIPO) and domain check for "Jackfield".
+  [Release brand check](branding/jackfield/release-brand-check.md) records
+  **IP JACKFIELD** in software-related classes in both registers. A legal
+  assessment of the name remains a release decision.
 
 ## Agent tracking (2026-11-26)
 
@@ -296,9 +365,14 @@ Approved design: `design-brief.md` / `ux-brief.md` "Feature: Agent tracking"
 - [x] Resume batch 3 QA and cover the confirmed regressions in ablation
   statistics and history, Markdown section and directive parsing, Windows
   source labels, model response validation, and held-out rewrite evidence.
+- [x] Add action assertions to offline eval imports. Grade the first tool
+  call, tool presence and absence against a supplied complete observation.
+  Keep missing traces out of pass rates. See @docs/03-cli-surface.md.
 - [ ] Remaining literature proposals in @docs/60-ai-features-research-loop-2026-11-22.md
-  "Round 4": real-runtime trigger checks, a predictive-value estimate for the
-  contradiction judge, and action assertions.
+  "Round 4": real-runtime trigger checks and a predictive-value estimate for
+  the contradiction judge.
+  The contradiction-judge harness prepares a blind review packet and scores
+  independent labels. The estimate still needs independently reviewed evidence.
 
 ## V2 Tools, Quality and Recovery usability (2026-11-21)
 
@@ -695,6 +769,22 @@ section. Participant research remains in the pilot protocol.
   A fresh OpenCode-scoped simulator preflight matched the replay's fixture and
   budgeted three passes without calling a provider. The attended same-model
   comparison still needs a working provider for one of the permitted models.
+  On 2026-11-30 all ten retained hashes matched, a no-send dry run joined all
+  12 cases, and 17 harness tests passed. A private, SHA-256 verified OpenCode
+  2.3.2 replay covered all 12 prompts with eight scripted calls and four
+  scripted no-call cases in 32 loopback requests.
+  The offline OpenCode verifier now checks evidence coverage, successful
+  tool outcomes, listing and model provenance, and recorded token limits.
+  The guarded replay now checks request limits before sending and validates
+  streamed model and usage evidence. The paired OpenRouter path locks the
+  simulation and capture to one backend, verified with mocked transports.
+  The isolated relay passed all 12 archived cases with pinned OpenCode 2.3.2
+  and scripted responses. A separate paired run exercised the saved simulator
+  and the same relay against a mocked OpenRouter backend. Route-specific
+  admission now shares one run budget across the simulator and the native
+  capture. DeepSeek's offline recipe counted every request in one paired
+  scripted pass. A conservative estimator for the selected backend,
+  provider-day usage and attended same-model agreement remain open.
   See @docs/48-ai-http-study-2026-11-17.md.
 
 - [x] Review Orca's emitted speech and accept the release evidence for the

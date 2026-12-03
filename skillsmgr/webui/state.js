@@ -165,14 +165,14 @@
       tableWorking: [], tableError: null, diskChanges: [], changedRows: [], highlightsTimer: null,
     }),
     stateActions: {
-      async refresh({ observe = false, showChanges = false } = {}) {
+      async refresh({ observe = false, showChanges = false, fresh = false } = {}) {
         /* Overlapping refreshes (Refresh files, tab focus, Undo, tool changes)
          * must not let an older, slower response overwrite a newer one. */
         const gen = ++this.refreshGen;
         this.loading = true; this.loadError = "";
         try {
           const [scopes, records, history] = await Promise.all([
-            api("/api/scopes"), api("/api/skills?scope=all&body=0"),
+            api("/api/scopes", { fresh }), api("/api/skills?scope=all&body=0", { fresh }),
             api("/api/history?limit=8").then(rows => ({rows, error: ""}),
               e => ({rows: [], error: this.friendly(e.message)})),
           ]);
@@ -193,7 +193,7 @@
           /* What to track only decorates the pages (the server already filters).
            * Its report counts every agent folder, so it starts after the skills
            * have arrived instead of competing with them, and nothing waits on it. */
-          this.loadTracking();
+          this.loadTracking({ fresh });
           /* A reload produces fresh copies, so nothing is carried over from the
            * previous list: a body is re-read only where a view needs one. */
           this.bodies = {}; this.bodyInflight = {}; this.bodyErrors = {};
@@ -205,17 +205,19 @@
           this.primeBodies();
           this.loadSkillHistory();
           this.showRouteScreen();
+          return true;
         } catch (e) {
           if (gen === this.refreshGen) {
             this.loadError = this.friendly(e.message || "The skills could not be read.");
             // Advanced reads its tool switches independently of the Skills inventory.
-            if (!this.tracking) this.loadTracking();
+            if (!this.tracking) this.loadTracking({ fresh });
           }
         } finally { if (gen === this.refreshGen) this.loading = false; }
       },
       async change(kind, target) {
         if (this.busy) return;
         const visit = this.screenVisit;
+        const focusGridKey = kind === "toggle" && this.route.page === "skills" ? target.keys[0] : "";
         this.busy = true;
         this.tableError = null;
         this.tableWorking = target.keys;
@@ -246,7 +248,7 @@
               if (this.route.page === "skill") this.closeReaderSquare();
               else this.tableClose();
             }
-            this.toast(message, { undo, onUndo: target.onUndo, err: !!result?.skipped });
+            this.toast(message, { undo, onUndo: target.onUndo, focusGridKey, err: !!result?.skipped });
           } else if (result?.skipped || result?.unavailable) {
             this.toast(message, { err: true });
           }
@@ -272,8 +274,9 @@
       toast(text, opts = {}) {
         if (opts.err) text = this.friendly(text);
         const t = { id: ++this.toastSeq, text, err: !!opts.err, undo: opts.undo || null,
-          keepAt: opts.keepAt || opts.undoAt, trackingUndo: !!opts.trackingUndo,
-          onUndo: opts.onUndo || null, undoText: opts.undoText || "Undone" };
+          keepAt: opts.keepAt || opts.undoAt, trackingUndoRevision: opts.trackingUndoRevision ?? null,
+          onUndo: opts.onUndo || null, focusGridKey: opts.focusGridKey || "", focusHeading: !!opts.focusHeading,
+          undoText: opts.undoText || "Undone" };
         if (t.undo) {
           this.toasts.filter((note) => note.undo).forEach((note) => clearTimeout(note.timer));
           this.toasts = this.toasts.filter((note) => !note.undo);
@@ -304,21 +307,56 @@
           } else this.dismissToast(note);
         }
       },
-      async runUndo(t) {
+      watchFocusMovement() {
+        let moved = false;
+        const markMoved = (event) => {
+          if (event.type === "focusin" && event.target === document.body) return;
+          if (event.type !== "keydown" || event.key === "Tab") moved = true;
+        };
+        const events = ["focusin", "pointerdown", "keydown"];
+        for (const type of events) document.addEventListener(type, markMoved, true);
+        return () => {
+          for (const type of events) document.removeEventListener(type, markMoved, true);
+          return moved;
+        };
+      },
+      focusIfLost(target) {
+        const active = document.activeElement;
+        if ((active === document.body || active?.disabled) && target && !target.disabled &&
+            target.getClientRects().length && !target.closest("[inert]")) target.focus();
+      },
+      async runUndo(t, event) {
         if (this.busy) return;
         const visit = this.screenVisit;
+        const tracking = t.trackingUndoRevision !== null;
+        const restoreFocus = (t.focusGridKey || t.focusHeading) && event?.detail === 0 && document.activeElement === event.currentTarget;
+        const stopWatching = restoreFocus ? this.watchFocusMovement() : null;
         this.dismissToast(t);
         this.busy = true;
         try {
           await t.undo();
-          await this.refresh();
+          const refreshed = await this.refresh({ fresh: tracking });
           t.onUndo?.();
-          if (visit === this.screenVisit) this.toast(t.undoText);
+          const refreshNote = tracking && !refreshed && this.loadError ? " The Skills table could not be refreshed." : "";
+          if (visit === this.screenVisit) this.toast(t.undoText + refreshNote);
         } catch (e) {
-          await this.refresh();
-          t.onUndo?.();
-          this.toast("Couldn't undo: " + e.message, { err: true });
-        } finally { this.busy = false; }
+          if (tracking) await this.recoverTracking(e, { revision: t.trackingUndoRevision, visit, undo: true });
+          else {
+            await this.refresh();
+            t.onUndo?.();
+            this.toast("Couldn't undo: " + e.message, { err: true });
+          }
+        } finally {
+          this.busy = false;
+          if (stopWatching) {
+            await this.$nextTick();
+            if (!stopWatching() && visit === this.screenVisit) {
+              const target = t.focusHeading ? document.getElementById("h1")
+                : document.querySelector('.jf-square[data-grid-key="' + CSS.escape(t.focusGridKey) + '"]');
+              this.focusIfLost(target);
+            }
+          }
+        }
       },
     },
   };

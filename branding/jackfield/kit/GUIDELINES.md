@@ -1,8 +1,9 @@
 # Jackfield — Logo Guidelines
 
 Status: **approved direction (B7, Quiet soft J), 2026-11-26; in use since the rename on 2026-11-27.**
-The product, repository and CLI are Jackfield (formerly Skills Manager). Trademark and domain checks
-for "Jackfield" are not done yet.
+The product, repository and CLI are Jackfield (formerly Skills Manager).
+The preliminary trademark and domain results are in the
+[release brand check](../release-brand-check.md).
 
 ## 1. The logo
 

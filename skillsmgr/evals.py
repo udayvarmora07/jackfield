@@ -44,7 +44,11 @@ VARIANTS = ("with_skill", "without_skill", "previous_version")
 DEFAULT_VARIANT = "with_skill"
 BASELINE_VARIANT = "without_skill"
 
-ASSERTION_TYPES = ("equals", "contains", "not_contains", "regex", "is_json")
+ACTION_ASSERTION_TYPES = ("first_tool_call", "tool_called", "tool_not_called")
+ASSERTION_TYPES = ("equals", "contains", "not_contains", "regex", "is_json") + ACTION_ASSERTION_TYPES
+MAX_TOOL_CALLS = 128
+_TOOL_NAME_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.:-]*)*",
+                           re.ASCII)
 
 MAX_CASES = 100
 MAX_CASE_TEXT = 20000
@@ -199,17 +203,10 @@ def _assertions(value: object) -> list[dict]:
         if kind not in ASSERTION_TYPES:
             raise ValueError(f"unsupported assertion type {kind!r} (use one of {', '.join(ASSERTION_TYPES)})")
         entry: dict = {"type": kind}
-        if kind == "regex":
-            pattern = item.get("value")
-            if not isinstance(pattern, str) or not pattern:
-                raise ValueError("a regex assertion needs a non-empty 'value' pattern")
-            if len(pattern) > MAX_PATTERN_LENGTH:
-                raise ValueError(f"regex assertion pattern exceeds {MAX_PATTERN_LENGTH} characters")
-            try:
-                re.compile(pattern)
-            except re.error as exc:
-                raise ValueError(f"invalid regex assertion pattern: {exc}") from exc
-            entry["value"] = pattern
+        if kind in ACTION_ASSERTION_TYPES:
+            entry["value"] = _tool_name(item.get("value"))
+        elif kind == "regex":
+            entry["value"] = _case_regex(item.get("value"))
         elif kind != "is_json":
             entry["value"] = _case_text(item.get("value"), "assertion value", MAX_CASE_TEXT)
         if item.get("value") is not None and kind == "is_json":
@@ -218,6 +215,35 @@ def _assertions(value: object) -> list[dict]:
             entry["case_sensitive"] = True
         normalized.append(entry)
     return normalized
+
+
+def _case_regex(pattern: object) -> str:
+    if not isinstance(pattern, str) or not pattern:
+        raise ValueError("a regex assertion needs a non-empty 'value' pattern")
+    if len(pattern) > MAX_PATTERN_LENGTH:
+        raise ValueError(f"regex assertion pattern exceeds {MAX_PATTERN_LENGTH} characters")
+    try:
+        re.compile(pattern)
+    except re.error as exc:
+        raise ValueError(f"invalid regex assertion pattern: {exc}") from exc
+    return pattern
+
+
+def _tool_name(value: object) -> str:
+    if not isinstance(value, str) or len(value) > 128 or not _TOOL_NAME_RE.fullmatch(value):
+        raise ValueError("tool identifier must contain at most 128 ASCII characters in named segments")
+    return value
+
+
+def _action_trace(value: object) -> dict:
+    if not isinstance(value, dict) or set(value) != {"complete", "tool_calls"}:
+        raise ValueError("action_trace must contain exactly complete and tool_calls")
+    if type(value["complete"]) is not bool:
+        raise ValueError("action_trace complete must be a boolean")
+    calls = value["tool_calls"]
+    if not isinstance(calls, list) or len(calls) > MAX_TOOL_CALLS:
+        raise ValueError(f"action_trace tool_calls must be a list of at most {MAX_TOOL_CALLS} identifiers")
+    return {"complete": value["complete"], "tool_calls": [_tool_name(call) for call in calls]}
 
 
 def normalize_case(case: object, index: int) -> dict:
@@ -394,6 +420,21 @@ def _regex_search(pattern: str, output: str) -> tuple[bool, str | None]:
         return False, str(exc)
 
 
+def _action_result(assertion: dict, trace: dict | None) -> dict:
+    kind = assertion["type"]
+    if trace is None or not trace["complete"]:
+        return {"type": kind, "passed": None, "detail": "complete action trace unavailable"}
+    calls, expected = trace["tool_calls"], assertion["value"]
+    if kind == "first_tool_call":
+        passed = bool(calls) and calls[0] == expected
+    elif kind == "tool_called":
+        passed = expected in calls
+    else:
+        passed = expected not in calls
+    return {"type": kind, "passed": passed,
+            "detail": "action assertion passed" if passed else "action assertion failed"}
+
+
 def _assertion_result(assertion: dict, output: str) -> dict:
     kind = assertion["type"]
     case_sensitive = assertion.get("case_sensitive") is True
@@ -436,22 +477,44 @@ def _assertion_result(assertion: dict, output: str) -> dict:
             "detail": "substring absent" if passed else "forbidden substring present"}
 
 
-def grade_output(case: dict, output: str) -> dict:
-    """Grade one run output against a case's deterministic assertions."""
+def _grade_assertions(case: dict, output: str, action_trace) -> list[dict]:
+    trace = _action_trace(action_trace) if action_trace is not None else None
+    return [_action_result(assertion, trace) if assertion["type"] in ACTION_ASSERTION_TYPES
+            else _assertion_result(assertion, output) for assertion in case.get("assertions") or []]
+
+
+def grade_output(case: dict, output: str, *, action_trace=None) -> dict:
+    """Grade the output and any supplied trace against deterministic assertions."""
     if not isinstance(output, str):
         raise ValueError("eval output must be a string")
     if len(output) > MAX_OUTPUT_TEXT:
         raise ValueError(f"eval output exceeds {MAX_OUTPUT_TEXT} characters")
-    assertions = case.get("assertions") or []
-    results = [_assertion_result(assertion, output) for assertion in assertions]
-    passed = sum(1 for result in results if result["passed"])
+    results = _grade_assertions(case, output, action_trace)
+    outcomes = [result["passed"] for result in results]
+    graded = bool(outcomes) and None not in outcomes
     return {
         "case": case.get("id"),
-        "graded": bool(results),
-        "passed": passed if results else None,
+        "graded": graded,
+        "passed": outcomes.count(True) if graded else None,
         "total": len(results),
         "assertions": results,
     }
+
+
+def _run_details(run: dict, index: int) -> dict:
+    details = {
+        "duration_ms": _optional_number(run.get("duration_ms"), f"run {index + 1} duration_ms"),
+        "tokens": _optional_number(run.get("tokens"), f"run {index + 1} tokens"),
+    }
+    if "action_trace" in run:
+        details["action_trace"] = _action_trace(run["action_trace"])
+    return details
+
+
+def _known_case_id(value: object, known: dict, index: int):
+    if type(value) not in (str, int) or value not in known:
+        raise ValueError(f"run {index + 1} references unknown eval case {value!r}")
+    return value
 
 
 def normalize_runs(cases: list[dict], runs: object) -> list[dict]:
@@ -466,9 +529,7 @@ def normalize_runs(cases: list[dict], runs: object) -> list[dict]:
     for index, run in enumerate(runs):
         if not isinstance(run, dict):
             raise ValueError(f"run {index + 1} must be an object")
-        case_id = run.get("case")
-        if case_id not in known:
-            raise ValueError(f"run {index + 1} references unknown eval case {case_id!r}")
+        case_id = _known_case_id(run.get("case"), known, index)
         variant = run.get("variant", DEFAULT_VARIANT)
         if variant not in VARIANTS:
             raise ValueError(f"run {index + 1} has unsupported variant {variant!r} (use one of {', '.join(VARIANTS)})")
@@ -485,8 +546,7 @@ def normalize_runs(cases: list[dict], runs: object) -> list[dict]:
             "case": case_id,
             "variant": variant,
             "output": output,
-            "duration_ms": _optional_number(run.get("duration_ms"), f"run {index + 1} duration_ms"),
-            "tokens": _optional_number(run.get("tokens"), f"run {index + 1} tokens"),
+            **_run_details(run, index),
         })
     return normalized
 
@@ -507,13 +567,16 @@ def _pass_rate(graded: int, passed: int) -> float | None:
 
 def benchmark(cases: list[dict], runs: list[dict]) -> dict:
     """Aggregate graded runs into a per-variant benchmark with a baseline delta."""
+    by_id = {case.get("id"): case for case in cases}
+    graded = [{**grade_output(by_id[run["case"]], run["output"], action_trace=run.get("action_trace")),
+               "variant": run["variant"]} for run in runs if run["case"] in by_id]
+    return _benchmark_grades(cases, graded)
+
+
+def _benchmark_grades(cases: list[dict], grades: list[dict]) -> dict:
     variants: dict[str, dict] = {}
-    for run in runs:
-        case = next((entry for entry in cases if entry.get("id") == run["case"]), None)
-        if case is None:
-            continue
-        graded = grade_output(case, run["output"])
-        bucket = variants.setdefault(run["variant"], {
+    for graded in grades:
+        bucket = variants.setdefault(graded["variant"], {
             "cases": 0, "graded": 0, "cases_passed": 0,
             "assertions_passed": 0, "assertions_total": 0,
         })
@@ -544,19 +607,27 @@ def benchmark(cases: list[dict], runs: list[dict]) -> dict:
 
 def score_runs(cases: list[dict], runs: object) -> dict:
     """Grade every run and return results plus the aggregate benchmark."""
-    normalized = normalize_runs(cases, runs)
+    return _score_normalized(cases, normalize_runs(cases, runs))
+
+
+def _score_normalized(cases: list[dict], runs: list[dict]) -> dict:
+    by_id = {case.get("id"): case for case in cases}
     results = []
-    for run in normalized:
-        case = next(entry for entry in cases if entry.get("id") == run["case"])
-        graded = grade_output(case, run["output"])
-        results.append({**graded, "variant": run["variant"],
-                        "duration_ms": run["duration_ms"], "tokens": run["tokens"]})
-    return {"runs": results, "benchmark": benchmark(cases, normalized),
+    for run in runs:
+        graded = grade_output(by_id[run["case"]], run["output"], action_trace=run.get("action_trace"))
+        details = {key: value for key, value in run.items() if key not in ("case", "output")}
+        results.append({**graded, **details})
+    return {"runs": results, "benchmark": _benchmark_grades(cases, results),
             "policy": EVAL_POLICY}
 
 
 def _write_json(path: Path, payload: dict) -> None:
     atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+
+def _write_grading(path: Path, result: dict) -> None:
+    grading = {key: value for key, value in result.items() if key not in ("duration_ms", "tokens")}
+    _write_json(path, {**grading, "policy": EVAL_POLICY})
 
 
 def _entry_exists(path: Path) -> bool:
@@ -589,7 +660,7 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
     normalized = normalize_runs(cases, runs)
     slugs = case_slugs(cases)
     slug_by_id = {case.get("id"): slugs[index] for index, case in enumerate(cases)}
-    scored = score_runs(cases, runs)
+    scored = _score_normalized(cases, normalized)
     workspace = Path(workspace)
     final_iteration = iteration_dir(workspace, iteration)
     written: list[str] = []
@@ -614,12 +685,7 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
                 # the workspace-relative path that was committed.
                 final_target = final_iteration / slug / run["variant"]
                 written.append(str(final_target / OUTPUTS_DIRNAME / OUTPUT_FILENAME))
-                _write_json(target / GRADING_FILENAME, {
-                    "case": run["case"], "variant": run["variant"],
-                    "graded": result["graded"], "passed": result["passed"],
-                    "total": result["total"], "assertions": result["assertions"],
-                    "policy": EVAL_POLICY,
-                })
+                _write_grading(target / GRADING_FILENAME, result)
                 written.append(str(final_target / GRADING_FILENAME))
                 _write_json(target / TIMING_FILENAME, {
                     "duration_ms": run["duration_ms"], "tokens": run["tokens"],

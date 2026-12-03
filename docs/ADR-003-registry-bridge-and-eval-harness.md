@@ -87,9 +87,14 @@ findings are advisory and never change `valid`.
 
 Cases live in `evals/evals.json` inside the skill directory
 (`skill_name`, `evals[]` with `id`/`prompt`/`expected_output`/`files`, plus an
-optional `slug` and optional deterministic `assertions`). Assertions are the
-deterministic subset: `equals`, `contains`, `not_contains`, `regex`, `is_json`.
-A case without assertions is recorded as ungraded — never as a pass or a fail.
+optional `slug` and optional deterministic `assertions`). Text assertions
+are `equals`, `contains`, `not_contains`, `regex`, and `is_json`.
+Imported runs can also grade `first_tool_call`, `tool_called`, and
+`tool_not_called` against an ordered `action_trace`. The trace stores tool
+names and a completeness flag and is saved in `grading.json`. A missing or
+incomplete trace leaves the action assertion unknown and the whole case
+ungraded. Cases without assertions are also ungraded. The CLI reference
+documents the input format. See @docs/03-cli-surface.md.
 
 Results are files, never rows:
 

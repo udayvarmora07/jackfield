@@ -27,6 +27,7 @@ from pathlib import Path
 
 from . import scopes
 from .ai import AiError, AiRun, committed_day_tokens, untrusted_block
+from .ai_study import active_study_route
 from .atomic_io import atomic_write_text, mutation_lock
 from .path_safety import mkdir_private
 from .file_reads import read_regular_file
@@ -379,10 +380,14 @@ def _trigger_seed(value) -> int:
 
 
 def _trigger_provenance(listing: dict, prompts: list, run: AiRun) -> dict:
-    return {"version": 1, "router": "trigger-test-v1",
-            "prompt_sha256": _fingerprint([[p["text"], p["expected"]] for p in prompts]),
-            "listing_sha256": _fingerprint(listing["entries"]),
-            "endpoint_sha256": _fingerprint(run.config["base_url"])}
+    result = {"version": 1, "router": "trigger-test-v1",
+              "prompt_sha256": _fingerprint([[p["text"], p["expected"]] for p in prompts]),
+              "listing_sha256": _fingerprint(listing["entries"]),
+              "endpoint_sha256": _fingerprint(run.config["base_url"])}
+    route = active_study_route()
+    if route is not None:
+        result["openrouter_route"] = route.provenance()
+    return result
 
 
 def _compare_saved_result(payload: dict, source: str) -> bool:
@@ -408,9 +413,18 @@ def _preflight_trigger_budget(run, listing, prompts, repeats, seed):
         run.estimated_input = estimated_before
 
 
+def _require_study_inputs(payload, preflight):
+    if active_study_route() is not None:
+        if (payload.get("scope") != "opencode" or payload.get("saved") is not True
+                or payload.get("prompts") or payload.get("generate_for")
+                or (not payload.get("estimate") and not callable(preflight))):
+            raise AiError("the study requires saved OpenCode prompts and preflight", "ai-input")
+
+
 def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
     """Run one input/configuration snapshot; saved-prompt preflight sends nothing."""
     payload = payload if isinstance(payload, dict) else {}
+    _require_study_inputs(payload, preflight)
     listing = build_listing(payload.get("scope"))
     listing["entries"] = sorted(listing["entries"], key=lambda entry: entry["name"])
     names = {e["name"] for e in listing["entries"]}
@@ -443,6 +457,8 @@ def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
 
 def _finish_trigger_run(data_dir, payload, result, listing, prompts, passes, source):
     result.update(_summarize(listing, prompts, passes))
+    if 'openrouter_route' in result['provenance']:
+        result['status'] = 'partial' if result['missing_answers'] or result['invalid_answers'] else 'complete'
     if _compare_saved_result(payload, source):
         result["compared_with"], result["changes"] = _compare_with_previous(data_dir, result)
     result["run_id"] = _save_run(data_dir, result)

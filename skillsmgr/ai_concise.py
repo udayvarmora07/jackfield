@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from . import frontmatter, source_update
-from .ai import AiError, AiRun, untrusted_block
+from .ai import AiError, AiRun, UNTRUSTED_RULE, _output_allowance, untrusted_block
 from .ai_skills import _save_run
 from .sidecar_binding import MANAGER_SIDECARS
 from .source_lock import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TOTAL_BYTES,
@@ -305,12 +305,17 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
     run = AiRun(data_dir, 'concise', estimate_only=estimate)
     request = ('Shorten this skill and propose reference files.\n' + untrusted_block('skill', prefix + body)
                + '\nReturn JSON: {"body":"...","references":[{"path":"references/name.md","text":"..."}]}')
+    preview = {'system': _SYSTEM + '\n\n' + UNTRUSTED_RULE, 'user': request,
+               'max_output_tokens': _output_allowance(run.config, 4000)}
+    plan = run.review_plan(payload, [target['scope'], target['physical_path'], digest, preview])
     answer = run.ask_json(_SYSTEM, request, max_output=4000)
     result = {'kind': 'concise', 'scope': scope, 'name': name, 'status': 'estimate',
               'sections': _sections(body), 'tokens': _counts(original_text, None, []),
               'proposal': None, 'review': None,
               'egress': [f'The full primary skill document for {name} goes to the configured model.'],
               'run': run.label()}
+    if estimate:
+        result.update({**plan, 'request_preview': preview})
     if not estimate:
         proposal = _proposal(answer, files, directories)
         provenance = {'feature': 'concise', 'model': run.config['model'], 'provider': run.config['label'],

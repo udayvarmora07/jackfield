@@ -262,6 +262,7 @@
 .ai-text { width: 100%; font-family: inherit; resize: vertical; }
 .ai-run-text { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; }
 .ai-confirm { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); }
+.ai-confirm .tp-mono { overflow-wrap: anywhere; }
 .ai-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
 .ai-stats div { display: grid; gap: 2px; }
 .ai-stats b { font-size: var(--fs-h2); }

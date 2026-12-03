@@ -409,8 +409,8 @@ async function takeStyleSnapshot(page, label) {
     }
   });
   await test('Paper first launch shows the scanning state, agent folders and next action (F9)', async () => {
-    for (const colorScheme of ['light', 'dark']) {
-      const first = await browser.newContext({colorScheme});
+    for (const [width, colorScheme] of [[1440,'light'], [1440,'dark'], [390,'light'], [390,'dark']]) {
+      const first = await browser.newContext({colorScheme,viewport:{width,height:900}});
       const welcome = await first.newPage();
       let release;
       const pending = new Promise(resolve => { release = resolve; });
@@ -428,8 +428,16 @@ async function takeStyleSnapshot(page, label) {
         await welcome.getByText(/^Tip:/).waitFor();
         const show = welcome.getByRole('button', {name:'Show my skills', exact:true});
         assert(await show.evaluate(element => element.classList.contains('sm-btn--accent')));
-        await show.click();
+        for (let step = 0; step < 30 && !(await show.evaluate(el => el === document.activeElement)); step++) {
+          await welcome.keyboard.press('Tab');
+        }
+        assert(await show.evaluate(el => el === document.activeElement));
+        await welcome.keyboard.press('Enter');
         await welcome.getByRole('grid', {name:'Skills table'}).waitFor();
+        assert(await welcome.getByRole('heading', {name:'Skills',exact:true}).evaluate(el => el === document.activeElement));
+        await welcome.reload();
+        await welcome.getByRole('grid', {name:'Skills table'}).waitFor();
+        assert.equal(await show.count(), 0);
       } finally {
         release();
         await first.close();
@@ -479,11 +487,22 @@ async function takeStyleSnapshot(page, label) {
       const picker = page.locator('.jf-reader-source select');
       await picker.waitFor();
       const options = await picker.locator('option').allTextContents();
-      assert(options.some(option => option.startsWith('This project — ') && option.endsWith(folder)), JSON.stringify(options));
+      assert(options.includes(`This project — ${folder}`), JSON.stringify(options));
       for (const width of [390, 1440]) {
         await page.setViewportSize({width, height:900});
-        assert(await picker.evaluate(select => select.getBoundingClientRect().right <=
-          select.closest('article').getBoundingClientRect().right + 1), `copy picker exceeds the document at ${width}px`);
+        const layout = await picker.evaluate(select => {
+          const box = select.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(select.parentElement.firstChild);
+          const label = text.getBoundingClientRect();
+          return {right:box.right, documentRight:select.closest('article').getBoundingClientRect().right,
+            height:box.height, left:box.left, top:box.top, bottom:box.bottom,
+            labelRight:label.right, labelTop:label.top, labelBottom:label.bottom};
+        });
+        assert(layout.right <= layout.documentRight + 1, `copy picker exceeds the document at ${width}px`);
+        assert(layout.labelRight <= layout.left + 1 && layout.labelTop < layout.bottom && layout.labelBottom > layout.top,
+          `copy picker and its label must share a row at ${width}px: ${JSON.stringify(layout)}`);
+        if (width === 390) assert(layout.height >= 44, 'copy picker must remain a 44px phone target');
       }
       await page.setViewportSize(viewport);
       await page.locator('.jf-reader-places .jf-agent').filter({hasText:'This project'}).locator('[data-a="PJ"]').waitFor();
@@ -673,6 +692,44 @@ async function takeStyleSnapshot(page, label) {
     assert.equal(new URL(page.url()).hash, '#/skills/sole-copy/edit');
     assert.match(await page.locator('.ed-area').inputValue(), /single fixture copy/);
   });
+  await test('F5 native reload guard preserves an unsaved editor draft', async () => {
+    const active = file('.claude', 'sole-copy');
+    const baseline = fs.readFileSync(active);
+    // Exercise each choice on a fresh document. Firefox can leave a canceled
+    // scripted reload pending even after accepting a second dialog on it.
+    for (const accept of [false, true]) {
+      const view = await browser.newContext({viewport:{width:1280, height:900}});
+      try {
+        const editor = await view.newPage();
+        editor.setDefaultTimeout(5000);
+        await editor.goto(base + '/#/skills/sole-copy/edit');
+        const area = editor.locator('.ed-area');
+        await area.waitFor();
+        const saved = await area.inputValue();
+        await area.click();
+        await editor.keyboard.press('End');
+        await editor.keyboard.type(' unsaved draft');
+        const draft = await area.inputValue();
+        assert.notEqual(draft, saved);
+        await editor.evaluate(() => { window.f5ReloadMarker = true; });
+        const dialogEvent = editor.waitForEvent('dialog', {timeout:5000});
+        await editor.evaluate(() => { setTimeout(() => location.reload(), 0); });
+        const dialog = await dialogEvent;
+        assert.equal(dialog.type(), 'beforeunload');
+        await (accept ? dialog.accept() : dialog.dismiss());
+        if (accept) {
+          await editor.waitForFunction(() => window.f5ReloadMarker === undefined &&
+            performance.getEntriesByType('navigation')[0]?.type === 'reload');
+        } else {
+          assert.equal(await editor.evaluate(() => window.f5ReloadMarker), true);
+        }
+        await area.waitFor();
+        assert.equal(await area.inputValue(), accept ? saved : draft);
+        assert.equal(new URL(editor.url()).hash, '#/skills/sole-copy/edit');
+        assert.deepEqual(fs.readFileSync(active), baseline);
+      } finally { await view.close(); }
+    }
+  });
   await test('Editor leaves differing copies unchecked and stops on an external change (F5)', async () => {
     const name = 'majority-minor';
     const codex = file('.codex', name), claude = file('.claude', name);
@@ -689,12 +746,43 @@ async function takeStyleSnapshot(page, label) {
       }
       await codexRow.check();
       await page.locator('#ed-desc').fill('A newly reviewed description.');
-      await page.locator('#ed-desc').press('Control+s');
+      const codexWrite = url => url.pathname === '/api/skills/' + name && url.searchParams.get('scope') === 'codex';
+      let releaseSave, pendingWrite, writes = 0;
+      const saved = new Promise(resolve => { releaseSave = resolve; });
+      const holdSave = route => {
+        if (route.request().method() !== 'PATCH') return route.continue();
+        writes++;
+        pendingWrite = saved.then(() => route.continue());
+        return pendingWrite;
+      };
+      await page.route(codexWrite, holdSave);
+      try {
+        const requested = page.waitForRequest(request => request.method() === 'PATCH' && codexWrite(new URL(request.url())));
+        await page.locator('#ed-desc').press('Control+s');
+        await requested;
+        const pending = page.getByRole('button', {name:'Saving…', exact:true});
+        await pending.waitFor();
+        assert(await pending.evaluate(button => document.activeElement === button && !button.disabled));
+        await page.keyboard.press('Enter');
+      } finally {
+        releaseSave();
+        try { await pendingWrite; }
+        finally { await page.unroute(codexWrite, holdSave); }
+      }
       await page.locator('.jf-reader-heading').getByRole('button',{name:'File text'}).waitFor();
+      await page.waitForFunction(() => document.activeElement?.matches('.jf-reader-heading #h1'));
+      assert.equal(writes, 1);
       assert.match(fs.readFileSync(codex, 'utf8'), /A newly reviewed description[\s\S]*Majority text/);
       assert.deepEqual(fs.readFileSync(claude), originalClaude);
-      await page.getByRole('button',{name:'Undo',exact:true}).click();
+      const undo = page.getByRole('button', {name:'Undo', exact:true});
+      await page.waitForFunction(() => [...document.querySelectorAll('.toast button:not(:disabled)')].some(button => button.textContent === 'Undo'));
+      for (let tabs = 0; tabs < 36 && !await undo.evaluate(button => button === document.activeElement); tabs++) {
+        await page.keyboard.press('Tab');
+      }
+      assert(await undo.evaluate(button => button === document.activeElement));
+      await page.keyboard.press('Enter');
       await page.locator('.toast').getByText('Undone',{exact:true}).waitFor();
+      await page.waitForFunction(() => document.activeElement?.matches('.jf-reader-heading #h1'));
       assert.deepEqual(fs.readFileSync(codex), originalCodex);
 
       await page.getByRole('button', {name:'Edit', exact:true}).click();
@@ -712,6 +800,13 @@ async function takeStyleSnapshot(page, label) {
         await page.locator('.jf-editor').getByRole('alert').getByText(/changed on disk/i).waitFor();
       } finally { await page.unroute(target, editBeforeWrite); }
       assert.equal(await page.locator('#ed-desc').inputValue(), 'Preserve this draft.');
+      await page.waitForFunction(() => !document.querySelector('.jf-editor [aria-describedby="jf-editor-save-note"]').hasAttribute('aria-disabled'));
+      const active = await page.evaluate(() => {
+        const element = document.activeElement;
+        return { tag:element.tagName, id:element.id, disabled:element.disabled,
+          save:element.matches('[aria-describedby="jf-editor-save-note"]') };
+      });
+      assert(active.id === 'h1' || (active.save && !active.disabled), JSON.stringify(active));
       assert.match(fs.readFileSync(claude, 'utf8'), /External edit/);
       await page.getByRole('button', {name:'Cancel', exact:true}).click();
       await page.getByRole('button', {name:'Discard changes', exact:true}).click();
@@ -988,6 +1083,155 @@ async function takeStyleSnapshot(page, label) {
       await create.getByRole('link', {name:'Open it'}).click();
       await page.waitForURL(url => url.hash === '#/skills/' + name);
     } finally { await page.unroute(codex, fail); }
+  });
+  await test('New skill retries only freshly checked absent places after a connection drop', async () => {
+    const name = 'retry-partial-create';
+    const paths = ['.claude', '.codex', '.config/opencode'].map(scope => file(scope, name));
+    const writes = url => url.pathname === '/api/skills' && url.searchParams.has('scope');
+    const scopes = url => url.pathname === '/api/scopes';
+    const inventory = url => url.pathname === '/api/skills' && url.searchParams.get('scope') === 'all';
+    const attempts = { 'claude-code': 0, codex: 0, opencode: 0 };
+    let allowOpenCode = false, rejectCheck = false;
+    const write = async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const scope = new URL(route.request().url()).searchParams.get('scope');
+      attempts[scope]++;
+      if (scope === 'codex' && attempts[scope] === 1) {
+        const response = await route.fetch();
+        assert.equal(response.status(), 201);
+        return route.abort('connectionclosed');
+      }
+      if (scope === 'opencode' && !allowOpenCode) return route.abort('internetdisconnected');
+      return route.continue();
+    };
+    const read = route => rejectCheck ? route.abort('internetdisconnected') : route.continue();
+    const staleInventory = async route => {
+      const response = await route.fetch(), rows = await response.json();
+      await route.fulfill({response, json:rows.filter(row => row.name !== name || row.scope !== 'codex')});
+    };
+    await page.route(writes, write);
+    await page.route(scopes, read);
+    await page.route(inventory, staleInventory);
+    try {
+      await go('new');
+      const create = page.locator('.jf-create');
+      await create.getByLabel('Name', {exact:true}).fill(name);
+      const description = create.getByLabel('What it does and when to use it');
+      await description.fill('Use when testing recovery from a lost creation response.');
+      for (const agent of ['Codex', 'OpenCode']) await create.getByRole('checkbox', {name:new RegExp(agent)}).check();
+      const preview = create.getByRole('complementary', {name:'What will be created'}).locator('pre');
+      await preview.waitFor();
+      const bytes = Buffer.from(await preview.textContent());
+      await create.getByRole('button', {name:'Create in 3 places'}).click();
+      const check = create.getByRole('button', {name:'Check failed places'});
+      await check.waitFor();
+      assert.deepEqual(paths.slice(0, 2).map(filename => fs.readFileSync(filename)), [bytes, bytes]);
+      assert(!fs.existsSync(paths[2]));
+
+      rejectCheck = true;
+      await check.click();
+      await create.getByRole('alert').filter({hasText:'Couldn’t check failed places. Check the connection and try again.'}).waitFor();
+      assert(await create.getByRole('checkbox', {name:/OpenCode/}).isDisabled());
+      assert.deepEqual(attempts, { 'claude-code': 1, codex: 1, opencode: 1 });
+
+      rejectCheck = false;
+      await check.focus();
+      await page.keyboard.press('Enter');
+      const checked = create.getByText('Places checked. Review the preview before creating the remaining copies.');
+      await checked.waitFor();
+      assert(await checked.evaluate(el => el === document.activeElement));
+      assert(await create.getByRole('checkbox', {name:/Claude Code/}).isDisabled());
+      assert(await create.getByRole('checkbox', {name:/Codex.*Destination already exists/}).isDisabled());
+      assert(await create.getByRole('checkbox', {name:/OpenCode/}).isEnabled());
+      assert.equal(await description.inputValue(), 'Use when testing recovery from a lost creation response.');
+      assert.deepEqual(attempts, { 'claude-code': 1, codex: 1, opencode: 1 });
+      assert(!fs.existsSync(paths[2]));
+      allowOpenCode = true;
+      await create.getByRole('button', {name:'Create in 1 place'}).click();
+      await page.waitForURL(url => url.hash === '#/skills/' + name);
+      assert.deepEqual(attempts, { 'claude-code': 1, codex: 1, opencode: 2 });
+      for (const filename of paths) assert.deepEqual(fs.readFileSync(filename), bytes);
+    } finally {
+      await page.unroute(writes, write);
+      await page.unroute(scopes, read);
+      await page.unroute(inventory, staleInventory);
+    }
+  });
+  await test('New skill keeps the draft after retry while another place is unavailable', async () => {
+    const name = 'retry-unavailable-place';
+    const scopes = url => url.pathname === '/api/scopes';
+    const targets = url => url.pathname === '/api/skills' && ['codex', 'opencode'].includes(url.searchParams.get('scope'));
+    let recovered = false, readOnly = false;
+    const write = route => route.request().method() === 'POST' && !recovered ? route.abort() : route.continue();
+    const read = async route => {
+      if (!readOnly) return route.continue();
+      const response = await route.fetch(), rows = await response.json();
+      Object.assign(rows.find(row => row.id === 'codex'), {writable:false, availability:'read-only'});
+      await route.fulfill({response, json:rows});
+    };
+    await page.route(targets, write);
+    await page.route(scopes, read);
+    try {
+      await go('new');
+      const create = page.locator('.jf-create');
+      const description = create.getByLabel('What it does and when to use it');
+      await create.getByLabel('Name', {exact:true}).fill(name);
+      await description.fill('Retain this draft until the last place returns.');
+      for (const agent of ['Codex', 'OpenCode']) await create.getByRole('checkbox', {name:new RegExp(agent)}).check();
+      await create.getByRole('button', {name:'Create in 3 places'}).click();
+      const check = create.getByRole('button', {name:'Check failed places'});
+      await check.waitFor();
+      readOnly = recovered = true;
+      await check.click();
+      await create.getByText(/Some places are still unavailable/).waitFor();
+      await create.getByRole('button', {name:'Create in 1 place'}).click();
+      await create.getByRole('checkbox', {name:/OpenCode.*Created/}).waitFor();
+      assert.equal(await description.inputValue(), 'Retain this draft until the last place returns.');
+      assert(fs.existsSync(file('.config/opencode', name)));
+      assert(!fs.existsSync(file('.codex', name)));
+      readOnly = false;
+      await check.click();
+      await create.getByRole('button', {name:'Create in 1 place'}).click();
+      await page.waitForURL(url => url.hash === '#/skills/' + name);
+      assert(fs.existsSync(file('.codex', name)));
+    } finally {
+      await page.unroute(targets, write);
+      await page.unroute(scopes, read);
+    }
+  });
+  await test('New skill can recheck an occupied place after it becomes vacant', async () => {
+    const name = 'retry-vacant-place';
+    const filename = file('.claude', name);
+    const destination = path.dirname(filename);
+    const target = url => url.pathname === '/api/skills' && url.searchParams.get('scope') === 'claude-code';
+    const fail = route => route.request().method() === 'POST' ? route.abort() : route.continue();
+    await page.route(target, fail);
+    try {
+      await go('new');
+      const create = page.locator('.jf-create');
+      await create.getByLabel('Name', {exact:true}).fill(name);
+      await create.getByLabel('What it does and when to use it').fill('Check when a previously occupied folder becomes vacant.');
+      const submit = create.getByRole('button', {name:'Create in 1 place'});
+      await submit.click();
+      const check = create.getByRole('button', {name:'Check failed places'});
+      await check.waitFor();
+      fs.mkdirSync(destination);
+      await check.click();
+      const recheck = create.getByRole('button', {name:'Recheck occupied places'});
+      await recheck.waitFor();
+      assert(await create.getByRole('button', {name:'Create', exact:true}).isDisabled());
+      assert.deepEqual(fs.readdirSync(destination), []);
+      fs.renameSync(destination, destination + '-parked');
+      await page.unroute(target, fail);
+      await recheck.click();
+      await submit.waitFor();
+      assert(!fs.existsSync(destination));
+      const preview = create.getByRole('complementary', {name:'What will be created'}).locator('pre');
+      const bytes = Buffer.from(await preview.textContent());
+      await submit.click();
+      await page.waitForURL(url => url.hash === '#/skills/' + name);
+      assert.deepEqual(fs.readFileSync(filename), bytes);
+    } finally { await page.unroute(target, fail); }
   });
   await test('New skill restores a place after permissions recover on a new visit', async () => {
     const name = 'recover-create-permission';
@@ -1668,6 +1912,83 @@ async function takeStyleSnapshot(page, label) {
     await page.locator('.toast').getByText('Undone', {exact:true}).waitFor();
     assert.deepEqual(fs.readFileSync(target), before);
   });
+  await test('Reader reviews the selected pair without changing other copies', async () => {
+    const name = 'reader-selected-pair';
+    const viewport = page.viewportSize();
+    const workspace = path.join(home, 'workspace');
+    const projectSkills = path.join(workspace, '.claude', 'skills');
+    const roots = ['.claude', '.codex', '.config/opencode', '.agents'].map(scope => path.join(home, scope, 'skills'));
+    const folders = [...roots, projectSkills].map(dir => path.join(dir, name));
+    const files = folders.map(dir => path.join(dir, 'SKILL.md'));
+    const tracking = base + '/api/tracking';
+    const readTracking = async () => (await page.request.get(tracking)).json();
+    const saveTracking = async settings => {
+      const response = await page.request.put(tracking, {headers:{Origin:base}, data:settings});
+      assert.equal(response.status(), 200, await response.text());
+    };
+    const previous = (await readTracking()).settings;
+    let showingProject = false;
+    const created = [];
+    const projectExisted = fs.existsSync(path.dirname(projectSkills));
+    const projectSkillsExisted = fs.existsSync(projectSkills);
+    try {
+      fs.mkdirSync(projectSkills, {recursive:true});
+      for (const [index, folder] of folders.entries()) {
+        fs.mkdirSync(folder);
+        created.push(folder);
+        const body = index === 1 ? 'Codex minority' : index === 2 ? 'OpenCode minority' : 'Shared majority';
+        fs.writeFileSync(files[index], `---\nname: ${name}\ndescription: Use this fixture to review copy pairs.\n---\n\n${body}\n`);
+      }
+      const before = files.map(file => fs.readFileSync(file));
+      await saveTracking({...previous, projects:{folders:[...new Set([...previous.projects.folders, workspace])], showing:workspace}});
+      showingProject = true;
+      await page.setViewportSize({width:1440, height:900});
+      await go('skill/' + name);
+      const comparison = page.getByRole('region', {name:'Copies differ'});
+      const readCopy = page.getByLabel('Read copy');
+      const compareWith = comparison.getByLabel('Compare with');
+      await readCopy.selectOption({label:'Claude Code'});
+      await compareWith.selectOption({label:'OpenCode'});
+      const review = comparison.getByRole('button', {name:'Review a different copy'});
+      await review.focus();
+      await review.press('Enter');
+      let panel = page.locator('.jf-panel');
+      await panel.locator('.jf-panel-top').getByText('OpenCode', {exact:true}).waitFor();
+      await panel.getByRole('button', {name:'Compare the two versions'}).click();
+      await panel.getByRole('button', {name:'Keep Claude Code’s version'}).click();
+      await panel.getByText(/Replace copies in OpenCode/).waitFor();
+      assert.doesNotMatch(await panel.locator('.jf-panel-preview').innerText(), /Codex/);
+      const close = panel.getByRole('button', {name:'Close panel'});
+      await close.focus();
+      await close.press('Enter');
+      await page.waitForFunction(() => document.activeElement?.textContent.trim() === 'Review a different copy');
+      assert(await review.evaluate(button => button === document.activeElement), 'closing a keyboard-opened review should restore its button');
+
+      await readCopy.selectOption({label:'OpenCode'});
+      await compareWith.selectOption({label:'Claude Code'});
+      await comparison.getByRole('button', {name:'Review a different copy'}).click();
+      panel = page.locator('.jf-panel');
+      await panel.locator('.jf-panel-top').getByText('OpenCode', {exact:true}).waitFor();
+      await panel.getByRole('button', {name:'Compare the two versions'}).click();
+      await panel.getByRole('button', {name:'Keep OpenCode’s version'}).waitFor();
+      await panel.getByRole('button', {name:'Close panel'}).click();
+
+      await compareWith.selectOption({label:'Codex'});
+      await comparison.getByRole('link', {name:'Review available changes in Needs attention'}).waitFor();
+      assert.equal(await comparison.getByRole('button', {name:'Review a different copy'}).count(), 0);
+      files.forEach((file, index) => assert.deepEqual(fs.readFileSync(file), before[index]));
+    } finally {
+      try {
+        if (showingProject) await saveTracking({...previous, revision:(await readTracking()).revision});
+      } finally {
+        await page.setViewportSize(viewport);
+        for (const folder of created) fs.rmSync(folder, {recursive:true, force:true});
+        if (!projectSkillsExisted && fs.existsSync(projectSkills) && !fs.readdirSync(projectSkills).length) fs.rmdirSync(projectSkills);
+        const project = path.dirname(projectSkills);
+        if (!projectExisted && fs.existsSync(project) && !fs.readdirSync(project).length) fs.rmdirSync(project);
+      }
+    }
+  });
   await test('Reader comparison controls stay available at laptop and narrow widths', async () => {
     try {
       for (const width of [1366, 1024, 320]) {
@@ -2314,6 +2635,65 @@ async function takeStyleSnapshot(page, label) {
       }, [downloadPreference, previousDownload]);
     }
   });
+  await test('Backup preview explains replacements and rejects malformed mixed plans', async () => {
+    await go('trash');
+    const key = 'jackfield-last-library-backup';
+    const previousDownload = await page.evaluate(key => localStorage.getItem(key), key);
+    try {
+      const section = trashScreen.locator('section[aria-labelledby="rec-backup"]');
+      const saved = path.join(root, 'backup-preview-safety.tar.gz');
+      const download = page.waitForEvent('download');
+      await section.getByRole('button', {name:'Download backup',exact:true}).click();
+      await (await download).saveAs(saved);
+      const input = section.locator('#imp-file');
+      const preview = section.getByRole('button', {name:'Preview backup',exact:true});
+      const warning = 'Items marked Replace overwrite matching entries. The replaced entries do not go to Trash.';
+      await input.setInputFiles(saved);
+      await preview.click();
+      let plan = section.getByRole('region', {name:'Backup preview'});
+      await plan.waitFor();
+      assert.equal(await plan.getByText(warning, {exact:true}).count(), 0);
+      await plan.getByRole('button', {name:'Cancel preview',exact:true}).click();
+      await section.getByLabel('Replace matching entries').check();
+      await preview.click();
+      plan = section.getByRole('region', {name:'Backup preview'});
+      await plan.getByText(warning, {exact:true}).waitFor();
+      await plan.getByRole('button', {name:'Cancel preview',exact:true}).click();
+      await section.getByLabel('Replace matching entries').uncheck();
+
+      let malformed = 'action', applies = 0;
+      const intercept = async route => {
+        const url = new URL(route.request().url());
+        if (route.request().method() !== 'PUT' || url.pathname !== '/api/import') return route.continue();
+        if (!url.searchParams.has('preview')) { applies++; return route.continue(); }
+        const response = await route.fetch();
+        const data = await response.json();
+        data.entries = [
+          {name:'valid-add', action:'add', place:'library'},
+          {name:'unknown-entry', action:malformed === 'action' ? 'unknown' : 'skip',
+            place:malformed === 'place' ? 'unknown' : 'library'},
+        ];
+        return route.fulfill({response, json:data});
+      };
+      await page.route('**/api/import?*', intercept);
+      try {
+        for (const bad of ['action', 'place']) {
+          malformed = bad;
+          await preview.click();
+          await section.getByRole('alert').filter({hasText:'Jackfield could not read the backup preview.'}).waitFor();
+          assert.equal(await section.getByRole('button', {name:'Load backup',exact:true}).count(), 0);
+          await section.getByText('backup-preview-safety.tar.gz', {exact:true}).waitFor();
+          assert(await preview.isEnabled());
+          assert.equal(applies, 0);
+        }
+      } finally { await page.unroute('**/api/import?*', intercept); }
+      await preview.click();
+      await section.getByRole('region', {name:'Backup preview'}).waitFor();
+      assert.equal(applies, 0);
+    } finally {
+      await page.evaluate(([key,value]) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key,value), [key, previousDownload]);
+    }
+  });
   await test('Trash & backups records a download only after successful handoff', async () => {
     await go('trash');
     const backup = trashScreen.locator('section[aria-labelledby="rec-backup"]');
@@ -2409,6 +2789,7 @@ async function takeStyleSnapshot(page, label) {
       const skip = plan.getByRole('listitem').filter({has:page.getByText('library-fixture', {exact:true})});
       assert.match(await add.innerText(), /Add.*library/i);
       assert.match(await skip.innerText(), /Skip.*library/i);
+      assert.equal(await plan.getByText('Items marked Replace overwrite matching entries. The replaced entries do not go to Trash.', {exact:true}).count(), 0);
       await skip.getByText('already exists', {exact:true}).waitFor();
       assert(await plan.getByRole('heading').evaluate(heading => heading === document.activeElement));
       assert.deepEqual(requests.map(q => q.get('preview')), ['1']);
@@ -3226,6 +3607,276 @@ async function takeStyleSnapshot(page, label) {
       await page.locator('.instance-row').first().waitFor();
     } finally { await page.unroute(match,fail); }
   });
+  await test('Connection reports only the latest test of saved settings', async () => {
+    const view = await browser.newContext({viewport:{width:1280,height:900}});
+    const connectionPage = await view.newPage();
+    connectionPage.setDefaultTimeout(5000);
+    let calls = 0, saved, defaultEndpoint;
+    const writes = [];
+    const settings = url => url.pathname === '/api/ai/settings';
+    const testConnection = url => url.pathname === '/api/ai/test-connection';
+    await connectionPage.route(settings, async route => {
+      if (route.request().method() === 'GET') {
+        if (!saved) {
+          const response = await route.fetch();
+          const original = await response.json();
+          const provider = original.providers.find(item => item.id === 'anthropic');
+          assert(provider, 'Anthropic provider fixture is required');
+          defaultEndpoint = provider.default_base_url;
+          saved = {...original, configured:true, provider:provider.id, model:'fixture-model',
+            base_url:'https://proxy.example.test', key_source:'settings', key_hint:'…1234'};
+        }
+      } else {
+        assert.equal(route.request().method(), 'POST');
+        const body = route.request().postDataJSON();
+        writes.push(body);
+        if (body.clear_key) saved = {...saved, configured:false, key_source:'none', key_hint:''};
+        else if (body.provider === null) saved = {...saved, configured:false, provider:null, model:'', base_url:''};
+        else {
+          const keepsKey = body.api_key || (body.provider === saved.provider && body.base_url === saved.base_url && saved.key_source === 'settings');
+          saved = {...saved, provider:body.provider, model:body.model, base_url:body.base_url,
+            configured:!!keepsKey, key_source:keepsKey ? 'settings' : 'none', key_hint:keepsKey ? '…1234' : ''};
+        }
+      }
+      await route.fulfill({json:saved});
+    });
+    await connectionPage.route(testConnection, route => {
+      calls++;
+      return calls === 2
+        ? route.fulfill({status:502, json:{error:'Fixture provider refused the request'}})
+        : route.fulfill({json:{ok:true, run:{model:'fixture-model', input_tokens:12}}});
+    });
+    try {
+      await go('advanced/ai-settings', connectionPage);
+      const panel = connectionPage.getByRole('region', {name:'Model connection'});
+      await panel.getByText('Configured', {exact:true}).waitFor();
+      const success = panel.getByText(/Connection test passed/);
+      assert.equal(await success.count(), 0);
+      assert.equal(await panel.getByText('Connected', {exact:true}).count(), 0);
+      const button = panel.getByRole('button', {name:'Test connection', exact:true});
+      await button.click();
+      await success.waitFor();
+      assert.equal(calls, 1);
+      await button.click();
+      await connectionPage.getByRole('alert').filter({hasText:'Fixture provider refused the request'}).waitFor();
+      assert.equal(calls, 2);
+      assert.equal(await success.count(), 0, 'a failed retry must clear the old success');
+      await button.click();
+      await success.waitFor();
+      assert.equal(calls, 3);
+      await panel.locator('#ai-model').fill('unsaved-model');
+      assert(await button.isDisabled(), 'a test must not use stale saved settings');
+      assert.equal(await success.count(), 0, 'editing must hide the old result');
+      assert.equal(calls, 3);
+      await go('advanced/ai-settings', connectionPage);
+      await panel.getByText('Configured', {exact:true}).waitFor();
+      assert.equal(await success.count(), 0, 'a fresh visit has no verified result');
+      await button.click();
+      await success.waitFor();
+      await panel.locator('#ai-base').fill(defaultEndpoint);
+      assert(await button.isDisabled(), 'an unsaved endpoint cannot be tested');
+      await panel.getByText(/Saving a different endpoint removes it\./).waitFor();
+      assert.equal(await success.count(), 0);
+      await panel.getByRole('button', {name:'Save', exact:true}).click();
+      await connectionPage.getByText('Saved.', {exact:true}).waitFor();
+      assert.equal(writes.length, 1);
+      assert.equal(writes[0].base_url, defaultEndpoint, 'saving must replace the previous override');
+      assert.equal(Object.hasOwn(writes[0], 'api_key'), false);
+      assert.equal(saved.base_url, defaultEndpoint);
+      assert.equal(await success.count(), 0, 'saving invalidates the previous result');
+      await panel.getByText('Needs setup', {exact:true}).waitFor();
+      assert(await button.isDisabled(), 'changing endpoint drops the stored key');
+      await panel.locator('#ai-key').fill('synthetic-key-1234');
+      await panel.getByRole('button', {name:'Save', exact:true}).click();
+      await panel.getByText('Configured', {exact:true}).waitFor();
+      assert.equal(writes[1].api_key, 'synthetic-key-1234');
+      assert(await button.isEnabled(), 'saved settings with a replacement key can be tested');
+      await button.click();
+      await success.waitFor();
+      await panel.getByRole('button', {name:'Remove stored key'}).click();
+      await panel.getByText('Needs setup', {exact:true}).waitFor();
+      assert.deepEqual(writes[2], {clear_key:true});
+      assert.equal(await success.count(), 0, 'removing the key invalidates the result');
+      assert(await button.isDisabled());
+      await panel.getByRole('button', {name:'Turn AI off'}).click();
+      await panel.getByText('Off', {exact:true}).waitFor();
+      assert.deepEqual(writes[3], {provider:null});
+      assert.equal(await success.count(), 0);
+    } finally { await view.close(); }
+  });
+  await test('Shorten confirms the exact request and refreshes a stale plan', async () => {
+    const settings = url => url.pathname === '/api/ai/settings';
+    const concise = url => url.pathname === '/api/ai/concise';
+    const calls = [];
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const respond = async route => {
+      const body = route.request().postDataJSON();
+      calls.push(body);
+      if (body.estimate) {
+        const plan = String(calls.filter(call => call.estimate).length).repeat(64);
+        return route.fulfill({json:{status:'estimate', plan, destination:'https://fixture.example.test/v1',
+          egress:['Selected document will be sent.'], run:{model:'fixture-model', estimated_input_tokens:123},
+          request_preview:{system:'Fixture system instructions', user:'Fixture request with selected document', max_output_tokens:4000}}});
+      }
+      if (calls.filter(call => !call.estimate).length === 1)
+        return route.fulfill({status:409, json:{error:'Preview is stale. Check what will be sent again.'}});
+      return route.fulfill({json:{status:'no-change', name:body.name, scope:body.scope, run:{model:'fixture-model'}}});
+    };
+    await page.route(settings, configured);
+    await page.route(concise, respond);
+    try {
+      await go('advanced/ai-concise');
+      await page.locator('#ai-concise-scope').selectOption('claude-code');
+      await page.locator('#ai-concise-name').selectOption('sole-copy');
+      const target = page.locator('#ai-concise-target');
+      const option = target.locator('option').nth(1);
+      const physicalPath = await option.textContent();
+      await target.selectOption(await option.getAttribute('value'));
+      assert.equal(physicalPath, path.join(home, '.claude', 'skills', 'sole-copy'));
+      assert.equal(calls.length, 0, 'selection must not send a request');
+      assert.equal(await page.getByRole('button', {name:'Send and prepare proposal'}).count(), 0);
+      const check = page.getByRole('button', {name:'Check what will be sent'});
+      await check.click();
+      await page.getByRole('heading', {name:'What will be sent'}).waitFor();
+      assert.deepEqual(calls[0], {scope:'claude-code', name:'sole-copy', target_path:physicalPath, estimate:true});
+      assert.equal(calls.length, 1, 'checking must not send to the model');
+      await page.getByRole('region', {name:'What will be sent'}).getByText(physicalPath, {exact:true}).waitFor();
+      await page.getByText('fixture-model', {exact:false}).first().waitFor();
+      await page.getByText('https://fixture.example.test/v1').waitFor();
+      await page.getByText(/4,000 output tokens/).waitFor();
+      await page.getByText('Read the exact request text').click();
+      await page.getByText('Fixture system instructions', {exact:true}).waitFor();
+      await page.getByText('Fixture request with selected document', {exact:true}).waitFor();
+      await page.getByRole('button', {name:'Send and prepare proposal'}).click();
+      await page.getByRole('alert').filter({hasText:'Preview is stale'}).waitFor();
+      assert.deepEqual(calls[1], {...calls[0], estimate:false, plan:'1'.repeat(64)});
+      assert.equal(await page.getByRole('heading', {name:'What will be sent'}).count(), 0);
+      assert.equal(await page.getByRole('button', {name:'Send and prepare proposal'}).count(), 0);
+      await check.click();
+      await page.getByRole('heading', {name:'What will be sent'}).waitFor();
+      assert.equal(calls.length, 3, 'a fresh check must precede retry');
+      await page.getByRole('button', {name:'Send and prepare proposal'}).click();
+      await page.getByRole('heading', {name:'Conciseness proposal'}).waitFor();
+      assert.deepEqual(calls[3], {...calls[2], estimate:false, plan:'2'.repeat(64)});
+      await page.getByText('The proposal produced no file changes.').waitFor();
+    } finally {
+      await page.unroute(settings, configured);
+      await page.unroute(concise, respond);
+    }
+  });
+  await test('Unconfigured Shorten connection link has readable text', async () => {
+    const viewport = page.viewportSize();
+    const preference = await page.locator('html').getAttribute('data-theme-preference') || 'system';
+    const match = url => url.pathname === '/api/ai/settings';
+    const unconfigured = async route => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const settings = await response.json();
+      await route.fulfill({response, json:{...settings, configured:false}});
+    };
+    await page.route(match, unconfigured);
+    try {
+      await go('advanced/ai-concise');
+      const link = page.getByRole('link', {name:'Open Connection', exact:true});
+      await link.waitFor();
+      assert.equal(await link.evaluate(element => element.tagName), 'A');
+      assert.equal(await link.getAttribute('href'), '#/advanced/ai-settings');
+      for (const [width, height] of [[1280,900], [390,844]]) {
+        await page.setViewportSize({width, height});
+        for (const mode of ['light', 'dark']) {
+          await theme(mode);
+          for (const state of ['normal', 'hover']) {
+            if (state === 'hover') await link.hover();
+            else await page.mouse.move(0, 0);
+            const sample = await link.evaluate(async element => {
+              await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {})));
+              const style = getComputedStyle(element);
+              const luminance = value => value.match(/[0-9.]+/g).slice(0,3).map(Number)
+                .map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; })
+                .reduce((sum, v, i) => sum + v * [.2126,.7152,.0722][i], 0);
+              const foreground = style.color, background = style.backgroundColor;
+              const a = luminance(foreground), b = luminance(background);
+              return {foreground, background, ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+            });
+            assert(sample.ratio >= 4.5, `${width}px ${mode} ${state}: ${JSON.stringify(sample)}`);
+          }
+        }
+      }
+    } finally {
+      await page.unroute(match, unconfigured);
+      await page.setViewportSize(viewport);
+      for (let count = 0; count < 3 && await page.locator('html').getAttribute('data-theme-preference') !== preference; count++)
+        await page.locator('.themebtn:visible').first().click();
+      assert.equal(await page.locator('html').getAttribute('data-theme-preference'), preference);
+    }
+  });
+  await test('Install ignores a delayed registry review after changing source tabs', async () => {
+    // Both responses are synthetic; no registry, runner or install is contacted.
+    for (const oldFails of [false, true]) {
+      let release;
+      const pending = new Promise(resolve => { release = resolve; });
+      const calls = [];
+      const match = url => url.pathname === '/api/install';
+      const intercept = async route => {
+        const payload = route.request().postDataJSON();
+        calls.push(payload);
+        if (payload.source === 'fixture/old/skill') {
+          await pending;
+          if (oldFails) return route.fulfill({status:503, json:{error:'Old fixture lookup failed'}});
+          return route.fulfill({json:{review_id:'old-fixture-review', registry:{id:'fixture/old/skill', registry_hash:'old-hash'}, inspection:{}}});
+        }
+        if (payload.source === 'fixture/new/skill')
+          return route.fulfill({json:{review_id:'new-fixture-review', registry:{id:'fixture/new/skill', registry_hash:'new-hash'}, inspection:{}}});
+        return route.fulfill({status:500, json:{error:'Unexpected fixture request'}});
+      };
+      await page.route(match, intercept);
+      try {
+        await go('advanced/install');
+        await page.getByText('Have an exact skill ID?', {exact:true}).click();
+        await page.getByLabel('Skill ID', {exact:true}).fill('fixture/old/skill');
+        const started = page.waitForRequest(request => match(new URL(request.url())) && request.postDataJSON()?.source === 'fixture/old/skill');
+        await page.getByRole('button', {name:'Fetch for review', exact:true}).click();
+        await started;
+        if (oldFails) {
+          await page.getByLabel('Skill ID', {exact:true}).fill('fixture/new/skill');
+        } else {
+          await page.getByRole('button', {name:'Package command', exact:true}).click();
+          await page.getByLabel('Source', {exact:true}).fill('fixture/new/skill');
+          await page.getByRole('button', {name:'Registry', exact:true}).click();
+        }
+        const oldResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/api/install');
+        release();
+        await oldResponse;
+        await page.getByRole('button', {name:'Search', exact:true}).waitFor({state:'visible'});
+        await page.waitForFunction(() => !document.querySelector('#tp-reg-q')?.closest('form')?.querySelector('button')?.disabled);
+        assert.equal(await page.getByRole('region', {name:'Review before installing'}).count(), 0);
+        assert.equal(await page.getByText('Old fixture lookup failed', {exact:false}).count(), 0);
+        assert.equal(await page.getByRole('searchbox', {name:'Search query'}).inputValue(), 'fixture/new/skill');
+        const id = page.getByLabel('Skill ID', {exact:true});
+        if (!(await id.isVisible())) await page.getByText('Have an exact skill ID?', {exact:true}).click();
+        await page.getByRole('button', {name:'Fetch for review', exact:true}).click();
+        const review = page.getByRole('region', {name:'Review before installing'});
+        await review.getByText('new-fixture-review', {exact:true}).waitFor();
+        assert.equal(await review.getByText('fixture/new/skill', {exact:true}).count(), 1);
+        assert.equal(await review.getByText('old-fixture-review', {exact:true}).count(), 0);
+        const trust = review.getByLabel('I explicitly trust this reviewed artifact');
+        const install = review.getByRole('button', {name:'Install reviewed artifact'});
+        assert(!(await trust.isChecked()));
+        assert(await install.isDisabled());
+        await trust.check();
+        assert(await install.isEnabled());
+        await id.fill('fixture/different/skill');
+        await review.waitFor({state:'detached'});
+        assert.deepEqual(calls.map(p => p.source), ['fixture/old/skill', 'fixture/new/skill']);
+      } finally {
+        release();
+        await page.unroute(match, intercept);
+      }
+    }
+  });
   await test('Advanced lists tools and retains its search after opening one',async()=>{
     await page.setViewportSize({width:390,height:844});
     await go('advanced');
@@ -3234,7 +3885,7 @@ async function takeStyleSnapshot(page, label) {
     for(const name of ['Add skills','Check my setup','AI assist','Settings','Write','Test','Shorten','Find conflicts'])
       assert(await screen.getByRole('heading',{name,exact:true}).isVisible(),name);
     const links=screen.getByRole('link');
-    for(const id of ['install','profiles','templates','quality','workspaces','source-update','doctor','ai-settings','ai-ask','ai-draft','ai-concise','ai-profile','ai-trigger','ai-improve','ai-budget','ai-evals','ai-ablate','ai-conflicts','ai-overlap','ai-explain','ai-port'])
+    for(const id of ['install','instances','profiles','templates','quality','workspaces','source-update','doctor','ai-settings','ai-ask','ai-draft','ai-concise','ai-profile','ai-trigger','ai-improve','ai-budget','ai-evals','ai-ablate','ai-conflicts','ai-overlap','ai-explain','ai-port'])
       assert.equal(await screen.locator(`a[href="#/advanced/${id}"]`).count(),1,id);
     assert.equal(await screen.locator('a[href="#/settings"]').count(),1);
     assert.equal(await screen.locator('a[href="#/settings/tracking"]').count(),1);
@@ -3433,6 +4084,7 @@ async function takeStyleSnapshot(page, label) {
     await folder.fill('~/.kilo/skills');
     await page.locator('#trk-folder-hint',{hasText:'1 skill found in ~/.kilo/skills'}).waitFor();
     assert.equal(await page.locator('#trk-name').inputValue(),'Kilo');
+    await page.getByText('A new column at the end of the Skills table. Nothing on disk changes.', {exact:true}).waitFor();
     await page.getByRole('button',{name:'Add Kilo',exact:true}).click();
     await page.locator('.toast',{hasText:'Added Kilo.'}).waitFor();
     assert.equal(new URL(page.url()).hash,'#/settings/tracking');
@@ -3449,6 +4101,69 @@ async function takeStyleSnapshot(page, label) {
     await page.locator('.toast',{hasText:'Removed Kilo. Its folder is unchanged.'}).waitFor();
     assert.equal(await page.locator('#trk-st-custom-kilo').count(),0);
     assert.deepEqual(fs.readFileSync(kilo),bytes);
+  });
+  await test('Tracking forms explain unavailable Add actions', async () => {
+    const project = fs.mkdtempSync(path.join(home, 'tracking-empty-project-'));
+    const endpoint = base + '/api/tracking';
+    let writes = 0;
+    const count = route => { if (route.request().method() === 'PUT') writes++; return route.continue(); };
+    const appearance = button => button.evaluate(el => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderColor, s.opacity, s.filter];
+    });
+    try {
+      for (const mode of ['light', 'dark']) {
+        for (const kind of ['agent', 'project']) {
+          await go(kind === 'agent' ? 'settings/tracking/add-agent' : 'settings/tracking/add-project');
+          await theme(mode);
+          await page.route(endpoint, count);
+          try {
+            const form = page.locator('form.trk-form');
+            const folder = page.locator(kind === 'agent' ? '#trk-folder' : '#trk-project');
+            const hint = page.locator(kind === 'agent' ? '#trk-folder-hint' : '#trk-project-hint');
+            const add = form.locator('button[type="submit"]');
+            await page.getByText('Type a folder to see what it holds.', {exact:true}).waitFor();
+            if (kind === 'agent' && mode === 'light') {
+              const checkEndpoint = base + '/api/tracking/check-folder';
+              const failCheck = route => route.abort();
+              await page.route(checkEndpoint, failCheck);
+              try {
+                await folder.fill('~/.kilo/skills');
+                await page.getByText('The folder could not be checked.', {exact:true}).waitFor();
+                assert.equal(await add.getAttribute('aria-disabled'), 'true');
+                const retry = page.getByRole('button', {name:'Check folder again',exact:true});
+                await retry.waitFor();
+                await page.unroute(checkEndpoint, failCheck);
+                await retry.click();
+                await hint.getByText('1 skill found in ~/.kilo/skills', {exact:true}).waitFor();
+                await page.waitForFunction(el => el === document.activeElement, await folder.elementHandle());
+                assert.equal(await folder.inputValue(), '~/.kilo/skills');
+                await page.waitForFunction(el => !el.hasAttribute('aria-disabled'), await add.elementHandle());
+                assert.equal(writes, 0);
+              } finally { await page.unroute(checkEndpoint, failCheck); }
+            }
+            await folder.fill('/etc');
+            await hint.getByText('Pick a folder inside your home folder.', {exact:true}).waitFor();
+            await page.getByText('Shown once the folder checks out.', {exact:true}).waitFor();
+            await form.getByText('Fix the folder to continue.', {exact:true}).waitFor();
+            assert.equal(await add.getAttribute('aria-disabled'), 'true');
+            const unavailable = await appearance(add);
+            await add.focus();
+            assert(await add.evaluate(el => el === document.activeElement && !el.disabled));
+            await page.keyboard.press('Enter');
+            assert.equal(writes, 0);
+            if (kind === 'agent') await page.locator('#trk-name').fill('Kilo');
+            await folder.fill(kind === 'agent' ? '~/.kilo/skills' : project);
+            await hint.getByText(kind === 'agent' ? '1 skill found in ~/.kilo/skills' : `Found it: ~/${path.basename(project)}`, {exact:true}).waitFor();
+            await page.waitForFunction(el => !el.hasAttribute('aria-disabled'), await add.elementHandle());
+            assert.equal(await form.getByText('Fix the folder to continue.', {exact:true}).count(), 0);
+            assert.equal(await page.getByText('Shown once the folder checks out.', {exact:true}).count(), 0);
+            assert.notDeepEqual(await appearance(add), unavailable);
+            if (kind === 'project') await page.getByText("None yet. That's fine: they show once the project has a skill folder.", {exact:true}).waitFor();
+          } finally { await page.unroute(endpoint, count); }
+        }
+      }
+    } finally { fs.rmdirSync(project); await theme('light'); }
   });
   await test('Review fixes: observed settings and attention count stay accurate across routes', async () => {
     await go('skills');
@@ -3529,6 +4244,349 @@ async function takeStyleSnapshot(page, label) {
       await write({...previous, revision:(await read()).revision});
     }
   });
+  await test('Tracking controls keep keyboard focus during saves and retain confirmed values', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async (settings) => {
+      const result = await page.request.put(endpoint, {headers:{Origin:base}, data:settings});
+      assert.equal(result.status(), 200, await result.text());
+    };
+    const before = await read();
+    const project = fs.mkdtempSync(path.join(home, 'tracking-keyboard-'));
+    const folder = '~/' + path.basename(project);
+    const reach = async (control, direction = 'Tab') => {
+      for (let step = 0; step < 48; step++) {
+        if (await control.evaluate(el => el === document.activeElement)) return;
+        await page.keyboard.press(direction);
+      }
+      assert.fail(`Tracking control was not reachable by ${direction}`);
+    };
+    const save = async (from, focus, key, checked, {refuse = false} = {}) => {
+      await reach(from);
+      let writes = 0, release;
+      const ready = new Promise(resolve => { release = resolve; });
+      const reply = async route => {
+        if (route.request().method() !== 'PUT') return route.continue();
+        writes++;
+        await ready;
+        if (refuse) return route.fulfill({status:400, json:{error:'Fixture tracking write refused'}});
+        return route.continue();
+      };
+      await page.route(endpoint, reply);
+      try {
+        const handle = await focus.elementHandle();
+        await page.keyboard.press(key);
+        await page.waitForFunction(el => el.getAttribute('aria-disabled') === 'true', handle);
+        assert(await focus.evaluate(el => el === document.activeElement && !el.disabled));
+        assert.equal(await focus.isChecked(), checked);
+        await page.keyboard.press('Space');
+        assert.equal(await focus.isChecked(), checked);
+        release();
+        await page.waitForFunction(el => !el.hasAttribute('aria-disabled'), handle);
+        assert(await focus.evaluate(el => el === document.activeElement));
+        assert.equal(await focus.isChecked(), refuse ? checked : !checked);
+        assert.equal(writes, 1);
+        if (refuse) await page.getByRole('alert').filter({hasText:'Fixture tracking write refused'}).waitFor();
+      } finally {
+        release();
+        await page.unroute(endpoint, reply);
+      }
+    };
+    try {
+      for (const [width, mode] of [[1440,'light'], [1440,'dark'], [390,'light'], [390,'dark']]) {
+        const state = await read();
+        await write({...state.settings, revision:state.revision,
+          agents:{...state.settings.agents, chosen:true, tracked:before.tracked.filter(id => id !== 'codex'),
+            count_projects:{'claude-code':true}},
+          projects:{folders:[folder], showing:null},
+          tool_groups:{...state.settings.tool_groups, 'ai-assist':true}});
+        await page.setViewportSize({width,height:900});
+        await go('settings/tracking'); await theme(mode);
+        const codex = page.getByRole('checkbox', {name:'Codex',exact:true});
+        await save(codex, codex, 'Space', false);
+        const details = page.locator('[aria-controls="trk-d-claude-code"]');
+        await reach(details, 'Shift+Tab'); await page.keyboard.press('Enter');
+        const count = page.getByRole('switch', {name:'Count project folders for Claude Code'});
+        await save(count, count, 'Space', true, {refuse:true});
+        const none = page.getByRole('radio', {name:'None',exact:true});
+        const projectRadio = page.getByRole('radio', {name:folder,exact:true});
+        await save(none, projectRadio, 'ArrowDown', false);
+        const ai = page.getByRole('switch', {name:/^AI assist/});
+        await save(ai, ai, 'Space', true);
+      }
+    } finally {
+      await write({...before.settings, revision:(await read()).revision});
+      fs.rmdirSync(project);
+      await page.setViewportSize({width:1280,height:900});
+    }
+  });
+  await test('Tracking save recovery reads the current settings without repeating writes', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async settings => {
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:settings});
+      assert.equal(response.status(), 200, await response.text());
+    };
+    const before = await read();
+    const reset = async () => {
+      const current = await read();
+      await write({...before.settings, revision:current.revision,
+        agents:{...before.settings.agents, chosen:true, tracked:['claude-code']}});
+      await go('settings/tracking');
+      assert.equal(await page.getByRole('checkbox', {name:'Codex',exact:true}).isChecked(), false);
+    };
+    try {
+      // Hold the first write while another window advances the revision.
+      await reset();
+      let writes = 0, release, entered;
+      const held = new Promise(resolve => { release = resolve; });
+      const started = new Promise(resolve => { entered = resolve; });
+      const stale = async route => {
+        if (route.request().method() !== 'PUT') return route.continue();
+        writes++; entered(); await held; return route.continue();
+      };
+      await page.route(endpoint, stale);
+      try {
+        const codex = page.getByRole('checkbox', {name:'Codex',exact:true});
+        await codex.click(); await started;
+        const current = await read();
+        await write({...current.settings, revision:current.revision,
+          tool_groups:{...current.settings.tool_groups, 'ai-assist':false}});
+        release();
+        await page.getByRole('alert').filter({hasText:'These settings changed in another window. Current tracking settings are shown.'}).waitFor();
+        assert.equal(await codex.isChecked(), false);
+        assert.equal(await page.getByRole('switch', {name:/^AI assist/}).isChecked(), false);
+        assert.equal(writes, 1);
+      } finally { release(); await page.unroute(endpoint, stale); }
+
+      // The server commits, but the response is lost. A read reveals the commit.
+      await reset(); writes = 0;
+      const lost = async route => {
+        if (route.request().method() !== 'PUT') return route.continue();
+        writes++; await route.fetch(); return route.abort();
+      };
+      await page.route(endpoint, lost);
+      try {
+        const codex = page.getByRole('checkbox', {name:'Codex',exact:true});
+        await codex.click();
+        await page.getByRole('alert').filter({hasText:'Couldn’t confirm the tracking change. Current tracking settings are shown.'}).waitFor();
+        assert.equal(await codex.isChecked(), true);
+        assert((await read()).tracked.includes('codex'));
+        assert.equal(writes, 1);
+      } finally { await page.unroute(endpoint, lost); }
+
+      // If that read fails, the explicit reload is read-only and enables review.
+      await reset(); writes = 0;
+      let failReads = true;
+      const interrupted = async route => {
+        if (route.request().method() === 'PUT') { writes++; return route.abort(); }
+        if (route.request().method() === 'GET' && failReads) return route.abort();
+        return route.continue();
+      };
+      await page.route(endpoint, interrupted);
+      try {
+        const codex = page.getByRole('checkbox', {name:'Codex',exact:true});
+        await codex.click();
+        await page.getByRole('alert').filter({hasText:'Couldn’t confirm the tracking change. Reload tracking settings before trying again.'}).waitFor();
+        const reload = page.getByRole('button', {name:'Reload tracking settings',exact:true});
+        await reload.waitFor();
+        await codex.click({force:true});
+        assert.equal(writes, 1);
+        failReads = false;
+        await reload.click();
+        await reload.waitFor({state:'detached'});
+        assert.equal(await codex.isChecked(), false);
+        assert.equal(writes, 1);
+      } finally { await page.unroute(endpoint, interrupted); }
+
+      // A failed inventory refresh does not turn a confirmed save into a failure.
+      await reset();
+      const refuseScopes = route => route.abort();
+      await page.route('**/api/scopes', refuseScopes);
+      try {
+        await page.getByRole('checkbox', {name:'Codex',exact:true}).click();
+        const toast = page.locator('.toast', {hasText:'Tracking Codex.'});
+        await toast.waitFor();
+        await toast.getByText('The Skills table could not be refreshed.', {exact:false}).waitFor();
+        assert((await read()).tracked.includes('codex'));
+        const undo = toast.getByRole('button', {name:'Undo',exact:true});
+        await undo.waitFor();
+        await page.unroute('**/api/scopes', refuseScopes);
+        await undo.click();
+        await page.waitForFunction(async url => !(await (await fetch(url)).json()).tracked.includes('codex'), endpoint);
+      } finally { await page.unroute('**/api/scopes', refuseScopes); }
+    } finally { await write({...before.settings, revision:(await read()).revision}); }
+  });
+  await test('Tracking edit keeps a draft after the same agent changes elsewhere', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async settings => {
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:settings});
+      assert.equal(response.status(), 200, await response.text());
+    };
+    const before = await read();
+    const agent = {id:'custom-kilo', name:'Kilo', folder:'~/.kilo/skills', project_folder:null};
+    let writes = 0;
+    const count = route => { if (route.request().method() === 'PUT') writes++; return route.continue(); };
+    try {
+      await write({...before.settings, revision:before.revision,
+        agents:{...before.settings.agents, chosen:true, tracked:[...new Set([...before.tracked, agent.id])]},
+        custom_agents:[...before.settings.custom_agents.filter(a => a.id !== agent.id), agent]});
+      await go('settings/tracking/agent/custom-kilo');
+      const name = page.locator('#trk-name');
+      await name.fill('My unsaved draft');
+      const save = page.getByRole('button', {name:'Save changes',exact:true});
+      await page.waitForFunction(() => !document.querySelector('button[type=submit]').hasAttribute('aria-disabled'));
+      const current = await read();
+      await write({...current.settings, revision:current.revision,
+        custom_agents:current.settings.custom_agents.map(a => a.id === agent.id ? {...a, name:'Changed elsewhere'} : a)});
+      await page.route(endpoint, count);
+      try {
+        await save.click();
+        await page.getByText(/saved settings changed/i).first().waitFor();
+        assert.equal(await name.inputValue(), 'My unsaved draft');
+        assert.equal(writes, 1);
+        await save.click({force:true});
+        assert.equal(writes, 1);
+        assert.equal((await read()).settings.custom_agents.find(a => a.id === agent.id).name, 'Changed elsewhere');
+      } finally { await page.unroute(endpoint, count); }
+    } finally { await write({...before.settings, revision:(await read()).revision}); }
+  });
+  await test('Tracking Undo recovers when its committed response is lost', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async settings => {
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:settings});
+      assert.equal(response.status(), 200, await response.text());
+    };
+    const before = await read();
+    let writes = 0;
+    const lost = async route => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      writes++; await route.fetch(); return route.abort();
+    };
+    try {
+      await write({...before.settings, revision:before.revision,
+        agents:{...before.settings.agents, chosen:true, tracked:['claude-code']}});
+      await go('settings/tracking');
+      const codex = page.getByRole('checkbox', {name:'Codex',exact:true});
+      await codex.click();
+      const toast = page.locator('.toast', {hasText:'Tracking Codex.'});
+      await toast.waitFor();
+      await page.route(endpoint, lost);
+      try {
+        await toast.getByRole('button', {name:'Undo',exact:true}).click();
+        await page.getByText('Couldn’t confirm the tracking Undo. Current tracking settings are shown.', {exact:false}).first().waitFor();
+        assert.equal(await codex.isChecked(), false);
+        assert(!(await read()).tracked.includes('codex'));
+        assert.equal(writes, 1);
+      } finally { await page.unroute(endpoint, lost); }
+    } finally { await write({...before.settings, revision:(await read()).revision}); }
+  });
+  await test('Tracking post-save read does not join an older in-flight read', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async settings => {
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:settings});
+      assert.equal(response.status(), 200, await response.text());
+    };
+    const before = await read();
+    let release, entered, newer;
+    const held = new Promise(resolve => { release = resolve; });
+    const started = new Promise(resolve => { entered = resolve; });
+    const postSaveRead = new Promise(resolve => { newer = resolve; });
+    const within = async (promise, message) => {
+      let timer;
+      try { await Promise.race([promise, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), 5000);
+      })]); } finally { clearTimeout(timer); }
+    };
+    let reads = 0, writes = 0;
+    const intercept = async route => {
+      if (route.request().method() === 'PUT') { writes++; return route.continue(); }
+      if (route.request().method() !== 'GET') return route.continue();
+      reads++;
+      if (reads !== 1) { newer(); return route.continue(); }
+      const response = await route.fetch(); // Capture the old revision before the save.
+      entered();
+      await held;
+      return route.fulfill({response});
+    };
+    try {
+      await write({...before.settings, revision:before.revision,
+        agents:{...before.settings.agents, chosen:true, tracked:['claude-code']}});
+      await go('settings/tracking');
+      await page.evaluate(() => window.SkillManagerDomain.api('/api/tracking', {fresh:true}));
+      await page.route(endpoint, intercept);
+      // Start the old request without awaiting it in the browser page.
+      await page.evaluate(() => { window.trackingHeldRead = window.SkillManagerDomain.api('/api/tracking'); });
+      await within(started, 'Old tracking read did not start');
+      const codex = page.getByRole('checkbox', {name:'Codex',exact:true});
+      await codex.click();
+      await page.locator('.toast', {hasText:'Tracking Codex.'}).waitFor();
+      await within(postSaveRead, 'Post-save tracking read joined the older request');
+      assert.equal(writes, 1);
+      assert.equal(await codex.isChecked(), true);
+      release();
+      const old = await page.evaluate(() => window.trackingHeldRead);
+      assert(!old.tracked.includes('codex'));
+      assert.equal(await codex.isChecked(), true);
+      assert((await read()).tracked.includes('codex'));
+    } finally {
+      release();
+      await page.unroute(endpoint, intercept);
+      await page.evaluate(() => window.trackingHeldRead?.catch(() => {}));
+      await write({...before.settings, revision:(await read()).revision});
+    }
+  });
+  await test('Skills keeps keyboard focus after the new-agent notice closes', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async (settings) => {
+      const result = await page.request.put(endpoint, {headers:{Origin:base}, data:settings});
+      assert.equal(result.status(), 200, await result.text());
+    };
+    const before = await read();
+    const gemini = path.join(home, '.gemini');
+    assert(!fs.existsSync(gemini));
+    const startWithUntrackedGemini = async () => {
+      const current = await read();
+      await write({...before.settings, revision:current.revision,
+        agents:{...before.settings.agents, chosen:true, tracked:before.tracked.filter(id => id !== 'gemini'),
+          seen:before.settings.agents.seen.filter(id => id !== 'gemini')}});
+    };
+    try {
+      // Commit the first choice before Gemini appears in the synthetic home.
+      await startWithUntrackedGemini();
+      const skill = path.join(gemini, 'skills', 'new-agent-keyboard');
+      fs.mkdirSync(skill, {recursive:true});
+      fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: new-agent-keyboard\ndescription: Use for this browser test.\n---\n# Keyboard\n');
+      for (const [width, mode] of [[1440,'light'], [1440,'dark'], [390,'light'], [390,'dark']]) {
+        await page.setViewportSize({width,height:900});
+        for (const action of ['Track', 'Not now']) {
+          await startWithUntrackedGemini();
+          await go('skills?q=same'); await theme(mode);
+          const banner = page.getByRole('region', {name:/Found Gemini/});
+          const button = banner.getByRole('button', {name:action,exact:true});
+          await button.waitFor();
+          for (let step = 0; step < 30 && !(await button.evaluate(el => el === document.activeElement)); step++) {
+            await page.keyboard.press('Tab');
+          }
+          assert(await button.evaluate(el => el === document.activeElement));
+          await page.keyboard.press('Enter');
+          await banner.waitFor({state:'detached'});
+          await page.waitForFunction(() => document.activeElement.id === 'h1');
+          const saved = await read();
+          assert(saved.settings.agents.seen.includes('gemini'));
+          assert.equal(saved.tracked.includes('gemini'), action === 'Track');
+        }
+      }
+    } finally {
+      fs.rmSync(gemini, {recursive:true,force:true});
+      await write({...before.settings, revision:(await read()).revision});
+      await page.setViewportSize({width:1280,height:900});
+    }
+  });
   for (const method of ['keyboard', 'mouse']) {
     await test(`Phase 2 F2 Codex-only toggle and Undo by ${method}`, async () => {
       const name = 'code-review', scopes = ['.claude', '.codex'];
@@ -3586,8 +4644,42 @@ async function takeStyleSnapshot(page, label) {
           assert(!fs.existsSync(codex)); assert.deepEqual(fs.readFileSync(codex+'.disabled'), bytes);
           assert.deepEqual(fs.readFileSync(claude), bytes); assert(!fs.existsSync(claude+'.disabled'));
           const undo = page.getByRole('button', {name:'Undo', exact:true}).last(); await undo.waitFor();
-          if (method === 'keyboard') { await undo.focus(); await page.keyboard.press('Enter'); } else await undo.click();
-          await page.getByRole('button', {name:/code-review in Codex: On/i}).waitFor();
+          if (width === 390) {
+            const bounds = await undo.evaluate(el => {
+              const note = el.closest('.toast');
+              const text = note.querySelector('span');
+              const rect = note.getBoundingClientRect();
+              return {left:rect.left, right:rect.right, viewport:innerWidth, textWidth:text.getBoundingClientRect().width};
+            });
+            assert(bounds.left >= 0 && bounds.right <= bounds.viewport, JSON.stringify(bounds));
+            assert(bounds.textWidth > 100, 'Phone Undo message has room to wrap into readable lines');
+          }
+          let releaseUndo, delayUndo;
+          if (method === 'keyboard' && width === 1440 && themeName === 'light') {
+            const pending = new Promise(resolve => { releaseUndo = resolve; });
+            delayUndo = async route => {
+              if (route.request().postDataJSON().operation === 'enable') await pending;
+              await route.continue();
+            };
+            await page.route('**/api/batch/execute', delayUndo);
+          }
+          try {
+            if (method === 'keyboard') { await undo.focus(); await page.keyboard.press('Enter'); } else await undo.click();
+            if (delayUndo) {
+              const destination = page.getByRole('link', {name:'Jackfield home'});
+              await destination.focus();
+              releaseUndo();
+              await page.getByRole('button', {name:/code-review in Codex: On/i}).waitFor();
+              await page.locator('.toast').getByText('Undone', {exact:true}).waitFor();
+              assert(await destination.evaluate(el => el === document.activeElement), 'Undo must not steal moved focus');
+            } else {
+              const restored = page.getByRole('button', {name:/code-review in Codex: On/i});
+              await restored.waitFor();
+              if (method === 'keyboard') await page.waitForFunction(el => el === document.activeElement, await restored.elementHandle());
+            }
+          } finally {
+            if (delayUndo) { releaseUndo(); await page.unroute('**/api/batch/execute', delayUndo); }
+          }
           assert.deepEqual(fs.readFileSync(codex), bytes); assert(!fs.existsSync(codex+'.disabled'));
           assert.deepEqual(fs.readFileSync(claude), bytes);
         }
@@ -3735,6 +4827,34 @@ async function takeStyleSnapshot(page, label) {
     const previewRequest = url => url.pathname === '/api/batch/preview';
     const refuseOnce = route => route.fulfill({status:409, json:{error:'Fixture refused the first preview'}});
     try {
+      const activateByTab = async control => {
+        for (let step = 0; step < 40 && !(await control.evaluate(el => el === document.activeElement)); step++) {
+          await page.keyboard.press('Tab');
+        }
+        assert(await control.evaluate(el => el === document.activeElement));
+        await page.keyboard.press('Enter');
+      };
+      for (const [width, mode] of [[1440,'light'], [1440,'dark'], [390,'light'], [390,'dark']]) {
+        await page.setViewportSize({width,height:900});
+        for (const route of ['skills?q=majority-minor', 'skills/majority-minor']) {
+          await go(route); await theme(mode);
+          const picker = page.getByRole('combobox', {name:'Showing place'});
+          if (await picker.isVisible()) await picker.selectOption({label:'Codex'});
+          const square = page.getByRole('button', {name:/majority-minor in Codex: Different/i});
+          await square.focus(); await page.keyboard.press('Enter');
+          const panel = page.locator('.jf-panel');
+          const heading = panel.getByRole('heading', {name:'majority-minor',exact:true});
+          const compare = panel.getByRole('button', {name:/Compare the two versions/});
+          await activateByTab(compare);
+          const back = panel.getByRole('button', {name:'Back',exact:true});
+          await back.waitFor();
+          assert(await heading.evaluate(el => el === document.activeElement));
+          await activateByTab(back);
+          await compare.waitFor();
+          assert(await compare.evaluate(el => el === document.activeElement));
+        }
+      }
+      await page.setViewportSize({width:1280,height:900});
       await go('skills');
       const showSkills = page.getByRole('button', {name:'Show my skills'});
       if (await showSkills.isVisible()) await showSkills.click();
@@ -3769,6 +4889,7 @@ async function takeStyleSnapshot(page, label) {
       fs.rmSync(disabledTarget, {force:true});
       fs.mkdirSync(path.dirname(target), {recursive:true});
       fs.writeFileSync(target, fixture);
+      await page.setViewportSize({width:1280,height:900});
     }
   });
   await test('Phase 2 Skills and command suggestions return focus to their search fields', async () => {

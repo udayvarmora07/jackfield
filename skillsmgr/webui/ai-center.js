@@ -15,7 +15,7 @@
     data() {
       return {
         settings: null, form: { provider: "", model: "", base_url: "", api_key: "", max_run_tokens: 300000, max_day_tokens: 2000000 },
-        busy: false, inflight: 0, error: "", note: "", connection: null,
+        busy: false, inflight: 0, error: "", note: "", connection: null, connectionRequest: 0,
         scope: "", mode: "generate", chosen: [], filter: "", perSkill: 3, nearMisses: 2, promptText: "", repeats: 1,
         estimate: null, result: null, previewKeys: {},
         portName: "", portTarget: "codex", ported: null, portEstimate: null, portRequest: 0,
@@ -40,6 +40,20 @@
       routingNotice() { return ROUTING_NOTICE; },
       provider() { return ((this.settings && this.settings.providers) || []).find((p) => p.id === this.form.provider) || null; },
       configured() { return !!(this.settings && this.settings.configured); },
+      connectionStatus() {
+        if (this.configured) return "Configured";
+        return this.settings?.provider ? "Needs setup" : "Off";
+      },
+      connectionEndpointChanged() {
+        const endpoint = value => (value || "").trim().replace(/\/+$/, "");
+        return !!this.settings && endpoint(this.form.base_url) !== endpoint(this.settings.base_url);
+      },
+      connectionDirty() {
+        const { form, settings } = this;
+        if (!settings) return false;
+        return form.provider !== (settings.provider || "") || form.model !== (settings.model || "")
+          || this.connectionEndpointChanged || !!form.api_key;
+      },
       agentScopes() {
         const counts = new Map();
         for (const r of this.records) if (!r.disabled) counts.set(r.scope, (counts.get(r.scope) || 0) + 1);
@@ -89,7 +103,10 @@
         return out;
       },
       conciseTarget() { return this.conciseRecords.find((x) => x.key === this.conciseTargetKey) || null; },
-      conciseEstimateCurrent() { return !!this.conciseEstimate && this.conciseEstimateKey === this.conciseInputKey(); },
+      conciseEstimateCurrent() {
+        const estimate = this.conciseEstimate;
+        return !!(estimate?.plan && estimate?.request_preview && this.conciseEstimateKey === this.conciseInputKey());
+      },
       canOpenConciseReview() { return !!(!this.conciseOpening && this.conciseResult && this.conciseResult.status === "review-required" && this.conciseResult.review && this.conciseResult.review.review_id && this.conciseTarget); },
       profileScopes() { return this.scopes.filter((s) => s.writable && s.availability !== "read-only").map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id })); },
       profileEstimateCurrent() { return !!this.profileEstimate && this.profileEstimateKey === this.profileInputKey(); },
@@ -105,6 +122,7 @@
     },
     watch: {
       page: { immediate: true, handler(next, previous) { if (previous === "ai-port" || previous === "ai-explain") { this.clearPort(); this.clearExplain(); } if (previous === "ai-concise" && next !== "ai-concise") this.clearConciseProposal(); if (previous === "ai-profile" && next !== "ai-profile") this.clearProfileSuggestion(); if (previous === "ai-ablate" && next !== "ai-ablate") this.clearAblate(); this.error = ""; this.note = ""; this.load(); this.takeHandoff(); this.loadSaved(); } },
+      connectionDirty(dirty) { if (dirty) this.connection = null; },
       explainName() { this.clearExplain(); },
       portName() { this.clearPort(); },
       portTarget() { this.clearPort(); },
@@ -291,20 +309,31 @@
         this.conciseRequest++;
         const old = this.conciseResult;
         if (old && this.conciseReviewOwned) this.cancelConciseReview(old);
-        this.conciseEstimate = null; this.conciseEstimateKey = ""; this.conciseResult = null; this.conciseReviewOwned = true;
+        this.conciseEstimate = null; this.conciseEstimateKey = ""; this.conciseResult = null;
+        this.conciseReviewOwned = true; this.conciseOpening = false;
       },
-      conciseBody(estimate) { const t = this.conciseTarget; return { scope: this.conciseScope, name: this.conciseName, target_path: t && t.path, estimate }; },
+      conciseBody(estimate) {
+        const body = { scope: this.conciseScope, name: this.conciseName, target_path: this.conciseTarget?.path, estimate };
+        return estimate ? body : { ...body, plan: this.conciseEstimate.plan };
+      },
       async estimateConcise() {
-        if (!this.conciseTarget) return;
+        if (this.busy || !this.conciseTarget) return;
         this.clearConciseProposal(); const req = ++this.conciseRequest; const key = this.conciseInputKey();
         const r = await this.guard(() => post("/api/ai/concise", this.conciseBody(true)));
         if (req !== this.conciseRequest || key !== this.conciseInputKey() || this.page !== "ai-concise" || !this.conciseTarget) return;
         if (r && r.status === "estimate") { this.conciseEstimate = r; this.conciseEstimateKey = key; }
       },
       async runConcise() {
-        if (!this.conciseEstimateCurrent || !this.conciseTarget) return;
+        if (this.busy || !this.conciseEstimateCurrent || !this.conciseTarget) return;
         const req = ++this.conciseRequest; const key = this.conciseInputKey(); this.conciseResult = null;
-        const r = await this.guard(() => post("/api/ai/concise", this.conciseBody(false)));
+        const r = await this.guard(async () => {
+          try { return await post("/api/ai/concise", this.conciseBody(false)); }
+          catch (error) {
+            if (req !== this.conciseRequest) return null;
+            if (error.status === 409) this.clearConciseProposal();
+            throw error;
+          }
+        });
         if (req !== this.conciseRequest || key !== this.conciseInputKey() || this.page !== "ai-concise" || !this.conciseTarget) { if (r) await this.cancelConciseReview(r); return; }
         if (r && ["review-required", "blocked", "no-change"].includes(r.status)) { this.conciseResult = r; this.conciseReviewOwned = true; this.conciseEstimate = null; this.conciseEstimateKey = ""; this.loadRuns(); }
       },
@@ -439,7 +468,12 @@
         this.begin();
         try { return await fn(); } catch (e) { this.error = (e && e.message) || String(e); return null; } finally { this.end(); }
       },
+      clearConnectionResult() {
+        this.connection = null;
+        return ++this.connectionRequest;
+      },
       async load() {
+        this.clearConnectionResult();
         const s = await this.guard(() => api("/api/ai/settings"));
         if (!s) return;
         this.settings = s;
@@ -451,23 +485,37 @@
         this.form.base_url = p.default_base_url; this.form.model = (p.suggested_models || [])[0] || "";
       },
       async save() {
-        const body = { provider: this.form.provider, model: this.form.model, max_run_tokens: Number(this.form.max_run_tokens), max_day_tokens: Number(this.form.max_day_tokens) };
-        if (this.provider && (this.form.base_url || "") !== this.provider.default_base_url) body.base_url = this.form.base_url;
-        if (this.form.provider === "custom") body.base_url = this.form.base_url;
+        this.clearConnectionResult();
+        const body = { provider: this.form.provider, model: this.form.model, base_url: this.form.base_url,
+          max_run_tokens: Number(this.form.max_run_tokens), max_day_tokens: Number(this.form.max_day_tokens) };
         if (this.form.api_key) body.api_key = this.form.api_key;
         const s = await this.guard(() => post("/api/ai/settings", body));
-        if (s) { this.settings = s; this.form.api_key = ""; this.note = "Saved."; this.connection = null; }
+        if (!s) return;
+        this.settings = s;
+        if (this.form.provider === body.provider && this.form.base_url === body.base_url) this.form.base_url = s.base_url || "";
+        if (this.form.api_key === (body.api_key || "")) this.form.api_key = "";
+        this.note = "Saved.";
       },
-      async clearKey() { const s = await this.guard(() => post("/api/ai/settings", { clear_key: true })); if (s) { this.settings = s; this.note = "Stored key removed."; } },
-      async turnOff() { const s = await this.guard(() => post("/api/ai/settings", { provider: null })); if (s) { this.settings = s; this.load(); this.note = "AI features are off and the stored key is deleted."; } },
+      async clearKey() {
+        this.clearConnectionResult();
+        const s = await this.guard(() => post("/api/ai/settings", { clear_key: true }));
+        if (s) { this.settings = s; this.note = "Stored key removed."; }
+      },
+      async turnOff() {
+        this.clearConnectionResult();
+        const s = await this.guard(() => post("/api/ai/settings", { provider: null }));
+        if (s) { this.settings = s; this.load(); this.note = "AI features are off and the stored key is deleted."; }
+      },
       async testConnection() {
+        if (this.busy || !this.configured || this.connectionDirty) return;
+        const request = this.clearConnectionResult();
         const r = await this.guard(() => post("/api/ai/test-connection", {}));
-        if (!r) return;
-        this.connection = r;
+        if (!r || request !== this.connectionRequest) return;
+        if (!this.connectionDirty) this.connection = r;
         /* Refresh the saved status only; reloading the form would wipe unsaved
          * edits, including a freshly typed API key. */
         const s = await this.guard(() => api("/api/ai/settings"));
-        if (s) { this.settings = s; this.loadRuns(); }
+        if (s && request === this.connectionRequest) { this.settings = s; this.loadRuns(); }
       },
       async loadRuns() {
         const request = ++this.historyRequest;
@@ -548,7 +596,7 @@
         <p class="lede">Connect your own model to test and improve how agents pick your skills. Off until you choose a provider.</p>
         <section class="card tp-panel" aria-labelledby="ai-conn-h">
           <header class="tp-panel-h"><h2 id="ai-conn-h">Model connection</h2>
-            <span :class="['pill', configured ? 'ok' : 'off']">{{ configured ? 'Connected' : 'Off' }}</span></header>
+            <span class="pill">{{ connectionStatus }}</span></header>
           <div class="tp-set" v-if="settings">
             <div class="tp-set-row"><label for="ai-prov"><b>Provider</b><small>Anthropic, any OpenAI-compatible service, or a model running on this computer.</small></label>
               <select id="ai-prov" class="field" v-model="form.provider" @change="pickProvider()"><option value="">Choose…</option><option v-for="p in settings.providers" :key="p.id" :value="p.id">{{ p.label }}</option></select></div>
@@ -557,7 +605,7 @@
             <div class="tp-set-row" v-if="form.provider"><label for="ai-base"><b>Endpoint</b><small>Must be https, or http on this computer only.</small></label>
               <input id="ai-base" class="field tp-mono" v-model.trim="form.base_url" autocomplete="off" spellcheck="false"></div>
             <div class="tp-set-row" v-if="form.provider && (!provider || provider.needs_key || form.provider==='custom')"><label for="ai-key"><b>API key</b>
-                <small v-if="settings.key_source==='settings' && settings.provider===form.provider">A key ending {{ settings.key_hint }} is stored. Leave blank to keep it.</small>
+                <small v-if="settings.key_source==='settings' && settings.provider===form.provider">A key ending {{ settings.key_hint }} is stored. {{ connectionEndpointChanged ? 'Saving a different endpoint removes it.' : 'Leave blank to keep it.' }}</small>
                 <small v-else-if="settings.key_source && settings.key_source.startsWith('env:') && settings.provider===form.provider">Using {{ settings.key_source.slice(4) }} from the environment; it takes precedence.</small>
                 <small v-else-if="provider && provider.env.length">Or set {{ provider.env.join(' / ') }} before starting the app, and leave this blank.</small></label>
               <input id="ai-key" class="field tp-mono" type="password" v-model="form.api_key" autocomplete="off" spellcheck="false" placeholder="Paste key"></div>
@@ -567,10 +615,11 @@
               <span class="ai-cap"><input id="ai-day" class="field num" type="number" min="1000" step="1000" v-model="form.max_day_tokens" aria-describedby="ai-day-v"><small id="ai-day-v" class="tp-fine">{{ fmt(form.max_day_tokens) }} tokens</small></span></div>
           </div>
           <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !form.provider || !form.model" @click="save()">Save</button>
-            <button class="btn btn-line" :disabled="busy || !configured" @click="testConnection()">Test connection</button>
+            <button class="btn btn-line" :disabled="busy || !configured || connectionDirty" @click="testConnection()">Test connection</button>
             <button class="btn btn-line" v-if="settings && settings.key_source==='settings'" :disabled="busy" @click="clearKey()">Remove stored key</button>
             <button class="btn btn-line" v-if="settings && settings.provider" :disabled="busy" @click="turnOff()">Turn AI off</button></div>
-          <p v-if="connection" :class="['tp-fine']" role="status">{{ connection.ok ? 'Connection works' : 'The model answered, but not with the expected JSON; try a stronger model' }} · {{ connection.run.model }} · {{ fmt(connection.run.input_tokens) }} tokens in.</p>
+          <p v-if="connectionDirty" class="tp-fine">Save changes before testing.</p>
+          <p v-if="connection" class="tp-fine" role="status">{{ connection.ok ? 'Connection test passed' : 'The model answered, but not with the expected JSON; try a stronger model' }} · {{ connection.run.model }} · {{ fmt(connection.run.input_tokens) }} tokens in.</p>
         </section>
         <section class="card tp-panel" aria-labelledby="ai-priv-h">
           <h2 id="ai-priv-h">What leaves this computer</h2>
@@ -685,11 +734,18 @@
           </div>
           <p class="tp-fine">The selected skill document is sent to your configured model. The token comparison covers the primary document plus newly added references; it does not establish semantic equivalence.</p>
           <div class="tp-acts"><button class="btn btn-line" :disabled="busy||!conciseTarget" @click="estimateConcise()">Check what will be sent</button></div>
-          <div v-if="conciseEstimateCurrent" class="ai-confirm" role="region" aria-label="Before sending the concise request">
+          <section v-if="conciseEstimateCurrent" class="ai-confirm" aria-labelledby="ai-concise-send-h">
+            <h3 id="ai-concise-send-h">What will be sent</h3>
+            <p class="tp-fine">Copy: <span class="tp-mono">{{conciseTarget.path}}</span></p>
             <p v-for="(line,i) in conciseEstimate.egress||[]" :key="i" class="tp-fine">{{line}}</p>
-            <p class="tp-fine">About {{fmt(conciseEstimate.run&&conciseEstimate.run.estimated_input_tokens)}} input tokens to {{conciseEstimate.run&&conciseEstimate.run.model}}. No proposal has been generated yet.</p>
+            <p class="tp-fine">To {{conciseEstimate.run.model}} at <span class="tp-mono">{{conciseEstimate.destination}}</span>.</p>
+            <p class="tp-fine">Estimated request allowance: {{fmt(conciseEstimate.run.estimated_input_tokens)}} tokens including up to {{fmt(conciseEstimate.request_preview.max_output_tokens)}} output tokens.</p>
+            <details class="tp-more"><summary>Read the exact request text</summary>
+              <h4>System instructions</h4><pre class="ai-run-text tp-mono">{{conciseEstimate.request_preview.system}}</pre>
+              <h4>Request and selected skill document</h4><pre class="ai-run-text tp-mono">{{conciseEstimate.request_preview.user}}</pre>
+            </details>
             <div class="tp-acts"><button class="btn btn-ink" :disabled="busy||!conciseEstimateCurrent" @click="runConcise()">Send and prepare proposal</button><button class="btn btn-line" :disabled="busy" @click="clearConciseProposal()">Cancel</button></div>
-          </div>
+          </section>
         </section>
         <section v-if="conciseResult" class="card tp-panel" aria-live="polite" aria-labelledby="ai-concise-result-h">
           <header class="tp-panel-h"><div><h2 id="ai-concise-result-h">Conciseness proposal</h2><p>{{conciseResult.name}} · {{conciseResult.scope}} · {{conciseResult.run&&conciseResult.run.model}}</p></div><span :class="['pill',conciseResult.status==='review-required'?'warn':conciseResult.status==='no-change'?'off':'bad']">{{conciseResult.status==='review-required'?'Review required':conciseResult.status==='no-change'?'No change':'Blocked'}}</span></header>
@@ -973,7 +1029,7 @@
           <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !conflictsScope" @click="findConflicts()">Find possible contradictions</button></div>
         </section>
         <section v-if="conflictsReport" class="card tp-panel" aria-labelledby="ai-cfr-h" aria-live="polite">
-          <header class="tp-panel-h"><div><h2 id="ai-cfr-h">{{ conflictsReport.candidates.length }} possible contradiction{{ conflictsReport.candidates.length===1?'':'s' }}</h2><p>{{ conflictsReport.sources.length }} sources read<template v-if="conflictsReport.unreadable.length"> · {{ conflictsReport.unreadable.length }} unreadable</template><template v-if="conflictsReport.candidates_truncated"> · list cut at {{ conflictsReport.candidates.length }}</template></p></div></header>
+          <header class="tp-panel-h"><div><h2 id="ai-cfr-h">{{ conflictsReport.candidates.length }} possible contradiction{{ conflictsReport.candidates.length===1?'':'s' }}</h2><p>{{ conflictsReport.sources.length }} source{{ conflictsReport.sources.length===1?'':'s' }} read<template v-if="conflictsReport.unreadable.length"> · {{ conflictsReport.unreadable.length }} unreadable</template><template v-if="conflictsReport.candidates_truncated"> · list cut at {{ conflictsReport.candidates.length }}</template></p></div></header>
           <p v-if="conflictsReport.unreadable.length" class="tp-fine">Not read: <span class="tp-mono">{{ conflictsReport.unreadable.join(', ') }}</span></p>
           <p v-for="(line,i) in (conflictsReport.inputs_limited || [])" :key="'lim'+i" class="tp-issue warn">{{ line }}</p>
           <details v-if="(conflictsReport.density || []).length" class="listing-cuts"><summary>Directives per always-loaded file<template v-if="conflictsReport.density.some(d => d.dense)"> · {{ conflictsReport.density.filter(d => d.dense).length }} over {{ conflictsReport.dense_threshold }}</template></summary>

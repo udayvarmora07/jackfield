@@ -75,8 +75,14 @@
   function search(value, skills, agentName, tools, toolEnabled) {
     const query = normalize(value).slice(0, 200);
     const words = wordsOf(query);
-    const found = skills.map((skill) => skillMatch(skill, words, agentName)).filter(Boolean);
-    found.sort((left, right) => Number(right.label.startsWith(query)) - Number(left.label.startsWith(query)));
+    const found = skills.map((skill, index) => {
+      const item = skillMatch(skill, words, agentName);
+      if (!item) return null;
+      const rank = normalize(skill.name).startsWith(query) ? 0
+        : matches(normalize([skill.name, skill.description].join(" ")), words) ? 1 : 2;
+      return { item, rank, index };
+    }).filter(Boolean).sort((left, right) => left.rank - right.rank || left.index - right.index)
+      .map((match) => match.item);
     const toolActions = tools.filter((tool) => tool.commandLabel && toolEnabled(tool.id)).map((tool) => ({
       label: tool.commandLabel, text: tool.name + " · " + tool.text, path: toolHref(tool.id), icon: "tools",
     }));

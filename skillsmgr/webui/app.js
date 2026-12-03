@@ -67,6 +67,14 @@ const TRACK_GROUPS = [
 const TRACK_RESERVED = ["shared folder", "global", "your library"];
 const trackClone = (value) => JSON.parse(JSON.stringify(value));
 const trackSlug = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "agent";
+function trackingReport(report) {
+  if (!Number.isInteger(report?.revision) || !report.settings?.agents || !report.settings.projects ||
+      !report.settings.tool_groups || !Array.isArray(report.settings.custom_agents) || !report.file || !report.summary || !report.shared ||
+      !report.tool_groups || ![report.agents, report.tracked, report.projects, report.newly_found].every(Array.isArray)) {
+    throw new Error("The tracking settings could not be read.");
+  }
+  return markRaw(report);
+}
 /* Settings belongs to no tool group, so it can never be switched off. */
 function toolEnabled(groupsOn, id) {
   if (id === "settings" || !groupsOn) return true;
@@ -75,8 +83,8 @@ function toolEnabled(groupsOn, id) {
 }
 const trackingMixin = {
   data() {
-    return { tracking: null, trackingError: "", trackingNotes: {}, trackOpen: "", trackBrokenSeen: false,
-      trackForm: null, trackCheckSeq: 0, trackSeq: 0, trackFailSeq: 0 };
+    return { tracking: null, trackingError: "", trackingNotes: {}, trackingWarning: "", trackingReloadNeeded: false, trackOpen: "", trackBrokenSeen: false,
+      trackForm: null, trackCheckSeq: 0, trackSeq: 0 };
   },
   computed: {
     trackGroups() { return TRACK_GROUPS; },
@@ -126,20 +134,78 @@ const trackingMixin = {
       if (f.kind === "project") return !!f.path.trim();
       return f.path.trim() !== f.basePath || f.name.trim() !== f.baseName || f.projectFolder.trim() !== f.baseProject;
     },
+    trackFormChange() {
+      const f = this.trackFormAgent;
+      if (!f?.id) return "";
+      const agent = this.trackAgent(f.id);
+      if (!agent) return "This agent was removed. Cancel to return to What to track.";
+      if (agent.name === f.baseName && agent.folder === f.basePath && (agent.project_folder || "") === f.baseProject) return "";
+      return "This agent’s saved settings changed. Cancel and reopen it to see the saved settings.";
+    },
+    trackFolderState() {
+      const f = this.trackForm;
+      if (!f?.path.trim()) return "empty";
+      if (f.checking || f.check?.path !== f.path) return "checking";
+      if (f.check.problems?.[0]?.code === "failed") return "unavailable";
+      return f.check.ok ? "valid" : "invalid";
+    },
+    trackFormBlock() {
+      const f = this.trackForm;
+      if (!f || f.saving) return "";
+      if (this.trackingReloadNeeded) return "Reload tracking settings before trying again.";
+      if (this.trackFormChange) return this.trackFormChange;
+      if (this.trackFolderState === "empty") return "Enter a folder to continue.";
+      if (this.trackFolderState === "checking") return "Checking the folder…";
+      if (this.trackFolderState === "invalid") return "Fix the folder to continue.";
+      if (this.trackFolderState === "unavailable") return "Check the folder again to continue.";
+      if (f.kind === "project") return "";
+      if (!f.name.trim()) return "Give the agent a name to continue.";
+      if (this.trackNameError) return "Fix the name to continue.";
+      if (this.trackFolderInsideError) return "Fix the project folder, or leave it empty.";
+      return "";
+    },
     trackFormReady() {
-      const f = this.trackForm; if (!f || f.saving) return false;
-      if (!f.check || f.check.path !== f.path || !f.check.ok) return false;
-      if (f.kind === "agent") return !!f.name.trim() && !this.trackNameError && !this.trackFolderInsideError;
-      return true;
+      return !!this.trackForm && !this.trackForm.saving && !this.trackFormBlock;
     },
   },
   methods: {
-    async loadTracking() {
+    async loadTracking({ fresh = false } = {}) {
       /* A slower read must never replace a newer read or a save's answer. */
       const seq = ++this.trackSeq;
-      try { const res = await api("/api/tracking"); if (seq !== this.trackSeq) return; this.tracking = markRaw(res); this.trackingError = ""; }
-      catch (e) { if (seq === this.trackSeq) this.trackingError = this.friendly(e.message); return; }
+      try {
+        const res = trackingReport(await api("/api/tracking", { fresh: fresh || this.trackingReloadNeeded }));
+        if (seq !== this.trackSeq) return null;
+        this.tracking = res;
+        this.trackingError = "";
+        if (this.trackingReloadNeeded) {
+          this.trackingReloadNeeded = false;
+          this.trackingWarning = "";
+          if (this.trackForm && this.trackForm.error === this.trackingNotes._form) this.trackForm.error = "";
+          this.trackingNotes = {};
+        }
+      } catch (e) { if (seq === this.trackSeq) this.trackingError = this.friendly(e.message); return null; }
       if (this.route.page === "tracking" && this.route.name && !this.trackForm) this.openTrackForm(this.route.name);
+      return this.tracking;
+    },
+
+    async reloadTracking() {
+      if (this.busy) return;
+      const origin = document.activeElement, visit = this.screenVisit;
+      this.busy = true;
+      try {
+        if (await this.loadTracking({ fresh: true })) await this.refresh({ fresh: true });
+      } finally {
+        this.busy = false;
+        await this.$nextTick();
+        if (visit === this.screenVisit && !origin?.isConnected) this.focusIfLost(document.getElementById("h1"));
+      }
+    },
+
+    canSaveTracking() {
+      if (!this.tracking || this.busy) return false;
+      if (!this.trackingReloadNeeded) return true;
+      if (this.route.page !== "tracking") this.toast("Reload tracking settings in What to track before changing them.", { err: true });
+      return false;
     },
 
     trackAgent(id) { return this.trackAgents.find((a) => a.id === id) || null; },
@@ -155,35 +221,62 @@ const trackingMixin = {
       return doc;
     },
     async putTracking(doc) {
-      const res = await api("/api/tracking", { method: "PUT", body: JSON.stringify(doc) });
+      const res = trackingReport(await api("/api/tracking", { method: "PUT", body: JSON.stringify(doc) }));
       this.trackSeq++;
-      this.tracking = markRaw(res);
+      this.tracking = res;
+      this.trackingError = "";
       return res;
+    },
+    clearTrackingUndo() {
+      this.toasts.filter((note) => note.trackingUndoRevision !== null).forEach((note) => this.dismissToast(note));
+    },
+    async recoverTracking(error, { rowId = "", revision, visit, undo = false }) {
+      this.trackingReloadNeeded = true;
+      await this.loadTracking({ fresh: true });
+      if (this.trackingReloadNeeded || this.tracking.revision !== revision) this.clearTrackingUndo();
+      if (!this.trackingReloadNeeded && this.tracking.revision !== revision) await this.refresh({ fresh: true });
+      const conflict = error.status === 409;
+      const currentPage = this.route.page === "tracking" && visit === this.screenVisit;
+      const conflictText = undo ? "Couldn’t undo: tracking settings changed in another window." : "These settings changed in another window.";
+      const prefix = conflict ? conflictText
+        : `Couldn’t confirm the tracking ${undo ? "Undo" : "change"}.`;
+      const formChange = currentPage && rowId === "_form" ? this.trackFormChange : "";
+      const state = this.trackingReloadNeeded ? "Reload tracking settings before trying again."
+        : formChange || (currentPage ? "Current tracking settings are shown." : "Tracking settings were refreshed.");
+      const reason = !conflict && error.status >= 400 && error.status < 500 ? " " + this.friendly(error.message) : "";
+      const text = prefix + " " + state + reason;
+      if (!currentPage) {
+        this.toast(text, { err: true });
+      } else if (rowId === "_form" || (!conflict && this.trackingRowPresent(rowId))) {
+        this.trackingNotes = { ...this.trackingNotes, [rowId]: text };
+      } else { this.trackingWarning = text; }
+    },
+    trackingRowPresent(id) {
+      return !this.route.name && (this.trackAgents.some((agent) => agent.id === id) ||
+        this.tracking.projects.some((project) => project.path === id) || TRACK_GROUPS.some((group) => group.id === id));
     },
     /* One change, saved at once, with Undo. `rowId` places a failure next to
      * the row that caused it instead of a toast far away. */
     async saveTracking(change, { message, undoText, rowId = "", undo = true } = {}) {
-      if (!this.tracking || this.busy) return false;
+      if (!this.canSaveTracking()) return false;
+      const visit = this.screenVisit;
       const before = trackClone(this.tracking.settings);
       const doc = this.trackDocument();
       change(doc);
       this.busy = true;
+      this.trackingWarning = "";
       this.trackingNotes = { ...this.trackingNotes, [rowId || "_"]: "" };
-      let saved;
+      let saved, refreshed;
       try {
-        saved = await this.putTracking(doc);
-        await this.refresh();
-      } catch (e) {
-        const text = this.friendly(e.message);
-        await this.loadTracking();
-        this.trackFailSeq++; // re-render switches and radios the browser already flipped
-        if (rowId && this.route.page === "tracking") this.trackingNotes = { ...this.trackingNotes, [rowId]: text }; else this.toast(text, { err: true });
-        return false;
+        try { saved = await this.putTracking(doc); }
+        catch (error) { await this.recoverTracking(error, { rowId, revision: doc.revision, visit }); return false; }
+        refreshed = await this.refresh({ fresh: true });
       } finally { this.busy = false; }
       /* Undo puts a whole earlier document back, so only the latest change may
        * offer it: an older Undo would also revert every change made since. */
-      this.toasts.filter((note) => note.trackingUndo).forEach((note) => this.dismissToast(note));
-      if (message) this.toast(message, undo ? { undoText: undoText || "Undone.", trackingUndo: true,
+      this.clearTrackingUndo();
+      const text = [message, !refreshed && this.loadError ? "The Skills table could not be refreshed." : ""].filter(Boolean).join(" ");
+      if (text) this.toast(text, undo ? { undoText: undoText || "Undone.", trackingUndoRevision: saved.revision,
         undoAt: rowId === "_form" ? "#/settings/tracking" : null, undo: async () => {
         await this.putTracking({ ...before, revision: saved.revision });
       } } : {});
@@ -226,6 +319,7 @@ const trackingMixin = {
         title: custom ? `Remove ${a.name}?` : `Stop tracking ${a.name}?`, confirm: custom ? `Remove ${a.name}` : `Stop tracking ${a.name}`, custom };
     },
     askStopTracking(id) {
+      if (!this.canSaveTracking()) return;
       const leave = this.trackLeaving(id); if (!leave) return;
       if (this.trackLastAgent(leave.agent)) { this.trackingNotes = { ...this.trackingNotes, [id]: "At least one agent stays tracked." }; return; }
       this.openDialog({ title: leave.title, lines: leave.lines, columns: leave.columns, columnsAgent: leave.agent.name, cancel: leave.custom ? "Keep " + leave.agent.name : "Keep tracking", preview: leave.preview, names: leave.names, namesMore: leave.more,
@@ -254,6 +348,15 @@ const trackingMixin = {
         { rowId: group.id, message: on ? `${group.name} is on. Its settings were kept.` : `${group.name} is off. Its settings are kept.` });
     },
     trackGroupByKey(key, on) { const g = TRACK_GROUPS.find((x) => x.key === key); if (g) this.trackGroup(g, on); },
+    trackShowChoice(event, folder) {
+      // Radio activation changes the entire group before change fires. Restore
+      // the confirmed choice without moving focus while the save is pending.
+      const confirmed = this.tracking?.showing || "";
+      for (const radio of event.target.closest("fieldset").querySelectorAll('input[name="trk-show"]')) {
+        radio.checked = radio.value === confirmed;
+      }
+      if (!this.busy) this.trackShow(folder);
+    },
     trackShow(folder) {
       return this.saveTracking((doc) => { doc.projects.showing = folder; },
         { message: folder ? `Showing ${folder} in the table.` : "No project folder is shown in the table." });
@@ -316,9 +419,13 @@ const trackingMixin = {
         if (seq !== this.trackCheckSeq || this.trackForm !== f) return;
         f.check = res;
         if (f.kind === "agent" && !f.nameTouched && res.preview?.suggested_name) f.name = res.preview.suggested_name;
-      } catch (e) {
-        if (seq === this.trackCheckSeq && this.trackForm === f) f.check = { path, ok: false, problems: [{ code: "failed", message: this.friendly(e.message) }] };
+      } catch {
+        if (seq === this.trackCheckSeq && this.trackForm === f) f.check = { path, ok: false, problems: [{ code: "failed" }] };
       } finally { if (seq === this.trackCheckSeq && this.trackForm === f) f.checking = false; }
+    },
+    retryTrackCheck() {
+      this.$refs.trackFolderInput?.focus();
+      return this.trackCheck();
     },
     trackFormCancel() {
       if (!this.trackFormDirty) { Router.go("#/settings/tracking"); return; }
@@ -357,7 +464,7 @@ const trackingMixin = {
       if (this.trackForm !== f) return;
       f.saving = false;
       if (ok) { this.trackForm = null; Router.go("#/settings/tracking"); }
-      else f.error = this.trackingNotes._form || "Couldn't save. Try again.";
+      else f.error = this.trackingNotes._form || (this.trackingReloadNeeded ? "Reload tracking settings before trying again." : "Couldn't save. Try again.");
     },
   },
 };
@@ -429,7 +536,10 @@ function panelWords(selection) {
       what: "Jackfield never changes agent settings files. Remove the line that turns it off, then refresh." };
   }
   if (status === "different" && source && copy && writable && tableWritable(copy)) {
-    return { ...result, line: name + " has its own version. The other places share one.",
+    const line = selection.groups.length === 2 && selection.groups[1].length === 1
+      ? name + " has its own version. The other places share one."
+      : name + " has a different version from " + source.label + "’s copy.";
+    return { ...result, line,
       after: "Same copy", afterStatus: "on", primary: "Compare the two versions", key: "Enter",
       what: (copy.state === "off" ? "This copy is also switched off. " : "") +
         "You choose which version wins. Nothing changes until you confirm." };
@@ -449,7 +559,7 @@ function panelWords(selection) {
 
 const tableMixin = {
   data() {
-    return { tableMode: "", tableVersion: "", tableNarrow: false, tableStopAgent: "",
+    return { tableMode: "", tableVersion: "", tableNarrow: false, tableStopAgent: "", readerReviewOpener: null,
       tableFirstSeen: savedPreference("jackfield-first-table", ["yes", "no"], "no") === "yes" };
   },
   computed: {
@@ -589,12 +699,14 @@ const tableMixin = {
       this.route = Router.parseRoute(href);
     },
     tableSelect(selection) {
+      this.readerReviewOpener = null;
       this.tableStopAgent = "";
       this.tableView({ ...this.tableRouteOptions(), sel: tableKey(selection.name, selection.agent) });
       if (selection.primary && (this.tableSelected?.toggle || this.tableSelected?.add)) this.tablePrimary();
     },
     tableRouteOptions() { const r = this.route; return { q: r.search, agent: r.agent, only: r.only, sel: r.selected }; },
     tableClose() {
+      this.readerReviewOpener = null;
       this.tableStopAgent = "";
       if (this.route.page === "skills" && this.tableSelected && !this.tableFirstSeen) this.showTableFirst();
       this.tableView({ ...this.tableRouteOptions(), sel: null });
@@ -1088,6 +1200,20 @@ const app = createApp({
     cmp() {
       return this.readerCompareCopies.find((c) => this.bodyKey(c) === this.compareWith) || this.readerCompareCopies[0] || null;
     },
+    readerComparisonTarget() {
+      if (!this.skill || this.skill.ref.ambiguous || !this.refCopy || !this.cmp) return null;
+      const selected = [this.bodyKey(this.refCopy), this.bodyKey(this.cmp)];
+      const scopes = [this.refCopy.scope, this.cmp.scope];
+      for (const agent of this.tableColumns) {
+        if (!columnScopes(agent).some((scope) => scopes.includes(scope))) continue;
+        const choice = tableChoice(this.skill, agent, this.tableColumns);
+        if (choice.status !== "different" || !choice.source || !choice.copy || !choice.writable ||
+            !tableWritable(choice.copy) || !this.canReplaceTableCopies([choice.copy])) continue;
+        const pair = [this.bodyKey(choice.source), this.bodyKey(choice.copy)];
+        if (selected.includes(pair[0]) && selected.includes(pair[1])) return agent;
+      }
+      return null;
+    },
     refCopy() {
       const s = this.skill;
       if (!s) return null;
@@ -1245,7 +1371,11 @@ const app = createApp({
   },
   watch: {
     attentionReadKey() { if (this.route.page === "inbox") this.ensureBodies(this.attentionReads); },
-    "route.name"() { this.compareWith = ""; this.leadOpen = false; this.loadSkillHistory(); this.primeBodies(); },
+    "route.name"() { this.readerReviewOpener = null; this.compareWith = ""; this.leadOpen = false; this.loadSkillHistory(); this.primeBodies(); },
+    "route.page"() { this.readerReviewOpener = null; },
+    "route.selected"(value) {
+      if (this.readerReviewOpener && value !== this.readerReviewOpener.selection) this.readerReviewOpener = null;
+    },
     readerKey() { this.loadReaderView(); },
     readerSnapshotsKey() { this.loadReaderSnapshots(); },
     skill(s) { if (!s && this.edit) this.edit = null; if (s) this.ensureBodies(s.copies); },
@@ -1328,9 +1458,18 @@ const app = createApp({
       this.route = Router.parseRoute(href);
     },
     closeReaderSquare() {
-      const place = this.tableSelection?.agent;
+      const place = this.tableSelection?.agent, name = this.route.name;
+      const review = this.readerReviewOpener;
+      const restoreReview = review && this.route.page === "skill" && this.route.name === review.name &&
+        this.route.selected === review.selection;
       this.tableClose();
       this.$nextTick(() => {
+        if (this.route.page !== "skill" || this.route.name !== name || this.route.selected) return;
+        if (restoreReview && this.readerComparisonTarget?.id === place && this.bodyKey(this.refCopy) === review.ref &&
+            this.bodyKey(this.cmp) === review.cmp && review.element?.isConnected && !review.element.disabled) {
+          review.element.focus({ preventScroll: true });
+          return;
+        }
         const opener = [...this.$refs.readerPlaces?.querySelectorAll("[data-place]") || []]
           .find((element) => element.dataset.place === place);
         opener?.querySelector("button")?.focus();
@@ -1705,10 +1844,12 @@ const app = createApp({
       if (place) this.tableSelect({ name: this.skill.name, agent: place.id });
       else this.toast("This copy has no square in the Skills table. Choose it using Read copy.", { err: true });
     },
-    syncDiffering() {
-      const s = this.skill;
-      if (!s || s.ref.ambiguous) return;
-      this.reviewReaderChange(s.differing[0]);
+    syncDiffering(event) {
+      const target = this.readerComparisonTarget;
+      if (!target || this.busy) return;
+      const name = this.skill.name, ref = this.bodyKey(this.refCopy), cmp = this.bodyKey(this.cmp);
+      this.tableSelect({ name, agent: target.id });
+      this.readerReviewOpener = { element: event?.currentTarget, name, ref, cmp, selection: tableKey(name, target.id) };
     },
     async runSync(name, from, tos, label, onUndo) {
       if (this.busy) return null;
@@ -2091,7 +2232,7 @@ const app = createApp({
       try {
         const plan = await this.archiveImportRequest(file, { preview: "1" });
         if (visit !== this.screenVisit) return;
-        if (!plan.plan_id || !Array.isArray(plan.entries)) throw new Error("Jackfield could not read the backup preview.");
+        if (!Domain.archiveImportPlanValid(plan)) throw new Error("Jackfield could not read the backup preview.");
         this.importPlan = plan;
       } catch (e) { if (visit === this.screenVisit) this.importError = this.friendly(e.message); }
       finally { this.busy = false; this.importPending = false; }
@@ -2099,7 +2240,7 @@ const app = createApp({
     archiveImportSummary(result) { return Domain.archiveImportSummary(result); },
     async doImport() {
       const file = this.importFile, plan = this.importPlan, visit = this.screenVisit;
-      if (!file || !plan?.entries.some((entry) => entry.action !== "skip") || this.busy) return;
+      if (!file || !Domain.archiveImportHasChanges(plan) || this.busy) return;
       this.busy = true; this.importPending = true;
       this.importError = ""; this.importResult = null;
       try {
@@ -2307,7 +2448,7 @@ const app = createApp({
       }
       if (failed.length) throw new Error(`Couldn’t add ${draft.name} in ${join(failed)}. Your draft is still open.`);
     },
-    async saveEdit() {
+    async saveEdit(event) {
       /* Same guard as the Save button: Ctrl/Cmd+S must not save to zero
        * targets (which discarded the edit), save nothing, or save twice. */
       const e = this.edit;
@@ -2317,6 +2458,17 @@ const app = createApp({
       if (additions.length + targets.length !== e.targets.length) return;
       const writes = targets.map((copy) => ({ scope: copy.scope, path: copy.path, hash: copy.hash,
         fields: this.editFields(e, copy.hash !== e.copy.hash) }));
+      const keyboard = event?.type === "keydown" || event?.detail === 0;
+      if (keyboard && document.activeElement?.closest(".jf-editor")) this.$refs.editSave?.focus();
+      let stopWatching = keyboard ? this.watchFocusMovement() : null;
+      let visit = this.screenVisit;
+      const restoreFocus = async () => {
+        if (!stopWatching) return;
+        await this.$nextTick();
+        const moved = stopWatching();
+        stopWatching = null;
+        if (!moved && visit === this.screenVisit) this.focusIfLost(document.getElementById("h1"));
+      };
       this.busy = true;
       e.error = "";
       const outcome = { saved: [], changed: [], warnings: [] };
@@ -2335,16 +2487,19 @@ const app = createApp({
             saved.push({ scope, snapshot: result.snapshot, evidence, path, hash: result.content_hash });
           }
         }
+        const sameVisit = visit === this.screenVisit;
         this.edit = null;
         this.showSkillView();
+        if (sameVisit) visit = this.screenVisit;
         this.reportEditResult(e, outcome);
+        await restoreFocus();
       } catch (error) {
         e.targets = e.targets.filter((scope) => !changed.includes(scope));
         e.error = this.friendly(error.message);
         this.reportEditResult(e, outcome, e.error);
       } finally {
-        await this.refresh();
-        this.busy = false;
+        try { await this.refresh(); }
+        finally { this.busy = false; await restoreFocus(); }
       }
     },
     reportEditResult(draft, { changed, saved, warnings }, error = "") {
@@ -2369,7 +2524,7 @@ const app = createApp({
       } : null;
       const message = changed.length ? `${draft.name} saved to ${plural(changed.length, "place")}.` : error ? "" : "No file changed.";
       const recovery = changed.length !== saved.length ? " Undo is unavailable for some saved copies." : "";
-      this.toast([message + recovery, ...warnings, error].filter(Boolean).join(" "), { undo, err: !!error });
+      this.toast([message + recovery, ...warnings, error].filter(Boolean).join(" "), { undo, err: !!error, focusHeading: true });
     },
     growArea() { const a = this.$refs.edbody; if (a) { a.style.height = "auto"; a.style.height = Math.max(420, a.scrollHeight + 4) + "px"; } },
     insertText(prefix) {
@@ -2487,7 +2642,7 @@ const app = createApp({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k" && !this.dialog && !document.querySelector("dialog[open]")) {e.preventDefault();this.openCommands();}
       if (e.key === "?" && !typing && !onControl && !this.dialog) { e.preventDefault(); this.openHelp(); }
       if (e.key === "/" && !typing && !onControl && !this.dialog && !e.ctrlKey && !e.metaKey) { e.preventDefault(); this.openCommands(); }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && this.edit) { e.preventDefault(); if (!this.dialog) this.saveEdit(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && this.edit) { e.preventDefault(); if (!this.dialog) this.saveEdit(e); }
       if (this.route.page === "inbox" && !typing && !onControl && !this.dialog &&
           !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.isComposing) {
         const key = e.key.toLowerCase();

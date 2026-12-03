@@ -87,11 +87,21 @@ class ConciseTests(unittest.TestCase):
         self.addCleanup(context.set_active_store, None)
 
     def concise(self, **params):
+        if not params.get('estimate') and 'plan' not in params:
+            params['plan'] = self.concise(estimate=True, **params)['plan']
         return ai_concise.concise_skill(self.data, {'scope': 'global', 'name': 'demo', **params})
 
     def test_review_roundtrip_preserves_tree_and_snapshots(self):
         old = (self.target / 'SKILL.md').read_bytes()
-        result = self.concise()
+        preview = self.concise(estimate=True)
+        result = self.concise(plan=preview['plan'])
+        messages = ConciseProvider.calls[0]['messages']
+        self.assertEqual(messages[0]['content'], preview['request_preview']['system'])
+        self.assertEqual(messages[1]['content'], preview['request_preview']['user'])
+        self.assertEqual(ConciseProvider.calls[0]['max_tokens'], preview['request_preview']['max_output_tokens'])
+        self.assertNotIn('request_preview', result)
+        saved = json.loads(next((self.data / 'ai' / 'runs').glob('*.json')).read_text())
+        self.assertNotIn('request_preview', saved)
         self.assertEqual(result['status'], 'review-required')
         self.assertEqual((self.target / 'SKILL.md').read_bytes(), old)
         self.assertEqual(result['review']['review_state'], 'pending')
@@ -116,9 +126,31 @@ class ConciseTests(unittest.TestCase):
     def test_estimate_is_read_only(self):
         result = self.concise(estimate=True)
         self.assertEqual(result['status'], 'estimate')
+        self.assertEqual(result['destination'], f'http://127.0.0.1:{self.provider.server_port}/v1')
+        self.assertEqual(result['request_preview']['system'], ai_concise._SYSTEM + '\n\n' + ai.UNTRUSTED_RULE)
+        self.assertIn('Original long detailed instructions', result['request_preview']['user'])
+        self.assertEqual(result['request_preview']['max_output_tokens'], 4000)
         self.assertEqual(ConciseProvider.calls, [])
         self.assertFalse((self.data / 'source-update-reviews').exists())
         self.assertFalse((self.data / 'ai' / 'runs').exists())
+
+    def test_send_requires_current_preview(self):
+        payload = {'scope': 'global', 'name': 'demo'}
+        with self.assertRaises(ai.AiError):
+            ai_concise.concise_skill(self.data, payload)
+        plan = self.concise(estimate=True)['plan']
+        (self.target / 'SKILL.md').write_text('---\nname: demo\ndescription: Changed.\n---\nChanged body.\n')
+        with self.assertRaises(ai.AiError):
+            self.concise(plan=plan)
+        self.assertEqual(ConciseProvider.calls, [])
+
+    def test_changed_destination_invalidates_preview(self):
+        plan = self.concise(estimate=True)['plan']
+        ai.save_settings(self.data, {'provider': 'custom', 'model': 'other',
+                                    'base_url': f'http://127.0.0.1:{self.provider.server_port}/v1'})
+        with self.assertRaises(ai.AiError):
+            self.concise(plan=plan)
+        self.assertEqual(ConciseProvider.calls, [])
 
     def test_http_estimate_route(self):
         import urllib.request
@@ -175,13 +207,14 @@ class ConciseTests(unittest.TestCase):
     def test_cancel_review_if_recapture_fails(self):
         capture = ai_concise._capture
         calls = []
+        plan = self.concise(estimate=True)['plan']
         def fail_second(path):
             calls.append(path)
             if len(calls) == 2:
                 raise ai.AiError('changed', 'ai-input')
             return capture(path)
         with patch.object(ai_concise, '_capture', side_effect=fail_second), self.assertRaises(ai.AiError):
-            self.concise()
+            self.concise(plan=plan)
         reviews = list((self.data / 'source-update-reviews').iterdir())
         self.assertEqual(len(reviews), 1)
         self.assertFalse((reviews[0] / 'candidate').exists())

@@ -837,9 +837,10 @@ name; `workspace_for()`/`workspace_beside()` resolve the run workspace
 `skills/` — or `<skill-dir>-workspace` in authoring layout);
 `iteration_dir()`/`case_dir()`/`variant_dir()` compose the contained
 `iteration-N/eval-<slug>/{with_skill,without_skill}` paths;
-`grade_output()` evaluates the deterministic assertion subset (`equals`,
-`contains`, `not_contains`, `regex`, `is_json`) and marks a case with no
-assertions `graded: false` rather than passed; `normalize_runs()`/
+`grade_output()` evaluates text (`equals`, `contains`, `not_contains`,
+`regex`, `is_json`) and a supplied tool trace (`first_tool_call`,
+`tool_called`, `tool_not_called`). A run with no assertions or unknown
+action evidence is `graded: false`. `normalize_runs()`/
 `score_runs()`/`benchmark()` grade caller-supplied runs and aggregate a
 per-variant case pass rate plus the `with_skill` − `without_skill` delta;
 `record_runs()` normalizes and scores runs before writing; it rejects duplicate

@@ -41,6 +41,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import key_support
+from .ai_study import (OPENROUTER_BASE, StudyBudgetError, active_study_budget,
+                       active_study_route)
 from .atomic_io import atomic_write_text, mutation_lock
 from .errors import StoreError
 from .path_safety import mkdir_private
@@ -774,6 +776,8 @@ def _thinks(config: dict) -> bool:
     """Models whose thinking shares the output allowance with the answer."""
     if config["provider"] == "anthropic":
         return bool(_EFFORT_MODEL_RE.match(config["model"]))
+    if active_study_route() is not None and config["provider"] == "openrouter":
+        return config["model"] in _OBSERVED_REASONING_MODELS
     return config["provider"] == "openai" and (
         bool(_REASONING_MODEL_RE.match(config["model"])) or config["model"] in _OBSERVED_REASONING_MODELS)
 
@@ -859,6 +863,9 @@ def _openai_body(config: dict, system: str, user: str, max_output: int, prefix: 
         if _REASONING_MODEL_RE.match(config["model"]):
             body["reasoning_effort"] = "low"
         body[config["max_tokens_field"]] = _output_allowance(config, max_output)
+    route = active_study_route()
+    if route is not None:
+        body["provider"] = route.preferences()
     if config["json_mode"]:
         body["response_format"] = {"type": "json_object"}
     return body
@@ -878,11 +885,67 @@ def _openai_text(data: dict, config: dict) -> tuple[str, bool, bool]:
 def _call_openai(config: dict, system: str, user: str, max_output: int,
                  prefix: str = "") -> tuple[str, dict]:
     headers = {"Authorization": "Bearer " + config["key"]} if config["key"] else {}
-    data = _post(config["base_url"] + "/chat/completions", headers,
-                 _openai_body(config, system, user, max_output, prefix), REQUEST_TIMEOUT)
+    route = active_study_route()
+    body = _openai_body(config, system, user, max_output, prefix)
+    url = config["base_url"] + "/chat/completions"
+    if route is not None:
+        return _call_study_openai(config, url, headers, body, route)
+    return _ordinary_openai_response(_post(url, headers, body, REQUEST_TIMEOUT), config)
+
+
+def _ordinary_openai_response(data, config):
     text, truncated, thought_out = _openai_text(data, config)
     return text, {**_openai_usage(data.get("usage") or {}), "truncated": truncated,
                   "thought_out": thought_out}
+
+
+def _call_study_openai(config, url, headers, body, route):
+    budget = active_study_budget()
+    if budget is None or budget.route != route:
+        raise AiError('the study requires its shared budget', 'ai-budget', 409)
+    if (budget.run_tokens > min(config['max_run_tokens'], 50_000)
+            or budget.day_tokens > min(config['max_day_tokens'], 80_000)):
+        raise AiError('the shared study budget exceeds configured limits', 'ai-budget', 409)
+    output_cap = body[config['max_tokens_field']]
+    try:
+        budget.check_key(config['key'], bind=True)
+        estimate = budget.estimate_input(json.dumps(body).encode('utf-8'))
+        with budget.reserve('simulation', estimate, output_cap) as settle:
+            try:
+                data = _post_once(url, headers, body, REQUEST_TIMEOUT)
+            except _Transient as exc:
+                raise exc.error from None
+            text, usage = _study_openai_response(data, config, route, output_cap)
+            input_tokens, output_tokens = usage['input_tokens'], usage['output_tokens']
+            known = (type(input_tokens) is int and input_tokens >= 0
+                     and type(output_tokens) is int and output_tokens >= 0)
+            total = input_tokens + output_tokens if known else None
+            verified = known and input_tokens <= estimate and not usage.get('_study_route_error', False)
+            if not settle(total, verified=verified):
+                usage['_study_route_error'] = True
+            return text, usage
+    except StudyBudgetError:
+        raise AiError('the shared study budget refused the request', 'ai-budget', 409) from None
+
+
+def _study_openai_response(data, config, route, output_cap):
+    raw = data.get("usage") if isinstance(data, dict) else None
+    usage = _openai_usage(raw if isinstance(raw, dict) else {})
+    input_tokens, output_tokens = usage['input_tokens'], usage['output_tokens']
+    known = type(input_tokens) is int and input_tokens >= 0 and type(output_tokens) is int and output_tokens >= 0
+    failed = {**(usage if known else _openai_usage({})), '_study_route_error': True}
+    if (not known or not isinstance(data, dict) or data.get('model') != route.model
+            or data.get('provider') != route.backend_name
+            or output_tokens > output_cap):
+        return '', failed
+    total = raw.get('total_tokens', input_tokens + output_tokens)
+    if type(total) is not int or total != input_tokens + output_tokens:
+        return '', failed
+    try:
+        text, truncated, thought_out = _openai_text(data, config)
+    except AiError:
+        return '', failed
+    return text, {**usage, 'truncated': truncated, 'thought_out': thought_out}
 
 
 def _call(config: dict, system: str, user: str, max_output: int,
@@ -892,11 +955,24 @@ def _call(config: dict, system: str, user: str, max_output: int,
 
 
 def _check_answer(usage: dict, json_output: bool) -> None:
+    if usage.get("_study_route_error"):
+        raise AiError("the study provider response did not verify the requested route and usage",
+                      "ai-provider", 502)
     if usage.get("thought_out"):
         raise AiError(_THOUGHT_OUT, "ai-bad-output", 502)
     if usage.get("truncated") and json_output:
         raise AiError("the model's answer was cut off; try fewer items per run",
                       "ai-bad-output", 502)
+
+
+def _study_config(config, feature, route):
+    if route is None:
+        return config
+    if (feature != 'trigger-test' or config['provider'] != 'openrouter' or config['kind'] != 'openai'
+            or config['model'] != route.model or config['base_url'] != OPENROUTER_BASE):
+        raise AiError('the study requires its selected OpenRouter model and endpoint', 'ai-input')
+    return {**config, 'max_run_tokens': min(config['max_run_tokens'], 50_000),
+            'max_day_tokens': min(config['max_day_tokens'], 80_000)}
 
 
 class AiRun:
@@ -910,7 +986,9 @@ class AiRun:
         self.data_dir = Path(data_dir)
         self.feature = feature
         self.estimate_only = estimate_only
-        self.config = resolve_config(self.data_dir)
+        self._study_route = active_study_route()
+        self._study_budget = active_study_budget()
+        self.config = _study_config(resolve_config(self.data_dir), feature, self._study_route)
         self.calls = 0
         self.retries = 0
         self.estimated_input = 0
@@ -948,6 +1026,17 @@ class AiRun:
                 "(raise the cap in AI settings, or choose fewer skills or prompts)",
                 "ai-budget", 409)
 
+    def _check_study_route(self):
+        if (active_study_route() != self._study_route
+                or active_study_budget() is not self._study_budget):
+            raise AiError('the study route or budget changed during the run', 'ai-input')
+        if self._study_route is not None and not self.estimate_only:
+            if self._study_budget is None:
+                raise AiError('the study requires its shared budget', 'ai-budget', 409)
+            if (self._study_budget.run_tokens > self.config['max_run_tokens']
+                    or self._study_budget.day_tokens > self.config['max_day_tokens']):
+                raise AiError('the shared study budget exceeds configured limits', 'ai-budget', 409)
+
     def ask_text(self, system: str, user: str, *, max_output: int = 2_000,
                  json_output: bool = False, prefix: str = "") -> str | None:
         """Send one request and return its text (``None`` when estimating).
@@ -955,6 +1044,7 @@ class AiRun:
         Plain-text answers (eval outputs) may be cut off at ``max_output``;
         ``self.last_truncated`` says so.  A cut-off JSON answer is an error.
         """
+        self._check_study_route()
         self._check_disconnected()
         max_output = max(64, min(int(max_output), MAX_OUTPUT_TOKENS))
         estimate = (count_tokens(system)[0] + count_tokens(prefix)[0] + count_tokens(user)[0]

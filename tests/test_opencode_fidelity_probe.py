@@ -5,6 +5,8 @@ from dataclasses import replace
 import unittest
 
 from tools.ai_fidelity import opencode_probe as probe
+from tools.ai_fidelity.opencode_evidence import observe_request
+from tools.ai_fidelity.opencode_wire import observe_response
 from tools.ai_fidelity.run import FidelityError
 
 
@@ -68,6 +70,37 @@ class OpenCodeProbeTests(unittest.TestCase):
         event["part"]["reason"] = "length"
         with self.assertRaises(FidelityError):
             probe._completed_skill_count(json.dumps(event).encode(), None)
+
+    def test_safe_evidence_retains_all_requests_and_observes_stream_independently(self):
+        request = {"model": probe.MODEL, "messages": [
+            {"role": "system", "content": listing()},
+            {"role": "user", "content": probe._SIMPLE.prompt}],
+            "tools": [{"function": {"name": "skill"}}]}
+        observed = observe_request(request)
+        request["messages"].append({"role": "tool", "content": "sensitive body"})
+        followup = observe_request(request)
+        events = [{"type": "step_start"},
+                  {"type": "tool_use", "part": {"tool": "skill", "state": {
+                      "status": "completed", "input": {"id": probe.SKILL}}}},
+                  {"type": "step_finish", "part": {"reason": "stop"}}]
+        raw = "\n".join(map(json.dumps, events)).encode()
+        evidence = probe._safe_evidence([observed, followup], raw)
+        self.assertEqual(evidence["source"], "loopback-stub")
+        self.assertEqual(evidence["usage_source"], "scripted")
+        self.assertEqual([row["tool_result_count"] for row in evidence["requests"]], [0, 1])
+        self.assertEqual(evidence["stream"], {"terminal": "stop", "completed_skills": [probe.SKILL]})
+        self.assertNotIn("sensitive body", json.dumps(evidence))
+        self.assertNotIn(probe._SIMPLE.prompt, json.dumps(evidence))
+
+    def test_scripted_response_supplies_bounded_capture_metadata(self):
+        message = {"role": "system", "content": listing()}
+        request = {"messages": [message, {"role": "user", "content": probe._SIMPLE.prompt}],
+                   "tools": [{"function": {"name": "skill"}}]}
+        delta, status, _ = probe._delta(request, probe._SIMPLE)
+        response = probe._fixture_response(delta, status, 32)
+        self.assertEqual(observe_response(response), {
+            "observed_model": probe.MODEL, "usage_tokens": 33, "completion_tokens": 1,
+        })
 
     def test_completed_event_and_final_stop_are_required(self):
         def parse(*events):

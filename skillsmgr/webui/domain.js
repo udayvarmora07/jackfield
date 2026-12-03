@@ -43,8 +43,10 @@ async function requestJson(url, opts = {}) {
   const res = await fetch(url, withJsonType(opts));
   let data = null;
   const ct = res.headers.get("content-type") || "";
-  if (ct.includes("application/json")) data = await res.json();
-  if (!res.ok) throw new Error((data && data.error) || "HTTP " + res.status);
+  if (ct.includes("application/json")) {
+    try { data = await res.json(); } catch (error) { if (res.ok) throw error; }
+  }
+  if (!res.ok) throw Object.assign(new Error(data?.error || "HTTP " + res.status), { status: res.status });
   return data;
 }
 
@@ -504,6 +506,21 @@ function syncRecoveryNotice(results) {
     (retained.length > 1 ? ` ${retained.length} previous folders need manual recovery. First backup location: ${retained[0]}.` : "");
 }
 
+const archiveImportPlaces = Object.freeze({ library: "Your library", trash: "Library trash", templates: "Templates", catalog: "Catalog" });
+const archiveImportActions = Object.freeze({ add: "Add", replace: "Replace", skip: "Skip" });
+
+function archiveImportPlanValid(plan) {
+  return typeof plan?.plan_id === "string" && !!plan.plan_id.trim() && Array.isArray(plan.entries) &&
+    plan.entries.every((entry) => typeof entry?.name === "string" && !!entry.name &&
+      typeof entry.place === "string" && Object.hasOwn(archiveImportPlaces, entry.place) &&
+      typeof entry.action === "string" && Object.hasOwn(archiveImportActions, entry.action) &&
+      (entry.reason === undefined || typeof entry.reason === "string"));
+}
+
+function archiveImportHasChanges(plan) {
+  return archiveImportPlanValid(plan) && plan.entries.some((entry) => entry.action === "add" || entry.action === "replace");
+}
+
 function archiveImportSummary(result) {
   const imported = (result.imported || []).length;
   const skipped = (result.skipped || []).length + (result.skipped_full || []).length;
@@ -542,6 +559,10 @@ window.SkillManagerDomain = Object.freeze({
   formatTools,
   syncRecoveryNotice,
   archiveDownloadError,
+  archiveImportPlaces,
+  archiveImportActions,
+  archiveImportPlanValid,
+  archiveImportHasChanges,
   archiveImportSummary,
 });
 }());

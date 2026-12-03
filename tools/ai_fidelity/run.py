@@ -125,25 +125,26 @@ def _listing_meta(run: dict) -> dict:
     return {**meta, 'listing_sha256': digest}
 
 
-def _simulation_meta(run: dict) -> dict:
+def _simulation_meta(run: dict, *, scope: str = 'claude-code') -> dict:
     meta = run.get('run')
-    if (run.get('kind') != 'trigger-test' or run.get('scope') != 'claude-code'
+    if (run.get('kind') != 'trigger-test' or run.get('scope') != scope
             or run.get('prompt_source') != 'saved' or run.get('status') not in (None, 'complete')
             or not isinstance(meta, dict) or meta.get('estimate_only') is not False
             or type(run.get('missing_answers')) is not int or run.get('missing_answers') != 0
             or type(run.get('invalid_answers')) is not int or run.get('invalid_answers') != 0):
-        raise FidelityError('simulation must be a complete saved-prompt Claude Code run')
+        label = 'Claude Code' if scope == 'claude-code' else 'OpenCode'
+        raise FidelityError(f'simulation must be a complete saved-prompt {label} run')
     model, provider, started = meta.get('model'), meta.get('provider'), meta.get('started')
     if not _valid_provenance(model, provider, started):
         raise FidelityError('simulation provenance is invalid')
-    return {'scope': 'claude-code', 'model': model, 'provider': provider, 'started': started,
+    return {'scope': scope, 'model': model, 'provider': provider, 'started': started,
             **_listing_meta(run)}
 
 
-def _joined(prompt_set: dict, run: dict) -> tuple[list[dict], dict]:
-    meta = _simulation_meta(run)
-    if prompt_set.get('scope') != 'claude-code':
-        raise FidelityError('prompt-set scope must be claude-code')
+def _joined(prompt_set: dict, run: dict, *, scope: str = 'claude-code') -> tuple[list[dict], dict]:
+    meta = _simulation_meta(run, scope=scope)
+    if prompt_set.get('scope') != scope:
+        raise FidelityError(f'prompt-set scope must be {scope}')
     prompts, rows, repeats = prompt_set.get('prompts'), run.get('prompts'), run.get('repeats')
     if (not isinstance(prompts, list) or not 1 <= len(prompts) <= MAX_PROMPTS
             or not isinstance(rows, list) or len(rows) != len(prompts)

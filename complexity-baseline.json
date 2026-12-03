@@ -1786,9 +1786,9 @@
       "lineno": 381
     },
     "skillsmgr/evals.py::_assertions": {
-      "complexity": 15,
-      "end_lineno": 211,
-      "lineno": 180
+      "complexity": 12,
+      "end_lineno": 216,
+      "lineno": 192
     },
     "skillsmgr/evals.py::_case_files": {
       "complexity": 12,
@@ -1861,9 +1861,9 @@
       "lineno": 542
     },
     "skillsmgr/evals.py::benchmark": {
-      "complexity": 14,
-      "end_lineno": 526,
-      "lineno": 492
+      "complexity": 3,
+      "end_lineno": 572,
+      "lineno": 567
     },
     "skillsmgr/evals.py::case_dir": {
       "complexity": 3,
@@ -1891,9 +1891,9 @@
       "lineno": 80
     },
     "skillsmgr/evals.py::grade_output": {
-      "complexity": 7,
-      "end_lineno": 438,
-      "lineno": 423
+      "complexity": 6,
+      "end_lineno": 500,
+      "lineno": 485
     },
     "skillsmgr/evals.py::iteration_dir": {
       "complexity": 4,
@@ -1911,9 +1911,9 @@
       "lineno": 214
     },
     "skillsmgr/evals.py::normalize_runs": {
-      "complexity": 12,
-      "end_lineno": 475,
-      "lineno": 441
+      "complexity": 11,
+      "end_lineno": 550,
+      "lineno": 519
     },
     "skillsmgr/evals.py::record_runs": {
       "complexity": 10,
@@ -1921,9 +1921,9 @@
       "lineno": 564
     },
     "skillsmgr/evals.py::score_runs": {
-      "complexity": 3,
-      "end_lineno": 539,
-      "lineno": 529
+      "complexity": 1,
+      "end_lineno": 609,
+      "lineno": 607
     },
     "skillsmgr/evals.py::variant_dir": {
       "complexity": 2,

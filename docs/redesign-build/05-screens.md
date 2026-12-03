@@ -123,9 +123,11 @@ the user to another page.
 **[NOTE]** Both views read the current on-disk document from the selected
 folder, including same-name copies in one recursive scope. Project folders
 use the **This project** name and mark. Read copy shows the folder path for
-each project copy. Details reports
-the main document’s line count and counts for supporting files read during
-the bounded traversal. The personal Claude Code listing-space estimate uses
+each project copy. **Review a different copy** opens the existing replacement
+panel when it can review the exact reading and comparison copies. Otherwise
+the reader keeps the comparison visible and links to Needs attention.
+Details reports line counts for the main document and for supporting files
+read during the bounded traversal. The personal Claude Code listing-space estimate uses
 observed user settings. It shares the Details panel with library events and
 available file snapshots.
 
@@ -156,6 +158,10 @@ source. A changed source, moved destination or newly occupied folder is
 refused. Different existing copies keep their own extra frontmatter and
 supporting files, as ordinary PATCH does. A partial save keeps the draft
 open and offers Undo for the confirmed writes.
+Keyboard Save keeps a focusable control during the write. If the editor
+closes and focus is lost, it moves to the Skill heading. Undo from the
+keyboard also restores the heading when its button disappears and focus
+has not moved elsewhere on the same visit.
 
 ## S5 · New skill
 
@@ -176,6 +182,14 @@ open and offers Undo for the confirmed writes.
 edited instructions. A failed or superseded template read preserves the draft.
 Returning to New skill checks which folders can receive a copy. The action
 waits for the check before using the selected places.
+
+After a failed or unconfirmed write, **Check failed places** refreshes the
+inventory and checks the exact destinations in their current roots. Existing
+entries and unavailable destinations stay excluded. The draft and confirmed
+copies are kept. A second **Create** writes only to the remaining checked
+destinations. The server still refuses an entry created since the check.
+If an occupied entry is moved away, **Recheck occupied places** can confirm
+that the destination is available again without discarding the draft.
 
 ## S6 · Why isn't it running?
 
@@ -249,7 +263,10 @@ without an origin record. If the destination is occupied, both copies stay
 in place. Recent changes shows recorded library history. The history rows
 do not identify exact snapshots, so recovering a snapshot is a separate
 action under History and text snapshots. The backup plan lists the observed
-library changes and requires another preview if its evidence changes. The
+library changes and requires another preview if its evidence changes. When
+the plan includes Replace, the review says that matching entries will be
+overwritten without going to Trash. An unreadable or unsupported plan leaves
+the selected file available for another preview and prevents loading. The
 most recent successful download start and its size are saved per browser.
 Restore messages, backup reviews and inline errors belong to the current
 visit. A read finishing after navigation cannot reopen the old review.
@@ -326,6 +343,9 @@ visit. A read finishing after navigation cannot reopen the old review.
 - **Acceptance:** Enter goes where the highlighted row says; switched-off tools
   and untracked agents never appear.
 
+Skill name prefixes rank first, followed by other matches in the name and
+description. Category and agent-name hits remain available in **Show all**.
+
 ## S13 · Not found
 
 - **Boards:** A14/D14. "Page not found" or "There's no skill called
@@ -358,12 +378,26 @@ visit. A read finishing after navigation cannot reopen the old review.
   track it again any time."
 - **S16 / S18 forms:** live checks per field in plain words (missing, not a
   folder, not readable, outside home, already tracked by X, name taken) and the
-  preview line ("Kilo · 9 skills found in ~/.kilo/skills").
+  preview line ("Kilo · 9 skills found in ~/.kilo/skills"). An unavailable
+  submit action stays focusable and gives its reason beside the button. A
+  rejected path withholds the preview. If the check itself fails, Check
+  folder again retries validation for the same input. An empty project is
+  allowed when its path is valid.
 - **S19 project picker:** None, folders (current ticked, missing greyed with
   reason), Add project folder…, Manage project folders.
 - **API:** `GET /api/tracking`, `PUT /api/tracking` (revision; 409 → "These
   settings changed in another window. Reload to see them."),
   `POST /api/tracking/check-folder`.
+- **Save recovery.** A stale revision or an unconfirmed write triggers a
+  fresh read. If it succeeds, show the current settings and explain why the
+  requested change could not be confirmed. Keep an unconfirmed change's
+  notice by its row when the row is visible. If the read fails, offer
+  Reload tracking settings, which reads the settings and refreshes the
+  Skills table. Further tracking changes wait for a successful read.
+  An edit keeps the draft if the same agent changed elsewhere and asks the
+  user to reopen the agent before saving. A confirmed save keeps its Undo
+  if the Skills table refresh fails. An unconfirmed Undo also reads settings
+  before reporting the outcome.
 - **Acceptance:** T1–T9; benchmarks "stop tracking Cursor" and "add Kilo" each
   under a minute without docs; the last agent cannot be unticked.
 

@@ -553,6 +553,7 @@ new persistence or authority.
 | GET | `/api/skills[?scope=SCOPE][&q=TERM][&limit=N][&offset=N][&body=FLAG]` | — | list of skills (scope-aware; default global), including root availability, consumer, discovery recursion, `addressable`, observed instance state, and unresolved effective-state metadata. `body=0` (the list view) omits bodies and the parsed `portable_frontmatter` / `frontmatter_extensions` maps, which no list reads (the detail route still returns them; 2026-11-20); absent or `body=1` preserves existing fields. Invalid, blank or repeated body flags are 400s before scanning. Search remains body-aware. **Opt-in paging:** `limit`/`offset` bound the page and every response carries `X-Total-Count` (the unpaged total). An unpaged request still returns every row, because the web UI depends on it. List pages are serialized with compact separators (`,` `:`); the parsed value is unchanged. Paging parameters this API does not implement (`page`, `per_page`, `cursor`, `before`, `after`, `start`, `skip`, `first`) are a `400` naming `limit`/`offset`, not silently ignored; `limit` is capped at 500 (docs/24 §D3-9) |
 | GET | `/api/skills/<name>[?scope=SCOPE]` | — | full record incl. body + path. A row whose directory is gone answers `404 skill_not_found` rather than `200` with the stored body — `list()` already omits it and `doctor()` still reports it as a stale row, so serving it here was the one route returning content the filesystem does not have (docs/24 §D3-6) |
 | GET | `/api/skills/<name>?scope=SCOPE&view=reader&target_path=PATH` | — | Skill page view for one selected folder. Returns physical `path`, `filename`, `content_hash`, exact UTF-8 `raw`, parsed `body`, main-document `lines`, bounded `files` with relative paths and nullable line counts, `files_incomplete`, and nullable `claude_listing` for personal Claude Code skills. |
+| GET | `/api/skills/<name>?scope=SCOPE&view=create-place` | — | `{path, occupied}` for a failed creation. `path` identifies the scope root and `occupied` reports whether the exact flat entry exists. The check reads no document and creates no files. The create call rechecks the destination. |
 | GET | `/api/skills/<name>/raw[?scope=SCOPE]` | — | raw SKILL.md text (text/plain) |
 | POST | `/api/skills[?scope=SCOPE]` | `{name, description, category?, version?, license?, compatibility?, allowed_tools?, body?}` | Created record (201). `preview=1` returns `{name, content}` (200) with the exact serialized text and writes no files. The create call still checks the destination. |
 | PATCH | `/api/skills/<name>[?scope=SCOPE]` | Partial fields from POST and optional `expected: {path, content_hash}` | `{name, changed}`. Guarded changes verify the folder and hash under the write lock and return the exact `snapshot` ID and resulting `content_hash`. |
@@ -688,12 +689,20 @@ keeps the restored tree and asks the user to check the library and trash.
 | POST | `/api/ai/conflicts` | `{scope?, project?, judge?, max_pairs?, votes?, estimate?, plan?}` (docs/60 G2). Without `judge` no model is used: heuristic `candidates` (`choice` or `polarity`, each with `a`/`b` sides holding source, layer, line and the verbatim `quote`, `detail`, `precedence: "unknown"`), the `sources` read, `unreadable` files, `inputs_limited` (inputs dropped by size bounds), `density` (directive lines per instruction file, `with_reason` lines that state a reason, `conditional` and `prohibitive` wording counts, `dense` above `dense_threshold` 150) and, with `project`, deterministic `stale_references` (paths, package scripts, make targets and Python files named in the project's instruction files that do not exist; only spans resolving inside the project are checked). Lines over 400 characters are skipped, linked skill documents are not read, and line numbers match the file. Instruction files: user `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, and the project's `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `project` must be inside the server's allowed folders and links leaving it are not read. Every pair involves an instruction file. With `judge`, the top `max_pairs` (1–40, default 20) pairs' two quoted lines go to the model in both orders (`votes` 2, default) or in both orders plus a repeat (`votes` 3), bound to the plan; a verdict that is not unanimous becomes `unclear`; `judge` verdicts (`conflict`, `compatible`, `unclear`) are attached by candidate id, `conflicts` lists the judged conflicts, and quotes never come from the model. These files' lines are returned to any local process that can reach the port; the loopback binding is the only boundary |
 | POST | `/api/ai/compare-edit` | `{review_id, cases: [{prompt, contains?, not_contains?}], without_skill?, comparison_model?, trials?, estimate?, plan?}`. `trials` (1–5, default 1; defaults to 3) repeats every call in a random order and is bound to the plan. Each variant shows the first output plus per-trial results, and `statistics` (`alternate_statistics` for the second model) compares proposed with current, and with no skill when included, as in `/api/ai/evals`. Compare actual current and staged instructions in paired model outputs, with up to six user-confirmed cases and an optional second model on the same endpoint. If the second model fails, the first model's results are kept, `alternate_error` explains the failure and `status` is `partial`; `models` lists every model used. Exact tree hashes and valid pending review are checked. The browser receives outputs, and saved and downloadable evidence retains grades and revision hashes without prompts or output text |
 | POST | `/api/ai/copy-diff` | `{before, after, estimate?, plan?}`. Uses bounded excerpts from a copy comparison. Returns advisory statements with quotes checked against the supplied side. The endpoint reads no skill path and writes no review |
-| POST | `/api/ai/concise` | `{scope, name, target_path?, estimate?}`; computes section counts and proposes a shorter SKILL.md plus new reference files. Exact target selection resolves duplicate names. Returns computed token counts/method, text-only proposal and an ordinary source-update review. Estimate sends nothing and creates no review; source changes during generation invalidate the proposal. Applying uses the existing reviewed source-update commit and snapshot, never PATCH or direct writes |
+| POST | `/api/ai/concise` | `{scope, name, target_path?, estimate?, plan?}`; previews or proposes a shorter SKILL.md plus new reference files. The estimate sends nothing and returns the destination, exact system and user text under `request_preview`, output allowance and a `plan` for this physical copy and tree revision. Generation requires that plan and returns 409 before sending if the inputs or model destination changed. The proposal includes computed token counts and an ordinary source-update review. A source change during generation invalidates the proposal. Applying uses the existing reviewed commit and snapshot |
 | POST | `/api/ai/suggest-profile` | `{project, scope, estimate?}`; uses server-owned diagnostics roots and `adapters.project_observation`, refusing outside projects with a redacted error before project enumeration/provider calls. Sends bounded extension counts, known manifest names, top-level directory names and path-redacted skill metadata; no project file contents or project path. Returns signals/truncation, a named profile of real skills (including disabled copies) and dropped-name count. Estimate sends nothing; generation saves no catalog metadata. The interface requires confirmation before the existing profile POST, including an explicit same-name overwrite warning |
 | GET | `/api/ai/runs` | newest 20 saved runs (files under `<data>/ai/runs/`); `status: disconnected` identifies partial runs. Shown on AI pages in Past runs |
 | GET | `/api/ai/runs/<run_id>` | one saved run, rendered as text in Past runs; no model output is interpreted as HTML |
 
 AI errors use the standard error shape with codes `ai-not-configured` (409), `ai-budget` (409), `ai-conflict` (409), `ai-input` (400, or 403 for project confinement), `ai-settings` (400), `ai-provider` / `ai-bad-output` / `ai-refused` (502) and `ai-not-found` (404).
+
+AI eval and ablate calls answer `ai-input` before sending when selected
+cases require a tool trace. Use the existing offline `validate --evals-run`
+import for those cases. See @docs/03-cli-surface.md.
+
+Connection shows whether the saved settings are configured. A separate
+result reports an explicit test. Save changes to the service, model,
+endpoint or credential before testing. A new test clears the previous result.
 
 Authoring, comparison and the reviewed library question use a no-send
 preview that identifies the destination and binds the model and request inputs
@@ -848,11 +857,13 @@ paths and missing skills display a Not found page that can link to a close
 skill name. See @docs/redesign-build/04-frontend-architecture.md.
 
 **[SPEC] Search and command palette.** The header search, `/` and Ctrl/Cmd+K
-open the same palette. Typing filters skills, actions and pages in place. Name
-prefix matches appear first for skills. A result can open a skill, navigate to a
-page, run an action or show matching skills in the table. Tools in switched-off
-groups are omitted. Arrow keys move the highlight while focus stays in the
-field. Enter opens the selected result and Escape closes search.
+open the same palette. Typing filters skills, actions and pages in place. Skill
+name prefixes come first, followed by other matches in names and descriptions.
+Category and agent matches remain in the results and in the **Show all** count.
+A result can open a skill, navigate to a page, run an action or show matching
+skills in the table. Tools in switched-off groups are omitted. Arrow keys move
+the highlight while focus stays in the field. Enter opens the selected result
+and Escape closes search.
 
 **[SPEC] Document comparison and exact-copy recovery.** Needs attention lets
 the user choose an exact target to inspect while listing every copy Sync will
@@ -861,7 +872,10 @@ comparison labels scopes and folder paths, shows Markdown source with line
 numbers and addition and removal markers, and bounds the preview. It reports
 failed reads and documents that exceed the preview budget. The preview covers
 the skill document text, not supporting files. The skill reader shows its
-selected path and reports when an explicitly selected copy disappears.
+selected path and reports when an explicitly selected copy disappears. Its
+replacement review uses the exact reading and comparison copies when the
+square can address both. Other pairs remain available to read and compare,
+with a link to Needs attention for supported replacement reviews.
 
 In Trash & backups, **Review restore** shows the selected agent trash entry's scope,
 saved time, copy number where needed, and the saved folder path before sending
@@ -905,6 +919,9 @@ returns a plan bound to the exact prompt and configured destination. A send
 requires that plan. Changes to the prompt or destination require a fresh preview.
 Package-command preview shows the exact runner command and the separate offline
 registry bridge evidence. Registry eligibility remains unverified offline.
+Changing the registry source, cache preference or Install tab clears the
+artifact review and its trust confirmation. An unfinished registry request
+belongs to the previous selection and cannot reopen its review or error.
 
 | Area | Integrated workflows |
 |---|---|

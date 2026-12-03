@@ -568,6 +568,18 @@ class AiFeatureTests(unittest.TestCase):
         with self.assertRaises(Exception):
             ai_evals.run_evals(self.store, {"name": "../plain"})
 
+    def test_eval_runner_refuses_action_cases_before_provider(self):
+        self._eval_skill()
+        cases_file = self.store.skills_dir / "magic/evals/evals.json"
+        cases = json.loads(cases_file.read_text())
+        cases["evals"][0]["assertions"].append({"type": "tool_called", "value": "Read"})
+        cases_file.write_text(json.dumps(cases), encoding="utf-8")
+        with mock.patch.object(ai, "resolve_config", side_effect=AssertionError("provider configured")):
+            for estimate in (True, False):
+                with self.subTest(estimate=estimate), self.assertRaisesRegex(ai.AiError, "--evals-run"):
+                    ai_evals.run_evals(self.store, {"name": "magic", "estimate": estimate})
+        self.assertFalse((Path(self.store.data_dir) / "evals/magic-workspace").exists())
+
     # -- ask your library -------------------------------------------------
 
     def test_ask_library_cites_only_real_skills_and_sends_no_bodies(self):

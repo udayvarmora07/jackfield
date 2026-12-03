@@ -61,7 +61,7 @@ a { color: inherit; }
 
 /* ---------- Buttons & small parts ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--radius-sm); border: 1px solid transparent; font-weight: 600; font-size: var(--fs-ui); white-space: nowrap; text-decoration: none; transition: background-color .12s var(--ease), border-color .12s var(--ease); }
-.btn-ink { background: var(--ink); color: var(--on-toast); transition-property: border-color; }
+.btn-ink, a.btn-ink { background: var(--ink); color: var(--on-toast); transition-property: border-color; }
 .btn-ink:hover { background: var(--ink-2); }
 .btn-soft { background: var(--raise); color: var(--ink); }
 .btn-soft:hover { background: var(--raise); }
@@ -414,7 +414,7 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
   .bottomnav a[aria-current="page"] { color: var(--ink); background: var(--raise); }
   .bottomnav .i { width: 20px; height: 20px; }
   body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .toasts { left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); transform: none; }
 }
 /* Progress bars shrink to fit, so the count beside them is never pushed off-screen. */
 @media (max-width: 600px) { .inbox { padding-top: 24px; } .label { margin: 24px 0 10px; } }
@@ -552,7 +552,8 @@ details > summary::-webkit-details-marker { display: none; }
 /* Disabled buttons look unavailable, not like a quieter live button: a filled
    ink button that cannot be pressed becomes an outline with muted text. */
 .btn[disabled] { opacity: 1; cursor: not-allowed; }
-.btn-ink[disabled], .btn-soft[disabled] { background: transparent; color: var(--mute); border-color: var(--line); }
+.btn-ink[disabled], .btn-soft[disabled], .trk-form .btn-ink[aria-disabled="true"] { background: transparent; color: var(--mute); border-color: var(--line); }
+.trk-form .btn-ink[aria-disabled="true"] { cursor: not-allowed; }
 .btn-line[disabled], .btn-danger[disabled] { color: var(--mute); border-color: var(--line); background: transparent; }
 /* Current page in the top bar: ink text on a sunken tab plus a 2px signal rule,
    so it no longer looks like the hover state. */
