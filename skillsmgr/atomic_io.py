@@ -31,7 +31,7 @@ from . import paths
 from .path_safety import mkdir_private
 
 
-_MUTATION_LOCKS: "OrderedDict[str, threading.RLock]" = OrderedDict()
+_MUTATION_LOCKS: "OrderedDict[str, _CrossProcessLock]" = OrderedDict()
 _MUTATION_LOCKS_GUARD = threading.Lock()
 #: BUG-12: one ``RLock`` used to be retained for every distinct resolved path
 #: ever touched, for the whole life of the process -- a long-lived Web UI that
@@ -42,7 +42,7 @@ _MUTATION_LOCKS_GUARD = threading.Lock()
 MAX_MUTATION_LOCKS = 512
 
 
-def _lock_is_free(lock: threading.RLock) -> bool:
+def _lock_is_free(lock: "_CrossProcessLock") -> bool:
     """True only when *lock* is provably held by no thread.
 
     ``acquire(blocking=False)`` alone is not enough: an ``RLock`` is reentrant,
@@ -51,8 +51,7 @@ def _lock_is_free(lock: threading.RLock) -> bool:
     is checked first, and the registry guard means no other thread can be
     looking the same lock up while this runs.
     """
-    is_owned = getattr(lock, "_is_owned", None)
-    if callable(is_owned) and is_owned():
+    if lock._thread_lock._is_owned():
         return False
     try:
         if lock.acquire(blocking=False):
@@ -87,6 +86,34 @@ def _evict_idle_locks() -> None:
 #: In-process contention is not bounded: those holders are this process's own
 #: threads and always release.
 MUTATION_LOCK_TIMEOUT = 60.0
+
+#: Markers in the names of this tool's transaction artifacts.  Producers
+#: (``stage_sibling``, ``atomic_write_text``, sync, import, eval installs) spell
+#: them through these constants and ``is_transaction_artifact`` /
+#: ``is_temporary_file`` are the one detector, so a name cannot drift from it.
+STAGE_MARKER = ".skillsmgr-stage"
+BACKUP_MARKER = ".skillsmgr-backup"
+TMP_MARKER = ".skillsmgr-tmp"
+
+
+def is_transaction_artifact(name: str) -> bool:
+    """True for a staging or parked-backup name ``doctor()`` reports."""
+    return (
+        name.endswith((STAGE_MARKER, BACKUP_MARKER))
+        or f"{STAGE_MARKER}." in name
+        or f"{BACKUP_MARKER}." in name
+    )
+
+
+def is_temporary_file(name: str) -> bool:
+    """True only for *our* temporary files, never a user's own.
+
+    ``name.endswith((".tmp", ".temp"))`` once matched any file a user kept
+    inside a skill (``notes.tmp``) and turned ``doctor().ok`` False with no
+    fix.  Every artifact this tool writes carries one of its own markers.
+    """
+    return TMP_MARKER in name or STAGE_MARKER in name or BACKUP_MARKER in name
+
 
 #: Directory, under a validated data root, that holds the advisory lock files.
 #: It is a sibling of ``skills/``, never inside any managed skill tree, so
@@ -245,10 +272,6 @@ class _CrossProcessLock:
         self._depth = 1
         return True
 
-    def _is_owned(self) -> bool:
-        """Compatibility hook used by the bounded-table eviction probe."""
-        return self._thread_lock._is_owned()
-
     def __enter__(self):
         self.acquire()
         return self
@@ -379,7 +402,7 @@ def atomic_write_text(
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp_name = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".skillsmgr-tmp", dir=path.parent
+        prefix=f".{path.name}.", suffix=TMP_MARKER, dir=path.parent
     )
     temp_path = Path(temp_name)
     try:
@@ -501,11 +524,11 @@ def _digest_member(digest, root: Path, path: Path, separator: str = "/") -> None
 def stage_sibling(dest: Path) -> Path:
     """Return an unused staging path beside *dest* for an atomic install.
 
-    The name is what ``_is_transaction_artifact`` recognises, so a crash that
+    The name is what ``is_transaction_artifact`` recognises, so a crash that
     leaves the staging directory behind is reported by ``doctor()`` instead of
     masquerading as a real skill directory.
     """
-    base = dest.parent / f"{dest.name}.skillsmgr-stage"
+    base = dest.parent / f"{dest.name}{STAGE_MARKER}"
     candidate = base
     counter = 1
     while candidate.exists():
@@ -514,7 +537,7 @@ def stage_sibling(dest: Path) -> Path:
     return candidate
 
 
-EDIT_STAGE_PREFIX = ".jackfield-edit.skillsmgr-stage."
+EDIT_STAGE_PREFIX = f".jackfield-edit{STAGE_MARKER}."
 
 
 def rename_new_directory(source: Path, destination: Path) -> None:
@@ -549,7 +572,7 @@ def move_trash_tree(source: Path, destination: Path, *, exclusive: bool = False)
             raise
         # Copy beside the destination first. A failed copy cannot publish an
         # incomplete directory or remove the original.
-        with tempfile.TemporaryDirectory(prefix=".trash-transfer.skillsmgr-stage.", dir=destination.parent) as stage:
+        with tempfile.TemporaryDirectory(prefix=f".trash-transfer{STAGE_MARKER}.", dir=destination.parent) as stage:
             staged = Path(stage) / source.name
             shutil.copytree(source, staged, symlinks=True)
             # Verify names and bytes before anything is published or retired.

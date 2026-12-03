@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import scopes
-from .atomic_io import EDIT_STAGE_PREFIX, atomic_write_text, rename_new_directory
+from .atomic_io import EDIT_STAGE_PREFIX, STAGE_MARKER, atomic_write_text, rename_new_directory
 from .diagnostics import diagnose
 from .skill_create import edited_skill_text
 from .documents import ACTIVE_DOCUMENT, check_edit_target, reject_conflicting_documents
@@ -97,7 +97,7 @@ def _install(scope: scopes.Scope, name: str, root: Path, prepared: Path, tree_ha
     with _mutation_lock(scope, dest):
         _missing_destination(scope, dest)
         with _staging_directory(dest.parent) as staging:
-            stage = staging / "copy.skillsmgr-stage"
+            stage = staging / f"copy{STAGE_MARKER}"
             scopes._copy_skill_tree(prepared, stage)
             if reviewed_tree_hash(stage) != tree_hash:
                 raise StoreError("The staged copy could not be verified.")

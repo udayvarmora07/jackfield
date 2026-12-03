@@ -25,7 +25,7 @@ from . import __version__
 from . import path_safety
 from .errors import StoreError
 from .sidecar_binding import MANAGER_SIDECARS
-from .atomic_io import is_sha256_hex, strict_regular_tree_files, tree_content_hash, tree_hash_matches, rename_new_directory
+from .atomic_io import BACKUP_MARKER, is_sha256_hex, strict_regular_tree_files, tree_content_hash, tree_hash_matches, rename_new_directory
 from .diagnostics import diagnose as _diagnose
 from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT, DOCUMENT_NAMES
 from .file_reads import read_regular_file_with_stat
@@ -827,7 +827,7 @@ def commit_staged_skill(
 
 def _stage_replacement(source: Path, dest: Path, *, copytree, copyfile, rmtree) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    transaction = Path(tempfile.mkdtemp(prefix=".skillsmgr-backup.", dir=dest.parent))
+    transaction = Path(tempfile.mkdtemp(prefix=f"{BACKUP_MARKER}.", dir=dest.parent))
     try:
         if source.is_dir():
             copytree(source, transaction / "new")

@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 from . import scopes
-from .catalog import plan_hash
+from .catalog import plan_hash, row_physical_path
 from .errors import StoreError
 from .tree_hash import reviewed_tree_hash
 
@@ -26,7 +26,7 @@ def _batch_target_inputs(item: object) -> tuple[str, str, str]:
     scope = item.get("scope")
     if not isinstance(name, str) or not name.strip() or not isinstance(scope, str) or not scope.strip():
         raise StoreError("each batch target needs a name and scope")
-    return name.strip(), scope.strip(), str(item.get("physical_path") or item.get("path") or "")
+    return name.strip(), scope.strip(), str(row_physical_path(item) or "")
 
 def _batch_target_candidates(
     name: str, scope: str, physical: str, records: list[dict]
@@ -35,7 +35,7 @@ def _batch_target_candidates(
     if physical:
         candidates = [
             row for row in candidates
-            if str(row.get("physical_path") or row.get("path") or "") == physical
+            if str(row_physical_path(row) or "") == physical
         ]
     return candidates
 
@@ -67,16 +67,13 @@ def _batch_tree_evidence(row: dict) -> str:
         if current.is_symlink():
             raise StoreError("batch skill path contains a symlink")
     safe = scopes.safe_scope_skill_path(scope, row.get("name"))
-    observed = row.get("physical_path") or row.get("path")
+    observed = row_physical_path(row)
     if named != safe.resolve() or named != _batch_rooted_path(observed, scope, base):
         raise StoreError("batch skill path does not match the named scope entry")
     return reviewed_tree_hash(named)
 
-def _batch_optional_tree(row: dict, include_tree: bool) -> str | None:
-    return _batch_tree_evidence(row) if include_tree else None
-
 def _batch_destination(row: dict) -> dict:
-    return {"scope": row.get("scope"), "physical_path": row.get("physical_path") or row.get("path"),
+    return {"scope": row.get("scope"), "physical_path": row_physical_path(row),
             "content_hash": row.get("content_hash"), "disabled": bool(row.get("disabled")),
             "tree_hash": _batch_tree_evidence(row)}
 
@@ -88,7 +85,7 @@ def resolve_target(item: object, records: list[dict], seen: set[tuple[str, str, 
     if len(candidates) > 1:
         raise StoreError(f"batch target is ambiguous; include its physical_path: {scope}/{name}")
     row = candidates[0]
-    path = str(row.get("physical_path") or row.get("path") or "")
+    path = str(row_physical_path(row) or "")
     key = (scope, name, path)
     if key in seen:
         raise StoreError(f"duplicate batch target: {scope}/{name}")
@@ -98,11 +95,11 @@ def resolve_target(item: object, records: list[dict], seen: set[tuple[str, str, 
         "scope": scope,
         "scope_label": row.get("scope_label", scope),
         "path": row.get("path"),
-        "physical_path": row.get("physical_path") or row.get("path"),
+        "physical_path": row_physical_path(row),
         "disabled": bool(row.get("disabled")),
         "instance_state": row.get("instance_state", "unresolved"),
         "content_hash": row.get("content_hash"),
-        "tree_hash": _batch_optional_tree(row, include_tree),
+        "tree_hash": _batch_tree_evidence(row) if include_tree else None,
     }
 
 def _sync_destinations(name: str, data: dict, records: list[dict]) -> list[dict]:

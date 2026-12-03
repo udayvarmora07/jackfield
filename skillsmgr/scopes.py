@@ -15,6 +15,7 @@ import shutil
 import stat
 import threading
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import paths
@@ -38,7 +39,13 @@ from .documents import (
 )
 from .loader import load_skill, scan_dir
 from . import root_discovery as _root_discovery
-from .atomic_io import atomic_write_text, move_trash_tree, mutation_lock
+from .root_discovery import (
+    annotate_instance_states as _annotate_instance_states,
+    availability as _availability,
+    resolved_root as _resolved_scope_root,
+    unique_physical_scopes as _unique_physical_scopes,
+)
+from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree, mutation_lock
 from .context import active_scope_overlay, active_store
 from .read_flights import coalesced_read
 from .store import (
@@ -48,6 +55,7 @@ from .store import (
 )
 from .native_state import observe_native_entries
 from .search import MAX_SEARCH_LENGTH, rank_results
+from .observations import stamp_provenance
 from .snapshots import begin_document_restore, list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
 from .tokens import aggregate, estimate
 from .names import validate_skill_name
@@ -167,26 +175,16 @@ def _peer_link_info(scope: "Scope", name: str) -> dict | None:
         return None
     if not target.is_dir():
         return None
-    for peer_root in _peer_link_roots(scope):
-        try:
-            if target != peer_root and not target.is_relative_to(peer_root):
-                continue
-            relative = target.relative_to(peer_root)
-        except (AttributeError, ValueError):
-            continue
-        if not relative.parts:
-            continue
-        try:
-            contained = path_safety.contained_entry_under(peer_root, *relative.parts)
-        except ValueError:
-            continue
-        return {
-            "path": str(link),
-            "target": contained,
-            "linked_to": str(target),
-            "link_target_root": str(peer_root),
-        }
-    return None
+    peer = path_safety.peer_target(target, _peer_link_roots(scope))
+    if peer is None:
+        return None
+    peer_root, contained = peer
+    return {
+        "path": str(link),
+        "target": contained,
+        "linked_to": str(target),
+        "link_target_root": str(peer_root),
+    }
 
 
 def _refused_path_error(scope: "Scope", name: str, exc: Exception) -> StoreError:
@@ -258,10 +256,6 @@ def _scan_agent_root(scope: Scope, **options) -> list[dict]:
     return scan_dir(scope.base, recursive=scope.recursive, **options)
 
 
-def _resolved_scope_root(scope: Scope) -> Path:
-    return _root_discovery.resolved_root(scope)
-
-
 def _escaping_links(root: Path) -> list[str]:
     """Return links inside *root* whose target leaves *root* (SCOPE-1).
 
@@ -278,7 +272,7 @@ def _escaping_links(root: Path) -> list[str]:
         try:
             target = Path(os.path.realpath(path))
             inside = target == resolved_root or target.is_relative_to(resolved_root)
-        except (OSError, AttributeError):
+        except OSError:
             inside = False
         if not inside:
             escaping.append(str(path.relative_to(root)))
@@ -302,18 +296,6 @@ def _copy_skill_tree(src_dir: Path, dest: Path) -> None:
             + (" ..." if len(escaping) > 3 else "")
         )
     shutil.copytree(src_dir, dest, symlinks=True)
-
-
-def _unique_physical_scopes(scopes: list[Scope]) -> list[Scope]:
-    return _root_discovery.unique_physical_scopes(scopes)
-
-
-def _availability(scope: Scope) -> str:
-    return _root_discovery.availability(scope)
-
-
-def _annotate_instance_states(records: list[dict]) -> list[dict]:
-    return _root_discovery.annotate_instance_states(records)
 
 
 def _cwd() -> Path:
@@ -580,9 +562,7 @@ def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: st
         e["root_availability"] = availability
         e["discovery_recursive"] = scope.recursive
         e["consumer"] = scope.consumer
-        if isinstance(e.get("provenance"), dict):
-            e["provenance"]["scope"] = scope.id
-            e["provenance"]["consumer"] = scope.consumer
+        stamp_provenance(e, scope.id, scope.consumer)
     return _annotate_native_entries(entries, scope)
 
 
@@ -810,9 +790,7 @@ def get_skill(scope_id: str, name: str) -> dict:
     entry["scope_label"] = scope.label
     _apply_link_read(entry, skill_dir, link)
     entry["status"] = "disabled" if entry.get("disabled") else "active"
-    if isinstance(entry.get("provenance"), dict):
-        entry["provenance"]["scope"] = scope.id
-        entry["provenance"]["consumer"] = scope.consumer
+    stamp_provenance(entry, scope.id, scope.consumer)
     try:
         raw = document_text(skill_dir)
         data, _ = parse_frontmatter(raw)
@@ -890,7 +868,7 @@ def get_raw(scope_id: str, name: str) -> str:
         p = (
             Path(rec["path"])
             if rec.get("path")
-            else path_safety.safe_skill_path(paths.skills_dir(), name)
+            else path_safety.safe_skill_path(store.skills_dir, name)
         )
     else:
         scope = scope_by_id(scope_id)
@@ -1053,7 +1031,7 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     if purge:
         shutil.rmtree(skill_dir)
         return {"name": name, "action": "purged", "scope": scope_id}
-    trash = _scope_trash_dir(scope)
+    trash = _checked_scope_trash_dir(scope)
     trash.mkdir(parents=True, exist_ok=True)
     target = path_safety.new_trash_path(trash, f"{scope_id}__{name}")
     _move_scoped_recovery(scope, scope_id, name, skill_dir, target, skill_dir)
@@ -1192,10 +1170,6 @@ def _agent_scope(scope_id: str) -> Scope:
     return scope
 
 
-def _scope_trash_dir(scope: Scope) -> Path:
-    return _checked_scope_trash_dir(scope)
-
-
 def _checked_scope_trash_dir(scope: Scope) -> Path:
     # The scope root may itself be reached through a symlinked home or agent
     # directory. Anchor trash below its resolved parent, then refuse a linked
@@ -1254,7 +1228,6 @@ def _parse_scope_trash_entry(scope_id: str, entry: Path) -> dict | None:
         name = validate_skill_name(match.group("name"))
     except ValueError:
         return None
-    from datetime import datetime, timezone
 
     try:
         trashed = datetime.strptime(
@@ -1284,7 +1257,7 @@ def scope_trash_list(scope_id: str) -> list[dict]:
     result is bounded to ``MAX_SCOPE_TRASH_ROWS``.
     """
     scope = _agent_scope(scope_id)
-    trash = _scope_trash_dir(scope)
+    trash = _checked_scope_trash_dir(scope)
     if not trash.is_dir():
         return []
     try:
@@ -1329,7 +1302,7 @@ def _validated_scope_trash_entry(
     scope: Scope, scope_id: str, name: str, entry: dict
 ) -> Path:
     """Recheck the chosen trash child and its root immediately before restore."""
-    trash = _scope_trash_dir(scope)
+    trash = _checked_scope_trash_dir(scope)
     source = Path(entry["trash_path"])
     if source.parent != trash:
         raise StoreError(
@@ -1543,8 +1516,8 @@ def sync_skill(
             if not _snapshot_sync_target(dest, snapshot_data_dir, sid, name, force):
                 skipped.append({"scope": sid, "reason": "already exists (use force)"})
                 continue
-            stage = scope.base / f".{name}.skillsmgr-stage"
-            backup = scope.base / f".{name}.skillsmgr-backup"
+            stage = scope.base / f".{name}{STAGE_MARKER}"
+            backup = scope.base / f".{name}{BACKUP_MARKER}"
             try:
                 if stage.exists():
                     shutil.rmtree(stage)
@@ -1632,7 +1605,7 @@ def _sync_trash_path(scope: Scope, scope_id: str, name: str) -> Path:
         trash = _global_store().trash_dir
         trash.mkdir(parents=True, exist_ok=True)
         return path_safety.new_trash_path(trash, name)
-    trash = _scope_trash_dir(scope)
+    trash = _checked_scope_trash_dir(scope)
     trash.mkdir(parents=True, exist_ok=True)
     return path_safety.new_trash_path(trash, f"{scope_id}__{name}")
 

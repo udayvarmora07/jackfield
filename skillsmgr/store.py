@@ -31,7 +31,7 @@ from . import path_safety
 from . import __version__
 from .diagnostics import diagnose as _diagnose
 from .atomic_io import atomic_write_text, mutation_lock
-from .atomic_io import move_trash_tree, stage_sibling
+from .atomic_io import BACKUP_MARKER, is_temporary_file, is_transaction_artifact, move_trash_tree, stage_sibling
 from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
 from .path_safety import mkdir_private
@@ -55,6 +55,7 @@ from .snapshots import (
     write_snapshot_bytes as write_snapshot_bytes,
 )
 from .catalog import catalog_path, load_catalog
+from .observations import stamp_provenance
 from .loader import document_reuse_worthwhile, husk_record, load_skill, name_is_addressable, scan_dir
 from .file_reads import read_regular_file
 from .search import rank_results
@@ -190,10 +191,6 @@ def _trash_lock_dir(trash_dir: Path) -> Path:
     return trash_dir / ".trash-lock"
 
 
-_stage_sibling = stage_sibling
-_move_trash_tree = move_trash_tree
-
-
 def _has_trash_copy(trash_dir: Path, name: str) -> bool:
     """True when the trash still holds at least one entry for *name*."""
     if not trash_dir.is_dir():
@@ -248,7 +245,7 @@ def _export_location_allowed(destination: Path, data_root: Path) -> bool:
     """Allow backups and legacy root-level archive filenames within the data root."""
     return (
         not destination.is_relative_to(data_root)
-        or destination.is_relative_to(data_root / "backups")
+        or destination.is_relative_to(data_root / path_safety.BACKUPS_DIRNAME)
         or (destination.parent == data_root and destination.name.lower().endswith(".tar.gz"))
     )
 
@@ -293,35 +290,32 @@ def _export_roots(store: "Store", full: bool) -> tuple[Path, ...]:
     return roots
 
 
-def _resync_row_changed(row, entry: dict) -> bool:
-    """Compare one scanned filesystem skill against its index row."""
-    return (
-        row["status"] != "active"
-        or row["description"] != entry["description"]
-        or row["body"] != entry["body"]
-        or row["category"] != entry["category"]
-        or row["license"] != entry["license"]
-        or row["version"] != entry["version"]
-        or row["disabled"] != entry["disabled"]
+#: The skill-content columns of an index row; ``status`` and the timestamps are
+#: bookkeeping.  Resync, upsert and doctor all compare and write through these.
+_INDEXED_COLUMNS = ("description", "body", "category", "license", "version", "disabled")
+
+
+def _content_differs(scanned: dict, indexed) -> bool:
+    """Whether a live filesystem record differs from its index row in any content column."""
+    return any(scanned.get(column) != indexed[column] for column in _INDEXED_COLUMNS)
+
+
+def _insert_row(conn, name: str, entry: dict) -> None:
+    now = now_iso()
+    conn.execute(
+        "INSERT INTO skills (name, status, description, body, category, "
+        "license, version, disabled, added_at, updated_at) "
+        "VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)",
+        (name, *(entry[column] for column in _INDEXED_COLUMNS), now, now),
     )
 
 
-def _resync_row_update(conn, entry: dict, name: str) -> None:
-    """Reconcile one index row to match the live filesystem skill."""
+def _update_row(conn, name: str, entry: dict) -> None:
+    """Reconcile one index row to a live skill (a live directory is, by definition, active)."""
     conn.execute(
-        "UPDATE skills SET status = 'active', description = ?, body = ?, "
-        "category = ?, license = ?, version = ?, disabled = ?, "
-        "updated_at = ? WHERE name = ?",
-        (
-            entry["description"],
-            entry["body"],
-            entry["category"],
-            entry["license"],
-            entry["version"],
-            entry["disabled"],
-            now_iso(),
-            name,
-        ),
+        "UPDATE skills SET description = ?, body = ?, category = ?, license = ?, "
+        "version = ?, disabled = ?, status = 'active', updated_at = ? WHERE name = ?",
+        (*(entry[column] for column in _INDEXED_COLUMNS), now_iso(), name),
     )
 
 
@@ -367,7 +361,7 @@ def _without_transaction_artifacts(entries: list[dict]) -> list[dict]:
     reported by ``doctor()`` under its own heading, not a skill (STORE-13).
     """
     artifact_names = {
-        entry["name"] for entry in entries if _is_transaction_artifact(entry["name"])
+        entry["name"] for entry in entries if is_transaction_artifact(entry["name"])
     }
     if not artifact_names:
         return entries
@@ -453,14 +447,14 @@ def _trash_source(trash_dir: Path, name: str, trash_path: str | None) -> Path:
 def _restoring_trash_copy(name: str, source: Path, skill_dir: Path):
     """Return a moved tree to its exact trash path if indexing fails."""
     try:
-        _move_trash_tree(source, skill_dir, exclusive=True)
+        move_trash_tree(source, skill_dir, exclusive=True)
     except OSError as exc:
         raise StoreError(f"cannot restore '{name}' from {source}: {exc}") from exc
     try:
         yield
     except BaseException:
         try:
-            _move_trash_tree(skill_dir, source)
+            move_trash_tree(skill_dir, source)
         except OSError as exc:
             _diagnose(f"restore rollback failed for {name!r} from {skill_dir} to {source}", exc)
             raise StoreError(
@@ -468,30 +462,6 @@ def _restoring_trash_copy(name: str, source: Path, skill_dir: Path):
                 "Check the library and trash before retrying."
             ) from exc
         raise
-
-
-def _is_transaction_artifact(name: str) -> bool:
-    return (
-        name.endswith((".skillsmgr-stage", ".skillsmgr-backup"))
-        or ".skillsmgr-stage." in name
-        or ".skillsmgr-backup." in name
-    )
-
-
-def _is_temporary_file(name: str) -> bool:
-    """True only for *our* temporary files, never a user's own.
-
-    STORE-14: ``name.endswith((".tmp", ".temp"))`` matched any file a user
-    happened to keep inside a skill (``notes.tmp``), which turned
-    ``doctor().ok`` into ``False`` with no API-accessible fix.  Every artifact
-    this tool writes carries one of its own markers.
-    """
-    return (
-        ".skillsmgr-tmp" in name
-        or name in {".skillsmgr-stage", ".skillsmgr-backup"}
-        or ".skillsmgr-stage" in name
-        or ".skillsmgr-backup" in name
-    )
 
 
 def _stale_snapshots(data_dir: Path) -> list[str]:
@@ -526,9 +496,9 @@ def _under_trash_copy(parts: tuple[str, ...]) -> bool:
 
 def _disposable_artifact(path: Path, data_dir: Path) -> bool:
     parts = path.relative_to(data_dir).parts
-    if _under_trash_copy(parts) or any(".skillsmgr-backup" in part for part in parts):
+    if _under_trash_copy(parts) or any(BACKUP_MARKER in part for part in parts):
         return False  # A parked backup may hold the only copy of companion files.
-    return _is_transaction_artifact(path.name) or _is_temporary_file(path.name)
+    return is_transaction_artifact(path.name) or is_temporary_file(path.name)
 
 
 def _sweep_abandoned_artifacts(
@@ -586,12 +556,12 @@ def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> d
         "transaction_artifacts": sorted(
             str(path.relative_to(data_dir))
             for path in paths
-            if _is_transaction_artifact(path.name)
+            if is_transaction_artifact(path.name)
         ),
         "temporary_files": sorted(
             str(path.relative_to(data_dir))
             for path in paths
-            if _is_temporary_file(path.name)
+            if is_temporary_file(path.name)
         ),
         "stale_snapshots": _stale_snapshots(data_dir),
         "trash_names": trash_names,
@@ -604,14 +574,6 @@ def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> d
 
 def _artifact_inventory(data_dir: Path) -> list[Path]:
     return [path for path in data_dir.rglob("*") if not _under_trash_copy(path.relative_to(data_dir).parts)]
-
-
-def _doctor_record_differs(scanned: dict, indexed: dict) -> bool:
-    """Return whether a live filesystem record differs from its index row."""
-    return any(
-        scanned.get(key) != indexed.get(key)
-        for key in ("description", "body", "category", "license", "version", "disabled")
-    )
 
 
 def _doctor_health_integrity(integrity: str, scanned: dict, trash_count: int, db_path: Path) -> str:
@@ -975,11 +937,11 @@ class Store:
     def __init__(self, data_dir: Path | None = None):
         self.data_dir = Path(data_dir).expanduser() if data_dir else paths.data_dir()
         _register_lock_root(self.data_dir)
-        self.skills_dir = self.data_dir / "skills"
-        self.trash_dir = self.data_dir / "trash"
-        self.templates_dir = self.data_dir / "templates"
-        self.backups_dir = self.data_dir / "backups"
-        self.db_path = self.data_dir / "skills-manager.db"
+        self.skills_dir = self.data_dir / path_safety.SKILLS_DIRNAME
+        self.trash_dir = self.data_dir / path_safety.TRASH_DIRNAME
+        self.templates_dir = self.data_dir / path_safety.TEMPLATES_DIRNAME
+        self.backups_dir = self.data_dir / path_safety.BACKUPS_DIRNAME
+        self.db_path = self.data_dir / path_safety.DB_FILENAME
         # Read endpoints call _init_db() defensively because a Store may be
         # constructed against a fresh data directory.  Re-running the schema
         # script for every request turns a read into a SQLite writer and lets
@@ -1175,11 +1137,13 @@ class Store:
             )
             conn.commit()
 
-    def _history(self, conn: sqlite3.Connection, name: str, action: str) -> None:
-        conn.execute(
+    @staticmethod
+    def _history(conn: sqlite3.Connection, name: str, action: str) -> int | None:
+        """Add one history row (the caller commits) and return its id."""
+        return conn.execute(
             "INSERT INTO history (name, action, at) VALUES (?, ?, ?)",
             (name, action, now_iso()),
-        )
+        ).lastrowid
 
     def _load_skill(self, skill_dir: Path) -> dict:
         return load_skill(skill_dir)
@@ -1196,12 +1160,9 @@ class Store:
         its original creation record.
         """
         try:
-            cursor = conn.execute(
-                "INSERT INTO history (name, action, at) VALUES (?, ?, ?)",
-                (name, action, now_iso()),
-            )
+            history_id = Store._history(conn, name, action)
             conn.commit()
-            return cursor.lastrowid
+            return history_id
         except sqlite3.Error as exc:
             raise StoreError(f"could not record history for '{name}': {exc}") from exc
 
@@ -1227,64 +1188,14 @@ class Store:
     def _upsert_row(conn: sqlite3.Connection, name: str, entry: dict) -> None:
         """Write one skill's index row (insert or reconcile)."""
         row = conn.execute(
-            "SELECT status, disabled, added_at FROM skills WHERE name = ?", (name,)
+            "SELECT status, description, body, category, license, version, disabled "
+            "FROM skills WHERE name = ?",
+            (name,),
         ).fetchone()
-        if row is not None:
-            current = conn.execute(
-                "SELECT description, body, category, license, version "
-                "FROM skills WHERE name = ?",
-                (name,),
-            ).fetchone()
-            content_same = tuple(current) == (
-                entry["description"],
-                entry["body"],
-                entry["category"],
-                entry["license"],
-                entry["version"],
-            )
-            # A live skill directory on the filesystem is by definition an
-            # active skill: any existing row (e.g. left 'trashed' by an
-            # earlier remove of the same name) must become 'active' again
-            # so list()/stats/doctor stay consistent with the filesystem.
-            if (
-                row["status"] == "active"
-                and row["disabled"] == entry["disabled"]
-                and content_same
-            ):
-                return
-            conn.execute(
-                "UPDATE skills SET description = ?, body = ?, category = ?, "
-                "license = ?, version = ?, disabled = ?, status = 'active', "
-                "updated_at = ? WHERE name = ?",
-                (
-                    entry["description"],
-                    entry["body"],
-                    entry["category"],
-                    entry["license"],
-                    entry["version"],
-                    entry["disabled"],
-                    now_iso(),
-                    name,
-                ),
-            )
-            return
-        now = now_iso()
-        conn.execute(
-            "INSERT INTO skills (name, status, description, body, category, "
-            "license, version, disabled, added_at, updated_at) "
-            "VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                name,
-                entry["description"],
-                entry["body"],
-                entry["category"],
-                entry["license"],
-                entry["version"],
-                entry["disabled"],
-                now,
-                now,
-            ),
-        )
+        if row is None:
+            _insert_row(conn, name, entry)
+        elif row["status"] != "active" or _content_differs(entry, row):
+            _update_row(conn, name, entry)
 
     def _scan_dir(self, root: Path) -> list[dict]:
         # STORE-13: document-less directories are drift the store must see, but
@@ -1313,7 +1224,7 @@ class Store:
         except OSError:
             return husks
         for child in children:
-            if _is_transaction_artifact(child.name):
+            if is_transaction_artifact(child.name):
                 continue
             try:
                 if has_document(child):
@@ -1380,31 +1291,10 @@ class Store:
                     (name,),
                 ).fetchone()
                 if row is None:
-                    now = now_iso()
-                    conn.execute(
-                        "INSERT INTO skills (name, status, description, body, category, "
-                        "license, version, disabled, added_at, updated_at) "
-                        "VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (
-                            name,
-                            entry["description"],
-                            entry["body"],
-                            entry["category"],
-                            entry["license"],
-                            entry["version"],
-                            entry["disabled"],
-                            now,
-                            now,
-                        ),
-                    )
+                    _insert_row(conn, name, entry)
                     added += 1
-                    continue
-                changed = _resync_row_changed(row, entry)
-                if changed:
-                    # A live directory is by definition an active skill; rows
-                    # left 'trashed' by an earlier remove whose directory has
-                    # returned (e.g. raw sync writes) must be reactivated.
-                    _resync_row_update(conn, entry, name)
+                elif row["status"] != "active" or _content_differs(entry, row):
+                    _update_row(conn, name, entry)
                     updated += 1
             for row in conn.execute("SELECT name FROM skills WHERE status = 'active'"):
                 if row["name"] not in scanned:
@@ -1483,6 +1373,14 @@ class Store:
     _TOKEN_KEYS = ("tokens", "tokens_method", "tokens_pct", "chars")
 
     @staticmethod
+    def _merge_observed(record: dict, observed: dict, keys: tuple[str, ...]) -> None:
+        """Copy *keys* from a freshly loaded document onto an index row."""
+        for key in keys:
+            if key in observed:
+                record[key] = observed[key]
+        stamp_provenance(record, "global", "skills-manager")
+
+    @staticmethod
     def _mark_unaddressable_row(record: dict) -> None:
         """Mark one index row whose directory name fails the canonical rule.
 
@@ -1521,12 +1419,7 @@ class Store:
             observed = load_skill(skill_dir, reuse=reuse)
         except (OSError, SkillNotFound, UnicodeError, StoreError):
             return
-        for key in self._OBSERVED_KEYS + self._TOKEN_KEYS:
-            if key in observed:
-                record[key] = observed[key]
-        if isinstance(record.get("provenance"), dict):
-            record["provenance"]["scope"] = "global"
-            record["provenance"]["consumer"] = "skills-manager"
+        self._merge_observed(record, observed, self._OBSERVED_KEYS + self._TOKEN_KEYS)
 
     def get(self, name: str) -> dict:
         """Return the full record for a skill, including its body and path.
@@ -1547,13 +1440,7 @@ class Store:
         result["installed"] = installed
         result["path"] = str(skill_dir) if installed else None
         if installed:
-            observed = self._load_skill(skill_dir)
-            for key in self._OBSERVED_KEYS:
-                if key in observed:
-                    result[key] = observed[key]
-            if isinstance(result.get("provenance"), dict):
-                result["provenance"]["scope"] = "global"
-                result["provenance"]["consumer"] = "skills-manager"
+            self._merge_observed(result, self._load_skill(skill_dir), self._OBSERVED_KEYS)
         return result
 
     def search(self, term: str) -> list[dict]:
@@ -1737,7 +1624,7 @@ class Store:
         if skill_dir.exists():
             raise StoreError(f"skill '{chosen}' already exists")
         self._init_db()
-        stage = _stage_sibling(skill_dir)
+        stage = stage_sibling(skill_dir)
         try:
             # An added folder is external intake: manager evidence describes a
             # different install and is never carried in (R2/S2).
@@ -1892,7 +1779,7 @@ class Store:
         """
         if not skill_dir.is_dir():
             return
-        stage = _stage_sibling(skill_dir)
+        stage = stage_sibling(skill_dir)
         try:
             os.replace(skill_dir, stage)
         except OSError as exc:
@@ -1984,43 +1871,28 @@ class Store:
 
     def disable(self, name: str) -> dict:
         """Rename SKILL.md to SKILL.md.disabled so validators skip the skill."""
-        _safe_skill_path(self.skills_dir, name)
-        out = _with_index_lock(self.skills_dir, self._disable_unlocked, name)
-        return {"name": name, "disabled": out}
-
-    def _disable_unlocked(self, name: str) -> bool:
-        """Rename the enabled document to the disabled filename."""
-        toggle_document(_safe_skill_path(self.skills_dir, name), name, enable=False)
-        conn = self._connect()
-        try:
-            conn.execute(
-                "UPDATE skills SET disabled = 1, updated_at = ? WHERE name = ?",
-                (now_iso(), name),
-            )
-            self._commit_history(conn, name, "disable")
-        finally:
-            conn.close()
-        return True
+        return self._toggle(name, enable=False)
 
     def enable(self, name: str) -> dict:
         """Rename SKILL.md.disabled back to SKILL.md."""
-        _safe_skill_path(self.skills_dir, name)
-        out = _with_index_lock(self.skills_dir, self._enable_unlocked, name)
-        return {"name": name, "disabled": out}
+        return self._toggle(name, enable=True)
 
-    def _enable_unlocked(self, name: str) -> bool:
-        """Rename the disabled document back to SKILL.md."""
-        toggle_document(_safe_skill_path(self.skills_dir, name), name, enable=True)
+    def _toggle(self, name: str, *, enable: bool) -> dict:
+        _safe_skill_path(self.skills_dir, name)
+        _with_index_lock(self.skills_dir, self._toggle_unlocked, name, enable)
+        return {"name": name, "disabled": not enable}
+
+    def _toggle_unlocked(self, name: str, enable: bool) -> None:
+        toggle_document(_safe_skill_path(self.skills_dir, name), name, enable=enable)
         conn = self._connect()
         try:
             conn.execute(
-                "UPDATE skills SET disabled = 0, updated_at = ? WHERE name = ?",
-                (now_iso(), name),
+                "UPDATE skills SET disabled = ?, updated_at = ? WHERE name = ?",
+                (0 if enable else 1, now_iso(), name),
             )
-            self._commit_history(conn, name, "enable")
+            self._commit_history(conn, name, "enable" if enable else "disable")
         finally:
             conn.close()
-        return False
 
     def trash_list(self) -> list[dict]:
         """List soft-deleted skills in the trash directory."""
@@ -2499,7 +2371,7 @@ class Store:
         filesystem_index_drift = sorted(
             name
             for name in set(scanned) & active_names
-            if _doctor_record_differs(scanned[name], active_rows[name])
+            if _content_differs(scanned[name], active_rows[name])
         )
         return {
             "orphan_dirs": orphan_dirs,

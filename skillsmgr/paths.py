@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .path_safety import mkdir_private, tighten_private_root, trusted_root
+from .path_safety import SKILLS_DIRNAME, tighten_private_root, trusted_root
 
 
 def home_dir() -> Path:
@@ -116,30 +116,4 @@ def data_dir() -> Path:
 
 def skills_dir() -> Path:
     """Directory holding one subdirectory per installed skill."""
-    return data_dir() / "skills"
-
-
-def trash_dir() -> Path:
-    """Directory holding soft-deleted skills as <name>-<timestamp> subdirs."""
-    return data_dir() / "trash"
-
-
-def templates_dir() -> Path:
-    """Directory holding skill templates (plain .md files)."""
-    return data_dir() / "templates"
-
-
-def backups_dir() -> Path:
-    """Directory holding exported/backup archives."""
-    return data_dir() / "backups"
-
-
-def db_path() -> Path:
-    """Path of the SQLite index database."""
-    return data_dir() / "skills-manager.db"
-
-
-def ensure_dirs() -> None:
-    """Create all data directories if they do not exist."""
-    for path in (data_dir(), skills_dir(), trash_dir(), templates_dir(), backups_dir()):
-        mkdir_private(path)
+    return data_dir() / SKILLS_DIRNAME

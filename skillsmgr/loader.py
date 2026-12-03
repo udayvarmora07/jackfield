@@ -147,21 +147,26 @@ def name_is_addressable(name: str) -> bool:
     return True
 
 
-def _link_escape_record(skill_dir: Path, reason: str) -> dict:
-    """Build the malformed row for a skill directory that links out of its root.
+def _degraded_record(
+    skill_dir: Path, decode_error: str, *, disabled: int = 0,
+    document_missing: bool = False, missing_required: list[str] | None = None,
+    link_escape: bool = False,
+) -> dict:
+    """The one malformed-row shape for a directory whose document cannot be loaded.
 
-    Shaped like any other loaded entry; the empty body and the reason are what
-    surface the drift (SCOPE-2).
+    Shaped like any other loaded entry so every consumer (list, get, scan,
+    doctor, scope views) keeps working; the empty body and the ``decode_error``
+    reason are what surface the drift.
     """
     token = _estimate_tokens("")
     record = {
         "name": skill_dir.name,
-        "disabled": 0,
+        "disabled": disabled,
         "malformed": True,
-        "document_missing": False,
-        "decode_error": reason,
+        "document_missing": document_missing,
+        "decode_error": decode_error,
         "document_conflict": False,
-        "missing_required": [],
+        "missing_required": missing_required or [],
         "addressable": name_is_addressable(skill_dir.name),
         "description": "",
         "body": "",
@@ -172,10 +177,16 @@ def _link_escape_record(skill_dir: Path, reason: str) -> dict:
         "tokens_method": token["method"],
         "tokens_pct": token["pct_window"],
         "chars": token["chars"],
-        "link_escape": True,
     }
+    if link_escape:
+        record["link_escape"] = True
     record.update(document_observations(skill_dir, "", {}))
     return record
+
+
+def _link_escape_record(skill_dir: Path, reason: str) -> dict:
+    """The malformed row for a skill directory that links out of its root (SCOPE-2)."""
+    return _degraded_record(skill_dir, reason, link_escape=True)
 
 
 def _peer_link_record(skill_dir: Path, link_roots: tuple[Path, ...]) -> dict | None:
@@ -207,61 +218,25 @@ def _peer_link_record(skill_dir: Path, link_roots: tuple[Path, ...]) -> dict | N
             return None
     except OSError:
         return None
-    for peer_root in link_roots:
-        try:
-            if target != peer_root and not target.is_relative_to(peer_root):
-                continue
-            relative = target.relative_to(peer_root)
-        except (AttributeError, ValueError):
-            continue
-        if not relative.parts:
-            continue
-        try:
-            contained = path_safety.contained_entry_under(peer_root, *relative.parts)
-        except ValueError:
-            continue
-        try:
-            record = load_skill(contained)
-        except (SkillNotFound, OSError):
-            return None
-        record["path"] = str(skill_dir)
-        record["linked_to"] = str(target)
-        record["link_target_root"] = str(peer_root)
-        record["read_only"] = True
-        record["link_followed"] = True
-        return record
-    return None
+    peer = path_safety.peer_target(target, link_roots)
+    if peer is None:
+        return None
+    peer_root, contained = peer
+    try:
+        record = load_skill(contained)
+    except (SkillNotFound, OSError):
+        return None
+    record["path"] = str(skill_dir)
+    record["linked_to"] = str(target)
+    record["link_target_root"] = str(peer_root)
+    record["read_only"] = True
+    record["link_followed"] = True
+    return record
 
 
 def _unreadable_record(skill_dir: Path, read_error: str, disabled: int) -> dict:
-    """Build the malformed row for a document that could not be opened.
-
-    Shaped like any other loaded entry so every consumer (list, get, scan,
-    doctor, scope views) keeps working; the empty body and the ``decode_error``
-    reason are what surface the drift (SCOPE-4).
-    """
-    token = _estimate_tokens("")
-    record = {
-        "name": skill_dir.name,
-        "disabled": disabled,
-        "malformed": True,
-        "document_missing": False,
-        "decode_error": read_error,
-        "document_conflict": False,
-        "missing_required": [],
-        "addressable": name_is_addressable(skill_dir.name),
-        "description": "",
-        "body": "",
-        "category": "uncategorized",
-        "license": None,
-        "version": None,
-        "tokens": token["tokens"],
-        "tokens_method": token["method"],
-        "tokens_pct": token["pct_window"],
-        "chars": token["chars"],
-    }
-    record.update(document_observations(skill_dir, "", {}))
-    return record
+    """The malformed row for a document that could not be opened (SCOPE-4)."""
+    return _degraded_record(skill_dir, read_error, disabled=disabled)
 
 
 def document_reuse_worthwhile(document_count: int) -> bool:
@@ -618,7 +593,7 @@ def load_skill(
         "description": description,
         "body": body,
         "category": category,
-        "license": data.get("license") if data.get("license") is not None else None,
+        "license": data.get("license"),
         "version": _coerce_str(data.get("version")) if data.get("version") else None,
         "tokens": tok["tokens"],
         "tokens_method": tok["method"],
@@ -626,7 +601,6 @@ def load_skill(
         "chars": tok["chars"],
     }
     record.update(document_observations(skill_dir, raw_text, data))
-    record["malformed"] = malformed
     # Publish a snapshot for the next read.  A copy, because callers annotate
     # the record they were handed; ``_document_cache_lookup`` copies again on
     # the way out, so no caller and the cache never share an object.  The
@@ -648,28 +622,10 @@ def husk_record(skill_dir: Path) -> dict:
     orphan dir nor drift -- ``doctor()`` called the tree healthy and no read
     path could see it.  It is reported as drift instead of being skipped.
     """
-    token = _estimate_tokens("")
-    record = {
-        "name": skill_dir.name,
-        "disabled": 0,
-        "malformed": True,
-        "document_missing": True,
-        "decode_error": f"{skill_dir} holds no SKILL.md (or SKILL.md.disabled)",
-        "document_conflict": False,
-        "missing_required": ["name", "description"],
-        "addressable": name_is_addressable(skill_dir.name),
-        "description": "",
-        "body": "",
-        "category": "uncategorized",
-        "license": None,
-        "version": None,
-        "tokens": token["tokens"],
-        "tokens_method": token["method"],
-        "tokens_pct": token["pct_window"],
-        "chars": token["chars"],
-    }
-    record.update(document_observations(skill_dir, "", {}))
-    return record
+    return _degraded_record(
+        skill_dir, f"{skill_dir} holds no SKILL.md (or SKILL.md.disabled)",
+        document_missing=True, missing_required=["name", "description"],
+    )
 
 
 def _document_dirs(entries) -> set[Path]:
