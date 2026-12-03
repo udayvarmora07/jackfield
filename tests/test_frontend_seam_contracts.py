@@ -58,7 +58,7 @@ class DomainSeamOwnershipTests(unittest.TestCase):
         )
         self.assertIsNotNone(exported, "domain seam export block not found")
         names = set(re.findall(r"^\s*([A-Za-z_$][\w$]*)\s*,", exported.group(1), re.M))
-        for required in ("api", "apiText", "apiBlob", "observeRecord",
+        for required in ("api", "apiBlob", "observeRecord",
                          "observedStateFor", "observedStateKeys", "OBSERVED_STATE_LABELS"):
             self.assertIn(required, names, f"{required} missing from the frozen seam")
 
@@ -264,27 +264,6 @@ const api = sandbox.window.SkillManagerDomain.api;
 
 class TransportSeamBehaviourTests(unittest.TestCase):
     """The non-JSON transfers keep the seam's error contract."""
-
-    def test_api_text_returns_the_body_and_throws_the_status(self):
-        script = r"""
-const fs = require('fs'), vm = require('vm');
-let status = 200;
-const sandbox = {window:{}, document:{}, setTimeout, clearTimeout,
-  fetch: async () => ({ok: status < 400, status, headers:{get:()=>'text/plain'}, text: async()=> 'raw body'})};
-vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
-const apiText = sandbox.window.SkillManagerDomain.apiText;
-(async () => {
-  const ok = await apiText('/api/skills/x/raw');
-  let err = null;
-  status = 503;
-  try { await apiText('/api/skills/x/raw'); } catch (e) { err = e.message; }
-  console.log(JSON.stringify({ok, err}));
-})();
-"""
-        out = _node(script)
-        self.assertEqual(out["ok"], "raw body")
-        self.assertEqual(out["err"], "HTTP 503")
 
     def test_api_blob_carries_the_server_filename(self):
         script = r"""

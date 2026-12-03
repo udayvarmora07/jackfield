@@ -41,7 +41,7 @@
     </tool-center>
     <jf-skills-screen v-else-if="route.page === 'skills' && route.screen !== 'new'" :rows="tableRows" :agents="tableColumns"
       :panel="tablePanel" :selected="tableSelection" :route="route" :loading="loading" :loaded="!!m" :error="loadError" :working="tableWorking"
-      :tracking-notices="tableNotices" :batch-limit="tableBatchLimit" :first-launch="m && tableColumns.length && !tableFirstSeen && !route.selected && !route.search && !route.agent && !route.only && !route.screen"
+      :tracking-notices="tableNotices" :first-launch="m && tableColumns.length && !tableFirstSeen && !route.selected && !route.search && !route.agent && !route.only && !route.screen"
       :agents-found="!!tracking?.agents.some((agent) => agent.folder_status === 'ok')"
       :busy="busy" :projects="tracking?.projects || []" :showing="tracking?.showing || ''" :changed-rows="changedRows"
       :attention-count="tableProblemNames.size" :attention-detail="tableAttentionDetail" :sheet-viewport="tableNarrow"
@@ -277,7 +277,7 @@
                 </select>
               </label>
               <span v-else>Reading from <b>{{ agentOf(refCopy.scope).name }}</b></span>
-              <code v-if="refCopy?.path" class="sm-mono" :title="refCopy.path" translate="no">{{ shortPath(refCopy.path) }}</code>
+              <code v-if="refCopy?.path" class="sm-mono" :title="refCopy.path" translate="no">{{ homeTail(refCopy.path) }}</code>
             </div>
               <section class="inline-note reader-comparison" aria-labelledby="reader-comparison-title" v-if="skill.status.key === 'warn' && cmp">
                 <h2 id="reader-comparison-title">Copies differ</h2>

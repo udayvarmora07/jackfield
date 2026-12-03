@@ -108,14 +108,6 @@ class ModelStatusTests(unittest.TestCase):
             "rec('.system','codex',{malformed:true,addressable:false,instance_states:['invalid','unaddressable']})]")
         self.assertEqual(out, {"README.md": "Not a skill", ".system": "Not a skill"})
 
-    def test_partial_disable_is_found_without_changing_the_skill_status(self):
-        result = _node("""
-          const skill = {copies: [{scope: 'claude-code', state: 'on'}, {scope: 'codex', state: 'off'}]};
-          return [M.hasOffCopy(skill), M.hasOffCopy(skill, 'codex'), M.hasOffCopy(skill, 'claude-code'),
-                  M.hasOffCopy({copies: []})];
-        """)
-        self.assertEqual(result, [True, True, False, False])
-
     def test_disabled_everywhere_is_turned_off(self):
         out = self._status(
             "[rec('a','codex',{disabled:1,instance_states:['disabled']}),"
@@ -644,7 +636,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         observed[1].physical_root='/physical/codex';
         const model=M.build([rec('a','claude-code')],observed), skill=model.skills[0], copy=skill.copies[0];
         let undo, message;
-        const context=bodyContext(methods,{m:model,skill,scopes:observed,editTargets:[copy],shortPath:path=>path,
+        const context=bodyContext(methods,{m:model,skill,scopes:observed,editTargets:[copy],homeTail:path=>path,
           editError:'',editDirty:true,agentOf:id=>model.agent(id),busy:false,refresh:async()=>{},
           checkEditTarget:async()=>{},toast(text,options){message=text;undo=options.undo;}});
         for(const name of ['editPlaceChanged','editFields','saveNewEditCopies','reportEditResult'])context[name]=methods[name];
@@ -835,7 +827,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         ctx.document={getElementById(){return null;}};
         const c={importFile:file,importFull:true,importForce:true,busy:false,
           archiveImportRequest:methods.archiveImportRequest,clearImportReview:methods.clearImportReview,
-          refresh:async()=>{},friendly:message=>message,archiveImportSummary:methods.archiveImportSummary};
+          refresh:async()=>{},friendly:message=>message};
         await methods.doImport.call(c);
         const callsBeforePreview=calls.length;
         await methods.previewImport.call(c);
@@ -844,7 +836,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         const unchanged=c.importFile===file;
         await methods.doImport.call(c);
         await ongoing;
-        return {result:c.importResult, summary:methods.archiveImportSummary(c.importResult),
+        return {result:c.importResult, summary:ctx.window.SkillManagerDomain.archiveImportSummary(c.importResult),
           unchanged,busy:c.busy,file:c.importFile,announced:c.live,calls,callsBeforePreview};""")
         self.assertTrue(out["unchanged"])
         self.assertFalse(out["busy"])

@@ -14,6 +14,7 @@
   /* ---------- Small helpers ---------- */
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
   const join = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+  const BATCH_LIMIT = 500;
   const words = (tokens) => Math.round((tokens * 0.75) / 10) * 10;
 
   /* ---------- Agents ---------- */
@@ -39,7 +40,7 @@
   const WINDOW_BY_CONSUMER = { codex: 400000, "claude-code": 1000000, gemini: 1000000 };
   const DEFAULT_WINDOW = 1000000;
 
-  function shortPath(p) {
+  function homePath(p) {
     const home = String(p || "").match(/^\/home\/[^/]+|^\/Users\/[^/]+/);
     return home ? "~" + p.slice(home[0].length) : p;
   }
@@ -51,7 +52,7 @@
       if (s.exists === false || (kind !== "agent" && kind !== "global" && kind !== "project")) continue;
       out.push({
         id: s.id, name: scopeName(s.id, s.label, kind), kind,
-        initials: initialsOf(s.label || s.id), mark: markFor(s.id), path: shortPath(s.path || ""),
+        initials: initialsOf(s.label || s.id), mark: markFor(s.id), path: homePath(s.path || ""),
         limit: WINDOW_BY_CONSUMER[s.consumer || s.id] || DEFAULT_WINDOW,
         library: kind === "global", writable: s.writable !== false && s.availability !== "read-only",
       });
@@ -237,11 +238,10 @@
     return [...groups.values()].sort((a, b) => b.length - a.length);
   }
 
-  // Agents without a settings reader do not imply that a settings check failed.
-  const NO_SETTINGS_READER_IS_ON = true;
   function settingsStatus(copy) {
     const native = (copy.record || {}).native_state;
-    if (!native) return NO_SETTINGS_READER_IS_ON ? "on" : "unknown";
+    // Agents without a settings reader do not imply that a settings check failed.
+    if (!native) return "on";
     const sources = Array.isArray(native.sources) ? native.sources : [];
     const disables = (value) => ["disabled", "off", "deny"].includes(value);
     if (disables(native.observed_setting)) return "settings";
@@ -451,7 +451,6 @@
     while (j < m) out.push({ t: "add", x: b[j++] });
     return includeEmpty ? out : out.filter((l) => l.x.trim());
   }
-  const plainLine = (l) => String(l).replace(/^#{1,3}\s+/, "").replace(/^[-*]\s+/, "").replace(/^>\s?/, "").replace(/\*\*(.+?)\*\*/g, "$1");
   /* Only changed lines, plus one line of context before each change. */
   function changes(fromBody, toBody) {
     const d = diffLines(String(fromBody).split("\n"), String(toBody).split("\n"));
@@ -729,14 +728,10 @@
     return { id, name, initials: initialsOf(name), mark: markFor(id) };
   }
 
-  function hasOffCopy(skill, scope = "all") {
-    return skill.copies.some((copy) => copy.state === "off" && (scope === "all" || copy.scope === scope));
-  }
-
   window.SkillsV2Model = Object.freeze({
-    agentMark, scopeName, placeName, hasOffCopy, plural, join, words, titleCase, shortPath, build, STATUS, BROKEN_WHY, validName,
+    agentMark, scopeName, placeName, plural, join, words, titleCase, homePath, BATCH_LIMIT, build, STATUS, BROKEN_WHY, validName,
     tableAgents, squareCamps, squareStatus, squareStatuses, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolItems, toolIds, advancedGroups,
-    diffLines, changes, documentPreview, plainLine, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
+    diffLines, changes, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
   });
 })();

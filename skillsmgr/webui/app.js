@@ -21,7 +21,7 @@ const Router = Jack.router;
 /* Document reads an explicit Retry has replaced. A superseded read may still
  * settle, but it was issued before the retry and must not report its outcome. */
 const SUPERSEDED_READS = new WeakSet();
-const { plural, join, words, titleCase, shortPath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter, validName, toolItems } = Model;
+const { plural, join, words, titleCase, homePath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter, validName, toolItems } = Model;
 
 /* ---------- Icons (constant, trusted markup) ---------- */
 const PATHS = {
@@ -48,8 +48,6 @@ const PATHS = {
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
 };
 
-const TABLE_BATCH_LIMIT = 500;
-const FALLBACK_AGENT = { id: "", name: "Unknown", color: "#55585f", initials: "?", path: "" };
 const THEMES = ["system", "light", "dark"];
 function savedPreference(key, choices, fallback) {try{const value=localStorage.getItem(key);return choices.includes(value)?value:fallback;}catch(e){return fallback;}}
 
@@ -472,7 +470,6 @@ const tableMixin = {
         return `${item.agent.name}: ${item.name} ${item.type === "unreadable" ? "can’t be read" : "differs"}`;
       }).join(" · ");
     },
-    tableBatchLimit() { return TABLE_BATCH_LIMIT; },
     tableRows() {
       const columns = this.tableColumns, statusByRow = this.tableStatuses, problems = this.tableProblemNames;
       return this.shelfSkills.map((row) => {
@@ -540,7 +537,7 @@ const tableMixin = {
       const { row, agent, status, copy } = s, key = tableKey(row.name, agent.id);
       const panel = {
         agent: agent.name, mark: agent.mark, initials: agent.initials, skill: row.name,
-        path: this.shortPath(copy?.path || agent.path), now: TABLE_WORDS[status], nowStatus: status,
+        path: this.homeTail(copy?.path || agent.path), now: TABLE_WORDS[status], nowStatus: status,
         others: this.tableColumns.filter((other) => other.id !== agent.id).map((other) => ({
           ...other, path: "", status: Model.squareStatus(row, other),
         })),
@@ -732,7 +729,7 @@ const tableMixin = {
     tableBatch({ names, agent: id }) {
       const agent = this.tableColumns.find((column) => column.id === id);
       if (!agent || !agent.writable || columnScopes(agent).length !== 1 || this.busy) return;
-      if (names.length > TABLE_BATCH_LIMIT) return;
+      if (names.length > Model.BATCH_LIMIT) return;
       const choices = names.map((name) => this.m.byName.get(name)).filter(Boolean)
         .map((row) => tableChoice(row, agent, this.tableColumns))
         .filter((s) => s.source && s.writable && s.source.scope !== id &&
@@ -1054,7 +1051,7 @@ const app = createApp({
     },
     recoveryImportResult() {
       const result = this.importResult;
-      return result ? { summary: this.archiveImportSummary(result),
+      return result ? { summary: Domain.archiveImportSummary(result),
         reasons: [...(result.skipped || []), ...(result.skipped_full || [])] } : null;
     },
     tableHero() { return this.route.page === "skills"; },
@@ -1105,7 +1102,7 @@ const app = createApp({
       return this.tableColumns.map((agent) => {
         const key = tableKey(this.skill.name, agent.id);
         const status = this.tableWorking.includes(key) ? "working" : Model.squareStatus(this.skill, agent, null, this.tableColumns);
-        return { ...agent, path: this.shortPath(agent.path), status, label: TABLE_WORDS[status], selected: this.route.selected === key };
+        return { ...agent, path: this.homeTail(agent.path), status, label: TABLE_WORDS[status], selected: this.route.selected === key };
       });
     },
     readerVerdict() { return this.skill ? Model.rowVerdict(this.skill, this.tableColumns) : ""; },
@@ -1187,7 +1184,7 @@ const app = createApp({
         if (!agent || (!copy && (!agent.writable || availability !== "writable" || occupied.has(scope)))) continue;
         const root = physical_root || path;
         const evidence = copy ? this.bodyKey(copy) : JSON.stringify([scope, root]);
-        places.set(scope, { scope, copy, root, evidence, agent: { ...agent, path: this.shortPath(copy?.path || path) } });
+        places.set(scope, { scope, copy, root, evidence, agent: { ...agent, path: this.homeTail(copy?.path || path) } });
       }
       return places;
     },
@@ -1255,11 +1252,11 @@ const app = createApp({
     ...trackingMixin.methods,
     ...tableMixin.methods,
     ...attentionMixin.methods,
-    enc: encodeURIComponent, agentMark: Model.agentMark, plural, join, words, titleCase, shortPath, renderDoc,
+    enc: encodeURIComponent, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
     fmt(n) {return Domain.numberFormatter(this.formatLocale==="system"?undefined:this.formatLocale).format(Number(n));},
     /* The informative end of a long folder path ("…/.claude/skills"); the full
      * path stays in the element's title. A leading ellipsis cut the useful part. */
-    shortPath(path) {const text=String(path||"");const parts=text.split(/[\\/]/).filter(Boolean);return text.length<=28||parts.length<=2?text:"…/"+parts.slice(-2).join("/");},
+    homeTail(path) {const text=String(path||"");const parts=text.split(/[\\/]/).filter(Boolean);return text.length<=28||parts.length<=2?text:"…/"+parts.slice(-2).join("/");},
     /* Sizes read in the unit a person would say: "12 KB", "3.9 MB". */
     fmtSize(bytes) {const n=Number(bytes)||0;if(n<1024*1024)return this.fmt(Math.max(1,Math.round(n/1024)))+" KB";return Domain.numberFormatter(this.formatLocale==="system"?undefined:this.formatLocale,{maximumFractionDigits:1}).format(n/1048576)+" MB";},
     fmtDate(value, timeStyle = "short") {const date=new Date(value);return Number.isNaN(date.getTime())?String(value||"Date unavailable"):Domain.dateFormatter(this.formatLocale==="system"?undefined:this.formatLocale,{dateStyle:"medium",timeStyle}).format(date);},
@@ -1304,7 +1301,7 @@ const app = createApp({
       else if (item.action === "theme") this.cycleTheme();
       else Router.go(item.path);
     },
-    agentOf(id) { return (this.m && this.m.agent(id)) || { ...FALLBACK_AGENT, name: id || "Unknown" }; },
+    agentOf(id) { return (this.m && this.m.agent(id)) || { id: "", name: id || "Unknown", color: "#55585f", initials: "?", path: "" }; },
     readerCopyValue(copy) { return copy ? JSON.stringify([copy.scope, copy.path]) : ""; },
     readerRouteOptions() {
       const { file, copyScope, copyPath } = this.route;
@@ -1727,7 +1724,7 @@ const app = createApp({
     },
     /* A followed link (SCOPE-2) is read-only: it belongs to the agent whose
      * folder it lives in, and a write here would land in that other copy. */
-    readOnlyWhy(c) { const from = c && c.linkFrom ? this.shortPath(c.linkFrom) : "another folder"; return `This is a link into ${from}; change it in that agent's copy.`; },
+    readOnlyWhy(c) { const from = c && c.linkFrom ? this.homeTail(c.linkFrom) : "another folder"; return `This is a link into ${from}; change it in that agent's copy.`; },
     fixSkillBad() {
       const p = this.m.problems.find((x) => x.id === "bad:" + this.skill.name);
       if (p?.fixable) this.reviewReaderChange(this.skill.broken[0]);
@@ -1736,7 +1733,7 @@ const app = createApp({
     fixBad(p, undoHook) {
       if (p.fixable) return this.runSync(p.skill, p.source, p.agents, `${p.skill} was replaced in`, undoHook);
       const s = this.m.byName.get(p.skill);
-      this.openDialog({ title: p.title, lines: [p.text], how: p.how, paths: s.broken.map((c) => shortPath(c.path)), cancel: "Close" });
+      this.openDialog({ title: p.title, lines: [p.text], how: p.how, paths: s.broken.map((c) => homePath(c.path)), cancel: "Close" });
       return null;
     },
     openShare() {
@@ -1756,7 +1753,7 @@ const app = createApp({
       this.openDialog({
         title: `Move “${s.name}” to the trash?`, danger: true, confirm: "Move to trash",
         lines: ["Choose the places to remove it from. Each agent keeps its own trash folder, and every copy you remove here can be restored from Trash & backups or with Undo."],
-        picks: copies.map((copy) => ({ id: copy.scope, label: this.agentOf(copy.scope).name, path: shortPath(copy.path) })),
+        picks: copies.map((copy) => ({ id: copy.scope, label: this.agentOf(copy.scope).name, path: homePath(copy.path) })),
         chosen: copies.length === 1 ? [copies[0].scope] : [],
         onConfirm: async (d) => {
           this.busy = true;
@@ -1791,7 +1788,7 @@ const app = createApp({
         title: `Permanently delete “${skill.name}”?`, danger: true, confirm: "Delete permanently",
         lines: ["This removes the selected copies without moving them to trash. There is no Undo or trash restore for this action."],
         picks: skill.copies.filter(c => !c.readOnly && c.record.addressable !== false && c.state !== "link" && this.agentOf(c.scope).writable)
-          .map(c => ({ id: c.scope, label: this.agentOf(c.scope).name, path: shortPath(c.path) })),
+          .map(c => ({ id: c.scope, label: this.agentOf(c.scope).name, path: homePath(c.path) })),
         chosen: [],
         onConfirm: async d => {
           const visit = this.screenVisit;
@@ -2096,7 +2093,6 @@ const app = createApp({
       } catch (e) { if (visit === this.screenVisit) this.importError = this.friendly(e.message); }
       finally { this.busy = false; this.importPending = false; }
     },
-    archiveImportSummary(result) { return Domain.archiveImportSummary(result); },
     async doImport() {
       const file = this.importFile, plan = this.importPlan, visit = this.screenVisit;
       if (!file || !plan?.entries.some((entry) => entry.action !== "skip") || this.busy) return;
@@ -2107,7 +2103,7 @@ const app = createApp({
         if (visit === this.screenVisit) {
           this.importPlan = null;
           this.importResult = r;
-          this.live = this.archiveImportSummary(r);
+          this.live = Domain.archiveImportSummary(r);
           this.importFile = null;
           const input = document.getElementById("imp-file"); if (input) input.value = "";
         }

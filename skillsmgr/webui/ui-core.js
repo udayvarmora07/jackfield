@@ -53,8 +53,4 @@ window.Jackfield.register((app) => {
     beforeUnmount() { clearTimeout(this.timer); },
     template: '<div class="jf-placeholder rooms" aria-hidden="true"><div v-if="show" class="skeleton"></div><div v-if="show" class="skeleton"></div><div v-if="show" class="skeleton"></div></div>',
   });
-  app.component("jf-menu", {
-    props: ["label"],
-    template: '<details class="jf-menu"><summary>{{ label }}</summary><div class="jf-menu-items"><slot></slot></div></details>',
-  });
 });

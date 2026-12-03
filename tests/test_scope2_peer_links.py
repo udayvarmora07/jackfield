@@ -281,7 +281,7 @@ class PeerLinkInterfaceTests(PeerLinkCase):
         const copy=M.build([followed],scopes).skills[0].copies[0];
         const context={skill:{name:'a',copies:[copy]},refCopy:copy,editable:true,docWhy:null,
           bodyFetchable:()=>true,readOnlyWhy:ctx.options.methods.readOnlyWhy,
-          shortPath:ctx.options.methods.shortPath};
+          homeTail:ctx.options.methods.homeTail};
         return {state:copy.state,readOnly:copy.readOnly,canEdit:ctx.options.computed.canEdit.call(context),
           why:ctx.options.computed.editWhy.call(context)};""")
 

@@ -48,14 +48,8 @@ async function requestJson(url, opts = {}) {
   return data;
 }
 
-/* Non-JSON transfers still belong to this seam. A failed download may carry
- * a structured JSON code even though the successful response is binary. */
-async function apiText(url, opts = {}) {
-  const res = await fetch(url, opts);
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  return res.text();
-}
-
+/* A failed download may carry a structured JSON code even though the
+ * successful response is binary. */
 async function apiBlob(url, opts = {}) {
   const res = await fetch(url, opts);
   if (!res.ok) {
@@ -117,54 +111,6 @@ function numberFormatter(locale, options = {}) {
 
 function dateFormatter(locale, options = {}) {
   return cachedFormatter(dateFormatters, Intl.DateTimeFormat, locale, options);
-}
-
-function localizedNumber(value, locale, options = {}) {
-  try {
-    return numberFormatter(locale, options).format(value);
-  } catch (e) {
-    return String(value);
-  }
-}
-
-function formatBytes(n, locale) {
-  if (n === null || n === undefined) return "—";
-  if (n < 1024) return localizedNumber(n, locale) + " B";
-  const units = ["KB", "MB", "GB"];
-  let v = n, i = -1;
-  do { v /= 1024; i++; } while (v >= 1024 && i < units.length - 1);
-  const fractionDigits = v >= 100 ? 0 : 1;
-  return localizedNumber(Number(v.toFixed(fractionDigits)), locale, {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }) + " " + units[i];
-}
-
-function formatTokens(n, locale) {
-  if (n == null) return "—";
-  if (n >= 1_000_000) {
-    return localizedNumber(Number((n / 1_000_000).toFixed(1)), locale, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }) + "M";
-  }
-  if (n >= 1000) {
-    return localizedNumber(Number((n / 1000).toFixed(1)), locale, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }) + "k";
-  }
-  return localizedNumber(n, locale);
-}
-
-function tokenPctClass(pct) {
-  if (pct >= 80) return "pct-bad";
-  if (pct >= 50) return "pct-warn";
-  return "pct-ok";
-}
-
-function tokenBarWidth(pct) {
-  return Math.max(2, Math.min(100, pct)).toFixed(1) + "%";
 }
 
 /* The API gives us observations, not a resolver. Keep the vocabulary here so
@@ -249,132 +195,6 @@ function observedStateKeys(record, options = {}) {
   if (!out.length) out.push("active");
   if (options.divergent && !out.includes("divergent")) out.push("divergent");
   return out;
-}
-
-function scopeDescriptorFor(record, scopes) {
-  const scopeId = String((record && record.scope) || "");
-  return (Array.isArray(scopes) ? scopes : []).find((scope) => String(scope && scope.id || "") === scopeId) || null;
-}
-
-function observedIdentity(record, scopes, options = {}) {
-  const descriptor = scopeDescriptorFor(record, scopes);
-  const scopeId = String((record && record.scope) || (descriptor && descriptor.id) || "");
-  const scopeLabel = String((record && record.scope_label) || (descriptor && descriptor.label) || scopeId || "Unknown scope");
-  const kind = String((record && record.kind) || (descriptor && descriptor.kind) || "unknown");
-  const consumer = String((record && record.consumer) || (descriptor && descriptor.consumer) || "").trim();
-  const consumerLabel = consumer || "Unknown consumer";
-  const kindLabel = kind === "project" ? "workspace" : kind === "agent" ? "agent" : kind === "global" ? "" : kind;
-  const identityLabel = !kindLabel || kindLabel === "unknown"
-    ? scopeLabel
-    : `${scopeLabel} ${kindLabel}`;
-  const baseStates = observedStateKeys(record || {});
-  if (options.divergent && !baseStates.includes("divergent")) baseStates.push("divergent");
-  const stateLabels = baseStates.map((state) => OBSERVED_STATE_LABELS[state] || state);
-  return {
-    key: [scopeId || scopeLabel, consumerLabel, kind, baseStates.join(",")].join("|"),
-    scope: scopeId,
-    scopeLabel,
-    kind,
-    kindLabel,
-    consumer: consumer || null,
-    consumerLabel,
-    identityLabel,
-    label: `${identityLabel} · consumer: ${consumerLabel}`,
-    /* The long form above is the accessible identity and the tooltip. It is
-     * too wide to print on a row: "Claude Code agent · consumer: claude-code"
-     * is ~44 characters, and a logical skill can have seven of them, so the
-     * list pane wrapped to five or six lines per skill and stopped being
-     * scannable. The visible form is the scope name; the full identity stays
-     * in the title attribute and in the accessibility tree. */
-    shortLabel: scopeLabel,
-    stateKeys: baseStates,
-    stateLabels,
-    stateLabel: stateLabels.join(" · "),
-    problem: baseStates.some((state) => state !== "active"),
-  };
-}
-
-function deriveLogicalSkillIdentity(records, scopes, options = {}) {
-  const source = Array.isArray(records) ? records.filter(Boolean) : [];
-  const divergent = !!options.divergent;
-  const byKey = new Map();
-  for (const record of source) {
-    const identity = observedIdentity(record, scopes, { divergent });
-    const prior = byKey.get(identity.key);
-    if (prior) {
-      prior.count += 1;
-      continue;
-    }
-    byKey.set(identity.key, { ...identity, count: 1 });
-  }
-  const identities = [...byKey.values()].sort((a, b) =>
-    a.label.localeCompare(b.label) || a.stateLabel.localeCompare(b.stateLabel)
-  );
-  const stateKeys = [...new Set(identities.flatMap((item) => item.stateKeys))];
-  return {
-    identities,
-    stateKeys,
-    stateLabels: stateKeys.map((state) => OBSERVED_STATE_LABELS[state] || state),
-  };
-}
-
-/* Derive the product's logical-library rows without creating a new source of
- * truth. The API supplies physical_path so aliases to one resolved document
- * collapse once, while different copies retain their own instance records. */
-function groupLogicalSkills(records, scopes) {
-  const groups = new Map();
-  for (const record of (Array.isArray(records) ? records : [])) {
-    const name = String(record.name || "");
-    if (!name) continue;
-    if (!groups.has(name)) groups.set(name, { name, instances: [], records: [], _seen: new Set() });
-    const group = groups.get(name);
-    /* Keep every API observation for identity display, including aliases that
-     * intentionally collapse to one physical instance below. */
-    group.records.push(record);
-    const identity = String(record.physical_path || record.path || `${record.scope || ""}/${name}`);
-    if (group._seen.has(identity)) continue;
-    group._seen.add(identity);
-    group.instances.push(record);
-  }
-  return [...groups.values()].map((group) => {
-    const instances = group.instances.slice().sort((a, b) =>
-      String(a.scope_label || a.scope || "").localeCompare(String(b.scope_label || b.scope || ""))
-    );
-    const states = new Set();
-    const hashes = new Set();
-    const scopeLabels = [];
-    const badges = [];
-    for (const instance of group.records) {
-      for (const state of observedStateKeys(instance)) states.add(state);
-      const explicit = Array.isArray(instance.instance_states) ? instance.instance_states : [];
-      if (explicit.includes("divergent")) states.add("divergent");
-      if (instance.content_hash) hashes.add(String(instance.content_hash));
-      const scope = String(instance.scope_label || instance.scope || "");
-      if (scope && !scopeLabels.includes(scope)) scopeLabels.push(scope);
-    }
-    for (const instance of instances) {
-      const scope = String(instance.scope_label || instance.scope || "");
-      if (scope && !badges.includes(scope)) badges.push(scope);
-    }
-    const divergent = hashes.size > 1 || states.has("divergent");
-    if (divergent) states.add("divergent");
-    const identity = deriveLogicalSkillIdentity(group.records, scopes, { divergent });
-    return {
-      name: group.name,
-      description: instances.find((item) => item.description)?.description || "",
-      category: instances.find((item) => item.category)?.category || "",
-      instances,
-      instanceCount: instances.length,
-      scopes: scopeLabels,
-      badges,
-      states: [...states],
-      stateLabels: [...states].map((state) => OBSERVED_STATE_LABELS[state] || state),
-      identities: identity.identities,
-      divergent,
-      identical: instances.length > 1 && !divergent,
-      primary: instances[0] || null,
-    };
-  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /* Skill documents are untrusted. Render Markdown tokens only, keep HTML as
@@ -468,20 +288,6 @@ function renderMarkdown(md, { liveLinks = true, marks } = {}) {
   return markdown.renderer.render(tokens, markdown.options, env);
 }
 
-/* Extract compatibility / allowed-tools from raw SKILL.md frontmatter. */
-function parseFrontmatter(text) {
-  const m = /^---\s*\n([\s\S]*?)\n---/.exec(text || "");
-  if (!m) return {};
-  const out = {};
-  for (const line of m[1].split("\n")) {
-    const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
-    if (!kv) continue;
-    if (kv[1] === "compatibility" && kv[2].trim()) out.compatibility = kv[2].trim();
-    if (kv[1] === "allowed-tools" && kv[2].trim()) out.allowed_tools = kv[2].trim();
-  }
-  return out;
-}
-
 function formatCompat(v) {
   if (!v) return "";
   if (typeof v === "string") return v;
@@ -521,23 +327,14 @@ window.SkillManagerDomain = Object.freeze({
   withJsonType,
   esc,
   api,
-  apiText,
   apiBlob,
   OBSERVED_STATE_LABELS,
   observeRecord,
   observedStateFor,
   observedStateKeys,
-  groupLogicalSkills,
-  deriveLogicalSkillIdentity,
-  observedIdentity,
-  formatBytes,
-  formatTokens,
-  tokenPctClass,
-  tokenBarWidth,
   numberFormatter,
   dateFormatter,
   renderMarkdown,
-  parseFrontmatter,
   formatCompat,
   formatTools,
   syncRecoveryNotice,

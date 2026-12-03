@@ -98,6 +98,5 @@
     return groups.filter((group) => group.items.length);
   }
 
-  jack.palette = { places, search, closeName, wordsOf,
-    matchesSkill: (skill, words, agentName) => skillMatches(skill, words, namesOfAgents(skill, agentName)) };
+  jack.palette = { places, search, closeName, wordsOf, matches: (text, words) => matches(normalize(text), words) };
 })();
