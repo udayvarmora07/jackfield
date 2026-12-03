@@ -40,12 +40,14 @@ class DomainSeamOwnershipTests(unittest.TestCase):
 
     def test_shell_registration_and_transports_load_in_dependency_order(self):
         webui = DOMAIN_JS.parent
-        scripts = re.findall(r'<script src="([^"]+)"', _read(webui / "index.html"))
-        seams = ("domain.js", "model.js", "state.js", "router.js", "ui-core.js",
-                 "ui-table.js", "ui-doc.js", "screen-not-found.js", "screen-skills.js", "screen-attention.js",
-                 "screen-trash.js", "screen-advanced.js", "palette.js", "app.js")
-        self.assertEqual([name for name in scripts if name in seams], list(seams))
-        for name in seams[2:]:
+        scripts = [name for name in re.findall(r'<script src="([^"]+)"', _read(webui / "index.html"))
+                   if not name.startswith("static/")]
+        self.assertEqual(scripts[:5], ["preferences.js", "domain.js", "model.js", "state.js", "router.js"])
+        self.assertEqual(scripts[-1], "app.js")
+        self.assertEqual(sorted(scripts), sorted(path.name for path in webui.glob("*.js")),
+                         "every script is loaded by index.html, and every loaded script exists")
+        seams = scripts[3:]
+        for name in seams:
             source = _read(webui / name)
             self.assertNotRegex(source, r"\bfetch\s*\(", name)
             if name != "router.js":

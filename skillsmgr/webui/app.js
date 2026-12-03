@@ -23,31 +23,6 @@ const Router = Jack.router;
 const SUPERSEDED_READS = new WeakSet();
 const { plural, join, words, titleCase, homePath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter, validName, toolItems } = Model;
 
-/* ---------- Icons (constant, trusted markup) ---------- */
-const PATHS = {
-  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-  ok: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
-  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  warn: '<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 17v.01"/>',
-  bad: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
-  off: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
-  dash: '<path d="M7 12h10"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/>',
-  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
-  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
-  share: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
-  list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
-  map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/>',
-  tools: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  upload: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
-  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',
-  auto: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
-  pencil: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
-};
-
 const THEMES = ["system", "light", "dark"];
 function savedPreference(key, choices, fallback) {try{const value=localStorage.getItem(key);return choices.includes(value)?value:fallback;}catch(e){return fallback;}}
 
@@ -1211,7 +1186,7 @@ const app = createApp({
     brokenText() { const b = this.skill && this.skill.broken[0]; return b ? (BROKEN_WHY[b.kind] || BROKEN_WHY.invalid)[1] : ""; },
     brokenAction() { const p = this.m && this.skill ? this.m.problems.find((x) => x.id === "bad:" + this.skill.name) : null; return p ? p.action : "Show me how"; },
     themeLabel() { return { system: "follows your computer", light: "light", dark: "dark" }[this.theme]; },
-    themeIcon() { return PATHS[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
+    themeIcon() { return Jack.icons[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
     createTargets() {
       if (!this.m) return [];
       const targets = this.m.agents.filter((agent) => agent.writable);
@@ -2519,108 +2494,6 @@ const app = createApp({
   updated() { if (this.edit && this.edit.tab === "write") this.growArea(); },
 });
 
-app.component("ic", {
-  props: { name: String, cls: { type: String, default: "" } },
-  computed: { path() { return PATHS[this.name] || PATHS.info; } },
-  template: '<svg :class="[\'i\', cls]" viewBox="0 0 24 24" aria-hidden="true" v-html="path"></svg>',
-});
-app.component("logo", {
-  props: { agent: Object, size: { type: String, default: "" } },
-  /* The visible agent name also labels the decorative mark or initials. */
-  template: '<span :class="[\'logo\', size]" aria-hidden="true">'
-    + '<span v-if="agent.mark" class="agm" :data-a="agent.mark"></span>'
-    + '<span v-else>{{ agent.initials }}</span></span>',
-});
-
-app.component("library-tools", window.SkillsV2LibraryTools);
-app.component("copy-comparison", {
-  props: {
-    evidence: { type: Object, required: true },
-    fromLabel: { type: String, required: true },
-    toLabel: { type: String, required: true },
-    reload: { type: Function, required: true },
-  },
-  data() { return { unified: false, retrying: false }; },
-  computed: {
-    errors() { return this.evidence.copies.filter((copy) => copy.error); },
-    preview() { return this.evidence.preview; },
-  },
-  methods: {
-    async retry() {
-      if (this.retrying) return;
-      this.retrying = true;
-      try { await this.reload(); }
-      finally {
-        this.retrying = false;
-        await this.$nextTick();
-        if (document.activeElement === document.body) (this.$refs.retryButton || this.$refs.heading)?.focus();
-      }
-    },
-  },
-  template: `<section class="copy-compare" aria-label="Document comparison">
-    <header class="copy-compare-head">
-      <h3 tabindex="-1" ref="heading">Document comparison</h3>
-      <button v-if="preview?.status === 'changes'" class="btn btn-line btn-sm compare-layout" type="button"
-        :aria-pressed="unified" @click="unified = !unified">Unified view</button>
-    </header>
-    <dl class="compare-identities">
-      <div v-for="(copy, index) in evidence.copies" :key="index">
-        <dt>{{ index === 0 ? fromLabel : toLabel }}</dt>
-        <dd><b>{{ copy.scope }}</b><code v-if="copy.path" translate="no">{{ copy.path }}</code></dd>
-      </div>
-    </dl>
-    <p class="compare-coverage">Preview covers SKILL.md text. Supporting files haven’t been compared here.</p>
-    <div v-if="errors.length" class="compare-error">
-      <ul role="alert"><li v-for="copy in errors" :key="copy.scope"><b>{{ copy.scope }}.</b> {{ copy.error }}</li></ul>
-      <button type="button" class="btn btn-line btn-sm" ref="retryButton" :disabled="retrying" @click="retry()">{{ retrying ? 'Reading…' : 'Retry comparison' }}</button>
-    </div>
-    <p v-else-if="!preview" class="compare-status" role="status">Reading both documents…</p>
-    <p v-else-if="preview.status === 'too-large'" class="compare-status" role="status">These documents exceed the comparison preview limit. Open the individual copies to review their text.</p>
-    <p v-else-if="preview.status === 'same'" class="compare-status" role="status">The returned document text matches.</p>
-    <p v-else-if="preview.status === 'line-endings'" class="compare-status" role="status">Only line endings differ in the returned text.</p>
-    <template v-else>
-      <ul :class="['compare-lines', { unified }]" aria-label="Changed lines with context">
-        <li v-for="(row, index) in preview.rows" :key="index" class="compare-row" :class="{ 'compare-context': row.context }">
-          <template v-for="side in ['before', 'after']" :key="side">
-            <div :class="['compare-line', side, row[side]?.kind || 'gap']" :aria-hidden="row[side] ? null : 'true'">
-              <template v-if="row[side]">
-                <span class="sr-only">{{ row[side].kind === 'del' ? 'Removed, original line ' : row[side].kind === 'add' ? 'Added, new line ' : 'Context, line ' }}</span>
-                <span class="compare-number num">{{ row[side].number }}</span>
-                <span class="compare-sign" aria-hidden="true">{{ row[side].kind === 'del' ? '−' : row[side].kind === 'add' ? '+' : '' }}</span>
-                <code translate="no">{{ row[side].text }}</code>
-              </template>
-            </div>
-          </template>
-        </li>
-      </ul>
-      <p v-if="preview.omitted" class="compare-status">Showing the first {{ preview.rows.length }} rows. {{ preview.omitted }} more rows omitted.</p>
-      <ai-copy-brief :rows="preview.rows" :from-label="fromLabel" :to-label="toLabel"></ai-copy-brief>
-    </template>
-  </section>`,
-});
-app.component("section-jumps", {
-  props: { sections: { type: Array, required: true } },
-  methods: {
-    jumpTo(id) {
-      // The page address already uses the fragment for routing.
-      const heading = document.getElementById(id);
-      if (!heading) return;
-      heading.focus({ preventScroll: true });
-      heading.scrollIntoView({ block: "start" });
-    },
-  },
-  template: `<div class="section-jumps" role="group" aria-label="On this page">
-    <span aria-hidden="true">On this page</span>
-    <button v-for="[id, label] in sections" :key="id" type="button" class="btn btn-line btn-sm" @click="jumpTo(id)">{{ label }}</button>
-  </div>`,
-});
-app.component("tool-center", window.SkillsV2ToolCenter);
-app.component("ai-center", window.SkillsV2AiCenter);
-app.component("ai-briefing", window.SkillsV2AiBriefing);
-app.component("ai-compare", window.SkillsV2AiCompare);
-app.component("trial-stats", window.SkillsV2TrialStats);
-app.component("ai-copy-brief", window.SkillsV2AiCopyBrief);
-app.component("ai-diagnostic", window.SkillsV2AiDiagnostic);
 
 Jack.install(app);
 app.mount("#app");

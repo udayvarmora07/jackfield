@@ -15,7 +15,8 @@ const loadJackfield=require('./tests/fixtures/load_jackfield.cjs');
 let calls=[],events=[],handler=async()=>({});
 const api=async(url,opts={})=>{calls.push({url,opts});return handler(url,opts)};
 class Form { constructor(){this.parts=[]} append(...part){this.parts.push(part)} }
-const ctx={window:{SkillManagerDomain:{api,esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),observeRecord:()=>({linkEscape:false})}},console,
+const components={};
+const ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api,esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),observeRecord:()=>({linkEscape:false})}},console,
  localStorage:{getItem:()=>null,setItem:()=>{}},matchMedia:()=>({matches:false}),
  URLSearchParams,FormData:Form,confirm:()=>true,navigator:{clipboard:{writeText:async()=>{}},locks:{request:async(name,options,fn)=>fn()}},location:{hash:''},
  Vue:{createApp(def){ctx.appDef=def;return {component(){return this},mount(){}}},markRaw:v=>v}};
@@ -51,7 +52,7 @@ class ToolBehaviorTests(unittest.TestCase):
             {id:'project-agents',label:'Project .agents',kind:'project'},{id:'project-skills',label:'Project skills',kind:'project'},
             {id:'project-gemini'}];
           const names=c=>{const h=mount(c,{scopes});return scopes.map(s=>h.scopeLabel(s.id));};
-          return {copies:names(ctx.window.SkillsV2LibraryTools),tools:names(ctx.window.SkillsV2ToolCenter),
+          return {copies:names(ctx.components['library-tools']),tools:names(ctx.components['tool-center']),
             merged:ctx.window.SkillsV2Model.placeName('project'),table:ctx.window.SkillsV2Model.scopeName('project-claude','Project .claude')};
         """)
         expected = ['Your library', 'Shared folder', 'Claude Code', 'This project · .claude',
@@ -105,7 +106,7 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_history_collapses_runs_of_one_action_in_one_minute(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'recovery-extra'});
+          const h=mount(ctx.components['tool-center'],{page:'recovery-extra'});
           h.history=[
             {id:1,name:'a',action:'create',at:'2026-11-20T10:09:05Z'},
             {id:2,name:'b',action:'create',at:'2026-11-20T10:09:40Z'},
@@ -129,12 +130,12 @@ class ToolBehaviorTests(unittest.TestCase):
         out = run_node(r"""
           const memory=new Map();let writes=0;
           ctx.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>{writes++;memory.set(k,v)},removeItem:k=>memory.delete(k)};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});
+          const h=mount(ctx.components['tool-center'],{page:'quality'});
           const envelope={data_dir:'/private/store',hygiene:{summary:{},degraded:[],document_fingerprints:{version:1,status:'observed',coverage:'Primary document text only',context_id:'a'.repeat(64),omitted:0,
             instances:[{id:'b'.repeat(64),content_hash:'c'.repeat(64),name:'private-name',scope:'codex'}]}}};
           handler=async()=>envelope;await h.loadQuality();const before=writes;
           await h.saveDocumentBaseline();const raw=[...memory.values()][0];
-          const h2=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});await h2.loadQuality();
+          const h2=mount(ctx.components['tool-center'],{page:'quality'});await h2.loadQuality();
           return {before,writes,raw,status:h2.documentComparison.status,count:h2.documentComparison.compared_count};
         """)
         self.assertEqual(out['before'], 0)
@@ -147,7 +148,7 @@ class ToolBehaviorTests(unittest.TestCase):
     def test_failed_or_stale_scans_cannot_save_or_replace_document_baseline(self):
         out = run_node(r"""
           let writes=0;ctx.localStorage={getItem:()=>null,setItem:()=>writes++};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});
+          const h=mount(ctx.components['tool-center'],{page:'quality'});
           let resolve;handler=()=>new Promise(r=>resolve=r);const request=h.loadQuality();
           h.changeProject('/new-context');
           resolve({hygiene:{document_fingerprints:{version:1,status:'observed',coverage:'Primary document text only',context_id:'a'.repeat(64),omitted:0,instances:[]}}});await request;
@@ -167,7 +168,7 @@ class ToolBehaviorTests(unittest.TestCase):
           const original=JSON.stringify(B.merge(B.snapshot(envelope),null,'2026-11-17T12:00:00.000Z'));
           let raw=original,writes=0,quota=false;
           ctx.localStorage={getItem:()=>raw,setItem:(k,v)=>{if(quota)throw Error('quota');writes++;raw=v},removeItem:()=>{raw=null}};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});handler=async()=>envelope;await h.loadQuality();
+          const h=mount(ctx.components['tool-center'],{page:'quality'});handler=async()=>envelope;await h.loadQuality();
           raw=original+' ';await h.saveDocumentBaseline();const concurrent={writes,error:h.baselineError};
           const external=raw;h.loadDocumentBaseline();quota=true;await h.saveDocumentBaseline();
           return {concurrent,writes,preserved:raw===external,error:h.baselineError};
@@ -181,7 +182,7 @@ class ToolBehaviorTests(unittest.TestCase):
     def test_partial_and_other_context_scans_do_not_overwrite_saved_baseline(self):
         out = run_node(r"""
           let raw=null,writes=0;ctx.localStorage={getItem:()=>raw,setItem:(k,v)=>{writes++;raw=v},removeItem:()=>{raw=null}};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});
+          const h=mount(ctx.components['tool-center'],{page:'quality'});
           let envelope={hygiene:{summary:{},degraded:[],document_fingerprints:{version:1,status:'observed',coverage:'Primary document text only',context_id:'a'.repeat(64),omitted:0,instances:[]}}};
           handler=async()=>envelope;await h.loadQuality();await h.saveDocumentBaseline();const original=raw;
           envelope.hygiene.degraded=[{section:'scope-scan'}];await h.loadQuality();await h.saveDocumentBaseline();const partialPreserved=raw===original;
@@ -198,7 +199,7 @@ class ToolBehaviorTests(unittest.TestCase):
         out = run_node(r"""
           let raw='{broken',writes=0;
           ctx.localStorage={getItem:()=>raw,setItem:()=>writes++,removeItem:()=>{raw=null}};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});
+          const h=mount(ctx.components['tool-center'],{page:'quality'});
           handler=async()=>({hygiene:{summary:{},degraded:[],document_fingerprints:{version:1,status:'observed',coverage:'Primary document text only',context_id:'a'.repeat(64),omitted:0,instances:[]}}});
           await h.loadQuality();await h.saveDocumentBaseline();const invalid={raw,writes,error:h.baselineError};
           await h.forgetDocumentBaseline();const forgotten=raw;
@@ -217,8 +218,8 @@ class ToolBehaviorTests(unittest.TestCase):
           const queued=[];ctx.navigator.locks={request:(name,opts,fn)=>new Promise((resolve,reject)=>queued.push({name,run:async()=>{try{resolve(await fn())}catch(e){reject(e)}}}))};
           const report=i=>({hygiene:{summary:{},degraded:[],document_fingerprints:{version:1,status:'observed',coverage:'Primary text',context_id:'a'.repeat(64),omitted:0,
             instances:[{id:i.repeat(64),content_hash:'c'.repeat(64),name:'one',scope:'global'}]}}});
-          const a=mount(ctx.window.SkillsV2ToolCenter,{page:'quality',qualityEnvelope:report('b')});
-          const b=mount(ctx.window.SkillsV2ToolCenter,{page:'quality',qualityEnvelope:report('d')});
+          const a=mount(ctx.components['tool-center'],{page:'quality',qualityEnvelope:report('b')});
+          const b=mount(ctx.components['tool-center'],{page:'quality',qualityEnvelope:report('d')});
           a.loadDocumentBaseline();b.loadDocumentBaseline();
           const first=a.saveDocumentBaseline(),second=b.saveDocumentBaseline();
           await queued.shift().run();await first;await queued.shift().run();await second;
@@ -239,7 +240,7 @@ class ToolBehaviorTests(unittest.TestCase):
         out = run_node(r"""
           let writes=0;ctx.localStorage={getItem:()=>null,setItem:()=>writes++,removeItem:()=>writes++};
           delete ctx.navigator.locks;
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});
+          const h=mount(ctx.components['tool-center'],{page:'quality'});
           handler=async()=>({hygiene:{summary:{},degraded:[],document_fingerprints:{version:1,status:'observed',coverage:'Primary text',context_id:'a'.repeat(64),omitted:0,instances:[]}}});
           await h.loadQuality();await h.saveDocumentBaseline();await h.forgetDocumentBaseline();
           return {writes,error:h.baselineError,canSave:h.canSaveDocumentBaseline};
@@ -259,9 +260,9 @@ class ToolBehaviorTests(unittest.TestCase):
           ctx.location.hash='#/tools';const base=route().tool;
           const search=ctx.window.Jackfield.palette.search;
           const choices=search('quality',[],()=>'',M.toolItems,id=>id!=='source-update').flatMap(g=>g.items);
-          const groups=ctx.window.SkillsV2ToolCenter.computed.toolGroups.call({});
+          const groups=ctx.components['tool-center'].computed.toolGroups.call({});
           const owner=id=>M.toolGroups.find(g=>g.items.some(item=>item.id===id)).key;
-          const disabled=mount(ctx.window.SkillsV2ToolCenter,{groupsOn:{add:false,inspect:false,ai:false}});
+          const disabled=mount(ctx.components['tool-center'],{groupsOn:{add:false,inspect:false,ai:false}});
           return {routes,ids:M.toolIds,unknown,base,groups,choices,
             owners:[owner('source-update'),owner('doctor')],visible:disabled.toolGroups.flatMap(g=>g.items.map(i=>i.id))};
         """)
@@ -278,7 +279,7 @@ class ToolBehaviorTests(unittest.TestCase):
     def test_shared_name_guard_covers_lengths_and_malformed_library_records(self):
         out = run_node(r"""
           const valid=ctx.window.SkillsV2Model.validName;
-          const c=ctx.window.SkillsV2LibraryTools;
+          const c=ctx.components['library-tools'];
           const h=mount(c,{scopes:[{id:'codex',writable:true}]});
           return {valid64:valid('a'.repeat(64)),valid65:valid('a'.repeat(65)),validName:valid('valid-name'),
             malformed:[{name:'Bad Name'},{name:'UPPER'},{name:'bad--name'},{name:'.'},{name:'a/b'}].map(r=>h.selectable(r)),
@@ -293,7 +294,7 @@ class ToolBehaviorTests(unittest.TestCase):
     def test_independent_report_reads_do_not_discard_each_others_results(self):
         out = run_node(r"""
           const resolve={};handler=url=>new Promise(r=>resolve[url]=r);
-          const h=mount(ctx.window.SkillsV2ToolCenter);
+          const h=mount(ctx.components['tool-center']);
           const a=h.read('/quality','quality'),b=h.read('/stats','report');
           resolve['/stats']({total:3});await b;resolve['/quality']({findings:['evidence']});await a;
           return {quality:h.quality,report:h.report};
@@ -305,7 +306,7 @@ class ToolBehaviorTests(unittest.TestCase):
         out = run_node(r"""
           const a={name:'one',scope:'codex',path:'/skills/one',physical_path:'/skills/one',addressable:true};
           const b={name:'two',scope:'codex',path:'/skills/two',physical_path:'/skills/two',addressable:true};
-          const h=mount(ctx.window.SkillsV2LibraryTools,{records:[a,b],names:['one','two'],scopes:[{id:'codex',writable:true}]});
+          const h=mount(ctx.components['library-tools'],{records:[a,b],names:['one','two'],scopes:[{id:'codex',writable:true}]});
           h.selected=[h.key(a)];h.operation='sync';h.frozen=[{name:a.name,scope:a.scope,path:a.path,physical_path:a.physical_path}];h.targets=['claude-code'];h.force=false;
           handler=async url=>url.endsWith('/preview')?{plan_id:'reviewed',target_count:1}:{ok:true,results:[]};
           await h.preview();h.selected=[h.key(b)];h.targets=['other-scope'];h.force=true;await h.execute();
@@ -319,7 +320,7 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_failed_workspace_lookup_clears_previous_project_evidence(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{project:'/new-project',workspace:{project:{path:'/old-project'}}});
+          const h=mount(ctx.components['tool-center'],{project:'/new-project',workspace:{project:{path:'/old-project'}}});
           handler=async()=>{throw Error('Project unavailable')};h.loadWorkspace();await tick();
           return {workspace:h.workspace,error:h.error};
         """)
@@ -329,7 +330,7 @@ class ToolBehaviorTests(unittest.TestCase):
     def test_quality_project_query_is_encoded_and_clear_restores_no_project(self):
         out = run_node(r"""
           handler=async()=>({hygiene:{findings:[]}});
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});
+          const h=mount(ctx.components['tool-center'],{page:'quality'});
           h.changeProject('/allowed/project & one');await h.loadQuality();
           const report=h.quality;
           h.changeProject('');const cleared=h.quality;await h.loadQuality();
@@ -343,7 +344,7 @@ class ToolBehaviorTests(unittest.TestCase):
     def test_project_change_retires_in_flight_reports_and_errors(self):
         out = run_node(r"""
           const pending=[];handler=url=>new Promise((resolve,reject)=>pending.push({resolve,reject}));
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality',project:'/old',consumer:'codex',
+          const h=mount(ctx.components['tool-center'],{page:'quality',project:'/old',consumer:'codex',
             quality:{old:true},workspace:{old:true},report:{old:true}});
           const a=h.loadQuality(),b=h.loadWorkspace(),c=h.explain();
           h.changeProject('/new');
@@ -361,7 +362,7 @@ class ToolBehaviorTests(unittest.TestCase):
         # last and must not overwrite, fail or un-load the newer one.
         out = run_node(r"""
           const pending=[];handler=()=>new Promise((resolve,reject)=>pending.push({resolve,reject}));
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'quality'});
+          const h=mount(ctx.components['tool-center'],{page:'quality'});
           const first=h.loadQuality(),second=h.loadQuality();
           pending[1].resolve({hygiene:{findings:[{id:'new'}]}});await second;
           const settled={quality:h.quality,loading:h.loading.qualityEnvelope};
@@ -380,7 +381,7 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_workspace_roots_remain_available_after_a_refused_project(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter);
+          const h=mount(ctx.components['tool-center']);
           handler=async()=>({managed_roots:['/allowed'],project:{status:'not-requested'}});
           await h.loadWorkspace();
           h.changeProject('/outside');handler=async()=>{throw Error('Outside allowed folders')};
@@ -393,14 +394,14 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_accepted_workspace_is_not_shown_as_a_warning(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{workspace:{project:{status:'accepted'}}});
+          const h=mount(ctx.components['tool-center'],{workspace:{project:{status:'accepted'}}});
           return {tone:h.projectTone};
         """)
         self.assertEqual(out['tone'], 'ok')
 
     def test_failed_validation_cannot_relabel_old_statistics_as_validation(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{validationName:'one',report:{all_total:4},reportKind:'stats'});
+          const h=mount(ctx.components['tool-center'],{validationName:'one',report:{all_total:4},reportKind:'stats'});
           handler=async()=>{throw Error('Validation unavailable')};await h.validateNamed();
           return {report:h.report,kind:h.reportKind,error:h.error};
         """)
@@ -410,7 +411,7 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_runner_failure_requests_refresh_without_claiming_completed_refresh(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{source:'owner/repository'});h.runnerPreview=h.runnerSignature;
+          const h=mount(ctx.components['tool-center'],{source:'owner/repository'});h.runnerPreview=h.runnerSignature;
           handler=async()=>{throw Error('Runner timed out')};await h.runRunner(true);
           return {events,error:h.error,preview:h.runnerPreview,calls:calls.length};
         """)
@@ -424,7 +425,7 @@ class ToolBehaviorTests(unittest.TestCase):
         out = run_node(r"""
           let resolveReview;handler=(url)=>url.endsWith('/reviews')?new Promise(r=>resolveReview=r):Promise.resolve({cancelled:true});
           const a={name:'one',scope:'codex',physical_path:'/skills/one'};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'source-update',target:a,files:[{name:'SKILL.md'}]});
+          const h=mount(ctx.components['tool-center'],{page:'source-update',target:a,files:[{name:'SKILL.md'}]});
           const pending=h.prepareSource();await tick();h.target={name:'two',scope:'codex',physical_path:'/skills/two'};
           resolveReview({review_id:'private-review',review_state:'pending'});await pending;
           return {review:h.sourceReview,calls:calls.map(c=>[c.url,c.opts.method]),error:h.error};
@@ -436,7 +437,7 @@ class ToolBehaviorTests(unittest.TestCase):
     def test_folder_import_requires_review_and_informed_confirmation(self):
         out = run_node(r"""
           const file={name:'SKILL.md',webkitRelativePath:'new-skill/SKILL.md',size:10,text:async()=> '# Instructions'};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{files:[file]});handler=async()=>({imported:['new-skill'],skipped:[]});
+          const h=mount(ctx.components['tool-center'],{files:[file]});handler=async()=>({imported:['new-skill'],skipped:[]});
           await h.uploadFolder();const before=calls.length;await h.reviewFolder();await h.uploadFolder();const unconfirmed=calls.length;
           h.folderTrust=true;await h.uploadFolder();
           return {before,unconfirmed,after:calls.length,url:calls[0]?.url,reviewed:h.folderDocuments[0].previewed};
@@ -449,7 +450,7 @@ class ToolBehaviorTests(unittest.TestCase):
         out = run_node(r"""
           let resolveText;const old={name:'SKILL.md',webkitRelativePath:'old/SKILL.md',size:10,text:()=>new Promise(r=>resolveText=r)};
           const next={name:'SKILL.md',webkitRelativePath:'new/SKILL.md',size:10,text:async()=> '# New'};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{files:[old]});
+          const h=mount(ctx.components['tool-center'],{files:[old]});
           const pending=h.reviewFolder();await tick();h.files=[next];resolveText('# Old');await pending;
           h.folderTrust=true;await h.uploadFolder();const staleCalls=calls.length,staleApproved=h.folderReviewed;
           await h.reviewFolder();h.folderTrust=true;h.files=[old];await h.uploadFolder();
@@ -497,14 +498,14 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_source_apply_requires_positive_validation_evidence(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{trust:true,sourceTarget:{name:'one',scope:'codex',path:'/skills/one'},sourceReview:{review_id:'r',review_state:'pending',validation:{},comparison:{changed_files:[{path:'SKILL.md'}]}}});
+          const h=mount(ctx.components['tool-center'],{trust:true,sourceTarget:{name:'one',scope:'codex',path:'/skills/one'},sourceReview:{review_id:'r',review_state:'pending',validation:{},comparison:{changed_files:[{path:'SKILL.md'}]}}});
           await h.applySource();return calls.length;
         """)
         self.assertEqual(out, 0)
 
     def test_profile_enable_preserves_exact_divergent_copies_without_syncing(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{profilePreview:{members:[{name:'one',state:'divergent',instances:[{scope:'codex',physical_path:'/c/one'},{scope:'claude-code',physical_path:'/a/one'}]},{name:'missing',state:'missing',instances:[]}]}});
+          const h=mount(ctx.components['tool-center'],{profilePreview:{members:[{name:'one',state:'divergent',instances:[{scope:'codex',physical_path:'/c/one'},{scope:'claude-code',physical_path:'/a/one'}]},{name:'missing',state:'missing',instances:[]}]}});
           handler=async()=>({plan_id:'p'});await h.previewPlan();return JSON.parse(calls[0].opts.body);
         """)
         self.assertEqual(out["operation"], "enable")
@@ -519,7 +520,7 @@ class ClaudeListingCardTests(unittest.TestCase):
 
     def test_verdict_is_a_worded_pill_for_each_status(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter);
+          const h=mount(ctx.components['tool-center']);
           return ['within_budget','over_budget_estimate','unknown','surprising'].map(s=>h.listingVerdict({status:s}));
         """)
         self.assertEqual(out[0], {"text": "Fits the listing budget", "tone": "ok"})
@@ -530,14 +531,14 @@ class ClaudeListingCardTests(unittest.TestCase):
 
     def test_the_snippet_is_valid_json_for_any_skill_name(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter);
+          const h=mount(ctx.components['tool-center']);
           return JSON.parse('{'+h.listingSnippet('we"ird\\name')+'}');
         """)
         self.assertEqual(out, {"skillOverrides": {'we"ird\\name': "name-only"}})
 
     def test_meter_measures_the_listing_against_its_budget(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter);
+          const h=mount(ctx.components['tool-center']);
           const over={status:'over_budget_estimate',listing_chars:77516,budget:{budget_chars_estimate:40000}};
           const fits={status:'within_budget',listing_chars:10000,budget:{budget_chars_estimate:40000}};
           const none={status:'within_budget',listing_chars:10,budget:{budget_chars_estimate:0}};
@@ -559,7 +560,7 @@ class ClaudeListingCardTests(unittest.TestCase):
           const section={instances_observed:3,listed_skills:3,confidence:'partial',
             partial_reasons:['project settings were not read (no project root), so a project skillOverrides entry could change this estimate'],
             status:'within_budget',listing_chars:10,budget:{budget_chars_estimate:1000,assumption:'estimated from 1% of the window'}};
-          const h=mount(ctx.window.SkillsV2ToolCenter,{quality:{claude_listing:section}});
+          const h=mount(ctx.components['tool-center'],{quality:{claude_listing:section}});
           return {card:h.claudeListing,confidence:h.claudeListing.confidence,reasons:h.claudeListing.partial_reasons};
         """)
         self.assertTrue(out["card"])
@@ -567,14 +568,14 @@ class ClaudeListingCardTests(unittest.TestCase):
         self.assertEqual(len(out["reasons"]), 1)
 
     def test_a_candidate_renders_the_exact_settings_fragment(self):
-        out = run_node("const h=mount(ctx.window.SkillsV2ToolCenter);return h.listingSnippet('alpha-skill');")
+        out = run_node("const h=mount(ctx.components['tool-center']);return h.listingSnippet('alpha-skill');")
         self.assertEqual(out, '"skillOverrides": { "alpha-skill": "name-only" }')
 
     def test_a_missing_section_or_no_instances_shows_no_card(self):
         out = run_node(r"""
-          const missing=mount(ctx.window.SkillsV2ToolCenter,{quality:{}});
-          const zero=mount(ctx.window.SkillsV2ToolCenter,{quality:{claude_listing:{instances_observed:0}}});
-          const present=mount(ctx.window.SkillsV2ToolCenter,{quality:{claude_listing:{instances_observed:2,status:'within_budget'}}});
+          const missing=mount(ctx.components['tool-center'],{quality:{}});
+          const zero=mount(ctx.components['tool-center'],{quality:{claude_listing:{instances_observed:0}}});
+          const present=mount(ctx.components['tool-center'],{quality:{claude_listing:{instances_observed:2,status:'within_budget'}}});
           return {missing:missing.claudeListing,zero:zero.claudeListing,present:!!present.claudeListing};
         """)
         self.assertIsNone(out["missing"])
@@ -583,7 +584,7 @@ class ClaudeListingCardTests(unittest.TestCase):
 
     def test_excluded_keys_read_as_words_not_api_slugs(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter);
+          const h=mount(ctx.components['tool-center']);
           return ['disabled','skillOverrides_off','unreadable','name_only','skillOverrides_user_invocable_only','disable_model_invocation','something_new']
             .map(k=>h.listingExcludedLabel(k));
         """)

@@ -46,7 +46,7 @@
 
   const { toolGroups: TOOL_GROUPS, toolItems: TOOL_ITEMS } = window.SkillsV2Model;
 
-  window.SkillsV2ToolCenter = {
+  const ToolCenter = {
     props: {page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
     emits:['tool-group','changed','inspect','preference','use-draft','open-source-review','source-review-consumed','open-record','retry-tracking'],
     data() { return {
@@ -1119,4 +1119,7 @@ ${scanPanel('sourceReview.external_scan')}
       </div>
     </section>`
   };
+  window.Jackfield.register((app) => {
+    app.component("tool-center", ToolCenter);
+  });
 })();

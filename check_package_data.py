@@ -48,6 +48,7 @@ INSTALL_PROBE = """
 from importlib.metadata import version
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,12 +73,9 @@ tokens = (root / 'webui/tokens.css').read_text(encoding='utf-8')
 assert all('static/fonts/' + face.name in tokens for face in faces), 'tokens.css must load all vendored faces'
 assert tokens.count('unicode-range:') >= len(faces), 'fonts must declare their Unicode ranges'
 assert all((root / 'webui' / name).is_file() for name in ('system.css', 'layout.css')), 'Paper styles are missing'
-shell = ('state.js', 'router.js', 'ui-core.js', 'ui-table.js', 'ui-doc.js',
-         'screen-not-found.js', 'screen-skills.js', 'screen-new.js', 'screen-why.js',
-         'screen-attention.js', 'screen-trash.js', 'screen-advanced.js', 'palette.js')
 html = (root / 'webui/index.html').read_text(encoding='utf-8')
-assert all((root / 'webui' / name).is_file() and f'src="{name}"' in html
-           for name in shell), 'Paper shell scripts are missing or are not loaded'
+scripts = re.findall(r'<script src="([^"]+)"', html)
+assert scripts and all((root / 'webui' / name).is_file() for name in scripts), 'index.html loads a script that was not shipped'
 
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as data:
     def cli(*args):

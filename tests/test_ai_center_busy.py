@@ -17,10 +17,10 @@ V2 = ROOT / "skillsmgr" / "webui"
 
 SCRIPT = r"""
 const fs=require('fs'),vm=require('vm');
-const ctx={window:{SkillManagerDomain:{api:async()=>({})}},console};
+const components={},ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:async()=>({})}},console};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
-const c=ctx.window.SkillsV2AiCenter;
+const c=ctx.components['ai-center'];
 const h=Object.assign(c.data(),{});
 for(const [n,f] of Object.entries(c.methods))h[n]=f.bind(h);
 (async()=>{

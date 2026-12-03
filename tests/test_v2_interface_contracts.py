@@ -230,7 +230,7 @@ class AgentIconTests(unittest.TestCase):
                                 for element in svg.iter()), mark)
 
     def test_agents_without_a_mark_keep_the_initials_badge(self):
-        app = (V2 / "app.js").read_text(encoding="utf-8")
+        app = (V2 / "ui-core.js").read_text(encoding="utf-8")
         self.assertIn('v-if="agent.mark"', app)
         self.assertIn('v-else>{{ agent.initials }}', app)
 
@@ -887,7 +887,8 @@ class InterfaceSourceTests(unittest.TestCase):
             self.assertNotRegex(text, r"https?://(?!www\.w3\.org)", "no runtime fetch from another origin")
 
     def test_html_is_injected_only_from_the_escaped_renderer_or_constant_icons(self):
-        sites = re.findall(r'v-html="([^"]+)"', self.html + self.app)
+        scripts = "".join(path.read_text(encoding="utf-8") for path in V2.glob("*.js"))
+        sites = re.findall(r'v-html="([^"]+)"', self.html + scripts)
         self.assertEqual(sorted(set(sites)), ["docHtml", "path", "renderDoc(edit.body)", "themeIcon"])
 
     def test_every_asset_it_references_exists(self):

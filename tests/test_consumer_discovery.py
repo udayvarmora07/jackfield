@@ -63,7 +63,7 @@ class ConsumerDiscoveryTests(unittest.TestCase):
 
     def test_workspaces_component_uses_current_inventory_and_clears_stale_catalog(self):
         result = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'workspaces',discoveryName:'demo',
+          const h=mount(ctx.components['tool-center'],{page:'workspaces',discoveryName:'demo',
             records:[{name:'demo',scope:'agents',path:'/shared/demo'}],scopes:[{id:'agents',path:'/shared'}],
             workspace:{adapters:[{id:'codex',candidate_roots:[{scope:'agents'}]}]}});
           const before=h.discoveryEvidence.rows[0].observed;

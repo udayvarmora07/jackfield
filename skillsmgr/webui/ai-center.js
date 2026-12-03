@@ -9,7 +9,7 @@
   const HANDOFF = "skillsmgr-ai-target";
   const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
 
-  window.SkillsV2AiCenter = {
+  const AiCenter = {
     props: { page: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object },
     emits: ["changed", "use-draft", "open-source-review", "open-record"],
     data() {
@@ -1135,7 +1135,7 @@
       </section>
     </div>`,
   };
-  window.SkillsV2AiCopyBrief = {
+  const AiCopyBrief = {
     props: { rows: Array, fromLabel: String, toLabel: String },
     data() { return { estimate: null, result: null, key: "", busy: false, error: "" }; },
     computed: {
@@ -1179,7 +1179,7 @@
 
   /* Paired trial statistics (skillsmgr/trial_stats.py). "Inconclusive" is a
    * real answer: the interval includes zero or there were too few trials. */
-  window.SkillsV2TrialStats = {
+  const TrialStats = {
     props: { stats: Object, title: String, labels: Object, numbered: Boolean },
     computed: {
       verdict() { return { helps: ["ok", "Helps"], hurts: ["bad", "Worse"], inconclusive: ["warn", "Inconclusive"],
@@ -1202,7 +1202,7 @@
     </div>`,
   };
 
-  window.SkillsV2AiCompare = {
+  const AiCompare = {
     props: { reviewId: String, example: String },
     data() { return { cases: [{ prompt: this.example || "", contains: "", not_contains: "" }], without: false, comparisonModel: "", trials: 3,
       busy: false, error: "", estimate: null, result: null, key: "" }; },
@@ -1291,6 +1291,12 @@
       </template>
     </details>`,
   };
+  window.Jackfield.register((app) => {
+    app.component("ai-center", AiCenter);
+    app.component("ai-copy-brief", AiCopyBrief);
+    app.component("trial-stats", TrialStats);
+    app.component("ai-compare", AiCompare);
+  });
 })();
 
 /* "Explain with AI" inside an install or update review (docs/39 A5). Every
@@ -1298,7 +1304,7 @@
 (function () {
   const api = window.SkillManagerDomain.api;
   const post = (url, body) => api(url, { method: "POST", body: JSON.stringify(body || {}) });
-  window.SkillsV2AiBriefing = {
+  const AiBriefing = {
     props: { kind: String, reviewId: String },
     data() { return { configured: null, busy: false, error: "", estimate: null, brief: null }; },
     watch: { reviewId() { this.estimate = null; this.brief = null; this.error = ""; } },
@@ -1341,4 +1347,7 @@
       </div>
     </section>`,
   };
+  window.Jackfield.register((app) => {
+    app.component("ai-briefing", AiBriefing);
+  });
 })();
