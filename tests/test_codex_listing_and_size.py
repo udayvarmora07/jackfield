@@ -161,13 +161,13 @@ class CodexListingTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_handlers
+        from skillsmgr import cli_render
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            cli_handlers._render_codex_listing_text({"status": "over_budget_estimate", "listed_skills": 40,
+            cli_render.render_codex_listing_text({"status": "over_budget_estimate", "listed_skills": 40,
                                                      "listing_tokens_estimate": 10600,
                                                      "budget": {"budget_tokens": 8000}})
-            cli_handlers._render_codex_listing_text({"status": "no_instances"})
+            cli_render.render_codex_listing_text({"status": "no_instances"})
         self.assertEqual(out.getvalue().count("\n"), 1)
         self.assertIn("~10,600 tokens vs 8,000 budget", out.getvalue())
 
@@ -175,12 +175,12 @@ class CodexListingTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_handlers
+        from skillsmgr import cli_render
         entries = [{"name": f"s{i}", "description_chars": 2000, "cut_chars": 100 * i} for i in range(8)]
         entries.append({"name": "evil\x1b[2J", "description_chars": 3000, "cut_chars": 2000})
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            cli_handlers._render_codex_listing_text({"status": "within_budget", "listed_skills": 9,
+            cli_render.render_codex_listing_text({"status": "within_budget", "listed_skills": 9,
                                                      "listing_tokens_estimate": 10, "entries": entries,
                                                      "budget": {"budget_tokens": 8000}})
         lines = out.getvalue().splitlines()

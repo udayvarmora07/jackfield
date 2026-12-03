@@ -120,12 +120,12 @@ class DeadEntryTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_handlers
+        from skillsmgr import cli_render
         section = {"total": 1, "entries": [{"problem": "folder", "path": "~/.codex/skills/de\x1b[2Kmo",
                                              "suggested_path": "~/.codex/skills/demo/SKILL.md"}]}
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            cli_handlers._render_codex_config_text(section)
+            cli_render.render_codex_config_text(section)
         text = out.getvalue()
         self.assertIn("1 path entry matches no skill", text)
         self.assertIn("-> use ~/.codex/skills/demo/SKILL.md", text)

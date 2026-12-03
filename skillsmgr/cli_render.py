@@ -1,0 +1,323 @@
+"""Human-readable text for the hygiene, explain, update-review, external-scan and
+install-preview reports. Owns presentation only; the data comes from the report
+modules and the handlers decide when to print."""
+
+from __future__ import annotations
+
+from . import colors
+from .cli_output import home_display as _home_display, sanitize_text as _display
+from .hygiene import THIN_DESCRIPTION_CHARS
+
+
+def render_lockfile_text(lockfiles: dict | None) -> None:
+    """Print one bounded summary line plus any unusable lock state."""
+    lockfiles = lockfiles or {}
+    summary = lockfiles.get("summary") or {}
+    if summary:
+        print(
+            "  lockfiles: declared {declared}; present {present}; missing {missing}; "
+            "hash match {match}, differs {differs}, unverifiable {unverifiable}, "
+            "not recorded {not_recorded}".format(**summary)
+        )
+    for key in ("global", "project"):
+        lock = lockfiles.get(key) or {}
+        render_lock_collisions_text(lock, key)
+        if lock.get("state") and lock.get("state") != "ok":
+            print(
+                f"    {_display(str(key))} lock: {_display(str(lock.get('state')))} "
+                f"({_home_display(str(lock.get('reason', '')))})"
+            )
+    if lockfiles.get("undeclared", {}).get("names"):
+        print(f"    undeclared installed skills: {len(lockfiles['undeclared']['names'])}")
+    for signal in lockfiles.get("unavailable_signals", []):
+        print(f"    unavailable {_display(str(signal.get('signal', '')))}: {_home_display(str(signal.get('explanation', '')))}")
+
+def render_lock_collisions_text(lock, kind):
+    for collision in lock.get('name_collisions', [])[:5]:
+        names = ', '.join(_display(str(name)) for name in collision['names'][:5])
+        print(f"    {_display(str(kind))} lock shared folder: {names}; "
+              f"{_home_display(str(collision['installed_path']))}")
+
+def render_claude_listing_text(section: dict | None) -> None:
+    """One bounded summary line for the Claude Code listing-budget estimate."""
+    if not section:
+        return
+    chars = int(section.get("listing_chars", 0) or 0)
+    budget = (section.get("budget") or {}).get("budget_chars_estimate") or 0
+    candidates = (section.get("name_only_candidates") or {}).get("total", 0)
+    if section.get("status") == "unknown":
+        print(
+            f"  Claude Code listing: {chars:,} chars; budget unknown "
+            "(partial settings evidence)"
+        )
+        return
+    advice = _claude_candidate_advice(chars, budget, candidates)
+    print(
+        f"  Claude Code listing: {chars:,} chars vs ~{budget:,} budget (estimate){advice}"
+    )
+    render_cut_descriptions(section)
+
+def render_cut_descriptions(section: dict) -> None:
+    """The five largest description cuts an agent makes before the model sees them."""
+    rows = [entry for entry in section.get("largest_cuts") or section.get("entries") or []
+            if isinstance(entry, dict) and int(entry.get("cut_chars") or 0) > 0]
+    rows.sort(key=lambda entry: (-int(entry["cut_chars"]), str(entry.get("name"))))
+    for entry in rows[:5]:
+        print(f"    cut: {_display(str(entry.get('name')))} loses {int(entry['cut_chars']):,} of "
+              f"{int(entry.get('description_chars') or 0):,} description chars")
+    if len(rows) > 5:
+        print(f"    cut: {len(rows) - 5} more (see --json)")
+    thin = sorted(_display(str(entry.get("name"))) for entry in section.get("entries") or []
+                  if isinstance(entry, dict) and entry.get("thin"))
+    if thin:
+        more = f" and {len(thin) - 5} more" if len(thin) > 5 else ""
+        print(f"    thin: {', '.join(thin[:5])}{more} (description under {THIN_DESCRIPTION_CHARS} chars)")
+
+def _claude_candidate_advice(chars: int, budget: int, candidates: int) -> str:
+    if budget <= 0 or chars < budget * 0.9 or not candidates:
+        return ""
+    noun = "candidate" if candidates == 1 else "candidates"
+    return f"; {candidates} name-only {noun} (by size only)"
+
+def render_agents_bridge_text(section: dict | None) -> None:
+    """One summary line for skills Claude Code cannot see (docs/29 H2)."""
+    if not section or section.get("state") != "observed":
+        return
+    total = int(section.get("missing_total", 0) or 0)
+    if not total:
+        return
+    noun = "skill that is" if total == 1 else "skills that are"
+    copy = next((r.get("command") for r in section.get("remedies", []) if r.get("kind") == "copy"), "")
+    print(
+        f"  Claude Code cannot see {total} {noun} only in ~/.agents/skills "
+        f"(copy it with: {_display(str(copy))})"
+    )
+
+def render_codex_config_text(section: dict | None) -> None:
+    """Codex ``[[skills.config]]`` path entries that match no skill (codex#51044)."""
+    if not section or not section.get("total"):
+        return
+    total = int(section["total"])
+    verb = "entry matches" if total == 1 else "entries match"
+    print(f"  Codex config: {total} path {verb} no skill, so the on/off setting never applies")
+    for entry in section.get("entries", []):
+        hint = f" -> use {_home_display(str(entry['suggested_path']))}" if entry.get("suggested_path") else ""
+        print(f"    {_display(str(entry.get('problem', '')))}: {_home_display(str(entry.get('path', '')))}{hint}")
+
+def _codex_listing_summary_line(section: dict) -> str:
+    """Format the known subtotal and its separate observed budget."""
+    budget_info = section.get("budget") or {}
+    budget = budget_info.get("budget_tokens")
+    used = int(section.get("listing_tokens_estimate", 0) or 0)
+    comparison = "budget unknown" if budget is None else f"vs {int(budget):,} budget"
+    basis = _display(str(budget_info.get("basis") or "2% rule"))
+    skills = int(section.get("listed_skills", 0) or 0)
+    unknown = int((section.get("unknown_metadata") or {}).get("total", 0) or 0)
+    if unknown:
+        return (f"  Codex listing: unknown ({unknown} unread metadata); known subtotal "
+                f"~{used:,} tokens {comparison} ({basis}, estimate); "
+                f"{skills} known skills from ~/.agents/skills")
+    return (f"  Codex listing: ~{used:,} tokens {comparison} ({basis}, estimate); "
+            f"{skills} skills from ~/.agents/skills")
+
+def render_codex_explicit_only_text(section: dict) -> None:
+    """Print sanitized explicit-only identifiers, bounded to five names."""
+    explicit = section.get("explicit_only") or {}
+    if explicit.get("total"):
+        names = ", ".join(_display(str(name)) for name in explicit.get("names", [])[:5])
+        more = int(explicit["total"]) - min(5, len(explicit.get("names", [])))
+        print(f"  Codex explicit-only (not shown to the model, invoke with $name): "
+              f"{names}{f' and {more} more' if more > 0 else ''}")
+
+def render_codex_listing_text(section: dict | None) -> None:
+    """One summary line for the Codex listing-budget estimate (codex#19679)."""
+    if not section:
+        return
+    if section.get("status") != "no_instances":
+        print(_codex_listing_summary_line(section))
+        render_cut_descriptions(section)
+    render_codex_explicit_only_text(section)
+
+def render_skills_dir_plugins_text(section: dict | None) -> None:
+    """One summary line for ~/.claude/skills folders loaded as plugins (skills#2609)."""
+    if not section or not section.get("total"):
+        return
+    total = int(section["total"])
+    bare = sum(1 for item in section.get("plugins", []) if not item.get("root_document"))
+    plural = "" if total == 1 else "s"
+    print(f"  Claude Code: {total} skills-dir plugin{plural} in ~/.claude/skills "
+          f"({bare} without a root SKILL.md; copy each as a whole folder)")
+
+def render_grouped_personal_text(section):
+    section = section or {}
+    for group in section.get('groups', [])[:5]:
+        names = ', '.join(_display(str(name)) for name in group['skills'][:5])
+        print(f"  Claude personal group {_display(str(group['name']))}: {names} "
+              '(bounded folder observation; native discovery unknown)')
+
+def render_codex_project_text(section):
+    section = section or {}
+    if section.get('state') == 'observed':
+        value = section.get('include_instructions')
+        declared = 'unobserved' if value is None else str(value).lower()
+        print(f"  Codex project: include_instructions={declared}; "
+              f"{int(section.get('total', 0))} rules declared (session effect unknown)")
+
+def render_hygiene_text(report: dict) -> None:
+    """Render report evidence through the terminal sanitization seam."""
+    summary = report.get("summary", {})
+    print(colors.COLORS.bold("Skill Hygiene Report"))
+    print(f"  scope: {_display(str(report.get('scope', '-')))}")
+    print(
+        "  observed records: {observed_records}; physical instances: {physical_instances}; "
+        "logical names: {logical_names}".format(**summary)
+    )
+    print(
+        "  findings: {finding_count} (errors {errors}, warnings {warnings}, info {informational}, "
+        "unavailable {unavailable})".format(**summary)
+    )
+    render_lockfile_text(report.get("lockfiles"))
+    render_claude_listing_text(report.get("claude_listing"))
+    render_agents_bridge_text(report.get("agents_bridge"))
+    render_codex_config_text(report.get("codex_config"))
+    render_codex_listing_text(report.get("codex_listing"))
+    render_skills_dir_plugins_text(report.get("skills_dir_plugins"))
+    render_grouped_personal_text(report.get('claude_grouped_folders'))
+    render_codex_project_text(report.get('codex_project_config'))
+    if summary.get("findings_truncated"):
+        print("  findings returned are bounded; inspect the JSON limits/degraded evidence")
+    for finding in report.get("findings", []):
+        print(
+            f"  [{_display(str(finding.get('severity', 'info')))}] "
+            f"{_display(str(finding.get('category', '')))}: "
+            f"{_display(str(finding.get('title', '')))}"
+        )
+        print(f"    {_home_display(str(finding.get('explanation', '')))}")
+        for instance in finding.get("instances", []):
+            location = instance.get("physical_path") or instance.get("path") or "path unavailable"
+            print(
+                f"    - {_display(str(instance.get('scope', '')))} / "
+                f"{_display(str(instance.get('name', '')))}: {_home_display(str(location))}"
+            )
+        print(f"    follow-up: {_home_display(str(finding.get('recommendation', '')))}")
+    if report.get("largest_instances"):
+        print("  context hotspots:")
+        for item in report["largest_instances"]:
+            location = item.get("physical_path") or item.get("path") or "path unavailable"
+            print(
+                f"    {_display(str(item.get('name', '')))}: {item.get('tokens', 0)} tokens "
+                f"({_home_display(str(location))})"
+            )
+    if report.get("degraded"):
+        print("  degraded evidence:")
+        for item in report["degraded"]:
+            print(f"    {_display(str(item.get('section', 'scan')))}: {_home_display(str(item.get('reason', '')))}")
+    if report.get("unavailable_signals"):
+        print("  unavailable evidence:")
+        for item in report["unavailable_signals"]:
+            print(
+                f"    {_display(str(item.get('signal', 'signal')))}: "
+                f"{_home_display(str(item.get('explanation', 'not observed')))}"
+            )
+
+def render_explain(report: dict) -> None:
+    """Human-readable effective-resolution report (read-only)."""
+    print(
+        f"effective resolution for consumer {colors.COLORS.green(report['label'])} "
+        f"({report['consumer']}) in {_home_display(report['project'] or '-')}"
+    )
+    print(f"  policy: {report['policy']}  resolution: {report['resolution']}")
+    print(f"  source: {report['source']}")
+    for name, entry in sorted(report["skills"].items()):
+        winner = entry.get("winner")
+        if winner:
+            print(
+                f"  {name}: {entry['resolution']} -> {winner['tier']} "
+                f"({_home_display(winner['path'])})"
+            )
+        else:
+            print(f"  {name}: {entry['resolution']} - {_home_display(entry['reason'])}")
+        for shadowed in entry.get("shadowed", []):
+            print(f"      shadowed by {entry['winner_tier']}: {_home_display(shadowed['path'])}")
+        for loaded in entry.get("also_loads", []):
+            print(
+                f"      also loads ({entry.get('also_loads_reason')}): "
+                f"{_home_display(loaded['path'])}"
+            )
+    for note in report.get("notes", []):
+        print(f"  note: {_home_display(note)}")
+    for warning in report.get("warnings", []):
+        print(f"  {colors.COLORS.yellow('warning:')} {_home_display(warning)}")
+
+def render_update_preview(result: dict) -> None:
+    """Render safe, ordered human-readable evidence for one update review."""
+    target = result.get("target") or {}
+    source = result.get("source") or {}
+    print(f"target: {_display(str(target.get('name', '-')))}")
+    print(f"scope: {_display(str(target.get('scope', '-')))}")
+    print(f"path: {_display(str(target.get('physical_path', '-')))}")
+    print(f"source: {_display(str(source.get('kind', '-')))} {_display(str(source.get('value', '-')))}")
+    print(f"review: {_display(str(result.get('review_state', '-')))}")
+    if result.get("review_expires_at"):
+        print(f"expires: {_display(str(result['review_expires_at']))}")
+    print(f"current hash: {_display(str(result.get('current_hash', '-')))}")
+    print(f"candidate hash: {_display(str(result.get('candidate_hash', '-')))}")
+    comparison = result.get("comparison") or {}
+    for key in ("added", "removed", "changed", "line_ending_only"):
+        values = comparison.get(key) or []
+        print(f"{key.replace('_', ' ')}: {', '.join(_display(str(value)) for value in values) or '-'}")
+    validation = result.get("validation") or {}
+    print(f"validation: {'valid' if validation.get('valid') else 'blocked'}")
+    for item in (validation.get("errors") or []) + (validation.get("warnings") or []):
+        print(f"  {_display(str(item.get('level', 'notice')))}: {_display(str(item.get('message', item)))}")
+    risk = result.get("risk") or {}
+    print(f"risk: {_display(str(risk.get('policy', 'advisory-only')))}")
+    for finding in risk.get("findings") or []:
+        print(f"  {_display(str(finding))}")
+    render_external_scan(result.get("external_scan"))
+    print(f"activation preserved: {'yes' if result.get('activation_preserved') else 'no'}")
+    print(f"snapshot required: {'yes' if result.get('snapshot_required_before_commit') else 'no'}")
+    print(f"commit allowed: {'yes' if result.get('commit_allowed') else 'no'}")
+    if result.get("review_id"):
+        print(f"apply with: jackfield update apply {_display(str(target.get('name', 'NAME')))} {result['review_id']} --scope {_display(str(target.get('scope', 'global')))} --yes")
+
+def render_external_scan(evidence: dict | None, indent: str = "") -> None:
+    """Print sanitized external-scanner evidence; untrusted text goes through _display."""
+    if not evidence:
+        return
+    status = _display(str(evidence.get("status", "-")))
+    print(f"{indent}external scan: {_display(str(evidence.get('tool', '-')))} {status} ({_display(str(evidence.get('mode', '-')))})")
+    print(f"{indent}  policy: {_display(str(evidence.get('policy', '-')))}")
+    if evidence.get("reason"):
+        print(f"{indent}  reason: {_display(str(evidence['reason']))}")
+    reported = evidence.get("reported") or {}
+    if reported:
+        print(f"{indent}  reported by tool: score {_display(str(reported.get('score', '-')))}, {_display(str(reported.get('recommendation', '-')))}")
+    for finding in evidence.get("findings") or []:
+        where = f"{finding.get('file') or '-'}:{finding.get('line') or '-'}"
+        print(f"{indent}  {_display(str(finding.get('severity', '-')))} {_display(str(finding.get('id', '-')))} {_display(where)} {_display(str(finding.get('finding') or finding.get('pattern') or ''))}")
+    if evidence.get("omitted"):
+        print(f"{indent}  ... {evidence['omitted']} more findings omitted")
+    for note in evidence.get("egress") or []:
+        print(f"{indent}  egress: {_display(str(note))}")
+
+
+def render_install_preview(plan: dict) -> None:
+    """Print the offline registry bridge preview (no network, no execution)."""
+    print("registry preview (offline — no registry request, no execution)")
+    print(f"  spec          {plan['spec']}")
+    if plan["registry_id"]:
+        print(f"  registry id   {plan['registry_id']}")
+    if plan["page_url"]:
+        print(f"  page          {plan['page_url']}")
+    for index, link in enumerate(plan["audit_links"]):
+        label = "audit" if index == 0 else ""
+        print(f"  {label:<13} {link['url']}")
+    print(f"  target scope  {plan['target_scope']}")
+    print(f"  install       {plan['install_command']}")
+    print(f"  hash          {plan['content_hash'] or 'not provided (registry reads need a Vercel OIDC token; deferred)'}")
+    print(f"  trust         {'confirmed' if plan['trust_confirmed'] else 'not confirmed'}")
+    for index, blocker in enumerate(plan["blockers"]):
+        label = "blocker" if index == 0 else ""
+        print(f"  {label:<13} {blocker}")
+    print(f"  policy        {plan['policy']}")

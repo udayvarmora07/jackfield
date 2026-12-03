@@ -142,11 +142,11 @@ class SkillsDirPluginSectionTests(_Fixture):
         self.assertEqual(self.report(root, "agents")["skills_dir_plugins"]["state"], "unavailable")
 
     def test_terminal_line_is_silent_without_plugins(self):
-        from skillsmgr import cli_handlers
+        from skillsmgr import cli_render
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            cli_handlers._render_skills_dir_plugins_text({"state": "observed", "total": 0, "plugins": []})
-            cli_handlers._render_skills_dir_plugins_text(
+            cli_render.render_skills_dir_plugins_text({"state": "observed", "total": 0, "plugins": []})
+            cli_render.render_skills_dir_plugins_text(
                 {"state": "observed", "total": 1,
                  "plugins": [{"dir": "my-plugin", "root_document": False, "nested_skills": 2}]})
         self.assertEqual(out.getvalue().count("\n"), 1)

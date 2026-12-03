@@ -8,7 +8,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from skillsmgr import cli_handlers, effective, native_state
+from skillsmgr import cli_render, effective, native_state
 from tests.test_codex_listing_and_size import _Fixture
 from tests.test_effective_explain_contracts import ExplainCase, tree_digest
 
@@ -65,7 +65,7 @@ class CodexConfiguredListingTests(_Fixture):
         self.assertEqual(config.read_bytes(), before)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            cli_handlers._render_codex_listing_text(section)
+            cli_render.render_codex_listing_text(section)
         self.assertIn("1 budget", out.getvalue())
         self.assertNotIn("2% rule", out.getvalue())
 
@@ -92,7 +92,7 @@ class CodexConfiguredListingTests(_Fixture):
                 self.assertFalse(self.findings(report, "codex-listing-budget"))
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
-                    cli_handlers._render_codex_listing_text(section)
+                    cli_render.render_codex_listing_text(section)
                 self.assertIn("budget unknown", out.getvalue())
                 self.assertNotIn("0 budget", out.getvalue())
 
