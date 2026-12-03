@@ -908,7 +908,7 @@ Name rule: `NAME_RE = ^[a-z0-9]+(-[a-z0-9]+)*$` (rejects `--`, leading/trailing 
 
 ## `search.py`
 
-Pattern `*` -> `.*`, `?` -> `.`, case-insensitive; repeated stars collapse, queries are limited to 200 characters and 10 effective stars, and invalid complexity raises `ValueError`. Scoring: 100 exact name, 90 fullmatch, 80 prefix, 70 name regex, 60 name substring, 40 description/body regex, 30 category regex, 25 description/body substring, 0 no match. `rank_results(records, term)` returns (record, score) tuples.
+Pattern `*` matches any run and `?` one character, neither across a newline, case-insensitive. `compile_wildcard` returns a `WildcardPattern` (`search`, `fullmatch`, both bool) that places each segment between stars atomically at its first position and searches from line starts only, so matching time is linear in text length; never join segments with a plain `.*` (it backtracks catastrophically). Repeated stars collapse, queries are limited to 200 characters and 10 effective stars, and invalid complexity raises `ValueError`. Scoring: 100 exact name, 90 fullmatch, 80 prefix, 70 name regex, 60 name substring, 40 description/body regex, 30 category regex, 25 description/body substring, 0 no match. `rank_results(records, term)` returns (record, score) tuples.
 
 ## `templates.py`
 

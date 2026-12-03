@@ -8,6 +8,12 @@ older duplicates of this queue, are archived at
 @docs/archive/task-history-through-2026-11-17.md. Archive checkboxes are dated
 records, not additional live work.
 
+## Wildcard search backtracking (2026-12-03)
+
+- [x] Make wildcard matching linear in text length (`skillsmgr/search.py`),
+  with a time-bound regression test. Record:
+  `docs/06-progress-log.md` → 2026-12-03.
+
 ## Redesign build (2026-11-27)
 
 - [x] Design every remaining page on the canvas (Round 7, 2026-11-30, canvas

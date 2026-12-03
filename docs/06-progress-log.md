@@ -34,6 +34,18 @@ six minutes. The ordinary runner now uses the existing nine-minute
 watchdog for the whole suite. Scenario timeouts and performance
 assertions keep their existing limits.
 
+## 2026-12-03 — Wildcard search no longer backtracks
+
+**[NOTE]** `a*a*a*b` against a 1024-character description ran for over 20
+seconds: each `*` became `.*` and a failing match retried every split, which
+the 10-star cap and star collapsing did not stop. `search.py` now places each
+segment between stars atomically and searches from line starts only; time is
+linear in text length (the slowest accepted pattern tried took about 1 s on
+1 MiB). `compile_wildcard` returns a `WildcardPattern` instead of
+`re.Pattern`; ranking, case folding, newline handling and limits are
+unchanged. Two tests: a child-process time bound (no SIGALRM, so it runs on
+Windows) and a seeded comparison with the naive translation.
+
 ## 2026-11-30 — Wireframe rebuilt from the finalized boards
 
 **[NOTE]** The first wireframe was drawn from notes and didn't match the

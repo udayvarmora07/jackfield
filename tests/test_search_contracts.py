@@ -7,6 +7,10 @@ import contextlib
 import io
 import json
 import os
+import random
+import re
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -77,7 +81,7 @@ class SearchContractCase(unittest.TestCase):
 class WildcardComplexityTests(SearchContractCase):
     def test_repeated_stars_are_collapsed_and_alternating_stars_are_bounded(self):
         repeated = compile_wildcard("a" + "*" * 198 + "b")
-        self.assertIsNotNone(repeated.fullmatch("a value between b"))
+        self.assertTrue(repeated.fullmatch("a value between b"))
 
         with self.assertRaisesRegex(ValueError, r"too many '\*'"):
             compile_wildcard("*a" * 11)
@@ -98,6 +102,65 @@ class WildcardComplexityTests(SearchContractCase):
     def test_boundary_length_and_star_count_are_accepted(self):
         self.assertIsNotNone(compile_wildcard("x" * 200))
         self.assertIsNotNone(compile_wildcard("*a" * 10))
+
+
+class WildcardMatchingTests(unittest.TestCase):
+    """Matching cost stays linear and keeps the plain ``.*``/``.`` meaning."""
+
+    def test_adversarial_patterns_finish_in_bounded_time(self):
+        # A child process, because a runaway match holds the GIL and cannot be
+        # interrupted from this one, and SIGALRM does not exist on Windows.
+        probe = r"""
+from skillsmgr.search import compile_wildcard, rank_results
+
+def score(field, text, term):
+    ranked = rank_results([{"name": "v", field: text}], term)
+    return [s for _, s in ranked]
+
+long_line = "a" * 200000
+many_lines = ("a" * 1000 + "\n") * 200
+assert score("description", "a" * 1024, "a*a*a*b") == []
+assert score("description", "a" * 200, "a*a*a*a*b") == []
+for term in ("a*b", "*b", "a*a*a*b", "a*" * 10 + "b", "*a" * 9 + "*b",
+             "a?*a?*a?*b", "a\n*a*a*b"):
+    for text in (long_line, many_lines):
+        assert score("body", text, term) == [], term
+        assert not compile_wildcard(term).fullmatch(text), term
+assert score("body", long_line + "b", "a*a*a*b") == [40]
+"""
+        root = Path(__file__).resolve().parent.parent
+        try:
+            done = subprocess.run(
+                [sys.executable, "-B", "-c", probe],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        except subprocess.TimeoutExpired:
+            self.fail("wildcard matching did not finish: backtracking is back")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_matches_agree_with_the_naive_translation(self):
+        def naive(pattern):
+            return re.compile(
+                "".join(
+                    ".*" if c == "*" else "." if c == "?" else re.escape(c)
+                    for c in re.sub(r"\*+", "*", pattern)
+                ),
+                re.IGNORECASE,
+            )
+
+        rng = random.Random(20261203)
+        for _ in range(4000):
+            pattern = "".join(rng.choices("aAb.*?\n", k=rng.randint(0, 8)))
+            text = "".join(rng.choices("aAbB.\n", k=rng.randint(0, 14)))
+            expected, actual = naive(pattern), compile_wildcard(pattern)
+            with self.subTest(pattern=pattern, text=text):
+                self.assertEqual(bool(actual.search(text)), bool(expected.search(text)))
+                self.assertEqual(
+                    bool(actual.fullmatch(text)), bool(expected.fullmatch(text))
+                )
 
 
 class SearchRankingTests(SearchContractCase):

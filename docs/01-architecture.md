@@ -41,7 +41,7 @@ jackfield/
     launcher_security.py # trusted PATH executable discovery for dev launchers
     frontmatter.py   # parse/dump SKILL.md YAML-ish frontmatter
     validator.py     # canonical name/field rules, Issue dataclass
-    search.py        # regex search + scoring
+    search.py        # wildcard search + scoring
     templates.py     # default template + template list/new
     colors.py        # TTY-aware color helpers
     webapp.py        # stdlib backend: routing + server (policy in web_*.py)
