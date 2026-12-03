@@ -65,7 +65,6 @@ _FIRST_PARTY_TOP_LEVEL_MARKDOWN = (
     "DEEP-AUDIT-2026-09-11.md",
     "skills-manager-threat-model.md",
     "security_best_practices_report.md",
-    "loop-engineering-findings.md",
 )
 
 
