@@ -727,14 +727,9 @@ def _key_finding(key: str, documenting: list[str], missing: list[str],
     )
 
 
-def _bounded_scope_names(unsupported: set[str]) -> list[str]:
-    """Sorted, length-bounded scope names for the unavailable signal."""
-    return sorted(bounded_text(name, 128) for name in unsupported)
-
-
 def _key_unavailable_signal(unsupported: set[str]) -> dict:
     """One bounded signal naming scopes with no documented key list."""
-    names = _bounded_scope_names(unsupported)
+    names = sorted(bounded_text(name, 128) for name in unsupported)
     signal = {
         "signal": "frontmatter-key-support",
         "explanation": "no documented frontmatter key list is recorded for scope(s): "

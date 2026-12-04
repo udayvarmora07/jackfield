@@ -30,11 +30,11 @@ def cleanup_store(tmp: str | Path) -> None:
     shutil.rmtree(tmp, ignore_errors=True)
 
 
-def start_server_thread(server: WebAppServer) -> threading.Thread:
+def start_server_thread(server: WebAppServer, poll_interval: float = 0.02) -> threading.Thread:
     """Serve the bound test socket with a short idle shutdown poll."""
     thread = threading.Thread(
         target=server.httpd.serve_forever,
-        kwargs={"poll_interval": 0.02},
+        kwargs={"poll_interval": poll_interval},
         daemon=True,
     )
     thread.start()

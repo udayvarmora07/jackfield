@@ -24,6 +24,7 @@ from statistics import median
 from threading import Thread
 from urllib.request import urlopen
 
+from smoke_fixtures import start_server_thread, stop_server
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
 
@@ -143,20 +144,8 @@ def _inventory_store(data_dir: Path) -> Store:
 
 
 def _inventory_server(store: Store) -> tuple[WebAppServer, Thread]:
-    """Start a fresh loopback server with a short shutdown poll interval."""
     server = WebAppServer(store, port=0)
-    thread = Thread(
-        target=server.httpd.serve_forever,
-        kwargs={"poll_interval": 0.01},
-        daemon=True,
-    )
-    thread.start()
-    return server, thread
-
-
-def _close_inventory_server(server: WebAppServer, thread: Thread) -> None:
-    server.shutdown()
-    thread.join(timeout=5)
+    return server, start_server_thread(server, poll_interval=0.01)
 
 
 def _inventory_count(route: str, payload: dict | list) -> int | None:
@@ -212,7 +201,7 @@ def _measure_inventory_request(
                 "error_type": type(exc).__name__}
     finally:
         if owns_server:
-            _close_inventory_server(server, thread)
+            stop_server(server, thread)
 
 
 def _build_inventory_fixture(size: int, workspace: Path) -> tuple[Store, dict]:
@@ -300,7 +289,7 @@ def _sample_inventory_routes(
                     for sample_number in range(1, samples + 1)
                 )
             finally:
-                _close_inventory_server(server, thread)
+                stop_server(server, thread)
         else:
             warm_rows = [
                 _empty_inventory_sample(sample_number, "insufficient runtime budget for request timeout")
@@ -477,8 +466,7 @@ def run_fixture(kind: str) -> dict:
         os.environ["HOME"] = str(workspace / "home")
         store, fixture = _build_fixture(kind, workspace)
         server = WebAppServer(store, port=0)
-        thread = Thread(target=server.serve_forever, daemon=True)
-        thread.start()
+        thread = start_server_thread(server)
         probes = []
         for route in (
             "/api/scopes",
@@ -505,10 +493,8 @@ def run_fixture(kind: str) -> dict:
         }
         return fixture
     finally:
-        if server is not None:
-            server.shutdown()
-        if thread is not None:
-            thread.join(timeout=5)
+        if server is not None and thread is not None:
+            stop_server(server, thread)
         if original_home is None:
             os.environ.pop("HOME", None)
         else:

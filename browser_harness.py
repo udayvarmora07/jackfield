@@ -24,9 +24,9 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from threading import Thread
 from contextlib import contextmanager
 
+from smoke_fixtures import start_server_thread, stop_server
 from skillsmgr.launcher_security import trusted_executable, untrusted_reason
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
@@ -444,8 +444,7 @@ def run() -> int:
             unaddressable.mkdir(parents=True, exist_ok=True)
             (unaddressable / "SKILL.md").write_text("---\nname: not-addressable\ndescription: observed\n---\n", encoding="utf-8")
         server = WebAppServer(store, port=0)
-        server_thread = Thread(target=server.serve_forever, daemon=True)
-        server_thread.start()
+        server_thread = start_server_thread(server)
         profile = Path(directory) / "chrome"
         # Chrome's stderr is captured rather than discarded.  When the browser
         # cannot start, "Chrome exited before DevTools became available" on its
@@ -481,15 +480,13 @@ def run() -> int:
             empty_store = Store(empty_data)
             empty_store.init_db()
             empty_server = WebAppServer(empty_store, port=0)
-            empty_thread = Thread(target=empty_server.serve_forever, daemon=True)
-            empty_thread.start()
+            empty_thread = start_server_thread(empty_server)
             try:
                 scenario_results["empty"] = _run_probe(
                     empty_server.url, 1280, 900, port, scenario="empty"
                 )
             finally:
-                empty_server.shutdown()
-                empty_thread.join(timeout=5)
+                stop_server(empty_server, empty_thread)
 
             all_results = [*results, *scenario_results.values()]
             failures = [r for r in all_results if r["errors"] or r["failed"] or r["document"]["overflow"]]
@@ -498,8 +495,7 @@ def run() -> int:
         finally:
             _stop_process(chrome, "chrome")
             chrome_log.close()
-            server.shutdown()
-            server_thread.join(timeout=5)
+            stop_server(server, server_thread)
 
 
 if __name__ == "__main__":
