@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import cli, cli_handlers, cli_output, context, scopes
+from skillsmgr import cli, cli_render, cli_output, context, scopes
 from skillsmgr.store import Store
 
 
@@ -233,7 +233,7 @@ class FirstRunGuidanceTests(unittest.TestCase):
             with self.subTest(chars=chars, budget=budget):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
-                    cli_handlers._render_claude_listing_text({
+                    cli_render.render_claude_listing_text({
                         "listing_chars": chars, "status": "unknown" if not budget else "within_budget",
                         "budget": {"budget_chars_estimate": budget},
                         "name_only_candidates": {"total": 1}})

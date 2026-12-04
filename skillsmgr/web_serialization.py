@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .web_security import RequestError
-from .errors import StoreError
+from .errors import RequestError, StoreError
 
 
 def json_bytes(obj: Any, *, compact: bool = False) -> bytes:

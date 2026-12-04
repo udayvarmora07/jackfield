@@ -191,7 +191,7 @@ class CodexExplicitCliTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_handlers
+        from skillsmgr import cli_render
 
         section = {
             "status": "unknown", "listed_skills": 3, "listing_tokens_estimate": 123,
@@ -200,7 +200,7 @@ class CodexExplicitCliTextTests(unittest.TestCase):
         }
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
-            cli_handlers._render_codex_listing_text(section)
+            cli_render.render_codex_listing_text(section)
         out = buffer.getvalue()
         self.assertIn("Codex listing: unknown (2 unread metadata)", out)
         self.assertIn("known subtotal ~123 tokens vs 800 budget", out)
@@ -211,11 +211,11 @@ class CodexExplicitCliTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_handlers
+        from skillsmgr import cli_render
 
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
-            cli_handlers._render_codex_listing_text({
+            cli_render.render_codex_listing_text({
                 "status": "within_budget", "listed_skills": 1,
                 "listing_tokens_estimate": 10, "unknown_metadata": {"total": 0},
                 "budget": {"budget_tokens": 800, "basis": "observed user cap"},
@@ -227,13 +227,13 @@ class CodexExplicitCliTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_handlers
+        from skillsmgr import cli_render
 
         section = {"status": "no_instances", "explicit_only": {
             "names": [f"q{i}\x1b[2K" for i in range(7)], "total": 9, "omitted": 2}}
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
-            cli_handlers._render_codex_listing_text(section)
+            cli_render.render_codex_listing_text(section)
         out = buffer.getvalue()
         self.assertNotIn("Codex listing:", out)
         self.assertIn("Codex explicit-only", out)

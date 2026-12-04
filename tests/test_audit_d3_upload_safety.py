@@ -146,6 +146,14 @@ class UploadPathPolicyParityTests(unittest.TestCase):
         stage.assert_not_called()
         self.assertEqual(installed, [])
 
+    def test_an_error_raised_by_the_caller_is_not_relabelled_as_a_staging_failure(self):
+        for error in (OSError("disk exploded"), ValueError("caller said no")):
+            with self.subTest(error=type(error).__name__):
+                with self.assertRaises(type(error)) as raised:
+                    with staged_single_skill([_part("good/SKILL.md")]):
+                        raise error
+                self.assertIs(raised.exception, error)
+
 
 class UnsafeUploadOverHTTPTests(unittest.TestCase):
     """The live route must not answer 200 with a lying payload."""

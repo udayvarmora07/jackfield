@@ -1,6 +1,7 @@
 """Static completion must match the actual parser and never execute input."""
 import argparse
 import contextlib
+import importlib.util
 import io
 from pathlib import Path
 import re
@@ -42,6 +43,12 @@ class ShellCompletionTests(unittest.TestCase):
             actual = {path: (set(words.split()), set(values.split())) for path, words, values in rows}
             self.assertEqual(len(rows), len(actual), filename)
             self.assertEqual(actual, expected, filename)
+
+    def test_checked_in_scripts_are_what_the_generator_produces(self):
+        spec = importlib.util.spec_from_file_location("gen_completions", ROOT / "tools" / "gen_completions.py")
+        generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generator)
+        self.assertEqual(generator.stale(), [])
 
     def test_parser_enables_supported_suggestions_without_dispatch(self):
         parser = build_parser()

@@ -362,7 +362,7 @@ class LifecycleCliTests(unittest.TestCase):
         self.assertEqual(report["inventory"]["agents"]["status"], "not-scanned")
 
     def test_candidates_repeat_a_partial_scopes_scan_for_an_equivalent_alias(self):
-        from skillsmgr import cli_lifecycle, scopes
+        from skillsmgr import lifecycle_inventory, scopes
 
         root = self.project / "skills"
         root.mkdir()
@@ -375,7 +375,7 @@ class LifecycleCliTests(unittest.TestCase):
             return []
 
         observed = {}
-        self.assertEqual(list(cli_lifecycle._candidate_inventory(descriptors, inventory, observed, scan)), [])
+        self.assertEqual(list(lifecycle_inventory.candidate_inventory(descriptors, inventory, observed, scan)), [])
         self.assertEqual([inventory[scope]["status"] for scope in ("claude-code", "codex")], ["partial", "scanned"])
         self.assertEqual(observed, {"claude-code": root, "codex": root})
 

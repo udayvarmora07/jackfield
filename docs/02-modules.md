@@ -458,7 +458,7 @@ archive boundary remain in @docs/ADR-004-team-sharing-signed-bundles.md.
 
 ## `web_security.py`, `web_serialization.py`, `web_upload.py`
 
-Private stdlib-only web policy modules. They own loopback **request** validation (`web_security.validate_request` runs for `GET`/`HEAD` as well as the mutating verbs; `validate_mutation_request` is kept only as an alias), JSON body/response helpers, multipart parsing, bounded upload staging, and per-skill upload results. Upload staging decides each destination path before writing (`web_upload._stage_path`), so a filename that is both a file and a directory in one upload — in either part order — is a clean `400` naming the conflict rather than a raw `IsADirectoryError` HTTP 500, and no raw exception text becomes the client's error message (SEC-6). `webapp.py` retains compatibility wrappers and route ownership.
+Private stdlib-only web policy modules. They own loopback **request** validation (`web_security.validate_request` runs for `GET`/`HEAD` as well as the mutating verbs; `validate_mutation_request` is kept only as an alias), JSON body/response helpers, multipart parsing, bounded upload staging, and per-skill upload results. Upload staging decides each destination path before writing (`web_upload._plan_staging`), so a filename that is both a file and a directory in one upload — in either part order — is a clean `400` naming the conflict rather than a raw `IsADirectoryError` HTTP 500, and no raw exception text becomes the client's error message (SEC-6). `webapp.py` retains compatibility wrappers and route ownership.
 
 ## `diagnostics.py`
 

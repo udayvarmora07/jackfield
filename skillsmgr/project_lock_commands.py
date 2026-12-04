@@ -30,14 +30,11 @@ def verify_project_lock(project_root: str | Path) -> dict:
     """Return lock evidence and whether all entries were verified, without writes."""
     project = Path(project_root).expanduser()
     lock = lockfiles.read_lock(project / lockfiles.PROJECT_LOCK_FILENAME, kind="project")
-    token = lockfiles.REQUEST_BUDGET.set(lockfiles.RequestBudget())
-    try:
+    with lockfiles.request_budget():
         result = lockfiles.evaluated_lock(
             lock, project / ".agents" / "skills",
             "portable" if lock.get("version") == 2 else "computed",
         )
-    finally:
-        lockfiles.REQUEST_BUDGET.reset(token)
     for row, entry in zip(result["entries"], lock["entries"]):
         skill = project / ".agents" / "skills" / entry["installed_name"]
         if row["present"] and not _has_contained_document(skill):
@@ -134,12 +131,9 @@ def _write_plan(project_root, names, local_sources):
         raise lockfiles.LockfileError("local sources must name selected skills")
     before, document = _read_document(project)
     original = json.dumps(document, ensure_ascii=False, indent=2)
-    token = lockfiles.REQUEST_BUDGET.set(lockfiles.RequestBudget())
-    try:
+    with lockfiles.request_budget():
         for name in names:
             _update_entry(project, document, name, sources)
-    finally:
-        lockfiles.REQUEST_BUDGET.reset(token)
     updated = json.dumps(document, ensure_ascii=False, indent=2)
     after = before if before is not None and original == updated else (updated + "\n").encode("utf-8")
     if len(after) > lockfiles.MAX_LOCK_BYTES:

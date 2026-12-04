@@ -13,7 +13,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from skillsmgr import context
-from skillsmgr import cli_handlers, hygiene, scopes
+from skillsmgr import cli_render, hygiene, scopes
 
 DOCUMENT = "---\nname: {name}\ndescription: Use {name} when testing the bridge.\n---\n# {name}\n"
 
@@ -132,7 +132,7 @@ class AgentsBridgeTests(unittest.TestCase):
     def test_cli_prints_one_summary_line(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
-            cli_handlers._render_agents_bridge_text(self._report()["agents_bridge"])
+            cli_render.render_agents_bridge_text(self._report()["agents_bridge"])
         self.assertEqual(
             buffer.getvalue().strip(),
             "Claude Code cannot see 1 skill that is only in ~/.agents/skills "

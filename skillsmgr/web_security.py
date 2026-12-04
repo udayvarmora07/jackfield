@@ -7,19 +7,24 @@ owns the configured host/origin sets.
 
 from __future__ import annotations
 
+import ipaddress
 import os
+import socket
 from typing import Mapping
 from urllib.parse import urlparse
 
-from .errors import StoreError
+from .errors import RequestError
+
+DEFAULT_PORT = 8765
 
 
-class RequestError(StoreError):
-    """A clean HTTP error raised while validating an incoming request."""
-
-    def __init__(self, status: int, message: str):
-        super().__init__(message)
-        self.status = status
+def is_loopback_host(host: str) -> bool:
+    """Whether ``host`` is ``localhost`` or a loopback address; the one policy both launchers use."""
+    name = host.strip().lower()
+    try:
+        return name == "localhost" or ipaddress.ip_address(name).is_loopback
+    except ValueError:
+        return False
 
 
 def validate_request(
@@ -79,8 +84,6 @@ def _proc_address(host: str, port: int) -> str | None:
     address, each formatted in host byte order (little-endian on every Linux
     platform this runs on), followed by the port in hex.
     """
-    import socket
-
     for family, width in ((socket.AF_INET, 4), (socket.AF_INET6, 16)):
         try:
             raw = socket.inet_pton(family, host)

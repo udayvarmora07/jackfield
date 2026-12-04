@@ -7,7 +7,6 @@ software, never a public service.
 
 from __future__ import annotations
 
-import ipaddress
 import os
 import re
 import select
@@ -27,10 +26,13 @@ from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
 from .store import Store, StoreError, SkillNotFound
 from .loader import scan_dir
-from .tokens import DEFAULT_WINDOW, aggregate, estimate, window_name
+from . import inventory
+from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .diagnostics import diagnose as _diagnose
 from .launcher_security import trusted_executable
-from .web_security import RequestError, require_same_user, validate_request
+from .web_security import (
+    DEFAULT_PORT, RequestError, is_loopback_host, require_same_user, validate_request,
+)
 from .web_serialization import json_bytes, parse_json_object
 from .adapters import project_observation, workspaces_payload
 from .catalog import delete_profile, enrich_rows, load_catalog, profile_preview, save_profile, update_tags
@@ -41,7 +43,7 @@ from .skill_reader import read_skill_view
 from .source_update import cancel_update_review, commit_update_review, list_update_snapshots, prepare_local_update, prepare_snapshot_update, read_update_review
 from .templates import create_template, list_templates, read_template, template_path
 from .validator import validate_skill
-from .web_upload import MAX_UPLOAD_BYTES, parse_multipart, staged_single_skill, upload_folder
+from .web_upload import MAX_UPLOAD_BYTES, multipart_boundary, parse_multipart, staged_single_skill, upload_folder
 
 _WEBUI_DIR = Path(__file__).resolve().parent / "webui"
 _STATIC_TYPES = {
@@ -123,19 +125,6 @@ def _install_command(data: dict) -> tuple[str, str, list[str]]:
     return source, runner, cmd_parts
 
 
-def _registry_operation_kind(data: dict) -> str | None:
-    """Validate and identify a registry operation in an install payload."""
-    for flag in ("browse", "curated", "fetch"):
-        if flag in data and not isinstance(data[flag], bool):
-            raise StoreError(f"{flag} must be a boolean")
-    operations = [flag for flag in ("browse", "curated", "fetch") if data.get(flag)]
-    if data.get("search") is not None:
-        operations.append("search")
-    if len(operations) > 1:
-        raise StoreError("install accepts only one registry operation")
-    return operations[0] if operations else None
-
-
 def _option_list(value) -> list | None:
     """Coerce one repeated install option into a list, or drop it.
 
@@ -147,27 +136,9 @@ def _option_list(value) -> list | None:
     return [value] if isinstance(value, str) else None
 
 
-def _registry_read_result(client, operation: str, data: dict, allow_stale: bool) -> dict:
-    """Run a read-only registry operation from an install payload."""
-    if operation == "browse":
-        return client.browse(
-            page=data.get("page", 0), per_page=data.get("per_page", 25),
-            view=data.get("view", "all-time"), allow_stale=allow_stale,
-        )
-    if operation == "search":
-        if not isinstance(data.get("search"), str):
-            raise StoreError("search must be a string")
-        return client.search(
-            data["search"], limit=data.get("limit", 50), owner=data.get("owner"),
-            allow_stale=allow_stale,
-        )
-    if operation == "curated":
-        return client.curated(allow_stale=allow_stale)
-
-
 def _registry_install_result(store: Store, data: dict) -> dict | None:
     """Handle registry operations carried by the existing install route."""
-    operation = _registry_operation_kind(data)
+    operation = install.registry_operation(data)
     if operation is None:
         return None
     if data.get("run") or data.get("preview"):
@@ -184,7 +155,8 @@ def _registry_install_result(store: Store, data: dict) -> dict | None:
             allow_stale=allow_stale,
             external_scan=scan_options(data.get("external_scan")),
         )
-    return _registry_read_result(install.registry_client(store), operation, data, allow_stale)
+    params = {"limit": 50, "owner": None, **data}
+    return install.read_registry(install.registry_client(store), operation, params, allow_stale)
 
 
 def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
@@ -212,8 +184,7 @@ def _doctor_query(qs: dict) -> tuple[str, bool, str]:
 
 def _validated_doctor_query(qs: dict) -> tuple[str, bool, str]:
     scope, hygiene, consumer = _doctor_query(qs)
-    if hygiene and consumer:
-        raise StoreError("doctor hygiene cannot be combined with explain")
+    doctor.reject_hygiene_with_explain(hygiene, consumer)
     return scope, hygiene, consumer
 
 
@@ -371,11 +342,6 @@ def _enrich_rows_with_tokens(store: Store, rows: list[dict], label: str) -> None
             row.setdefault("chars", 0)
 
 
-def _enrich_rows_with_catalog(store: Store, rows: list[dict]) -> None:
-    """Attach manager-owned tags without changing skill or index authority."""
-    enrich_rows(rows, data_dir=store.data_dir)
-
-
 # Stable machine codes for the one error shape, so a client can branch on
 # ``code`` for every route (docs/24 §D3-7).
 def _error_payload(status: int, message: object, code: str | None = None) -> dict:
@@ -414,6 +380,7 @@ _STATUS_CODES = {
 
 
 _INT_RE = re.compile(r"^[0-9]+$")
+_SHA256_HEX = re.compile(r"[a-f0-9]{64}")
 
 
 def _int_param(qs: dict[str, list[str]], name: str, default: int, *, maximum: int | None = None) -> int:
@@ -543,7 +510,7 @@ def _skill_detail_payload(store: Store, name: str, qs: dict[str, list[str]]) -> 
             raise RequestError(400, "Select one skill folder to read.")
         return read_skill_view(scope, name, targets[0])
     record = scopes.get_skill(scope, name)
-    _enrich_rows_with_catalog(store, [record])
+    enrich_rows([record], data_dir=store.data_dir)
     return record
 
 
@@ -642,18 +609,11 @@ def _expected_skill_edit(data: dict, hash_field: str = "content_hash") -> dict:
         raise StoreError("expected must be an object")
     folder = _expected_folder(value.get("path"), "expected.path")
     digest = value.get(hash_field)
-    if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+    if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest):
         raise StoreError(f"expected.{hash_field} must be a SHA-256 hash")
     return {"expected": (str(folder), digest)}
 
 
-def _head_safe_body(command: str, body: bytes) -> bytes:
-    """Return the bytes to write for *command*: none at all for HEAD (BUG-9)."""
-    return b"" if command == "HEAD" else body
-
-
-#: BUG-9: the verbs this server routes, advertised on a 405.
-_ALLOWED_METHODS = "GET, HEAD, POST, PATCH, PUT, DELETE"
 _METHOD_NOT_ALLOWED_BODY = b'{"error": "method not allowed"}'
 
 MAX_BODY_BYTES = MAX_UPLOAD_BYTES
@@ -676,31 +636,36 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def store(self) -> Store:
         return self.server.store  # type: ignore[attr-defined]
 
+    @property
+    def diagnostics_roots(self) -> list[Path]:
+        return self.server.diagnostics_roots  # type: ignore[attr-defined]
+
     # -- plumbing ---------------------------------------------------------
 
     def log_message(self, fmt, *args):  # quiet by default
         pass
 
-    def _send(self, status: int, body: bytes, ctype: str = "application/json; charset=utf-8",
-              extra_headers: dict[str, str] | None = None):
+    def _begin_response(self, status: int, ctype: str, length: int,
+                        extra_headers: dict[str, str] | None = None) -> None:
+        """Send the status line and every header: the one place a response starts."""
         self.send_response(status)
         self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         # Added after the status line: a header set before ``send_response``
         # lands in the buffer ahead of it and corrupts the response.
-        self._send_extra_headers(extra_headers)
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self._send_security_headers()
         self.end_headers()
+
+    def _send(self, status: int, body: bytes, ctype: str = "application/json; charset=utf-8",
+              extra_headers: dict[str, str] | None = None):
+        self._begin_response(status, ctype, len(body), extra_headers)
         # A HEAD response carries the same headers as the equivalent GET but no
         # body (BUG-9); Content-Length still describes the entity that a GET
         # would have returned.
-        self._write_body(_head_safe_body(self.command, body))
-
-    def _send_extra_headers(self, extra_headers: dict[str, str] | None) -> None:
-        """Emit per-response headers (``X-Total-Count`` and friends)."""
-        for name, value in (extra_headers or {}).items():
-            self.send_header(name, value)
+        self._write_body(b"" if self.command == "HEAD" else body)
 
     def _write_body(self, body: bytes) -> None:
         """Write a response without treating a disconnected client as a bug."""
@@ -753,15 +718,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 dest=Path(staging) / f"{'full-export' if full else 'export'}.tar.gz",
                 full=full,
             )
-            self.send_response(200)
-            self.send_header("Content-Type", "application/gzip")
-            self.send_header(
-                "Content-Disposition", f'attachment; filename="{archive.name}"'
+            self._begin_response(
+                200, "application/gzip", archive.stat().st_size,
+                {"Content-Disposition": f'attachment; filename="{archive.name}"'},
             )
-            self.send_header("Content-Length", str(archive.stat().st_size))
-            self.send_header("Cache-Control", "no-store")
-            self._send_security_headers()
-            self.end_headers()
             if self.command != "HEAD":
                 self._stream_file(archive)
         finally:
@@ -852,13 +812,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._serve(self._require_post_media_type, self._route_post)
 
     def do_PATCH(self):
-        self._serve(self._route_patch)
+        self._serve(lambda: self._dispatch("PATCH"))
 
     def do_DELETE(self):
-        self._serve(self._route_delete)
+        self._serve(lambda: self._dispatch("DELETE"))
 
     def do_PUT(self):
-        self._serve(self._route_put)
+        self._serve(lambda: self._dispatch("PUT"))
 
     def do_HEAD(self):
         """Answer HEAD like the equivalent GET, headers only (BUG-9).
@@ -877,14 +837,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _method_not_allowed(self) -> None:
         """Refuse an unrouted verb with the standard policy and headers."""
-        self.send_response(405)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Allow", _ALLOWED_METHODS)
-        self.send_header("Content-Length", str(len(_METHOD_NOT_ALLOWED_BODY)))
-        self.send_header("Cache-Control", "no-store")
-        self._send_security_headers()
-        self.end_headers()
-        self._write_body(_METHOD_NOT_ALLOWED_BODY)
+        self._send(405, _METHOD_NOT_ALLOWED_BODY, extra_headers={"Allow": _ALLOWED_METHODS})
 
     def _require_post_media_type(self) -> None:
         """Every POST must declare ``application/json``, body or not (R9/S4).
@@ -912,7 +865,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         elif isinstance(exc, ValueError):
             self._send_error(400, str(exc))
         else:
-            print(f"webui internal error: {exc!r}", file=sys.stderr)
+            _diagnose("webui internal error", exc)
             self._send_error(500, "internal error")
 
 
@@ -989,180 +942,118 @@ class WebAppHandler(BaseHTTPRequestHandler):
         )
         return True
 
-    # -- GET routes -------------------------------------------------------
+    # -- routes -----------------------------------------------------------
+    #
+    # Every handler takes ``(self, parts, qs)`` and answers the request itself.
+    # Which handler runs is decided only by ``_ROUTES`` at the end of the file.
 
-    def _route_source_update_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
-        if len(parts) == 4 and parts[:3] == ["api", "source-updates", "reviews"]:
-            self._send_json(read_update_review(self.store.data_dir, parts[3]))
-            return True
-        if parts == ["api", "source-updates", "snapshots"]:
-            name = (qs.get("name", [""])[0] or "").strip()
-            scope = _scope_param(qs)
-            target_path = qs.get("target_path", [None])[0] or None
-            snapshots = list_update_snapshots(self.store.data_dir, name, scope, target_path=target_path)
-            self._send_json({"name": name, "scope": scope, "snapshots": snapshots})
-            return True
-        return False
+    def _dispatch(self, method: str, ai_route=None) -> None:
+        """Run the handler whose path pattern matches, else the AI routes, else 404."""
+        parts = self._parts()
+        qs = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+        for pattern, handler in _ROUTES[method]:
+            if len(pattern) == len(parts) and all(want in ("*", got) for want, got in zip(pattern, parts)):
+                handler(self, parts, qs)
+                return
+        if ai_route is None or not ai_route(parts):
+            self._send_error(404, "unknown endpoint", code="unknown_endpoint")
 
-# -- GET routes -------------------------------------------------------
+    def _source_update_review_get(self, parts, qs):
+        self._send_json(read_update_review(self.store.data_dir, parts[3]))
 
-    def _route_library_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
-        """Serve the root/workspace discovery reads.
+    def _source_update_snapshots_get(self, parts, qs):
+        name = (qs.get("name", [""])[0] or "").strip()
+        scope = _scope_param(qs)
+        target_path = qs.get("target_path", [None])[0] or None
+        snapshots = list_update_snapshots(self.store.data_dir, name, scope, target_path=target_path)
+        self._send_json({"name": name, "scope": scope, "snapshots": snapshots})
 
-        Three exact two-segment paths that answer "what can this manager see":
-        the agent scopes, the manager-owned catalog, and the adapter catalog
-        with an optional contained project.  They are one guard because they
-        share a shape and a purpose, not because they share code.
-        """
-        routes = (
-            (["api", "scopes"], lambda: _scope_summary(self.store)),
-            (["api", "catalog"], lambda: load_catalog(self.store.data_dir)),
-            (["api", "workspaces"], lambda: self._workspaces(qs)),
-            (["api", "tracking"], lambda: tracking.report(self.store.data_dir, self.store.skills_dir)),
-        )
-        for path, route in routes:
-            if parts == path:
-                self._send_json(route())
-                return True
-        return False
+    def _scopes_get(self, parts, qs):
+        self._send_json(_scope_summary(self.store))
 
-    def _workspaces(self, qs: dict[str, list[str]]) -> dict:
+    def _catalog_get(self, parts, qs):
+        self._send_json(load_catalog(self.store.data_dir))
+
+    def _tracking_get(self, parts, qs):
+        self._send_json(tracking.report(self.store.data_dir, self.store.skills_dir))
+
+    def _workspaces_get(self, parts, qs):
         """The adapter catalog plus a contained project, without untracked agents."""
         project = (qs.get("project", [""])[0] or "").strip() or None
-        roots = getattr(self.server, "diagnostics_roots", None) or [self.store.data_dir]
-        payload = workspaces_payload(project, roots)
-        overlay = getattr(self.server, "tracking_overlay", None)
-        if overlay is not None:
-            keep = tracking.adapters_filter(overlay.view())
-            payload["adapters"] = [record for record in payload["adapters"] if keep(record)]
-        return payload
+        payload = workspaces_payload(project, self.diagnostics_roots)
+        keep = tracking.adapters_filter(self.server.tracking_overlay.view())  # type: ignore[attr-defined]
+        payload["adapters"] = [record for record in payload["adapters"] if keep(record)]
+        self._send_json(payload)
 
-    def _route_profile_preview_get(self, parts: list[str]) -> bool:
-        """Serve ``GET /api/catalog/profiles/<name>/preview``.
+    def _profile_preview_get(self, parts, qs):
+        profile_name = parts[3]
+        profile = load_catalog(self.store.data_dir)["profiles"].get(profile_name)
+        if profile is None:
+            raise SkillNotFound(f"profile '{profile_name}' not found")
+        self._send_json({"name": profile_name, **profile_preview(profile, scopes.list_all())})
 
-        The only reason this is not in ``_route_library_get`` is its shape: a
-        five-segment path, so it cannot be confused with the exact two-segment
-        reads beside it.
-        """
-        if len(parts) == 5 and parts[:3] == ["api", "catalog", "profiles"] and parts[4] == "preview":
-            profile_name = parts[3]
-            profile = load_catalog(self.store.data_dir)["profiles"].get(profile_name)
-            if profile is None:
-                raise SkillNotFound(f"profile '{profile_name}' not found")
-            self._send_json({"name": profile_name, **profile_preview(profile, scopes.list_all())})
-            return True
-        return False
-
-    def _route_skills_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
+    def _skills_get(self, parts, qs):
         """Serve ``GET /api/skills`` -- the list/search page for every scope.
 
-        Four scope modes and a search variant in each.  Reads are per scope:
-        ``all`` merges, a named agent scope reads that root, and the default
-        goes through the scope adapter so wildcard validation and body-aware
-        ranking share one ``StoreError`` seam.  Token and catalog enrichment
-        run per branch because the merged and agent rows already carry their
-        own token counts.
+        Reads are per scope: ``all`` merges, a named agent scope reads that
+        root, and the default goes through the scope adapter so wildcard
+        validation and body-aware ranking share one ``StoreError`` seam.  Token
+        enrichment runs only for global rows; merged and agent rows already
+        carry their own token counts.
         """
-        if parts != ["api", "skills"]:
-            return False
         _body_param(qs)  # reject a malformed ``body`` before scanning anything
         scope = (qs.get("scope", [""])[0] or "").strip()
         q = (qs.get("q", [""])[0] or "").strip()
-        if scope == "all":
-            if q:
-
-                rows = scopes.search_all(q, scope_id="all", store=self.store)
-            else:
-
-                rows = scopes.list_all()
-            _enrich_rows_with_catalog(self.store, rows)
-            self._send_page(rows, qs)
-            return True
         if scope and scope != "global":
-
-            if q:
-                rows = scopes.search_all(q, scope_id=scope)
-            else:
-                rows = scopes.scan_scope(scope)
-            _enrich_rows_with_catalog(self.store, rows)
-            self._send_page(rows, qs)
-            return True
-        # scope == "" or "global": use the scope adapter so wildcard
-        # validation and body-aware ranking share one StoreError seam.
-        if q:
-
-            rows = scopes.search_all(q, scope_id="global", store=self.store)
-            for r in rows:
-                r.setdefault("scope", "global")
-                r.setdefault("scope_label", "Global")
-            # Add token enrichment from actual files
-            _enrich_rows_with_tokens(self.store, rows, "all-scope list")
-            _enrich_rows_with_catalog(self.store, rows)
-            self._send_page(rows, qs)
+            rows = scopes.search_all(q, scope_id=scope, store=self.store) if q else scopes.rows_for_scope(scope)
         else:
-            rows = self.store.list()
-            for r in rows:
-                r.setdefault("scope", "global")
-                r.setdefault("scope_label", "Global")
-            # Token enrichment for list rows
+            if q:
+                rows = scopes.search_all(q, scope_id="global", store=self.store)
+            else:
+                rows = self.store.list()
+                for r in rows:
+                    r.setdefault("scope", "global")
+                    r.setdefault("scope_label", "Global")
             _enrich_rows_with_tokens(self.store, rows, "global list")
-            _enrich_rows_with_catalog(self.store, rows)
-            self._send_page(rows, qs)
-        return True
+        enrich_rows(rows, data_dir=self.store.data_dir)
+        self._send_page(rows, qs)
 
-    def _route_search_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
+    def _search_get(self, parts, qs):
         """Serve ``GET /api/search`` -- ranked rows, no paging.
 
         Distinct from ``GET /api/skills?q=`` because it is unpaged.  The query
         bound is enforced by ``scopes.search_all`` before any work.
         """
-        if parts != ["api", "search"]:
-            return False
         scope = _scope_param(qs)
         rows = scopes.search_all(qs.get("q", [""])[0], scope_id=scope, store=self.store)
-        _enrich_rows_with_catalog(self.store, rows)
+        enrich_rows(rows, data_dir=self.store.data_dir)
         self._send_json(rows)
-        return True
 
-    def _route_skill_raw_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
-        """Serve ``GET /api/skills/<name>/raw`` -- the document as text/plain.
-
-        The global branch resolves through ``Store.get()`` before it builds any
-        filesystem path, so the decoded path segment is validated by the
-        canonical name guard before it can reach a read.
-        """
-        if len(parts) != 4 or parts[:2] != ["api", "skills"] or parts[3] != "raw":
-            return False
+    def _skill_raw_get(self, parts, qs):
+        """Serve ``GET /api/skills/<name>/raw`` -- the document as text/plain."""
         scope = _scope_param(qs)
         if scope != "global":
             raw = scopes.get_raw(scope, parts[2])
             self._send(200, raw.encode("utf-8"), "text/plain; charset=utf-8")
-            return True
+            return
         # Resolve through Store.get() first so the decoded path segment is
-        # validated before it can be used for a filesystem read.
+        # validated by the canonical name guard before it can reach a read.
         record = self.store.get(parts[2])
         _require_installed(record, parts[2])
         _raw_document_response(self, parts[2], Path(record["path"]))
-        return True
 
-    def _route_skill_detail_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
-        """Serve ``GET /api/skills/<name>`` -- one full record with counts.
-
-        A row whose directory is gone answers 404 rather than its stored body
-        (docs/24 §D3-6).
-        """
-        if len(parts) != 3 or parts[:2] != ["api", "skills"]:
-            return False
+    def _skill_detail_get(self, parts, qs):
+        """One full record with counts; a row whose directory is gone answers 404."""
         self._send_json(_skill_detail_payload(self.store, parts[2], qs))
-        return True
 
-    def _route_templates_get(self, parts: list[str]) -> bool:
-        """Read stored templates without allowing a template link to escape data."""
-        if parts == ["api", "templates"]:
-            self._send_json({"templates": list_templates(self.store.templates_dir)})
-            return True
-        if len(parts) != 3 or parts[:2] != ["api", "templates"]:
-            return False
+    def _trash_get(self, parts, qs):
+        self._send_json(_trash_rows(self.store, qs))
+
+    def _templates_get(self, parts, qs):
+        self._send_json({"templates": list_templates(self.store.templates_dir)})
+
+    def _template_get(self, parts, qs):
+        """Read one template without allowing a link to escape the data directory."""
         name = parts[2]
         entry = template_path(self.store.templates_dir, name)
         try:
@@ -1175,48 +1066,25 @@ class WebAppHandler(BaseHTTPRequestHandler):
         except (OSError, UnicodeError, ValueError) as exc:
             raise StoreError("Template could not be read as a contained UTF-8 document.") from exc
         self._send_json({"name": name, "body": body})
-        return True
 
-    def _route_collection_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
-        """Serve the small exact-path reads: trash, templates, doctor, export.
+    def _doctor_get(self, parts, qs):
+        self._send_json(_doctor_payload(self.store, qs, self.diagnostics_roots))
 
-        Each is a two-segment path with no branching of its own -- one call and
-        a response -- so they share one guard rather than earning a method
-        each.  ``/api/export`` keeps its own implementation in
-        ``_serve_export`` because streaming it is not a one-liner.
-        """
-        if parts == ["api", "trash"]:
-            self._send_json(_trash_rows(self.store, qs))
-            return True
-        if self._route_templates_get(parts):
-            return True
-        if parts == ["api", "doctor"]:
-            self._send_json(
-                _doctor_payload(
-                    self.store, qs, getattr(self.server, "diagnostics_roots", None) or [self.store.data_dir]
-                )
-            )
-            return True
-        if parts == ["api", "export"]:
-            self._serve_export(qs)
-            return True
-        return False
+    def _export_get(self, parts, qs):
+        self._serve_export(qs)
 
-    def _route_history_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
+    def _history_get(self, parts, qs):
         """Serve ``GET /api/history``, plus its ``snapshots=1`` variant."""
-        if parts != ["api", "history"]:
-            return False
         name = qs.get("name", [None])[0]
         limit = _history_limit(qs)
         if _flag(qs, "snapshots") and name:
             scope = _scope_param(qs)
             snapshots = scopes.list_snapshots_for(scope, name)
             self._send_json({"name": name, "scope": scope, "snapshots": snapshots})
-            return True
+            return
         self._send_json(self.store.history(name=name, limit=limit))
-        return True
 
-    def _route_stats_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
+    def _stats_get(self, parts, qs):
         """Serve ``GET /api/stats`` -- store counts plus scope/token budgets.
 
         BUG-8/BUG-7: the enrichment below used to swallow every failure, so a
@@ -1224,27 +1092,11 @@ class WebAppHandler(BaseHTTPRequestHandler):
         reports itself through ``degraded`` and fills the keys the UI depends
         on, so a client is never handed a half-record.
         """
-        if parts != ["api", "stats"]:
-            return False
         st = self.store.stats()
         win_qs = _window_param(qs)
         try:
-            records = scopes.list_all()
-            summary = scopes.list_scopes(records=records)
-            st["scopes"] = summary
-            st["all_total"] = sum(s["count"] for s in summary)
-            totals = aggregate(records, win_qs)
-            st["all_tokens"] = sum(s.get("tokens", 0) for s in summary)
-            st["all_avg_tokens"] = (st["all_tokens"] // st["all_total"]) if st["all_total"] else 0
-            st["window"] = win_qs
-            st["window_tokens"] = totals["window_tokens"]
-            st["all_pct_window"] = round(st["all_tokens"] / totals["window_tokens"] * 100, 1)
-            st["largest"] = totals["largest"]
-            st["has_tiktoken"] = totals["has_tiktoken"]
+            st.update(inventory.stats_summary(win_qs))
         except Exception as exc:
-            # BUG-8/BUG-7: this is the swallow that returned a 200 payload
-            # with documented keys missing.  Report it and fill the keys the
-            # UI depends on so the client cannot be handed a half-record.
             _diagnose("stats scope enrichment failed", exc)
             for key, fallback in (
                 ("scopes", []), ("all_total", 0), ("all_tokens", 0),
@@ -1254,36 +1106,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 st.setdefault(key, fallback)
             st.setdefault("degraded", []).append("scopes")
         self._send_json(st)
-        return True
 
-    def _route_tokens_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
-        """Serve ``GET /api/tokens`` -- one estimate or a scope aggregate.
-
-        Three modes: raw ``text``, one named skill (resolved across scopes when
-        no scope is given), or an aggregate over a scope.  The named mode is
-        the only one that touches the filesystem, so it is split out into
-        ``_tokens_record`` and ``_tokens_document`` below.
-        """
-        if parts != ["api", "tokens"]:
-            return False
+    def _tokens_get(self, parts, qs):
+        """Serve ``GET /api/tokens`` -- raw ``text``, one named skill, or a scope aggregate."""
         win = _window_param(qs)
         name = (qs.get("name", [""])[0] or "").strip()
         scope = (qs.get("scope", ["all"])[0] or "all").strip()
         text = (qs.get("text", [""])[0] or "")
         if text:
             self._send_json(estimate(text, window=win))
-            return True
-        if name:
-            self._send_json(estimate(scopes.record_text(scopes.find_skill(name, scope)), window=win))
-            return True
-        records = scopes.list_all() if scope in ("all", "") else scopes.scan_scope(scope)
-        self._send_json(aggregate(records, win))
-        return True
-
-
-    def _route_tail_get(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
-        """The last GET guards: token estimates, then the AI routes."""
-        return self._route_tokens_get(parts, qs) or self._route_ai_get(parts)
+        elif name:
+            self._send_json(inventory.skill_tokens(name, scope, win)[1])
+        else:
+            self._send_json(inventory.scope_tokens(scope, win))
 
     def _route_ai_get(self, parts: list[str]) -> bool:
         """Serve the read-only AI routes: settings (never the key) and saved runs."""
@@ -1303,82 +1138,33 @@ class WebAppHandler(BaseHTTPRequestHandler):
         return True
 
     def _route_get(self):
-        """Dispatch ``GET`` to one route guard, in order.
+        """Serve a static file, else ``GET /api/...`` by ``_ROUTES``."""
+        if not self._serve_static():
+            self._dispatch("GET", self._route_ai_get)
 
-        Every guard below answers the request itself and returns ``True``, or
-        returns ``False`` without touching the socket.  The order is the
-        original order and the guards are mutually exclusive: each exact route
-        is a two-segment path and each shape-matched route needs three or more,
-        so no entry can shadow another.  Anything unclaimed is a JSON 404.
-        """
-        parts = self._parts()
-        if self._serve_static():
-            return
-        qs = parse_qs(urlparse(self.path).query, keep_blank_values=True)
-        if self._route_source_update_get(parts, qs):
-            return
-        if self._route_library_get(parts, qs):
-            return
-        if self._route_profile_preview_get(parts):
-            return
-        if self._route_skills_get(parts, qs):
-            return
-        if self._route_search_get(parts, qs):
-            return
-        if self._route_skill_raw_get(parts, qs):
-            return
-        if self._route_skill_detail_get(parts, qs):
-            return
-        if self._route_collection_get(parts, qs):
-            return
-        if self._route_history_get(parts, qs):
-            return
-        if self._route_stats_get(parts, qs):
-            return
-        if self._route_tail_get(parts, qs):
-            return
-        self._send_error(404, "unknown endpoint", code="unknown_endpoint")
-    # -- POST routes ------------------------------------------------------
+    def _batch_preview_post(self, parts, qs):
+        self._send_json(batch.preview(self._body_json()))
 
+    def _batch_execute_post(self, parts, qs):
+        self._send_json(batch.execute(self._body_json()))
 
-    def _route_batch_post(self, parts: list[str]) -> bool:
-        if parts == ["api", "batch", "preview"]:
-            self._send_json(batch.preview(self._body_json()))
-            return True
-        if parts == ["api", "batch", "execute"]:
-            self._send_json(batch.execute(self._body_json()))
-            return True
-        return False
+    def _catalog_tags_post(self, parts, qs):
+        data = self._body_json()
+        names = data.get("names")
+        values = data.get("tags")
+        if not isinstance(names, list) or not isinstance(values, list):
+            raise StoreError("tag updates require names and tags lists")
+        self._send_json(update_tags(self.store.data_dir, names, data.get("operation", "add"), values))
 
-    def _route_catalog_post(self, parts: list[str]) -> bool:
-        if parts == ["api", "catalog", "tags"]:
-            data = self._body_json()
-            names = data.get("names")
-            values = data.get("tags")
-            if not isinstance(names, list) or not isinstance(values, list):
-                raise StoreError("tag updates require names and tags lists")
-            self._send_json(update_tags(self.store.data_dir, names, data.get("operation", "add"), values))
-            return True
-        if parts != ["api", "catalog", "profiles"]:
-            return False
+    def _catalog_profile_post(self, parts, qs):
         data = self._body_json()
         name = data.pop("name", None)
         if not isinstance(name, str):
             raise StoreError("profile name must be a string")
         self._send_json(save_profile(self.store.data_dir, name, data))
-        return True
 
-    def _route_tracking_post(self, parts: list[str]) -> bool:
-        if parts != ["api", "tracking", "check-folder"]:
-            return False
+    def _tracking_check_folder_post(self, parts, qs):
         self._send_json(tracking.check_folder(self.store.data_dir, self.store.skills_dir, self._body_json()))
-        return True
-
-    def _route_new_post(self, parts: list[str]) -> bool:
-        families = {("api", "batch"): self._route_batch_post, ("api", "catalog"): self._route_catalog_post,
-                    ("api", "tracking"): self._route_tracking_post}
-        route = families.get(tuple(parts[:2]))
-        return route is not None and route(parts)
 
     @staticmethod
     def _multipart_fields(file_parts: list[dict]) -> tuple[dict, list[dict]]:
@@ -1391,56 +1177,46 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 fields[part.get("name", "")] = (part.get("content") or b"").decode("utf-8")
         return fields, files
 
-    def _route_source_update_post(self, parts: list[str]) -> bool:
-        if parts == ["api", "source-updates", "reviews"]:
-            content_type = self.headers.get("Content-Type", "")
-            if not content_type.lower().startswith("multipart/form-data"):
-                raise RequestError(415, "multipart/form-data request body required")
-            boundary = re.search(r"boundary=([^;]+)", content_type)
-            if not boundary:
-                raise StoreError("multipart boundary missing")
-            fields, files = self._multipart_fields(
-                parse_multipart(self._read_body(), boundary.group(1).strip('"'))
+    def _source_update_upload_post(self, parts, qs):
+        content_type = self.headers.get("Content-Type", "")
+        if not content_type.lower().startswith("multipart/form-data"):
+            raise RequestError(415, "multipart/form-data request body required")
+        boundary = multipart_boundary(content_type)
+        fields, files = self._multipart_fields(parse_multipart(self._read_body(), boundary))
+        options = scan_options(fields.get("external_scan"))
+        with staged_single_skill(files) as source_dir:
+            result = prepare_local_update(
+                self.store.data_dir, fields.get("name", ""), fields.get("scope", "global"),
+                source_dir, target_path=fields.get("target_path") or None,
+                source_value="browser-upload", external_scan=options,
             )
-            options = scan_options(fields.get("external_scan"))
-            with staged_single_skill(files) as source_dir:
-                result = prepare_local_update(
-                    self.store.data_dir, fields.get("name", ""), fields.get("scope", "global"),
-                    source_dir, target_path=fields.get("target_path") or None,
-                    source_value="browser-upload", external_scan=options,
-                )
-            self._send_json(result, 201 if result.get("review_state") == "pending" else 200)
-            return True
-        if parts == ["api", "source-updates", "reviews", "from-snapshot"]:
-            data = self._body_json()
-            result = prepare_snapshot_update(
-                self.store.data_dir, data.get("name", ""), data.get("scope", "global"),
-                data.get("snapshot_id", ""), target_path=data.get("target_path"),
-                external_scan=scan_options(data.get("external_scan")),
-            )
-            self._send_json(result, 201 if result.get("review_state") == "pending" else 200)
-            return True
-        if len(parts) == 5 and parts[:3] == ["api", "source-updates", "reviews"] and parts[4] == "commit":
-            data = self._body_json()
-            result = commit_update_review(
-                self.store.data_dir, parts[3], name=data.get("name", ""),
-                scope=data.get("scope", "global"), target_path=data.get("target_path"),
-                approve=data.get("approve") is True,
-            )
-            self._send_json(result)
-            return True
-        return False
+        self._send_json(result, 201 if result.get("review_state") == "pending" else 200)
 
-    def _route_sync_post(self, parts: list[str]) -> bool:
+    def _source_update_snapshot_post(self, parts, qs):
+        data = self._body_json()
+        result = prepare_snapshot_update(
+            self.store.data_dir, data.get("name", ""), data.get("scope", "global"),
+            data.get("snapshot_id", ""), target_path=data.get("target_path"),
+            external_scan=scan_options(data.get("external_scan")),
+        )
+        self._send_json(result, 201 if result.get("review_state") == "pending" else 200)
+
+    def _source_update_commit_post(self, parts, qs):
+        data = self._body_json()
+        result = commit_update_review(
+            self.store.data_dir, parts[3], name=data.get("name", ""),
+            scope=data.get("scope", "global"), target_path=data.get("target_path"),
+            approve=data.get("approve") is True,
+        )
+        self._send_json(result)
+
+    def _sync_post(self, parts, qs):
         """Serve ``POST /api/sync`` -- copy one skill between scopes.
 
         Every field is validated before any copy runs, so a refused request
         has not moved a skill (docs/24 §D3-8).
         """
-        if parts != ["api", "sync"]:
-            return False
         self._send_json(self._sync_result(self._body_json()))
-        return True
 
     @staticmethod
     def _sync_result(data: dict) -> dict:
@@ -1472,7 +1248,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         roots = {scope: _expected_folder(destinations[scope], "edit.destinations") for scope in to_scopes}
         return save_copies(name, from_scope, roots, fields=fields, **expected)
 
-    def _route_install_post(self, parts: list[str]) -> bool:
+    def _install_post(self, parts, qs):
         """Serve ``POST /api/install`` -- registry reads and runner install.
 
         Three families share this path: the bounded skills.sh operations
@@ -1480,31 +1256,27 @@ class WebAppHandler(BaseHTTPRequestHandler):
         runner *would* run, and the execution itself.  Only the last one runs a
         subprocess, and only for an explicit ``run``.
         """
-        if parts != ["api", "install"]:
-            return False
         data = self._body_json()
         result = _registry_install_result(self.store, data)
         if result is not None:
             self._send_json(result)
-            return True
+            return
         source, runner, cmd_parts = _install_command(data)
         cmd_str = " ".join(cmd_parts)
         if not data.get("run"):
             self._send_json(_install_preview_payload(self.store, data, source, cmd_str, runner))
-            return True
+            return
         try:
             result = install.run_install(cmd_parts)
         except install.InstallTimeoutError as exc:
             self._send_json({"command": cmd_str, "error": str(exc), "executed": True}, 500)
-            return True
+            return
         self._send_json({
             "command": cmd_str, "runner": runner, "source": source, "executed": True,
             **result,
         })
-        return True
 
-
-    def _route_skill_write_post(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
+    def _skill_create_post(self, parts, qs):
         """Serve ``POST /api/skills`` -- create one skill, 201 on success.
 
         Name and description are required before anything is written, and the
@@ -1512,15 +1284,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
         per-route, so a scalar where a list belongs is a clean 400 and not a
         half-created skill.
         """
-        if parts != ["api", "skills"]:
-            return False
         scope = _scope_param(qs)
         name, description, fields = self._skill_creation_input()
         if _preview_skill_create(qs):
             self._preview_skill_creation(name, description, fields)
         else:
             self._send_json(scopes.create_skill(scope, name, description, **fields), 201)
-        return True
 
     def _skill_creation_input(self) -> tuple[str, str, dict]:
         data = self._body_json()
@@ -1541,41 +1310,28 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raise StoreError("skill text must be valid UTF-8") from exc
         self._send_json({"name": name, "content": content})
 
-    def _route_skill_toggle_post(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
+    def _skill_toggle_post(self, parts, qs):
         """Serve ``POST /api/skills/<name>/disable`` and ``/enable``.
 
         The response echoes the verb that was applied, so a client can confirm
         which transition happened without spending a second read.
         """
-        if len(parts) != 4 or parts[:2] != ["api", "skills"] or parts[3] not in ("disable", "enable"):
-            return False
         name = parts[2]
         scope = _scope_param(qs)
         if scope != "global":
             self._send_json(scopes.toggle_skill(scope, name, enable=(parts[3] == "enable")))
-            return True
+            return
         action = getattr(self.store, parts[3])
         action(name)
         self._send_json({"name": name, parts[3]: True})
-        return True
 
-    def _route_trash_post(self, parts: list[str], qs: dict[str, list[str]]) -> bool:
-        """Serve ``/api/trash`` -- purge, restore, and rollback to a snapshot.
-
-        A path under ``/api/trash`` that is neither ``purge`` nor a single
-        name is a JSON 404 rather than a silently ignored mutation.
-        """
-        if parts[:2] != ["api", "trash"]:
-            return False
-        if len(parts) != 3:
-            self._send_error(404, "unknown endpoint", code="unknown_endpoint")
+    def _trash_post(self, parts, qs):
+        """Serve ``POST /api/trash/<name|purge>`` -- purge, restore, or roll back a snapshot."""
+        body = self._body_json()
+        if _is_bare_purge(parts[2], qs, body):
+            self._send_json(self.store.purge_trash())
         else:
-            body = self._body_json()
-            if _is_bare_purge(parts[2], qs, body):
-                self._send_json(self.store.purge_trash())
-            else:
-                self._restore_trash_post(parts[2], qs, body)
-        return True
+            self._restore_trash_post(parts[2], qs, body)
 
     def _restore_trash_post(self, name: str, qs: dict[str, list[str]], body: dict) -> None:
         """Restore one name from the global store or an agent's trash folder.
@@ -1595,15 +1351,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                   else scopes.restore_trashed(scope, name, trash_path=trash_path))
         self._send_json(result)
 
-    def _route_templates_post(self, parts: list[str]) -> bool:
+    def _template_create_post(self, parts, qs):
         """Serve ``POST /api/templates`` -- create a template, 201 on success.
 
         A duplicate name or an invalid one is reported as the same
         ``StoreError`` shape as every other refusal, never as a raw
         ``FileExistsError`` or ``ValueError``.
         """
-        if parts != ["api", "templates"]:
-            return False
         data = self._body_json()
         name = data.get("name")
         if not isinstance(name, str) or not name.strip():
@@ -1613,22 +1367,17 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raise StoreError("template body must be a string")
         try:
             path = create_template(self.store.templates_dir, name, data.get("body") or None)
-        except FileExistsError as exc:
-            raise StoreError(str(exc)) from exc
-        except ValueError as exc:
+        except (FileExistsError, ValueError) as exc:
             raise StoreError(str(exc)) from exc
         self._send_json({"name": name, "path": str(path)}, 201)
-        return True
 
-    def _route_validate_post(self, parts: list[str]) -> bool:
+    def _validate_post(self, parts, qs):
         """Serve ``POST /api/validate`` -- validate one skill, optionally evals.
 
         The record is resolved through the store or the named agent scope
         first, so a name that fails the canonical guard never reaches the
         validator.
         """
-        if parts != ["api", "validate"]:
-            return False
         data = self._body_json()
         raw_name = data.get("name")
         if not isinstance(raw_name, str) or not raw_name.strip():
@@ -1641,7 +1390,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if requested_scope == "global":
             record = self.store.get(name)
         else:
-
             record = scopes.get_skill(requested_scope, name)
         if not record.get("path"):
             raise StoreError(f"skill '{name}' has no directory on disk")
@@ -1661,25 +1409,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
                 },
             )
         )
-        return True
 
-    def _route_index_post(self, parts: list[str]) -> bool:
-        """Serve ``POST /api/rebuild`` and ``/api/resync``.
+    def _rebuild_post(self, parts, qs):
+        """Re-derive the SQLite index from the filesystem; no skill document is touched."""
+        self._send_json(self.store.db_rebuild())
 
-        Both re-derive the SQLite index from the filesystem and touch no skill
-        document; the index is a rebuildable cache, never the source of truth.
-        """
-        if parts == ["api", "rebuild"]:
-            self._send_json(self.store.db_rebuild())
-            return True
-        if parts == ["api", "resync"]:
-            self._send_json(self.store.resync())
-            return True
-        return False
-
-    def _route_tail_post(self, parts: list[str]) -> bool:
-        """The last POST guards: index maintenance, then the AI routes."""
-        return self._route_index_post(parts) or self._route_ai_post(parts)
+    def _resync_post(self, parts, qs):
+        self._send_json(self.store.resync())
 
     def _route_ai_post(self, parts: list[str]) -> bool:
         """Serve the AI routes that save settings or call the user's model.
@@ -1734,139 +1470,141 @@ class WebAppHandler(BaseHTTPRequestHandler):
         return True
 
     def _route_post(self):
-        """Dispatch ``POST`` to one route guard, in order.
+        """``POST /api/...`` by ``_ROUTES``; the AI routes answer what the table leaves."""
+        self._dispatch("POST", self._route_ai_post)
 
-        Same contract as ``_route_get``: each guard answers the request and
-        returns ``True``, or returns ``False`` untouched.  The two guards
-        already extracted from the POST router -- ``_route_source_update_post``
-        and ``_route_new_post`` -- keep their leading position, and the
-        remaining predicates are mutually exclusive (the only prefix catch-all
-        is ``/api/trash``, which no other predicate matches).  Anything
-        unclaimed is a JSON 404.
-        """
-        parts = self._parts()
-        qs = parse_qs(urlparse(self.path).query, keep_blank_values=True)
-        if self._route_source_update_post(parts):
-            return
-        if self._route_new_post(parts):
-            return
-        if self._route_sync_post(parts):
-            return
-        if self._route_install_post(parts):
-            return
-        if self._route_skill_write_post(parts, qs):
-            return
-        if self._route_skill_toggle_post(parts, qs):
-            return
-        if self._route_trash_post(parts, qs):
-            return
-        if self._route_templates_post(parts):
-            return
-        if self._route_validate_post(parts):
-            return
-        if self._route_tail_post(parts):
-            return
-        self._send_error(404, "unknown endpoint", code="unknown_endpoint")
-    # -- PATCH routes -----------------------------------------------------
+    def _skill_patch(self, parts, qs):
+        scope = _scope_param(qs)
+        data = self._body_json()
+        fields = _validated_skill_fields(data, keep_empty=True)
+        self._send_json(scopes.edit_skill(scope, parts[2], **fields, **_expected_skill_edit(data)))
 
-    def _route_patch(self):
-        parts = self._parts()
-        qs = parse_qs(urlparse(self.path).query, keep_blank_values=True)
-        if len(parts) == 3 and parts[:2] == ["api", "skills"]:
-            scope = _scope_param(qs)
-            data = self._body_json()
-            fields = _validated_skill_fields(data, keep_empty=True)
-            self._send_json(scopes.edit_skill(scope, parts[2], **fields, **_expected_skill_edit(data)))
-        else:
-            self._send_error(404, "unknown endpoint", code="unknown_endpoint")
+    def _source_update_review_delete(self, parts, qs):
+        self._send_json(cancel_update_review(self.store.data_dir, parts[3]))
 
-    # -- DELETE routes ----------------------------------------------------
+    def _profile_delete(self, parts, qs):
+        self._send_json(delete_profile(self.store.data_dir, parts[3]))
 
-    def _route_source_update_delete(self, parts: list[str]) -> bool:
-        if len(parts) == 4 and parts[:3] == ["api", "source-updates", "reviews"]:
-            self._send_json(cancel_update_review(self.store.data_dir, parts[3]))
-            return True
-        return False
-
-    def _delete_route(self, parts: list[str], qs: dict[str, list[str]]) -> None:
-        if len(parts) == 3 and parts[:2] == ["api", "skills"]:
-            self._send_json(self._delete_skill(parts[2], qs))
-        elif len(parts) == 4 and parts[:3] == ["api", "catalog", "profiles"]:
-            self._send_json(delete_profile(self.store.data_dir, parts[3]))
-        else:
-            self._send_error(404, "unknown endpoint", code="unknown_endpoint")
-
-    def _delete_skill(self, name: str, qs: dict[str, list[str]]) -> dict:
+    def _skill_delete(self, parts, qs):
+        name = parts[2]
         purge = _flag(qs, "purge")
         scope = _scope_param(qs)
         body = self._body_json()
         length = int(self.headers.get("Content-Length") or "0")
         if not body and not length and not self.headers.get("Transfer-Encoding"):
-            return scopes.remove_skill(scope, name, purge=purge)
+            self._send_json(scopes.remove_skill(scope, name, purge=purge))
+            return
         expected = _expected_skill_edit(body, "tree_hash")
         if not expected or purge:
             raise StoreError("Undo requires the added copy's receipt and moves it to Trash.")
-        return undo_copy(scope, name, **expected)
+        self._send_json(undo_copy(scope, name, **expected))
 
-    def _route_delete(self):
-        parts = self._parts()
-        if self._route_source_update_delete(parts):
-            return
-        self._delete_route(parts, parse_qs(urlparse(self.path).query, keep_blank_values=True))
+    def _tracking_put(self, parts, qs):
+        # Agent tracking: replace the whole document (409 when stale).
+        self._send_json(tracking.save(self.store.data_dir, self.store.skills_dir, self._body_json()))
 
-    # -- PUT routes -------------------------------------------------------
-
-    def _route_put(self):
-        parts = self._parts()
-        if parts == ["api", "tracking"]:
-            # Agent tracking: replace the whole document (409 when stale).
-            self._send_json(tracking.save(self.store.data_dir, self.store.skills_dir, self._body_json()))
-        elif parts == ["api", "import"]:
-            self._route_import_put()
-        else:
-            self._send_error(404, "unknown endpoint", code="unknown_endpoint")
-
-    def _route_import_put(self):
+    def _import_put(self, parts, qs):
         """``PUT /api/import``: a multipart folder upload or one archive body."""
-        qs = parse_qs(urlparse(self.path).query, keep_blank_values=True)
         ctype = self.headers.get("Content-Type", "")
         if ctype.lower().startswith("multipart/form-data"):
             if "preview" in qs or "plan_id" in qs:
                 raise StoreError("Archive preview is not available for folder uploads")
-            boundary_m = re.search(r"boundary=([^;]+)", ctype)
-            if not boundary_m:
-                self._send_error(400, "multipart boundary missing")
-                return
-            file_parts = parse_multipart(self._read_body(), boundary_m.group(1).strip('"'))
-            uploaded = upload_folder(file_parts, self.store.add)
-            self._send_json(uploaded)
-        else:
-            filename = os.path.basename(
-                qs.get("filename", ["skills-import.tar.gz"])[0] or "skills-import.tar.gz"
-            )
-            if not filename.lower().endswith((".tar.gz", ".tgz", ".tar", ".zip")):
-                self._send_error(400, "unsupported archive type (use .tar.gz/.tgz/.tar/.zip)")
-                return
-            force = _flag(qs, "force")
-            full = _flag(qs, "full")
-            preview = _preview_skill_create(qs)
-            plan_values = qs.get("plan_id")
-            if plan_values is not None and (len(plan_values) != 1 or not re.fullmatch(r"[a-f0-9]{64}", plan_values[0])):
-                raise StoreError("plan_id must be a SHA-256 hash")
-            if preview and plan_values is not None:
-                raise StoreError("Choose either preview or checked import")
-            raw = self._read_body()
-            if not raw:
-                self._send_error(400, "empty archive body")
-                return
-            target = Path(tempfile.mkdtemp(prefix="skillsmgr-webui-")) / filename
-            try:
-                target.write_bytes(raw)
-                result = self.store.import_(target, force=force, full=full, preview=preview,
-                                            plan_id=plan_values[0] if plan_values else None)
-            finally:
-                shutil.rmtree(target.parent, ignore_errors=True)
-            self._send_json(result)
+            boundary = multipart_boundary(ctype)
+            file_parts = parse_multipart(self._read_body(), boundary)
+            self._send_json(upload_folder(file_parts, self.store.add))
+            return
+        filename = os.path.basename(
+            qs.get("filename", ["skills-import.tar.gz"])[0] or "skills-import.tar.gz"
+        )
+        if not filename.lower().endswith((".tar.gz", ".tgz", ".tar", ".zip")):
+            self._send_error(400, "unsupported archive type (use .tar.gz/.tgz/.tar/.zip)")
+            return
+        force = _flag(qs, "force")
+        full = _flag(qs, "full")
+        preview = _preview_skill_create(qs)
+        plan_values = qs.get("plan_id")
+        if plan_values is not None and (len(plan_values) != 1 or not _SHA256_HEX.fullmatch(plan_values[0])):
+            raise StoreError("plan_id must be a SHA-256 hash")
+        if preview and plan_values is not None:
+            raise StoreError("Choose either preview or checked import")
+        raw = self._read_body()
+        if not raw:
+            self._send_error(400, "empty archive body")
+            return
+        target = Path(tempfile.mkdtemp(prefix="skillsmgr-webui-")) / filename
+        try:
+            target.write_bytes(raw)
+            result = self.store.import_(target, force=force, full=full, preview=preview,
+                                        plan_id=plan_values[0] if plan_values else None)
+        finally:
+            shutil.rmtree(target.parent, ignore_errors=True)
+        self._send_json(result)
+
+
+#: One ordered table per method: (path pattern, handler).  ``*`` matches exactly
+#: one path segment, so no pattern can shadow another of a different length and
+#: order only matters between patterns of the same length.  Adding a route is one
+#: line here plus its handler; ``check_docs.py`` reads these literals to compare
+#: against ``docs/08-web-ui.md``.
+_H = WebAppHandler
+_ROUTES = {
+    "GET": (
+        (["api", "source-updates", "reviews", "*"], _H._source_update_review_get),
+        (["api", "source-updates", "snapshots"], _H._source_update_snapshots_get),
+        (["api", "scopes"], _H._scopes_get),
+        (["api", "catalog"], _H._catalog_get),
+        (["api", "workspaces"], _H._workspaces_get),
+        (["api", "tracking"], _H._tracking_get),
+        (["api", "catalog", "profiles", "*", "preview"], _H._profile_preview_get),
+        (["api", "skills"], _H._skills_get),
+        (["api", "search"], _H._search_get),
+        (["api", "skills", "*", "raw"], _H._skill_raw_get),
+        (["api", "skills", "*"], _H._skill_detail_get),
+        (["api", "trash"], _H._trash_get),
+        (["api", "templates"], _H._templates_get),
+        (["api", "templates", "*"], _H._template_get),
+        (["api", "doctor"], _H._doctor_get),
+        (["api", "export"], _H._export_get),
+        (["api", "history"], _H._history_get),
+        (["api", "stats"], _H._stats_get),
+        (["api", "tokens"], _H._tokens_get),
+    ),
+    "POST": (
+        (["api", "source-updates", "reviews"], _H._source_update_upload_post),
+        (["api", "source-updates", "reviews", "from-snapshot"], _H._source_update_snapshot_post),
+        (["api", "source-updates", "reviews", "*", "commit"], _H._source_update_commit_post),
+        (["api", "batch", "preview"], _H._batch_preview_post),
+        (["api", "batch", "execute"], _H._batch_execute_post),
+        (["api", "catalog", "tags"], _H._catalog_tags_post),
+        (["api", "catalog", "profiles"], _H._catalog_profile_post),
+        (["api", "tracking", "check-folder"], _H._tracking_check_folder_post),
+        (["api", "sync"], _H._sync_post),
+        (["api", "install"], _H._install_post),
+        (["api", "skills"], _H._skill_create_post),
+        (["api", "skills", "*", "disable"], _H._skill_toggle_post),
+        (["api", "skills", "*", "enable"], _H._skill_toggle_post),
+        (["api", "trash", "*"], _H._trash_post),
+        (["api", "templates"], _H._template_create_post),
+        (["api", "validate"], _H._validate_post),
+        (["api", "rebuild"], _H._rebuild_post),
+        (["api", "resync"], _H._resync_post),
+    ),
+    "PATCH": (
+        (["api", "skills", "*"], _H._skill_patch),
+    ),
+    "PUT": (
+        (["api", "tracking"], _H._tracking_put),
+        (["api", "import"], _H._import_put),
+    ),
+    "DELETE": (
+        (["api", "source-updates", "reviews", "*"], _H._source_update_review_delete),
+        (["api", "skills", "*"], _H._skill_delete),
+        (["api", "catalog", "profiles", "*"], _H._profile_delete),
+    ),
+}
+del _H
+#: The verbs this server routes (HEAD answers like GET), advertised on a 405 (BUG-9).
+_ALLOWED_METHODS = "GET, HEAD, " + ", ".join(method for method in _ROUTES if method != "GET")
 
 
 def _diagnostics_roots(store: Store, extra_allowed_roots) -> list[Path]:
@@ -1895,14 +1633,11 @@ class _StoreBoundHTTPServer(ThreadingHTTPServer):
     share the process.
     """
 
-    store = None  # type: ignore[assignment]
-
     def process_request_thread(self, request, client_address):
-        if self.store is not None:  # type: ignore[attr-defined]
-            set_active_store(self.store)  # type: ignore[attr-defined]
+        set_active_store(self.store)  # type: ignore[attr-defined]
         # Agent tracking (B1): this server's view of which scopes exist.  Only
         # request threads bind it, so the CLI and direct callers never see it.
-        set_scope_overlay(getattr(self, "tracking_overlay", None))
+        set_scope_overlay(self.tracking_overlay)  # type: ignore[attr-defined]
         super().process_request_thread(request, client_address)
 
 
@@ -1926,12 +1661,7 @@ class WebAppServer:
     def __init__(self, store: Store, host: str = "127.0.0.1", port: int = 0,
                  extra_allowed_roots: list[str | Path] | None = None):
         normalized_host = host.strip().lower()
-        is_localhost_name = normalized_host == "localhost"
-        try:
-            is_loopback = ipaddress.ip_address(normalized_host).is_loopback
-        except ValueError:
-            is_loopback = False
-        if not (is_localhost_name or is_loopback):
+        if not is_loopback_host(normalized_host):
             raise StoreError("web UI host must be loopback (127.0.0.1, ::1, or localhost)")
         # Bind the *validated* host. Binding `host` while checking
         # `normalized_host` meant a trailing space or a bare IPv6 literal
@@ -1999,7 +1729,7 @@ def _launch_browser(executable: str | None, url: str) -> None:
 def run(
     store: Store | None = None,
     host: str = "127.0.0.1",
-    port: int = 8765,
+    port: int = DEFAULT_PORT,
     open_browser: bool = True,
 ) -> int:
     if store is None:

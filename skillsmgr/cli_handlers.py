@@ -17,14 +17,13 @@ from pathlib import Path
 
 from . import path_safety
 from . import colors
-from . import doctor, effective, evals, install, paths, scopes, source_update
+from . import doctor, effective, evals, install, inventory, paths, scopes, source_update
 from .documents import document_path
 from . import templates as templates_mod
 #: CLI-3: untrusted skill fields (description, category, notes) come from
 #: imported archives and from directories other tools wrote, so every printed
 #: field passes through ``sanitize_text`` (as ``_display``).
 from .cli_output import (
-    err as _err,
     print_json as _print_json,
     render_table as _render_table,
     sanitize_text as _display,
@@ -33,10 +32,10 @@ from .cli_output import (
 )
 from .store import Store, StoreError
 from .validator import validate_skill, validate_skill_name
-from .hygiene import THIN_DESCRIPTION_CHARS
 from .external_scan import scan_options
-from .store import list_snapshots
-from .tokens import aggregate, estimate, format_tokens, window_name
+from .snapshots import list_snapshots
+from .tokens import estimate, format_tokens, window_name
+from . import cli_render
 from .cli_ai import cmd_ai
 
 EXIT_OK = 0
@@ -154,56 +153,55 @@ def validate_cli_combinations(args) -> None:
         if getattr(args, "name", None) and getattr(args, "text", None) is not None:
             raise StoreError("tokens NAME cannot be combined with --text")
     elif command == "doctor":
-        if getattr(args, "hygiene", False) and getattr(args, "explain", None):
-            raise StoreError("doctor --hygiene cannot be combined with --explain")
+        doctor.reject_hygiene_with_explain(
+            getattr(args, "hygiene", False), getattr(args, "explain", None), flag_prefix="--"
+        )
     elif command == "install":
-        operation = any(
-            getattr(args, flag, False)
-            for flag in ("browse", "curated", "fetch")
-        ) or getattr(args, "search", None) is not None
-        if operation and getattr(args, "preview", False):
-            raise StoreError("registry operations cannot be combined with --preview")
-        if operation and getattr(args, "dry_run", False):
-            raise StoreError("registry operations cannot be combined with --dry-run")
-        if operation and getattr(args, "trust_confirmed", False) and not getattr(args, "fetch", False):
-            raise StoreError("--trust-confirmed applies to --preview or --fetch only")
-        if operation and getattr(args, "runner", "npx") != "npx":
-            raise StoreError("registry operations cannot be combined with --runner")
-        if operation and getattr(args, "agent", None):
-            raise StoreError("registry operations cannot be combined with --agent")
-        if operation and getattr(args, "skill", None):
-            raise StoreError("registry operations cannot be combined with --skill")
-        if operation and getattr(args, "copy", False):
-            raise StoreError("registry operations cannot be combined with --copy")
-        if operation and getattr(args, "list_only", False):
-            raise StoreError("registry operations cannot be combined with --list-only")
-        if getattr(args, "review", None) and not getattr(args, "fetch", False):
-            raise StoreError("install --review requires --fetch")
-        if getattr(args, "review", None) and getattr(args, "source", None):
-            raise StoreError("install --fetch --review does not accept a source; use the review id")
-        if getattr(args, "trust_confirmed", False) and not (
-            getattr(args, "preview", False) or getattr(args, "fetch", False)
-        ):
-            raise StoreError("install --trust-confirmed requires --preview or --fetch")
-        if getattr(args, "registry_hash", None) is not None and not (
-            getattr(args, "preview", False) or getattr(args, "fetch", False)
-        ):
-            raise StoreError("install --registry-hash requires --preview or --fetch")
-        if operation and getattr(args, "curated", False) and getattr(args, "source", None):
-            raise StoreError("install --curated does not accept a source")
-        if operation and getattr(args, "search", None) is not None and getattr(args, "source", None):
-            raise StoreError("install --search does not accept a source")
-        if operation and getattr(args, "browse", False) and getattr(args, "source", None):
-            raise StoreError("install --browse does not accept a source")
-        if operation and not getattr(args, "fetch", False) and getattr(args, "registry_hash", None) is not None:
-            raise StoreError("--registry-hash requires --fetch or --preview")
-        if getattr(args, "fetch", False) and not getattr(args, "review", None) and not getattr(args, "source", None):
-            raise StoreError("install --fetch requires a registry skill id")
-        if getattr(args, "review", None) and not getattr(args, "trust_confirmed", False):
-            raise StoreError("install --fetch --review requires --trust-confirmed after reviewing the source")
+        _validate_install_combinations(args)
     elif command == "update":
         if scope_from_args(args) == "all":
             raise StoreError("update mutations cannot use --scope all; choose one exact scope")
+
+
+#: (option, value meaning "not given", flag text) for the options a registry
+#: operation cannot be combined with, in the order they are reported.
+_REGISTRY_EXCLUDES = (
+    ("preview", False, "--preview"), ("dry_run", False, "--dry-run"),
+    ("runner", "npx", "--runner"), ("agent", None, "--agent"), ("skill", None, "--skill"),
+    ("copy", False, "--copy"), ("list_only", False, "--list-only"),
+)
+
+
+def _reject_registry_excludes(args, excludes) -> None:
+    for option, unset, flag in excludes:
+        if getattr(args, option, unset) != unset:
+            raise StoreError(f"registry operations cannot be combined with {flag}")
+
+
+def _validate_install_combinations(args) -> None:
+    operation = install.registry_operation(vars(args))
+    fetch = operation == "fetch"
+    if operation:
+        _reject_registry_excludes(args, _REGISTRY_EXCLUDES[:2])
+        if getattr(args, "trust_confirmed", False) and not fetch:
+            raise StoreError("--trust-confirmed applies to --preview or --fetch only")
+        _reject_registry_excludes(args, _REGISTRY_EXCLUDES[2:])
+    review = getattr(args, "review", None)
+    if review and not fetch:
+        raise StoreError("install --review requires --fetch")
+    if review and getattr(args, "source", None):
+        raise StoreError("install --fetch --review does not accept a source; use the review id")
+    if (getattr(args, "trust_confirmed", False) or getattr(args, "registry_hash", None) is not None) and not (
+        getattr(args, "preview", False) or fetch
+    ):
+        flag = "--trust-confirmed" if getattr(args, "trust_confirmed", False) else "--registry-hash"
+        raise StoreError(f"install {flag} requires --preview or --fetch")
+    if operation and not fetch and getattr(args, "source", None):
+        raise StoreError(f"install --{operation} does not accept a source")
+    if fetch and not review and not getattr(args, "source", None):
+        raise StoreError("install --fetch requires a registry skill id")
+    if review and not getattr(args, "trust_confirmed", False):
+        raise StoreError("install --fetch --review requires --trust-confirmed after reviewing the source")
 
 
 # Commands that do not need a SQLite index, including standalone sidecar writes.
@@ -254,13 +252,7 @@ def cmd_init(args, store: Store) -> int:
 
 def cmd_list(args, store: Store) -> int:
     scope = scope_from_args(args)
-    if scope == "all":
-        rows = scopes.list_all()
-    elif scope != "global":
-        rows = scopes.scan_scope(scope)
-    else:
-        rows = store.list()
-    # Add scope label for all view.
+    rows = store.list() if scope == "global" else scopes.rows_for_scope(scope)
     show_scope = scope == "all"
     if args.disabled:
         rows = [row for row in rows if row["disabled"]]
@@ -690,231 +682,6 @@ def cmd_restore(args, store: Store) -> int:
     return EXIT_OK
 
 
-def _render_lockfile_text(lockfiles: dict | None) -> None:
-    """Print one bounded summary line plus any unusable lock state."""
-    lockfiles = lockfiles or {}
-    summary = lockfiles.get("summary") or {}
-    if summary:
-        print(
-            "  lockfiles: declared {declared}; present {present}; missing {missing}; "
-            "hash match {match}, differs {differs}, unverifiable {unverifiable}, "
-            "not recorded {not_recorded}".format(**summary)
-        )
-    for key in ("global", "project"):
-        lock = lockfiles.get(key) or {}
-        _render_lock_collisions_text(lock, key)
-        if lock.get("state") and lock.get("state") != "ok":
-            print(
-                f"    {_display(str(key))} lock: {_display(str(lock.get('state')))} "
-                f"({_home_display(str(lock.get('reason', '')))})"
-            )
-    if lockfiles.get("undeclared", {}).get("names"):
-        print(f"    undeclared installed skills: {len(lockfiles['undeclared']['names'])}")
-    for signal in lockfiles.get("unavailable_signals", []):
-        print(f"    unavailable {_display(str(signal.get('signal', '')))}: {_home_display(str(signal.get('explanation', '')))}")
-
-
-def _render_lock_collisions_text(lock, kind):
-    for collision in lock.get('name_collisions', [])[:5]:
-        names = ', '.join(_display(str(name)) for name in collision['names'][:5])
-        print(f"    {_display(str(kind))} lock shared folder: {names}; "
-              f"{_home_display(str(collision['installed_path']))}")
-
-
-def _render_claude_listing_text(section: dict | None) -> None:
-    """One bounded summary line for the Claude Code listing-budget estimate."""
-    if not section:
-        return
-    chars = int(section.get("listing_chars", 0) or 0)
-    budget = (section.get("budget") or {}).get("budget_chars_estimate") or 0
-    candidates = (section.get("name_only_candidates") or {}).get("total", 0)
-    if section.get("status") == "unknown":
-        print(
-            f"  Claude Code listing: {chars:,} chars; budget unknown "
-            "(partial settings evidence)"
-        )
-        return
-    advice = _claude_candidate_advice(chars, budget, candidates)
-    print(
-        f"  Claude Code listing: {chars:,} chars vs ~{budget:,} budget (estimate){advice}"
-    )
-    _render_cut_descriptions(section)
-
-
-def _render_cut_descriptions(section: dict) -> None:
-    """The five largest description cuts an agent makes before the model sees them."""
-    rows = [entry for entry in section.get("largest_cuts") or section.get("entries") or []
-            if isinstance(entry, dict) and int(entry.get("cut_chars") or 0) > 0]
-    rows.sort(key=lambda entry: (-int(entry["cut_chars"]), str(entry.get("name"))))
-    for entry in rows[:5]:
-        print(f"    cut: {_display(str(entry.get('name')))} loses {int(entry['cut_chars']):,} of "
-              f"{int(entry.get('description_chars') or 0):,} description chars")
-    if len(rows) > 5:
-        print(f"    cut: {len(rows) - 5} more (see --json)")
-    thin = sorted(_display(str(entry.get("name"))) for entry in section.get("entries") or []
-                  if isinstance(entry, dict) and entry.get("thin"))
-    if thin:
-        more = f" and {len(thin) - 5} more" if len(thin) > 5 else ""
-        print(f"    thin: {', '.join(thin[:5])}{more} (description under {THIN_DESCRIPTION_CHARS} chars)")
-
-
-def _claude_candidate_advice(chars: int, budget: int, candidates: int) -> str:
-    if budget <= 0 or chars < budget * 0.9 or not candidates:
-        return ""
-    noun = "candidate" if candidates == 1 else "candidates"
-    return f"; {candidates} name-only {noun} (by size only)"
-
-
-def _render_agents_bridge_text(section: dict | None) -> None:
-    """One summary line for skills Claude Code cannot see (docs/29 H2)."""
-    if not section or section.get("state") != "observed":
-        return
-    total = int(section.get("missing_total", 0) or 0)
-    if not total:
-        return
-    noun = "skill that is" if total == 1 else "skills that are"
-    copy = next((r.get("command") for r in section.get("remedies", []) if r.get("kind") == "copy"), "")
-    print(
-        f"  Claude Code cannot see {total} {noun} only in ~/.agents/skills "
-        f"(copy it with: {_display(str(copy))})"
-    )
-
-
-def _render_codex_config_text(section: dict | None) -> None:
-    """Codex ``[[skills.config]]`` path entries that match no skill (codex#51044)."""
-    if not section or not section.get("total"):
-        return
-    total = int(section["total"])
-    verb = "entry matches" if total == 1 else "entries match"
-    print(f"  Codex config: {total} path {verb} no skill, so the on/off setting never applies")
-    for entry in section.get("entries", []):
-        hint = f" -> use {_home_display(str(entry['suggested_path']))}" if entry.get("suggested_path") else ""
-        print(f"    {_display(str(entry.get('problem', '')))}: {_home_display(str(entry.get('path', '')))}{hint}")
-
-
-def _codex_listing_summary_line(section: dict) -> str:
-    """Format the known subtotal and its separate observed budget."""
-    budget_info = section.get("budget") or {}
-    budget = budget_info.get("budget_tokens")
-    used = int(section.get("listing_tokens_estimate", 0) or 0)
-    comparison = "budget unknown" if budget is None else f"vs {int(budget):,} budget"
-    basis = _display(str(budget_info.get("basis") or "2% rule"))
-    skills = int(section.get("listed_skills", 0) or 0)
-    unknown = int((section.get("unknown_metadata") or {}).get("total", 0) or 0)
-    if unknown:
-        return (f"  Codex listing: unknown ({unknown} unread metadata); known subtotal "
-                f"~{used:,} tokens {comparison} ({basis}, estimate); "
-                f"{skills} known skills from ~/.agents/skills")
-    return (f"  Codex listing: ~{used:,} tokens {comparison} ({basis}, estimate); "
-            f"{skills} skills from ~/.agents/skills")
-
-
-def _render_codex_explicit_only_text(section: dict) -> None:
-    """Print sanitized explicit-only identifiers, bounded to five names."""
-    explicit = section.get("explicit_only") or {}
-    if explicit.get("total"):
-        names = ", ".join(_display(str(name)) for name in explicit.get("names", [])[:5])
-        more = int(explicit["total"]) - min(5, len(explicit.get("names", [])))
-        print(f"  Codex explicit-only (not shown to the model, invoke with $name): "
-              f"{names}{f' and {more} more' if more > 0 else ''}")
-
-
-def _render_codex_listing_text(section: dict | None) -> None:
-    """One summary line for the Codex listing-budget estimate (codex#19679)."""
-    if not section:
-        return
-    if section.get("status") != "no_instances":
-        print(_codex_listing_summary_line(section))
-        _render_cut_descriptions(section)
-    _render_codex_explicit_only_text(section)
-
-
-def _render_skills_dir_plugins_text(section: dict | None) -> None:
-    """One summary line for ~/.claude/skills folders loaded as plugins (skills#2609)."""
-    if not section or not section.get("total"):
-        return
-    total = int(section["total"])
-    bare = sum(1 for item in section.get("plugins", []) if not item.get("root_document"))
-    plural = "" if total == 1 else "s"
-    print(f"  Claude Code: {total} skills-dir plugin{plural} in ~/.claude/skills "
-          f"({bare} without a root SKILL.md; copy each as a whole folder)")
-
-
-def _render_grouped_personal_text(section):
-    section = section or {}
-    for group in section.get('groups', [])[:5]:
-        names = ', '.join(_display(str(name)) for name in group['skills'][:5])
-        print(f"  Claude personal group {_display(str(group['name']))}: {names} "
-              '(bounded folder observation; native discovery unknown)')
-
-
-def _render_codex_project_text(section):
-    section = section or {}
-    if section.get('state') == 'observed':
-        value = section.get('include_instructions')
-        declared = 'unobserved' if value is None else str(value).lower()
-        print(f"  Codex project: include_instructions={declared}; "
-              f"{int(section.get('total', 0))} rules declared (session effect unknown)")
-
-
-def _render_hygiene_text(report: dict) -> None:
-    """Render report evidence through the terminal sanitization seam."""
-    summary = report.get("summary", {})
-    print(colors.COLORS.bold("Skill Hygiene Report"))
-    print(f"  scope: {_display(str(report.get('scope', '-')))}")
-    print(
-        "  observed records: {observed_records}; physical instances: {physical_instances}; "
-        "logical names: {logical_names}".format(**summary)
-    )
-    print(
-        "  findings: {finding_count} (errors {errors}, warnings {warnings}, info {informational}, "
-        "unavailable {unavailable})".format(**summary)
-    )
-    _render_lockfile_text(report.get("lockfiles"))
-    _render_claude_listing_text(report.get("claude_listing"))
-    _render_agents_bridge_text(report.get("agents_bridge"))
-    _render_codex_config_text(report.get("codex_config"))
-    _render_codex_listing_text(report.get("codex_listing"))
-    _render_skills_dir_plugins_text(report.get("skills_dir_plugins"))
-    _render_grouped_personal_text(report.get('claude_grouped_folders'))
-    _render_codex_project_text(report.get('codex_project_config'))
-    if summary.get("findings_truncated"):
-        print("  findings returned are bounded; inspect the JSON limits/degraded evidence")
-    for finding in report.get("findings", []):
-        print(
-            f"  [{_display(str(finding.get('severity', 'info')))}] "
-            f"{_display(str(finding.get('category', '')))}: "
-            f"{_display(str(finding.get('title', '')))}"
-        )
-        print(f"    {_home_display(str(finding.get('explanation', '')))}")
-        for instance in finding.get("instances", []):
-            location = instance.get("physical_path") or instance.get("path") or "path unavailable"
-            print(
-                f"    - {_display(str(instance.get('scope', '')))} / "
-                f"{_display(str(instance.get('name', '')))}: {_home_display(str(location))}"
-            )
-        print(f"    follow-up: {_home_display(str(finding.get('recommendation', '')))}")
-    if report.get("largest_instances"):
-        print("  context hotspots:")
-        for item in report["largest_instances"]:
-            location = item.get("physical_path") or item.get("path") or "path unavailable"
-            print(
-                f"    {_display(str(item.get('name', '')))}: {item.get('tokens', 0)} tokens "
-                f"({_home_display(str(location))})"
-            )
-    if report.get("degraded"):
-        print("  degraded evidence:")
-        for item in report["degraded"]:
-            print(f"    {_display(str(item.get('section', 'scan')))}: {_home_display(str(item.get('reason', '')))}")
-    if report.get("unavailable_signals"):
-        print("  unavailable evidence:")
-        for item in report["unavailable_signals"]:
-            print(
-                f"    {_display(str(item.get('signal', 'signal')))}: "
-                f"{_home_display(str(item.get('explanation', 'not observed')))}"
-            )
-
-
 def _print_doctor_index_report(report: dict) -> None:
     """Show what to do about the index, not only that something is wrong.
 
@@ -965,7 +732,7 @@ def cmd_doctor(args, store: Store) -> int:
         if any(item.get("section") == "scopes/duplicates" for item in report.get("degraded", [])):
             print("  scope and duplicate summary unavailable; inspect diagnostics", file=sys.stderr)
     if hygiene:
-        _render_hygiene_text(report["hygiene"])
+        cli_render.render_hygiene_text(report["hygiene"])
         return EXIT_OK
     return EXIT_OK if report.get("ok") else EXIT_ERROR
 
@@ -995,36 +762,6 @@ def _print_doctor_document_issues(report: dict) -> None:
         if issue.get("section") == "scope-scan":
             print(f"  scope scan unavailable: {_home_display(issue['reason'])}")
 
-def _print_explain(report: dict) -> None:
-    """Human-readable effective-resolution report (read-only)."""
-    print(
-        f"effective resolution for consumer {colors.COLORS.green(report['label'])} "
-        f"({report['consumer']}) in {_home_display(report['project'] or '-')}"
-    )
-    print(f"  policy: {report['policy']}  resolution: {report['resolution']}")
-    print(f"  source: {report['source']}")
-    for name, entry in sorted(report["skills"].items()):
-        winner = entry.get("winner")
-        if winner:
-            print(
-                f"  {name}: {entry['resolution']} -> {winner['tier']} "
-                f"({_home_display(winner['path'])})"
-            )
-        else:
-            print(f"  {name}: {entry['resolution']} - {_home_display(entry['reason'])}")
-        for shadowed in entry.get("shadowed", []):
-            print(f"      shadowed by {entry['winner_tier']}: {_home_display(shadowed['path'])}")
-        for loaded in entry.get("also_loads", []):
-            print(
-                f"      also loads ({entry.get('also_loads_reason')}): "
-                f"{_home_display(loaded['path'])}"
-            )
-    for note in report.get("notes", []):
-        print(f"  note: {_home_display(note)}")
-    for warning in report.get("warnings", []):
-        print(f"  {colors.COLORS.yellow('warning:')} {_home_display(warning)}")
-
-
 def _cmd_doctor_explain(args, consumer: str) -> int:
     """``doctor --explain CONSUMER [--project DIR] [--skill NAME]`` (issue #12)."""
     project = getattr(args, "project", None) or None
@@ -1043,7 +780,7 @@ def _cmd_doctor_explain(args, consumer: str) -> int:
                 file=sys.stderr,
             )
     else:
-        _print_explain(report)
+        cli_render.render_explain(report)
     if report["resolution"] in ("unknown-consumer", "missing-project"):
         return EXIT_ERROR
     return EXIT_OK
@@ -1055,12 +792,12 @@ def cmd_stats(args, store: Store) -> int:
         if scope == "all":
             summary = scopes.list_scopes()
             if args.json:
-                _print_json({"scopes": summary, "all_total": sum(s["count"] for s in summary)})
+                _print_json({"scopes": summary, "all_total": inventory.total_skills(summary)})
                 return EXIT_OK
             print(colors.COLORS.bold("scopes:"))
             for s in summary:
                 print(f"  {s['label']} ({s['id']}): {s['count']} skills")
-            print(f"{colors.COLORS.bold('all total:')} {sum(s['count'] for s in summary)}")
+            print(f"{colors.COLORS.bold('all total:')} {inventory.total_skills(summary)}")
             return EXIT_OK
         rows = scopes.scan_scope(scope)
         if args.json:
@@ -1255,8 +992,7 @@ def cmd_tokens(args, store: Store) -> int:
         print(f"tokens: {est['tokens']} ({est['method']})  window {window} {est['window_tokens']}  {est['pct_window']}%")
         return EXIT_OK
     if args.name:
-        rec = scopes.find_skill(args.name, scope)
-        est = estimate(scopes.record_text(rec), window=window)
+        rec, est = inventory.skill_tokens(args.name, scope, window)
         est["name"] = args.name
         est["scope"] = rec.get("scope", scope)
         if args.json:
@@ -1266,7 +1002,7 @@ def cmd_tokens(args, store: Store) -> int:
         body_tokens = estimate(rec.get("body") or "", window=window)["tokens"]
         print(f"  chars: {est['chars']}  lines: {est['lines']}  frontmatter ~{max(0, est['tokens'] - body_tokens)} tok  body ~{body_tokens} tok")
         return EXIT_OK
-    agg = aggregate(scopes.list_all() if scope in ("all", None, "") else scopes.scan_scope(scope), window)
+    agg = inventory.scope_tokens(scope, window)
     wtok, pct = agg["window_tokens"], agg["pct_window"]
     if args.json:
         _print_json(agg)
@@ -1297,43 +1033,14 @@ def _install_preview_output(args, source, runner, scope, agents, skills_filter,
     if args.json:
         _print_json(plan)
         return EXIT_OK
-    print("registry preview (offline — no registry request, no execution)")
-    print(f"  spec          {plan['spec']}")
-    if plan["registry_id"]:
-        print(f"  registry id   {plan['registry_id']}")
-    if plan["page_url"]:
-        print(f"  page          {plan['page_url']}")
-    for index, link in enumerate(plan["audit_links"]):
-        label = "audit" if index == 0 else ""
-        print(f"  {label:<13} {link['url']}")
-    print(f"  target scope  {plan['target_scope']}")
-    print(f"  install       {plan['install_command']}")
-    print(f"  hash          {plan['content_hash'] or 'not provided (registry reads need a Vercel OIDC token; deferred)'}")
-    print(f"  trust         {'confirmed' if plan['trust_confirmed'] else 'not confirmed'}")
-    for index, blocker in enumerate(plan["blockers"]):
-        label = "blocker" if index == 0 else ""
-        print(f"  {label:<13} {blocker}")
-    print(f"  policy        {plan['policy']}")
+    cli_render.render_install_preview(plan)
     return EXIT_OK
 
 
-def _registry_operation(args, store: Store) -> int:
+def _registry_operation(args, store: Store, operation: str) -> int:
     """Run an explicit registry read or review/commit through install."""
-    client = install.registry_client(store)
     allow_stale = bool(getattr(args, "allow_stale", False))
-    if getattr(args, "browse", False):
-        result = client.browse(
-            page=args.page, per_page=args.per_page, view=args.view,
-            allow_stale=allow_stale,
-        )
-        title = "registry leaderboard"
-    elif getattr(args, "search", None) is not None:
-        result = client.search(args.search, allow_stale=allow_stale)
-        title = "registry search"
-    elif getattr(args, "curated", False):
-        result = client.curated(allow_stale=allow_stale)
-        title = "registry curated"
-    else:
+    if operation == "fetch":
         result = install.registry_fetch(
             store,
             source=args.source,
@@ -1344,17 +1051,19 @@ def _registry_operation(args, store: Store) -> int:
             allow_stale=allow_stale,
             external_scan=_external_scan_flag(args),
         )
-        title = "registry fetch"
+    else:
+        result = install.read_registry(install.registry_client(store), operation, vars(args), allow_stale)
+    title = f"registry {operation}" if operation != "browse" else "registry leaderboard"
     if args.json:
         _print_json(result)
         return EXIT_OK
-    if getattr(args, "fetch", False):
+    if operation == "fetch":
         if result.get("review_id"):
             print(f"review required for {result['registry']['id']}")
             print(f"  review id     {result['review_id']}")
             print(f"  snapshot hash {result['registry']['snapshot_hash']}")
             print("  mutation      none (commit only after a separate review)")
-            _external_scan_text(result.get("inspection", {}).get("external_scan"), indent="  ")
+            cli_render.render_external_scan(result.get("inspection", {}).get("external_scan"), indent="  ")
         else:
             print(f"installed {result['name']} from {result['registry']['id']}")
             print(f"  path          {result['path']}")
@@ -1363,7 +1072,7 @@ def _registry_operation(args, store: Store) -> int:
         return EXIT_OK
     print(title)
     rows = result.get("data", [])
-    if title == "registry curated":
+    if operation == "curated":
         for owner in rows:
             if isinstance(owner, dict):
                 print(f"  {owner.get('owner', '-')}: {owner.get('totalSkills', 0)} skills")
@@ -1381,13 +1090,9 @@ def _registry_operation(args, store: Store) -> int:
 
 
 def cmd_install(args, store: Store) -> int:
-    if (
-        getattr(args, "browse", False)
-        or getattr(args, "search", None) is not None
-        or getattr(args, "curated", False)
-        or getattr(args, "fetch", False)
-    ):
-        return _registry_operation(args, store)
+    operation = install.registry_operation(vars(args))
+    if operation:
+        return _registry_operation(args, store, operation)
     runner = install.install_runner(getattr(args, "runner", None))
     agents = getattr(args, "agent", None)
     skills_filter = getattr(args, "skill", None)
@@ -1420,50 +1125,14 @@ def cmd_install(args, store: Store) -> int:
 
 
 def cmd_gui(args, store: Store) -> int:
-    try:
-        from . import webapp
-    except (ImportError, ValueError, RuntimeError) as exc:
-        _err(str(exc))
-        return EXIT_ERROR
+    from . import webapp
+
     return webapp.run(
         store,
         host=args.host,
         port=args.port,
         open_browser=not args.no_browser,
     )
-
-
-def _update_preview_text(result: dict) -> None:
-    """Render safe, ordered human-readable evidence for one update review."""
-    target = result.get("target") or {}
-    source = result.get("source") or {}
-    print(f"target: {_display(str(target.get('name', '-')))}")
-    print(f"scope: {_display(str(target.get('scope', '-')))}")
-    print(f"path: {_display(str(target.get('physical_path', '-')))}")
-    print(f"source: {_display(str(source.get('kind', '-')))} {_display(str(source.get('value', '-')))}")
-    print(f"review: {_display(str(result.get('review_state', '-')))}")
-    if result.get("review_expires_at"):
-        print(f"expires: {_display(str(result['review_expires_at']))}")
-    print(f"current hash: {_display(str(result.get('current_hash', '-')))}")
-    print(f"candidate hash: {_display(str(result.get('candidate_hash', '-')))}")
-    comparison = result.get("comparison") or {}
-    for key in ("added", "removed", "changed", "line_ending_only"):
-        values = comparison.get(key) or []
-        print(f"{key.replace('_', ' ')}: {', '.join(_display(str(value)) for value in values) or '-'}")
-    validation = result.get("validation") or {}
-    print(f"validation: {'valid' if validation.get('valid') else 'blocked'}")
-    for item in (validation.get("errors") or []) + (validation.get("warnings") or []):
-        print(f"  {_display(str(item.get('level', 'notice')))}: {_display(str(item.get('message', item)))}")
-    risk = result.get("risk") or {}
-    print(f"risk: {_display(str(risk.get('policy', 'advisory-only')))}")
-    for finding in risk.get("findings") or []:
-        print(f"  {_display(str(finding))}")
-    _external_scan_text(result.get("external_scan"))
-    print(f"activation preserved: {'yes' if result.get('activation_preserved') else 'no'}")
-    print(f"snapshot required: {'yes' if result.get('snapshot_required_before_commit') else 'no'}")
-    print(f"commit allowed: {'yes' if result.get('commit_allowed') else 'no'}")
-    if result.get("review_id"):
-        print(f"apply with: jackfield update apply {_display(str(target.get('name', 'NAME')))} {result['review_id']} --scope {_display(str(target.get('scope', 'global')))} --yes")
 
 
 def _external_scan_flag(args) -> dict | None:
@@ -1473,32 +1142,9 @@ def _external_scan_flag(args) -> dict | None:
     return scan_options(bool(getattr(args, "external_scan", False)))
 
 
-def _external_scan_text(evidence: dict | None, indent: str = "") -> None:
-    """Print sanitized external-scanner evidence; untrusted text goes through _display."""
-    if not evidence:
-        return
-    status = _display(str(evidence.get("status", "-")))
-    print(f"{indent}external scan: {_display(str(evidence.get('tool', '-')))} {status} ({_display(str(evidence.get('mode', '-')))})")
-    print(f"{indent}  policy: {_display(str(evidence.get('policy', '-')))}")
-    if evidence.get("reason"):
-        print(f"{indent}  reason: {_display(str(evidence['reason']))}")
-    reported = evidence.get("reported") or {}
-    if reported:
-        print(f"{indent}  reported by tool: score {_display(str(reported.get('score', '-')))}, {_display(str(reported.get('recommendation', '-')))}")
-    for finding in evidence.get("findings") or []:
-        where = f"{finding.get('file') or '-'}:{finding.get('line') or '-'}"
-        print(f"{indent}  {_display(str(finding.get('severity', '-')))} {_display(str(finding.get('id', '-')))} {_display(where)} {_display(str(finding.get('finding') or finding.get('pattern') or ''))}")
-    if evidence.get("omitted"):
-        print(f"{indent}  ... {evidence['omitted']} more findings omitted")
-    for note in evidence.get("egress") or []:
-        print(f"{indent}  egress: {_display(str(note))}")
-
-
 def cmd_update(args, store: Store) -> int:
     """Run the approved local source-update review/apply/snapshot surface."""
     scope = scope_from_args(args)
-    if scope == "all":
-        raise StoreError("update mutations cannot use --scope all; choose one exact scope")
     operation = getattr(args, "update_command", None)
     if operation == "preview":
         if args.source_dir:
@@ -1514,7 +1160,7 @@ def cmd_update(args, store: Store) -> int:
         if args.json:
             _print_json(result)
         else:
-            _update_preview_text(result)
+            cli_render.render_update_preview(result)
         return EXIT_ERROR if result.get("review_state") in {"blocked", "source-unavailable", "target-unavailable"} else EXIT_OK
     if operation == "apply":
         result = source_update.commit_update_review(

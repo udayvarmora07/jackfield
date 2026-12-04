@@ -16,6 +16,7 @@ import json
 import os
 import re
 import stat
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
@@ -75,7 +76,7 @@ MAX_REQUEST_HASH_FILES = 20_000
 MAX_REQUEST_HASH_BYTES = 256 * 1024 * 1024
 
 
-class RequestBudget:
+class _RequestBudget:
     __slots__ = ("files", "bytes")
 
     def __init__(self) -> None:
@@ -90,8 +91,18 @@ class RequestBudget:
                                    "remaining entries were not hashed")
 
 
-REQUEST_BUDGET: contextvars.ContextVar[RequestBudget | None] = contextvars.ContextVar(
+_REQUEST_BUDGET: contextvars.ContextVar[_RequestBudget | None] = contextvars.ContextVar(
     "skillsmgr_lockfile_request_budget", default=None)
+
+
+@contextmanager
+def request_budget():
+    """Bound the total file and byte work of one lock request."""
+    token = _REQUEST_BUDGET.set(_RequestBudget())
+    try:
+        yield
+    finally:
+        _REQUEST_BUDGET.reset(token)
 
 
 class _HashBudget:
@@ -105,7 +116,7 @@ class _HashBudget:
     def __init__(self) -> None:
         self.files = 0
         self.bytes = 0
-        self.request = REQUEST_BUDGET.get()
+        self.request = _REQUEST_BUDGET.get()
 
     def add(self, size: int) -> None:
         self.files += 1
@@ -698,11 +709,8 @@ def lockfile_evidence(
     xdg_state_home: str | Path | None = None,
 ) -> dict:
     """Build the read-only lockfile evidence section for a hygiene report."""
-    token = REQUEST_BUDGET.set(RequestBudget())
-    try:
+    with request_budget():
         return _lockfile_evidence(home, project_root, xdg_state_home)
-    finally:
-        REQUEST_BUDGET.reset(token)
 
 
 def _apm_project_signals(project_path: Path) -> list[dict]:

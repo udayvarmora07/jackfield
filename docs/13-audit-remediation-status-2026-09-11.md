@@ -223,7 +223,7 @@ has no build step.
   HTTP `500 internal error` in either part order, printed the exception to the
   server log, and a NUL-byte filename returned the interpreter's own
   `embedded null byte` text as the client's whole error message. `web_upload.py`
-  now decides the staging path up front (`_stage_path`) and reports both cases as
+  now decides the staging path up front (`_plan_staging`) and reports both cases as
   `{"error": "a file and a directory share the name 'a'"}` / an explicit NUL
   message with status `400`; any remaining `OSError`/`ValueError` is translated to
   a `StoreError` carrying only the OS reason. Four tests cover both orders, the

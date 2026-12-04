@@ -42,8 +42,10 @@ __all__ = [
     "install_value",
     "prepare_registry_review",
     "registry_bridge_plan",
+    "read_registry",
     "registry_client",
     "registry_fetch",
+    "registry_operation",
     "run_install",
 ]
 
@@ -249,6 +251,42 @@ def registry_bridge_plan(spec: str, runner: str = "npx", scope: str = "global",
 def registry_client(store) -> RegistryClient:
     """The registry client bound to one Store's private cache."""
     return RegistryClient(store.data_dir)
+
+
+_REGISTRY_FLAGS = ("browse", "curated", "fetch")
+
+
+def registry_operation(params) -> str | None:
+    """Name the registry operation an install request selects, or ``None``.
+
+    ``params`` is the parsed CLI namespace's ``vars`` or the HTTP JSON body, so
+    both front ends agree on what counts as a registry operation.
+    """
+    for flag in _REGISTRY_FLAGS:
+        if flag in params and not isinstance(params[flag], bool):
+            raise StoreError(f"{flag} must be a boolean")
+    operations = [flag for flag in _REGISTRY_FLAGS if params.get(flag)]
+    if params.get("search") is not None:
+        operations.append("search")
+    if len(operations) > 1:
+        raise StoreError("install accepts only one registry operation")
+    return operations[0] if operations else None
+
+
+def read_registry(client, operation: str, params, allow_stale: bool) -> dict:
+    """Run a browse, search or curated read described by ``params``."""
+    if operation == "browse":
+        return client.browse(
+            page=params.get("page", 0), per_page=params.get("per_page", 25),
+            view=params.get("view", "all-time"), allow_stale=allow_stale,
+        )
+    if operation == "search":
+        if not isinstance(params.get("search"), str):
+            raise StoreError("search must be a string")
+        extras = {key: params[key] for key in ("limit", "owner") if key in params}
+        return client.search(params["search"], allow_stale=allow_stale, **extras)
+    if operation == "curated":
+        return client.curated(allow_stale=allow_stale)
 
 
 def registry_fetch(store, *, source: object = None, review_id: object = None,

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from skillsmgr import cli_handlers, hygiene
+from skillsmgr import cli_render, hygiene
 
 
 class CompatibilityReportTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class CompatibilityReportTests(unittest.TestCase):
         self.assertFalse(finding['automatic_action'])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            cli_handlers._render_hygiene_text(report)
+            cli_render.render_hygiene_text(report)
         self.assertIn('Codex project skill declarations', out.getvalue())
         self.assertIn('include_instructions=false; 1 rules declared', out.getvalue())
 
@@ -46,7 +46,7 @@ class CompatibilityReportTests(unittest.TestCase):
         self.assertTrue(any(f['category'] == 'claude-grouped-personal-folders' for f in report['findings']))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            cli_handlers._render_hygiene_text(report)
+            cli_render.render_hygiene_text(report)
         self.assertIn('Claude personal group group: nested', out.getvalue())
 
     def test_unrelated_scope_does_not_inspect_extra_roots(self):
