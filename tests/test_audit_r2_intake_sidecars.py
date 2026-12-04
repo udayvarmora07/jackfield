@@ -1,12 +1,8 @@
-"""R2 / S2 (docs/28): manager sidecars never survive external intake.
+"""Manager sidecars never survive external intake.
 
 ``.skillsmgr-provenance.json`` and ``.skillsmgr-source-lock.json`` are
-unauthenticated.  A forged provenance file made ``Store.get`` report
-``registry_provenance`` with ``hash_verified: true`` for a skill that was never
-fetched, and a forged lock showed "known-verified" with a fake git source.
-Every external intake must drop both: ``Store.add``, archive import (skills and
-full-archive trash), the multipart folder upload, and registry snapshot
-validation.
+unauthenticated, so ``Store.add``, archive import, folder upload and registry
+snapshot validation must all drop or refuse them.
 """
 
 from __future__ import annotations
@@ -19,8 +15,9 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from skillsmgr import registry
+from skillsmgr import install, registry
 from skillsmgr.source_lock import source_lock_status
 from skillsmgr.store import Store, StoreError
 from skillsmgr.web_upload import upload_folder
@@ -97,12 +94,13 @@ class IntakeStripsSidecars(unittest.TestCase):
 
     def test_forged_source_lock_is_not_carried_in_by_add(self) -> None:
         self.store.add(self._forged_source())
+        self._assert_clean(self.store.skills_dir / "demo")
         status = source_lock_status(self.store.skills_dir / "demo")
         self.assertEqual(status["state"], "missing")
 
-    def _archive_with_sidecars(self, *, full: bool) -> Path:
+    def _archive_with_sidecars(self) -> Path:
         self.store.create("alpha", "Use when testing intake sidecars.")
-        exported = Path(self.store.export(self.tmp / "clean.tar.gz", full=full))
+        exported = Path(self.store.export(self.tmp / "clean.tar.gz"))
         plain = gzip.decompress(exported.read_bytes())
         buffer = io.BytesIO()
         with tarfile.open(fileobj=io.BytesIO(plain)) as source, tarfile.open(fileobj=buffer, mode="w") as out:
@@ -124,7 +122,7 @@ class IntakeStripsSidecars(unittest.TestCase):
         return archive
 
     def test_archive_import_strips_sidecars(self) -> None:
-        archive = self._archive_with_sidecars(full=False)
+        archive = self._archive_with_sidecars()
         target = Store(self.tmp / "other")
         target.init_db()
         result = target.import_(archive)
@@ -152,19 +150,16 @@ class IntakeStripsSidecars(unittest.TestCase):
                 self.assertIn("manager sidecar", str(ctx.exception))
 
     def test_registry_install_is_undone_when_provenance_cannot_be_recorded(self) -> None:
-        from unittest import mock
-
-        from skillsmgr import install
-
-        source = self.tmp / "staged" / "demo"
-        source.mkdir(parents=True)
-        (source / "SKILL.md").write_text(DOCUMENT, encoding="utf-8")
-        installed = self.store.add(source)
-        with mock.patch.object(install, "write_provenance", side_effect=registry.RegistryError("disk full")):
+        client = mock.Mock()
+        client.fetch.return_value = _snapshot()
+        with mock.patch("skillsmgr.install.registry_client", return_value=client):
+            review = install.prepare_registry_review(
+                self.store, "owner/repo/demo", expected_hash=None, allow_stale=False
+            )
+        failure = registry.RegistryError("disk full")
+        with mock.patch.object(install, "write_provenance", side_effect=failure):
             with self.assertRaises(StoreError) as ctx:
-                install._record_provenance(
-                    self.store, "demo", installed, registry.provenance_for_snapshot(_snapshot())
-                )
+                install.commit_registry_review(self.store, review["review_id"])
         self.assertIn("rolled back", str(ctx.exception))
         self.assertFalse((self.store.skills_dir / "demo").exists())
 
