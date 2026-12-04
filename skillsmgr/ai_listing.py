@@ -18,12 +18,10 @@ MAX_LISTED = 600
 
 
 def unreadable(record: dict) -> bool:
-    """The loader could not read this skill, so there is no text to show a model."""
     return any(record.get(flag) for flag in ("decode_error", "document_missing", "malformed"))
 
 
 def hidden(record: dict) -> bool:
-    """Not offered to the model by the agent: disabled, unreadable, unaddressable or opted out."""
     if record.get("disabled") or unreadable(record) or record.get("addressable") is False:
         return True
     for part in ("portable_frontmatter", "frontmatter_extensions"):
@@ -42,7 +40,6 @@ def listing_text(record: dict) -> str:
 
 
 def build_listing(scope_id: str) -> dict:
-    """The skills one agent scope offers a model: what it would see."""
     if not isinstance(scope_id, str) or not scope_id or scope_id == "all":
         raise AiError("choose one agent scope to test", "ai-input")
     try:

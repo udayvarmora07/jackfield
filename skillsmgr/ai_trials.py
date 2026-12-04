@@ -22,8 +22,8 @@ MAX_EVAL_OUTPUT = 1_500
 MAX_TRIALS = 5
 BASE = ("You are an AI coding agent working for a developer. Answer the request "
         "directly and completely.")
-#: How a skill document is introduced to the model.  ``compare-edit`` has always
-#: used the second wording; eval-run and ablate use the first.
+#: How a skill document is introduced to the model: ``compare-edit`` uses
+#: ``APPLICABLE``, eval-run and ablate use ``FOLLOW``.
 FOLLOW = "Follow this skill whenever it applies:\n\n"
 APPLICABLE = "Use these skill instructions when applicable:\n"
 
@@ -46,7 +46,6 @@ def trial_count(value) -> int:
 
 
 def system_for(document: str, lead: str = FOLLOW) -> str:
-    """The system prompt for one variant; an empty ``document`` is the no-skill baseline."""
     return BASE + "\n\n" + lead + document if document else BASE
 
 

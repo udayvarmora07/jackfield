@@ -31,7 +31,6 @@ _SEED = 20261122
 
 
 def _outcomes(rows: list, variant: str) -> dict:
-    """Map case -> list of 1.0/0.0 outcomes for one variant (graded rows only)."""
     found: dict = {}
     for row in rows:
         if row.get('variant') == variant and row.get('passed') is not None:
@@ -61,7 +60,6 @@ _SPREAD_FLOOR = 0.5
 
 
 def min_detectable(pairs: list) -> float | None:
-    """Smallest true lift this many cases would detect with 80% power, as a fraction."""
     if not pairs:
         return None
     differences = [_mean(treated) - _mean(base) for treated, base in pairs]
