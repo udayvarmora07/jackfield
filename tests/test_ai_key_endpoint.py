@@ -1,10 +1,8 @@
 """Environment API keys follow the provider's endpoint, not the settings API.
 
-Security review 2026-11-19: ``POST /api/ai/settings`` could point ``base_url``
-at any https or loopback host, and the next call carried ``OPENAI_API_KEY``
-from the server's environment there. Keys from the environment now go only to
-the provider's default endpoint, or to the one endpoint the operator names in
-``SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT``.
+``POST /api/ai/settings`` may point ``base_url`` at any https or loopback host,
+so keys from the environment go only to the provider's default endpoint, or to
+the one endpoint the operator names in ``SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT``.
 """
 
 from __future__ import annotations

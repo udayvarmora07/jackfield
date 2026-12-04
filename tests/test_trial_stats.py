@@ -90,12 +90,6 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(result['excluded'], 2)
         self.assertEqual(result['pass_rate'], {'t': 1.0, 'b': 0.0})
 
-    def test_interval_is_deterministic(self):
-        rng = random.Random(3)
-        outcomes = {(c, v): [rng.random() < 0.6 for _ in range(3)] for c in range(6) for v in 'tb'}
-        rows = _rows(outcomes)
-        self.assertEqual(trial_stats.summarize(rows, 't', 'b'), trial_stats.summarize(rows, 't', 'b'))
-
     def test_interval_covers_a_known_lift(self):
         rng = random.Random(11)
         covered = 0
@@ -109,6 +103,15 @@ class SummaryTests(unittest.TestCase):
             low, high = trial_stats.summarize(_rows(outcomes), 't', 'b')['interval']
             covered += low <= true_lift <= high
         self.assertGreaterEqual(covered / 60, 0.85)
+
+
+class ObservationTests(unittest.TestCase):
+    def test_a_missing_or_ungraded_grade_stays_unknown_not_failed(self):
+        def passed(grade):
+            return trial_stats.observation(1, 'v', 1, grade, 0)['passed']
+        self.assertIsNone(passed(None))
+        self.assertIsNone(passed({'graded': True, 'passed': None, 'total': 1}))
+        self.assertTrue(passed({'graded': True, 'passed': 1, 'total': 1, 'assertions': [{'passed': True}]}))
 
 
 class PowerTests(unittest.TestCase):

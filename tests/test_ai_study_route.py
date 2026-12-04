@@ -47,8 +47,7 @@ class StudyRouteTest(unittest.TestCase):
             return ai_skills.trigger_test(self.path, payload or self.payload, preflight=preflight)
 
     def test_real_saved_run_and_estimate_capture_route(self):
-        with mock.patch.object(ai_transport, 'post_once', return_value=self.response()) as post, \
-             mock.patch.object(ai_transport, '_post', side_effect=AssertionError('unexpected retry transport')):
+        with mock.patch.object(ai_transport, 'post_once', return_value=self.response()) as post:
             preview = self.run_study({**self.payload, 'estimate': True})
             result = self.run_study()
         self.assertEqual(post.call_count, 1)
@@ -78,9 +77,11 @@ class StudyRouteTest(unittest.TestCase):
 
     def test_response_mismatch_is_accounted_and_no_completed_run(self):
         for field, value in (('model', 'wrong'), ('provider', 'Wrong Provider')):
+            budget = self.budget()
             with self.subTest(field=field), mock.patch.object(ai_transport, 'post_once',
                     return_value={**self.response(), field: value}), self.assertRaises(ai.AiError):
-                self.run_study()
+                self.run_study(budget=budget)
+            self.assertGreaterEqual(budget.charged_tokens, 20)
         rows = [json.loads(line) for line in (self.path / 'ai' / 'usage.jsonl').read_text().splitlines()]
         self.assertEqual([(r['input_tokens'], r['output_tokens']) for r in rows], [(17, 3), (17, 3)])
         self.assertEqual(ai_skills.list_runs(self.path), [])
@@ -139,15 +140,6 @@ class StudyRouteTest(unittest.TestCase):
             with self.assertRaises(ai.AiError):
                 self.run_study(budget=budget)
             post.assert_not_called()
-
-    def test_bad_route_charges_known_usage_before_clean_error(self):
-        budget = self.budget()
-        with mock.patch.object(ai_transport, 'post_once', return_value={**self.response(), 'provider': 'Wrong'}):
-            with self.assertRaises(ai.AiError):
-                self.run_study(budget=budget)
-        self.assertGreaterEqual(budget.charged_tokens, 20)
-        rows = [json.loads(line) for line in (self.path / 'ai' / 'usage.jsonl').read_text().splitlines()]
-        self.assertEqual((rows[-1]['input_tokens'], rows[-1]['output_tokens']), (17, 3))
 
     def test_input_underestimate_stops_later_sends(self):
         budget = self.budget(estimator=lambda _: 16)

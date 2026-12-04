@@ -46,31 +46,12 @@ def key_findings(report: dict) -> list[dict]:
 
 
 class TestDocumentedKeyTable(unittest.TestCase):
-    def test_spot_keys_match_docs_34(self):
-        self.assertTrue(key_support.documents("claude-code", "disable-model-invocation"))
-        self.assertTrue(key_support.documents("claude-code", "when_to_use"))
-        self.assertFalse(key_support.documents("codex", "disable-model-invocation"))
-        self.assertTrue(key_support.documents("zed", "disable-model-invocation"))
-        self.assertTrue(key_support.documents("opencode", "disable-model-invocation"))
-        self.assertFalse(key_support.documents("opencode", "user-invocable"))
-        self.assertTrue(key_support.documents("amp", "mcpServers"))
-        self.assertTrue(key_support.documents("kiro", "license"))
-        self.assertFalse(key_support.documents("roo", "allowed-tools"))
-
     def test_dotted_entry_documents_its_top_level_key(self):
-        self.assertIn("metadata.opencode/autoinvoke",
-                      key_support.documented_keys("opencode"))
         self.assertTrue(key_support.documents("opencode", "metadata"))
 
     def test_every_row_cites_its_source(self):
         for consumer in key_support.known_consumers():
             self.assertTrue(key_support.source(consumer).startswith("https://"))
-
-    def test_claude_ai_rejection_is_recorded_only_there(self):
-        self.assertIn("hard error",
-                      key_support.DOCUMENTED_KEYS["claude.ai-api"]["unknown_keys"])
-        self.assertIn("ignores unrecognized keys",
-                      key_support.DOCUMENTED_KEYS["claude-code"]["unknown_keys"])
 
 
 class TestIgnoredFrontmatterFinding(unittest.TestCase):

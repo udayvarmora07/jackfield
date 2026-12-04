@@ -1,4 +1,4 @@
-"""``untrusted_block`` cannot be escaped by its label or its text (2026-11-19)."""
+"""``untrusted_block`` cannot be escaped by its label or its text."""
 
 from __future__ import annotations
 

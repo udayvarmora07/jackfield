@@ -213,7 +213,6 @@ class AiFeatureTests(unittest.TestCase):
         path = Path(self.store.data_dir) / "ai" / "settings.json"
         if os.name == "posix":  # Windows has no owner/group/other mode bits
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-        if os.name == "posix":  # Windows has no owner/group/other mode bits
             self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
 
     def test_environment_key_takes_precedence(self):
@@ -221,7 +220,7 @@ class AiFeatureTests(unittest.TestCase):
         os.environ["ANTHROPIC_API_KEY"] = "sk-from-environment-xyz9"
         endpoint = f"http://127.0.0.1:{self.port}"
         # This fake endpoint is not Anthropic's default, so the environment key
-        # is withheld (2026-11-19 security review) until the operator opts in.
+        # is withheld until the operator opts in.
         with mock.patch.dict(os.environ, {ai_settings.ENV_KEY_ENDPOINT_VAR: ""}):
             self.assertEqual(ai.public_settings(self.store.data_dir)["key_source"], "none")
         with mock.patch.dict(os.environ, {ai_settings.ENV_KEY_ENDPOINT_VAR: endpoint}):
@@ -320,7 +319,6 @@ class AiFeatureTests(unittest.TestCase):
         self.assertTrue(any("3 skills" in line for line in result["egress"]))
 
     def test_any_truthy_estimate_flag_is_a_free_estimate(self):
-        # `1` used to be an estimate for most features but a paid send for copy-diff.
         self._configure()
         for flag in (True, 1, "yes"):
             with self.subTest(flag=flag):
@@ -360,6 +358,16 @@ class AiFeatureTests(unittest.TestCase):
         self.assertNotIn("sql-tuning", [e["name"] for e in listing["entries"]])
         self.assertEqual(listing["hidden"], 1)
 
+    def test_listing_caps_long_descriptions_and_lists_each_name_once(self):
+        records = [{"name": "hidden", "disabled": True},
+                   {"name": "visible", "description": "x" * 1600},
+                   {"name": "visible", "description": "duplicate"},
+                   {"name": None, "description": "invalid"}]
+        with mock.patch.object(scopes, "scan_scope", return_value=records):
+            listing = ai_listing.build_listing("agent")
+        self.assertEqual(listing["entries"], [{"name": "visible", "description": "x" * ai_listing.DESCRIPTION_CAP}])
+        self.assertEqual((listing["hidden"], listing["over_cap"]), (1, ["visible"]))
+
     def test_generated_prompts_feed_the_test(self):
         self._configure()
         result = ai_skills.trigger_test(self.store.data_dir, {
@@ -385,7 +393,7 @@ class AiFeatureTests(unittest.TestCase):
 
     def test_rewrite_rejects_invalid_names(self):
         self._configure()
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             ai_skills.improve_description(self.store.data_dir, {"scope": "claude-code", "name": "../x"})
 
     # -- overlap judge ----------------------------------------------------
@@ -515,7 +523,7 @@ class AiFeatureTests(unittest.TestCase):
     def test_prompt_set_input_is_validated(self):
         with self.assertRaises(ai.AiError):
             ai_skills.save_prompt_set(self.store.data_dir, {"scope": "../x", "prompts": []})
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             ai_skills.save_prompt_set(self.store.data_dir, {"scope": "claude-code",
                                                             "prompts": [{"text": "x", "expected": "Bad Name"}]})
         self._configure()
@@ -575,7 +583,7 @@ class AiFeatureTests(unittest.TestCase):
         self.store.create("plain", "Use plain for nothing.", body="x\n")
         with self.assertRaises(ai.AiError):
             ai_evals.run_evals(self.store, {"name": "plain"})
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             ai_evals.run_evals(self.store, {"name": "../plain"})
 
     def test_eval_runner_refuses_action_cases_before_provider(self):

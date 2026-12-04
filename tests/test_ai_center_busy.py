@@ -1,8 +1,4 @@
-"""AI Center keeps its buttons disabled until every request finishes (2026-11-19).
-
-A single ``busy`` boolean was cleared by whichever guarded request finished
-first, re-enabling paid model calls while another request was still running.
-"""
+"""AI Center keeps paid model calls disabled until every guarded request finishes."""
 
 from __future__ import annotations
 

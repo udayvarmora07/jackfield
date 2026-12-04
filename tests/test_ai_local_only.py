@@ -34,6 +34,16 @@ class LocalOnlyTests(unittest.TestCase):
 
 
 class ReviewPlanTests(unittest.TestCase):
+    def test_only_a_literal_true_asks_for_a_reviewed_plan(self):
+        config = {"provider": "custom", "label": "Fake", "model": "one", "local": True,
+                  "base_url": "http://127.0.0.1:9/v1", "max_run_tokens": 10 ** 9, "max_day_tokens": 10 ** 9}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ai, "resolve_config", return_value=config):
+            run = ai.AiRun(Path(tmp), "porting-notes", estimate_only=True)
+            for value in (None, False, 1, "true"):
+                with self.subTest(value=value):
+                    self.assertEqual(run.reviewed_plan({"reviewed": value}, ["scope"]), {})
+            self.assertIn("plan", run.reviewed_plan({"reviewed": True, "estimate": True}, ["scope"]))
+
     def test_review_rejects_changed_prompt_and_destination(self):
         config = {"provider": "custom", "label": "Fake", "model": "one", "local": True,
                   "base_url": "http://127.0.0.1:9/v1"}

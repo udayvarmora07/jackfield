@@ -87,12 +87,11 @@ class ProfileTests(unittest.TestCase):
             self.assertNotIn(secret, sent)
         self.assertFalse((self.data / 'catalog' / 'metadata.json').exists())
 
-    def test_outside_managed_roots_denied_before_scan_or_provider(self):
-        with tempfile.TemporaryDirectory() as outside, patch.object(ai_profiles, '_signals') as scan:
+    def test_outside_managed_roots_denied_without_a_provider_call(self):
+        with tempfile.TemporaryDirectory() as outside:
             with self.assertRaises(ai.AiError) as error:
                 self.suggest(project=outside)
             self.assertNotIn(outside, str(error.exception))
-            scan.assert_not_called()
             self.assertFalse(ProfileProvider.calls)
             with self.assertRaises(ai.AiError):
                 ai_profiles.suggest_profile(self.data, {'project': outside, 'scope': 'global'}, allowed_roots=[])
@@ -111,7 +110,7 @@ class ProfileTests(unittest.TestCase):
             result = self.suggest()
             self.assertNotIn('outside', result['signals']['top_level_dirs'])
             self.assertNotIn('outside-secret', json.dumps(ProfileProvider.calls))
-        with patch.object(ai_profiles, '_skills', return_value=[]):
+        with patch.object(ai_profiles, 'scan_dir', return_value=[]):
             ProfileProvider.calls = []
             result = self.suggest()
             self.assertEqual(result['status'], 'empty')
@@ -131,17 +130,18 @@ class ProfileTests(unittest.TestCase):
         offline = self.store.skills_dir / 'offline'
         offline.mkdir()
         (offline / 'SKILL.md').write_text('---\nname: offline\ndescription: Use for offline tasks.\n---\n# Guide\nInstructions.\n')
-        names = {row['name'] for row in ai_profiles._skills(self.data, 'global')}
-        self.assertIn('offline', names)
-        self.assertIn('disabled-skill', names)
+        self.suggest()
+        sent = ProfileProvider.calls[0]['messages'][1]['content']
+        self.assertIn('offline', sent)
+        self.assertIn('disabled-skill', sent)
 
     def test_skill_cap_accepts_600_and_rejects_601(self):
         records = [{'name': f'skill-{i}', 'description': 'Description'} for i in range(600)]
         with patch.object(ai_profiles, 'scan_dir', return_value=records):
-            self.assertEqual(len(ai_profiles._skills(self.data, 'global')), 600)
+            self.assertEqual(self.suggest(estimate=True)['status'], 'estimate')
             records.append({'name': 'overflow', 'description': 'Description'})
-            with self.assertRaises(ai.AiError):
-                ai_profiles._skills(self.data, 'global')
+            with self.assertRaisesRegex(ai.AiError, 'more than 600'):
+                self.suggest(estimate=True)
 
     def test_project_symlink_to_outside_is_refused(self):
         with tempfile.TemporaryDirectory() as outside:

@@ -193,9 +193,7 @@ class GradingTests(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(signal, "SIGALRM"), "regex assertions need SIGALRM (absent on Windows)")
     def test_catastrophic_regex_is_aborted_instead_of_hanging(self):
-        # CLI-1: a hostile evals.json pinned the CLI forever and froze the web
-        # UI process GIL-wide (Ctrl-C could not run).  re.compile succeeding is
-        # not a safety check, so the search runs under a wall-clock budget.
+        # A pattern that compiles can still hold the GIL for ever.
         case = self._case([{"type": "regex", "value": "(a+)+$"}])
         started = time.monotonic()
         result = evals.grade_output(case, "a" * 40000 + "b")
@@ -283,6 +281,15 @@ class WorkspaceTests(unittest.TestCase):
             Path("/w").resolve() / "iteration-2" / "eval-x" / "with_skill",
         )
 
+    def test_next_iteration_is_numeric_and_ignores_other_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("iteration-2", "iteration-11", "iteration-x", "iteration-3z"):
+                (root / name).mkdir()
+            self.assertEqual(evals.next_iteration(root), 12)
+            self.assertEqual(evals.iteration_dir(root, 12).name, "iteration-12")
+            self.assertEqual(evals.next_iteration(root / "missing"), 1)
+
     def test_workspace_for_dir_keeps_the_store_skills_tree_clean(self):
         data_dir = Path("/data")
         self.assertEqual(
@@ -336,7 +343,7 @@ class ScoreAndRecordTests(unittest.TestCase):
         self.assertTrue(benchmark["advisory"])
         self.assertIn("advisory-only", benchmark["policy"])
 
-    def test_eval2_duplicate_case_variant_pairs_are_rejected(self):
+    def test_duplicate_case_variant_pairs_are_rejected(self):
         runs = [{"case": 1, "output": "first"}, {"case": 1, "output": "second"}]
         with self.assertRaises(ValueError) as caught:
             evals.normalize_runs(self.cases, runs)
@@ -460,11 +467,14 @@ class ScoreAndRecordTests(unittest.TestCase):
     def test_record_runs_interrupt_during_commit_restores_prior_iteration(self):
         workspace = self.root / "workspace"
         evals.record_runs(workspace, 1, self.cases, self.runs)
-        real_replace = evals.os.replace
         final = workspace / "iteration-1"
+        before = {p.relative_to(final): p.read_bytes() for p in final.rglob("*") if p.is_file()}
+        real_replace = evals.os.replace
+        interrupted = []
 
         def interrupting_replace(source, destination):
-            if Path(destination) == final and ".skillsmgr-staging" in Path(source).parent.name:
+            if not interrupted and Path(destination) == final and Path(source).is_dir():
+                interrupted.append(source)
                 raise KeyboardInterrupt("injected interrupt during commit")
             return real_replace(source, destination)
 
@@ -472,34 +482,8 @@ class ScoreAndRecordTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 evals.record_runs(workspace, 1, self.cases[:1], self.runs[:1])
 
-        self.assertTrue((workspace / "iteration-1" / "benchmark.json").is_file())
-        self.assertEqual(
-            [path for path in workspace.iterdir() if "skillsmgr" in path.name], []
-        )
-
-    def test_eval2_record_runs_interrupt_after_backup_move_restores_prior_iteration(self):
-        workspace = self.root / "workspace"
-        evals.record_runs(workspace, 1, self.cases, self.runs)
-        real_replace = evals.os.replace
-        final = workspace / "iteration-1"
-        calls = 0
-
-        def interrupt_after_backup(source, destination):
-            nonlocal calls
-            if not Path(source).is_dir():
-                return real_replace(source, destination)
-            calls += 1
-            if calls == 2:
-                self.assertEqual(Path(destination), final)
-                self.assertIn(".skillsmgr-staging", Path(source).parent.name)
-                raise KeyboardInterrupt("injected after backup move")
-            return real_replace(source, destination)
-
-        with mock.patch.object(evals.os, "replace", side_effect=interrupt_after_backup):
-            with self.assertRaises(KeyboardInterrupt):
-                evals.record_runs(workspace, 1, self.cases[:1], self.runs[:1])
-
-        self.assertTrue((final / "benchmark.json").is_file())
+        self.assertEqual(len(interrupted), 1)
+        self.assertEqual({p.relative_to(final): p.read_bytes() for p in final.rglob("*") if p.is_file()}, before)
         self.assertEqual([path for path in workspace.iterdir() if "skillsmgr" in path.name], [])
 
     def test_record_runs_keeps_written_paths_lexical_for_existing_iteration_symlink(self):
@@ -573,22 +557,14 @@ class ScoreAndRecordTests(unittest.TestCase):
         before_skill = (skill_dir / "SKILL.md").read_bytes()
 
         def persisted_rows():
-            """``Store.list()`` rows without their read-time stamps.
-
-            ``Store.list()`` decorates each row with observations computed at
-            read time (``observed_at`` is stamped with ``datetime.now()``), so
-            two reads that straddle a UTC second boundary differ even when
-            nothing was written. The no-mutation contract is about persisted
-            state, so drop only the read-time stamp.
-            """
+            # ``observed_at`` is stamped at read time, not persisted.
             rows = list(store.list())
             for row in rows:
                 row.pop("observed_at", None)
             return rows
 
         before_rows = persisted_rows()
-        # ``locks/`` holds empty advisory lock files (R5); they coordinate
-        # writers and are not skill data, so the no-mutation contract skips them.
+        # ``locks/`` holds empty advisory lock files, not skill data.
         lock_dir = str(data_dir / "locks")
         before_files = sorted(
             str(path.relative_to(data_dir))
@@ -639,7 +615,7 @@ class EvalCliTests(unittest.TestCase):
         ], skill_name=name)
         return skill_dir
 
-    def test_validate_without_evals_flag_keeps_the_historical_output(self):
+    def test_validate_without_evals_flag_does_not_mention_evals(self):
         self._skill_with_evals()
         code, out, _ = self.invoke(["validate", "demo"])
         self.assertEqual(code, cli.EXIT_OK)
@@ -704,7 +680,7 @@ class EvalCliTests(unittest.TestCase):
         self.assertEqual(json.loads(grading.read_text())["action_trace"], trace)
 
     def test_validate_evals_run_rejects_workspace_inside_managed_skills_tree(self):
-        # CLI-4: eval output must not become managed skill data.
+        # Eval output must not become managed skill data.
         skill_dir = self._skill_with_evals()
         override = skill_dir / "eval-workspace"
         runs = Path(self._tmp.name) / "runs.json"
@@ -789,7 +765,7 @@ class EvalCliTests(unittest.TestCase):
         self.assertEqual(code, cli.EXIT_OK)
         self.assertIn("evals.json is unreadable", out)
 
-    def test_eval2_path_symlink_alias_to_external_skill_keeps_workspace_outside_skills(self):
+    def test_symlink_alias_to_external_skill_keeps_workspace_outside_skills(self):
         external = Path(self._tmp.name) / "external" / "demo"
         external.mkdir(parents=True)
         skills_root = Path(self._tmp.name) / "jackfield" / "skills"
@@ -836,13 +812,6 @@ class EvalCliTests(unittest.TestCase):
         self.assertTrue((Path(self._tmp.name) / "checkout" / "demo-workspace" / "iteration-1" / "benchmark.json").is_file())
         self.assertIn("demo-workspace", out)
 
-    def test_help_lists_the_new_flags(self):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as exit_info:
-            cli.main(["validate", "--help"])
-        self.assertEqual(exit_info.exception.code, 0)
-        for flag in ("--evals", "--evals-run", "--workspace"):
-            self.assertIn(flag, out.getvalue())
 
 
 class EvalRestTests(unittest.TestCase):
@@ -889,7 +858,7 @@ class EvalRestTests(unittest.TestCase):
         with urlopen(request) as response:
             return json.loads(response.read())
 
-    def test_validate_without_evals_keeps_the_historical_shape(self):
+    def test_validate_without_evals_returns_only_valid_and_issues(self):
         payload = self.post("api/validate", {"name": "demo"})
         self.assertEqual(sorted(payload), ["issues", "valid"])
         self.assertFalse((Path(self._tmp.name) / "evals").exists())

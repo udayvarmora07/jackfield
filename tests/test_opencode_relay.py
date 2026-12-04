@@ -80,9 +80,13 @@ class RelayTests(unittest.TestCase):
         self.assertTrue(handler.server.failed)
         self.assertIn(b'400 Bad Request', handler.wfile.getvalue())
 
-    def test_deadline_expires(self):
-        with self.assertRaises(ValueError):
-            relay._remaining(time.monotonic() - 1)
+    def test_expired_deadline_never_forwards(self):
+        handler = self.handler(b'{"model":"sample"}')
+        handler.server.deadline = time.monotonic() - 1
+        with mock.patch.object(relay.opencode_frames, 'write_frame') as write:
+            handler.do_POST()
+        write.assert_not_called()
+        self.assertTrue(handler.server.failed)
 
 
 if __name__ == '__main__':

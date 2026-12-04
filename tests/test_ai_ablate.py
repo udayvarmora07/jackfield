@@ -29,7 +29,7 @@ class SectionTests(unittest.TestCase):
         rows = ai_ablate.sections(body)
         self.assertEqual([(row['heading'], row['line']) for row in rows],
                          [('First', 2), ('Second', 4)])
-        self.assertEqual(ai_ablate._without(body, rows[0]),
+        self.assertEqual(body[:rows[0]['start']] + body[rows[0]['end']:],
                          'Preamble\f## Inline text\r\n## Second\n')
 
     def test_sections_nest_ignore_fences_and_carry_offsets(self):
@@ -40,8 +40,7 @@ class SectionTests(unittest.TestCase):
         self.assertTrue(_BODY[magic['start']:magic['end']].startswith('## Magic word'))
         self.assertIn('### Spelling', _BODY[magic['start']:magic['end']])
         self.assertIn('## not a heading', _BODY[magic['start']:magic['end']])
-        self.assertEqual(ai_ablate._without(_BODY, rows[2]),
-                         _BODY[:rows[2]['start']])
+        self.assertEqual(rows[2]['end'], len(_BODY))
         self.assertEqual(ai_ablate.sections('No headings here.\n'), [])
 
     def test_decision_needs_evidence_and_biases_ties_to_removal(self):
@@ -57,13 +56,6 @@ class SectionTests(unittest.TestCase):
         # A small but certain benefit is kept even though it is under the margin.
         self.assertEqual(ai_ablate.decide(stats(4, [0.03, 0.08]))[0], 'keep')
 
-    def test_flaky_checks_are_not_evidence_that_text_matters(self):
-        def row(variant, trial, passed):
-            return {'case': 1, 'variant': variant, 'trial': trial, 'assertions': [passed]}
-        flaky = [row('full', 1, True), row('full', 2, False), row('ablated', 1, True), row('ablated', 2, False)]
-        self.assertFalse(ai_ablate._discriminates(flaky))
-        real = [row('full', 1, True), row('full', 2, True), row('ablated', 1, False), row('ablated', 2, True)]
-        self.assertTrue(ai_ablate._discriminates(real))
 
 
 @unittest.skipUnless(os.name == 'posix' and getattr(os, 'O_NOFOLLOW', 0)
@@ -161,6 +153,33 @@ class AblateTests(unittest.TestCase):
 
     def test_useful_whole_skill_is_kept(self):
         self.assertEqual(self.run_ablation()['decision'], 'keep')
+
+    def answer_with(self, passes):
+        """Replace the model: ``passes(system, prompt)`` decides whether the check passes."""
+        def send(run, system, user, *_args):
+            run.calls += 1
+            run.last_truncated = False
+            self.sent.append(system)
+            return 'PINEAPPLE' if passes(system, user) else 'no'
+        ai.AiRun._send.side_effect = send
+
+    def test_flaky_checks_are_not_evidence_that_text_matters(self):
+        self.write_cases('PINEAPPLE', 4, hard=False)
+        seen = {}
+
+        def alternate(system, prompt):
+            seen[system, prompt] = seen.get((system, prompt), 0) + 1
+            return seen[system, prompt] % 2 == 1
+        self.answer_with(alternate)
+        result = self.run_ablation(section=2, trials=2)
+        self.assertEqual(result['decision'], 'remove')
+        self.assertIn('may not test what it does', result['coverage_warning'])
+
+    def test_a_check_that_differs_without_the_text_raises_no_coverage_warning(self):
+        self.answer_with(lambda system, prompt: not ('(1)' in prompt and 'Be friendly' in system))
+        result = self.run_ablation(section=2)
+        self.assertEqual(result['decision'], 'remove')
+        self.assertNotIn('coverage_warning', result)
 
     def test_partial_run_never_proposes_removal(self):
         original = ai.AiRun._send.side_effect
@@ -268,7 +287,7 @@ class AblateTests(unittest.TestCase):
     def test_bad_input_is_refused_before_any_send(self):
         for payload in ({'section': 9}, {'section': '1'}, {'section': True}, {'trials': 0},
                         {'trials': 6}, {'name': '../magic'}, {'name': 'missing'}):
-            with self.subTest(payload=payload), self.assertRaises(Exception):
+            with self.subTest(payload=payload), self.assertRaises((ai.AiError, ValueError)):
                 ai_ablate.ablate(self.store, {'name': 'magic', 'estimate': True, **payload})
         self.store.disable('magic')
         with self.assertRaises(ai.AiError):

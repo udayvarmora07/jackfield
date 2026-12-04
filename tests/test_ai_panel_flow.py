@@ -41,7 +41,7 @@ const answer=async(value)=>{await Promise.resolve();pending.shift()(value);};
  const before=calls.length; await answer({status:'review-required',review:{review_id:'r1',review_state:'pending'}}); await new Promise((r)=>setTimeout(r));
  assert.strictEqual(calls.length,before+1); assert.strictEqual(calls.at(-1).method,'DELETE'); await answer({}); await p;
  assert.strictEqual(h.conciseResult,null);
-})().catch(e=>{console.error(e);process.exitCode=1});
+})().then(() => console.log('Assertions completed')).catch(e=>{console.error(e);process.exitCode=1});
 """
 
 
@@ -49,5 +49,7 @@ const answer=async(value)=>{await Promise.resolve();pending.shift()(value);};
 class AiPanelFlowTests(unittest.TestCase):
     def test_send_matches_preview(self):
         script = Path(__file__).resolve().parent.parent / "skillsmgr/webui/ai-center.js"
-        out = subprocess.run(["node", "-e", SCRIPT, str(script)], capture_output=True, text=True)
+        out = subprocess.run(["node", "-e", SCRIPT, str(script)], capture_output=True, text=True, timeout=20)
         self.assertEqual(out.returncode, 0, out.stderr)
+        # Node exits 0 when an awaited promise never settles, skipping the later assertions.
+        self.assertIn("Assertions completed", out.stdout.splitlines())

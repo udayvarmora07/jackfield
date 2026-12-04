@@ -50,7 +50,11 @@ class DraftProvider(FakeProvider):
                         ('draft-demo' if augmented and ('draft-demo' in row['request'] or self.mode == 'steal')
                          else 'existing' if 'existing' in row['request'] else None), 'runner_up': None}
                         for row in ids]}
-        raw = json.dumps({'choices': [{'message': {'content': json.dumps(answer)}, 'finish_reason': 'stop'}],
+        content = json.dumps(answer)
+        if self.mode == 'fenced':
+            answer['skill'] += '```python\nprint(1)\n```\n'
+            content = '```json\n' + json.dumps(answer) + '\n```'
+        raw = json.dumps({'choices': [{'message': {'content': content}, 'finish_reason': 'stop'}],
                           'usage': {'prompt_tokens': 10, 'completion_tokens': 10}}).encode()
         self.send_response(200)
         self.send_header('Content-Length', str(len(raw)))
@@ -112,6 +116,19 @@ class DraftTests(unittest.TestCase):
             self.assertEqual(result['status'], 'invalid')
             self.assertFalse(result['validation']['valid'])
             self.assertIsNone(result['verification'])
+
+    def test_a_fenced_json_answer_keeps_the_markdown_fence_inside_the_draft(self):
+        DraftProvider.mode = 'fenced'
+        plan = self.run_draft(verify=False, estimate=True)['plan']
+        result = self.run_draft(verify=False, plan=plan)
+        self.assertEqual(result['status'], 'draft')
+        self.assertEqual(result['draft']['body'], '# Guide\nRun the task.\n```python\nprint(1)\n```\n')
+
+    def test_estimate_is_not_below_what_the_verified_run_then_counts(self):
+        preview = self.run_draft(estimate=True)
+        result = self.run_draft()
+        self.assertEqual(result['status'], 'verified')
+        self.assertGreaterEqual(preview['run']['estimated_input_tokens'], result['run']['estimated_input_tokens'])
 
     def test_estimate_never_sends_or_persists(self):
         result = self.run_draft(estimate=True)

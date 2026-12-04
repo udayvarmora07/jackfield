@@ -48,10 +48,6 @@ class AiAutomationTests(unittest.TestCase):
             (root / 'simulation.json').unlink()
             self.assertFalse(verify.check_evidence(root))
 
-    def test_artifact_missing_fails(self):
-        with contextlib.redirect_stderr(io.StringIO()):
-            self.assertFalse(verify.check_artifact(Path('/definitely-missing-ai-test.whl')))
-
     def test_runner_process_propagates_missing_artifact_failure(self):
         import subprocess
         import sys
@@ -60,11 +56,15 @@ class AiAutomationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('failed', result.stdout)
 
+    @unittest.skipUnless(os.name == 'posix', 'process groups require POSIX')
     def test_test_runner_does_not_pass_ambient_credentials(self):
+        command = [sys.executable, '-c', "import os; print(sorted(os.environ.items()))"]
+        output = io.StringIO()
         with mock.patch.dict('os.environ', {'OPENAI_API_KEY': 'ambient-secret'}), \
-             mock.patch.object(verify, '_bounded', return_value=(0, b'')) as run:
+             mock.patch.object(verify, '_test_command', return_value=command), contextlib.redirect_stdout(output):
             self.assertTrue(verify.run_tests())
-            self.assertNotIn('OPENAI_API_KEY', run.call_args.args[2])
+        self.assertIn('PYTHONDONTWRITEBYTECODE', output.getvalue())
+        self.assertNotIn('ambient-secret', output.getvalue())
 
     @unittest.skipUnless(os.name == 'posix' and Path('/proc').is_dir(), 'requires POSIX and /proc')
     def test_test_runner_timeout_kills_descendant_and_fails(self):

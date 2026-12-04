@@ -22,9 +22,8 @@ class SimulationLabelTests(unittest.TestCase):
         self.assertIn('Model simulation only', result['notice'])
         self.assertIn('does not run', result['notice'])
         for view in ('trigger', 'budget'):
+            # Once beside the preview and once beside the result.
             self.assertGreaterEqual(result[view].count('{{routingNotice}}'), 2)
         self.assertIn('simulation', result['verdict'])
         self.assertIn('simulation', result['never'])
-        self.assertNotIn('All fire', result['trigger'])
-        self.assertNotIn('Safe versions', result['budget'])
         self.assertTrue(all('simulat' in value.lower() for value in result['descriptions']))

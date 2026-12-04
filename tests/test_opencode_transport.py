@@ -114,14 +114,16 @@ class TransportTests(unittest.TestCase):
                 with self.assertRaises(transport.OpenRouterTransportError):
                     transport.send_openrouter(b'{}', api_key='secret-key')
 
-    def test_child_decodes_one_bounded_frame_and_emits_only_result(self):
-        frame = transport._HEADER.pack(3, 2, 2.0) + b'key{}'
-        stdin = type('Input', (), {'buffer': io.BytesIO(frame)})()
+    def test_child_decodes_what_the_wrapper_writes_and_emits_only_the_result(self):
+        from subprocess import CompletedProcess
+        with patch.object(transport.subprocess, 'run', return_value=CompletedProcess([], 0, b'R' + SSE)) as run:
+            transport.send_openrouter(b'{"a":1}', api_key='key', timeout=2.0)
+        stdin = type('Input', (), {'buffer': io.BytesIO(run.call_args.kwargs['input'])})()
         stdout = type('Output', (), {'buffer': io.BytesIO()})()
         with patch.object(transport.sys, 'stdin', stdin), patch.object(transport.sys, 'stdout', stdout), \
              patch.object(transport, '_send_once', return_value=SSE) as send:
             transport._child()
-        send.assert_called_once_with(b'{}', api_key='key', timeout=2.0)
+        send.assert_called_once_with(b'{"a":1}', api_key='key', timeout=2.0)
         self.assertEqual(stdout.buffer.getvalue(), b'R' + SSE)
 
     def test_wrapper_kills_slow_child_at_wall_clock_deadline(self):

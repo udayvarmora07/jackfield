@@ -2,8 +2,9 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from skillsmgr import ai_review, ai_runs
+from skillsmgr import ai, ai_review, ai_runs, registry
 
 
 class SavedEvidenceTests(unittest.TestCase):
@@ -21,19 +22,25 @@ class SavedEvidenceTests(unittest.TestCase):
         self.assertEqual(ai_runs.evidence({"plan": "p", "destination": "d", "extra": 1,
                                            "keep": 2}, "extra"), {"keep": 2})
 
-    def test_description_block_scalars_and_legacy_fallback(self):
+    def test_review_briefing_sends_the_description_a_block_scalar_declares(self):
         examples = [
             ("---\nname: demo\ndescription: >\n  Use for\n  demos.\n---\nbody", "Use for demos."),
             ("---\ndescription: |\n  First line\n  Second line\n---\n", "First line\nSecond line"),
             ("---\ndescription: >- # Fold the lines\n  Use for\n  demos.\n---\n", "Use for demos."),
             ("description: 'plain text'\nbody", "plain text"),
             ("---\ndescription: >\n  missing closing marker", ">"),
-            ("description: >\n  no frontmatter", ">"),
-            ("no description", ""),
+            ("no description", "(none)"),
         ]
+        config = {"provider": "custom", "label": "Fake", "model": "m", "local": True,
+                  "base_url": "http://127.0.0.1:9/v1", "max_run_tokens": 10 ** 9, "max_day_tokens": 10 ** 9}
         for text, expected in examples:
-            with self.subTest(text=text):
-                self.assertEqual(ai_review._skill_description(text), expected)
+            record = {"snapshot": {"files": [{"path": "SKILL.md", "contents": text}]}}
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as tmp, \
+                    mock.patch.object(registry, "read_registry_review", return_value=record), \
+                    mock.patch.object(ai, "resolve_config", return_value=dict(config)), \
+                    mock.patch.object(ai.AiRun, "ask_json", return_value={}) as ask:
+                ai_review.review_briefing(Path(tmp), {"kind": "registry", "review_id": "r"})
+                self.assertIn(f"Declared description: {expected}\n\n", ask.call_args.args[1])
 
 
 if __name__ == "__main__":
