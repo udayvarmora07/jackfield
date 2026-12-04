@@ -502,7 +502,6 @@ tests/test_audit_batch8_contracts.py  # SEC-14..SEC-18 regressions
 tests/test_ci_release_contracts.py    # action-pin gates; both YAML step forms
 tests/test_docs_consistency.py       # the HADS/link/parity gate's own contracts
 tests/test_skills_ref_oracle.py      # R17: optional skills-ref oracle (SKILLS_REF_PYTHON)
-tests/test_audit_batch9_contracts.py  # FM-19 reference normalization regression
 tests/test_audit_sec19_contracts.py   # SEC-19 trust-root regressions
 tests/test_eval_harness_contracts.py  # eval case/path/atomicity contracts
 tests/test_validator_fm11.py  # FM-11 directory-name validation
