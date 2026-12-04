@@ -47,7 +47,6 @@ MAX_BODY_LINES = 500
 MAX_BODY_TOKENS = 5000
 
 _LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
-_HEADING_RE = re.compile(r"^#{1,6}\s")
 _LAYOUT_DIRS = ("scripts", "references", "assets")
 _MENTION_RE = re.compile(r"(?:scripts|references|assets)/[^\s)`\"']*")
 _REFERENCE_TRAILING_PUNCTUATION = ".,;:!?"
@@ -237,9 +236,6 @@ def validate_text(
                 "body",
             )
 
-    if body and _heading_re(body) is False and len(body.splitlines()) < 5:
-        pass  # short body with prose is fine
-
     if skill_dir is not None:
         _check_links(result, body, skill_dir)
         _check_layout(result, body, skill_dir)
@@ -346,8 +342,6 @@ def _check_silent_frontmatter_failures(
     _warn_plain_scalar_colons(result, block)
 
 
-def _heading_re(body: str) -> bool:
-    return any(_HEADING_RE.match(ln) for ln in body.splitlines())
 
 
 def description_score(description: str) -> dict:
