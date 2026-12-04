@@ -101,7 +101,7 @@ def _by_trial(cases: list, answers: list, trials: int) -> list:
 
 
 def _record_trials(store, name: str, cases: list, runs: list) -> dict:
-    workspace = evals.ensure_workspace_outside(evals.workspace_for(store.data_dir, name), store.data_dir)
+    workspace = evals.workspace_for(store.data_dir, name)
     numbered = [(trial, evals.record_runs(workspace, evals.next_iteration(workspace), cases, trial_runs))
                  for trial, trial_runs in enumerate(runs, start=1) if trial_runs]
     if not numbered:
