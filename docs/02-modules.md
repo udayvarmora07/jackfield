@@ -782,16 +782,22 @@ remains the write path.
 **[SPEC] Conciseness advisor (A13).** Deterministic section counts use
 `tokens.count_tokens`; headings inside fenced code do not start sections.
 The model proposes a shorter primary document and new `references/*.md`
-files. Paths, sizes, links and collisions are checked before staging. A
-bounded captured tree preserves companions and binds the proposal to the
-observed source content hash across the model call. Changed content invalidates it.
-`source_update.prepare_local_update` creates the ordinary whole-tree review;
-the existing reviewed commit takes a snapshot and applies it atomically.
+files. Paths, sizes, links and collisions are checked before staging, which
+`skill_tree.py` does.
 Model output is never written directly to the installed skill. The shared
 JSON decoder preserves Markdown fences inside model-returned JSON strings.
 Estimate mode
 sends nothing and creates no review. Computed primary and reference counts
 are reported with their counting method; semantic equivalence is not claimed.
+
+## `skill_tree.py`
+
+The skill folder an AI proposal works on, shared by `ai_concise`, `ai_edit`,
+`ai_ablate` and `ai_profiles`. A bounded capture of the whole tree preserves
+companions, never follows links and binds the proposal to the observed content
+hash across the model call; changed content invalidates it.
+`source_update.prepare_local_update` creates the ordinary whole-tree review,
+and the existing reviewed commit takes a snapshot and applies it atomically.
 
 ## `ai_profiles.py`
 
