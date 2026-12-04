@@ -2,15 +2,17 @@
 
 from .errors import StoreError
 from .frontmatter import FrontmatterError, dump_frontmatter, parse_frontmatter
-from .names import validate_skill_name
+from .names import require_skill_name
 from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 
 
+#: The text fields of a skill a caller may set.  Layers hand them to each other as
+#: ``**fields``; ``metadata_extra`` (a mapping) is the one other field the library takes.
+SKILL_FIELDS = ("description", "license", "category", "compatibility", "version", "allowed_tools", "body")
+
+
 def new_skill_fields(name: str, description: str, compatibility: str | None) -> tuple[str, str]:
-    try:
-        name = validate_skill_name(name.strip())
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    name = require_skill_name(name.strip())
     description = (description or "").strip()
     if not description:
         raise StoreError("description is required")
@@ -97,7 +99,11 @@ def edited_skill_text(
 
 
 def check_lengths(description: str | None, compatibility: str | None) -> None:
-    """The library's field limits; agent folders accept longer text."""
+    """Refuse a description or compatibility over the specification's length.
+
+    Creating a skill enforces this in every scope; the editors enforce it only for the
+    global library, so an agent folder's existing longer text can still be edited.
+    """
     for field, value, limit in (
         ("description", description, MAX_DESCRIPTION),
         ("compatibility", compatibility, MAX_COMPATIBILITY),

@@ -12,7 +12,7 @@ import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
-from . import authoring, discovery_diagnostics, key_support, loader, project_config, validator
+from . import authoring, discovery_diagnostics, document_cache, key_support, loader, project_config, validator
 from .report_text import MAX_STRING, bounded_text
 from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, RESOLVED_IDENTITIES, make_finding, record_fs_path, record_identity, record_path, record_scopes, public_instance, record_sort_key
@@ -131,7 +131,7 @@ def _read_observation(record: dict, degraded: list[dict], *, reuse: bool = True)
     """Fill missing live fields from one already-observed skill directory.
 
     ``reuse`` is forwarded to :func:`loader.load_skill`; the caller measures it once
-    per batch (see :func:`loader.document_reuse_worthwhile`).
+    per batch (see :func:`document_cache.document_reuse_worthwhile`).
     """
     path = record_fs_path(record)
     if path is None or ("body" in record and "content_hash" in record):
@@ -263,7 +263,7 @@ def _prepare_records(records: list[dict], max_instances: int) -> tuple[list[dict
     # Measured after the truncation: a scan above the reuse cache's 4,096 entries
     # evicts every entry before the next pass reaches it. At 5,000 documents through
     # a 1,000-entry bound the second pass re-derived 5,001.
-    reuse = loader.document_reuse_worthwhile(len(prepared))
+    reuse = document_cache.document_reuse_worthwhile(len(prepared))
     for record in prepared:
         _read_observation(record, degraded, reuse=reuse)
         record["_issues"] = _validate_record(record, degraded)

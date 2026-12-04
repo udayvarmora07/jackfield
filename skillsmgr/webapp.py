@@ -24,8 +24,8 @@ from . import ai, ai_features, ai_skills, batch, doctor, effective, evals, insta
 from .documents import document_text
 from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
-from .store import Store, StoreError, SkillNotFound
-from .loader import scan_dir
+from .errors import SkillNotFound, StoreError
+from .store import Store
 from . import inventory
 from .ai_runs import list_runs, read_run
 from .tokens import DEFAULT_WINDOW, estimate, window_name
@@ -39,7 +39,7 @@ from .adapters import project_observation, workspaces_payload
 from .catalog import delete_profile, enrich_rows, load_catalog, profile_preview, save_profile, update_tags
 from .external_scan import scan_options
 from .path_safety import contained_entry, contained_path
-from .skill_create import new_skill_document, new_skill_fields
+from .skill_create import SKILL_FIELDS, new_skill_document, new_skill_fields
 from .skill_reader import read_skill_view
 from .source_update import cancel_update_review, commit_update_review, list_update_snapshots, prepare_local_update, prepare_snapshot_update, read_update_review
 from .templates import create_template, list_templates, read_template, template_path
@@ -73,10 +73,7 @@ def _client_disconnected(connection) -> bool:
         return True
 
 
-_SKILL_FIELDS = ("description", "license", "category", "compatibility", "version", "allowed_tools", "body")
-
-
-def _install_preview_payload(store: Store, data: dict, source: str, cmd_str: str,
+def _install_preview_payload(data: dict, source: str, cmd_str: str,
                              runner: str) -> dict:
     """Build the non-executing ``/api/install`` payload.
 
@@ -179,7 +176,7 @@ def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
 def _doctor_query(qs: dict) -> tuple[str, bool, str]:
     scope = _scope_param(qs)
     hygiene = _flag(qs, "hygiene")
-    consumer = (qs.get("explain", [""])[0] or "").strip()
+    consumer = _text_param(qs, "explain")
     return scope, hygiene, consumer
 
 
@@ -194,8 +191,8 @@ def _doctor_explain(report: dict, qs: dict, consumer: str, diagnostics_roots) ->
         return
     report["explain"] = effective.explain(
         consumer,
-        (qs.get("project", [""])[0] or "").strip() or None,
-        skill=(qs.get("skill", [""])[0] or "").strip() or None,
+        _text_param(qs, "project") or None,
+        skill=_text_param(qs, "skill") or None,
         allowed_root=diagnostics_roots,
     )
 
@@ -207,7 +204,7 @@ def _doctor_project(qs: dict, roots) -> dict | None:
     selected project. Like other filesystem observations this is not an atomic
     snapshot against an unrelated process changing links during the read.
     """
-    raw = (qs.get("project", [""])[0] or "").strip()
+    raw = _text_param(qs, "project")
     if not raw:
         return None
     observed = project_observation(raw, roots)
@@ -266,81 +263,18 @@ def _raw_document_response(handler, name: str, skill_dir: Path) -> None:
     handler._send(200, raw.encode("utf-8"), "text/plain; charset=utf-8")
 
 
-def _apply_token_estimate(record: dict, tok) -> None:
-    """Copy one token estimate onto a REST record."""
-    record["tokens"] = tok["tokens"]
-    record["tokens_method"] = tok["method"]
-    record["tokens_pct"] = tok["pct_window"]
-    record["chars"] = tok["chars"]
-
-
-def _row_needs_token_read(row: dict) -> bool:
-    """Whether *row* still has to have its document read for an estimate.
-
-    ``Store.list()`` observes every document and derives
-    ``tokens``/``tokens_method``/``tokens_pct``/``chars`` from the very bytes it
-    just read, so a row that already carries an estimate does not need the
-    document opened again.
-
-    The test is ``not row.get("tokens")`` rather than ``"tokens" not in row`` so
-    a *zero* estimate still falls through: a document that genuinely occupies no
-    context, and a document the loader could not read at all, are then enriched
-    rather than reported as a bare zero.
-    """
-    return not row.get("tokens")
-
-
-def _enrich_one_row_with_tokens(store: Store, row: dict, physical_root: str) -> None:
-    """Stamp the physical-path fields, then estimate tokens only if needed."""
-    row.setdefault("physical_root", physical_root)
-    if row.get("path"):
-        try:
-            row.setdefault("physical_path", str(Path(row["path"]).resolve()))
-        except OSError:
-            row.setdefault("physical_path", str(row["path"]))
-    if _row_needs_token_read(row):
-        _apply_token_estimate(row, estimate(document_text(store.skills_dir / row["name"])))
-
-
 def _enrich_rows_with_tokens(store: Store, rows: list[dict], label: str) -> None:
-    """Add token estimates to list rows, reporting a failure instead of hiding it.
+    """Add physical-path fields and token estimates to global list rows.
 
-    BUG-8: four copies of this loop swallowed every failure with
-    ``except Exception: pass``, so a crash left a ``200`` payload silently
-    missing documented keys (which is what produced BUG-7).  A failure is now
-    diagnosed and marked on the rows it affected.
-
-    **A row that already carries an estimate is not re-read** (docs/24 §D1,
-    lazy-observations follow-up).  This loop used to re-read every document and
-    then *overwrite* the identical value ``Store.list()`` had already derived
-    from the same bytes.  Measured on this tree at 1,200 skills:
-    ``GET /api/skills?scope=global`` read every document **twice** (2.0x), and
-    this function was 17-19% of that route.
-
-    It was also a correctness bug, not only waste.  The second read went through
-    :func:`_skill_text`, which decodes with a bare
-    ``read_text(encoding="utf-8")`` -- forbidden by SESSION-CONTEXT gotcha #10 --
-    so a non-UTF-8 document yielded ``""`` and **clobbered a correct 277-token
-    estimate with 0**.  ``GET /api/skills?scope=global`` therefore reported a
-    malformed document as occupying no context at all, quietly under-counting it
-    against every context-budget figure.  ``scopes._enrich_global_row`` already
-    carried exactly this guard; this copy never received it.
-
-    The decision is :func:`_row_needs_token_read`, and the per-row work is
-    :func:`_enrich_one_row_with_tokens`, so the fallback stays reachable for the
-    rows that need it and disappears for the rows that do not.
+    A row that already carries an estimate is not read again (see
+    ``scopes.stamp_row_tokens``); a failure is diagnosed and marked on the row.
     """
-    try:
-        physical_root = str(store.skills_dir.resolve())
-        for row in rows:
-            _enrich_one_row_with_tokens(store, row, physical_root)
-    except Exception as exc:
-        _diagnose(f"{label} token enrichment failed", exc)
-        for row in rows:
-            row.setdefault("tokens", 0)
-            row.setdefault("tokens_method", "unavailable")
-            row.setdefault("tokens_pct", 0)
-            row.setdefault("chars", 0)
+    physical_root = str(store.skills_dir.resolve())
+    for row in rows:
+        row.setdefault("physical_root", physical_root)
+        if row.get("path"):
+            row.setdefault("physical_path", scopes.physical_path_of(row["path"]))
+        scopes.stamp_row_tokens(store, row, label)
 
 
 # Stable machine codes for the one error shape, so a client can branch on
@@ -451,7 +385,7 @@ def _omit_list_view_fields(page: list) -> None:
                 row.pop(key, None)
 
 
-def _scope_summary(store: Store) -> list[dict]:
+def _scope_summary() -> list[dict]:
     """Reuse merged agent rows while keeping global counts filesystem-based."""
     try:
         records = scopes.list_all()
@@ -459,11 +393,7 @@ def _scope_summary(store: Store) -> list[dict]:
         # Scope discovery previously needed no readable SQLite index. Keep
         # that behavior, without rebuilding it as a side effect of this GET.
         return scopes.list_scopes()
-    # Global list rows come through the index and can omit newly added,
-    # unindexed documents. The scope descriptor must still count those files.
-    summary_rows = [record for record in records if record.get("scope") != "global"]
-    summary_rows.extend({**record, "scope": "global"} for record in scan_dir(store.skills_dir))
-    return scopes.list_scopes(records=summary_rows)
+    return scopes.list_scopes(records=records)
 
 
 def _window_param(qs: dict[str, list[str]], name: str = "window") -> str:
@@ -485,9 +415,14 @@ def _history_limit(qs: dict[str, list[str]]) -> int:
     return value
 
 
+def _text_param(qs: dict[str, list[str]], name: str) -> str:
+    """A query value, stripped; absent or blank is ``""``."""
+    return (qs.get(name, [""])[0] or "").strip()
+
+
 def _flag(qs: dict[str, list[str]], name: str) -> bool:
     """A boolean query flag: ``1``, ``true`` or ``yes`` (case-insensitive)."""
-    return (qs.get(name, [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+    return _text_param(qs, name).lower() in {"1", "true", "yes"}
 
 
 def _preview_skill_create(qs: dict[str, list[str]]) -> bool:
@@ -500,7 +435,7 @@ def _preview_skill_create(qs: dict[str, list[str]]) -> bool:
 
 def _scope_param(qs: dict[str, list[str]]) -> str:
     """The requested scope id; absent or blank means ``global``."""
-    return (qs.get("scope", [""])[0] or "").strip() or "global"
+    return _text_param(qs, "scope") or "global"
 
 
 def _skill_detail_payload(store: Store, name: str, qs: dict[str, list[str]]) -> dict:
@@ -602,7 +537,7 @@ def _page_rows(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
 def _validated_skill_fields(data: dict, *, keep_empty: bool = False) -> dict:
     """Select string fields; PATCH may explicitly clear optional values/body."""
     fields = {}
-    for field in _SKILL_FIELDS:
+    for field in SKILL_FIELDS:
         if field not in data:
             continue
         value = data[field]
@@ -982,14 +917,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(read_update_review(self.store.data_dir, parts[3]))
 
     def _source_update_snapshots_get(self, parts, qs):
-        name = (qs.get("name", [""])[0] or "").strip()
+        name = _text_param(qs, "name")
         scope = _scope_param(qs)
         target_path = qs.get("target_path", [None])[0] or None
         snapshots = list_update_snapshots(self.store.data_dir, name, scope, target_path=target_path)
         self._send_json({"name": name, "scope": scope, "snapshots": snapshots})
 
     def _scopes_get(self, parts, qs):
-        self._send_json(_scope_summary(self.store))
+        self._send_json(_scope_summary())
 
     def _catalog_get(self, parts, qs):
         self._send_json(load_catalog(self.store.data_dir))
@@ -999,7 +934,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _workspaces_get(self, parts, qs):
         """The adapter catalog plus a contained project, without untracked agents."""
-        project = (qs.get("project", [""])[0] or "").strip() or None
+        project = _text_param(qs, "project") or None
         payload = workspaces_payload(project, self.diagnostics_roots)
         keep = tracking.adapters_filter(self.server.tracking_overlay.view())  # type: ignore[attr-defined]
         payload["adapters"] = [record for record in payload["adapters"] if keep(record)]
@@ -1022,8 +957,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         carry their own token counts.
         """
         _body_param(qs)  # reject a malformed ``body`` before scanning anything
-        scope = (qs.get("scope", [""])[0] or "").strip()
-        q = (qs.get("q", [""])[0] or "").strip()
+        scope = _text_param(qs, "scope")
+        q = _text_param(qs, "q")
         if scope and scope != "global":
             rows = scopes.search_all(q, scope_id=scope, store=self.store) if q else scopes.rows_for_scope(scope)
         else:
@@ -1032,8 +967,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             else:
                 rows = self.store.list()
                 for r in rows:
-                    r.setdefault("scope", "global")
-                    r.setdefault("scope_label", "Global")
+                    r.update(scopes.GLOBAL_SCOPE_FIELDS)
             _enrich_rows_with_tokens(self.store, rows, "global list")
         enrich_rows(rows, data_dir=self.store.data_dir)
         self._send_page(rows, qs)
@@ -1130,7 +1064,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _tokens_get(self, parts, qs):
         """Serve ``GET /api/tokens`` -- raw ``text``, one named skill, or a scope aggregate."""
         win = _window_param(qs)
-        name = (qs.get("name", [""])[0] or "").strip()
+        name = _text_param(qs, "name")
         scope = (qs.get("scope", ["all"])[0] or "all").strip()
         text = (qs.get("text", [""])[0] or "")
         if text:
@@ -1280,7 +1214,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         source, runner, cmd_parts = _install_command(data)
         cmd_str = " ".join(cmd_parts)
         if not data.get("run"):
-            self._send_json(_install_preview_payload(self.store, data, source, cmd_str, runner))
+            self._send_json(_install_preview_payload(data, source, cmd_str, runner))
             return
         try:
             result = install.run_install(cmd_parts)

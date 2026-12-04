@@ -23,8 +23,11 @@ from .cli_output import (
     home_display as _home_display,
     truncate as _truncate,
 )
-from .store import Store, StoreError
-from .validator import validate_skill, validate_skill_name
+from .errors import StoreError
+from .store import Store
+from .skill_create import SKILL_FIELDS
+from .names import require_skill_name
+from .validator import validate_skill
 from .external_scan import scan_options
 from .snapshots import list_snapshots
 from .tokens import estimate, format_tokens, window_name
@@ -110,10 +113,7 @@ def validate_cli_names(args) -> None:
         names.append(getattr(args, "name", ""))
 
     for raw_name in names:
-        try:
-            validate_skill_name(str(raw_name).strip())
-        except ValueError as exc:
-            raise StoreError(str(exc)) from exc
+        require_skill_name(str(raw_name).strip())
 
 
 def validate_cli_combinations(args) -> None:
@@ -270,19 +270,15 @@ def _empty_global_hint(args, scope: str) -> None:
         print(f"hint: agent folders contain skills ({_display(counts)}); use `jackfield list --scope all`")
 
 
+def _skill_fields(args) -> dict:
+    """The skill fields a ``create``/``edit`` command line sets."""
+    fields = {field: getattr(args, field) for field in SKILL_FIELDS if field != "body"}
+    return {**fields, "metadata_extra": parse_metadata(args.metadata), "body": read_body(args)}
+
+
 def cmd_create(args, store: Store) -> int:
     try:
-        result = store.create(
-            args.name,
-            args.description,
-            license=args.license,
-            category=args.category,
-            compatibility=args.compatibility,
-            version=args.version,
-            allowed_tools=args.allowed_tools,
-            metadata_extra=parse_metadata(args.metadata),
-            body=read_body(args),
-        )
+        result = store.create(args.name, **_skill_fields(args))
     except ValueError as exc:
         raise StoreError(str(exc)) from exc
     if args.json:
@@ -350,17 +346,7 @@ def cmd_view(args, store: Store) -> int:
 
 def cmd_edit(args, store: Store) -> int:
     try:
-        result = store.edit(
-            args.name,
-            description=args.description,
-            license=args.license,
-            category=args.category,
-            compatibility=args.compatibility,
-            version=args.version,
-            allowed_tools=args.allowed_tools,
-            metadata_extra=parse_metadata(args.metadata),
-            body=read_body(args),
-        )
+        result = store.edit(args.name, **_skill_fields(args))
     except ValueError as exc:
         raise StoreError(str(exc)) from exc
     if args.json:

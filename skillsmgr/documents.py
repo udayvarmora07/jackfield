@@ -8,12 +8,12 @@ the layout and the one-document invariant have a single owner.
 
 from __future__ import annotations
 
-import os
 import time
 from hashlib import sha256
 
 from pathlib import Path
 
+from .atomic_io import IS_WINDOWS, WINDOWS_RETRY_DELAY, mutation_lock
 from .errors import SkillNotFound, StoreError
 
 ACTIVE_DOCUMENT = "SKILL.md"
@@ -32,8 +32,14 @@ __all__ = [
     "read_skill_text_strict",
     "reject_conflicting_documents",
     "require_enabled_document",
+    "skill_lock",
     "toggle_document",
 ]
+
+
+def skill_lock(skill_dir: Path):
+    """The mutation lock every writer of one skill holds, whatever its scope."""
+    return mutation_lock(Path(skill_dir) / ACTIVE_DOCUMENT)
 
 
 def read_skill_text(path: Path) -> tuple[str, str | None]:
@@ -93,8 +99,6 @@ def document_path(skill_dir: Path) -> Path | None:
 #: concurrent writes.  Readers retry for at most ~100 ms; the writer side is
 #: ``atomic_io._replace``.  POSIX never takes this path.
 WINDOWS_READ_ATTEMPTS = 10
-WINDOWS_READ_DELAY = 0.01
-IS_WINDOWS = os.name == "nt"
 
 
 def document_text(skill_dir: Path, *, lossy: bool = True) -> str:
@@ -112,7 +116,7 @@ def document_text(skill_dir: Path, *, lossy: bool = True) -> str:
         if text is not None:
             return text
         if attempt < attempts:
-            time.sleep(WINDOWS_READ_DELAY)
+            time.sleep(WINDOWS_RETRY_DELAY)
     return ""
 
 

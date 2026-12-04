@@ -38,8 +38,8 @@ class WindowsReadRetryTests(unittest.TestCase):
         return read, calls
 
     def _probe(self, windows: bool, read):
-        with mock.patch.object(documents, "IS_WINDOWS", windows), \
-                mock.patch.object(documents, "WINDOWS_READ_DELAY", 0), \
+        with mock.patch.object(loader, "IS_WINDOWS", windows), \
+                mock.patch.object(loader, "WINDOWS_RETRY_DELAY", 0), \
                 mock.patch.object(loader, "read_skill_text", read):
             return loader._probe_document(self.skill)
 
@@ -88,7 +88,7 @@ class WindowsReadRetryTests(unittest.TestCase):
             return real_is_file(path)
 
         with mock.patch.object(documents, "IS_WINDOWS", True), \
-                mock.patch.object(documents, "WINDOWS_READ_DELAY", 0), \
+                mock.patch.object(documents, "WINDOWS_RETRY_DELAY", 0), \
                 mock.patch.object(Path, "is_file", is_file):
             self.assertIn("name: alpha", documents.document_text(self.skill))
         with mock.patch.object(documents, "IS_WINDOWS", False), \

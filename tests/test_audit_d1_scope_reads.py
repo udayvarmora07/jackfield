@@ -43,7 +43,7 @@ from unittest import mock
 
 from skillsmgr import context
 import skillsmgr.path_safety as path_safety_module
-from skillsmgr import clock, documents, loader, root_discovery, scopes
+from skillsmgr import clock, document_cache, documents, loader, root_discovery, scopes
 from skillsmgr.store import Store
 
 _DOCUMENT_NAMES = {"SKILL.md", "SKILL.md.disabled"}
@@ -545,23 +545,23 @@ class DocumentReuseWarmTests(ScopeReadCase):
         :class:`ReuseAboveTheBoundTests`), which would make an assertion about
         the eviction loop pass without ever exercising it.
         """
-        loader.clear_document_cache()
-        self.addCleanup(loader.clear_document_cache)
+        document_cache.clear_document_cache()
+        self.addCleanup(document_cache.clear_document_cache)
         root = self._seed_flat(12)
         documents = sorted(p for p in root.iterdir() if p.is_dir())
         self.assertEqual(12, len(documents))
-        with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 5):
+        with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 5):
             for skill_dir in documents:
                 loader.load_skill(skill_dir)
-            self.assertEqual(5, loader.document_cache_size())
+            self.assertEqual(5, document_cache.document_cache_size())
             for skill_dir in documents:
                 loader.load_skill(skill_dir)
-            self.assertEqual(5, loader.document_cache_size())
+            self.assertEqual(5, document_cache.document_cache_size())
         # With the bound restored the same twelve all fit again.
-        loader.clear_document_cache()
+        document_cache.clear_document_cache()
         for skill_dir in documents:
             loader.load_skill(skill_dir)
-        self.assertEqual(12, loader.document_cache_size())
+        self.assertEqual(12, document_cache.document_cache_size())
 
 
 class DocumentReuseAuthoritativenessTests(ScopeReadCase):
@@ -569,8 +569,8 @@ class DocumentReuseAuthoritativenessTests(ScopeReadCase):
 
     def setUp(self):
         super().setUp()
-        loader.clear_document_cache()
-        self.addCleanup(loader.clear_document_cache)
+        document_cache.clear_document_cache()
+        self.addCleanup(document_cache.clear_document_cache)
 
     def test_a_same_size_edit_with_a_restored_mtime_is_still_observed(self):
         """The hard requirement, in its strongest form.
@@ -836,7 +836,7 @@ class DocumentReuseAuthoritativenessTests(ScopeReadCase):
         before = tree_content_hash(data_dir)
         for _ in range(3):
             scopes.list_all()
-        self.assertGreater(loader.document_cache_size(), 0)
+        self.assertGreater(document_cache.document_cache_size(), 0)
         self.assertEqual(before, tree_content_hash(data_dir))
         self.assertEqual("1", SCHEMA_VERSION)
 
@@ -862,7 +862,7 @@ class IsolatedCopyEquivalenceTests(ScopeReadCase):
     def test_the_isolated_copy_equals_a_whole_record_deepcopy(self):
         for index, record in enumerate(self._shapes()):
             with self.subTest(shape=index):
-                self.assertEqual(copy.deepcopy(record), loader.isolated_record(record))
+                self.assertEqual(copy.deepcopy(record), document_cache.isolated_record(record))
 
     def test_the_isolated_copy_shares_nothing_mutable_with_its_source(self):
         def shared(source, other):
@@ -878,9 +878,9 @@ class IsolatedCopyEquivalenceTests(ScopeReadCase):
 
         for index, record in enumerate(self._shapes()):
             with self.subTest(shape=index):
-                copy_ = loader.isolated_record(record)
+                copy_ = document_cache.isolated_record(record)
                 self.assertIsNot(copy_, record)
-                for key in loader._MUTABLE_RECORD_KEYS:
+                for key in document_cache.MUTABLE_RECORD_KEYS:
                     value = record.get(key)
                     if isinstance(value, (dict, list, tuple)):
                         self.assertFalse(
@@ -896,7 +896,7 @@ class IsolatedCopyEquivalenceTests(ScopeReadCase):
         exercises the fallback without making the assertion unreadable.
         """
         record = {"provenance": {"path": "/a", "odd": complex(1, 2)}}
-        self.assertEqual(copy.deepcopy(record), loader.isolated_record(record))
+        self.assertEqual(copy.deepcopy(record), document_cache.isolated_record(record))
 
     def test_a_self_referential_value_is_copied_not_recursed_forever(self):
         """The depth bound is a *safety* net, not a fidelity claim.
@@ -910,7 +910,7 @@ class IsolatedCopyEquivalenceTests(ScopeReadCase):
         """
         loop: dict = {}
         loop["self"] = loop
-        copied = loader._copy_value(loop)
+        copied = document_cache.copy_value(loop)
         self.assertIsInstance(copied, dict)
         self.assertIsNot(copied, loop)
         self.assertIsNot(copied["self"], loop)
@@ -927,8 +927,8 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
 
     def setUp(self):
         super().setUp()
-        loader.clear_document_cache()
-        self.addCleanup(loader.clear_document_cache)
+        document_cache.clear_document_cache()
+        self.addCleanup(document_cache.clear_document_cache)
 
     def _derived_calls(self, run):
         real = loader.parse_frontmatter
@@ -944,29 +944,29 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
 
     def test_a_scan_beyond_the_bound_publishes_nothing_and_reuses_nothing(self):
         root = self._seed_flat(40)
-        with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 8):
+        with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 8):
             rows, first = self._derived_calls(lambda: loader.scan_dir(root))
             self.assertEqual(40, len(rows))
             self.assertEqual(40, first)
-            self.assertEqual(0, loader.document_cache_size())
+            self.assertEqual(0, document_cache.document_cache_size())
             rows2, second = self._derived_calls(lambda: loader.scan_dir(root))
             self.assertEqual(40, len(rows2))
             self.assertEqual(40, second, "reuse must not thrash; it must be off")
-            self.assertEqual(0, loader.document_cache_size())
+            self.assertEqual(0, document_cache.document_cache_size())
 
     def test_a_scan_within_the_bound_still_reuses(self):
         root = self._seed_flat(6)
-        with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 64):
+        with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 64):
             self._derived_calls(lambda: loader.scan_dir(root))
-            self.assertEqual(6, loader.document_cache_size())
+            self.assertEqual(6, document_cache.document_cache_size())
             _, second = self._derived_calls(lambda: loader.scan_dir(root))
             self.assertEqual(0, second)
 
     def test_the_bound_decision_is_exactly_the_bound(self):
-        self.assertTrue(loader.document_reuse_worthwhile(loader.MAX_DOCUMENT_CACHE))
-        self.assertTrue(loader.document_reuse_worthwhile(0))
+        self.assertTrue(document_cache.document_reuse_worthwhile(document_cache.MAX_DOCUMENT_CACHE))
+        self.assertTrue(document_cache.document_reuse_worthwhile(0))
         self.assertFalse(
-            loader.document_reuse_worthwhile(loader.MAX_DOCUMENT_CACHE + 1)
+            document_cache.document_reuse_worthwhile(document_cache.MAX_DOCUMENT_CACHE + 1)
         )
 
     def test_every_mutable_field_leaves_the_cache_as_an_independent_object(self):
@@ -991,8 +991,8 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
             "registry_provenance": {"source": "s"},
             "tokens": 1,
         }
-        a = loader.isolated_record(record)
-        b = loader.isolated_record(record)
+        a = document_cache.isolated_record(record)
+        b = document_cache.isolated_record(record)
         for key, value in record.items():
             if not isinstance(value, (dict, list, tuple)):
                 continue
@@ -1006,7 +1006,7 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
             "a caller mutation must not reach the source",
         )
         self.assertEqual(
-            loader.isolated_record(record)["missing_required"], ["name"],
+            document_cache.isolated_record(record)["missing_required"], ["name"],
             "a caller mutation must not reach the next read",
         )
 
@@ -1030,7 +1030,7 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
         self.assertTrue(containers, "the record must expose at least one container")
         for key in containers:
             self.assertIn(
-                key, loader._MUTABLE_RECORD_KEYS,
+                key, document_cache.MUTABLE_RECORD_KEYS,
                 f"{key} is a {type(containers[key]).__name__} on a real record "
                 "but is not in _MUTABLE_RECORD_KEYS, so it is shared",
             )
@@ -1046,7 +1046,7 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
         Red-first: ``_copy_value(value, depth=99) is value`` was True.
         """
         nested = {"k": "v"}
-        copied = loader._copy_value(nested, depth=99)
+        copied = document_cache.copy_value(nested, depth=99)
         self.assertEqual(copied, nested)
         self.assertIsNot(
             copied, nested,
@@ -1065,18 +1065,18 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
         Red-first: comparing the scan alone returns True here whatever the cache
         already holds.
         """
-        loader.clear_document_cache()
-        self.addCleanup(loader.clear_document_cache)
-        with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 100):
+        document_cache.clear_document_cache()
+        self.addCleanup(document_cache.clear_document_cache)
+        with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 100):
             # Occupancy 0: the scan alone decides.
-            self.assertTrue(loader.document_reuse_worthwhile(100))
-            self.assertFalse(loader.document_reuse_worthwhile(101))
+            self.assertTrue(document_cache.document_reuse_worthwhile(100))
+            self.assertFalse(document_cache.document_reuse_worthwhile(101))
             # Occupancy 60: only 40 more fit.
             for i in range(60):
-                loader._document_cache_store((f"held-{i}",), {"name": f"n{i}"})
-            self.assertEqual(loader.document_cache_size(), 60)
-            self.assertTrue(loader.document_reuse_worthwhile(40))
-            self.assertFalse(loader.document_reuse_worthwhile(41))
+                document_cache.document_cache_store((f"held-{i}",), {"name": f"n{i}"})
+            self.assertEqual(document_cache.document_cache_size(), 60)
+            self.assertTrue(document_cache.document_reuse_worthwhile(40))
+            self.assertFalse(document_cache.document_reuse_worthwhile(41))
 
     def test_a_merged_sweep_above_the_bound_skips_rather_than_thrashes(self):
         """Eight scopes of 700 must not each decide on their own size.
@@ -1084,18 +1084,18 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
         Red-first: before the occupancy term, every scope saw 700 <= 4096 and
         reuse stayed on for all eight -- 0% reuse and a net loss.
         """
-        loader.clear_document_cache()
-        self.addCleanup(loader.clear_document_cache)
+        document_cache.clear_document_cache()
+        self.addCleanup(document_cache.clear_document_cache)
         per_scope, scopes_count = 700, 8
-        with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 2000):
+        with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 2000):
             decisions = []
             for scope_index in range(scopes_count):
-                decisions.append(loader.document_reuse_worthwhile(per_scope))
+                decisions.append(document_cache.document_reuse_worthwhile(per_scope))
                 if decisions[-1]:
                     for i in range(per_scope):
                         # Distinct keys per scope: the same keys would overwrite
                         # one another and occupancy would never grow.
-                        loader._document_cache_store(
+                        document_cache.document_cache_store(
                             (f"s{scope_index}k{i}",), {"name": f"n{i}"}
                         )
         self.assertGreater(
@@ -1105,15 +1105,15 @@ class ReuseAboveTheBoundTests(ScopeReadCase):
             sum(decisions), scopes_count,
             "a 5,600-document aggregate must not have every scope reuse",
         )
-        self.assertLessEqual(loader.document_cache_size(), 2000)
+        self.assertLessEqual(document_cache.document_cache_size(), 2000)
 
     def test_a_scan_beyond_the_bound_still_reports_everything_it_found(self):
         """Turning reuse off must not change a single reported row."""
         root = self._seed_flat(6)
         self._seed_recursive()
-        with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 3):
+        with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 3):
             bounded = loader.scan_dir(root, recursive=True)
-        loader.clear_document_cache()
+        document_cache.clear_document_cache()
         unbounded = loader.scan_dir(root, recursive=True)
         strip = lambda rows: [  # noqa: E731 - one-line local in a test
             {k: v for k, v in r.items() if k != "observed_at"} for r in rows
@@ -1135,8 +1135,8 @@ class ObservedAtRefreshTests(ScopeReadCase):
 
     def setUp(self):
         super().setUp()
-        loader.clear_document_cache()
-        self.addCleanup(loader.clear_document_cache)
+        document_cache.clear_document_cache()
+        self.addCleanup(document_cache.clear_document_cache)
 
     @staticmethod
     def _stamp(moment: str) -> str:
@@ -1172,7 +1172,7 @@ class ObservedAtRefreshTests(ScopeReadCase):
             second = loader.load_skill(skill)
         self.assertEqual("2026-10-05T18:08:28Z", first["observed_at"])
         self.assertEqual("2026-10-05T18:08:31Z", second["observed_at"])
-        self.assertEqual(1, loader.document_cache_size(), "the second read was a hit")
+        self.assertEqual(1, document_cache.document_cache_size(), "the second read was a hit")
 
     def test_every_reuse_advances_the_stamp_rather_than_repeating_it(self):
         skill = self._skill(self.base / "skills" / "one", "one")
@@ -1203,7 +1203,7 @@ class ObservedAtRefreshTests(ScopeReadCase):
         skill = self._skill(self.base / "skills" / "one", "one")
         with self._frozen_clock("2026-10-05T18:00:00") as at:
             first = loader.load_skill(skill)
-            stored = next(iter(loader._document_cache.values()))
+            stored = next(iter(document_cache._document_cache.values()))
             self.assertEqual("2026-10-05T18:00:00Z", stored["observed_at"])
             at("2026-10-05T18:00:05")
             second = loader.load_skill(skill)
@@ -1211,16 +1211,16 @@ class ObservedAtRefreshTests(ScopeReadCase):
             self.assertEqual("2026-10-05T18:00:00Z", first["observed_at"])
             self.assertEqual(
                 "2026-10-05T18:00:00Z",
-                next(iter(loader._document_cache.values()))["observed_at"],
+                next(iter(document_cache._document_cache.values()))["observed_at"],
             )
             at("2026-10-05T18:00:09")
             third = loader.load_skill(skill)
             self.assertEqual("2026-10-05T18:00:09Z", third["observed_at"])
             self.assertEqual(
                 "2026-10-05T18:00:00Z",
-                next(iter(loader._document_cache.values()))["observed_at"],
+                next(iter(document_cache._document_cache.values()))["observed_at"],
             )
-        self.assertEqual(1, loader.document_cache_size())
+        self.assertEqual(1, document_cache.document_cache_size())
 
     def test_the_refreshed_copy_is_still_private_to_its_caller(self):
         skill = self._skill(self.base / "skills" / "one", "one")

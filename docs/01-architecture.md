@@ -177,7 +177,7 @@ path parameters, and CLI names.
   links as *content* read bytes from outside every managed root into another
   agent scope (SCOPE-1); copying an escaping link *as a link* would install a
   dangling or out-of-scope reference in the destination.
-- `Store.export()` and `atomic_io.tree_content_hash()` do not follow symlinks, so
+- `Store.export()` and `tree_hash.tree_content_hash()` do not follow symlinks, so
   an archive's manifest covers only bytes inside the managed root and an archive
   that previously could not be re-imported now round-trips (STORE-9).
 - An out-of-root link *target* mentioned inside a document stays a warning and

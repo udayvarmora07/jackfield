@@ -600,7 +600,7 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
         differ between Python versions).
         """
         import skillsmgr.store as store_module
-        real_name = store_module._trash_entry_name
+        real_name = store_module.trash_entry_name
 
         def name_then_vanish(path):
             result = real_name(path)
@@ -608,7 +608,7 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
                 shutil.rmtree(path)
             return result
 
-        return mock.patch.object(store_module, "_trash_entry_name", side_effect=name_then_vanish)
+        return mock.patch.object(store_module, "trash_entry_name", side_effect=name_then_vanish)
 
     def test_restore_default_follows_trash_order_not_directory_mtime(self):
         self.store.create("demo", "A useful skill", body="First copy")

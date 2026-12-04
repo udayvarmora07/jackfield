@@ -22,7 +22,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from skillsmgr import context, path_safety, registry, scopes
+from skillsmgr import context, path_safety, registry, registry_provenance, scopes
 from skillsmgr.catalog import enrich_rows
 from skillsmgr.loader import load_skill
 from skillsmgr.store import Store
@@ -219,7 +219,7 @@ class ProbeAndValidatorTests(ListPerfCase):
         plain = self.skill(claude / "plain", "plain")
         self.assertIsNone(registry.read_provenance(plain))
         self.assertIsNone(registry.read_provenance(str(plain)))
-        self.assertIsNone(registry._locate_sidecar(plain))
+        self.assertIsNone(registry_provenance.locate_sidecar(plain))
         located = self.skill(claude / "with-sidecar", "with-sidecar")
         sidecar = located / registry.PROVENANCE_FILENAME
         sidecar.write_text("{}", encoding="utf-8")
@@ -227,10 +227,10 @@ class ProbeAndValidatorTests(ListPerfCase):
         with mock.patch.dict(os.environ, {"USERPROFILE": str(self.home)}):
             for spelling in (located, str(located), "~/.claude/skills/with-sidecar"):
                 with self.subTest(spelling=str(spelling)):
-                    found = registry._locate_sidecar(spelling)
+                    found = registry_provenance.locate_sidecar(spelling)
                     self.assertIsNotNone(found)
                     self.assertEqual(sidecar, found[1])
-            self.assertIsNone(registry._locate_sidecar("~/.claude/skills/plain"))
+            self.assertIsNone(registry_provenance.locate_sidecar("~/.claude/skills/plain"))
 
     def test_reserved_device_names_are_still_rejected(self):
         for name in ("con", "NUL", "aux", "prn", "com1", "COM9", "lpt1", "Lpt9"):
