@@ -49,7 +49,6 @@ def _listing_description(record: dict) -> str:
 
 
 def _scan_project_claude_listing(project_root, degraded: list[dict]) -> list[dict]:
-    """Observe project ``.claude/skills`` for a report that carries a project root."""
     try:
         root = Path(project_root).expanduser() / ".claude" / "skills"
         if not root.is_dir():
@@ -69,7 +68,6 @@ def _scan_project_claude_listing(project_root, degraded: list[dict]) -> list[dic
 
 def _claude_listing_records(prepared: list[dict], project_root,
                             degraded: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Split observed instances into Claude Code's personal and project roots."""
     personal, project = [], []
     for record in prepared:
         scopes = record_scopes(record)
@@ -108,7 +106,6 @@ def _listing_hidden_reason(record: dict, state) -> str | None:
 
 def _listing_entry(record: dict, cap: int, setting: dict | None,
                    excluded: dict, home_prefix: str) -> tuple[dict, str] | None:
-    """One listed entry and its listing text, or ``None`` when not listed."""
     hidden = _listing_hidden_reason(record, (setting or {}).get("observed_setting"))
     if hidden:
         excluded[hidden] += 1
@@ -138,7 +135,6 @@ def _listing_entry(record: dict, cap: int, setting: dict | None,
 
 def _collect_listing(records: list[dict], cap: int, settings: dict,
                      home_prefix: str) -> tuple[list[tuple[dict, str, dict]], list[str], dict]:
-    """Build the listing entries in stable input order."""
     pairs: list[tuple[dict, str, dict]] = []
     over_cap: list[str] = []
     excluded = {"disabled": 0, "skillOverrides_off": 0, "unreadable": 0, "name_only": 0,
@@ -158,7 +154,6 @@ def _collect_listing(records: list[dict], cap: int, settings: dict,
 
 def _name_only_candidates(pairs: list[tuple[dict, str, dict]],
                           limit: int) -> tuple[dict, list[dict]]:
-    """Largest descriptions that switching to name-only would remove from the listing."""
     ranked = sorted(
         ((entry, record) for entry, _text, record in pairs if entry["listing"] == "full"),
         key=lambda item: (
@@ -186,7 +181,6 @@ def _name_only_candidates(pairs: list[tuple[dict, str, dict]],
 
 
 def _listing_budget(observation: dict, window: str) -> dict:
-    """Resolve the documented character budget, stating which basis was used."""
     env = observation.get("env_budget") or {}
     window_tokens = WINDOWS[window]
     if env.get("status") == "set":
@@ -225,7 +219,6 @@ def _listing_budget(observation: dict, window: str) -> dict:
 
 
 def _listing_status(listing_chars: int, budget_chars: int, partial: bool) -> str:
-    """The budget verdict; partial settings evidence could hide overrides."""
     if partial:
         return "unknown"
     return "over_budget_estimate" if listing_chars > budget_chars else "within_budget"
@@ -252,9 +245,8 @@ def _listing_partial_reasons(unreadable: bool, project_root) -> list[str]:
 def _native_partial(observation: object) -> bool:
     """True when a settings source exists but could not be parsed.
 
-    ``missing`` (no file) and ``unobserved`` (no project context) cannot hide a
-    declaration; only an unreadable or invalid file can, and that is the case
-    the listing estimate must disclose.
+    ``missing`` and ``unobserved`` cannot hide a declaration; only an unreadable
+    or invalid file can.
     """
     if not isinstance(observation, dict):
         return True
@@ -265,7 +257,6 @@ def _native_partial(observation: object) -> bool:
 
 
 def claude_skill_listing(name: str, frontmatter: dict, *, disabled: bool, home) -> dict:
-    """Estimate a personal skill's listing entry from user settings only."""
     observation = native_state.observe_claude_listing(home=home)
     setting = native_state.observe_native_states("claude-code", [name], home=home).get(name)
     if observation.get("partial") or _native_partial(setting):
@@ -284,7 +275,6 @@ def claude_skill_listing(name: str, frontmatter: dict, *, disabled: bool, home) 
 
 
 def note_listing_scope(unavailable: list[dict], section: dict) -> None:
-    """Record that this report observed no Claude Code instances at all."""
     if section.get("instances_observed"):
         return
     unavailable.append({
@@ -298,7 +288,6 @@ def note_listing_scope(unavailable: list[dict], section: dict) -> None:
 
 def _project_listing_state(project_root, project_records: list[dict],
                            home_prefix: str) -> dict:
-    """Project-root context, or an explicit unavailable signal."""
     if project_root is None:
         return {
             "state": "unavailable",
@@ -315,7 +304,6 @@ def _project_listing_state(project_root, project_records: list[dict],
 
 
 def _claude_listing_finding(section: dict, records: list[dict]) -> dict:
-    """One advisory finding when the estimate exceeds the budget."""
     budget = section["budget"]
     return make_finding(
         "claude-listing-budget", "info", "heuristic",
@@ -339,14 +327,12 @@ def _claude_listing_finding(section: dict, records: list[dict]) -> dict:
 
 
 def _largest_cuts(pairs: list, limit: int = 20) -> list[dict]:
-    """The entries losing the most description text, from all entries, not the first page."""
     cut = [entry for entry, _text, _record in pairs if entry.get("cut_chars")]
     return sorted(cut, key=lambda entry: (-entry["cut_chars"], entry["name"]))[:limit]
 
 
 def claude_listing_section(prepared: list[dict], *, home, project_root, window: str,
                             degraded: list[dict]) -> tuple[dict, list[dict]]:
-    """Estimate Claude Code's skill-listing budget from observed instances."""
     home_prefix = current_home_prefix(home)
     observation = native_state.observe_claude_listing(
         home=home_prefix or None, project=project_root
@@ -434,7 +420,6 @@ _BRIDGE_REMEDIES = (
 
 
 def _bridge_candidate(record: dict) -> bool:
-    """An enabled, readable copy in ``~/.agents/skills`` only."""
     scopes_seen = record_scopes(record)
     return (
         _BRIDGE_SOURCE_SCOPE in scopes_seen
@@ -456,7 +441,6 @@ def _bridge_missing(prepared: list[dict]) -> list[dict]:
 
 
 def _bridge_unavailable_reason(scope: str, degraded: list[dict]) -> tuple[str, str] | None:
-    """Why the comparison cannot be made, as ``(state, reason)``, or ``None``."""
     if scope != "all":
         return "unavailable", "Comparing ~/.agents/skills with ~/.claude/skills needs --scope all."
     if any(item.get("truncated") for item in degraded):
@@ -468,7 +452,6 @@ def _bridge_unavailable_reason(scope: str, degraded: list[dict]) -> tuple[str, s
 
 def agents_bridge_section(prepared: list[dict], *, scope: str, home,
                            degraded: list[dict]) -> tuple[dict, list[dict]]:
-    """Explain, read-only, which ~/.agents/skills skills Claude Code cannot see."""
     section = {
         "version": 1,
         "consumer": "claude-code",

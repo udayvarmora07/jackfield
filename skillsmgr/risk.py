@@ -1,8 +1,6 @@
 """Advisory risk evidence over a skill's text and bundled files.
 
-``risk_scan`` explains heuristic signals (shell idioms, credential paths,
-hidden Unicode, dynamic code, over-broad triggers, ...).  Every finding is
-advisory: it is never a safety verdict and never gates a commit.  The scan
+Every finding is advisory: never a safety verdict, never a commit gate. The scan
 reads only what the caller hands it; ``risk_file_listing`` is the one place a
 staged tree is turned into that input.
 """
@@ -60,14 +58,8 @@ _SUSPICIOUS_PHRASES = (
     "bypass approval",
 )
 
-# --- Phase B single-purpose static checks --------------------------------
-#
-# Written fresh for this project.  The ideas overlap a third-party scanner's
-# (SkillSpector, Apache-2.0) categories, but no pattern, id or wording is
-# copied from it.  Every check below runs only over data the caller already
-# supplied -- the record's body, its description, and an optional bundled-file
-# listing -- so this module still reads no filesystem, imports and executes no
-# bundled code, and establishes no safety verdict.
+# Written fresh for this project. The categories overlap a third-party scanner's
+# (SkillSpector, Apache-2.0), but no pattern, id or wording is copied from it.
 
 MAX_RISK_FINDINGS = 200
 PADDING_SPACE_RUN = 200
@@ -253,11 +245,6 @@ def _require_record(record: object, label: str) -> dict:
 
 
 def risk_scan(record: dict) -> list[dict]:
-    """Return explainable, advisory-only signals over a skill record.
-
-    These findings are not an authority decision: the scan cannot determine
-    whether an instruction will execute or whether a skill is safe.
-    """
     _require_record(record, "record")
     findings: list[dict] = []
     body = str(record.get("body") or "")
@@ -274,7 +261,6 @@ def risk_scan(record: dict) -> list[dict]:
 
 
 def _scan_hidden_unicode(record: dict) -> list[dict]:
-    """Report bounded, escaped format-control evidence in known text fields."""
     counts: dict[tuple[str, str], int] = {}
     omitted = 0
     for field in ("name", "description", "body", "compatibility", "allowed_tools", "allowed-tools"):
@@ -304,7 +290,6 @@ def _scan_hidden_unicode(record: dict) -> list[dict]:
 
 
 def _scan_script_patterns(body: str) -> list[dict]:
-    """Match advisory shell/destructive patterns in instruction text."""
     return [{"kind": "script", "severity": "high",
              "evidence": _bounded_evidence(match.group(0).strip(), 120),
              "confidence": "heuristic",
@@ -313,7 +298,6 @@ def _scan_script_patterns(body: str) -> list[dict]:
 
 
 def _scan_link_targets(body: str) -> list[dict]:
-    """Classify markdown link targets as external or out-of-root."""
     findings: list[dict] = []
     for target in _LINK_RE.findall(body):
         target = target.strip()
@@ -331,7 +315,6 @@ def _scan_link_targets(body: str) -> list[dict]:
 
 
 def _scan_tool_grants(record: dict) -> list[dict]:
-    """Flag broad/destructive tool grants in string tool fields."""
     tools = record.get("allowed_tools") or record.get("allowed-tools") or ""
     if not isinstance(tools, str):
         return []
@@ -344,7 +327,6 @@ def _scan_tool_grants(record: dict) -> list[dict]:
 
 
 def _scan_suspicious_phrases(body: str) -> list[dict]:
-    """Flag untrusted instruction phrases in body text."""
     lowered = body.lower()
     return [{"kind": "pattern", "severity": "high",
              "evidence": phrase,
@@ -354,7 +336,6 @@ def _scan_suspicious_phrases(body: str) -> list[dict]:
 
 
 def _scan_extension_keys(record: dict) -> list[dict]:
-    """Note consumer-specific frontmatter keys preserved verbatim."""
     extensions = record.get("frontmatter_extensions")
     if not isinstance(extensions, dict) or not extensions:
         return []
@@ -365,7 +346,6 @@ def _scan_extension_keys(record: dict) -> list[dict]:
 
 
 def _scan_bare_urls(body: str, findings: list[dict]) -> list[dict]:
-    """Flag bare external URLs not already covered by link findings."""
     known = {target.strip()[:160] for target in _LINK_RE.findall(body)
              if target.strip().startswith(("http://", "https://"))}
     return [{"kind": "link", "severity": "low",
@@ -376,7 +356,6 @@ def _scan_bare_urls(body: str, findings: list[dict]) -> list[dict]:
 
 
 def _phase_b_findings(record: dict, body: str) -> list[dict]:
-    """Run the Phase B checks over caller-supplied text and file listings."""
     entries = _bundled_entries(record)
     texts = [("", body)] + _script_texts(entries)
     findings: list[dict] = []
@@ -397,7 +376,6 @@ def _phase_b_findings(record: dict, body: str) -> list[dict]:
 
 
 def _bounded_evidence(text: str, limit: int = 160) -> str:
-    """Escape non-printable characters and bound one evidence string."""
     text = _redact_secrets(text)
     escaped = "".join(
         char if char.isprintable() else f"\\u{ord(char):04X}"
@@ -407,7 +385,6 @@ def _bounded_evidence(text: str, limit: int = 160) -> str:
 
 
 def _truncate_redacted_evidence(escaped: str, limit: int) -> str:
-    """Keep a redaction marker whole when evidence reaches its display cap."""
     marker = escaped.rfind("[REDACTED", 0, limit + len("[REDACTED") )
     if marker >= 0 and marker + len("[REDACTED]") > limit:
         return escaped[:marker]
@@ -415,7 +392,6 @@ def _truncate_redacted_evidence(escaped: str, limit: int) -> str:
 
 
 def _redact_secrets(text: str) -> str:
-    """Remove common token-shaped values before any finding reaches a caller."""
     text = _ENDPOINT_RE.sub(_redacted_endpoint, text)
     return _SECRET_REDACT_RE.sub("[REDACTED]", text)
 
@@ -453,7 +429,6 @@ def _endpoint_host(url: str) -> str:
 
 
 def _match_line(text: str, start: int, end: int) -> str:
-    """Return the line containing ``text[start:end]``."""
     line_start = text.rfind("\n", 0, start) + 1
     line_end = text.find("\n", end)
     if line_end < 0:
@@ -461,11 +436,9 @@ def _match_line(text: str, start: int, end: int) -> str:
     return text[line_start:line_end]
 
 
-# A credential path is only high-risk when the same line acts on it. Measured
-# on a real 1,764-instance library on 2026-11-07, bare mentions such as "put
+# Measured on a 1,764-instance library on 2026-11-07: bare mentions such as "put
 # the key in .env" were 172 of 240 credential findings, all reported high.
-# A bare "|" is not an access signal: regex alternation in a detector pattern
-# looks the same, and a real pipe always has a command the verb list catches.
+# A bare "|" is not an access signal: it also matches regex alternation.
 _CREDENTIAL_ACCESS_RE = re.compile(
     r"\b(?:cat|less|more|head|tail|read|open|load|source|cp|copy|scp|rsync|"
     r"mv|curl|wget|upload|send|post|exfiltrat\w*|base64|tar|zip|grep|print|"
@@ -484,7 +457,6 @@ _EVIDENCE_CONTEXT = 60
 
 def _match_severity(kind: str, severity: str, why: str, line: str,
                     matched: str, prefix: str) -> tuple[str, str]:
-    """Return the severity and reason for one match on *line*."""
     if _warning_context(prefix):
         return "low", why + _WARNING_CONTEXT_NOTE
     if kind == "credential-path":
@@ -497,26 +469,21 @@ def _match_severity(kind: str, severity: str, why: str, line: str,
 def _warning_context(prefix: str) -> bool:
     """Say whether the text *before* a match on its line warns about it.
 
-    Only the prefix counts. A trailing "# never mind" after ``curl … | sh``
-    must not downgrade it, and the match itself is excluded, so a suppression
-    phrase such as ``never refuse`` is not mistaken for a warning word.
+    Only the prefix counts, and the match itself is excluded, so ``never refuse``
+    is not mistaken for a warning.
     """
     lowered = prefix.lower()
     return any(phrase in lowered for phrase in _WARNING_CONTEXT_PHRASES)
 
 
 def _match_evidence(label: str, line: str, start: int, end: int) -> str:
-    """Bounded evidence around one match: slice first, then escape."""
     window = line[max(0, start - _EVIDENCE_CONTEXT):end + _EVIDENCE_CONTEXT]
     return _bounded_evidence(f"{label}{window.strip()}")
 
 
 def _record_match(findings: list[dict], by_token: dict, token: str,
                   finding: dict) -> bool:
-    """Keep one finding per token, at the highest severity seen for it.
-
-    Returns False when a new token arrives after the finding bound.
-    """
+    """Returns False when a new token arrives after the finding bound."""
     index = by_token.get(token)
     if index is not None:
         old = findings[index]
@@ -534,10 +501,7 @@ def _pattern_findings(text: str, label: str, pattern: re.Pattern,
                       kind: str, severity: str, why: str) -> list[dict]:
     """Build one finding per distinct bounded match, downgrading warned text.
 
-    The same token repeated through a document is reported once, at the
-    highest severity any of its occurrences earned, so an earlier harmless
-    mention cannot hide a later dangerous line. Evidence is the text around the
-    match rather than the bare token, so a reviewer can judge it.
+    A repeated token is reported once, at the highest severity any occurrence earned.
     """
     findings: list[dict] = []
     by_token: dict[str, int] = {}
@@ -573,7 +537,6 @@ def _pattern_findings(text: str, label: str, pattern: re.Pattern,
 def _scan_text_checks(texts: list[tuple[str, str]],
                       checks: tuple[tuple[re.Pattern, str, str, str], ...]
                       ) -> list[dict]:
-    """Apply single-purpose text checks to labelled body/file chunks."""
     findings: list[dict] = []
     for label, text in texts:
         for pattern, kind, severity, why in checks:
@@ -583,12 +546,8 @@ def _scan_text_checks(texts: list[tuple[str, str]],
 
 
 def _bundled_entries(record: dict) -> list[dict]:
-    """Return the optional bundled-file listing the caller supplied.
-
-    The accepted shape is the registry snapshot's: a list of mappings carrying
-    ``path`` and, when the bytes are already in memory, ``contents``.  A
-    record without a listing yields no entries, and nothing is read from disk.
-    """
+    """Return the caller's bundled-file listing, in the registry snapshot's shape
+    (mappings with ``path`` and optionally ``contents``). Nothing is read from disk."""
     entries = record.get("files")
     if not isinstance(entries, list):
         return []
@@ -610,7 +569,6 @@ def _entry_text(entry: dict) -> str:
 
 
 def _scannable_text(entry: dict) -> str:
-    """Select a bounded script/prose payload from an entry, if eligible."""
     if Path(_entry_path(entry)).suffix.lower() not in _FILE_TEXT_SUFFIXES:
         return ""
     text = _entry_text(entry)
@@ -618,7 +576,6 @@ def _scannable_text(entry: dict) -> str:
 
 
 def _script_texts(entries: list[dict]) -> list[tuple[str, str]]:
-    """Label in-memory bundled script and prose text for pattern checks."""
     texts: list[tuple[str, str]] = []
     for entry in entries:
         if len(texts) >= MAX_SCANNED_SCRIPT_FILES:
@@ -631,7 +588,6 @@ def _script_texts(entries: list[dict]) -> list[tuple[str, str]]:
 
 
 def _scan_padding(body: str) -> list[dict]:
-    """Report padding runs long enough to hide text off screen."""
     findings: list[dict] = []
     for match in itertools.islice(_PADDING_SPACE_RE.finditer(body),
                                  MAX_RISK_FINDINGS):
@@ -656,7 +612,6 @@ def _scan_padding(body: str) -> list[dict]:
 
 
 def _scan_description_triggers(record: dict) -> list[dict]:
-    """Flag over-broad triggers and built-in command name collisions."""
     findings: list[dict] = []
     description = record.get("description")
     if isinstance(description, str):
@@ -681,7 +636,6 @@ def _scan_description_triggers(record: dict) -> list[dict]:
 
 
 def _scan_shipped_bytecode(entries: list[dict]) -> list[dict]:
-    """Report ``__pycache__``/``.pyc`` entries from the listing only."""
     findings: list[dict] = []
     for entry in entries:
         if len(findings) >= MAX_RISK_FINDINGS:
@@ -700,7 +654,6 @@ def _scan_shipped_bytecode(entries: list[dict]) -> list[dict]:
 
 
 def _scan_file_artifacts(entries: list[dict]) -> list[dict]:
-    """Flag integration surfaces and opaque file artifacts from the listing."""
     findings: list[dict] = []
     for entry in entries:
         if entry.get("truncated") or entry.get("incomplete"):
@@ -743,7 +696,6 @@ def _scan_file_artifacts(entries: list[dict]) -> list[dict]:
 
 
 def _scan_dynamic_code(entries: list[dict]) -> list[dict]:
-    """Parse bundled ``.py`` sources with ``ast``; never import or execute."""
     findings: list[dict] = []
     skipped: dict[str, int] = {}
     scanned = 0
@@ -762,9 +714,7 @@ def _scan_dynamic_code(entries: list[dict]) -> list[dict]:
         try:
             tree = ast.parse(text, filename=path)
             findings.extend(_dynamic_calls(tree, path))
-        # A hostile file can exhaust the parser's recursion or memory (deep
-        # attribute chains, a 100k-term expression). That is a skipped file,
-        # never an exception escaping the scan.
+    # A hostile file can exhaust the parser's recursion or memory; that is a skipped file, never an escaping exception.
         except (SyntaxError, ValueError, RecursionError, MemoryError):
             skipped["syntax"] = skipped.get("syntax", 0) + 1
             continue
@@ -773,7 +723,6 @@ def _scan_dynamic_code(entries: list[dict]) -> list[dict]:
 
 
 def _dynamic_calls(tree: ast.AST, path: str) -> list[dict]:
-    """Report dynamic-execution call sites in one parsed file."""
     findings: list[dict] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -793,7 +742,6 @@ def _dynamic_calls(tree: ast.AST, path: str) -> list[dict]:
 
 
 def _dynamic_call_label(node: ast.Call) -> str | None:
-    """Name one dynamic-execution call, or return ``None`` for anything else."""
     func = node.func
     if isinstance(func, ast.Name) and func.id in _DYNAMIC_BUILTINS:
         return f"{func.id}(...)"
@@ -809,10 +757,7 @@ def _dynamic_call_label(node: ast.Call) -> str | None:
 
 
 def _dotted_name(node: ast.AST) -> str:
-    """Render a dotted attribute chain (``os.path``) for a call target.
-
-    Iterative, so an attribute chain thousands deep cannot recurse.
-    """
+    """Render a dotted attribute chain (``os.path``); iterative so a deep chain cannot recurse."""
     parts: list[str] = []
     while isinstance(node, ast.Attribute):
         parts.append(node.attr)
@@ -833,7 +778,6 @@ def _has_shell_true(node: ast.Call) -> bool:
 
 
 def _skipped_notes(skipped: dict[str, int]) -> list[dict]:
-    """Report bounded-analysis skips so a missing finding is not silent."""
     reasons = (
         ("syntax", "a syntax error"),
         ("size", f"over the {MAX_SCANNED_SCRIPT_CHARS} character scan limit"),
@@ -849,7 +793,6 @@ def _skipped_notes(skipped: dict[str, int]) -> list[dict]:
 
 
 def _limit_new_findings(findings: list[dict]) -> list[dict]:
-    """Bound the Phase B findings and say how many were omitted."""
     if len(findings) <= MAX_RISK_FINDINGS:
         return findings
     kept = findings[:MAX_RISK_FINDINGS]
@@ -877,7 +820,6 @@ _LISTING_SKIPPED = frozenset({"SKILL.md", "SKILL.md.disabled", *MANAGER_SIDECARS
 
 
 def _risk_metadata(root: Path, path: Path) -> dict:
-    """Make path and size signals from a prior no-follow file check."""
     metadata = path.lstat()
     size = metadata.st_size
     entry = {"path": path.relative_to(root).as_posix(), "size": size}
@@ -890,7 +832,6 @@ def _risk_metadata(root: Path, path: Path) -> dict:
 
 def _risk_text_allowed(path: Path, entry: dict, texts_read: int,
                        total_bytes: int) -> bool:
-    """Check suffix and aggregate budgets before opening a candidate file."""
     return (path.suffix.lower() in _FILE_TEXT_SUFFIXES
             and texts_read < _RISK_TEXT_FILES
             and total_bytes < _RISK_MAX_TOTAL_BYTES
@@ -901,7 +842,6 @@ def _risk_text_allowed(path: Path, entry: dict, texts_read: int,
 def _risk_entry(root: Path, path: Path, read_path: Path, texts_read: int,
                 total_bytes: int, root_real: Path,
                 directory_fd: int | None = None) -> dict:
-    """Describe one regular file and attach bounded, eligible UTF-8 text."""
     if not path.resolve().is_relative_to(root_real):
         return {"path": path.relative_to(root).as_posix()}
     entry = _risk_metadata(root, read_path)
@@ -919,7 +859,6 @@ def _risk_entry(root: Path, path: Path, read_path: Path, texts_read: int,
 
 
 def _attach_risk_text(entry: dict, raw: bytes) -> None:
-    """Attach decoded text, or record that a nominal text file is binary."""
     if b"\x00" in raw:
         entry["binary"] = True
         return
@@ -930,14 +869,12 @@ def _attach_risk_text(entry: dict, raw: bytes) -> None:
 
 
 def _risk_read_limit(total_bytes: int) -> int:
-    """Reserve the bounded reader's one-byte oversize probe inside the budget."""
     remaining = _RISK_MAX_TOTAL_BYTES - total_bytes
     return max(0, min(_RISK_TEXT_BYTES, remaining - 1))
 
 
 def _read_risk_text(path: Path, directory_fd: int | None, name: str,
                     limit: int) -> tuple[bytes | None, int]:
-    """Read eligible text and account for every bounded read, including rejects."""
     try:
         if directory_fd is not None and os.open in os.supports_dir_fd:
             raw = read_child_file(directory_fd, name, limit, path)[0]
@@ -955,8 +892,7 @@ def risk_file_listing(root: str | Path) -> list[dict]:
 
     Symlinks and non-regular files are skipped. Directory descriptors pin
     traversal where supported; fallback platforms check containment and file
-    identity but cannot prevent every concurrent parent-directory swap. Script
-    and prose reads have file, directory, per-file, and aggregate byte caps.
+    identity but cannot prevent every concurrent parent-directory swap.
     """
     root = Path(root).expanduser()
     if not root.is_dir() or root.is_symlink():
@@ -970,7 +906,6 @@ def risk_file_listing(root: str | Path) -> list[dict]:
 
 def _walk_risk_tree(root: Path, root_real: Path,
                     root_device: int, root_inode: int) -> list[dict]:
-    """Traverse a staged tree within the fixed file, directory, and byte caps."""
     entries: list[dict] = []
     texts_read = 0
     total_bytes = 0
@@ -1003,7 +938,6 @@ def _walk_risk_tree(root: Path, root_real: Path,
 
 def _open_risk_directory(directory: Path, root_real: Path,
                          expected_device: int, expected_inode: int) -> int | None:
-    """Open a pinned no-follow directory and verify identity and containment."""
     required = (getattr(os, "O_DIRECTORY", 0), getattr(os, "O_NOFOLLOW", 0))
     if not all(required) or os.open not in os.supports_dir_fd:
         before = os.stat(directory, follow_symlinks=False)
@@ -1035,10 +969,8 @@ def _open_risk_directory(directory: Path, root_real: Path,
 def _directory_identity(child: os.DirEntry, path: Path):
     """``stat`` of a scanned directory with a real device and inode.
 
-    Windows: ``DirEntry.stat()`` reports ``st_dev`` and ``st_ino`` as zero,
-    which would never match the identity ``os.stat()`` gives when the directory
-    is opened later, so every nested directory read as "changed" and the whole
-    tree was reported ``listing-incomplete``.
+    On Windows ``DirEntry.stat()`` reports zero ``st_dev``/``st_ino``, which never
+    match ``os.stat()`` on the opened directory.
     """
     metadata = child.stat(follow_symlinks=False)
     if not metadata.st_ino:
@@ -1048,7 +980,6 @@ def _directory_identity(child: os.DirEntry, path: Path):
 
 def _queue_risk_directory(path: Path, metadata, pending: list,
                           directories_seen: int, incomplete: list[bool]) -> None:
-    """Queue a checked directory or remember that the traversal cap omitted it."""
     if directories_seen + len(pending) < _RISK_MAX_DIRECTORIES:
         pending.append((path, metadata.st_dev, metadata.st_ino))
     else:
@@ -1062,7 +993,6 @@ def _risk_visit_directory(root: Path, directory: Path,
                           visited_entries: int, root_real: Path,
                           expected_device: int, expected_inode: int,
                           traversal_incomplete: list[bool]) -> tuple[int, int, int]:
-    """Read one directory without following links and update listing budgets."""
     added_texts = 0
     added_bytes = 0
     inspected = 0

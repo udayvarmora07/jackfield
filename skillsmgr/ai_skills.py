@@ -49,7 +49,6 @@ def repeat_count(value) -> int:
 
 
 def fingerprint(value) -> str:
-    """Hash ordered JSON data independently of dictionary insertion order."""
     encoded = json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
@@ -117,7 +116,6 @@ def _finish_trigger_run(data_dir, payload, result, listing, prompts, passes, sou
 
 
 def _trigger_prompts(data_dir: Path, run: AiRun, listing: dict, payload: dict) -> tuple[list, str]:
-    """Prompts for one trigger test: given, saved regression set, or generated."""
     if payload.get("saved"):
         return _saved_trigger_prompts(data_dir, listing, payload.get("strict_saved")), "saved"
     if payload.get("prompts"):
@@ -152,7 +150,6 @@ def _prompt_set_path(data_dir: Path, scope_id: str) -> Path:
 
 
 def read_prompt_set(data_dir: Path, scope_id: str) -> dict:
-    """The saved regression prompts for one scope (empty when none)."""
     path = _prompt_set_path(data_dir, scope_id)
     try:
         data = read_ai_json(path)
@@ -195,7 +192,6 @@ def _merge_prompts(current: list, incoming: list, limit: int) -> list:
 
 
 def save_prompt_set(data_dir: Path, payload: dict) -> dict:
-    """Merge prompts or replace a scope's regression set with an optional precondition."""
     payload = payload if isinstance(payload, dict) else {}
     scope_id = payload.get("scope")
     path = _prompt_set_path(data_dir, scope_id)
@@ -219,7 +215,6 @@ def _is_saved_run(result: dict) -> bool:
 
 
 def _compare_with_previous(data_dir: Path, result: dict) -> tuple[str | None, list[dict]]:
-    """Per-skill hit-rate change against the last saved-prompt run for this scope."""
     for row in list_runs(data_dir, limit=KEEP_RUNS):
         if row.get("kind") != "trigger-test" or row.get("scope") != result["scope"]:
             continue
@@ -247,7 +242,6 @@ _REWRITE_SYSTEM = (
 
 
 def _split(prompts: list[dict]) -> None:
-    """Alternate train / held-out within each expected group, deterministically."""
     counters: dict = {}
     for prompt in prompts:
         key = prompt["expected"]
@@ -332,7 +326,6 @@ def _candidate_descriptions(run: AiRun, listing: dict, name: str, body: str,
 
 
 def _improve_inputs(run: AiRun, listing: dict, name: str, payload: dict) -> tuple[list[dict], str]:
-    """The prompt set (split train / held-out) and the skill body for one rewrite."""
     names = {e["name"] for e in listing["entries"]}
     raw = payload.get("prompts") or generate_prompts(run, listing, [name], per_skill=6, near_misses=4)
     prompts = normalize_prompts(raw, names)
@@ -347,7 +340,6 @@ def _improve_inputs(run: AiRun, listing: dict, name: str, payload: dict) -> tupl
 
 
 def _improves(overall: dict, holdout: dict, base_all: dict, base_hold: dict) -> bool:
-    """Recommend only a candidate that wins overall without losing on held-out prompts."""
     if any(row["score"] is None for row in (overall, holdout, base_all, base_hold)):
         return False
     return (overall["score"] > base_all["score"]
@@ -401,7 +393,6 @@ def _ranked(baseline: dict, scored: list[tuple[dict, dict]]) -> dict:
 
 
 def improve_description(data_dir: Path, payload: dict) -> dict:
-    """Propose descriptions for one skill and keep only those that measurably help."""
     payload = payload if isinstance(payload, dict) else {}
     name = payload.get("name")
     validate_skill_name(name if isinstance(name, str) else "")

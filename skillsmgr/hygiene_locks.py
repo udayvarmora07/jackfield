@@ -10,7 +10,6 @@ from .report_text import bounded_text
 
 
 def _source_lock_status(record: dict, path: str, degraded: list[dict]) -> dict:
-    """Read one instance's source-lock state, degrading instead of raising."""
     try:
         return source_lock.source_lock_status(path)
     except Exception as exc:
@@ -19,7 +18,6 @@ def _source_lock_status(record: dict, path: str, degraded: list[dict]) -> dict:
 
 
 def _source_lock_finding(record: dict, status: dict) -> dict:
-    """Turn one present source-lock state into a hygiene finding."""
     state = status.get("state", "inaccessible")
     lock = status.get("lock") if isinstance(status.get("lock"), dict) else {}
     if state == "changed":
@@ -106,7 +104,6 @@ def lockfile_section(
     home,
     xdg_state_home,
 ) -> dict:
-    """Gather lockfile evidence without letting one unreadable lock abort the report."""
     try:
         # paths.home_dir() treats an empty HOME as unresolvable (SCOPE-17);
         # Path.home() would read /.agents instead.
@@ -129,7 +126,6 @@ def lockfile_section(
 
 
 def _redact_lockfile_paths(evidence: dict, home_prefix: str) -> dict:
-    """Show home-relative lockfile paths as ``~``, like the rest of the report."""
     for kind in ("global", "project"):
         lock = evidence.get(kind)
         if not isinstance(lock, dict):

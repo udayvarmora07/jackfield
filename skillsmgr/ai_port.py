@@ -56,7 +56,6 @@ def _references(body: str) -> list[dict]:
 
 
 def porting_facts(record: dict, target: str) -> list[dict]:
-    """Deterministic portability facts for one skill and one target consumer."""
     facts = []
     for key in _keys(record):
         if key in ("name", "description"):
@@ -89,7 +88,6 @@ def _prompt(record: dict, facts: list[dict], target_label: str) -> str:
 
 
 def porting_notes(data_dir: Path, payload: dict) -> dict:
-    """Find local facts and optionally send them for model-written explanations."""
     payload = payload if isinstance(payload, dict) else {}
     scope_id, name, target = payload.get("scope"), payload.get("name"), payload.get("target")
     validate_skill_name(name if isinstance(name, str) else "")

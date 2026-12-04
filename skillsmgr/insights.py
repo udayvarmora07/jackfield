@@ -74,7 +74,6 @@ def _coerce_tokens(value: object) -> int | None:
     return None
 
 def consumer_view(records: list[dict], consumer: str) -> dict:
-    """Group one consumer's visible instances without resolving precedence."""
     _require_records(records, "records")
     if not isinstance(consumer, str):
         raise ValueError("consumer must be a string")
@@ -100,7 +99,6 @@ def _compared_fields(left: dict, right: dict) -> list[str]:
             if (left.get(field) or "") != (right.get(field) or "")]
 
 def diff_skills(old: dict, new: dict) -> dict:
-    """Two-way field/body diff between two skill record dicts."""
     _require_record(old, "old")
     _require_record(new, "new")
     changed = _compared_fields(old, new)
@@ -120,7 +118,6 @@ def diff_skills(old: dict, new: dict) -> dict:
     }
 
 def diff_three_way(base: dict, left: dict, right: dict) -> dict:
-    """Three-way merge preview: non-conflicting sides win, conflicts hold base."""
     _require_record(base, "base")
     _require_record(left, "left")
     _require_record(right, "right")
@@ -151,11 +148,9 @@ def diff_three_way(base: dict, left: dict, right: dict) -> dict:
 def _record_invalid(record: dict) -> bool:
     """Fail-closed invalid check over loader and validator signals.
 
-    ``record["body"]`` is the document body only (frontmatter already
-    split by the loader), so it must never be re-validated as a full
-    SKILL.md document. ``invalid`` therefore means exactly one of:
-    the loader ``malformed`` flag, or ``validator.validate_skill()``
-    errors against the record's real skill directory.
+    ``record["body"]`` is the body only, so it is never re-validated as a full
+    SKILL.md. ``invalid`` means the loader ``malformed`` flag or
+    ``validator.validate_skill()`` errors against the record's skill directory.
     """
     if record.get("malformed"):
         return True
@@ -182,7 +177,6 @@ def _ownership_of(record: dict) -> str:
     return "managed"
 
 def ownership_states(records: list[dict]) -> list[dict]:
-    """Classify each record into one of the five ownership states."""
     _require_records(records, "records")
     states = []
     for record in records:
@@ -193,7 +187,6 @@ def ownership_states(records: list[dict]) -> list[dict]:
     return states
 
 def provenance_summary(record: dict) -> dict:
-    """Split known provenance/hashes from explicit unknowns."""
     _require_record(record, "record")
     provenance = record.get("provenance")
     if not isinstance(provenance, dict):
@@ -214,7 +207,6 @@ def provenance_summary(record: dict) -> dict:
 
 def update_preview(current: dict, incoming: dict,
                    snapshots: list[str] | None = None) -> dict:
-    """Preview an update: changed files, token risk, and rollback status."""
     _require_record(current, "current")
     _require_record(incoming, "incoming")
     if snapshots is None:
@@ -300,7 +292,6 @@ def registry_preview(entry: dict, trust_confirmed: bool = False) -> dict:
     }
 
 def _safe_install_value(value: object, label: str) -> str:
-    """Keep the legacy strict string contract around the shared value guard."""
     if not isinstance(value, str) or value != value.strip():
         raise ValueError(f"invalid {label} value {value!r}")
     try:
@@ -325,7 +316,6 @@ def eval_plan(skill: str, cases: list[dict]) -> dict:
 
 def eval_score(plan: dict, outputs: list[str],
                scorer: Callable[[str, str], bool]) -> dict:
-    """Score eval outputs with a caller-supplied deterministic scorer."""
     _require_record(plan, "plan")
     cases = plan.get("cases")
     if not isinstance(cases, list):
@@ -360,7 +350,6 @@ def bundle_policy() -> dict:
 def install_argv(source: str, runner: str = "npx", scope: str = "global",
                  agents=None, skills=None, copy: bool = False,
                  list_only: bool = False) -> list[str]:
-    """Render an install command with the original strict argument contract."""
     source = _safe_install_value(source, "install source")
     if runner not in tuple(RUNNERS):
         raise ValueError(f"unsupported runner {runner!r}")
@@ -372,7 +361,6 @@ def install_argv(source: str, runner: str = "npx", scope: str = "global",
 def install_command_line(source: str, runner: str = "npx", scope: str = "global",
                          agents=None, skills=None, copy: bool = False,
                          list_only: bool = False) -> str:
-    """Render the strictly validated command as a display string."""
     return " ".join(install_argv(source, runner, scope, agents, skills, copy, list_only))
 
 
@@ -381,7 +369,6 @@ def registry_bridge_plan(spec: str, runner: str = "npx", scope: str = "global",
                          list_only: bool = False, trust_confirmed: bool = False,
                          description: str | None = None,
                          content_hash: str | None = None) -> dict:
-    """Create an offline plan while retaining the legacy strict input rules."""
     reference = registry_reference(spec)
     scope = _require_optional_str(scope, "scope") or "global"
     content_hash = _require_optional_str(content_hash, "content_hash")

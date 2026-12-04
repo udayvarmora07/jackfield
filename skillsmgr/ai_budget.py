@@ -32,7 +32,6 @@ _SHORTEN_SYSTEM = (
 
 
 def _budget(listing: dict, payload: dict) -> dict:
-    """Listing size and budget: measured for Claude Code, otherwise caller-supplied."""
     supplied = payload.get("budget_chars")
     if supplied not in (None, ""):
         if isinstance(supplied, bool) or not isinstance(supplied, int) or supplied < 100:
@@ -52,7 +51,6 @@ def _budget(listing: dict, payload: dict) -> dict:
 
 
 def _choose(listing: dict, need: int, limit: int) -> list[dict]:
-    """Largest descriptions first, until shortening them could plausibly cover ``need``."""
     chosen, projected = [], 0
     for entry in sorted(listing["entries"], key=lambda e: (-len(e["description"]), e["name"])):
         if len(chosen) >= limit or projected >= need:
@@ -105,7 +103,6 @@ def _proposals(chosen: list[dict], short: dict, before: dict, after: dict) -> li
 
 
 def fit_budget(data_dir: Path, payload: dict) -> dict:
-    """Propose verified shorter descriptions until the listing could fit its budget."""
     payload = payload if isinstance(payload, dict) else {}
     listing = build_listing(payload.get("scope") or "claude-code")
     budget = _budget(listing, payload)

@@ -36,7 +36,6 @@ def _document_size(document: Path) -> tuple[int, int | None] | None:
 
 
 def _opencode_size_finding(record: dict) -> dict | None:
-    """One warning when OpenCode would cut this enabled document short."""
     if not (record_scopes(record) & _OPENCODE_SCOPES) or record.get("disabled") or record.get("decode_error"):
         return None
     body = record.get("body") if isinstance(record.get("body"), str) else ""
@@ -83,7 +82,6 @@ def _loose_bool(value) -> bool | None:
 
 
 def _autoinvoke_conflict_finding(record: dict) -> dict | None:
-    """Warn when Claude Code's and OpenCode's invocation switches disagree."""
     if not (record_scopes(record) & _OPENCODE_SCOPES) or record.get("disabled"):
         return None
     hidden = _loose_bool(frontmatter_value(record, "disable-model-invocation"))

@@ -147,7 +147,6 @@ def _is_loopback(host: str) -> bool:
 
 
 def quirk(config: dict, name: str) -> bool:
-    """Whether the configured provider's ``name`` predicate holds for the configured model."""
     predicate = PROVIDERS.get(config["provider"], {}).get(name)
     return bool(predicate and predicate(config["model"]))
 
@@ -168,11 +167,10 @@ LEGACY_ENV_KEY_ENDPOINT_VAR = "SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT"  # pre-rename
 def _env_key_allowed(spec: dict, stored: dict) -> bool:
     """May an environment key go to the configured endpoint?
 
-    Only to the provider's own default endpoint, or to the single endpoint the
-    operator named in ``JACKFIELD_AI_ENV_KEY_ENDPOINT`` (or its pre-rename name
-    ``SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT`` when the new one is unset). Otherwise any
-    caller of the settings API could point ``base_url`` at itself and receive
-    ``OPENAI_API_KEY`` and friends on the next call.
+    Only to the provider's own default endpoint, or to the one endpoint named in
+    ``JACKFIELD_AI_ENV_KEY_ENDPOINT`` (or ``SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT``
+    when unset). Otherwise any caller of the settings API could point ``base_url``
+    at itself and receive ``OPENAI_API_KEY`` on the next call.
     """
     endpoint = (stored.get("base_url") or spec.get("base_url") or "").rstrip("/")
     if endpoint == (spec.get("base_url") or "").rstrip("/"):
@@ -183,7 +181,6 @@ def _env_key_allowed(spec: dict, stored: dict) -> bool:
 
 
 def _env_key(spec: dict, stored: dict) -> tuple[str | None, str]:
-    """The first environment key this endpoint may receive, with its name."""
     if not _env_key_allowed(spec, stored):
         return None, ""
     for name in spec.get("env", ()):
@@ -265,7 +262,6 @@ def _kept_key(stored: dict, payload: dict, endpoint: str, fresh: bool, spec: dic
 
 
 def _merged_settings(stored: dict, payload: dict) -> dict:
-    """Apply one settings payload on top of the stored settings."""
     provider = payload.get("provider", stored.get("provider"))
     if provider not in PROVIDERS:
         raise AiError(f"unknown provider {provider!r}; choose one of "
@@ -306,7 +302,6 @@ def save_settings(data_dir: Path, payload: dict) -> dict:
 
 
 def _missing_key_message(spec: dict, stored: dict) -> str:
-    """Explain a missing key, including an environment key withheld by policy."""
     envs = [name for name in spec.get("env", ()) if os.environ.get(name, "").strip()]
     if envs and not _env_key_allowed(spec, stored):
         endpoint = (stored.get("base_url") or spec["base_url"]).rstrip("/")

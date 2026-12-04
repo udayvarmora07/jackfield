@@ -111,7 +111,6 @@ def _codex_event(row: dict, day: str, home: Path | None) -> Event | None:
         if item.get("type") == "exec" or item.get("kind") == "exec_command":
             path = item.get("path")
             if isinstance(path, str) and path.endswith("/SKILL.md"):
-                # Count only structured paths inside conventional skill roots.
                 candidate = Path(path)
                 known_roots = _known_skill_roots(home)
                 if not _known_skill_path(candidate, known_roots):
@@ -148,13 +147,11 @@ _PARSERS = {
     "codex": _codex_event,
     "gemini": _gemini_event,
 }
-# Where each agent's records carry the list that holds one event per element.
 _PART_LISTS = {"claude-code": "content", "commandcode": "content",
                "codex": "content", "gemini": "toolCalls"}
 
 
 def _event(agent: str, row: dict, *, home: Path | None = None) -> Event | None:
-    """Extract a single event from known structured record shapes."""
     message = row.get("message")
     timestamp = (row.get("timestamp") or row.get("created_at") or row.get("time")
                  or (message.get("timestamp") if isinstance(message, dict) else None))
@@ -166,7 +163,6 @@ def _event(agent: str, row: dict, *, home: Path | None = None) -> Event | None:
 
 
 def events(agent: str, row: dict, *, home: Path | None = None) -> list[Event]:
-    """Extract all known structured skill calls in a transcript record."""
     if isinstance(row, list):
         return [event for item in row if isinstance(item, dict) for event in events(agent, item, home=home)]
     if agent == "gemini" and isinstance(row, dict) and isinstance(row.get("messages"), list):
@@ -227,7 +223,6 @@ def _known_skill_path(candidate, roots):
 
 
 def _codex_exec_events(row: dict, payload: dict, *, home: Path | None = None) -> list[Event]:
-    """Count only structured Codex exec calls that read a known skill file."""
     raw_args = payload.get("arguments")
     if not isinstance(raw_args, str):
         return []

@@ -59,7 +59,6 @@ def sections(body: str) -> list[dict]:
 
 
 def _without(body: str, section: dict) -> str:
-    """The body with one section removed, exactly: the text before and after it."""
     return body[:section['start']] + body[section['end']:]
 
 
@@ -82,7 +81,6 @@ def _library_skill(store, name) -> tuple[dict, ai_concise.Capture, str]:
 
 
 def _calls(run: AiRun, cases: list, prompts: dict, documents: dict, trials: int) -> list:
-    """Every (trial, case, variant) answer, graded; one row each."""
     systems = {label: ai_trials.system_for(document) for label, document in documents.items()}
     rows = []
     for answer in ai_trials.run_trials(run, [prompts[case['id']] for case in cases], systems, trials):
@@ -94,7 +92,6 @@ def _calls(run: AiRun, cases: list, prompts: dict, documents: dict, trials: int)
 
 
 def decide(stats: dict) -> tuple[str, str]:
-    """Turn ``full`` vs ``ablated`` statistics into a removal decision."""
     if (stats['paired_cases'] < trial_stats.MIN_CASES
             or stats['observations'] < trial_stats.MIN_OBSERVATIONS or not stats['interval']):
         return 'not-enough-evidence', (
@@ -119,8 +116,7 @@ def decide(stats: dict) -> tuple[str, str]:
 def _discriminates(rows: list) -> bool:
     """Whether any single check had a different pass rate with and without it.
 
-    Rates, not single results: a check that flips between trials of the same
-    variant is flaky, not evidence that the removed text matters.
+    Rates, not single results: a check that flips between trials of one variant is flaky.
     """
     seen: dict = {}
     for row in rows:
@@ -172,7 +168,6 @@ _FILLER = ('This paragraph is neutral filler of the same length as the removed t
 
 
 def _filler(length: int) -> str:
-    """Neutral text of exactly ``length`` characters, ending in a newline when it has room."""
     if length <= 0:
         return ''
     return (_FILLER * (length // len(_FILLER) + 1))[:length - 1] + '\n'

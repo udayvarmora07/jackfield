@@ -40,7 +40,6 @@ def _plugin_manifest(folder: Path) -> tuple[bool, str | None]:
 
 
 def _plugin_member_finding(record: dict, cache: dict, home_prefix: str) -> dict | None:
-    """Name the plugin a nested skills/<skill>/ instance belongs to."""
     path = Path(str(record.get("path") or ""))
     if path.parent.name != "skills" or not str(path.parent.parent).strip(os.sep):
         return None
@@ -77,7 +76,6 @@ def plugin_member_findings(prepared: list[dict], home) -> list[dict]:
 
 
 def _plugin_invocation_finding(record: dict, member: dict) -> dict | None:
-    """Separate a portable manual-only declaration from observed native behavior."""
     if (not member['evidence'].get('plugin_name') or record.get('disabled') or
             record.get('document_missing') or record.get('decode_error') or
             frontmatter_value(record, 'disable-model-invocation') is not True):
@@ -128,7 +126,6 @@ def _skills_dir_plugin(entry) -> dict | None:
 
 
 def skills_dir_plugins_section(scope: str, home, degraded: list[dict]) -> dict:
-    """List ~/.claude/skills folders Claude Code loads as plugins (read-only)."""
     section = {"version": 1, "consumer": "claude-code", "source": _PLUGIN_SOURCE,
                "plugins": [], "total": 0, "omitted": 0, "writes_nothing": True}
     if scope not in ("claude-code", "all"):

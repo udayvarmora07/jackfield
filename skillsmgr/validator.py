@@ -1,27 +1,16 @@
 """Validation of SKILL.md files against the agentskills.io specification.
 
-Validation produces *issues* split into two levels:
+Issues are ``error`` (a hard spec violation) or ``warning`` (usable, but deviates
+from best practice).
 
-* ``error``   - the skill violates a hard spec rule and should not be
-                used/installed as-is (missing/invalid name, missing
-                description, unparseable frontmatter, ...).
-* ``warning`` - the skill is usable but deviates from best practice
-                (very short description, empty body, links to files
-                that do not exist, ...).
-
-Hard rules implemented (from the spec):
+Hard rules from the spec:
 
 * ``name`` (required): 1-64 chars, ``^[a-z0-9]+(-[a-z0-9]+)*$``, and it
   must match the directory that holds the skill.
-* ``description`` (required): non-empty, at most 1024 chars; warnings when
-  it lacks use-context ("Use ... when ...") or contains vague filler.
+* ``description`` (required): non-empty, at most 1024 chars.
 * ``compatibility`` (optional): at most 500 chars.
 * ``metadata`` (optional): a mapping of string to string.
 * ``allowed-tools`` (optional): space-separated tool names.
-
-Body warnings cover: empty body, >500 lines, >5000 tokens (progressive
-disclosure), missing ``scripts/``/``references/``/``assets/`` files the
-body mentions, and relative links that escape or miss.
 """
 
 from __future__ import annotations
@@ -69,8 +58,6 @@ _FILLER_RE = re.compile(
     r"(?i)\b(various|miscellaneous|etc\.|stuff|things|"
     r"best practices|appropriately|generally)\b"
 )
-# Delimiters and a top-level plain mapping entry, used only by the advisory
-# silent-failure scans below; parsing stays in ``frontmatter``.
 _DOC_MARKER_LINE = re.compile(r"^---(?:\s+#.*)?$")
 _PLAIN_ENTRY_RE = re.compile(r"^([^\s:#\"'][^:\"']*):(?:[ \t]+(.*))?$")
 _NON_PLAIN_VALUE_PREFIXES = ('"', "'", "|", ">", "[", "{", "&", "*", "!", "#")
@@ -97,8 +84,6 @@ SILENT_FAILURE_MESSAGES = (_BOM_MESSAGE, _EMPTY_FRONTMATTER_MESSAGE, _UNQUOTED_C
 
 @dataclass
 class Issue:
-    """A single validation finding."""
-
     level: str
     message: str
     key: str = ""
@@ -112,8 +97,6 @@ class Issue:
 
 @dataclass
 class ValidationResult:
-    """Outcome of validating one skill."""
-
     issues: list[Issue] = field(default_factory=list)
     data: dict = field(default_factory=dict)
     body: str = ""
@@ -129,7 +112,6 @@ class ValidationResult:
 
     @property
     def valid(self) -> bool:
-        """True when there are no error-level issues."""
         return not self.errors
 
     def add(self, level: str, message: str, key: str = "") -> None:
@@ -141,8 +123,7 @@ def validate_text(
 ) -> ValidationResult:
     """Validate frontmatter text *text* for a skill called *name*.
 
-    When *skill_dir* is given, relative links in the body are checked
-    against the real filesystem and missing targets produce warnings.
+    With *skill_dir*, relative links in the body are checked against the filesystem.
     """
     result = ValidationResult()
 
@@ -291,11 +272,9 @@ def _is_doc_marker(line: str) -> bool:
 def _frontmatter_block_lines(text: str) -> list[str] | None:
     """Return the raw lines between the frontmatter delimiters.
 
-    ``None`` means the document carries no frontmatter block; an empty list
-    means the delimiters exist but hold no lines.  This mirrors
-    ``frontmatter.parse_frontmatter`` closely enough for the advisory scans
-    below: the first column-zero delimiter after the opening line closes the
-    block, so a successful parse guarantees the closing marker is present.
+    ``None`` means no frontmatter block; an empty list means the delimiters hold
+    no lines. The first column-zero delimiter after the opening line closes the
+    block, as in ``frontmatter.parse_frontmatter``.
     """
     if text.startswith("\ufeff"):
         text = text[1:]
@@ -310,7 +289,6 @@ def _frontmatter_block_lines(text: str) -> list[str] | None:
 
 
 def _plain_frontmatter_entries(lines: list[str]):
-    """Yield ``(key, value)`` for top-level plain-scalar mapping entries."""
     for line in lines:
         stripped = line.strip()
         if not stripped or line[:1].isspace():
@@ -323,7 +301,6 @@ def _plain_frontmatter_entries(lines: list[str]):
 
 
 def _strip_plain_comment(value: str) -> str:
-    """Drop a trailing `` #`` comment, matching the frontmatter parser."""
     marker = value.find(" #")
     if marker >= 0:
         value = value[:marker]
@@ -389,11 +366,6 @@ def description_score(description: str) -> dict:
 
 
 def _check_layout(result: ValidationResult, body: str, skill_dir: Path) -> None:
-    """Warn when the body mentions scripts/references/assets files that miss.
-
-    Progressive disclosure only works if the referenced file exists;
-    dangling mentions waste a load attempt or confuse the agent.
-    """
     try:
         root = skill_dir.resolve()
     except (OSError, RuntimeError, ValueError):
@@ -489,7 +461,6 @@ def _link_verdict(target: str) -> str | None:
 
 
 def _check_links(result: ValidationResult, body: str, skill_dir: Path) -> None:
-    """Warn about relative links whose target file does not exist."""
     seen: set[str] = set()
     root: Path | None = None
     for match in _LINK_RE.finditer(body):
@@ -575,13 +546,6 @@ def _reference_candidates(reference: str) -> tuple[str, ...]:
 
 
 def validate_skill(name: str, skill_dir: Path) -> ValidationResult:
-    """Validate the SKILL.md inside *skill_dir*.
-
-    Adds filesystem-level checks on top of :func:`validate_text`:
-
-    * the directory must contain a ``SKILL.md`` (error if missing),
-    * the frontmatter ``name`` must equal the directory name (error).
-    """
     result = ValidationResult()
     skill_file = document_path(skill_dir)
     if skill_file is None:
@@ -593,19 +557,15 @@ def validate_skill(name: str, skill_dir: Path) -> ValidationResult:
         result.add("error", f"cannot read SKILL.md: {exc}")
         return result
     if decode_error is not None:
-        # Same message the loader marks rows with (issue #13): name the file,
-        # the offending byte, and the recovery step instead of a bare codec
-        # error.
+        # Same message the loader marks rows with (issue #13).
         result.add("error", decode_error)
         return result
 
     result = validate_text(text, name=name, skill_dir=skill_dir)
 
     fm_name = result.data.get("name")
-    # Use the physical basename so symlinked scope roots/skill aliases do not
-    # create a false frontmatter mismatch.  A malformed symlink can make
-    # ``resolve()`` raise instead of returning a basename; report that through
-    # the validator contract rather than leaking the filesystem exception.
+    # Use the physical basename so symlinked scope roots do not create a false
+    # mismatch; a malformed symlink can make ``resolve()`` raise.
     try:
         directory_name = skill_dir.resolve().name
     except (OSError, RuntimeError, ValueError) as exc:

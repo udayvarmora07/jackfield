@@ -77,7 +77,6 @@ def _verdicts(answer, batch: list) -> dict:
 
 
 def _agree(answers: list) -> dict:
-    """A verdict every call gave; any disagreement is ``unclear``."""
     if len({answer["verdict"] for answer in answers}) == 1:
         return answers[0]
     return {"verdict": "unclear", "why": "the calls disagreed: " + answers[0]["why"][:240]}
@@ -113,7 +112,6 @@ def _judge(run: AiRun, chosen: list, votes: int = 2) -> dict:
 
 
 def check(data_dir: Path, payload: dict, *, allowed_roots=None) -> dict:
-    """The deterministic report, optionally with model verdicts on the top candidates."""
     payload = payload if isinstance(payload, dict) else {}
     project = _project(payload.get("project"), allowed_roots)
     try:

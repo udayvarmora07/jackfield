@@ -18,7 +18,6 @@ MAX_WILDCARD_STARS = 10
 
 
 def compile_wildcard(pattern: str) -> re.Pattern:
-    """Compile a wildcard pattern into a case-insensitive regex."""
     if len(pattern) > MAX_SEARCH_LENGTH:
         raise ValueError(f"search query too long (max {MAX_SEARCH_LENGTH} characters)")
     # Repeated stars have identical meaning and needlessly increase regex
@@ -40,7 +39,6 @@ def compile_wildcard(pattern: str) -> re.Pattern:
 
 
 def score_match(record: dict, rx: re.Pattern, term: str) -> int:
-    """Return a 0-100 relevance score for *record* against *rx*."""
     name = record.get("name", "")
     description = record.get("description", "")
     category = record.get("category", "")
@@ -71,7 +69,6 @@ def score_match(record: dict, rx: re.Pattern, term: str) -> int:
 
 
 def rank_results(records: list[dict], term: str) -> list[tuple[dict, int]]:
-    """Filter and sort *records* by relevance to *term* (best first)."""
     rx = compile_wildcard(term)
     scored = [(rec, score_match(rec, rx, term)) for rec in records]
     scored = [(rec, s) for rec, s in scored if s > 0]

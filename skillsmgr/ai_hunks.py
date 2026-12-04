@@ -38,7 +38,6 @@ def _opcodes(old: list, new: list) -> list:
 
 
 def hunks(before: str, after: str) -> list:
-    """Line hunks from ``before`` to ``after``. Each id is bound to its position and text."""
     old, new = before.splitlines(keepends=True), after.splitlines(keepends=True)
     hunks = []
     for _tag, i1, i2, j1, j2 in _opcodes(old, new):

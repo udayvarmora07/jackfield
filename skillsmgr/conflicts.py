@@ -1,25 +1,15 @@
 """Deterministic contradiction candidates (docs/60 G2).
 
-Reads instruction lines from skills in one scope and from the always-loaded
-instruction files (CLAUDE.md, AGENTS.md, GEMINI.md at user level and, when a
-project is given, in that project) and pairs lines from *different* sources
-that may disagree:
+Pairs instruction lines from different sources that may disagree: ``choice``
+(different options from one exclusive set, or one line uses what the other
+forbids) and ``polarity`` (opposite strong directives about the same words).
+Every pair involves at least one always-loaded instruction file (CLAUDE.md,
+AGENTS.md, GEMINI.md); two skills that disagree are left to ``ai_overlap``.
 
-* ``choice`` -- both lines pick an option from the same exclusive set (a
-  JavaScript package manager, a Python package tool, tabs or spaces, ...) and
-  pick different ones, or one line uses what the other forbids.
-* ``polarity`` -- both lines are strong directives about the same words, one
-  affirmative and one negated ("Always commit ..." against "Never commit ...").
-
-Every pair involves at least one always-loaded instruction file; two skills
-that disagree are left to the overlap judge (``ai_overlap``).
-
-These are heuristic candidates, labelled as such; ``ai_conflicts`` can ask a
-model to judge them. Every quote is the source line verbatim (surrounding
-whitespace trimmed), so a reported conflict can always be found in the file.
-Imports such as ``@AGENTS.md`` are not followed; each file is read on its own.
-No agent documents which instruction wins when two disagree, so precedence is
-reported as unknown rather than guessed.
+Candidates are heuristic and labelled as such; ``ai_conflicts`` can ask a model
+to judge them. Every quote is the source line verbatim. Imports such as
+``@AGENTS.md`` are not followed. No agent documents which instruction wins, so
+precedence is reported as unknown rather than guessed.
 """
 from __future__ import annotations
 
@@ -101,13 +91,11 @@ def _quote(line: str) -> str:
 
 
 def _is_rule(text: str) -> bool:
-    """A directive, or any line that names an option from an exclusive set."""
     return bool(_DIRECTIVE.search(text)) or any(
         pattern.search(text) for options in _FACET_RE.values() for pattern in options.values())
 
 
 def rules(text: str) -> list[dict]:
-    """Directive lines outside code fences, with 1-based line numbers."""
     found = []
     for number, (line, in_code) in enumerate(lines_with_code_state(_LINES.split(text)), 1):
         stripped = line.strip()
@@ -121,7 +109,6 @@ def rules(text: str) -> list[dict]:
 
 
 def stances(text: str) -> dict:
-    """Per facet: options a line uses (positive) and forbids (negative)."""
     out = {}
     facets = {facet: options for facet, options in _FACET_RE.items()
               if facet not in _FACET_CONTEXT or _FACET_CONTEXT[facet].search(text)}
@@ -247,11 +234,9 @@ def _prepared(sources: list, limits: list) -> list:
 
 
 def _comparable(a: dict, b: dict) -> bool:
-    """Different sources, at least one of them always loaded.
+    """Different sources, at least one always loaded.
 
-    Two skills that disagree are the overlap judge's job (``ai_overlap``):
-    most skills apply to different tasks, so skill-against-skill word clashes
-    are overwhelmingly noise.
+    Skill-against-skill word clashes are overwhelmingly noise.
     """
     return a["source"] != b["source"] and (a["always"] or b["always"])
 
@@ -259,8 +244,7 @@ def _comparable(a: dict, b: dict) -> bool:
 def _choice_pairs(items: list, limits: list) -> list:
     """Directive lines that pick different options, one side always an instruction file.
 
-    Only always-loaded lines start a comparison, so the work is bounded by the
-    few instruction files rather than growing with the square of the library.
+    Only always-loaded lines start a comparison, so work does not grow with the square of the library.
     """
     by_facet: dict = {}
     for position, item in enumerate(items):
@@ -287,8 +271,7 @@ def _choice_pairs(items: list, limits: list) -> list:
 def _polarity_pairs(items: list, limits: list) -> list:
     """Strong lines with opposite polarity sharing words; one side always an instruction file.
 
-    Only instruction-file lines are indexed, and every strong line probes that
-    index, so a word common across many skills cannot hide a comparison.
+    Every strong line probes an index of instruction-file lines only.
     """
     index: dict = {}
     for position, item in enumerate(items):
@@ -357,12 +340,10 @@ _PROHIBITIVE = re.compile(r"^(?:never|don't|do not|must not|mustn't|should not|s
 
 
 def _plain(text: str) -> str:
-    """A rule without leading numbering or emphasis markers, for wording checks."""
     return _MARKUP.sub("", text)
 
 
 def density(sources: list) -> list:
-    """Directive lines per always-loaded file, with reason and wording counts."""
     rows = []
     for source in sources:
         if source["kind"] == "instructions":
@@ -409,7 +390,6 @@ MAX_WALK = 50_000
 
 
 def _file_names(project: Path) -> set | None:
-    """File and folder names in the project, or ``None`` when the tree is too large to judge."""
     names, seen = set(), 0
     for _root, dirs, files in os.walk(project):
         dirs[:] = [d for d in dirs if d not in _SKIP_DIRS]
@@ -473,7 +453,6 @@ def stale_references(sources: list, project: Path | None) -> list:
 
 
 def check(scope: str = "global", project: Path | None = None, *, home: Path | None = None) -> dict:
-    """The deterministic report: sources read and ranked candidate pairs."""
     if not isinstance(scope, str) or not scope or scope == "all":
         raise StoreError("choose one skill scope to check")
     if home is None:

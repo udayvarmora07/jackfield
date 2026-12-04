@@ -56,7 +56,6 @@ def _records_with_bodies(scope_id: str, names: set[str]) -> dict[str, dict]:
 
 
 def candidate_pairs(listing: dict, records: dict[str, dict], explicit: list) -> list[dict]:
-    """Bounded candidate pairs, strongest first, each with why it was chosen."""
     pairs: dict[tuple, dict] = {}
 
     def add(a: str, b: str, source: str, score: float) -> None:
@@ -113,7 +112,6 @@ def _judge_request(first: dict, second: dict) -> str:
 
 
 def _verified_conflicts(answer, first: dict, second: dict) -> tuple[list[dict], int]:
-    """Keep conflicts whose quotes really occur in the skills they cite."""
     haystack_a = squash(f"{first.get('description') or ''} {first.get('body') or ''}")
     haystack_b = squash(f"{second.get('description') or ''} {second.get('body') or ''}")
     kept, dropped = [], 0
@@ -151,7 +149,6 @@ def _one_order(run: AiRun, first: dict, second: dict) -> dict | None:
 
 
 def _merged_conflicts(forward: list[dict], backward: list[dict]) -> list[dict]:
-    """Union of both orders' conflicts, re-oriented so ``a_quote`` is always skill A."""
     merged = list(forward)
     seen = {(squash(c["a_quote"]), squash(c["b_quote"])) for c in forward}
     for c in backward:
@@ -163,7 +160,6 @@ def _merged_conflicts(forward: list[dict], backward: list[dict]) -> list[dict]:
 
 
 def _combine(forward: dict, backward: dict) -> dict:
-    """Merge the two orders; disagreement is reported, never averaged away."""
     consistent = forward["relation"] == backward["relation"]
     return {
         "relation": forward["relation"] if consistent else "uncertain",
@@ -196,7 +192,6 @@ def _explicit_pairs(raw) -> list[tuple[str, str]]:
 
 
 def overlap_judge(data_dir: Path, payload: dict) -> dict:
-    """Find and judge competing or contradicting skill pairs in one scope."""
     payload = payload if isinstance(payload, dict) else {}
     listing = build_listing(payload.get("scope"))
     explicit = _explicit_pairs(payload.get("pairs"))

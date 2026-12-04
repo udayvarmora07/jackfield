@@ -45,7 +45,6 @@ def _files(record: dict) -> list[dict]:
 
 
 def _texts(record: dict, files: list[dict]) -> dict[str, str]:
-    """The quotable text the model sees: the document body and script files."""
     texts = {_DOCUMENT: str(record.get("body") or "")[:MAX_BODY_CHARS]}
     for entry in files:
         if len(texts) > MAX_FILES:
@@ -69,7 +68,6 @@ def _prompt(record: dict, findings: list[dict], texts: dict[str, str]) -> str:
 
 
 def _opinion(item: dict, findings: list[dict], texts: dict[str, str]) -> tuple[dict | None, bool]:
-    """One checked opinion, and whether a false-positive claim was demoted."""
     index = item.get("index")
     if not isinstance(index, int) or not 0 <= index < len(findings) or item.get("opinion") not in OPINIONS:
         return None, False
@@ -97,7 +95,6 @@ def _opinions(answer, findings: list[dict], texts: dict[str, str]) -> dict:
 
 
 def explain_findings(data_dir: Path, payload: dict) -> dict:
-    """Scan one installed skill, then ask the model for demote-only opinions."""
     payload = payload if isinstance(payload, dict) else {}
     scope_id, name = payload.get("scope"), payload.get("name")
     record = skill_record(scope_id, name)

@@ -2,10 +2,9 @@
 
 Stdlib-only, with optional tiktoken for exact counts.
 
-Heuristic fallback is chars/4 (27.8% avg error vs tiktoken 0.2% — see
-Markaicode benchmark). We keep it as fallback so CLI stays stdlib-only
-(locked constraint). When tiktoken is installed, we use it for exact BPE
-counts without extra API calls.
+Heuristic fallback blends chars/4 and words*1.3 (chars/4 alone: 27.8% avg error
+vs tiktoken 0.2%, Markaicode benchmark), so the CLI stays stdlib-only (locked
+constraint). When tiktoken is installed it gives exact BPE counts.
 
 Context windows (tokens) — updated 2026-08-15 from latest vendor docs:
   Claude 1M (Opus 5 / Sonnet 5 / Fable 5; Haiku 200k), GPT-5.6 1.05M
@@ -54,28 +53,21 @@ def window_name(window: str | None) -> str:
 
 
 def count_tokens(text: str) -> tuple[int, str]:
-    """Return (tokens, method) for text.
-
-    method is "tiktoken" when exact, else "heuristic".
-    """
     if not text:
         return 0, "heuristic"
     exact = _exact_tokens(text)
     if exact is not None:
         return exact, "tiktoken"
-    # Heuristic: chars / 4, at least 1 for non-empty.
-    # Slightly better than naive: max(chars/4, words*1.3) blended.
     chars = len(text)
     words = len(text.split())
     h1 = chars / 4.0
     h2 = words * 1.3
-    # Weighted average reduces error on code-heavy bodies.
+    # Weighted blend reduces error on code-heavy bodies.
     heuristic = int(round((h1 * 0.7) + (h2 * 0.3)))
     return max(1, heuristic), "heuristic"
 
 
 def estimate(text: str, window: str = DEFAULT_WINDOW) -> dict:
-    """Full estimate for one SKILL.md text."""
     tokens, method = count_tokens(text)
     chars = len(text)
     lines = text.count("\n") + (1 if text and not text.endswith("\n") else 0) if text else 0
@@ -94,7 +86,6 @@ def estimate(text: str, window: str = DEFAULT_WINDOW) -> dict:
 
 
 def aggregate(skills: list[dict], window: str = DEFAULT_WINDOW) -> dict:
-    """Aggregate token stats over skill dicts that carry ``tokens``."""
     window_tokens = WINDOWS[window]
     total = sum(s.get("tokens", 0) for s in skills)
     largest = sorted(skills, key=lambda s: s.get("tokens", 0), reverse=True)[:5]

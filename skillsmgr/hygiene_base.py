@@ -62,7 +62,6 @@ def memoized_identity(value) -> str:
 
 
 def record_path(record: dict):
-    """The recorded path of an instance, falling back to its provenance path."""
     value = record.get("physical_path") or record.get("path")
     if not value and isinstance(record.get("provenance"), dict):
         value = record["provenance"].get("path")
@@ -177,7 +176,6 @@ def make_finding(
 
 
 def current_home_prefix(home) -> str:
-    """The resolved home directory, for displaying paths as ``~/…``."""
     base = home
     if base is None:
         try:
@@ -191,7 +189,6 @@ def current_home_prefix(home) -> str:
 
 
 def redacted_path(value, home_prefix: str) -> str:
-    """A bounded path with the home directory shown as ``~``, in native separators."""
     if not value:
         return "path unavailable"
     text = bounded_text(value, MAX_STRING)

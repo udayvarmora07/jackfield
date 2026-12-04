@@ -1,8 +1,7 @@
 """Deterministic, read-only evidence for a skill hygiene report.
 
-The filesystem remains the source of truth.  This module deliberately owns the
-report policy so the CLI, REST endpoint, and Quality view consume one bounded
-shape instead of implementing duplicate/similarity rules independently.
+This module owns the report policy so the CLI, REST endpoint, and Quality view
+consume one bounded shape.
 """
 
 from __future__ import annotations
@@ -70,7 +69,6 @@ _CATEGORY_ORDER = (
     "authoring-smell",
 )
 _UNRANKED = 99
-#: Emitted categories that sort after every ranked one, together, by title.
 _LAST_CATEGORIES = ("codex-config-dead-entry", "agent-parse-risk")
 _CATEGORY_RANK = {value: index for index, value in enumerate(_CATEGORY_ORDER)}
 _CATEGORY_RANK.update(dict.fromkeys(_LAST_CATEGORIES, _UNRANKED))
@@ -103,8 +101,6 @@ def _deduplicate_physical_instances(records: list[dict]) -> list[dict]:
     result = []
     for physical in sorted(grouped):
         aliases = sorted(grouped[physical], key=record_sort_key)
-        # Prefer the observation with the richest body/hash/validation data,
-        # using scope/path only as deterministic tie breakers.
         chosen = max(
             aliases,
             key=lambda item: (
@@ -134,10 +130,8 @@ def _alias_observation(alias: dict) -> dict:
 def _read_observation(record: dict, degraded: list[dict], *, reuse: bool = True) -> None:
     """Fill missing live fields from one already-observed skill directory.
 
-    ``reuse`` is forwarded to :func:`loader.load_skill`'s bounded derived-record
-    reuse.  The caller measures it once for the whole batch, because a scan
-    holding more documents than the cache can retain evicts every entry before
-    the next pass reaches it -- see :func:`loader.document_reuse_worthwhile`.
+    ``reuse`` is forwarded to :func:`loader.load_skill`; the caller measures it once
+    per batch (see :func:`loader.document_reuse_worthwhile`).
     """
     path = record_fs_path(record)
     if path is None or ("body" in record and "content_hash" in record):
@@ -184,7 +178,6 @@ def _read_observation(record: dict, degraded: list[dict], *, reuse: bool = True)
 
 
 def _document_fingerprints(prepared: list[dict], degraded: list[dict]) -> dict:
-    """Expose hashes only for representable, resolved primary documents."""
     instances = []
     omitted = sum(item.get("omitted", 0) for item in degraded if item.get("section") == "physical-instances")
     for record in prepared:
@@ -267,13 +260,9 @@ def _prepare_records(records: list[dict], max_instances: int) -> tuple[list[dict
             "truncated": True,
             "omitted": len(omitted),
         })
-    # Measured AFTER the truncation above: this is the number of documents
-    # actually loaded, not ``len(records)``.  ``hygiene_report`` defaults
-    # ``max_instances`` to 10,000 and the reuse cache holds 4,096, so a scan
-    # above the bound would evict every entry before the next pass reached it
-    # and pay the bookkeeping for zero reuse -- a regression strictly worse
-    # than having no cache at all.  Measured at 5,000 documents through a
-    # 1,000-entry bound the second pass re-derived 5,001.
+    # Measured after the truncation: a scan above the reuse cache's 4,096 entries
+    # evicts every entry before the next pass reaches it. At 5,000 documents through
+    # a 1,000-entry bound the second pass re-derived 5,001.
     reuse = loader.document_reuse_worthwhile(len(prepared))
     for record in prepared:
         _read_observation(record, degraded, reuse=reuse)
@@ -353,7 +342,6 @@ def _validation_findings(records: list[dict]) -> list[dict]:
 
 
 def _parse_risk_findings(records: list[dict]) -> list[dict]:
-    """Validator warnings for frontmatter an agent's parser silently drops."""
     findings = []
     for record in records:
         issues = [issue for issue in record.get("_issues", [])
@@ -506,7 +494,6 @@ def _candidate_pairs(features: list[dict], max_pairs: int) -> tuple[list[tuple[i
 def near_duplicate_candidates(
     records: list[dict], *, max_pairs: int = MAX_PAIRS, max_results: int = MAX_NEAR_RESULTS
 ) -> dict:
-    """Return bounded, explainable near-duplicate candidates."""
     if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or max_pairs < 1:
         raise HygieneError("max_pairs must be a positive integer")
     if isinstance(max_results, bool) or not isinstance(max_results, int) or max_results < 1:
@@ -570,7 +557,6 @@ def near_duplicate_candidates(
     }
 
 
-# First match wins: (substrings that must all occur, kind).
 _REFERENCE_KINDS = (
     (("body mentions", "does not exist"), "missing-layout"),
     (("on one machine",), "machine-local"),
@@ -648,8 +634,7 @@ def _description_findings(records: list[dict]) -> list[dict]:
 
 
 #: Scopes whose reading consumer(s) have a documented frontmatter key list in
-#: ``key_support``.  ``agents`` is the shared ``~/.agents/skills`` root read by
-#: these six consumers per docs/34.
+#: ``key_support``; ``agents`` is the shared ``~/.agents/skills`` root (docs/34).
 _KEY_SCOPE_CONSUMERS = {
     "claude-code": ("claude-code",),
     "codex": ("codex",),
@@ -657,12 +642,10 @@ _KEY_SCOPE_CONSUMERS = {
     "opencode": ("opencode",),
     "agents": ("codex", "gemini", "opencode", "amp", "roo", "zed"),
 }
-#: Bounds the unavailable-signal scope list like every other report string.
 _KEY_SCOPE_LIMIT = 20
 
 
 def _frontmatter_keys(record: dict) -> set[str]:
-    """Top-level frontmatter keys observed on one instance (bounded by input)."""
     keys: set[str] = set()
     for partition in ("portable_frontmatter", "frontmatter_extensions"):
         mapping = record.get(partition)
@@ -672,7 +655,6 @@ def _frontmatter_keys(record: dict) -> set[str]:
 
 
 def _record_key_scopes(record: dict) -> tuple[set[str], set[str]]:
-    """Consumers and unsupported scopes represented by one physical instance."""
     consumers: set[str] = set()
     unsupported: set[str] = set()
     for scope in record_scopes(record):
@@ -687,7 +669,6 @@ def _record_key_scopes(record: dict) -> tuple[set[str], set[str]]:
 
 def _key_finding(key: str, documenting: list[str], missing: list[str],
                  records: list[dict]) -> dict:
-    """One bounded advisory finding for a behavioural key some consumer ignores."""
     documenting_labels = [key_support.label(consumer) for consumer in documenting]
     missing_labels = [key_support.label(consumer) for consumer in missing]
     sources = sorted(
@@ -728,7 +709,6 @@ def _key_finding(key: str, documenting: list[str], missing: list[str],
 
 
 def _key_unavailable_signal(unsupported: set[str]) -> dict:
-    """One bounded signal naming scopes with no documented key list."""
     names = sorted(bounded_text(name, 128) for name in unsupported)
     signal = {
         "signal": "frontmatter-key-support",
@@ -743,7 +723,6 @@ def _key_unavailable_signal(unsupported: set[str]) -> dict:
 
 def _extend_key_support(findings: list[dict], unavailable: list[dict],
                         records: list[dict]) -> None:
-    """Append ignored-frontmatter findings and the unavailable scope signal."""
     key_findings, key_unsupported = _key_support_findings(records)
     findings.extend(key_findings)
     if key_unsupported:
@@ -870,7 +849,6 @@ def _summary(findings: list[dict], observed_records: int, physical_count: int, l
 
 
 def _report_extras(project_root, home, xdg_state_home) -> dict:
-    """Pass optional context through to the report only when supplied."""
     extras = {}
     for key, value in (
         ("project_root", project_root),
@@ -939,7 +917,6 @@ def hygiene_report(
     xdg_state_home=None,
     window: str = DEFAULT_WINDOW,
 ) -> dict:
-    """Build a stable JSON-safe read-only hygiene report."""
     token = RESOLVED_IDENTITIES.set({})
     try:
         return _hygiene_report(
