@@ -15,10 +15,12 @@ import shutil
 import stat
 import threading
 from dataclasses import dataclass
+from functools import partial
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import paths
+from .agents import home_skill_folders
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
 from .frontmatter import parse_frontmatter
@@ -35,26 +37,24 @@ from .documents import (
     read_skill_text_strict,
     reject_conflicting_documents,
     require_enabled_document,
+    skill_lock,
     toggle_document,
 )
 from .loader import load_skill, scan_dir
 from . import root_discovery
-from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree, mutation_lock
+from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree
 from .context import active_scope_overlay, active_store
 from .read_flights import coalesced_read
-from .store import (
-    SkillNotFound,
-    Store,
-    StoreError,
-)
+from .errors import SkillNotFound, StoreError
+from .store import Store
 from .native_state import observe_native_entries
 from .search import MAX_SEARCH_LENGTH, rank_results
 from .observations import stamp_provenance
 from .snapshots import begin_document_restore, list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
 from .tokens import aggregate, estimate
-from .names import validate_skill_name
+from .names import require_skill_name, validate_skill_name
 from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
-from .clock import STAMP_FORMAT, TRASH_TAIL_RE, iso
+from .clock import STAMP_FORMAT, iso, parse_scope_trash_name, scope_trash_base
 
 _SCOPE_READ_FLIGHTS: dict = {}
 _SCOPE_READ_FLIGHTS_LOCK = threading.Lock()
@@ -304,6 +304,11 @@ def _aliases_known_scope(candidate: Path, scopes: list[Scope]) -> bool:
     return any(physical == scope.base.resolve() for scope in scopes if scope.base.exists())
 
 
+def _home_scope(home: Path, row: tuple[str, str, str, bool, str]) -> Scope:
+    scope_id, label, folder, recursive, consumer = row
+    return Scope(scope_id, label, home / folder, "agent", True, recursive=recursive, consumer=consumer)
+
+
 def builtin_agent_scopes() -> list[Scope]:
     """Every built-in agent root (shared folder included), without the global store.
 
@@ -313,15 +318,7 @@ def builtin_agent_scopes() -> list[Scope]:
     trigger data-root validation.
     """
     home = paths.home_dir()
-    return [
-        Scope("claude-code", "Claude Code", home / ".claude/skills", "agent", True, consumer="claude-code"),
-        Scope("codex", "Codex", home / ".codex/skills", "agent", True, consumer="codex"),
-        Scope("cursor", "Cursor", home / ".cursor/skills", "agent", True, recursive=True, consumer="cursor"),
-        Scope("opencode", "OpenCode", home / ".config/opencode/skills", "agent", True, recursive=True, consumer="opencode"),
-        Scope("gemini", "Gemini", home / ".gemini/skills", "agent", True, consumer="gemini"),
-        Scope("commandcode", "Command Code", home / ".commandcode/skills", "agent", True, recursive=True, consumer="commandcode"),
-        Scope("agents", "Agents", home / ".agents/skills", "agent", True, recursive=True, consumer="shared-agent-skills"),
-    ]
+    return list(map(partial(_home_scope, home), home_skill_folders()))
 
 
 def base_agent_scopes() -> list[Scope]:
@@ -410,15 +407,24 @@ def scope_by_id(scope_id: str) -> Scope | None:
     return None
 
 
+def _summary_entries(s: Scope, exists: bool, by_scope: dict[str, list[dict]] | None) -> list[dict]:
+    """The skills one scope row counts: rescanned, or taken from a caller's snapshot."""
+    if by_scope is None:
+        return scan_agent_root(s, link_roots=peer_link_roots(s)) if exists else []
+    if s.id == "global":
+        return scan_agent_root(s) if exists else []
+    return by_scope.get(s.id, [])
+
+
 def list_scopes(
     *, include_missing: bool = False, records: list[dict] | None = None
 ) -> list[dict]:
     """Return scope descriptors with live counts and token totals.
 
     ``records`` is an internal request-level seam: when a caller already has a
-    merged filesystem snapshot (the Web UI stats route), summarize it instead
-    of rescanning every root.  The default remains the filesystem-source-of-
-    truth scan for existing callers.
+    merged snapshot (the Web UI stats route), summarize its agent rows instead
+    of rescanning every root.  The global library is always counted from its
+    folder, because its index rows can omit documents added since the last sync.
     """
     # A broken layout is one condition with one answer, whatever the route.
     # Reporting the global root as ``missing`` -- and ``writable`` -- while four
@@ -430,21 +436,14 @@ def list_scopes(
         by_scope = {}
         for record in records:
             by_scope.setdefault(str(record.get("scope", "")), []).append(record)
+        by_scope["global"] = []
     out: list[dict] = []
     for s in root_discovery.unique_physical_scopes(known_scopes()):
         exists = s.base.is_dir()
         availability = root_discovery.availability(s)
         if not exists and not include_missing and s.id != "global":
             continue
-        entries = (
-            by_scope.get(s.id, [])
-            if by_scope is not None
-            else (
-                scan_agent_root(s, link_roots=peer_link_roots(s))
-                if exists
-                else []
-            )
-        )
+        entries = _summary_entries(s, exists, by_scope)
         agg = aggregate(entries)
         out.append(
             {
@@ -512,7 +511,7 @@ def _memoized_realpath(path: str, parents: dict[str, str] | None) -> str:
     return os.path.realpath(path)
 
 
-def _physical_path(path: str, parents: dict[str, str] | None = None) -> str:
+def physical_path_of(path: str, parents: dict[str, str] | None = None) -> str:
     """The resolved physical spelling of *path*.
 
     ``Path(path).resolve()`` and ``os.path.realpath(path)`` answer the same
@@ -549,7 +548,7 @@ def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: st
         except (ValueError, OSError):
             continue
         e["physical_root"] = physical_root
-        e["physical_path"] = _physical_path(e["path"], parents)
+        e["physical_path"] = physical_path_of(e["path"], parents)
         e["status"] = "disabled" if e.get("disabled") else "active"
         e.setdefault("tokens_pct", 0)
         e.setdefault("chars", 0)
@@ -561,7 +560,7 @@ def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: st
 
 
 def _skill_document(entry: dict) -> Path | None:
-    return Path(entry["path"]) / "SKILL.md" if entry.get("path") else None
+    return Path(entry["path"]) / ACTIVE_DOCUMENT if entry.get("path") else None
 
 
 def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
@@ -573,35 +572,45 @@ def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
     return entries
 
 
+GLOBAL_SCOPE_FIELDS = {"scope": "global", "scope_label": "Global"}
+
+
+def stamp_row_tokens(store: Store, row: dict, label: str = "global scope") -> None:
+    """Give *row* a token estimate when ``Store.list()`` did not already derive one.
+
+    ``Store.list()`` estimates from the bytes it observed, so only a row without
+    a non-zero estimate is read again.  An unreadable document is marked
+    ``unavailable`` rather than reported as occupying no context.
+    """
+    if row.get("tokens"):
+        return
+    try:
+        document = path_safety.safe_skill_path(store.skills_dir, row["name"])
+        tok = estimate(document_text(document))
+    except Exception as exc:
+        _diagnose(f"{label} token enrichment failed", exc)
+        row.setdefault("tokens", 0)
+        row.setdefault("tokens_method", "unavailable")
+        row.setdefault("tokens_pct", 0)
+        row.setdefault("chars", 0)
+        return
+    row["tokens"] = tok["tokens"]
+    row["tokens_method"] = tok["method"]
+    row["tokens_pct"] = tok["pct_window"]
+    row["chars"] = tok["chars"]
+
+
 def stamp_global_row(
     r: dict, store: Store, physical_root: str, parents: dict[str, str] | None = None
 ) -> None:
     """Stamp one ``Store.list()`` row with its scope, physical-path and token fields."""
-    r["scope"] = "global"
-    r["scope_label"] = "Global"
+    r.update(GLOBAL_SCOPE_FIELDS)
     if not r.get("path"):
         r["path"] = _global_row_path(r["name"], Path(physical_root))
     r["physical_root"] = physical_root
     if r.get("path"):
-        r["physical_path"] = _physical_path(r["path"], parents)
-    # Enrich global rows with tokens if missing.  ``Store.list()`` already
-    # estimated them from the same bytes while observing the row, so this
-    # fallback only runs for a row whose loader pass did not produce them --
-    # it used to re-read and re-parse every SKILL.md on every merged request
-    # (docs/24 §D1).
-    if "tokens" not in r or not r.get("tokens"):
-        try:
-            p = path_safety.safe_skill_path(store.skills_dir, r["name"])
-            raw = document_text(p)
-            tok = estimate(raw)
-            r["tokens"] = tok["tokens"]
-            r["tokens_method"] = tok["method"]
-            r["tokens_pct"] = tok["pct_window"]
-            r["chars"] = tok["chars"]
-        except Exception as exc:
-            _diagnose("global scope token enrichment failed", exc)
-            r.setdefault("tokens", 0)
-            r.setdefault("tokens_method", "heuristic")
+        r["physical_path"] = physical_path_of(r["path"], parents)
+    stamp_row_tokens(store, r)
     r.setdefault("tokens_pct", 0)
     r.setdefault("chars", 0)
     r["root_availability"] = "writable"
@@ -609,17 +618,23 @@ def stamp_global_row(
     r["consumer"] = "skills-manager"
 
 
+def scan_global(
+    store: Store, *, include_husks: bool = False, collector: list[dict] | None = None
+) -> list[dict]:
+    """List the skills of *store*'s library, annotated with scope fields."""
+    rows = (store.list() if collector is None else
+            scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
+    physical_root = str(store.skills_dir.resolve())
+    parents: dict[str, str] = {}
+    for r in rows:
+        stamp_global_row(r, store, physical_root, parents)
+    return root_discovery.annotate_instance_states(rows)
+
+
 def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None) -> list[dict]:
     """List skills in one scope, annotated with scope fields."""
     if scope_id == "global":
-        store = library_store()
-        rows = (store.list() if collector is None else
-                scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
-        physical_root = str(store.skills_dir.resolve())
-        parents: dict[str, str] = {}
-        for r in rows:
-            stamp_global_row(r, store, physical_root, parents)
-        return root_discovery.annotate_instance_states(rows)
+        return scan_global(library_store(), include_husks=include_husks, collector=collector)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
@@ -909,7 +924,7 @@ def scope_mutation_lock(skill_dir: Path):
     # Refuse it before calculating the same key used by Store, then recheck
     # inside the lock before touching either document.
     check_mutation_documents(skill_dir)
-    return mutation_lock(skill_dir.resolve() / ACTIVE_DOCUMENT)
+    return skill_lock(skill_dir)
 
 
 def create_skill(
@@ -924,18 +939,11 @@ def create_skill(
     allowed_tools: str | None = None,
     body: str | None = None,
 ) -> dict:
-    """Create a skill in the given scope (scope-aware create)."""
+    """Create a skill in the given scope."""
+    fields = dict(license=license, category=category, compatibility=compatibility,
+                  version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
-        return library_store().create(
-            name,
-            description,
-            license=license,
-            category=category,
-            compatibility=compatibility,
-            version=version,
-            allowed_tools=allowed_tools,
-            body=body,
-        )
+        return library_store().create(name, description, **fields)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
@@ -959,11 +967,10 @@ def create_skill(
         # fresh create look like a duplicate of an unrelated category.
         if skill_dir.exists():
             raise StoreError(f"skill '{name}' already exists in scope '{scope_id}'")
-        content = new_skill_document(name, description, license=license, category=category,
-                                     compatibility=compatibility, version=version, allowed_tools=allowed_tools, body=body)
+        content = new_skill_document(name, description, **fields)
         try:
             skill_dir.mkdir(parents=True, exist_ok=True)
-            atomic_write_text(skill_dir / "SKILL.md", content)
+            atomic_write_text(skill_dir / ACTIVE_DOCUMENT, content)
         except OSError as exc:
             shutil.rmtree(skill_dir, ignore_errors=True)
             raise StoreError(f"could not create skill '{name}' safely: {exc}") from exc
@@ -983,18 +990,10 @@ def edit_skill(
     body: str | None = None,
     expected: tuple[str, str] | None = None,
 ) -> dict:
+    fields = dict(description=description, license=license, category=category, compatibility=compatibility,
+                  version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
-        return library_store().edit(
-            name,
-            description=description,
-            license=license,
-            category=category,
-            compatibility=compatibility,
-            version=version,
-            allowed_tools=allowed_tools,
-            body=body,
-            expected=expected,
-        )
+        return library_store().edit(name, expected=expected, **fields)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
@@ -1006,10 +1005,7 @@ def edit_skill(
         md = require_enabled_document(skill_dir, name, scope_id=scope_id)
         text = read_skill_text_strict(md, subject=f"skill '{name}'")
         check_edit_target(md, text, expected)
-        content, changed = edited_skill_text(
-            text, name, scope_id, description=description, license=license, category=category,
-            compatibility=compatibility, version=version, allowed_tools=allowed_tools, body=body,
-        )
+        content, changed = edited_skill_text(text, name, scope_id, **fields)
         snapshot = None
         if changed:
             snapshot = write_snapshot(library_store().data_dir, scope_id, name, text)
@@ -1032,10 +1028,8 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     if purge:
         shutil.rmtree(skill_dir)
         return {"name": name, "action": "purged", "scope": scope_id}
-    trash = _checked_scope_trash_dir(scope)
-    trash.mkdir(parents=True, exist_ok=True)
-    target = path_safety.new_trash_path(trash, f"{scope_id}__{name}")
-    move_to_recovery(scope, scope_id, name, skill_dir, target, skill_dir)
+    target = new_scope_trash_path(scope, scope_id, name)
+    move_to_recovery(scope, name, skill_dir, target, skill_dir)
     return {"name": name, "action": "trashed", "scope": scope_id, "trash_path": str(target)}
 
 
@@ -1069,11 +1063,10 @@ def _origin_relative(scope: Scope, name: str, destination: Path) -> str:
     return "/".join(parts)
 
 
-def move_to_recovery(scope: Scope, scope_id: str, name: str, source: Path,
-                          target: Path, destination: Path) -> None:
+def move_to_recovery(scope: Scope, name: str, source: Path, target: Path, destination: Path) -> None:
     """Record the original location before parking an agent-scope tree."""
     relative = _origin_relative(scope, name, destination)
-    record = {"version": 1, "scope": scope_id, "name": name,
+    record = {"version": 1, "scope": scope.id, "name": name,
               "trash_name": target.name, "relative": relative}
     encoded = json.dumps(record, ensure_ascii=True, sort_keys=True).encode("ascii")
     if len(encoded) > _MAX_TRASH_ORIGIN_BYTES:
@@ -1214,16 +1207,13 @@ def _parse_scope_trash_entry(scope_id: str, entry: Path) -> dict | None:
     trash folder, and ``remove_skill`` never creates one.  The returned row
     carries its numeric suffix as ``_copy`` for ordering only.
     """
-    prefix = f"{scope_id}__"
-    if not entry.name.startswith(prefix):
+    match = parse_scope_trash_name(scope_id, entry.name)
+    if match is None:
         return None
     try:
         if entry.is_symlink() or not entry.is_dir():
             return None
     except OSError:
-        return None
-    match = TRASH_TAIL_RE.match(entry.name[len(prefix):])
-    if match is None:
         return None
     try:
         name = validate_skill_name(match.group("name"))
@@ -1346,10 +1336,7 @@ def restore_trashed(scope_id: str, name: str, trash_path: str | None = None) -> 
     destination, verified byte for byte, published, and only then retired; a
     failure leaves just the untouched trashed original.
     """
-    try:
-        name = validate_skill_name(name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    name = require_skill_name(name)
     scope = _agent_scope(scope_id)
     candidates = [row for row in scope_trash_list(scope_id) if row["name"] == name]
     entry = _select_trash_entry(candidates, trash_path, scope_id, name)
@@ -1406,10 +1393,8 @@ def _snapshot_sync_target(dest: Path, data_dir: Path, scope_id: str, name: str, 
     if not force:
         return False
     try:
-        active = dest / "SKILL.md"
-        disabled = dest / "SKILL.md.disabled"
-        document = active if active.is_file() else disabled
-        content = document.read_bytes() if document.is_file() else b""
+        document = document_path(dest)
+        content = document.read_bytes() if document is not None else b""
         write_snapshot_bytes(data_dir, scope_id, name, content)
     except OSError as exc:
         raise StoreError(f"could not snapshot skill '{name}' in scope '{scope_id}' safely") from exc
@@ -1456,10 +1441,7 @@ def sync_skill(
     a clean ``StoreError`` (previously a raw ``OSError`` reached the CLI and the
     REST layer as a 500).
     """
-    try:
-        name = validate_skill_name(name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    name = require_skill_name(name)
     src = get_skill(from_scope, name)
     src_dir = Path(src["path"])
     if not src_dir.is_dir():
@@ -1608,7 +1590,7 @@ def new_scope_trash_path(scope: Scope, scope_id: str, name: str) -> Path:
         return path_safety.new_trash_path(trash, name)
     trash = _checked_scope_trash_dir(scope)
     trash.mkdir(parents=True, exist_ok=True)
-    return path_safety.new_trash_path(trash, f"{scope_id}__{name}")
+    return path_safety.new_trash_path(trash, scope_trash_base(scope_id, name))
 
 
 def _retire_sync_backup(scope: Scope, scope_id: str, name: str, backup: Path, installed: Path) -> tuple[str, str]:
@@ -1631,7 +1613,7 @@ def _retire_sync_backup(scope: Scope, scope_id: str, name: str, backup: Path, in
         if scope_id == "global":
             move_trash_tree(backup, target)
         else:
-            move_to_recovery(scope, scope_id, name, backup, target, installed)
+            move_to_recovery(scope, name, backup, target, installed)
         return "replaced_to_trash", str(target)
     except (OSError, ValueError, StoreError) as exc:
         _diagnose("sync completed but the replaced copy was kept for manual review", exc)
@@ -1703,7 +1685,7 @@ def _global_search_records(store: Store | None = None) -> list[dict]:
     bodies = _indexed_bodies(store)
     records: list[dict] = []
     for row in store.list():
-        record = dict(row, scope="global", scope_label="Global")
+        record = dict(row, **GLOBAL_SCOPE_FIELDS)
         record["body"] = bodies.get(row["name"], "")
         records.append(record)
     return records

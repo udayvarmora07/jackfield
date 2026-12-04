@@ -880,5 +880,3 @@ def adapters_filter(view: TrackingView):
         return rid not in known or rid in view.tracked
 
     return keep
-
-

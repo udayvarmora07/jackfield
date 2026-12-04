@@ -8,6 +8,25 @@ older duplicates of this queue, are archived at
 @docs/archive/task-history-through-2026-11-17.md. Archive checkboxes are dated
 records, not additional live work.
 
+## Codebase untangling (2026-12-04)
+
+- [x] Recover the paused Claude session and review all 26 saved subagent
+  transcripts. Record decisions in @docs/63-codebase-untangling-2026-12-04.md.
+- [x] Reconcile the storage merge with `main`, preserve the public edit
+  contracts and apply the reviewed AI and frontend fixes.
+- [x] Replace brittle reader source checks and verify that the original
+  reactivity regression fails the replacement test. Require async UI tests
+  to finish and verify that the review writer persists its record.
+- [x] Replay 238 CLI cases, 189 HTTP cases and the fixture path inventory
+  against `main`. Restore the original lock order for a missing Trash copy
+  and recheck the matching results.
+- [x] Verify the combined branch locally. Final Python discovery ran 2,683
+  tests with 13 skips. All 164 headless Chromium scenarios passed. See
+  @docs/06-progress-log.md for the matrix, packaging and smoke results.
+- [ ] Run hosted Windows and macOS checks on the integration candidate.
+- [ ] Ask the maintainer about tracked handoff and design evidence before
+  removing them.
+
 ## Wildcard search backtracking (2026-12-03)
 
 - [x] Make wildcard matching linear in text length (`skillsmgr/search.py`),

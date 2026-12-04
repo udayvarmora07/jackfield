@@ -459,7 +459,7 @@ class _Parser:
             return None
         return self._check_scalar(s)
 
-    def _find_flow_end(self, s: str, i: int, close_ch: str) -> int:
+    def _find_flow_end(self, s: str, i: int) -> int:
         depth = 1
         quote = None
         n = len(s)
@@ -538,7 +538,7 @@ class _Parser:
         return parts
 
     def _parse_flow_list(self, s: str) -> list:
-        end = self._find_flow_end(s, 1, "]")
+        end = self._find_flow_end(s, 1)
         trailing = s[end + 1 :].strip()
         if trailing:
             raise FrontmatterError(
@@ -553,7 +553,7 @@ class _Parser:
         return out
 
     def _parse_flow_map(self, s: str) -> dict:
-        end = self._find_flow_end(s, 1, "}")
+        end = self._find_flow_end(s, 1)
         trailing = s[end + 1 :].strip()
         if trailing:
             raise FrontmatterError(f"unexpected content after '}}': {s!r}")

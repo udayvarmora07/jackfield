@@ -9,7 +9,7 @@ The invariant was enforced in four places with four different wordings:
 * ``store._reject_both_documents`` -> ``StoreError`` (add, disable, enable),
 * ``scopes.toggle_skill`` -> an inline ``dst.is_file()`` check and a *different*
   ``StoreError`` message that also names the scope,
-* ``archive.has_skill_document`` -> ``ArchiveError`` (tar and ZIP import),
+* ``archive.has_unambiguous_skill_document`` -> ``ArchiveError`` (tar and ZIP import),
 * ``documents.conflicting_documents`` -> the predicate the first two disagreed
   about calling.
 

@@ -394,7 +394,7 @@ class ImportAndPathTests(unittest.TestCase):
         ):
             with self.subTest(url=url):
                 with self.assertRaises(registry.RegistryError):
-                    registry._registry_url(url)
+                    registry.registry_url(url)
 
 
 if __name__ == "__main__":

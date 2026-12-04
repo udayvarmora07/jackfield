@@ -6,6 +6,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Changed
 
+- Split archive review, derived document caching, registry provenance and
+  feature-specific web workflows into their owning modules.
+
 - Removed unreachable legacy Home, Sync map and Skills shelf code, unused styles
   and migration token aliases. Existing bookmarks continue to open the current
   interface. Doctor's copy-comparison guidance names the Skills table in the
@@ -106,6 +109,11 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   block or allow an install or update. SkillSpector is not a dependency.
 
 ### Fixed
+
+- AI confirmations show every disclosure line. Saved AI runs omit temporary
+  review fields, and briefings read folded skill descriptions.
+- Open Settings controls update when appearance preferences change in the
+  header or another tab.
 
 - Skill readers and editor previews now render Markdown tables, nested lists,
   task checkboxes, headings, quotes and code consistently. Wide tables scroll

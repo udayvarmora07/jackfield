@@ -205,6 +205,7 @@
       /* The page's one-line purpose, from the shared tool catalog, so a page
        * reached with AI off still says what it is for. */
       toolItem(id) { return window.SkillsV2Model.toolItem(id); },
+      egressLines: window.JackfieldAi.egressLines,
       toolName(id) { return this.toolItem(id)?.name || ""; },
       toolLede(id) { return this.toolItem(id)?.text || ""; },
       pct,
@@ -801,7 +802,7 @@
             <div class="tp-acts"><button class="btn btn-ink" type="submit" :disabled="busy || !question.trim()">Preview AI request</button></div>
           </form>
           <div class="ai-confirm" v-if="previewCurrent('ask') && !asked">
-            <p>{{ askEstimate.egress[0] }}</p>
+            <p v-for="(line,i) in egressLines(askEstimate.egress)" :key="i">{{ line }}</p>
             <details class="tp-more"><summary>Skill shortlist</summary><p>{{ askEstimate.shortlist.join(', ') }}</p></details>
             <button type="button" class="btn btn-ink" :disabled="busy" @click="send('ask')">Ask with this shortlist</button>
           </div>

@@ -24,6 +24,7 @@ from pathlib import Path
 from . import registry, source_update
 from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import save_run
+from .frontmatter import FrontmatterError, parse_frontmatter
 from .ai_parse import OPINIONS, answer_field, clip, estimate_flag, items, opinion_row, quote_in, squash
 
 MAX_EVIDENCE_CHARS = 40_000
@@ -96,9 +97,22 @@ def _registry_evidence(data_dir: Path, review_id: str) -> dict:
             "kind_note": "These are the complete files of a skill not yet installed."}
 
 
+def _scalar_description(text: str, match: re.Match) -> str:
+    raw = match.group(1).strip()
+    if re.fullmatch(r"[|>](?:[+-][1-9]?|[1-9][+-]?)?(?:[ \t]+#.*)?", raw):
+        try:
+            description = parse_frontmatter(text)[0].get("description")
+        except FrontmatterError:
+            pass
+        else:
+            if isinstance(description, str):
+                return description.strip()
+    return raw.strip("'\"")
+
+
 def _skill_description(text: str) -> str:
     match = re.search(r"^description:\s*(.+)$", text, re.M)
-    return match.group(1).strip().strip("'\"") if match else ""
+    return _scalar_description(text, match) if match else ""
 
 
 def _evidence_text(evidence: dict) -> str:

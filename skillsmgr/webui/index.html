@@ -29,7 +29,7 @@
       @retry-tracking="loadTracking()" v-model:query="advancedQuery"></jf-advanced-screen>
     <tool-center v-else-if="route.page === 'tools'" :groups-on="toolGroupsOn" :tracking-line="trackSettingsLine"
       :tracking-ready="!!tracking" :tracking-error="trackingError" @retry-tracking="loadTracking()" @tool-group="trackGroupByKey"
-      :page="route.tool" :records="records" :scopes="scopes" :target="toolTarget" :source-review-handoff="sourceReviewHandoff" :attention-count="tableProblems.length"
+      :theme="theme" :size="textSize" :locale="formatLocale" :page="route.tool" :records="records" :scopes="scopes" :target="toolTarget" :source-review-handoff="sourceReviewHandoff" :attention-count="tableProblems.length"
       @changed="refresh()" @inspect="inspectRecord($event)" @open-record="openRecord($event)" @preference="preferencesChanged()"
       @use-draft="useDraft($event)" @open-source-review="openConciseReview($event)" @source-review-consumed="sourceReviewConsumed($event)">
       <template #instances>
@@ -70,7 +70,7 @@
       @cancel-preview="clearImportReview()" @retry-history="refresh()">
       <details class="jf-trash-card jf-trash-more">
         <summary>History and text snapshots</summary>
-        <tool-center page="recovery-extra" :records="records" :scopes="scopes" :target="toolTarget"
+        <tool-center page="recovery-extra" :theme="theme" :size="textSize" :locale="formatLocale" :records="records" :scopes="scopes" :target="toolTarget"
           @changed="refresh()" @inspect="inspectRecord($event)"></tool-center>
       </details>
     </jf-trash-screen>
@@ -487,7 +487,7 @@
           <p v-if="dialog.aiEdit.error" class="state-note err" role="alert">{{ dialog.aiEdit.error }}</p>
           <div v-if="dialog.aiEdit.estimate && dialog.aiEdit.key === JSON.stringify(aiEditInput(true))" class="ai-confirm">
             <template v-if="!dialog.aiEdit.result">
-              <p>{{ dialog.aiEdit.estimate.egress[0] }} {{ dialog.aiEdit.estimate.run.model }} at <code>{{ dialog.aiEdit.estimate.destination }}</code> · estimated {{ fmt(dialog.aiEdit.estimate.run.estimated_input_tokens) }} input tokens.</p>
+              <p v-for="(line,i) in egressLines(dialog.aiEdit.estimate.egress)" :key="i">{{ line }}</p><p>{{ dialog.aiEdit.estimate.run.model }} at <code>{{ dialog.aiEdit.estimate.destination }}</code> · estimated {{ fmt(dialog.aiEdit.estimate.run.estimated_input_tokens) }} input tokens.</p>
               <button type="button" class="btn btn-ink" :disabled="dialog.aiEdit.pending" @click="requestAiEdit(false)">Generate edit</button>
             </template>
             <template v-else>
@@ -538,7 +538,7 @@
               <button type="button" class="btn btn-line" :disabled="dialog.author.pending || !dialog.author.brief.trim()" @click="requestAuthorDraft(true)">Preview AI request</button>
             </div>
             <div v-if="dialog.author.estimate && dialog.author.key === JSON.stringify(authorInput(true)) && !dialog.author.result" class="ai-confirm">
-              <p>{{ dialog.author.estimate.egress[0] }} {{ dialog.author.estimate.run.model }} at <code>{{ dialog.author.estimate.destination }}</code> · estimated {{ fmt(dialog.author.estimate.run.estimated_input_tokens) }} input tokens.</p>
+              <p v-for="(line,i) in egressLines(dialog.author.estimate.egress)" :key="i">{{ line }}</p><p>{{ dialog.author.estimate.run.model }} at <code>{{ dialog.author.estimate.destination }}</code> · estimated {{ fmt(dialog.author.estimate.run.estimated_input_tokens) }} input tokens.</p>
               <button type="button" class="btn btn-ink" :disabled="dialog.author.pending" @click="requestAuthorDraft(false)">Generate draft</button>
             </div>
             <p v-if="dialog.author.pending" role="status">Preparing draft…</p>

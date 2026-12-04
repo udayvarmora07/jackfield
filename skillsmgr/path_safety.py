@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Iterator
 
 from .clock import trash_stamp
+from .errors import StoreError
 from .names import validate_skill_name
 
 
@@ -293,6 +294,14 @@ def contained_path_under(resolved_root: Path, *parts: str | Path) -> Path:
 def safe_skill_path(root: Path, name: str) -> Path:
     """Validate a canonical skill name and return its contained path."""
     return safe_skill_path_under(Path(root).expanduser().resolve(), name)
+
+
+def require_safe_skill_path(root: Path, name: str) -> Path:
+    """:func:`safe_skill_path`, refusing with :class:`StoreError` for callers that answer a user."""
+    try:
+        return safe_skill_path(root, name)
+    except ValueError as exc:
+        raise StoreError(str(exc)) from exc
 
 
 def safe_skill_path_under(resolved_root: Path, name: str) -> Path:

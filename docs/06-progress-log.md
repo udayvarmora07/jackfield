@@ -7,6 +7,41 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-04 — Codebase untangling continuation
+
+**[NOTE]** The Codex worktree replays the five resolved conflicts from the
+paused storage merge on top of the session branch and local `main` at
+`def659c`. Three Codex reviewers checked the parent transcript, all 26
+Claude subagent transcripts, and the recovered storage, AI and frontend
+changes. The decision record is @docs/63-codebase-untangling-2026-12-04.md.
+
+The scoped edits and Store metadata retain the original calling behavior.
+AI confirmations show the full disclosure, saved runs drop the temporary
+review fields, and open Settings reflects preference changes from elsewhere.
+The test pass exercises Vue reactivity, confirms async assertions finished
+and checks the actual written review. A browser test now selects the exact
+agent label even when the fixture path contains the same name.
+
+The replay matched all 428 recorded CLI, HTTP and filesystem observations
+after restoring the lock order for a missing Trash copy. The offline AI
+transport comparison matched 1,596 captured request attempts. Filesystem
+scope counts matched 0, 1 and 10,000 items with no SQLite index created.
+
+Final Linux discovery ran 2,683 tests with 13 skips. The earlier combined
+checkpoint passed with the same test count on Python 3.11–3.14.
+After correcting restore, 50 focused Store, concurrency and AI checks
+passed on each interpreter. The final headless Chromium run passed all
+164 scenarios, including the fixed reader selector and the full phone
+sweep. The browser harness, both smoke tests, compilation, Ruff, complexity,
+documentation, design tokens and offline AI evidence passed. The pinned
+wheel and sdist built and installed, and the installed wheel passed its
+fake-provider probe. Bandit reported the existing low-severity finding for
+the seeded statistical bootstrap. Its output is unrelated to authentication
+or identifiers.
+
+Native Windows and macOS CI and maintainer acceptance remain open. The
+headless run covers the browser scenarios at their fixture widths.
+
 ## 2026-12-04 — Session integration review
 
 **[NOTE]** The acceptance and AI study changes were replayed on `34a4c3e`,

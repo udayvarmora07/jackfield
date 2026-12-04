@@ -22,7 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 from skillsmgr import atomic_io
-from skillsmgr.frontmatter import dump_frontmatter
+from skillsmgr.frontmatter import dump_frontmatter, parse_frontmatter
 from skillsmgr.store import (
     SkillNotFound,
     Store,
@@ -185,6 +185,15 @@ class TestStoreConstructionAndCrud(StoreContractCase):
         with self.assertRaises(SkillNotFound):
             self.store.get("missing")
 
+    def test_edit_preserves_explicit_null_metadata_values(self):
+        result = self.store.create("demo", "Original", metadata_extra={"owner": "docs"})
+        change = self.store.edit("demo", category="guides", metadata_extra={"owner": None})
+
+        self.assertTrue(change["changed"])
+        data, _ = parse_frontmatter(Path(result["path"], "SKILL.md").read_text(encoding="utf-8"))
+        self.assertEqual(data["metadata"], {"category": "guides", "owner": None})
+        self.assertFalse(self.store.edit("demo", metadata_extra={"owner": None, "missing": None})["changed"])
+
     def test_list_search_and_resync_are_index_and_filesystem_contracts(self):
         self.store.create("zeta", "Unrelated", category="ops", body="unique body")
         self.store.create("alpha", "Deploy application", category="dev")
@@ -296,8 +305,12 @@ class TestStoreLifecycle(StoreContractCase):
         self.store.remove("demo")
         with self.assertRaisesRegex(StoreError, "no snapshot"):
             self.store.restore("demo", snapshot="2024-01-01_00-00-00Z")
+        self.store.restore("demo")
+        locks = self.store.data_dir / "locks"
+        existing_locks = set(locks.glob("*.lock"))
         with self.assertRaisesRegex(StoreError, "no trashed"):
             self.store.restore("missing")
+        self.assertEqual(set(locks.glob("*.lock")), existing_locks)
 
     def test_history_filter_and_limit(self):
         self.store.create("one", "One")
@@ -600,7 +613,7 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
         differ between Python versions).
         """
         import skillsmgr.store as store_module
-        real_name = store_module._trash_entry_name
+        real_name = store_module.trash_entry_name
 
         def name_then_vanish(path):
             result = real_name(path)
@@ -608,7 +621,7 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
                 shutil.rmtree(path)
             return result
 
-        return mock.patch.object(store_module, "_trash_entry_name", side_effect=name_then_vanish)
+        return mock.patch.object(store_module, "trash_entry_name", side_effect=name_then_vanish)
 
     def test_restore_default_follows_trash_order_not_directory_mtime(self):
         self.store.create("demo", "A useful skill", body="First copy")

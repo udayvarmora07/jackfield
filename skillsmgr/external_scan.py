@@ -35,7 +35,7 @@ import subprocess  # nosec B404 - opt-in trusted scanner, fixed argv and scrubbe
 import tempfile
 from pathlib import Path
 
-from .atomic_io import tree_content_hash
+from .tree_hash import tree_content_hash
 from .file_reads import read_regular_file
 from .launcher_security import trusted_executable
 from .errors import StoreError

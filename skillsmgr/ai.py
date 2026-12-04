@@ -242,6 +242,9 @@ class AiRun:
             raise AiError('the inputs or model connection changed. Preview the request again', 'ai-conflict', 409)
         return {'plan': digest, 'destination': destination['base_url']}
 
+    def reviewed_plan(self, payload: dict, inputs: object) -> dict:
+        return self.review_plan(payload, inputs) if payload.get('reviewed') is True else {}
+
     def destination(self) -> str:
         if self.config["local"]:
             return "a model running on this machine"

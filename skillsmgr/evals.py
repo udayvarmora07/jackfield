@@ -513,6 +513,11 @@ def _optional_number(value: object, label: str):
     return value
 
 
+def all_assertions_passed(grade: dict) -> bool:
+    """Whether every assertion in a graded result passed."""
+    return grade["passed"] == grade["total"]
+
+
 def _pass_rate(graded: int, passed: int) -> float | None:
     if not graded:
         return None
@@ -538,7 +543,7 @@ def _benchmark_grades(cases: list[dict], grades: list[dict]) -> dict:
             bucket["graded"] += 1
             bucket["assertions_passed"] += graded["passed"] or 0
             bucket["assertions_total"] += graded["total"]
-            if graded["passed"] == graded["total"]:
+            if all_assertions_passed(graded):
                 bucket["cases_passed"] += 1
     for bucket in variants.values():
         bucket["pass_rate"] = _pass_rate(bucket["graded"], bucket["cases_passed"])

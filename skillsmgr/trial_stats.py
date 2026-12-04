@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import random
 
+from . import evals
+
 CONFIDENCE = 0.95
 RESAMPLES = 2000
 MIN_OBSERVATIONS = 4
@@ -123,7 +125,7 @@ def observation(case, variant: str, trial: int, grade: dict | None, tokens) -> d
     """One ``summarize`` row from a ``grade_output``-shaped ``grade`` (``None``: not graded)."""
     graded = bool(grade and grade.get('graded') and grade.get('passed') is not None)
     return {'case': case, 'variant': variant, 'trial': trial,
-            'passed': (grade['passed'] == grade['total']) if graded else None,
+            'passed': evals.all_assertions_passed(grade) if graded else None,
             'tokens': tokens,
             'assertions': [item.get('passed') for item in grade.get('assertions') or []] if graded else None}
 

@@ -145,7 +145,7 @@ def undo_copy(scope_id: str, name: str, expected: tuple[str, str]) -> dict:
             if scope_id == "global":
                 return scopes.library_store()._remove_unlocked(name, report_index_failure=True)
             trash = scopes.new_scope_trash_path(scope, scope_id, name)
-            scopes.move_to_recovery(scope, scope_id, name, dest, trash, dest)
+            scopes.move_to_recovery(scope, name, dest, trash, dest)
     except (OSError, ValueError) as exc:
         raise StoreError(f"Could not undo the new copy: {exc}") from exc
     return {"name": name, "scope": scope_id, "action": "trashed", "trash_path": str(trash)}

@@ -17,7 +17,7 @@ from . import root_discovery, scopes
 from .diagnostics import diagnose as _diagnose
 from .errors import StoreError
 from .hygiene import hygiene_report
-from .loader import DOCTOR_RESCAN_EVENT, scan_dir
+from .loader import DOCTOR_RESCAN_EVENT
 
 __all__ = ["doctor_report", "hygiene_evidence", "require_scope", "scope_doctor_report"]
 
@@ -76,19 +76,14 @@ def _scope_doctor_scan(scope_id: str, *, collector=None):
         pass
     except OSError as exc:
         degraded.append({"section": "scope-scan", "reason": str(exc)[:_MAX_REASON]})
-    entries = [] if degraded else _scan_scope(scope_id, collector)
+    entries = [] if degraded else scopes.scan_scope(scope_id, include_husks=True, collector=collector)
 
     issues = {"ok": False, "degraded": degraded} if degraded else {}
     return scope, entries, issues
 
 
-def _scan_scope(scope_id, collector):
-    if collector is None:
-        return scopes.scan_scope(scope_id, include_husks=True)
-    return scopes.scan_scope(scope_id, include_husks=True, collector=collector)
-
-
 def _scope_snapshot(scope_id, snapshot):
+    """The caller's scan, or a fresh one; a call keeps the report within its complexity baseline."""
     return _scope_doctor_scan(scope_id) if snapshot is None else snapshot
 
 
@@ -112,21 +107,6 @@ def _add_scope_summary(report: dict) -> None:
         })
 
 
-def _global_records(store, *, collector=None) -> list[dict]:
-    """Scan the global tree directly so unindexed husks remain evidence."""
-    rows = scan_dir(store.skills_dir, include_husks=True, collector=collector)
-    physical_root = str(store.skills_dir.resolve())
-    for row in rows:
-        row.update({"scope": "global", "scope_label": "Global", "consumer": "skills-manager"})
-        row["path"] = row.get("path") or str(store.skills_dir / row["name"])
-        row["physical_root"] = physical_root
-        try:
-            row["physical_path"] = str(Path(row["path"]).resolve())
-        except OSError:
-            row["physical_path"] = str(row["path"])
-    return rows
-
-
 def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
     """Observed records for the requested scope, without widening roots."""
     records: list[dict] = []
@@ -135,9 +115,11 @@ def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
     for descriptor in descriptors:
         events: list[dict] = []
         try:
-            records.extend(_global_records(store, collector=events) if descriptor.id == "global"
+            records.extend(scopes.scan_global(store, include_husks=True, collector=events)
+                           if descriptor.id == "global"
                            else scopes.scan_scope(descriptor.id, collector=events))
-        except Exception:
+        except Exception as exc:
+            _diagnose(f"hygiene scan of scope {descriptor.id!r} failed", exc)
             events.append({"section": "scope-scan", "reason": "scope scan failed"})
         degraded.extend({**event, "scope": descriptor.id} for event in events)
     return records, degraded
@@ -174,6 +156,7 @@ def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) ->
 
 
 def _hygiene_snapshot(store, scope, snapshot):
+    """The caller's records, or a fresh scan; a call keeps the report within its complexity baseline."""
     return _hygiene_records(store, scope) if snapshot is None else snapshot
 
 

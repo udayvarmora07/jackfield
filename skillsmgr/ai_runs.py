@@ -51,7 +51,7 @@ def evidence(result: dict, *omit: str) -> dict:
 def save_run(data_dir: Path, result: dict) -> str:
     directory = mkdir_private(runs_dir(data_dir))
     run_id = f"{result['kind']}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{secrets.token_hex(4)}"
-    atomic_write_text(directory / f"{run_id}.json", json.dumps(result, indent=1, sort_keys=True))
+    atomic_write_text(directory / f"{run_id}.json", json.dumps(evidence(result), indent=1, sort_keys=True))
     try:
         files = sorted(directory.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
         for old in files[KEEP_RUNS:]:

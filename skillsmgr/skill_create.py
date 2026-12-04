@@ -2,15 +2,17 @@
 
 from .errors import StoreError
 from .frontmatter import FrontmatterError, dump_frontmatter, parse_frontmatter
-from .names import validate_skill_name
+from .names import require_skill_name
 from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 
 
+#: The text fields of a skill a caller may set.  Layers hand them to each other as
+#: ``**fields``; ``metadata_extra`` (a mapping) is the one other field the library takes.
+SKILL_FIELDS = ("description", "license", "category", "compatibility", "version", "allowed_tools", "body")
+
+
 def new_skill_fields(name: str, description: str, compatibility: str | None) -> tuple[str, str]:
-    try:
-        name = validate_skill_name(name.strip())
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    name = require_skill_name(name.strip())
     description = (description or "").strip()
     if not description:
         raise StoreError("description is required")
@@ -73,18 +75,15 @@ def edited_skill_text(
             raise StoreError("description cannot be empty")
     if enforce_limits:
         check_lengths(description, compatibility)
-    changed = _apply_values(data, {
+    updates = {
         "description": description,
         "license": license,
         "compatibility": compatibility,
         "version": version,
         "allowed-tools": allowed_tools.strip() if allowed_tools is not None else None,
-    })
-    metadata = {"category": category, **(metadata_extra or {})}
-    if any(value is not None for value in metadata.values()):
-        if not isinstance(data.get("metadata"), dict):
-            data["metadata"] = {}
-        changed |= _apply_values(data["metadata"], metadata)
+    }
+    changed = _apply_values(data, {key: value for key, value in updates.items() if value is not None})
+    changed |= _apply_metadata(data, category, metadata_extra)
     if body is not None:
         if not body.endswith("\n"):
             body += "\n"
@@ -97,7 +96,11 @@ def edited_skill_text(
 
 
 def check_lengths(description: str | None, compatibility: str | None) -> None:
-    """The library's field limits; agent folders accept longer text."""
+    """Refuse a description or compatibility over the specification's length.
+
+    Creating a skill enforces this in every scope; the editors enforce it only for the
+    global library, so an agent folder's existing longer text can still be edited.
+    """
     for field, value, limit in (
         ("description", description, MAX_DESCRIPTION),
         ("compatibility", compatibility, MAX_COMPATIBILITY),
@@ -107,6 +110,16 @@ def check_lengths(description: str | None, compatibility: str | None) -> None:
 
 
 def _apply_values(data: dict, updates: dict) -> bool:
-    changes = {key: value for key, value in updates.items() if value is not None and data.get(key) != value}
+    changes = {key: value for key, value in updates.items() if data.get(key) != value}
     data.update(changes)
     return bool(changes)
+
+
+def _apply_metadata(data: dict, category: str | None, extra: dict | None) -> bool:
+    if category is None and not extra:
+        return False
+    if not isinstance(data.get("metadata"), dict):
+        data["metadata"] = {}
+    metadata = data["metadata"]
+    category_changed = category is not None and _apply_values(metadata, {"category": category})
+    return _apply_values(metadata, extra or {}) or category_changed

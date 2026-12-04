@@ -32,11 +32,13 @@ assert.deepStrictEqual(Array.from(h.pickable),['valid']);
   pending=h.preview(id); change(); release({run:{},egress:[]}); await pending;
   assert.strictEqual(h[field],null, page+' accepted a stale preview response');
  }
-})().catch(e=>{console.error(e);process.exitCode=1});
+})().then(() => console.log('Assertions completed')).catch(e=>{console.error(e);process.exitCode=1});
 """
 
 @unittest.skipUnless(shutil.which("node"), "node is required")
 class AiPreviewInputTests(unittest.TestCase):
     def test_changed_inputs_cannot_use_a_stale_preview(self):
         script = Path(__file__).resolve().parent.parent / "skillsmgr/webui/ai-center.js"
-        subprocess.run(["node", "-e", SCRIPT, str(script)], check=True, capture_output=True, text=True)
+        result = subprocess.run(["node", "-e", SCRIPT, str(script)], check=True,
+                                capture_output=True, text=True, timeout=20)
+        self.assertIn("Assertions completed", result.stdout.splitlines())
