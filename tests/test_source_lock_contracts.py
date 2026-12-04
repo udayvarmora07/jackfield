@@ -1,4 +1,4 @@
-"""Hermetic DEL-07 source-lock and update-preview contracts."""
+"""Source-lock and update-preview contracts."""
 
 from __future__ import annotations
 

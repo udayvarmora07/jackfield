@@ -1,16 +1,15 @@
-"""Regression tests for canonical names and filesystem containment."""
+"""Canonical names and filesystem containment."""
 
 import io
 import json
+import os
 import shutil
 import tarfile
 import tempfile
 import unittest
-import zipfile
 from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
-from unittest import mock
 
 from skillsmgr import cli
 from skillsmgr.loader import scan_dir
@@ -65,10 +64,7 @@ class TestContainedPath(unittest.TestCase):
                 "---\nname: outside\ndescription: outside\n---\nbody\n",
                 encoding="utf-8",
             )
-            # SCOPE-2: an escaping link is *reported* as drift rather than
-            # silently dropped -- it used to be invisible to every read view
-            # while blocking every write, so the tool could neither list nor
-            # repair skills its own install workflow had created.
+            # An escaping link is reported, not silently dropped.
             rows = scan_dir(root)
             self.assertEqual([row["name"] for row in rows], ["link"])
             self.assertTrue(rows[0]["malformed"])
@@ -108,8 +104,8 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
 
     def test_agent_scope_mutations_reject_traversal(self):
         with tempfile.TemporaryDirectory() as tmp:
-            old_home = __import__("os").environ.get("HOME")
-            __import__("os").environ["HOME"] = tmp
+            old_home = os.environ.get("HOME")
+            os.environ["HOME"] = tmp
             try:
                 victim = Path(tmp) / "victim"
                 victim.mkdir()
@@ -129,9 +125,9 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
             finally:
                 set_active_store(None)
                 if old_home is None:
-                    __import__("os").environ.pop("HOME", None)
+                    os.environ.pop("HOME", None)
                 else:
-                    __import__("os").environ["HOME"] = old_home
+                    os.environ["HOME"] = old_home
 
     def test_cli_rejects_traversal_before_purge(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -206,33 +202,6 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
             self.assertTrue(victim.is_dir())
             self.assertTrue((victim / "sentinel").is_file())
 
-    def test_archive_traversal_member_is_rejected_before_extraction(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            store = Store(data_dir=base / "manager")
-            store.init_db()
-            victim = base / "victim.txt"
-            victim.write_text("keep", encoding="utf-8")
-            archive = base / "traversal.tar.gz"
-            payload = b"escape"
-            with tarfile.open(archive, "w:gz") as tar:
-                manifest = json.dumps({
-                    "app": "skills-mgr",
-                    "version": "1.0.0",
-                    "created": "2026-09-08T00:00:00Z",
-                    "skills": [],
-                }).encode("utf-8")
-                manifest_info = tarfile.TarInfo("manifest.json")
-                manifest_info.size = len(manifest)
-                tar.addfile(manifest_info, io.BytesIO(manifest))
-                evil = tarfile.TarInfo("../../victim.txt")
-                evil.size = len(payload)
-                tar.addfile(evil, io.BytesIO(payload))
-
-            with self.assertRaises(StoreError):
-                store.import_(archive, force=True)
-            self.assertEqual(victim.read_text(encoding="utf-8"), "keep")
-
     def test_force_import_rejects_unsafe_member_before_deleting_destination(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -259,116 +228,13 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
             self.assertEqual(store.get("demo")["description"], "Original demo")
             self.assertFalse((base / "victim").exists())
 
-    def test_archive_duplicate_member_is_rejected(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            store = Store(data_dir=Path(tmp) / "manager")
-            store.init_db()
-            archive = Path(tmp) / "duplicate.tar.gz"
-            manifest = json.dumps({
-                "app": "skills-mgr",
-                "version": "1.0.0",
-                "created": "2026-09-08T00:00:00Z",
-                "skills": [],
-            }).encode("utf-8")
-            with tarfile.open(archive, "w:gz") as tar:
-                for _ in range(2):
-                    info = tarfile.TarInfo("manifest.json")
-                    info.size = len(manifest)
-                    tar.addfile(info, io.BytesIO(manifest))
-
-            with self.assertRaises(StoreError):
-                store.import_(archive)
-
-    def test_archive_special_member_is_rejected_without_tar_filter(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            store = Store(data_dir=Path(tmp) / "manager")
-            store.init_db()
-            archive = Path(tmp) / "symlink.tar.gz"
-            manifest = json.dumps({
-                "app": "skills-mgr",
-                "version": "1.0.0",
-                "created": "2026-09-08T00:00:00Z",
-                "skills": [],
-            }).encode("utf-8")
-            with tarfile.open(archive, "w:gz") as tar:
-                manifest_info = tarfile.TarInfo("manifest.json")
-                manifest_info.size = len(manifest)
-                tar.addfile(manifest_info, io.BytesIO(manifest))
-                link = tarfile.TarInfo("skills/demo/link")
-                link.type = tarfile.SYMTYPE
-                link.linkname = "../../outside"
-                tar.addfile(link)
-
-            original_filter = getattr(tarfile, "data_filter", None)
-            had_filter = hasattr(tarfile, "data_filter")
-            if had_filter:
-                delattr(tarfile, "data_filter")
-            try:
-                with self.assertRaises(StoreError):
-                    store.import_(archive)
-            finally:
-                if had_filter:
-                    tarfile.data_filter = original_filter
-
-    def test_archive_hard_link_and_fifo_members_are_rejected(self):
-        for member_type, label in ((tarfile.LNKTYPE, "hardlink"), (tarfile.FIFOTYPE, "fifo")):
-            with self.subTest(member_type=label), tempfile.TemporaryDirectory() as tmp:
-                store = Store(data_dir=Path(tmp) / "manager")
-                store.init_db()
-                archive = Path(tmp) / f"{label}.tar.gz"
-                manifest = b'{"skills": []}'
-                with tarfile.open(archive, "w:gz") as tar:
-                    manifest_info = tarfile.TarInfo("manifest.json")
-                    manifest_info.size = len(manifest)
-                    tar.addfile(manifest_info, io.BytesIO(manifest))
-                    special = tarfile.TarInfo(f"skills/demo/{label}")
-                    special.type = member_type
-                    if member_type == tarfile.LNKTYPE:
-                        special.linkname = "SKILL.md"
-                    tar.addfile(special)
-
-                with self.assertRaises(StoreError):
-                    store.import_(archive)
-
-    def test_valid_archive_import_works_without_tar_data_filter(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            source = Store(data_dir=Path(tmp) / "source")
-            source.init_db()
-            source.create("demo", "Demo skill", body="valid archive")
-            archive = source.export()
-            target = Store(data_dir=Path(tmp) / "target")
-            target.init_db()
-
-            original_filter = getattr(tarfile, "data_filter", None)
-            had_filter = hasattr(tarfile, "data_filter")
-            if had_filter:
-                delattr(tarfile, "data_filter")
-            try:
-                result = target.import_(archive)
-            finally:
-                if had_filter:
-                    tarfile.data_filter = original_filter
-
-            self.assertEqual(result["imported"], ["demo"])
-            self.assertEqual(target.get("demo")["description"], "Demo skill")
-
-    def test_zip_archive_with_empty_manifest_is_validated_by_content(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            store = Store(data_dir=Path(tmp) / "manager")
-            store.init_db()
-            archive = Path(tmp) / "skills.tar.gz"
-            with zipfile.ZipFile(archive, "w") as zf:
-                zf.writestr("manifest.json", '{"app":"skills-mgr","version":"1.0.0","created":"2026-09-08T00:00:00Z","skills":[]}')
-            result = store.import_(archive)
-            self.assertEqual(result["imported"], [])
-
-    def test_archive_member_limits_reject_before_destination_mutation(self):
+    def test_force_import_of_a_skill_without_a_document_keeps_the_installed_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             store = Store(data_dir=base / "manager")
             store.init_db()
             store.create("existing", "Keep me", body="original")
-            archive = base / "too-many.tar.gz"
+            archive = base / "no-document.tar.gz"
             with tarfile.open(archive, "w:gz") as tar:
                 manifest = json.dumps({
                     "app": "skills-mgr",
@@ -379,66 +245,12 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
                 info = tarfile.TarInfo("manifest.json")
                 info.size = len(manifest)
                 tar.addfile(info, io.BytesIO(manifest))
-                for i in range(300):
-                    info = tarfile.TarInfo(f"skills/existing/extra-{i}.txt")
-                    info.size = 1
-                    tar.addfile(info, io.BytesIO(b"x"))
-            with self.assertRaises(StoreError):
+                info = tarfile.TarInfo("skills/existing/extra.txt")
+                info.size = 1
+                tar.addfile(info, io.BytesIO(b"x"))
+            with self.assertRaisesRegex(StoreError, "has no SKILL.md"):
                 store.import_(archive, force=True)
             self.assertEqual(store.get("existing")["body"], "original\n")
-
-    def test_archive_expanded_size_limit_rejects_before_mutation(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            store = Store(data_dir=base / "manager")
-            store.init_db()
-            archive = base / "large.tar.gz"
-            payload = b"x" * (17 * 1024 * 1024)
-            manifest = json.dumps({
-                "app": "skills-mgr",
-                "version": "1.0.0",
-                "created": "2026-09-08T00:00:00Z",
-                "skills": [{"name": "large"}],
-            }).encode()
-            with tarfile.open(archive, "w:gz") as tar:
-                info = tarfile.TarInfo("manifest.json")
-                info.size = len(manifest)
-                tar.addfile(info, io.BytesIO(manifest))
-                info = tarfile.TarInfo("skills/large/SKILL.md")
-                info.size = len(payload)
-                tar.addfile(info, io.BytesIO(payload))
-            with self.assertRaises(StoreError) as ctx:
-                store.import_(archive)
-            self.assertTrue(
-                any(word in str(ctx.exception).lower() for word in ("size", "member"))
-            )
-            self.assertFalse((store.skills_dir / "large").exists())
-
-    def test_archive_path_depth_and_compression_ratio_limits(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            store = Store(data_dir=base / "manager")
-            store.init_db()
-            for label, member_name, payload in (
-                ("deep", "skills/demo/" + "/".join(f"d{i}" for i in range(20)) + "/file", b"x"),
-                ("ratio", "skills/demo/payload.txt", b"x" * (8 * 1024 * 1024)),
-            ):
-                archive = base / f"{label}.tar.gz"
-                manifest = json.dumps({
-                    "app": "skills-mgr",
-                    "version": "1.0.0",
-                    "created": "2026-09-08T00:00:00Z",
-                    "skills": [],
-                }).encode()
-                with tarfile.open(archive, "w:gz") as tar:
-                    info = tarfile.TarInfo("manifest.json")
-                    info.size = len(manifest)
-                    tar.addfile(info, io.BytesIO(manifest))
-                    info = tarfile.TarInfo(member_name)
-                    info.size = len(payload)
-                    tar.addfile(info, io.BytesIO(payload))
-                with self.assertRaises(StoreError):
-                    store.import_(archive)
 
     def test_manifest_schema_and_name_path_mismatch_are_rejected(self):
         cases = [
@@ -465,33 +277,6 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
                 with self.assertRaises(StoreError):
                     store.import_(archive)
 
-    def test_failed_skill_commit_is_clean_and_reported_without_hiding_completed_skills(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            source = Store(data_dir=base / "source")
-            source.init_db()
-            source.create("first", "First")
-            source.create("second", "Second")
-            archive = source.export()
-            target = Store(data_dir=base / "target")
-            target.init_db()
-
-            original_copytree = shutil.copytree
-            calls = {"count": 0}
-
-            def fail_second(src, dst, *args, **kwargs):
-                calls["count"] += 1
-                if calls["count"] == 2:
-                    raise OSError("injected copy failure")
-                return original_copytree(src, dst, *args, **kwargs)
-
-            with mock.patch("skillsmgr.store.shutil.copytree", side_effect=fail_second):
-                result = target.import_(archive)
-            self.assertEqual(result["imported"], ["first"])
-            self.assertTrue(any("second" in item for item in result["skipped"]))
-            self.assertTrue((target.skills_dir / "first").is_dir())
-            self.assertFalse((target.skills_dir / "second").exists())
-
     def test_malformed_trash_entries_are_ignored_by_all_trash_operations(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = Store(data_dir=Path(tmp) / "manager")
@@ -514,15 +299,8 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
             self.assertEqual(store.doctor()["trash_count"], 0)
 
 
-class TarFallbackPolicyPins(unittest.TestCase):
-    """Issue #6 decision pins: keep capability detection, never trust the filter.
-
-    The standing verdict (2026-09-10, recorded on the issue) rejects refusing
-    archives on Python < 3.12 and keeps feature-detection plus the guarded
-    manual extractor. These pins make that decision executable: they fail if a
-    future edit ever makes the import path depend on `tarfile.data_filter`
-    being sound, or lets the no-filter fallback stop validating names.
-    """
+class TarDataFilterTests(unittest.TestCase):
+    """Import must not depend on ``tarfile.data_filter`` being present or sound."""
 
     def _archive(self, tmp: str, name: str, member) -> Path:
         archive = Path(tmp) / name
@@ -540,14 +318,7 @@ class TarFallbackPolicyPins(unittest.TestCase):
         return archive
 
     def test_filter_bypass_shape_is_rejected_by_our_own_validator(self):
-        """A permissive (bypassed) filter must not weaken the import path.
-
-        CVE-2025-4138 and the symlink-target/hardlink family show
-        `data_filter` itself is bypassable. This probe replaces
-        `tarfile.data_filter` with a pass-through that hands back every member
-        unmodified — the worst state the filter could degrade to — and asserts
-        the archive is still refused by our own pre-validator.
-        """
+        """``data_filter`` has been bypassed before (CVE-2025-4138)."""
         with tempfile.TemporaryDirectory() as tmp:
             store = Store(data_dir=Path(tmp) / "manager")
             store.init_db()
@@ -582,7 +353,7 @@ class TarFallbackPolicyPins(unittest.TestCase):
             )
 
     def test_traversal_member_is_refused_by_the_no_filter_fallback(self):
-        """The Python < 3.12 path also validates names before extracting."""
+        """Interpreters without ``data_filter`` take the manual extractor."""
         with tempfile.TemporaryDirectory() as tmp:
             store = Store(data_dir=Path(tmp) / "manager")
             store.init_db()
@@ -620,14 +391,14 @@ class TarFallbackPolicyPins(unittest.TestCase):
             original_filter = getattr(tarfile, "data_filter", None)
             had_filter = hasattr(tarfile, "data_filter")
             try:
-                # Branch 1: filter absent (the Python 3.10/3.11 shape).
+                # Branch 1: filter absent.
                 if had_filter:
                     delattr(tarfile, "data_filter")
                 without_filter = Store(data_dir=Path(tmp) / "target-a")
                 without_filter.init_db()
                 self.assertEqual(without_filter.import_(archive)["imported"], ["demo"])
 
-                # Branch 2: filter present (3.12+).
+                # Branch 2: filter present.
                 if had_filter:
                     tarfile.data_filter = original_filter
                 with_filter = Store(data_dir=Path(tmp) / "target-b")

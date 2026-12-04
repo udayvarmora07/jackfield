@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import stat
 import tempfile
 import unittest
@@ -130,7 +131,12 @@ class WriteProjectLockTests(unittest.TestCase):
             data = Path(tmp) / "data"
             data.mkdir(mode=0o700)
             plan = project_lock_commands.preview_project_lock_write(root, ["demo"])
-            after = project_lock_commands._write_plan(root, ["demo"], None)[2]
+            twin = Path(tmp) / "twin"
+            shutil.copytree(root, twin)
+            twin_plan = project_lock_commands.preview_project_lock_write(twin, ["demo"])
+            project_lock_commands.apply_project_lock_write(
+                twin, ["demo"], twin_plan["plan_hash"], data_dir=Path(tmp) / "twin-data")
+            after = (twin / "skills-lock.json").read_bytes()
             with mock.patch.object(project_lock_commands.os, "replace", side_effect=OSError("write failed")):
                 with self.assertRaises(OSError):
                     project_lock_commands.apply_project_lock_write(root, ["demo"], plan["plan_hash"], data_dir=data)
@@ -210,7 +216,7 @@ class WriteProjectLockTests(unittest.TestCase):
             self.assertEqual(updated["skills"]["other"], {"source": "c/d"})
             self.assertEqual(updated["skills"]["demo"]["custom"], 1)
             self.assertNotIn("commit", updated["skills"]["demo"])
-            self.assertTrue(project_lock_commands.verify_project_lock(root)["entries"][0]["hash_status"] == "match")
+            self.assertEqual(project_lock_commands.verify_project_lock(root)["entries"][0]["hash_status"], "match")
             project_lock_commands.undo_project_lock_write(root, plan["plan_hash"], data_dir=data)
             self.assertEqual(lock.read_bytes(), before)
 

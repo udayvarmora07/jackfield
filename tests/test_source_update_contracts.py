@@ -1,4 +1,4 @@
-"""Hermetic Phase 2 contracts for the filesystem-owned source-update service."""
+"""Contracts for the filesystem-owned source-update service."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ class SourceUpdateContracts(unittest.TestCase):
 
         self.assertEqual(result["review_state"], "pending")
         self.assertTrue(result["activation_preserved"])
-        self.assertTrue(result["resulting_disabled"] is False)
+        self.assertIs(result["resulting_disabled"], False)
         self.assertTrue(result["staged"])
         review_dir = self.data / "source-update-reviews" / result["review_id"]
         self.assertTrue((review_dir / "candidate" / "SKILL.md").is_file())
@@ -199,14 +199,12 @@ class SourceUpdateContracts(unittest.TestCase):
         self.assertEqual(sum(isinstance(outcome, dict) and outcome.get("committed") for outcome in outcomes), 1)
         self.assertIn("review-not-pending", outcomes)
 
-
     def test_an_edit_cannot_land_inside_the_commit_window(self):
-        """A6: the revalidate-then-swap window must exclude Store mutations.
+        """The revalidate-then-swap window must exclude Store mutations.
 
         ``commit_update_review`` revalidates the target's content hash and then
-        atomically replaces the tree. A ``Store.edit`` takes only the index lock
-        and the skill's own lock, so before this was fixed an edit landing
-        between those two steps was silently overwritten by the replacement.
+        atomically replaces the tree; an edit landing between those two steps
+        would be silently overwritten.
 
         The window is a few bytecodes wide, so a stress test cannot pin it.
         Instead this pauses the commit inside ``commit_local_update`` -- the
