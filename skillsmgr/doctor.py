@@ -44,7 +44,7 @@ def scope_doctor_report(scope_id: str, *, _snapshot=None) -> dict:
     Malformed documents must stay visible here instead of being hidden behind
     ``store.doctor()``, which knows only the global tree.
     """
-    scope, entries, scan_issues = _scope_doctor_scan(scope_id) if _snapshot is None else _snapshot
+    scope, entries, scan_issues = _scope_snapshot(scope_id, _snapshot)
 
     def names(flag: str) -> list[str]:
         return sorted(str(entry["name"]) for entry in entries if entry.get(flag))
@@ -80,6 +80,11 @@ def _scope_doctor_scan(scope_id: str, *, collector=None):
 
     issues = {"ok": False, "degraded": degraded} if degraded else {}
     return scope, entries, issues
+
+
+def _scope_snapshot(scope_id, snapshot):
+    """The caller's scan, or a fresh one; a call keeps the report within its complexity baseline."""
+    return _scope_doctor_scan(scope_id) if snapshot is None else snapshot
 
 
 def _add_scope_summary(report: dict) -> None:
@@ -122,7 +127,7 @@ def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
 
 def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) -> dict:
     """The read-only hygiene report for one scope (or ``all``)."""
-    records, degraded = _hygiene_records(store, scope) if _snapshot is None else _snapshot
+    records, degraded = _hygiene_snapshot(store, scope, _snapshot)
     try:
         result = hygiene_report(records, scope=scope, project_root=project_root)
     except Exception as exc:
@@ -148,6 +153,11 @@ def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) ->
         result["summary"]["partial"] = True
         fingerprints["status"] = "partial"
     return result
+
+
+def _hygiene_snapshot(store, scope, snapshot):
+    """The caller's records, or a fresh scan; a call keeps the report within its complexity baseline."""
+    return _hygiene_records(store, scope) if snapshot is None else snapshot
 
 
 def _agent_report(store, scope, hygiene):
