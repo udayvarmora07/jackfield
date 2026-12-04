@@ -211,7 +211,7 @@ class SearchRecordLoadingTests(SearchContractCase):
             node
             for cls in tree.body if isinstance(cls, ast.ClassDef)
             for node in cls.body
-            if isinstance(node, ast.FunctionDef) and node.name == "_route_search_get"
+            if isinstance(node, ast.FunctionDef) and node.name == "_search_get"
         )
         called = [
             ast.unparse(node.func)
