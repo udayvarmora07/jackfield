@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_ledger, ai_skills, ai_transport, webapp, ai_runs
+from skillsmgr import ai, ai_ledger, ai_skills, ai_runs
 from skillsmgr.atomic_io import register_lock_root
 
 
@@ -42,9 +42,9 @@ class UsageRetentionTests(unittest.TestCase):
     def test_recent_large_ledger_is_not_rewritten_and_cutoff_is_inclusive(self):
         recent = json.dumps(self.row()) + "\n"
         self.path.write_text(recent * 20000)
-        with patch.object(os, "replace", wraps=os.replace) as replace:
-            self.assertEqual(ai.usage_summary(self.root)["calls"], 20000)
-            replace.assert_not_called()
+        os.utime(self.path, (1_000_000_000, 1_000_000_000))
+        self.assertEqual(ai.usage_summary(self.root)["calls"], 20000)
+        self.assertEqual(self.path.stat().st_mtime, 1_000_000_000, "an in-window ledger was rewritten")
         with self.path.open("a") as handle:
             handle.write(json.dumps(self.row(90)) + "\n")
             handle.write(json.dumps(self.row(91)) + "\n")
@@ -64,33 +64,6 @@ class UsageRetentionTests(unittest.TestCase):
             thread.join()
         self.assertEqual(ai.usage_summary(self.root)['calls'], 20)
 
-
-class DisconnectTests(unittest.TestCase):
-    def test_socket_closure_stops_between_calls_and_saves_partial(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            register_lock_root(Path(tmp))
-            server, client = socket.socketpair()
-            self.addCleanup(server.close)
-            self.addCleanup(client.close)
-            config = {'provider': 'custom', 'label': 'fake', 'model': 'fake', 'local': True,
-                      'max_run_tokens': 300000, 'max_day_tokens': 2000000}
-            calls = []
-            def fake_call(*args):
-                calls.append(1)
-                client.close()
-                return '{}', {'input_tokens': 1, 'output_tokens': 1}
-            with patch.object(ai, 'resolve_config', return_value=config), patch.object(ai_transport, 'call', side_effect=fake_call):
-                with ai.client_disconnect_check(lambda: webapp._client_disconnected(server)):
-                    run = ai.AiRun(Path(tmp), 'trigger-test')
-                    run.ask_json('system', 'first')
-                    with self.assertRaises(ai.ClientDisconnected):
-                        run.ask_json('system', 'second')
-            self.assertEqual(len(calls), 1)
-            runs = ai_runs.list_runs(Path(tmp))
-            self.assertEqual(len(runs), 1)
-            partial = ai_runs.read_run(Path(tmp), runs[0]['run_id'])
-            self.assertEqual(partial['status'], 'disconnected')
-            self.assertEqual(partial['run']['calls'], 1)
 
 class PromptSetTests(unittest.TestCase):
     def test_replace_retains_500_and_detects_stale_updates(self):

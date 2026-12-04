@@ -61,7 +61,7 @@ class RoutedStudyTests(unittest.TestCase):
                                 for entry in simulated.call_args_list)
         self.assertEqual(self.budget.charged_tokens, simulation_charge)
 
-        prompts = ai_skills._prompt_set_path(self.data, 'opencode')
+        prompts = self.data / 'ai/prompt-sets/opencode.json'
         with self.assertRaises(FidelityError):
             opencode_route.RoutedCapture(prompts, self._pointer(run), api_key='fixture', budget=self.budget,
                                         output_tokens=16)

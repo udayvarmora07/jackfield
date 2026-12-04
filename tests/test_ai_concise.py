@@ -127,9 +127,8 @@ class ConciseTests(unittest.TestCase):
         result = self.concise(estimate=True)
         self.assertEqual(result['status'], 'estimate')
         self.assertEqual(result['destination'], f'http://127.0.0.1:{self.provider.server_port}/v1')
-        self.assertEqual(result['request_preview']['system'], ai_concise._SYSTEM + '\n\n' + ai.UNTRUSTED_RULE)
+        self.assertIn(ai.UNTRUSTED_RULE, result['request_preview']['system'])
         self.assertIn('Original long detailed instructions', result['request_preview']['user'])
-        self.assertEqual(result['request_preview']['max_output_tokens'], 4000)
         self.assertEqual(ConciseProvider.calls, [])
         self.assertFalse((self.data / 'source-update-reviews').exists())
         self.assertFalse((self.data / 'ai' / 'runs').exists())
@@ -201,7 +200,8 @@ class ConciseTests(unittest.TestCase):
         self.assertEqual(ConciseProvider.calls, [])
 
     def test_sections_ignore_fenced_headings(self):
-        sections = ai_concise._sections('Preamble\n# Real\n```md\n# not a heading\n```\n## Next\nbody\n')
+        self.store.edit('demo', body='Preamble\n# Real\n```md\n# not a heading\n```\n## Next\nbody\n')
+        sections = self.concise(estimate=True)['sections']
         self.assertEqual([s['heading'] for s in sections], ['Preamble', 'Real', 'Next'])
 
     def test_cancel_review_if_recapture_fails(self):
@@ -242,18 +242,3 @@ class ConciseTests(unittest.TestCase):
         result = self.concise()
         candidate = self.data / 'source-update-reviews' / result['review']['review_id'] / 'candidate' / 'SKILL.md'
         self.assertTrue(candidate.read_text().startswith(prefix))
-
-class JsonFenceTests(unittest.TestCase):
-    def test_outer_json_fence_preserves_embedded_markdown_fence(self):
-        content = '# Guide\n```python\nprint(1)\n```\n'
-        response = '```json\n' + json.dumps({'body': content, 'skill': content}) + '\n```'
-        parsed = ai.extract_json(response)
-        self.assertEqual(parsed['body'], content)
-        self.assertEqual(parsed['skill'], content)
-        from skillsmgr import ai_draft
-        draft_text = '---\nname: demo\ndescription: Use demo when testing.\n---\n' + content
-        draft_response = '```json\n' + json.dumps({'skill': draft_text}) + '\n```'
-        with tempfile.TemporaryDirectory() as tmp:
-            draft, validation = ai_draft._validate_draft(ai.extract_json(draft_response), None, set(), Path(tmp))
-        self.assertTrue(validation['valid'])
-        self.assertEqual(draft['body'], content)

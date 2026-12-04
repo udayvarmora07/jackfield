@@ -1,4 +1,4 @@
-"""A14: no-send estimates and fail-closed, versioned CI evidence."""
+"""No-send estimates and fail-closed, versioned CI evidence."""
 
 import contextlib
 import http.server

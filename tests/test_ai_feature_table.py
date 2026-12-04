@@ -1,28 +1,29 @@
 """The /api/ai feature table: every feature runs under the disconnect check."""
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_features
+from skillsmgr import ai, ai_features, ai_runs
+
+CONFIG = {"provider": "custom", "label": "Fake", "model": "m", "local": True,
+          "base_url": "http://127.0.0.1:9/v1", "max_run_tokens": 10 ** 9, "max_day_tokens": 10 ** 9}
 
 
 class FeatureTableTests(unittest.TestCase):
-    CONTEXT = ai_features.Context(Path("/data"), object(), [Path("/data")])
-
-    def test_features_run_under_the_check_with_labelled_metadata(self):
-        seen = {}
-
+    def test_a_gone_client_stops_any_feature_and_saves_a_labelled_partial_run(self):
         def handler(context, payload):
-            seen["check"] = ai._disconnect_check.get()
-            seen["labels"] = ai._run_context.get()
-            return {"ok": True}
+            return ai.AiRun(context.data_dir, "ask").ask_json("system", "user")
 
-        gone = lambda: False  # noqa: E731
-        with patch.dict(ai_features.FEATURES, {"ask": handler}):
-            result = ai_features.run("ask", self.CONTEXT, {"scope": "global", "name": "x" * 300, "other": "no"}, gone)
-        self.assertEqual(result, {"ok": True})
-        self.assertIs(seen["check"], gone)
-        self.assertEqual(seen["labels"], {"scope": "global", "name": "x" * 128})
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(ai_features.FEATURES, {"ask": handler}), \
+                patch.object(ai, "resolve_config", return_value=dict(CONFIG)):
+            data = Path(tmp)
+            context = ai_features.Context(data, object(), [data])
+            with self.assertRaises(ai.ClientDisconnected):
+                ai_features.run("ask", context, {"scope": "global", "name": "x" * 300, "other": "no"}, lambda: True)
+            saved = ai_runs.read_run(data, ai_runs.list_runs(data)[0]["run_id"])
+        self.assertEqual((saved["status"], saved["scope"], saved["name"]), ("disconnected", "global", "x" * 128))
+        self.assertNotIn("other", saved)
 
 
 if __name__ == "__main__":

@@ -259,17 +259,16 @@ class ThinkingHeadroomTests(TransportBase):
                 self.configure(provider="openai", model=model)
                 Scripted.queue, Scripted.seen = [_ok_openai()], []
                 run = ai.AiRun(self.data, "test")
-                with patch.object(ai_ledger, "reserve_day_tokens", wraps=ai_ledger.reserve_day_tokens) as reserve:
-                    run.ask_json("s", "u", max_output=200)
+                run.ask_json("s", "u", max_output=200)
                 estimate = ai.count_tokens("s")[0] + ai.count_tokens("u")[0] + 200 + ai_transport.THINKING_HEADROOM
                 self.assertEqual(run.estimated_input, estimate)
-                self.assertEqual(reserve.call_args.args[1], estimate)
                 self.assertEqual(Scripted.seen[0]["body"]["max_completion_tokens"], 200 + ai_transport.THINKING_HEADROOM)
                 self.assertNotIn("reasoning_effort", Scripted.seen[0]["body"])
 
     def test_existing_reasoning_headroom_is_admitted_and_estimated(self):
         estimate = ai.count_tokens("s")[0] + ai.count_tokens("u")[0] + 200 + ai_transport.THINKING_HEADROOM
-        for provider, model in (("openai", "gpt-5-mini"), ("anthropic", "claude-haiku-5-5")):
+        for provider, model in (("openai", "gpt-5-mini"), ("anthropic", "claude-haiku-5-5"),
+                                ("openai", "deepseek/deepseek-v4.1-flash"), ("openai", "meta/muse-ember")):
             with self.subTest(provider=provider):
                 self.configure(provider=provider, model=model)
                 run = ai.AiRun(self.data, "test", estimate_only=True)

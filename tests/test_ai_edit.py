@@ -184,6 +184,25 @@ class PlanBindingTests(EditFixture):
         self.assertNotIn('Private request', receipt)
         self.assertNotIn('private output', receipt)
 
+    def test_a_cut_off_answer_is_unknown_not_a_failure(self):
+        prepared = self.prepare()
+        payload = {'review_id': prepared['review']['review_id'], 'cases': [{'prompt': 'Request', 'contains': 'New'}]}
+
+        def send(run, system, *_args, **_kwargs):
+            if run.estimate_only:
+                return None
+            run.last_truncated = 'Updated line' in system  # only the candidate's answer
+            return 'New answer'
+
+        with patch.object(ai.AiRun, 'ask_text', autospec=True, side_effect=send):
+            estimate = ai_edit.compare_edit(self.data, {**payload, 'estimate': True})
+            result = ai_edit.compare_edit(self.data, {**payload, 'plan': estimate['plan']})
+        case = result['cases'][0]
+        self.assertEqual((case['candidate']['trials'][0]['passed'], case['current']['trials'][0]['passed']),
+                         (None, True))
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(result['statistics']['candidate_vs_current']['paired_cases'], 0)
+
     def test_trial_count_is_validated(self):
         prepared = self.prepare()
         for bad in (0, 6, True, '3', 2.0):
@@ -280,14 +299,20 @@ class HunkSelectionTests(EditFixture):
             created.append(staged['review_id'])
             return staged
 
+        real_cancel = source_update.cancel_update_review
+
+        def refuse_the_old_one(data, target, *args, **kwargs):
+            if target == review_id:
+                raise source_update.SourceUpdateError('review-not-pending', 'gone')
+            return real_cancel(data, target, *args, **kwargs)
+
         with patch.object(ai_edit.skill_tree, 'stage', side_effect=stage), \
-                patch.object(ai_edit.source_update, 'cancel_update_review',
-                             wraps=source_update.cancel_update_review) as cancel:
-            cancel.side_effect = [source_update.SourceUpdateError('review-not-pending', 'gone'), None]
+                patch.object(ai_edit.source_update, 'cancel_update_review', side_effect=refuse_the_old_one):
             with self.assertRaises(ai.AiError) as failure:
                 ai_edit.select_hunks(self.data, {'review_id': review_id, 'body': self.body, 'accepted': [first]})
         self.assertEqual(failure.exception.status, 409)
-        self.assertEqual([call.args[1] for call in cancel.call_args_list], [review_id, created[0]])
+        self.assertEqual(source_update.read_update_review(self.data, created[0])['review_state'], 'cancelled')
+        self.assertEqual(source_update.read_update_review(self.data, review_id)['review_state'], 'pending')
 
     def test_unreviewable_selection_keeps_the_full_proposal(self):
         result = self.propose()
