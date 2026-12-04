@@ -359,11 +359,8 @@
         if (!this.canUseDraft) return;
         const draft = this.draftResult.draft || {};
         if (!["name", "description", "body"].every((key) => typeof draft[key] === "string")) return;
-        this.$emit("use-draft", {
-          scope: this.draftResult.scope, name: draft.name, description: draft.description, body: draft.body,
-          category: draft.category, version: draft.version, license: draft.license,
-          compatibility: draft.compatibility, allowed_tools: draft.allowed_tools,
-        });
+        // The receiver takes the fields the New skill form has and ignores the rest.
+        this.$emit("use-draft", { ...draft, scope: this.draftResult.scope });
       },
       stolenPromptText(prompt) {
         if (typeof prompt === "string") return prompt;

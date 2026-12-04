@@ -7,7 +7,7 @@ const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const { api, post, enc } = Domain;
 const Router = Jack.router;
-const { plural, join, stripFrontmatter } = Model;
+const { plural, join, stripFrontmatter, metadataOf } = Model;
 
 Jack.feature({
   data() {
@@ -66,7 +66,8 @@ Jack.feature({
           !this.refCopy || this.refCopy.scope !== c.scope || this.refCopy.path !== c.path || this.refCopy.hash !== c.hash) return;
       if (!this.bodyReady(c)) { this.toast(this.bodyErrorOf(c) || "The document could not be read. Try again.", { err: true }); return; }
       const body = stripFrontmatter(this.bodyOf(c).replace(/^\uFEFF/, ""));
-      const metadata={category:c.record.category||"",version:c.record.version||"",license:c.record.license||"",compatibility:Domain.formatCompat(c.record.compatibility),allowed_tools:Domain.formatTools(c.record.allowed_tools)};
+      const metadata = metadataOf({ ...c.record, compatibility: Domain.formatCompat(c.record.compatibility),
+        allowed_tools: Domain.formatTools(c.record.allowed_tools) });
       const exact = this.route.copyPath || (this.readCopyName === s.name && this.readCopyPath);
       const places = [...this.editPlaces.values()];
       this.edit = { name: s.name, desc: c.description, baseDesc: c.description, body, baseBody: body,

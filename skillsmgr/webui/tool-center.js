@@ -110,7 +110,7 @@
         }
         return [...sections, ['tp-diagnostics', 'Diagnostics']];
       },
-      fieldLabels(){return {name:'Name',description:'Description',category:'Category',version:'Version',license:'License',compatibility:'Compatibility',allowed_tools:'Allowed tools'};},
+      fieldLabels(){return {name:'Name',description:'Description',...window.SkillsV2Model.metadataFields};},
       severityNames(){return {all:'All',error:'Errors',warning:'Warnings',info:'Info'};},
       severityCounts(){const c={all:0};for(const f of (this.quality&&this.quality.findings)||[]){c.all++;c[f.severity]=(c[f.severity]||0)+1;}return c;},
       skillNames(){return [...new Set(this.records.map(r=>r.name).filter(Boolean))].sort();},
@@ -800,7 +800,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
           <h2 id="tp-cs-h">Create skill from template</h2>
           <p class="tp-fine">Template frontmatter is dropped from the body; fill in the details below and replace any placeholders.</p>
           <div class="tp-grid2">
-            <label v-for="field in ['name','description','category','version','license','compatibility','allowed_tools']" :key="field" :class="['tp-field',{'tp-wide':field==='description'}]">{{fieldLabels[field]}} <input class="field" v-model="skill[field]" :required="field==='name'||field==='description'"></label>
+            <label v-for="(label, field) in fieldLabels" :key="field" :class="['tp-field',{'tp-wide':field==='description'}]">{{label}} <input class="field" v-model="skill[field]" :required="field==='name'||field==='description'"></label>
             <label class="tp-field">Save to <select class="field" aria-label="Target scope" v-model="skill.scope"><option value="global">{{scopeLabel('global')}}</option><option v-for="s in scopes.filter(s=>s.writable && s.id!=='global')" :key="s.id" :value="s.id">{{scopeLabel(s.id)}}</option></select></label>
           </div>
           <label class="tp-field">Instructions <textarea class="field tp-area" v-model="skill.body" rows="12"></textarea></label>

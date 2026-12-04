@@ -9,7 +9,7 @@ const Prefs = window.JackfieldPrefs;
 const { api } = Domain;
 const { markRaw } = Vue;
 const Router = Jack.router;
-const { plural, join, words, titleCase, renderDoc, toolItems } = Model;
+const { plural, join, words, renderDoc, toolItems } = Model;
 
 Jack.feature({
   data() {
@@ -27,6 +27,7 @@ Jack.feature({
     paletteSuggestion() {
       return this.commandGroups.length ? null : Jack.palette.closeName(this.commandQuery, this.shelfSkills);
     },
+    metadataFields() { return Model.metadataFields; },
     agentInfos() { return this.m ? this.m.infos.filter((i) => !i.agent.library) : []; },
     shelfSkills() { return this.m?.skills.filter((s) => s.status.key !== "note") || []; },
     shelfTotal() { return this.shelfSkills.length; },
@@ -42,7 +43,7 @@ Jack.feature({
     themeIcon() { return Jack.icons[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
   },
   methods: {
-    enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
+    enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, renderDoc,
     fmt(n) { return Domain.formatNumber(Number(n), this.formatLocale); },
     /* The informative end of a long folder path ("…/.claude/skills"); the full
      * path stays in the element's title. A leading ellipsis cut the useful part. */

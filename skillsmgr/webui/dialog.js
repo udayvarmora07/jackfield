@@ -7,7 +7,7 @@ const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const { api, post, enc } = Domain;
 const Router = Jack.router;
-const { plural, stripFrontmatter, validName } = Model;
+const { plural, stripFrontmatter, validName, metadataOf } = Model;
 
 Jack.feature({
   data() {
@@ -177,12 +177,12 @@ Jack.feature({
       const first = this.createTargets.find((x) => !x.library) || this.createTargets[0];
       const target = this.createTargets.find((x) => x.id === prefill.scope);
       this.openDialog({
-        title: "New skill", form: { name: prefill.name || "", desc: prefill.description || "", scope: target ? target.id : first ? first.id : "global", category:prefill.category || "",version:prefill.version || "",license:prefill.license || "",compatibility:prefill.compatibility || "",allowed_tools:prefill.allowed_tools || "",body:typeof prefill.body === "string" ? prefill.body : "## When to use\n\nDescribe the situations where an agent should use this skill.\n\n## Steps\n\n1. \n",template:"" }, confirm: "Create skill",
+        title: "New skill", form: { name: prefill.name || "", desc: prefill.description || "", scope: target ? target.id : first ? first.id : "global", ...metadataOf(prefill),body:typeof prefill.body === "string" ? prefill.body : "## When to use\n\nDescribe the situations where an agent should use this skill.\n\n## Steps\n\n1. \n",template:"" }, confirm: "Create skill",
         author: { brief: "", context: "", estimate: null, key: "", result: null, revision: "", cases: [], pending: false, error: "" },
         onConfirm: async (d) => {
           const f = d.form, visit = this.screenVisit; this.busy = true;
           try {
-            await post("/api/skills?scope=" + enc(f.scope), { name: f.name.trim(), description: f.desc.trim(), category:f.category,version:f.version,license:f.license,compatibility:f.compatibility,allowed_tools:f.allowed_tools,body:f.body.replaceAll("{name}",f.name.trim()) });
+            await post("/api/skills?scope=" + enc(f.scope), { name: f.name.trim(), description: f.desc.trim(), ...metadataOf(f), body:f.body.replaceAll("{name}",f.name.trim()) });
             this.dialog=null;
             this.$refs.newSkill?.finish();
             const warning = await this.saveAuthorCases(d, f.name.trim());
@@ -213,9 +213,7 @@ Jack.feature({
     useDraft(draft) {
       if (!draft || typeof draft !== "object") return;
       this.openCreate({
-        scope: draft.scope, name: draft.name, description: draft.description, body: draft.body,
-        category: draft.category, version: draft.version, license: draft.license,
-        compatibility: draft.compatibility, allowed_tools: draft.allowed_tools,
+        scope: draft.scope, name: draft.name, description: draft.description, body: draft.body, ...metadataOf(draft),
       });
     },
     async loadCreateTemplate(initial = false) {
