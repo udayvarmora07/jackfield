@@ -88,13 +88,11 @@ def _verdict(bench: dict) -> str:
 
 
 def _observations(recordings: list) -> list:
-    """Graded per-trial rows for ``trial_stats`` from ``(trial, recording)`` pairs."""
     return [trial_stats.observation(run.get("case"), run.get("variant"), trial, run, run.get("tokens"))
             for trial, recording in recordings for run in recording["runs"]]
 
 
 def _by_trial(cases: list, answers: list, trials: int) -> list:
-    """The answers as one run list per trial, in the shape ``evals.record_runs`` takes."""
     runs = [[] for _ in range(trials)]
     for answer in answers:
         runs[answer.trial - 1].append({
@@ -104,7 +102,6 @@ def _by_trial(cases: list, answers: list, trials: int) -> list:
 
 
 def _record_trials(store, name: str, cases: list, runs: list) -> dict:
-    """Record each trial with completed calls as its own iteration and summarize them all."""
     workspace = evals.ensure_workspace_outside(evals.workspace_for(store.data_dir, name), store.data_dir)
     numbered = [(trial, evals.record_runs(workspace, _next_iteration(workspace), cases, trial_runs))
                  for trial, trial_runs in enumerate(runs, start=1) if trial_runs]

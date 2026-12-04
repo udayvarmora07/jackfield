@@ -46,7 +46,6 @@ def _clip(text: str, limit: int) -> str:
 
 
 def _candidate_texts(directory: Path) -> dict[str, str]:
-    """Readable text files of a staged candidate, bounded; links are not followed."""
     out: dict[str, str] = {}
     root = directory / "candidate"
     if not root.is_dir() or root.is_symlink():
@@ -126,7 +125,6 @@ def _evidence_text(evidence: dict) -> str:
 
 
 def _cited(claims: list[dict], files: dict[str, str], extra: tuple[str, ...] = ()) -> tuple[list[dict], int]:
-    """Keep items whose quote really occurs in the file they name."""
     kept, dropped = [], 0
     normalized = {path: squash(text, diff_marks=True) for path, text in files.items()}
     for item in claims[:12]:
@@ -188,7 +186,6 @@ def _brief(answer, evidence: dict) -> dict:
 
 
 def review_briefing(data_dir: Path, payload: dict) -> dict:
-    """Brief one pending review (``kind``: ``update`` or ``registry``)."""
     payload = payload if isinstance(payload, dict) else {}
     kind, review_id = payload.get("kind"), payload.get("review_id")
     if kind not in ("update", "registry") or not isinstance(review_id, str) or not review_id:

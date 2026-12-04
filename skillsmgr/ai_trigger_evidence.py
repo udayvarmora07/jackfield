@@ -50,7 +50,6 @@ def _prompt_counts(row, names, repeats):
 
 
 def hit_counts(result):
-    """Recompute counts from complete observations instead of trusting rates."""
     if result["kind"] != "trigger-test" or result.get("status") not in (None, "complete"):
         raise ValueError("not a completed trigger test")
     if result["run"]["estimate_only"] is not False or result.get("prompt_source") != "saved":

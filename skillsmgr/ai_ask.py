@@ -32,7 +32,6 @@ def _offered(record: dict) -> bool:
 
 
 def _library(scope_id: str) -> dict[str, dict]:
-    """``name -> {description, scopes}`` for enabled, readable skills."""
     records = scopes.list_all() if scope_id == "all" else scopes.scan_scope(scope_id)
     library: dict[str, dict] = {}
     for record in records:
@@ -70,7 +69,6 @@ def _question(payload: dict) -> tuple[str, str]:
 
 
 def _matches(answer, library: dict[str, dict], sent: list[str]) -> tuple[list[dict], int]:
-    """Suggested skills that exist; duplicates skipped, invented names counted."""
     matches, invented = [], 0
     for item in items(answer, "skills")[:MAX_MATCHES * 2]:
         name = item.get("name")
@@ -90,7 +88,6 @@ def _ask_plan(run: AiRun, payload: dict, scope: str, request: str) -> dict:
 
 
 def ask_library(data_dir: Path, payload: dict) -> dict:
-    """Answer a question about the user's skills, citing only real skills."""
     question, scope_id = _question(payload if isinstance(payload, dict) else {})
     library = _library(scope_id)
     if not library:

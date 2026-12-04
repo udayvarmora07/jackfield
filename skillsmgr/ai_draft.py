@@ -131,7 +131,6 @@ def _author_draft(data_dir: Path, payload: dict, scope: str, brief: str, name: s
 
 
 def _name_taken(names: set, root: Path, name: str) -> bool:
-    """A listed skill, or any entry on disk, already uses ``name``."""
     if name in names:
         return True
     try:

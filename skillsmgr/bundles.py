@@ -82,7 +82,6 @@ def canonical_manifest(manifest: object) -> bytes:
 
 
 def bundle_digest(manifest: object) -> str:
-    """Return the SHA-256 digest of the canonical manifest."""
     return hashlib.sha256(canonical_manifest(manifest)).hexdigest()
 
 
@@ -107,7 +106,6 @@ def verify_manifest(
     *,
     revoked_digests: Iterable[str] = (),
 ) -> dict:
-    """Verify detached HMAC evidence and return an honest trust explanation."""
     payload = canonical_manifest(manifest)
     key_bytes = _key_bytes(key)
     digest = hashlib.sha256(payload).hexdigest()

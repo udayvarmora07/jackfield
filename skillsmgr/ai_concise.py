@@ -126,7 +126,6 @@ def primary_name(disabled: bool) -> str:
 
 
 def disk_body(body: str, prefix: str) -> str:
-    """``body`` with the document's CRLF line endings restored."""
     return body.replace('\n', '\r\n') if prefix.endswith('\r\n') else body
 
 
@@ -149,8 +148,6 @@ def document(files: dict, disabled: bool, name: str) -> tuple[str, str, str]:
 
 
 class Capture(NamedTuple):
-    """One safely read skill folder: its files and directories with modes, tree hash and primary document."""
-
     files: dict
     directories: dict
     digest: str
@@ -293,7 +290,6 @@ def stage(data_dir: Path, target: dict, cap: Capture, proposal: dict, *, local_e
 
 
 def concise_skill(data_dir: Path, payload: dict) -> dict:
-    """Estimate or stage a proposed skill rewrite without changing the live tree."""
     payload = payload if isinstance(payload, dict) else {}
     name, scope = payload.get('name'), payload.get('scope')
     try:

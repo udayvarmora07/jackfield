@@ -14,8 +14,6 @@ from . import (ai, ai_ablate, ai_ask, ai_budget, ai_concise, ai_conflicts, ai_dr
 
 
 class Context(NamedTuple):
-    """What a handler may need besides the request body."""
-
     data_dir: Path
     store: Any
     allowed_roots: list[Path]
