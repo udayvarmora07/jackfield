@@ -148,8 +148,9 @@ class ScanDegradationTests(unittest.TestCase):
         descriptors = [SimpleNamespace(id='global', base=self.root),
                        SimpleNamespace(id='other', base=other)]
         store = SimpleNamespace(skills_dir=self.root, data_dir=Path(self.tmp.name))
-        def fail_scope(_id, *, collector):
-            collector.append({'section': 'scope-scan', 'reason': 'scope directory enumeration failed'})
+        def fail_scope(scope_id, *, collector, **_options):
+            if scope_id == 'other':
+                collector.append({'section': 'scope-scan', 'reason': 'scope directory enumeration failed'})
             return []
         with mock.patch.object(scopes, 'known_scopes', return_value=descriptors), \
              mock.patch.object(scopes, 'scan_scope', side_effect=fail_scope):

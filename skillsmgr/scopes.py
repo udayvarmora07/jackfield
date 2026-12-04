@@ -512,7 +512,7 @@ def _memoized_realpath(path: str, parents: dict[str, str] | None) -> str:
     return os.path.realpath(path)
 
 
-def _physical_path(path: str, parents: dict[str, str] | None = None) -> str:
+def physical_path_of(path: str, parents: dict[str, str] | None = None) -> str:
     """The resolved physical spelling of *path*.
 
     ``Path(path).resolve()`` and ``os.path.realpath(path)`` answer the same
@@ -549,7 +549,7 @@ def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: st
         except (ValueError, OSError):
             continue
         e["physical_root"] = physical_root
-        e["physical_path"] = _physical_path(e["path"], parents)
+        e["physical_path"] = physical_path_of(e["path"], parents)
         e["status"] = "disabled" if e.get("disabled") else "active"
         e.setdefault("tokens_pct", 0)
         e.setdefault("chars", 0)
@@ -573,35 +573,45 @@ def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
     return entries
 
 
+GLOBAL_SCOPE_FIELDS = {"scope": "global", "scope_label": "Global"}
+
+
+def stamp_row_tokens(store: Store, row: dict, label: str = "global scope") -> None:
+    """Give *row* a token estimate when ``Store.list()`` did not already derive one.
+
+    ``Store.list()`` estimates from the bytes it observed, so only a row without
+    a non-zero estimate is read again.  An unreadable document is marked
+    ``unavailable`` rather than reported as occupying no context.
+    """
+    if row.get("tokens"):
+        return
+    try:
+        document = path_safety.safe_skill_path(store.skills_dir, row["name"])
+        tok = estimate(document_text(document))
+    except Exception as exc:
+        _diagnose(f"{label} token enrichment failed", exc)
+        row.setdefault("tokens", 0)
+        row.setdefault("tokens_method", "unavailable")
+        row.setdefault("tokens_pct", 0)
+        row.setdefault("chars", 0)
+        return
+    row["tokens"] = tok["tokens"]
+    row["tokens_method"] = tok["method"]
+    row["tokens_pct"] = tok["pct_window"]
+    row["chars"] = tok["chars"]
+
+
 def stamp_global_row(
     r: dict, store: Store, physical_root: str, parents: dict[str, str] | None = None
 ) -> None:
     """Stamp one ``Store.list()`` row with its scope, physical-path and token fields."""
-    r["scope"] = "global"
-    r["scope_label"] = "Global"
+    r.update(GLOBAL_SCOPE_FIELDS)
     if not r.get("path"):
         r["path"] = _global_row_path(r["name"], Path(physical_root))
     r["physical_root"] = physical_root
     if r.get("path"):
-        r["physical_path"] = _physical_path(r["path"], parents)
-    # Enrich global rows with tokens if missing.  ``Store.list()`` already
-    # estimated them from the same bytes while observing the row, so this
-    # fallback only runs for a row whose loader pass did not produce them --
-    # it used to re-read and re-parse every SKILL.md on every merged request
-    # (docs/24 §D1).
-    if "tokens" not in r or not r.get("tokens"):
-        try:
-            p = path_safety.safe_skill_path(store.skills_dir, r["name"])
-            raw = document_text(p)
-            tok = estimate(raw)
-            r["tokens"] = tok["tokens"]
-            r["tokens_method"] = tok["method"]
-            r["tokens_pct"] = tok["pct_window"]
-            r["chars"] = tok["chars"]
-        except Exception as exc:
-            _diagnose("global scope token enrichment failed", exc)
-            r.setdefault("tokens", 0)
-            r.setdefault("tokens_method", "heuristic")
+        r["physical_path"] = physical_path_of(r["path"], parents)
+    stamp_row_tokens(store, r)
     r.setdefault("tokens_pct", 0)
     r.setdefault("chars", 0)
     r["root_availability"] = "writable"
@@ -609,10 +619,16 @@ def stamp_global_row(
     r["consumer"] = "skills-manager"
 
 
-def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None) -> list[dict]:
-    """List skills in one scope, annotated with scope fields."""
+def scan_scope(
+    scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None,
+    store: Store | None = None,
+) -> list[dict]:
+    """List skills in one scope, annotated with scope fields.
+
+    *store* selects the library for ``global``; it is ignored for agent scopes.
+    """
     if scope_id == "global":
-        store = library_store()
+        store = store or library_store()
         rows = (store.list() if collector is None else
                 scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
         physical_root = str(store.skills_dir.resolve())
@@ -1703,7 +1719,7 @@ def _global_search_records(store: Store | None = None) -> list[dict]:
     bodies = _indexed_bodies(store)
     records: list[dict] = []
     for row in store.list():
-        record = dict(row, scope="global", scope_label="Global")
+        record = dict(row, **GLOBAL_SCOPE_FIELDS)
         record["body"] = bodies.get(row["name"], "")
         records.append(record)
     return records

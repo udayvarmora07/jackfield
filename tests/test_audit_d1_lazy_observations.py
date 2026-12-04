@@ -32,7 +32,7 @@ skill and 17-19% of the route.  It is worse than waste: ``_skill_text`` reads
 through a bare ``read_text(encoding="utf-8")``, so an undecodable document
 yields ``""`` and **clobbers a correct 277-token estimate with 0** --
 ``GET /api/skills?scope=global`` reports a malformed document as occupying no
-context at all.  ``scopes._enrich_global_row`` already guards this with
+context at all.  ``scopes.stamp_row_tokens`` guards this with
 ``if "tokens" not in r``; this module's sibling copy never got the guard.
 
 Every test below is red-first: each asserts the property that must hold, and
@@ -50,7 +50,7 @@ import urllib.request
 from pathlib import Path
 
 from skillsmgr import context
-from skillsmgr import loader, webapp
+from skillsmgr import loader, scopes, webapp
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
 
@@ -149,7 +149,7 @@ class TheListRouteReadsEachDocumentOnce(LazyObservationTestCase):
 
         counts = {"probe": 0, "direct": 0}
         real_probe = loader._probe_document
-        real_text = webapp.document_text
+        real_text = scopes.document_text
 
         def counting_probe(path):
             counts["probe"] += 1
@@ -160,12 +160,12 @@ class TheListRouteReadsEachDocumentOnce(LazyObservationTestCase):
             return real_text(path)
 
         loader._probe_document = counting_probe
-        webapp.document_text = counting_text
+        scopes.document_text = counting_text
         self.addCleanup(setattr, loader, "_probe_document", real_probe)
         self.addCleanup(setattr, webapp, "document_text", real_text)
         self.get_rows(server, "/api/skills?scope=global")
         loader._probe_document = real_probe
-        webapp.document_text = real_text
+        scopes.document_text = real_text
 
         total = counts["probe"] + counts["direct"]
         self.assertEqual(
@@ -190,17 +190,17 @@ class TheListRouteReadsEachDocumentOnce(LazyObservationTestCase):
         self.assertTrue(all(r.get("tokens") for r in rows))
 
         calls = {"n": 0}
-        real_text = webapp.document_text
+        real_text = scopes.document_text
 
         def counting_text(path):
             calls["n"] += 1
             return real_text(path)
 
-        webapp.document_text = counting_text
+        scopes.document_text = counting_text
         try:
             webapp._enrich_rows_with_tokens(store, rows, "test")
         finally:
-            webapp.document_text = real_text
+            scopes.document_text = real_text
 
         self.assertEqual(
             0, calls["n"],
@@ -467,12 +467,12 @@ class TheFastPathIsNotASilentDefault(LazyObservationTestCase):
         store = self.store()
         rows = [{"name": "alpha"}]
 
-        original = webapp.document_text
-        webapp.document_text = lambda path: (_ for _ in ()).throw(OSError("boom"))
+        original = scopes.document_text
+        scopes.document_text = lambda path: (_ for _ in ()).throw(OSError("boom"))
         try:
             webapp._enrich_rows_with_tokens(store, rows, "test")
         finally:
-            webapp.document_text = original
+            scopes.document_text = original
 
         self.assertEqual(0, rows[0]["tokens"])
         self.assertEqual("unavailable", rows[0]["tokens_method"])
