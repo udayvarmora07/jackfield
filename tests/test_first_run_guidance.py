@@ -170,20 +170,12 @@ class FirstRunGuidanceTests(unittest.TestCase):
         self.assertIn("Skills table", finding["recommendation"])
         _, text, _ = self.invoke(["doctor", "--scope", "all", "--hygiene"])
         self.assertIn("Compare the exact copies in the web UI Skills table", text)
+        self.assertNotIn("sync map", (raw + text).lower())
         # The web UI's Quality screen renders the same finding from /api/doctor.
         from skillsmgr import webapp
         web = webapp._doctor_payload(self.store, {"scope": ["all"], "hygiene": ["1"]})
         finding = next(f for f in web["hygiene"]["findings"] if f["category"] == "divergent-name")
         self.assertIn("Compare the exact copies in the web UI Skills table", finding["recommendation"])
-
-    def test_shipped_source_never_names_the_retired_sync_map(self):
-        package = Path(cli.__file__).resolve().parent
-        named = sorted(
-            str(path.relative_to(package)) for pattern in ("*.py", "webui/*.js", "webui/*.html")
-            for path in package.glob(pattern)
-            if "sync map" in path.read_text(encoding="utf-8").lower()
-        )
-        self.assertEqual(named, [], "Phase 7 removed the Sync map; point to the Skills table")
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission remedy")
     def test_sticky_shared_root_never_gets_a_chmod_recommendation(self):

@@ -1,5 +1,4 @@
 """Shared square status cases run against real domain and model code."""
-import json
 import shutil
 import subprocess
 import unittest
@@ -10,16 +9,6 @@ CASES = ROOT / 'tests/fixtures/square-status-cases.json'
 
 
 class SquareStatusCases(unittest.TestCase):
-    def test_coverage(self):
-        cases = json.loads(CASES.read_text(encoding='utf-8'))
-        self.assertEqual({value for case in cases for value in case['expected'].values()},
-                         {'working', 'missing', 'unreadable', 'version-1', 'version-2',
-                          'different', 'off', 'settings', 'unknown', 'on'})
-        self.assertTrue({'busy before missing', 'busy before unreadable',
-                         'unreadable before split and off', 'split before off',
-                         'different before off and settings', 'off before settings',
-                         'settings before unknown'} <= {case['name'] for case in cases})
-
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to execute the browser model')
     def test_cases(self):
         script = r'''

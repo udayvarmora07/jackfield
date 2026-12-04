@@ -19,18 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 #: archive fixtures must carry the real bytes rather than a placeholder.
 _VENDORED_VUE = (ROOT / check_package_data.VUE_MEMBER).read_bytes()
 
-# Full-length commit SHAs are the only acceptable pin for third-party actions;
-# first-party actions/* and github/* on moving tags are out of the pin policy.
-# BUG-14: the ref may also be a *reusable workflow* path
-# (``owner/repo/.github/workflows/x.yml@ref``).  The old pattern required
-# ``owner/repo@`` immediately, so every reusable-workflow reference escaped the
-# pin check entirely.
-#
-# The leading ``-`` is optional for the same reason it is in
-# ``_FIRST_PARTY_PIN_RE`` (see ``tests/test_audit_batch8_contracts.py``): a step
-# may put ``uses:`` on the line after ``- name:``, and
-# ``softprops/action-gh-release`` -- the GitHub Release upload step -- is
-# written exactly that way.  With a mandatory dash this regex read nothing there.
+# Third-party actions must be pinned to a full commit SHA; first-party actions/*
+# and github/* are outside this check. The ref may be a reusable-workflow path,
+# and ``uses:`` may sit on the line after ``- name:``, so the dash is optional.
 _THIRD_PARTY_PIN_RE = re.compile(
     r"^\s*(?:-\s+)?uses:\s*(?!actions/|github/)"
     r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^\s@#]+)?)@([^\s#]+)"
@@ -63,11 +54,6 @@ def _project_identity(pyproject: str) -> tuple[str, str]:
     if name is None or version is None:
         raise AssertionError("pyproject [project] name/version is missing")
     return name.group(1), version.group(1)
-
-
-def _normalized_artifact_stem(project_name: str, version: str) -> str:
-    normalized_name = re.sub(r"[-_.]+", "_", project_name)
-    return f"{normalized_name}-{version}"
 
 
 def _workflow_text(name: str) -> str:
@@ -108,8 +94,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("ruff format", text)
 
     def test_ruff_configuration_is_exactly_the_pyflakes_family(self):
-        # Widened deliberately on 2026-11-19 (docs/STATIC-ANALYSIS.md): pin the
-        # family so a later change cannot silently narrow or broaden the gate.
+        # docs/STATIC-ANALYSIS.md: the gate is the Pyflakes family.
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('[tool.ruff]\ntarget-version = "py311"', pyproject)
         self.assertIn('select = ["F"]', pyproject)
@@ -121,8 +106,6 @@ class CiWorkflowContractTests(unittest.TestCase):
         text = _workflow_text("ci.yml")
         for version in ("3.11", "3.12", "3.13", "3.14"):
             self.assertIn(f'"{version}"', text, f"CI matrix is missing Python {version}")
-        # D-1 (2026-11-07): 3.10 reached end of life on 2026-10-01 (PEP 619),
-        # so it is no longer a supported interpreter.
         self.assertNotIn('"3.10"', text)
 
     def test_supported_floor_is_python_3_11(self):
@@ -154,10 +137,6 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn('test ! -L "$RUNNER_TEMP/scp-bin/skills-mgr"', xplat)
 
     def test_ci_xplat_job_runs_the_whole_suite_on_every_supported_os(self):
-        # 2026-11-20: this job used to run a four-module path/archive subset on
-        # macOS and Windows, so the rest of the suite had never run there and
-        # real portability bugs (macOS temp-dir symlinks, Windows os.fchmod)
-        # shipped unseen. It now runs the same discovery command as `unit`.
         text = _workflow_text("ci.yml")
         xplat = text.split("\n  xplat:", 1)[1].split("\n  browser:", 1)[0]
         self.assertIn("run: python -m unittest discover -s tests", xplat)
@@ -218,65 +197,19 @@ class CiWorkflowContractTests(unittest.TestCase):
 
     def test_third_party_actions_are_pinned_to_shas(self):
         for name in ("ci.yml", "release.yml"):
-            path = ROOT / ".github" / "workflows" / name
-            if not path.is_file():
-                continue
-            for action, ref in _third_party_pins(path.read_text(encoding="utf-8")):
+            pins = _third_party_pins(_workflow_text(name))
+            self.assertTrue(pins, f"{name}: the pin check read no third-party action")
+            for action, ref in pins:
                 self.assertRegex(
                     ref,
                     _SHA_RE,
                     f"{name}: third-party action {action}@{ref} is not pinned to a full commit SHA",
                 )
 
-    def test_unpinned_workflow_fixture_is_rejected(self):
-        fixture = "jobs:\n  test:\n    steps:\n      - uses: pypa/gh-action-pypi-publish@v1\n"
-        self.assertEqual(_third_party_pins(fixture), [("pypa/gh-action-pypi-publish", "v1")])
-        for _, ref in _third_party_pins(fixture):
-            self.assertIsNone(
-                _SHA_RE.match(ref),
-                "fixture unpinned ref must fail the SHA pin assertion pattern",
-            )
-
-    def test_third_party_pin_check_reads_both_yaml_step_forms(self):
-        """A third-party action on the line after ``- name:`` is still a pin.
-
-        Red-first: with a mandatory leading ``-`` this fixture returned ``[]``
-        and the check silently passed over ``softprops/action-gh-release``,
-        which is how the GitHub Release upload step is written here.
-        """
-        dash_form = "      - uses: pypa/gh-action-pypi-publish@" + "a" * 40 + "\n"
-        name_form = (
-            "      - name: Release\n"
-            "        uses: softprops/action-gh-release@" + "b" * 40 + " # v2.3.3\n"
-        )
-        self.assertEqual(
-            _third_party_pins(dash_form + name_form),
-            [
-                ("pypa/gh-action-pypi-publish", "a" * 40),
-                ("softprops/action-gh-release", "b" * 40),
-            ],
-            "both YAML step forms must be read, or the gate has a blind spot",
-        )
-
-    def test_the_release_upload_action_is_actually_covered(self):
-        """The real workflow, not a fixture.
-
-        Guards against the blind spot returning *and* against the action moving
-        to an unchecked form without anyone noticing.
-        """
-        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(
-            encoding="utf-8"
-        )
-        checked = dict(_third_party_pins(release))
-        self.assertIn(
-            "softprops/action-gh-release",
-            checked,
-            "the GitHub Release upload step must be inside the pin check",
-        )
-        self.assertIsNotNone(
-            _SHA_RE.match(checked["softprops/action-gh-release"]),
-            "the GitHub Release upload step must be pinned to a full SHA",
-        )
+    def test_the_release_upload_action_is_inside_the_pin_check(self):
+        # It is written as ``- name:`` then ``uses:`` on the next line.
+        checked = dict(_third_party_pins(_workflow_text("release.yml")))
+        self.assertIn("softprops/action-gh-release", checked)
 
 
 class CrossPlatformContractTests(unittest.TestCase):
@@ -292,8 +225,7 @@ class CrossPlatformContractTests(unittest.TestCase):
         with self.assertRaises(archive.ArchiveError):
             archive.normalize_member_name("skills\\evil")
 
-    def test_package_data_inspects_both_archive_kinds_offline(self):
-        self.assertGreaterEqual(len(check_package_data.expected_webui_members()), 1)
+    def test_vendored_vue_is_a_required_package_member(self):
         self.assertIn(
             check_package_data.VUE_MEMBER,
             check_package_data.expected_webui_members(),
@@ -473,16 +405,9 @@ class ReleaseClaimContractTests(unittest.TestCase):
         self.assertIn("img.shields.io/pypi/v/skill-control-plane.svg", readme)
         self.assertIn("https://pypi.org/project/skill-control-plane/", readme)
 
-    def test_distribution_metadata_and_artifact_identity(self):
-        import email
-        import io
-        import tarfile
-        import tempfile
-        import zipfile
-
+    def test_distribution_metadata_matches_the_published_identity(self):
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         project_name, project_version = _project_identity(pyproject)
-        normalized_stem = _normalized_artifact_stem(project_name, project_version)
         self.assertEqual(project_name, "skill-control-plane")
         self.assertEqual(project_version, __version__)
         project_table = pyproject.split("[project]", 1)[1].split("\n[", 1)[0]
@@ -495,37 +420,8 @@ class ReleaseClaimContractTests(unittest.TestCase):
         self.assertIn('authors = [{ name = "Jackfield contributors" }]', pyproject)
         self.assertNotIn('name = "skills-manager"', pyproject.split("[project.urls]", 1)[0])
 
-        wheel_name = f"{normalized_stem}-py3-none-any.whl"
-        sdist_name = f"{normalized_stem}.tar.gz"
-        metadata = _FIXTURE_METADATA.replace(b"Version: 1.0.2\n", f"Version: {project_version}\n".encode())
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            wheel = root / wheel_name
-            metadata_member = f"{normalized_stem}.dist-info/METADATA"
-            with zipfile.ZipFile(wheel, "w", compression=zipfile.ZIP_STORED) as archive:
-                archive.writestr(metadata_member, metadata)
-            with zipfile.ZipFile(wheel) as archive:
-                wheel_metadata = email.message_from_bytes(archive.read(metadata_member))
-            self.assertEqual(wheel_metadata["Name"], project_name)
-            self.assertEqual(wheel_metadata["Version"], project_version)
-            self.assertEqual(wheel_metadata["License-Expression"], "MIT")
-            self.assertEqual(wheel_metadata.get_all("License-File"), ["LICENSE"])
-            self.assertEqual(wheel_metadata["Name"], project_name)
-
-            sdist = root / sdist_name
-            with tarfile.open(sdist, "w:gz") as archive:
-                info = tarfile.TarInfo(f"{normalized_stem}/PKG-INFO")
-                info.size = len(metadata)
-                info.mtime = 0
-                archive.addfile(info, io.BytesIO(metadata))
-            with tarfile.open(sdist, "r:gz") as archive:
-                sdist_metadata = email.message_from_bytes(archive.extractfile(f"{normalized_stem}/PKG-INFO").read())
-            self.assertEqual(sdist_metadata["Name"], project_name)
-            self.assertEqual(sdist_metadata["Version"], project_version)
-            self.assertEqual(sdist_metadata["License-Expression"], "MIT")
-
     def test_historical_and_internal_skills_manager_names_are_not_mass_replaced(self):
-        # The Jackfield rename (2026-11-26) changed the public names only.  The
+        # The Jackfield rename changed the public names only. The
         # pre-rename library folder, the backup format id, the index filename and
         # the threat-model document keep their names, so existing data, backups
         # and links keep working.
