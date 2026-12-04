@@ -17,28 +17,52 @@ MAX_SEARCH_LENGTH = 200
 MAX_WILDCARD_STARS = 10
 
 
-def compile_wildcard(pattern: str) -> re.Pattern:
+class WildcardPattern:
+    """A case-insensitive wildcard pattern that never backtracks across stars.
+
+    Joining the literal segments with ``.*`` makes a failing match retry every
+    split of the text between the stars. Here each ``(?>.*?segment)`` is atomic,
+    so a segment stays at its first position, which leaves the most room for
+    the ones after it. ``search`` also tries from line starts only (``*`` does
+    not cross newlines), so a line is not rescanned from each of its characters.
+    """
+
+    def __init__(self, segments: list[str]) -> None:
+        sources = [
+            "".join("." if ch == "?" else re.escape(ch) for ch in segment)
+            for segment in segments
+        ]
+        first, rest = sources[0], sources[1:]
+        search = first
+        full = first
+        if rest:
+            search = f"^(?>.*?{first})" + "".join(f"(?>.*?{s})" for s in rest)
+            full += "".join(f"(?>.*?{s})" for s in rest[:-1]) + f".*{rest[-1]}"
+        self._search = re.compile(search, re.IGNORECASE | re.MULTILINE)
+        self._full = re.compile(full, re.IGNORECASE)
+
+    def search(self, text: str) -> bool:
+        """True when the pattern matches somewhere in *text*."""
+        return self._search.search(text) is not None
+
+    def fullmatch(self, text: str) -> bool:
+        """True when the pattern matches the whole of *text*."""
+        return self._full.fullmatch(text) is not None
+
+
+def compile_wildcard(pattern: str) -> WildcardPattern:
     if len(pattern) > MAX_SEARCH_LENGTH:
         raise ValueError(f"search query too long (max {MAX_SEARCH_LENGTH} characters)")
-    # Repeated stars have identical meaning and needlessly increase regex
-    # backtracking states. Collapse them before applying the complexity cap.
+    # Repeated stars mean the same as one; collapse before applying the cap.
     pattern = re.sub(r"\*+", "*", pattern)
     if pattern.count("*") > MAX_WILDCARD_STARS:
         raise ValueError(
             f"wildcard pattern has too many '*' (max {MAX_WILDCARD_STARS})"
         )
-    parts = []
-    for ch in pattern:
-        if ch == "*":
-            parts.append(".*")
-        elif ch == "?":
-            parts.append(".")
-        else:
-            parts.append(re.escape(ch))
-    return re.compile("".join(parts), re.IGNORECASE)
+    return WildcardPattern(pattern.split("*"))
 
 
-def score_match(record: dict, rx: re.Pattern, term: str) -> int:
+def score_match(record: dict, rx: WildcardPattern, term: str) -> int:
     name = record.get("name", "")
     description = record.get("description", "")
     category = record.get("category", "")

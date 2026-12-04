@@ -837,9 +837,10 @@ name; `workspace_for()`/`workspace_beside()` resolve the run workspace
 `skills/` — or `<skill-dir>-workspace` in authoring layout);
 `iteration_dir()`/`case_dir()`/`variant_dir()` compose the contained
 `iteration-N/eval-<slug>/{with_skill,without_skill}` paths;
-`grade_output()` evaluates the deterministic assertion subset (`equals`,
-`contains`, `not_contains`, `regex`, `is_json`) and marks a case with no
-assertions `graded: false` rather than passed; `normalize_runs()`/
+`grade_output()` evaluates text (`equals`, `contains`, `not_contains`,
+`regex`, `is_json`) and a supplied tool trace (`first_tool_call`,
+`tool_called`, `tool_not_called`). A run with no assertions or unknown
+action evidence is `graded: false`. `normalize_runs()`/
 `score_runs()`/`benchmark()` grade caller-supplied runs and aggregate a
 per-variant case pass rate plus the `with_skill` − `without_skill` delta;
 `record_runs()` normalizes and scores runs before writing; it rejects duplicate
@@ -915,7 +916,7 @@ Limits: `MAX_DESCRIPTION=1024`, `MAX_COMPATIBILITY=500`, `MAX_BODY_LINES=500`, `
 
 ## `search.py`
 
-Pattern `*` -> `.*`, `?` -> `.`, case-insensitive; repeated stars collapse, queries are limited to 200 characters and 10 effective stars, and invalid complexity raises `ValueError`. Scoring: 100 exact name, 90 fullmatch, 80 prefix, 70 name regex, 60 name substring, 40 description/body regex, 30 category regex, 25 description/body substring, 0 no match. `rank_results(records, term)` returns (record, score) tuples.
+Pattern `*` matches any run and `?` one character, neither across a newline, case-insensitive. `compile_wildcard` returns a `WildcardPattern` (`search`, `fullmatch`, both bool) that places each segment between stars atomically at its first position and searches from line starts only, so matching time is linear in text length; never join segments with a plain `.*` (it backtracks catastrophically). Repeated stars collapse, queries are limited to 200 characters and 10 effective stars, and invalid complexity raises `ValueError`. Scoring: 100 exact name, 90 fullmatch, 80 prefix, 70 name regex, 60 name substring, 40 description/body regex, 30 category regex, 25 description/body substring, 0 no match. `rank_results(records, term)` returns (record, score) tuples.
 
 ## `templates.py`
 

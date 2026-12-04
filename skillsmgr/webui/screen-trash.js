@@ -2,8 +2,7 @@
 "use strict";
 
 window.Jackfield.register((app) => {
-  const places = { library: "Your library", trash: "Library trash", templates: "Templates", catalog: "Catalog" };
-  const actions = { add: "Add", replace: "Replace", skip: "Skip" };
+  const { archiveImportPlaces: places, archiveImportActions: actions, archiveImportHasChanges } = window.SkillManagerDomain;
   const PAGE_SIZE = 50;
 
   app.component("jf-trash-screen", {
@@ -28,7 +27,8 @@ window.Jackfield.register((app) => {
         if (this.disabled) return "Wait for the current operation to finish.";
         return "";
       },
-      hasPlanChanges() { return this.importPlan?.entries?.some((entry) => entry.action === "add" || entry.action === "replace"); },
+      hasPlanChanges() { return archiveImportHasChanges(this.importPlan); },
+      hasReplacements() { return Array.isArray(this.importPlan?.entries) && this.importPlan.entries.some((entry) => entry?.action === "replace"); },
       nextTrashCount() { return Math.min(PAGE_SIZE, this.rows.length - this.trashLimit); },
       nextRecentCount() { return Math.min(PAGE_SIZE, this.recent.length - this.recentLimit); },
     },
@@ -164,8 +164,9 @@ window.Jackfield.register((app) => {
                     <span v-if="entry.reason" class="sm-hint">{{ entry.reason }}</span>
                   </li>
                 </ul>
+                <p v-if="hasReplacements" id="jf-trash-replace-warning" class="sm-hint">Items marked Replace overwrite matching entries. The replaced entries do not go to Trash.</p>
                 <div class="jf-trash-backup-buttons">
-                  <button type="button" class="sm-btn sm-btn--accent" :disabled="disabled || !hasPlanChanges" @click="$emit('apply')">Load backup</button>
+                  <button type="button" class="sm-btn sm-btn--accent" :disabled="disabled || !hasPlanChanges" :aria-describedby="hasReplacements ? 'jf-trash-replace-warning' : null" @click="$emit('apply')">Load backup</button>
                   <button type="button" class="sm-btn" :disabled="disabled" @click="cancelPlan">Cancel preview</button>
                 </div>
               </section>

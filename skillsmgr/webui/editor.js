@@ -221,7 +221,7 @@ Jack.feature({
       }
       if (failed.length) throw new Error(`Couldn’t add ${draft.name} in ${join(failed)}. Your draft is still open.`);
     },
-    async saveEdit() {
+    async saveEdit(event) {
       /* Same guard as the Save button: Ctrl/Cmd+S must not save to zero
        * targets (which discarded the edit), save nothing, or save twice. */
       const e = this.edit;
@@ -231,6 +231,17 @@ Jack.feature({
       if (additions.length + targets.length !== e.targets.length) return;
       const writes = targets.map((copy) => ({ scope: copy.scope, path: copy.path, hash: copy.hash,
         fields: this.editFields(e, copy.hash !== e.copy.hash) }));
+      const keyboard = event?.type === "keydown" || event?.detail === 0;
+      if (keyboard && document.activeElement?.closest(".jf-editor")) this.$refs.editSave?.focus();
+      let stopWatching = keyboard ? this.watchFocusMovement() : null;
+      let visit = this.screenVisit;
+      const restoreFocus = async () => {
+        if (!stopWatching) return;
+        await this.$nextTick();
+        const moved = stopWatching();
+        stopWatching = null;
+        if (!moved && visit === this.screenVisit) this.focusIfLost(document.getElementById("h1"));
+      };
       this.busy = true;
       e.error = "";
       const outcome = { saved: [], changed: [], warnings: [] };
@@ -249,16 +260,19 @@ Jack.feature({
             saved.push({ scope, snapshot: result.snapshot, evidence, path, hash: result.content_hash });
           }
         }
+        const sameVisit = visit === this.screenVisit;
         this.edit = null;
         this.showSkillView();
+        if (sameVisit) visit = this.screenVisit;
         this.reportEditResult(e, outcome);
+        await restoreFocus();
       } catch (error) {
         e.targets = e.targets.filter((scope) => !changed.includes(scope));
         e.error = this.friendly(error.message);
         this.reportEditResult(e, outcome, e.error);
       } finally {
-        await this.refresh();
-        this.busy = false;
+        try { await this.refresh(); }
+        finally { this.busy = false; await restoreFocus(); }
       }
     },
     reportEditResult(draft, { changed, saved, warnings }, error = "") {
@@ -283,7 +297,7 @@ Jack.feature({
       } : null;
       const message = changed.length ? `${draft.name} saved to ${plural(changed.length, "place")}.` : error ? "" : "No file changed.";
       const recovery = changed.length !== saved.length ? " Undo is unavailable for some saved copies." : "";
-      this.toast([message + recovery, ...warnings, error].filter(Boolean).join(" "), { undo, err: !!error });
+      this.toast([message + recovery, ...warnings, error].filter(Boolean).join(" "), { undo, err: !!error, focusHeading: true });
     },
     growArea() { const a = this.$refs.edbody; if (a) { a.style.height = "auto"; a.style.height = Math.max(420, a.scrollHeight + 4) + "px"; } },
     insertText(prefix) {

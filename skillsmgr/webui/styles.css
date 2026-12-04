@@ -61,7 +61,7 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--
 
 /* ---------- Buttons & small parts ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--radius-sm); border: 1px solid transparent; font-weight: 600; font-size: var(--fs-ui); white-space: nowrap; text-decoration: none; transition: background-color .12s var(--ease), border-color .12s var(--ease); }
-.btn-ink { background: var(--ink); color: var(--on-toast); transition-property: border-color; }
+.btn-ink, a.btn-ink { background: var(--ink); color: var(--on-toast); transition-property: border-color; }
 .btn-ink:hover { background: var(--ink-2); }
 .btn-soft { background: var(--raise); color: var(--ink); }
 .btn-soft:not(:disabled), .btn-line:not(:disabled) { border-color: var(--text-faint); }
@@ -74,7 +74,8 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--
 .btn[disabled] { cursor: not-allowed; }
 /* A disabled filled button becomes an outline with muted text, so it never
    reads as a quieter live button. */
-.btn-ink[disabled], .btn-soft[disabled] { background: transparent; color: var(--mute); border-color: var(--line); }
+.btn-ink[disabled], .btn-soft[disabled], .trk-form .btn-ink[aria-disabled="true"] { background: transparent; color: var(--mute); border-color: var(--line); }
+.trk-form .btn-ink[aria-disabled="true"] { cursor: not-allowed; }
 .btn-line[disabled], .btn-danger[disabled] { color: var(--mute); border-color: var(--line); background: transparent; }
 .link { border: 0; background: none; padding: 0; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: var(--radius-pill); font-weight: 600; font-size: var(--fs-small); white-space: nowrap; }
@@ -409,7 +410,7 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
   .bottomnav a[aria-current="page"] { color: var(--ink); background: var(--raise); }
   .bottomnav .i { width: 20px; height: 20px; }
   body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .toasts { left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); transform: none; }
 }
 
 /* Long folder paths wrap or clip inside their card, never widen the page. */

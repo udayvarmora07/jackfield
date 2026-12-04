@@ -155,14 +155,14 @@ class RetryTests(TransportBase):
 
 class ProviderResponseCleanupTests(unittest.TestCase):
     def test_closes_final_and_retryable_http_errors(self):
-        for status, error_type in ((401, ai.AiError), (503, ai_transport._Transient)):
+        for status, error_type in ((401, ai.AiError), (503, ai_transport.Transient)):
             with self.subTest(status=status):
                 body = io.BytesIO(b'{"error":"provider detail"}')
                 url = "https://example.invalid/v1/chat/completions"
                 error = HTTPError(url, status, "provider failure", {"retry-after": "3"}, body)
                 with patch.object(ai_transport._OPENER, "open", side_effect=error):
                     with self.assertRaisesRegex(error_type, "provider detail") as caught:
-                        ai_transport._post_once(url, {}, {}, 1.0)
+                        ai_transport.post_once(url, {}, {}, 1.0)
                 self.assertTrue(body.closed)
                 if status == 503:
                     self.assertEqual(caught.exception.retry_after, 3.0)

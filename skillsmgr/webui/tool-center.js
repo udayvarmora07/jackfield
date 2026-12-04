@@ -51,7 +51,7 @@
     props: {page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
     emits:['tool-group','changed','inspect','preference','use-draft','open-source-review','source-review-consumed','open-record','retry-tracking'],
     data() { return {
-      busy:false,error:'',result:null,sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,
+      busy:false,error:'',result:null,sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,registryGeneration:0,
       runnerPreview:'',runnerPlan:null,runnerPlanError:'',runnerGeneration:0,runner:'npx',runnerScope:'global',agents:'',filter:'',copy:false,listOnly:false,files:[],reviewedFiles:[],folderReviewed:false,folderTrust:false,folderDocuments:[],
       catalog:null,profile:{name:'',description:'',skills:'',targets:'',nativeOff:''},profileBase:null,profilePreview:null,plan:null,planTargets:[],
       templates:null,templateName:'',templateBody:'',templatePreview:null,creating:false,skill:{name:'',description:'',category:'',version:'',license:'',compatibility:'',allowed_tools:'',body:'',scope:'global'},
@@ -156,17 +156,19 @@
       documentComparison(){if(!this.documentScan)return {status:'unavailable',changed:[],partial:true};return BASELINES.compare(this.documentScan,this.documentBaseline);},
       baselineLocksAvailable(){return !!(navigator.locks&&typeof navigator.locks.request==='function');},
       canSaveDocumentBaseline(){return !!this.documentScan&&!this.documentScan.partial&&!this.loading.qualityEnvelope&&!this.baselineError&&!this.baselineSaving&&this.baselineLocksAvailable;},
+      registryInput() { return JSON.stringify([this.source.trim(), this.stale]); },
       runnerSignature(){return JSON.stringify([this.source.trim(),this.runner,this.runnerScope,this.agents,this.filter,this.copy,this.listOnly]);
       },
       localePreview(){try{return new Intl.NumberFormat(this.locale==='system'?undefined:this.locale).format(1234567.89)}catch(e){return 'Unavailable'}},
     },
-    watch:{runnerSignature(){this.runnerGeneration++;this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';if(this.page==='install'&&this.tab==='runner')this.result=null;},severity(){this.findingsShown=50;},search(){this.findingsShown=50;},availableToolPage:{immediate:true,handler(page, previous) {
+    watch:{registryInput:{flush:'sync',handler(){this.invalidateRegistryReview();}},runnerSignature(){this.runnerGeneration++;this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';if(this.page==='install'&&this.tab==='runner')this.result=null;},severity(){this.findingsShown=50;},search(){this.findingsShown=50;},availableToolPage:{immediate:true,handler(page, previous) {
         this.sequence++;
         this.runnerGeneration++;
         this.runnerPreview = '';
         this.runnerPlan = null;
         this.runnerPlanError = '';
         this.loading = {};
+        if (previous === 'install') this.invalidateRegistryReview();
         if (previous === 'source-update') this.retireSource();
         this.error = '';
         this.result = null;
@@ -252,19 +254,37 @@
       this.error='';
       try{return await fn()}catch(e){this.error=e.message||String(e)}finally{this.busy=false}},
       async read(url,field,body){const generation=this.sequence;const token=(this.readTokens[field]||0)+1;this.readTokens[field]=token;this.loading[field]=true;this.error='';try{const data=await (body?post(url,body):api(url));if(generation===this.sequence&&token===this.readTokens[field]){this[field]=data;return data;}}catch(e){if(generation===this.sequence&&token===this.readTokens[field])this.error=e.message;}finally{if(generation===this.sequence&&token===this.readTokens[field])this.loading[field]=false;}},
-      async registry(){const operation=this.op;this.review=null;
-      this.trust=false;
-      this.result=null;
-       await this.task(async()=>{const p={browse:this.op==='browse'||undefined,search:this.op==='search'?this.source.trim():undefined,curated:this.op==='curated'||undefined,fetch:this.op==='fetch'||undefined,source:this.op==='fetch'?this.source.trim():undefined,external_scan:this.op==='fetch'?this.scanOption():undefined,page:Number(this.pageNo)||0,per_page:25,view:this.view,allow_stale:this.stale};
-      const r=await post('/api/install',p);
-      this.result=r;
-      if(operation==='fetch'&&r.review_id)this.review=r})},
-      async commitRegistry(){if(!this.review||!this.trust)return;
+      invalidateRegistryReview() {
+        this.registryGeneration++;
+        if (this.review) this.result = null;
+        this.review = null;
+        this.trust = false;
+      },
+      async registry() {
+        if (this.busy) return;
+        this.invalidateRegistryReview();
+        this.result = null;
+        const generation = this.registryGeneration, operation = this.op, source = this.source.trim();
+        const current = () => this.alive && this.availableToolPage === 'install' && this.tab === 'registry' && generation === this.registryGeneration;
+        const payload = { browse: operation === 'browse' || undefined, search: operation === 'search' ? source : undefined,
+          curated: operation === 'curated' || undefined, fetch: operation === 'fetch' || undefined,
+          source: operation === 'fetch' ? source : undefined, external_scan: operation === 'fetch' ? this.scanOption() : undefined,
+          page: Number(this.pageNo) || 0, per_page: 25, view: this.view, allow_stale: this.stale };
+        await this.task(async () => {
+          let result;
+          try { result = await post('/api/install', payload); }
+          catch (e) { if (current()) throw e; return; }
+          if (!current()) return;
+          this.result = result;
+          if (operation === 'fetch' && result.review_id) this.review = result;
+        });
+      },
+      async commitRegistry(){if(this.availableToolPage!=='install'||this.tab!=='registry'||!this.review||!this.trust)return;
       await this.task(async()=>{this.result=await post('/api/install',{fetch:true,review_id:this.review.review_id,trust_confirmed:true});
       this.review=null;
       this.trust=false;
       this.$emit('changed')})},
-      switchInstallTab(tab){this.runnerGeneration++;this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';this.tab=tab;this.result=null;this.review=null;},
+      switchInstallTab(tab){this.invalidateRegistryReview();this.runnerGeneration++;this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';this.tab=tab;this.result=null;this.error='';},
       async runRunner(run){if(this.busy||(run&&this.runnerPreview!==this.runnerSignature))return;
         const signature=this.runnerSignature, generation=++this.runnerGeneration, page=this.page, tab=this.tab;
         const current=()=>generation===this.runnerGeneration&&page===this.page&&tab===this.tab&&signature===this.runnerSignature;

@@ -94,6 +94,28 @@ console.log(JSON.stringify({skill:search('alpha'),hidden:search('hidden'),instal
         self.assertTrue(any(item['path'] == '#/advanced/install' for group in result['install'] for item in group['items']))
         self.assertEqual(result['guess']['name'], 'alpha')
 
+    def test_palette_ranks_direct_matches_without_losing_agent_matches(self):
+        result = run_js("""
+const row=(name,description='',category='',scope='claude')=>
+  ({name,description,category,tools:[{scope}]});
+const skills=[...Array.from({length:6},(_,i)=>row('unrelated-'+i)),
+  row('decode-helper','','','other'), row('description-hit','Code review','','other'),
+  row('Code-first','','','other'), row('mixed','review'), row('category-hit','','code taxonomy','other')];
+const search=q=>P.search(q,skills,id=>id==='claude'?'Claude Code':'Other',[],()=>true);
+console.log(JSON.stringify({code:search('CODE'),mixed:search('code review'),
+  category:search('taxonomy'),empty:search('')}));""")
+        code = result['code'][0]['items']
+        self.assertEqual([item['label'] for item in code[:5]],
+                         ['Code-first', 'decode-helper', 'description-hit', 'unrelated-0', 'unrelated-1'])
+        self.assertEqual(code[-1]['label'], 'Show all 11 matches in Skills')
+        self.assertEqual(code[-1]['path'], '#/skills?q=CODE')
+        mixed = result['mixed'][0]['items']
+        self.assertEqual([item['label'] for item in mixed],
+                         ['description-hit', 'mixed', 'Show all 2 matches in Skills'])
+        self.assertEqual(result['category'][0]['items'][0]['label'], 'category-hit')
+        self.assertEqual([item['label'] for item in result['empty'][0]['items']],
+                         ['unrelated-0', 'unrelated-1', 'unrelated-2', 'unrelated-3', 'unrelated-4'])
+
     def test_app_has_no_branches_for_retired_skills_views(self):
         webui = ROOT / 'skillsmgr' / 'webui'
         for name in ('index.html', *sorted(path.name for path in webui.glob('*.js'))):

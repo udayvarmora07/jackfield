@@ -306,7 +306,7 @@ error rather than silently discarding an argument.
 (`evals/evals.json` case count, malformed-content errors, missing input files,
 and the run workspace path). Eval findings never change `valid` or the exit
 code. `--evals-run FILE` scores runs from a JSON file
-(`{iteration, runs:[{case, variant, output, duration_ms?, tokens?}]}`, or a bare
+(`{iteration, runs:[{case, variant, output, duration_ms?, tokens?, action_trace?}]}`, or a bare
 run list) and records `outputs/output.txt`, `grading.json`, `timing.json`, and
 `benchmark.json` in the iteration workspace; it requires exactly one target and
 a valid case file. `--workspace DIR` overrides the workspace location (default
@@ -315,6 +315,26 @@ a valid case file. `--workspace DIR` overrides the workspace location (default
 `skills/` would be scanned as skill data). Eval
 results are workspace files only — never SQLite rows — and never gate installs
 or edits. See @docs/ADR-003-registry-bridge-and-eval-harness.md.
+
+To grade observed tool calls, add `first_tool_call`, `tool_called`, or
+`tool_not_called` assertions to the case. Each assertion's `value` is the
+exact tool name. The run can include
+`"action_trace": {"complete": true, "tool_calls": ["Read", "Lint"]}`.
+List observed calls in order, including repeats. A name in the trace shows
+that a call occurred. These assertions do not grade the call's outcome.
+Use `complete: false`
+when any part of the call history is missing. Use an empty list with
+`complete: true` only when the complete observation showed zero calls.
+The trace accepts up to 128 names of up to 128 characters each. Names may
+use slash-separated segments such as `package/tool`. Each segment matches
+`[A-Za-z0-9_][A-Za-z0-9_.:-]*`. Only the names and completeness are stored
+with the grade.
+
+Leave `action_trace` out when there is no observation. Missing or
+incomplete evidence leaves action grades unknown and excludes the run
+from the case pass rate. Text assertions still report their individual
+results. `output` remains a string and may be empty for an action-only
+case. The import scores the supplied trace and does not verify its source.
 
 ### `search TERM [--limit N] [--json] [--scope SCOPE]`
 Search with scoring (see @docs/02-modules.md); `--limit` caps results. `--scope all` searches every scope. The global portion always uses the Store selected by `--data-dir`; merged search keeps that same requested global store while agent scopes use their filesystem adapters.

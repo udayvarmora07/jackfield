@@ -49,7 +49,16 @@ def eval_cases(skill_dir: Path, limit) -> list[dict]:
     if errors:
         raise AiError(f"evals.json has problems: {errors[0]}", "ai-input")
     bounded_int(limit, 1, MAX_CASES_PER_RUN, f"max_cases must be 1 to {MAX_CASES_PER_RUN}")
-    return report["cases"][:limit]
+    cases = report["cases"][:limit]
+    _require_text_cases(cases)
+    return cases
+
+
+def _require_text_cases(cases: list[dict]) -> None:
+    if any(assertion["type"] in evals.ACTION_ASSERTION_TYPES
+           for case in cases for assertion in case["assertions"]):
+        raise AiError("these cases need a tool trace. Import observed runs with validate --evals-run",
+                      "ai-input")
 
 
 def case_prompt(skill_dir: Path, case: dict) -> str:

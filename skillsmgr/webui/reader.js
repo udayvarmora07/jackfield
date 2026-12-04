@@ -8,7 +8,7 @@ const Jack = window.Jackfield;
 const { api, post, enc } = Domain;
 const Router = Jack.router;
 const { join, homePath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter } = Model;
-const { TABLE_WORDS, tableKey, columnScopes, tableWritable, tableSource } = Jack.table;
+const { TABLE_WORDS, tableChoice, tableKey, columnScopes, tableWritable, tableSource } = Jack.table;
 
 /* Document reads an explicit Retry has replaced. A superseded read may still
  * settle, but it was issued before the retry and must not report its outcome. */
@@ -28,6 +28,20 @@ Jack.feature({
     },
     cmp() {
       return this.readerCompareCopies.find((c) => this.bodyKey(c) === this.compareWith) || this.readerCompareCopies[0] || null;
+    },
+    readerComparisonTarget() {
+      if (!this.skill || this.skill.ref.ambiguous || !this.refCopy || !this.cmp) return null;
+      const selected = [this.bodyKey(this.refCopy), this.bodyKey(this.cmp)];
+      const scopes = [this.refCopy.scope, this.cmp.scope];
+      for (const agent of this.tableColumns) {
+        if (!columnScopes(agent).some((scope) => scopes.includes(scope))) continue;
+        const choice = tableChoice(this.skill, agent, this.tableColumns);
+        if (choice.status !== "different" || !choice.source || !choice.copy || !choice.writable ||
+            !tableWritable(choice.copy) || !this.canReplaceTableCopies([choice.copy])) continue;
+        const pair = [this.bodyKey(choice.source), this.bodyKey(choice.copy)];
+        if (selected.includes(pair[0]) && selected.includes(pair[1])) return agent;
+      }
+      return null;
     },
     refCopy() {
       const s = this.skill;
@@ -119,7 +133,11 @@ Jack.feature({
     brokenAction() { const p = this.m && this.skill ? this.m.problems.find((x) => x.id === "bad:" + this.skill.name) : null; return p ? p.action : "Show me how"; },
   },
   watch: {
-    "route.name"() { this.compareWith = ""; this.leadOpen = false; this.loadSkillHistory(); this.primeBodies(); },
+    "route.name"() { this.readerReviewOpener = null; this.compareWith = ""; this.leadOpen = false; this.loadSkillHistory(); this.primeBodies(); },
+    "route.page"() { this.readerReviewOpener = null; },
+    "route.selected"(value) {
+      if (this.readerReviewOpener && value !== this.readerReviewOpener.selection) this.readerReviewOpener = null;
+    },
     readerKey() { this.loadReaderView(); },
     readerSnapshotsKey() { this.loadReaderSnapshots(); },
     skill(s) { if (!s && this.edit) this.edit = null; if (s) this.ensureBodies(s.copies); },
@@ -148,9 +166,18 @@ Jack.feature({
       this.route = Router.parseRoute(href);
     },
     closeReaderSquare() {
-      const place = this.tableSelection?.agent;
+      const place = this.tableSelection?.agent, name = this.route.name;
+      const review = this.readerReviewOpener;
+      const restoreReview = review && this.route.page === "skill" && this.route.name === review.name &&
+        this.route.selected === review.selection;
       this.tableClose();
       this.$nextTick(() => {
+        if (this.route.page !== "skill" || this.route.name !== name || this.route.selected) return;
+        if (restoreReview && this.readerComparisonTarget?.id === place && this.bodyKey(this.refCopy) === review.ref &&
+            this.bodyKey(this.cmp) === review.cmp && review.element?.isConnected && !review.element.disabled) {
+          review.element.focus({ preventScroll: true });
+          return;
+        }
         const opener = [...this.$refs.readerPlaces?.querySelectorAll("[data-place]") || []]
           .find((element) => element.dataset.place === place);
         opener?.querySelector("button")?.focus();
@@ -441,10 +468,12 @@ Jack.feature({
       if (place) this.tableSelect({ name: this.skill.name, agent: place.id });
       else this.toast("This copy has no square in the Skills table. Choose it using Read copy.", { err: true });
     },
-    syncDiffering() {
-      const s = this.skill;
-      if (!s || s.ref.ambiguous) return;
-      this.reviewReaderChange(s.differing[0]);
+    syncDiffering(event) {
+      const target = this.readerComparisonTarget;
+      if (!target || this.busy) return;
+      const name = this.skill.name, ref = this.bodyKey(this.refCopy), cmp = this.bodyKey(this.cmp);
+      this.tableSelect({ name, agent: target.id });
+      this.readerReviewOpener = { element: event?.currentTarget, name, ref, cmp, selection: tableKey(name, target.id) };
     },
     async runSync(name, from, tos, label, onUndo) {
       if (this.busy) return null;

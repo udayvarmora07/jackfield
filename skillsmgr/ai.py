@@ -37,6 +37,7 @@ from .ai_errors import AiError
 from .ai_ledger import committed_day_tokens, usage_summary
 from .ai_runs import save_run
 from .ai_settings import PROVIDERS, public_settings, resolve_config, save_settings
+from .ai_study_call import StudyGuard
 from .tokens import count_tokens
 
 __all__ = [
@@ -121,7 +122,8 @@ class AiRun:
         self.data_dir = Path(data_dir)
         self.feature = feature
         self.estimate_only = estimate_only
-        self.config = resolve_config(self.data_dir)
+        self._study = StudyGuard()
+        self.config = self._study.config(resolve_config(self.data_dir), feature)
         self.calls = 0
         self.retries = 0
         self.estimated_input = 0
@@ -187,6 +189,7 @@ class AiRun:
         Plain-text answers (eval outputs) may be cut off at ``max_output``;
         ``self.last_truncated`` says so.  A cut-off JSON answer is an error.
         """
+        self._study.check(self.config, estimate_only=self.estimate_only)
         self._check_disconnected()
         max_output = max(64, min(int(max_output), MAX_OUTPUT_TOKENS))
         estimate = (count_tokens(system)[0] + count_tokens(prefix)[0] + count_tokens(user)[0]
@@ -207,7 +210,7 @@ class AiRun:
         config = self.config if json_output else {**self.config, "json_mode": False}
         token = ai_transport.retry_hook.set(self._on_retry)
         try:
-            text, usage = ai_transport.call(config, system + "\n\n" + UNTRUSTED_RULE, user, max_output, prefix)
+            text, usage = self._study.call(config, system + "\n\n" + UNTRUSTED_RULE, user, max_output, prefix)
         finally:
             ai_transport.retry_hook.reset(token)
         self._account(usage, estimate, system + prefix + user)

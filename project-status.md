@@ -26,17 +26,16 @@ approved UX brief contains the journey maps for the redesign and Agent tracking.
   `DESIGN.md` explains how to use the system. Q5 records the browser-local
   backup date. Q2 approves the Advanced tool mapping for Phase 5.
   See the [decision register](docs/redesign-build/09-open-questions-and-risks.md).
-- The local handoff package predates Jackfield branding, design system v13 and
-  the final boards. The approved sources and build spec take precedence.
+- The handoff package predates Jackfield branding, design system v13 and the
+  final boards. Phase 5 committed it in `3c67c42` after the maintainer
+  included it in the November 28 push request. The refresh awaits Q9 review.
 
 ## Last check
 
-2026-11-29 · Step 8, Build in progress. Phases 0–6 landed and passed hosted
-CI, most recently at `b250c41` (17 of 17 jobs, including macOS and Windows).
-The Phase 6 review follow-up landed in `509613b`, `148f661` and `b250c41`:
-the breakpoint test, more phone e2e coverage, a large-text check and a
-faster local test runner. A real phone, screen readers and headed zoom are
-still unchecked (Q13). Phase 7 can start.
+2026-11-30 · Step 8, Build in progress. Phases 0–7 landed. All 17 hosted CI
+jobs passed on `5bb4c0c`, including macOS, Windows and headless Chrome.
+Phase 8 acceptance is in progress. Physical phone testing and the
+maintainer's five-task walkthrough remain open. [Hosted CI](https://github.com/udayvarmora07/jackfield/actions/runs/46298905630)
 
 The maintainer asked the project manager to research the Phase 7 scope and
 choose. The choice is strict removal. Phase 7 removes the Home, Sync map and
@@ -46,7 +45,9 @@ into separate files is a later task. Phase 7 records this decision as Q14.
 
 ## Next
 
-Run Phase 7 in a Codex session. Its handoff prompt was removed with the
-other stale handoff files (see git history). The maintainer's review of Advanced and Doctor (S9) is still open.
+Finish the [Phase 8 acceptance checks](docs/redesign-build/07-build-plan.md#phase-8--acceptance).
+The maintainer's review of Advanced and Doctor (S9) is still open.
+The [UX review](ux-review.md) contains the acceptance walkthrough and findings.
+Release review includes the [Jackfield name and agent marks](branding/jackfield/release-brand-check.md).
 [Build progress](build-progress.md) ·
 [Status board](project-status.html)

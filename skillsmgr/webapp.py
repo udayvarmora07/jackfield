@@ -38,7 +38,7 @@ from .web_serialization import json_bytes, parse_json_object
 from .adapters import project_observation, workspaces_payload
 from .catalog import delete_profile, enrich_rows, load_catalog, profile_preview, save_profile, update_tags
 from .external_scan import scan_options
-from .path_safety import contained_path
+from .path_safety import contained_entry, contained_path
 from .skill_create import new_skill_document, new_skill_fields
 from .skill_reader import read_skill_view
 from .source_update import cancel_update_review, commit_update_review, list_update_snapshots, prepare_local_update, prepare_snapshot_update, read_update_review
@@ -505,6 +505,8 @@ def _scope_param(qs: dict[str, list[str]]) -> str:
 
 def _skill_detail_payload(store: Store, name: str, qs: dict[str, list[str]]) -> dict:
     scope = _scope_param(qs)
+    if qs.get("view") == ["create-place"]:
+        return _skill_create_place(scope, name)
     if qs.get("view") == ["reader"]:
         targets = qs.get("target_path", [])
         if len(targets) != 1 or not targets[0]:
@@ -513,6 +515,21 @@ def _skill_detail_payload(store: Store, name: str, qs: dict[str, list[str]]) -> 
     record = scopes.get_skill(scope, name)
     enrich_rows([record], data_dir=store.data_dir)
     return record
+
+
+def _skill_create_place(scope_id: str, name: str) -> dict:
+    """Check the flat create destination without scanning or opening any skill."""
+    scope = scopes.scope_by_id(scope_id)
+    if scope is None:
+        raise scopes.unknown_scope_error(scope_id)
+    try:
+        target = contained_entry(scope.base, name)
+        target.lstat()
+    except FileNotFoundError:
+        return {"path": str(scope.base), "occupied": False}
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise StoreError("Couldn’t check this destination safely.") from exc
+    return {"path": str(scope.base), "occupied": True}
 
 
 def _trash_rows(store, qs: dict[str, list[str]]) -> list[dict]:

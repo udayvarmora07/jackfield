@@ -10,9 +10,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import frontmatter, source_update
-from .ai import AiError, AiRun, untrusted_block
+from .ai import AiError, AiRun, UNTRUSTED_RULE, untrusted_block
 from .ai_runs import save_run
 from .ai_parse import estimate_flag
+from .ai_transport import output_allowance
 from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
 from .file_reads import open_directory
 from .markdown_blocks import HEADING, lines_with_code_state
@@ -302,12 +303,17 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
     run = AiRun(data_dir, 'concise', estimate_only=estimate)
     request = ('Shorten this skill and propose reference files.\n' + untrusted_block('skill', cap.prefix + body)
                + '\nReturn JSON: {"body":"...","references":[{"path":"references/name.md","text":"..."}]}')
+    preview = {'system': _SYSTEM + '\n\n' + UNTRUSTED_RULE, 'user': request,
+               'max_output_tokens': output_allowance(run.config, 4000)}
+    plan = run.review_plan(payload, [target['scope'], target['physical_path'], cap.digest, preview])
     answer = run.ask_json(_SYSTEM, request, max_output=4000)
     result = {'kind': 'concise', 'scope': scope, 'name': name, 'status': 'estimate',
               'sections': _sections(body), 'tokens': _counts(original_text, None, []),
               'proposal': None, 'review': None,
               'egress': [f'The full primary skill document for {name} goes to the configured model.'],
               'run': run.label()}
+    if estimate:
+        result.update({**plan, 'request_preview': preview})
     if not estimate:
         proposal = _proposal(answer, cap.files, cap.directories)
         review = stage(data_dir, target, cap, proposal,

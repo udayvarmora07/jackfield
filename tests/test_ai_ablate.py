@@ -109,6 +109,16 @@ class AblateTests(unittest.TestCase):
         self.assertEqual(self.sent, [])
         return ai_ablate.ablate(self.store, {**payload, 'plan': estimate['plan']})
 
+    def test_action_cases_stop_text_ablation_before_provider(self):
+        path = self.skill / 'evals/evals.json'
+        cases = json.loads(path.read_text(encoding='utf-8'))
+        cases['evals'][0]['assertions'].append({'type': 'tool_not_called', 'value': 'Write'})
+        path.write_text(json.dumps(cases), encoding='utf-8')
+        for estimate in (True, False):
+            with self.subTest(estimate=estimate), self.assertRaisesRegex(ai.AiError, '--evals-run'):
+                ai_ablate.ablate(self.store, {'name': 'magic', 'estimate': estimate})
+        self.assertEqual(self.sent, [])
+
     def test_useless_section_is_staged_for_removal_and_nothing_is_written(self):
         document = self.skill / 'SKILL.md'
         before = document.read_bytes()

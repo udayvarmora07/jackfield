@@ -817,7 +817,7 @@ class BodyLazyLoadTests(unittest.TestCase):
 
     def test_startup_list_request_omits_document_bodies(self):
         state = (V2 / "state.js").read_text(encoding="utf-8")
-        self.assertIn('api("/api/skills?scope=all&body=0")', state)
+        self.assertRegex(state, r'api\("/api/skills\?scope=all&body=0"(?:,|\))')
 
     def test_archive_receipt_keeps_server_details_and_blocks_file_changes_during_upload(self):
         out = self._app_with_stub("""

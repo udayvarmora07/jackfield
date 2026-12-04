@@ -32,9 +32,9 @@ const answer=async(value)=>{await Promise.resolve();pending.shift()(value);};
  h.page='ai-evals'; h.evalName='one'; p=h.preview('evals'); await answer({run:{},egress:[]}); await p;
  p=h.send('evals'); assert.ok(!('plan' in calls.at(-1).body)); await answer({ok:1}); await p; assert.deepStrictEqual(h.evalResult,{ok:1});
  // an answer for inputs that changed while it ran is thrown away, and its review is cancelled
- h.page='ai-concise'; p=h.preview('concise'); await answer({status:'estimate',egress:[]}); await p;
+ h.page='ai-concise'; p=h.preview('concise'); await answer({status:'estimate',plan:'c',egress:[]}); await p;
  p=h.send('concise'); h.conciseTarget={path:'/other'}; h.conciseTargetKey='k2';
- const before=calls.length; await answer({status:'review-required',review:{review_id:'r1',review_state:'pending'}}); await Promise.resolve();await Promise.resolve();
+ const before=calls.length; await answer({status:'review-required',review:{review_id:'r1',review_state:'pending'}}); await new Promise((r)=>setTimeout(r));
  assert.strictEqual(calls.length,before+1); assert.strictEqual(calls.at(-1).method,'DELETE'); await answer({}); await p;
  assert.strictEqual(h.conciseResult,null);
 })().catch(e=>{console.error(e);process.exitCode=1});

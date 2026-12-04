@@ -16,6 +16,8 @@ import tempfile
 from threading import Thread
 
 from . import run as fidelity
+from .opencode_capture import MAX_REQUEST_BYTES, CaptureBudget
+from .opencode_evidence import listing_fingerprint, observe_stream
 
 VERSION = "opencode v2.3.2"
 SKILL = "unit-fixture"
@@ -23,7 +25,7 @@ DESCRIPTION = "Use this skill to verify a synthetic measurement."
 BODY_MARKER = "fixture-instruction-29bdbf"
 MODEL = "fixture-model"
 MAX_REQUESTS = 6
-MAX_BODY = 512 * 1024
+FIXTURE_OUTPUT_TOKENS = 64
 _BLOCK = re.compile(r"<available_skills>(.*?)</available_skills>", re.DOTALL)
 _ENTRY = re.compile(r"<skill>\s*<id>([^<]+)</id>\s*<name>([^<]+)</name>"
                     r"\s*<description>([^<]+)</description>\s*</skill>")
@@ -154,24 +156,44 @@ class FixtureProvider(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if self.path != "/v1/chat/completions" or not 0 < length <= MAX_BODY:
+            if self.path != "/v1/chat/completions" or not 0 < length <= MAX_REQUEST_BYTES:
                 raise ValueError
-            request = json.loads(self.rfile.read(length))
-            if request.get("model") != MODEL or request.get("stream") is not True:
+            raw = self.rfile.read(length)
+            if len(raw) != length:
                 raise ValueError
-            delta, status, observation = _delta(request, self.server.case)
+            request = json.loads(raw)
+            response = self.server.budget.exchange(
+                self.server.case_key, request, prompt_sha256=self.server.prompt_sha256,
+                listing_sha256=self.server.listing_sha256, estimate_input=_fixture_input_tokens,
+                send=self._scripted_exchange,
+            )
         except (OSError, ValueError, AttributeError, KeyError, TypeError, RecursionError):
             self.send_error(400)
             return
-        self.server.observations.append(observation)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        for item, reason in (({"role": "assistant", **delta}, None), ({}, status)):
-            event = {"id": "fixture", "model": MODEL, "object": "chat.completion.chunk", "created": 0,
-                     "choices": [{"index": 0, "delta": item, "finish_reason": reason}]}
-            self.wfile.write(f"data: {json.dumps(event)}\n\n".encode("ascii"))
-        self.wfile.write(b"data: [DONE]\n\n")
+        self.wfile.write(response)
+
+    def _scripted_exchange(self, payload):
+        delta, status, observation = _delta(json.loads(payload), self.server.case)
+        self.server.observations.append(observation)
+        return _fixture_response(delta, status, _fixture_input_tokens(payload))
+
+
+def _fixture_input_tokens(payload):
+    """Synthetic accounting for the stub protocol test."""
+    return (len(payload) + 3) // 4
+
+
+def _fixture_response(delta, status, prompt_tokens):
+    frame = {"id": "fixture", "model": MODEL, "object": "chat.completion.chunk", "created": 0}
+    events = [{**frame, "choices": [{"index": 0, "delta": item, "finish_reason": reason}]}
+              for item, reason in (({"role": "assistant", **delta}, None), ({}, status))]
+    events.append({**frame, "choices": [], "usage": {
+        "prompt_tokens": prompt_tokens, "completion_tokens": 1, "total_tokens": prompt_tokens + 1,
+    }})
+    return b"".join(f"data: {json.dumps(event)}\n\n".encode("ascii") for event in events) + b"data: [DONE]\n\n"
 
 
 def _run_cli(binary, args, project, env):
@@ -205,7 +227,12 @@ def _completed_skill_count(raw, chosen=SKILL):
     return completed
 
 
-def probe(binary, root, case=_SIMPLE):
+def _safe_evidence(requests, raw):
+    return {"source": "loopback-stub", "usage_source": "scripted", "requests": requests,
+            "stream": observe_stream(raw)}
+
+
+def probe(binary, root, case=_SIMPLE, *, budget=None):
     project = root / "project"
     home = root / "home"
     home.mkdir()
@@ -215,6 +242,12 @@ def probe(binary, root, case=_SIMPLE):
     with HTTPServer(("127.0.0.1", 0), FixtureProvider) as server:
         server.calls, server.observations = 0, []
         server.case = case
+        server.case_key = root.name
+        server.budget = budget if budget is not None else CaptureBudget(MODEL, output_tokens=FIXTURE_OUTPUT_TOKENS)
+        server.prompt_sha256 = hashlib.sha256(case.prompt.encode("utf-8")).hexdigest()
+        server.listing_sha256 = listing_fingerprint([
+            {"name": row.name, "description": row.description} for row in case.skills
+        ])
         write_fixture(project, f"http://127.0.0.1:{server.server_port}/v1", case)
         if _run_cli(binary, ["--version"], project, env).decode().strip() != VERSION:
             raise fidelity.FidelityError("probe requires OpenCode 2.3.2")
@@ -226,7 +259,8 @@ def probe(binary, root, case=_SIMPLE):
         finally:
             server.shutdown()
             thread.join()
-    if not 1 <= server.calls <= MAX_REQUESTS or len(server.observations) != server.calls:
+    requests = server.budget.records(server.case_key)
+    if not 1 <= server.calls <= MAX_REQUESTS or len(server.observations) != server.calls or len(requests) != server.calls:
         raise fidelity.FidelityError("unexpected request count or rejected stub request")
     listings = [row["listing"] for row in server.observations if row["listing"] is not None]
     if not listings or any(tuple(sorted(listing)) != case.listing for listing in listings):
@@ -239,7 +273,8 @@ def probe(binary, root, case=_SIMPLE):
     return {"opencode": VERSION, "provider": "loopback-stub", "requests": server.calls,
             "listing_requests": len(listings), "tool_result_requests": len(results),
             "listing_sha256": hashlib.sha256(json.dumps(listings[0]).encode("ascii")).hexdigest(),
-            "completed_skill_calls": _completed_skill_count(raw, case.choice)}
+            "completed_skill_calls": _completed_skill_count(raw, case.choice),
+            "evidence": _safe_evidence(requests, raw)}
 
 
 def _fixture_skill(entry):
@@ -280,19 +315,26 @@ def _load_replay(root):
 
 def replay_published_study(binary, root, evidence=_STUDY):
     joined, skills, meta = _load_replay(evidence)
+    budget = CaptureBudget(MODEL, output_tokens=FIXTURE_OUTPUT_TOKENS)
     rows = []
     for number, row in enumerate(joined, 1):
         case_root = root / f"case-{number:02d}"
         case_root.mkdir(mode=0o700)
         try:
-            result = probe(binary, case_root, Case(row["text"], row["expected"], skills))
+            result = probe(binary, case_root, Case(row["text"], row["expected"], skills), budget=budget)
         except (fidelity.FidelityError, OSError, ValueError, KeyError, IndexError, TypeError) as error:
             raise fidelity.FidelityError(f"saved case {number} did not reproduce the expected exchange") from error
         rows.append({"prompt_sha256": hashlib.sha256(row["text"].encode()).hexdigest(),
                      "scripted_choice": row["expected"], **result})
+    charged = sum(max(request["reserved_tokens"], request["usage_tokens"] or 0)
+                  for row in rows for request in row["evidence"]["requests"])
     return {"kind": "offline-opencode-replay", "simulation_model": meta["model"],
             "simulation_listing_sha256": meta["listing_sha256"], "listing_entries": len(skills),
-            "provider": "loopback-stub", "cases": rows}
+            "provider": "loopback-stub", "synthetic_charged_tokens": charged,
+            "limits": {"requests_per_case": budget.requests_per_case, "run_tokens": budget.run_tokens,
+                       "day_tokens": budget.day_tokens, "prior_day_tokens": budget.prior_day_tokens,
+                       "output_tokens": budget.output_tokens},
+            "cases": rows}
 
 
 def main():

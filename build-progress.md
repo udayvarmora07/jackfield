@@ -51,7 +51,13 @@ Jackfield name and mark. Their project sources are in `branding/jackfield/`.
   The docs follow-up `378997e` passed all 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46174098612).
 - [x] Phase 7 · Removal and docs landed on `main` through `140e988`.
   All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46288249862) passed.
-- [ ] Phase 8 · Acceptance.
+- [ ] Phase 8 · Acceptance in progress. The local ladder passed, including
+  all 160 Chromium scenarios in CSS coverage mode against `24d3e8c`. Orca
+  completed the F2 and T1 speech spot checks on Linux. New skill retry,
+  tracking recovery, tracking form feedback and backup review were fixed.
+  Settings and What to track still have material design differences. S9,
+  physical-device checks and the maintainer's five-task walkthrough remain
+  open. [UX review](ux-review.md)
 
 ## Paper review fixes
 

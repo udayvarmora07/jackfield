@@ -12,11 +12,11 @@ window.Jackfield.register((app) => {
   const emptyForm = () => ({ name: "", description: "", body: layouts[0].body, template: "", layout: "Blank" });
 
   app.component("jf-new-skill", {
-    props: { agents: Array, scopes: Array, records: Array, template: String, friendly: Function, loading: Boolean, inventoryError: String },
-    emits: ["created", "refresh", "ai"],
+    props: { agents: Array, scopes: Array, records: Array, template: String, friendly: Function, loading: Boolean, inventoryError: String, refreshInventory: Function },
+    emits: ["created", "ai"],
     data: () => ({ form: emptyForm(), selected: [], baseline: "", templates: [], templateGeneration: 0,
       templateLoading: false, previewGeneration: 0, previewTimer: null, preview: null, previewError: "",
-      writing: false, outcomes: new Map(), submitError: "", finished: false,
+      writing: false, checkingPlaces: false, outcomes: new Map(), submitError: "", placeStatus: "", finished: false,
       starterBody: layouts[0].body, pendingStarter: null }),
     computed: {
       name() { return this.form.name.trim(); },
@@ -34,6 +34,8 @@ window.Jackfield.register((app) => {
       descriptionLength() { return Array.from(this.form.description.trim()).length; },
       existing() { return new Set(this.records.filter((record) => record.name === this.name).map((record) => record.scope)); },
       results() { return this.outcomes.get(this.name) || new Map(); },
+      hasFailedPlaces() { return [...this.results.values()].some((result) => result.error); },
+      hasOccupiedPlaces() { return [...this.results.values()].some((result) => result.occupied); },
       places() {
         return this.agents.map((agent) => ({ ...agent, existing: this.existing.has(agent.id), outcome: this.results.get(agent.id),
           path: this.scopes.find((scope) => scope.id === agent.id)?.path || agent.path }));
@@ -44,7 +46,7 @@ window.Jackfield.register((app) => {
         return { name: this.name, description: this.form.description.trim(), body: this.form.body.replaceAll("{name}", this.name) };
       },
       payloadKey() { return this.payload ? JSON.stringify(this.payload) : ""; },
-      ready() { return !this.loading && !this.inventoryError && !this.writing && !this.pendingStarter && this.targets.length > 0 && this.preview?.key === this.payloadKey; },
+      ready() { return !this.loading && !this.inventoryError && !this.writing && !this.checkingPlaces && !this.pendingStarter && this.targets.length > 0 && this.preview?.key === this.payloadKey; },
       submitLabel() {
         if (this.writing) return "Creating…";
         const count = this.targets.length;
@@ -53,7 +55,7 @@ window.Jackfield.register((app) => {
       skillHref() { return window.Jackfield.router.skillHref(this.name); },
       canOpen() { return this.existing.size > 0 || [...this.results.values()].some((result) => result.created); },
     },
-    watch: { payloadKey() { this.queuePreview(); } },
+    watch: { payloadKey() { this.queuePreview(); }, name() { this.placeStatus = ""; } },
     mounted() {
       const first = this.agents.find((agent) => !agent.library) || this.agents[0];
       this.selected = first ? [first.id] : [];
@@ -141,28 +143,75 @@ window.Jackfield.register((app) => {
           this.preview = { key, content: result.content };
         } catch (error) { if (generation === this.previewGeneration) this.previewError = this.friendly(error.message); }
       },
+      async checkFailedPlaces() {
+        if (this.loading || this.writing || this.checkingPlaces || !(this.hasFailedPlaces || this.hasOccupiedPlaces)) return;
+        const name = this.name;
+        this.checkingPlaces = true;
+        try {
+          const refreshed = await this.refreshInventory({ fresh: true });
+          await this.$nextTick();
+          if (!this.$refs.name || this.name !== name) return;
+          if (!refreshed || this.loading || this.inventoryError) {
+            this.submitError = "Couldn’t check failed places. Check the connection and try again.";
+            return;
+          }
+          // A failed scope may now point at a different folder. Check that
+          // current destination before allowing the selected copy to be retried.
+          const places = this.places.filter((place) => !place.outcome?.created && place.path && place.outcome);
+          const checked = await Promise.all(places.map((place) => this.checkPlace(name, place)));
+          if (!this.$refs.name || this.name !== name || this.loading || this.inventoryError) return;
+          const results = new Map(this.results), paths = new Map(this.places.map((place) => [place.id, place.path]));
+          places.forEach((place, index) => {
+            if (paths.get(place.id) !== place.path) return;
+            if (checked[index]) results.set(place.id, checked[index]);
+            else results.delete(place.id);
+          });
+          const active = document.activeElement;
+          const focusedCheck = active === this.$refs.checkPlaces || active === this.$refs.recheckPlaces;
+          this.outcomes.set(name, results);
+          if (this.hasFailedPlaces) {
+            this.submitError = "Some places are still unavailable. Check their folders or choose another place.";
+            return;
+          }
+          this.submitError = "";
+          this.placeStatus = this.targets.length ? "Places checked. Review the preview before creating the remaining copies."
+            : "Places checked. The checked folders already contain an entry with this name.";
+          if (focusedCheck) this.$nextTick(() => {
+            if (document.activeElement === document.body) this.$refs.placeNotice?.focus();
+          });
+        } finally { this.checkingPlaces = false; }
+      },
+      async checkPlace(name, place) {
+        // Scoped reads avoid treating an incomplete inventory as proof of absence.
+        try {
+          const target = await api("/api/skills/" + enc(name) + "?scope=" + enc(place.id) + "&view=create-place", { fresh: true });
+          if (target?.path !== place.path || typeof target.occupied !== "boolean") return place.outcome;
+          return place.existing || target.occupied ? { occupied: true, path: place.path } : null;
+        } catch (error) { return { ...place.outcome, error: this.friendly(error.message) }; }
+      },
       async create() {
         if (!this.ready) return;
         const name = this.name, body = this.payloadKey, targets = [...this.targets];
         const results = new Map(this.results);
         this.writing = true;
         this.submitError = "";
+        this.placeStatus = "";
         try {
           for (const place of targets) {
             try {
               const created = await api("/api/skills?scope=" + enc(place.id), { method: "POST", body });
               if (created?.name !== name) throw new Error("The response couldn’t confirm the new file.");
               results.set(place.id, { created: true });
-            } catch (error) { results.set(place.id, { error: this.friendly(error.message) }); }
+            } catch (error) { results.set(place.id, { error: this.friendly(error.message), path: place.path }); }
             this.outcomes.set(name, new Map(results));
           }
         } finally { this.writing = false; }
-        if (targets.every((place) => results.get(place.id)?.created)) {
+        if ([...results.values()].every((result) => !result.error)) {
           this.finish();
           this.$emit("created", { name, count: targets.length });
         } else {
-          this.submitError = "Some places couldn’t be confirmed. Review the results below before trying those places again.";
-          this.$emit("refresh");
+          this.submitError = "Some places couldn’t be confirmed. Check those places before trying again.";
+          this.refreshInventory();
         }
       },
       openSkill(event) {
@@ -191,13 +240,14 @@ window.Jackfield.register((app) => {
             <textarea class="sm-textarea" id="nf-desc" v-model="form.description" rows="3" aria-describedby="jf-create-count"></textarea>
             <p id="jf-create-count" class="sm-hint">{{ descriptionLength }} of 1,024 characters</p>
             <p class="sm-label" id="jf-create-places-title">Add it to</p>
-            <p v-if="inventoryError" class="state-note err" role="alert">Couldn’t read available places: <span>{{ inventoryError }}</span> <button type="button" class="sm-btn" @click="$emit('refresh')">Try again</button></p>
+            <p v-if="inventoryError" class="state-note err" role="alert">Couldn’t read available places: <span>{{ inventoryError }}</span> <button type="button" class="sm-btn" @click="refreshInventory({ fresh: true })">Try again</button></p>
             <div role="group" aria-labelledby="jf-create-places-title">
               <p class="sm-hint">Pick one or more. Each folder gets its own copy.</p>
               <label v-for="place in places" :key="place.id" class="jf-editor-place">
                 <input type="checkbox" class="sm-check" v-model="selected" :value="place.id" :disabled="place.existing || !!place.outcome">
                 <span><jf-agent :agent="{ ...place, path: homePath(place.path) }" :title="place.path"></jf-agent><small v-if="place.outcome?.error">{{ place.outcome.error }}</small>
-                  <small v-else-if="place.outcome?.created">Created</small><small v-else-if="place.existing">Already here</small></span>
+                  <small v-else-if="place.outcome?.created">Created</small><small v-else-if="place.existing">Already here</small>
+                  <small v-else-if="place.outcome?.occupied">Destination already exists</small></span>
               </label>
             </div>
             <p class="sm-label" id="jf-create-layouts-title">Start from</p>
@@ -227,7 +277,15 @@ window.Jackfield.register((app) => {
           <div v-if="preview"><h3 class="sm-cap">SKILL.md</h3><pre class="sm-filetext" v-text="preview.content"></pre></div>
           <p v-else-if="previewError" class="state-note err" role="alert">{{ previewError }} <button type="button" class="sm-btn" @click="queuePreview">Retry preview</button></p>
           <p v-else class="sm-hint" role="status">{{ payloadKey ? 'Preparing file preview…' : 'Enter a valid name and description to see the file.' }}</p>
-          <p v-if="submitError" class="state-note err" role="alert">{{ submitError }}</p>
+          <p v-if="submitError || hasFailedPlaces" class="state-note err" role="alert">{{ submitError || 'Some places couldn’t be confirmed. Check those places before trying again.' }}
+            <button v-if="hasFailedPlaces" ref="checkPlaces" type="button" class="sm-btn" :aria-disabled="checkingPlaces || loading ? 'true' : null"
+              @click="checkFailedPlaces">{{ checkingPlaces ? 'Checking places…' : 'Check failed places' }}</button>
+          </p>
+          <p v-if="placeStatus || (hasOccupiedPlaces && !hasFailedPlaces)" ref="placeNotice" class="state-note" role="status" tabindex="-1">
+            {{ placeStatus || 'The checked folders already contain an entry with this name.' }}
+            <button v-if="hasOccupiedPlaces && !hasFailedPlaces" ref="recheckPlaces" type="button" class="sm-btn" :aria-disabled="checkingPlaces || loading ? 'true' : null"
+              @click="checkFailedPlaces">{{ checkingPlaces ? 'Checking places…' : 'Recheck occupied places' }}</button>
+          </p>
           <div class="jf-create-layouts jf-create-desktop-actions"><button type="button" class="sm-btn" :disabled="writing" @click="cancel">Cancel</button>
             <button class="sm-btn sm-btn--accent" type="submit" form="jf-create-form" :disabled="!ready">{{ submitLabel }}</button>
           </div>

@@ -22,11 +22,19 @@ const TRACK_GROUPS = [
 ];
 const TRACK_RESERVED = ["shared folder", "global", "your library"];
 const trackClone = (value) => JSON.parse(JSON.stringify(value));
+function trackingReport(report) {
+  if (!Number.isInteger(report?.revision) || !report.settings?.agents || !report.settings.projects ||
+      !report.settings.tool_groups || !Array.isArray(report.settings.custom_agents) || !report.file || !report.summary || !report.shared ||
+      !report.tool_groups || ![report.agents, report.tracked, report.projects, report.newly_found].every(Array.isArray)) {
+    throw new Error("The tracking settings could not be read.");
+  }
+  return markRaw(report);
+}
 const trackSlug = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "agent";
 Jack.feature({
   data() {
-    return { tracking: null, trackingError: "", trackingNotes: {}, trackOpen: "", trackBrokenSeen: false,
-      trackForm: null, trackCheckSeq: 0, trackSeq: 0, trackFailSeq: 0 };
+    return { tracking: null, trackingError: "", trackingNotes: {}, trackingWarning: "", trackingReloadNeeded: false, trackOpen: "", trackBrokenSeen: false,
+      trackForm: null, trackCheckSeq: 0, trackSeq: 0 };
   },
   computed: {
     trackGroups() { return TRACK_GROUPS; },
@@ -76,20 +84,78 @@ Jack.feature({
       if (f.kind === "project") return !!f.path.trim();
       return f.path.trim() !== f.basePath || f.name.trim() !== f.baseName || f.projectFolder.trim() !== f.baseProject;
     },
+    trackFormChange() {
+      const f = this.trackFormAgent;
+      if (!f?.id) return "";
+      const agent = this.trackAgent(f.id);
+      if (!agent) return "This agent was removed. Cancel to return to What to track.";
+      if (agent.name === f.baseName && agent.folder === f.basePath && (agent.project_folder || "") === f.baseProject) return "";
+      return "This agent’s saved settings changed. Cancel and reopen it to see the saved settings.";
+    },
+    trackFolderState() {
+      const f = this.trackForm;
+      if (!f?.path.trim()) return "empty";
+      if (f.checking || f.check?.path !== f.path) return "checking";
+      if (f.check.problems?.[0]?.code === "failed") return "unavailable";
+      return f.check.ok ? "valid" : "invalid";
+    },
+    trackFormBlock() {
+      const f = this.trackForm;
+      if (!f || f.saving) return "";
+      if (this.trackingReloadNeeded) return "Reload tracking settings before trying again.";
+      if (this.trackFormChange) return this.trackFormChange;
+      if (this.trackFolderState === "empty") return "Enter a folder to continue.";
+      if (this.trackFolderState === "checking") return "Checking the folder…";
+      if (this.trackFolderState === "invalid") return "Fix the folder to continue.";
+      if (this.trackFolderState === "unavailable") return "Check the folder again to continue.";
+      if (f.kind === "project") return "";
+      if (!f.name.trim()) return "Give the agent a name to continue.";
+      if (this.trackNameError) return "Fix the name to continue.";
+      if (this.trackFolderInsideError) return "Fix the project folder, or leave it empty.";
+      return "";
+    },
     trackFormReady() {
-      const f = this.trackForm; if (!f || f.saving) return false;
-      if (!f.check || f.check.path !== f.path || !f.check.ok) return false;
-      if (f.kind === "agent") return !!f.name.trim() && !this.trackNameError && !this.trackFolderInsideError;
-      return true;
+      return !!this.trackForm && !this.trackForm.saving && !this.trackFormBlock;
     },
   },
   methods: {
-    async loadTracking() {
+    async loadTracking({ fresh = false } = {}) {
       /* A slower read must never replace a newer read or a save's answer. */
       const seq = ++this.trackSeq;
-      try { const res = await api("/api/tracking"); if (seq !== this.trackSeq) return; this.tracking = markRaw(res); this.trackingError = ""; }
-      catch (e) { if (seq === this.trackSeq) this.trackingError = this.friendly(e.message); return; }
+      try {
+        const res = trackingReport(await api("/api/tracking", { fresh: fresh || this.trackingReloadNeeded }));
+        if (seq !== this.trackSeq) return null;
+        this.tracking = res;
+        this.trackingError = "";
+        if (this.trackingReloadNeeded) {
+          this.trackingReloadNeeded = false;
+          this.trackingWarning = "";
+          if (this.trackForm && this.trackForm.error === this.trackingNotes._form) this.trackForm.error = "";
+          this.trackingNotes = {};
+        }
+      } catch (e) { if (seq === this.trackSeq) this.trackingError = this.friendly(e.message); return null; }
       if (this.route.page === "tracking" && this.route.name && !this.trackForm) this.openTrackForm(this.route.name);
+      return this.tracking;
+    },
+
+    async reloadTracking() {
+      if (this.busy) return;
+      const origin = document.activeElement, visit = this.screenVisit;
+      this.busy = true;
+      try {
+        if (await this.loadTracking({ fresh: true })) await this.refresh({ fresh: true });
+      } finally {
+        this.busy = false;
+        await this.$nextTick();
+        if (visit === this.screenVisit && !origin?.isConnected) this.focusIfLost(document.getElementById("h1"));
+      }
+    },
+
+    canSaveTracking() {
+      if (!this.tracking || this.busy) return false;
+      if (!this.trackingReloadNeeded) return true;
+      if (this.route.page !== "tracking") this.toast("Reload tracking settings in What to track before changing them.", { err: true });
+      return false;
     },
 
     trackAgent(id) { return this.trackAgents.find((a) => a.id === id) || null; },
@@ -105,35 +171,62 @@ Jack.feature({
       return doc;
     },
     async putTracking(doc) {
-      const res = await api("/api/tracking", { method: "PUT", body: JSON.stringify(doc) });
+      const res = trackingReport(await api("/api/tracking", { method: "PUT", body: JSON.stringify(doc) }));
       this.trackSeq++;
-      this.tracking = markRaw(res);
+      this.tracking = res;
+      this.trackingError = "";
       return res;
+    },
+    clearTrackingUndo() {
+      this.toasts.filter((note) => note.trackingUndoRevision !== null).forEach((note) => this.dismissToast(note));
+    },
+    async recoverTracking(error, { rowId = "", revision, visit, undo = false }) {
+      this.trackingReloadNeeded = true;
+      await this.loadTracking({ fresh: true });
+      if (this.trackingReloadNeeded || this.tracking.revision !== revision) this.clearTrackingUndo();
+      if (!this.trackingReloadNeeded && this.tracking.revision !== revision) await this.refresh({ fresh: true });
+      const conflict = error.status === 409;
+      const currentPage = this.route.page === "tracking" && visit === this.screenVisit;
+      const conflictText = undo ? "Couldn’t undo: tracking settings changed in another window." : "These settings changed in another window.";
+      const prefix = conflict ? conflictText
+        : `Couldn’t confirm the tracking ${undo ? "Undo" : "change"}.`;
+      const formChange = currentPage && rowId === "_form" ? this.trackFormChange : "";
+      const state = this.trackingReloadNeeded ? "Reload tracking settings before trying again."
+        : formChange || (currentPage ? "Current tracking settings are shown." : "Tracking settings were refreshed.");
+      const reason = !conflict && error.status >= 400 && error.status < 500 ? " " + this.friendly(error.message) : "";
+      const text = prefix + " " + state + reason;
+      if (!currentPage) {
+        this.toast(text, { err: true });
+      } else if (rowId === "_form" || (!conflict && this.trackingRowPresent(rowId))) {
+        this.trackingNotes = { ...this.trackingNotes, [rowId]: text };
+      } else { this.trackingWarning = text; }
+    },
+    trackingRowPresent(id) {
+      return !this.route.name && (this.trackAgents.some((agent) => agent.id === id) ||
+        this.tracking.projects.some((project) => project.path === id) || TRACK_GROUPS.some((group) => group.id === id));
     },
     /* One change, saved at once, with Undo. `rowId` places a failure next to
      * the row that caused it instead of a toast far away. */
     async saveTracking(change, { message, undoText, rowId = "", undo = true } = {}) {
-      if (!this.tracking || this.busy) return false;
+      if (!this.canSaveTracking()) return false;
+      const visit = this.screenVisit;
       const before = trackClone(this.tracking.settings);
       const doc = this.trackDocument();
       change(doc);
       this.busy = true;
+      this.trackingWarning = "";
       this.trackingNotes = { ...this.trackingNotes, [rowId || "_"]: "" };
-      let saved;
+      let saved, refreshed;
       try {
-        saved = await this.putTracking(doc);
-        await this.refresh();
-      } catch (e) {
-        const text = this.friendly(e.message);
-        await this.loadTracking();
-        this.trackFailSeq++; // re-render switches and radios the browser already flipped
-        if (rowId && this.route.page === "tracking") this.trackingNotes = { ...this.trackingNotes, [rowId]: text }; else this.toast(text, { err: true });
-        return false;
+        try { saved = await this.putTracking(doc); }
+        catch (error) { await this.recoverTracking(error, { rowId, revision: doc.revision, visit }); return false; }
+        refreshed = await this.refresh({ fresh: true });
       } finally { this.busy = false; }
       /* Undo puts a whole earlier document back, so only the latest change may
        * offer it: an older Undo would also revert every change made since. */
-      this.toasts.filter((note) => note.trackingUndo).forEach((note) => this.dismissToast(note));
-      if (message) this.toast(message, undo ? { undoText: undoText || "Undone.", trackingUndo: true,
+      this.clearTrackingUndo();
+      const text = [message, !refreshed && this.loadError ? "The Skills table could not be refreshed." : ""].filter(Boolean).join(" ");
+      if (text) this.toast(text, undo ? { undoText: undoText || "Undone.", trackingUndoRevision: saved.revision,
         undoAt: rowId === "_form" ? "#/settings/tracking" : null, undo: async () => {
         await this.putTracking({ ...before, revision: saved.revision });
       } } : {});
@@ -176,6 +269,7 @@ Jack.feature({
         title: custom ? `Remove ${a.name}?` : `Stop tracking ${a.name}?`, confirm: custom ? `Remove ${a.name}` : `Stop tracking ${a.name}`, custom };
     },
     askStopTracking(id) {
+      if (!this.canSaveTracking()) return;
       const leave = this.trackLeaving(id); if (!leave) return;
       if (this.trackLastAgent(leave.agent)) { this.trackingNotes = { ...this.trackingNotes, [id]: "At least one agent stays tracked." }; return; }
       this.openDialog({ title: leave.title, lines: leave.lines, columns: leave.columns, columnsAgent: leave.agent.name, cancel: leave.custom ? "Keep " + leave.agent.name : "Keep tracking", preview: leave.preview, names: leave.names, namesMore: leave.more,
@@ -204,6 +298,15 @@ Jack.feature({
         { rowId: group.id, message: on ? `${group.name} is on. Its settings were kept.` : `${group.name} is off. Its settings are kept.` });
     },
     trackGroupByKey(key, on) { const g = TRACK_GROUPS.find((x) => x.key === key); if (g) this.trackGroup(g, on); },
+    trackShowChoice(event, folder) {
+      // Radio activation changes the entire group before change fires. Restore
+      // the confirmed choice without moving focus while the save is pending.
+      const confirmed = this.tracking?.showing || "";
+      for (const radio of event.target.closest("fieldset").querySelectorAll('input[name="trk-show"]')) {
+        radio.checked = radio.value === confirmed;
+      }
+      if (!this.busy) this.trackShow(folder);
+    },
     trackShow(folder) {
       return this.saveTracking((doc) => { doc.projects.showing = folder; },
         { message: folder ? `Showing ${folder} in the table.` : "No project folder is shown in the table." });
@@ -266,9 +369,13 @@ Jack.feature({
         if (seq !== this.trackCheckSeq || this.trackForm !== f) return;
         f.check = res;
         if (f.kind === "agent" && !f.nameTouched && res.preview?.suggested_name) f.name = res.preview.suggested_name;
-      } catch (e) {
-        if (seq === this.trackCheckSeq && this.trackForm === f) f.check = { path, ok: false, problems: [{ code: "failed", message: this.friendly(e.message) }] };
+      } catch {
+        if (seq === this.trackCheckSeq && this.trackForm === f) f.check = { path, ok: false, problems: [{ code: "failed" }] };
       } finally { if (seq === this.trackCheckSeq && this.trackForm === f) f.checking = false; }
+    },
+    retryTrackCheck() {
+      this.$refs.trackFolderInput?.focus();
+      return this.trackCheck();
     },
     trackFormCancel() {
       if (!this.trackFormDirty) { Router.go("#/settings/tracking"); return; }
@@ -307,7 +414,7 @@ Jack.feature({
       if (this.trackForm !== f) return;
       f.saving = false;
       if (ok) { this.trackForm = null; Router.go("#/settings/tracking"); }
-      else f.error = this.trackingNotes._form || "Couldn't save. Try again.";
+      else f.error = this.trackingNotes._form || (this.trackingReloadNeeded ? "Reload tracking settings before trying again." : "Couldn't save. Try again.");
     },
   },
 });

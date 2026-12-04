@@ -95,6 +95,19 @@ window.Jackfield.register((app) => {
     },
     methods: {
       focusTitle() { this.$nextTick(() => this.$refs.heading?.focus()); },
+      previewTransition(event, action) {
+        const opener = event.currentTarget;
+        const keyboard = event.detail === 0 && document.activeElement === opener;
+        this.$emit(action);
+        if (!keyboard) return;
+        this.$nextTick(() => {
+          const entering = action === "primary";
+          if ((this.panel?.state === "preview") !== entering) return;
+          if (document.activeElement !== document.body && document.activeElement !== opener) return;
+          const target = entering ? this.$refs.heading : this.$refs.primary;
+          if (target?.isConnected && !target.disabled && !target.closest("[inert]")) target.focus();
+        });
+      },
       compareSplit() {
         this.$emit("compare-split");
         this.$nextTick(() => this.$refs.comparison?.focus());
@@ -188,15 +201,15 @@ window.Jackfield.register((app) => {
         <p class="jf-panel-preview">{{ panel.preview }}</p>
         <jf-pills :now="panel.now" :after="panel.after" :now-status="panel.nowStatus" :after-status="panel.afterStatus"></jf-pills>
         <button type="button" class="jf-panel-primary" :disabled="panel.primaryDisabled" @click="$emit('confirm')">{{ panel.primary }}</button>
-        <button type="button" class="jf-panel-secondary" @click="$emit('cancel-preview')">Back</button>
+        <button type="button" class="jf-panel-secondary" @click="previewTransition($event, 'cancel-preview')">Back</button>
       </template>
       <template v-else>
         <p v-if="panel.state === 'failed'" class="jf-panel-error" role="alert">{{ panel.failureTitle || 'Couldn’t complete the change' }}</p>
         <jf-pills :now="panel.now" :after="panel.after" :now-status="panel.nowStatus" :after-status="panel.afterStatus"
           :working="panel.state === 'working'" :failed="panel.state === 'failed'"></jf-pills>
         <p v-if="panel.state === 'failed' && panel.reason" class="jf-panel-reason">{{ panel.reason }}</p>
-        <button type="button" class="jf-panel-primary" :disabled="panel.state === 'working' || panel.primaryDisabled"
-          :aria-busy="panel.state === 'working' ? 'true' : undefined" @click="$emit('primary')">
+        <button type="button" ref="primary" class="jf-panel-primary" :disabled="panel.state === 'working' || panel.primaryDisabled"
+          :aria-busy="panel.state === 'working' ? 'true' : undefined" @click="previewTransition($event, 'primary')">
           {{ panel.state === 'working' ? 'Working…' : panel.state === 'failed' ? (panel.verify ? 'Refresh files' : 'Try again') : panel.primary }}
           <kbd v-if="panel.key && !panel.state" class="jf-panel-key" aria-hidden="true">{{ panel.key }}</kbd>
         </button>

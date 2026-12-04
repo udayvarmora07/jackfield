@@ -25,8 +25,8 @@ MAX_STDERR_BYTES = 64 * 1024
 MAX_CASES = 20
 MAX_PROMPTS = 500
 MAX_PROMPT_CHARS = 600
-_NAME = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
-_LABEL = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$')
+NAME = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+LABEL = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$')
 _ACTUAL = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$')
 _DATE = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
 
@@ -73,13 +73,13 @@ def case_key(row: object) -> tuple[str, str | None]:
         text.encode('utf-8')
     except UnicodeError:
         raise FidelityError('prompt text is invalid or oversized') from None
-    if expected is not None and (not isinstance(expected, str) or not _NAME.fullmatch(expected) or len(expected) > 64):
+    if expected is not None and (not isinstance(expected, str) or not NAME.fullmatch(expected) or len(expected) > 64):
         raise FidelityError('expected skill name is invalid')
     return text, expected
 
 
 def _valid_choice(name, count) -> bool:
-    return (isinstance(name, str) and (name == '(none)' or (len(name) <= 64 and bool(_NAME.fullmatch(name))))
+    return (isinstance(name, str) and (name == '(none)' or (len(name) <= 64 and bool(NAME.fullmatch(name))))
             and type(count) is int and count > 0)
 
 
@@ -101,8 +101,8 @@ def _choice(row: dict, repeats: int) -> str | None:
 
 
 def _valid_provenance(model, provider, started) -> bool:
-    return (isinstance(model, str) and bool(_LABEL.fullmatch(model))
-            and isinstance(provider, str) and bool(_LABEL.fullmatch(provider))
+    return (isinstance(model, str) and bool(LABEL.fullmatch(model))
+            and isinstance(provider, str) and bool(LABEL.fullmatch(provider))
             and isinstance(started, str) and bool(_DATE.fullmatch(started)))
 
 
@@ -125,25 +125,26 @@ def _listing_meta(run: dict) -> dict:
     return {**meta, 'listing_sha256': digest}
 
 
-def _simulation_meta(run: dict) -> dict:
+def _simulation_meta(run: dict, *, scope: str = 'claude-code') -> dict:
     meta = run.get('run')
-    if (run.get('kind') != 'trigger-test' or run.get('scope') != 'claude-code'
+    if (run.get('kind') != 'trigger-test' or run.get('scope') != scope
             or run.get('prompt_source') != 'saved' or run.get('status') not in (None, 'complete')
             or not isinstance(meta, dict) or meta.get('estimate_only') is not False
             or type(run.get('missing_answers')) is not int or run.get('missing_answers') != 0
             or type(run.get('invalid_answers')) is not int or run.get('invalid_answers') != 0):
-        raise FidelityError('simulation must be a complete saved-prompt Claude Code run')
+        label = 'Claude Code' if scope == 'claude-code' else 'OpenCode'
+        raise FidelityError(f'simulation must be a complete saved-prompt {label} run')
     model, provider, started = meta.get('model'), meta.get('provider'), meta.get('started')
     if not _valid_provenance(model, provider, started):
         raise FidelityError('simulation provenance is invalid')
-    return {'scope': 'claude-code', 'model': model, 'provider': provider, 'started': started,
+    return {'scope': scope, 'model': model, 'provider': provider, 'started': started,
             **_listing_meta(run)}
 
 
-def join_runs(prompt_set: dict, run: dict) -> tuple[list[dict], dict]:
-    meta = _simulation_meta(run)
-    if prompt_set.get('scope') != 'claude-code':
-        raise FidelityError('prompt-set scope must be claude-code')
+def join_runs(prompt_set: dict, run: dict, *, scope: str = 'claude-code') -> tuple[list[dict], dict]:
+    meta = _simulation_meta(run, scope=scope)
+    if prompt_set.get('scope') != scope:
+        raise FidelityError(f'prompt-set scope must be {scope}')
     prompts, rows, repeats = prompt_set.get('prompts'), run.get('prompts'), run.get('repeats')
     if (not isinstance(prompts, list) or not 1 <= len(prompts) <= MAX_PROMPTS
             or not isinstance(rows, list) or len(rows) != len(prompts)
@@ -247,7 +248,7 @@ def _assistant_evidence(event: dict) -> bool:
 def _model_label(event: dict) -> str | None:
     label = event.get('model')
     if (event.get('type') == 'system' and event.get('subtype') == 'init' and isinstance(label, str)
-            and _LABEL.fullmatch(label) and not label.lower().startswith('sk-')):
+            and LABEL.fullmatch(label) and not label.lower().startswith('sk-')):
         return label
     return None
 
@@ -370,7 +371,7 @@ def _arguments(argv):
         raise FidelityError('limit or timeout is outside permitted bounds')
     if not math.isfinite(args.max_budget_usd) or not 0 < args.max_budget_usd <= 1:
         raise FidelityError('per-call budget must be positive and at most $1')
-    if args.model is not None and not _LABEL.fullmatch(args.model):
+    if args.model is not None and not LABEL.fullmatch(args.model):
         raise FidelityError('model label is invalid')
     if args.run_agent != args.maintainer_present:
         raise FidelityError('execution requires both --run-agent and --maintainer-present')

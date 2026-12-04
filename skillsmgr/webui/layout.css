@@ -123,8 +123,8 @@
 .jf-reader-document { min-width: 0; overflow-wrap: anywhere; }
 .jf-reader-document .jf-file-text { margin-top: var(--space-2); }
 .jf-reader-source { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); margin-bottom: var(--space-3); color: var(--mute); }
-.jf-reader-source label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.jf-reader-source select { max-width: 100%; min-width: 0; }
+.jf-reader-source label { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--space-2); width: fit-content; max-width: 100%; }
+.jf-reader-source select { width: 100%; max-width: 100%; min-width: 0; }
 .jf-reader-source code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jf-reader-side { display: grid; gap: var(--space-4); min-width: 0; }
 .jf-reader-details { display: grid; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); color: var(--ink-2); overflow-wrap: anywhere; }

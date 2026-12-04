@@ -184,10 +184,22 @@ its evidence limit. Batch 3 added the held-out gap and a selection
 note to description rewrites (held-out prompts already existed), optional
 three-vote judging, reason and wording counts per instruction file, and
 planted-instruction tests, and labels ablations with the previous run's model and revision.
-Remaining literature proposals: confirming trigger
-results in the real agent runtime (listing order is already shuffled per
-repeat); a predictive-value estimate for the judge; action assertions
-(negative text assertions already exist as `not_contains`).
+The literature follow-ups still need attended trigger confirmation
+and independent labels for the judge's predictive-value estimate.
+
+**[NOTE]** On 2026-11-30, the development harness added a blind review packet
+for saved contradiction-judge results and a scorer for independently supplied
+labels. It reports predictive value for the selected batch when every flagged
+pair has a clear label and the saved run is complete. A measured result still
+requires those labels. See @tools/ai_fidelity/README.md.
+
+**[NOTE]** The offline eval importer now grades the first observed tool
+call, whether a tool was called, and whether it was absent from a complete
+trace. An incomplete or missing trace leaves the case ungraded and still
+shows its individual text results. The product's text-only eval runner and
+ablation stop before sending action cases to a model. Trace extraction and
+attended native trigger confirmation remain in the separate fidelity study.
+See @docs/03-cli-surface.md and @docs/48-ai-http-study-2026-11-17.md.
 
 ## Consolidated feature catalogue
 

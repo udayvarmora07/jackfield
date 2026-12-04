@@ -147,6 +147,8 @@ def _is_loopback(host: str) -> bool:
 
 
 def quirk(config: dict, name: str) -> bool:
+    if name in config.get("quirks", ()):
+        return True
     predicate = PROVIDERS.get(config["provider"], {}).get(name)
     return bool(predicate and predicate(config["model"]))
 

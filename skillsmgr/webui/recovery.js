@@ -314,14 +314,14 @@ Jack.feature({
       try {
         const plan = await this.archiveImportRequest(file, { preview: "1" });
         if (visit !== this.screenVisit) return;
-        if (!plan.plan_id || !Array.isArray(plan.entries)) throw new Error("Jackfield could not read the backup preview.");
+        if (!Domain.archiveImportPlanValid(plan)) throw new Error("Jackfield could not read the backup preview.");
         this.importPlan = plan;
       } catch (e) { if (visit === this.screenVisit) this.importError = this.friendly(e.message); }
       finally { this.busy = false; this.importPending = false; }
     },
     async doImport() {
       const file = this.importFile, plan = this.importPlan, visit = this.screenVisit;
-      if (!file || !plan?.entries.some((entry) => entry.action !== "skip") || this.busy) return;
+      if (!file || !Domain.archiveImportHasChanges(plan) || this.busy) return;
       this.busy = true; this.importPending = true;
       this.importError = ""; this.importResult = null;
       try {

@@ -75,7 +75,10 @@ function panelWords(selection) {
       what: "Jackfield never changes agent settings files. Remove the line that turns it off, then refresh." };
   }
   if (status === "different" && source && copy && writable && tableWritable(copy)) {
-    return { ...result, line: name + " has its own version. The other places share one.",
+    const line = selection.groups.length === 2 && selection.groups[1].length === 1
+      ? name + " has its own version. The other places share one."
+      : name + " has a different version from " + source.label + "’s copy.";
+    return { ...result, line,
       after: "Same copy", afterStatus: "on", primary: "Compare the two versions", key: "Enter",
       what: (copy.state === "off" ? "This copy is also switched off. " : "") +
         "You choose which version wins. Nothing changes until you confirm." };
@@ -99,7 +102,7 @@ Jack.table = { TABLE_WORDS, tableKey, columnScopes, oneColumnCopy, tableWritable
 
 Jack.feature({
   data() {
-    return { tableMode: "", tableVersion: "", tableNarrow: false, tableStopAgent: "",
+    return { tableMode: "", tableVersion: "", tableNarrow: false, tableStopAgent: "", readerReviewOpener: null,
       tableFirstSeen: Prefs.read("firstTable") === "yes" };
   },
   computed: {
@@ -239,12 +242,14 @@ Jack.feature({
       this.route = Router.parseRoute(href);
     },
     tableSelect(selection) {
+      this.readerReviewOpener = null;
       this.tableStopAgent = "";
       this.tableView({ ...this.tableRouteOptions(), sel: tableKey(selection.name, selection.agent) });
       if (selection.primary && (this.tableSelected?.toggle || this.tableSelected?.add)) this.tablePrimary();
     },
     tableRouteOptions() { const r = this.route; return { q: r.search, agent: r.agent, only: r.only, sel: r.selected }; },
     tableClose() {
+      this.readerReviewOpener = null;
       this.tableStopAgent = "";
       if (this.route.page === "skills" && this.tableSelected && !this.tableFirstSeen) this.showTableFirst();
       this.tableView({ ...this.tableRouteOptions(), sel: null });

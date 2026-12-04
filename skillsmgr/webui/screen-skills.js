@@ -76,6 +76,10 @@ window.Jackfield.register((app) => {
         this.place = route.agent || "";
         if (this.selected && this.filtered.findIndex((row) => row.name === this.selected.name) >= this.limit) this.extendToSelection();
       } },
+      trackingNotices() { this.focusHeadingAfterRemoval(".jf-skills-notices"); },
+      firstLaunch(showing) {
+        if (!showing) this.focusHeadingAfterRemoval(".jf-skills-welcome");
+      },
       columns() { this.focusCol = Math.min(this.focusCol, this.columns.length); },
       visibleRows() { this.focusRow = Math.min(this.focusRow, Math.max(0, this.visibleRows.length - 1)); },
       panel(next, previous) {
@@ -177,6 +181,15 @@ window.Jackfield.register((app) => {
       },
       focusCell() {
         this.$nextTick(() => (this.gridControl() || this.$refs.filter)?.focus());
+      },
+      focusHeadingAfterRemoval(container) {
+        const button = document.activeElement;
+        if (!button?.matches("button:focus-visible") || !button.closest(container) || !this.$el.contains(button)) return;
+        this.$nextTick(() => {
+          const heading = this.$refs.heading;
+          if (!button.isConnected && document.hasFocus() && document.activeElement === document.body &&
+              heading?.isConnected && !heading.closest("[inert]")) heading.focus();
+        });
       },
       keyGrid(event, row, agent, ri, ci) {
         if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -405,6 +418,7 @@ window.Jackfield.register((app) => {
                   :class="{ 'is-camp': selected?.name === row.name && cell(row, agent).status === 'version-' + (campFocus || campHover) }"
                   :accessible-label="row.name + ' in ' + agent.name + ': ' + cell(row, agent).label" :selected="selectedCell(row, agent)"
                   :tabindex="focusRow === ri && focusCol === ai + 1 ? 0 : -1" :data-grid-row="ri" :data-grid-col="ai + 1"
+                  :data-grid-key="row.name + ':' + agent.id"
                   @focus="focusRow = ri; focusCol = ai + 1" @keydown="keyGrid($event, row, agent, ri, ai + 1)"
                   @select="choose(row, agent, $event.currentTarget)"></jf-square>
               </td>

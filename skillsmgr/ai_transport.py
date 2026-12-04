@@ -48,7 +48,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
-class _Transient(Exception):
+class Transient(Exception):
     """A provider failure worth retrying; ``error`` is what to raise if it persists."""
 
     def __init__(self, error: AiError, retry_after: float | None = None):
@@ -69,8 +69,8 @@ def _retry_wait(retry_after: float | None, attempt: int) -> float:
 def _post(url: str, headers: dict, body: dict, timeout: float) -> dict:
     for attempt in range(MAX_RETRIES + 1):
         try:
-            return _post_once(url, headers, body, timeout)
-        except _Transient as exc:
+            return post_once(url, headers, body, timeout)
+        except Transient as exc:
             if attempt == MAX_RETRIES:
                 raise exc.error from None
             hook = retry_hook.get()
@@ -88,7 +88,7 @@ def _retry_after(headers) -> float | None:
     return value if value >= 0 else None
 
 
-def _http_failure(exc: urllib.error.HTTPError) -> AiError | _Transient:
+def _http_failure(exc: urllib.error.HTTPError) -> AiError | Transient:
     try:
         detail, codes = _error_info(exc.read(64_000))
     except Exception:  # noqa: BLE001 - the status alone is still a clean answer
@@ -101,11 +101,11 @@ def _http_failure(exc: urllib.error.HTTPError) -> AiError | _Transient:
     error = AiError(f"{hint} (HTTP {exc.code}){': ' + detail if detail else ''}",
                     "ai-provider", 502)
     if exc.code in _RETRY_STATUSES and not final:
-        return _Transient(error, _retry_after(exc.headers))
+        return Transient(error, _retry_after(exc.headers))
     return error
 
 
-def _post_once(url: str, headers: dict, body: dict, timeout: float) -> dict:
+def post_once(url: str, headers: dict, body: dict, timeout: float) -> dict:
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(url, data=data, method="POST",
                                      headers={**headers, "Content-Type": "application/json",
@@ -121,7 +121,7 @@ def _post_once(url: str, headers: dict, body: dict, timeout: float) -> dict:
         raise
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         reason = getattr(exc, "reason", exc)
-        raise _Transient(AiError(f"could not reach the provider: {reason}",
+        raise Transient(AiError(f"could not reach the provider: {reason}",
                                  "ai-provider", 502)) from None
     if len(raw) > MAX_RESPONSE_BYTES:
         raise AiError("the provider's answer was too large", "ai-provider", 502)
@@ -214,7 +214,7 @@ def _call_anthropic(config: dict, system: str, user: str, max_output: int,
                   "thought_out": thought_out}
 
 
-def _openai_usage(usage: dict) -> dict:
+def openai_usage(usage: dict) -> dict:
     details = usage.get("prompt_tokens_details")
     cached = positive_int(details.get("cached_tokens")) if isinstance(details, dict) else 0
     return {"input_tokens": usage.get("prompt_tokens"),
@@ -229,7 +229,7 @@ def _openai_user(config: dict, user: str, prefix: str):
     return prefix + user
 
 
-def _openai_body(config: dict, system: str, user: str, max_output: int, prefix: str) -> dict:
+def openai_body(config: dict, system: str, user: str, max_output: int, prefix: str) -> dict:
     body = {"model": config["model"],
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": _openai_user(config, user, prefix)}],
@@ -243,7 +243,7 @@ def _openai_body(config: dict, system: str, user: str, max_output: int, prefix: 
     return body
 
 
-def _openai_text(data: dict, config: dict) -> tuple[str, bool, bool]:
+def openai_text(data: dict, config: dict) -> tuple[str, bool, bool]:
     choices = data.get("choices") if isinstance(data.get("choices"), list) else []
     first = choices[0] if choices and isinstance(choices[0], dict) else {}
     message = first.get("message") if isinstance(first.get("message"), dict) else {}
@@ -258,9 +258,9 @@ def _call_openai(config: dict, system: str, user: str, max_output: int,
                  prefix: str = "") -> tuple[str, dict]:
     headers = {"Authorization": "Bearer " + config["key"]} if config["key"] else {}
     data = _post(config["base_url"] + "/chat/completions", headers,
-                 _openai_body(config, system, user, max_output, prefix), REQUEST_TIMEOUT)
-    text, truncated, thought_out = _openai_text(data, config)
-    return text, {**_openai_usage(data.get("usage") or {}), "truncated": truncated,
+                 openai_body(config, system, user, max_output, prefix), REQUEST_TIMEOUT)
+    text, truncated, thought_out = openai_text(data, config)
+    return text, {**openai_usage(data.get("usage") or {}), "truncated": truncated,
                   "thought_out": thought_out}
 
 
@@ -271,6 +271,8 @@ def call(config: dict, system: str, user: str, max_output: int,
 
 
 def check_answer(usage: dict, json_output: bool) -> None:
+    if usage.get("error"):
+        raise usage["error"]
     if usage.get("thought_out"):
         raise AiError(_THOUGHT_OUT, "ai-bad-output", 502)
     if usage.get("truncated") and json_output:

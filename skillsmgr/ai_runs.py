@@ -39,7 +39,7 @@ def read_ai_json(path: Path) -> dict:
     return data
 
 
-def _runs_dir(data_dir: Path) -> Path:
+def runs_dir(data_dir: Path) -> Path:
     return Path(data_dir) / "ai" / "runs"
 
 
@@ -49,7 +49,7 @@ def evidence(result: dict, *omit: str) -> dict:
 
 
 def save_run(data_dir: Path, result: dict) -> str:
-    directory = mkdir_private(_runs_dir(data_dir))
+    directory = mkdir_private(runs_dir(data_dir))
     run_id = f"{result['kind']}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{secrets.token_hex(4)}"
     atomic_write_text(directory / f"{run_id}.json", json.dumps(result, indent=1, sort_keys=True))
     try:
@@ -82,7 +82,7 @@ def _summary(path: Path) -> dict | None:
 
 def list_runs(data_dir: Path, limit: int = 20) -> list[dict]:
     try:
-        files = sorted(_runs_dir(data_dir).glob("*.json"), key=_mtime, reverse=True)
+        files = sorted(runs_dir(data_dir).glob("*.json"), key=_mtime, reverse=True)
     except OSError:
         return []
     out = []
@@ -100,7 +100,7 @@ def recent_ids(data_dir: Path, kind: str) -> Iterator[str]:
 
     Callers read each with ``read_run`` and decide what an unreadable file means.
     """
-    files = sorted(_runs_dir(data_dir).glob(f"{kind}-*.json"),
+    files = sorted(runs_dir(data_dir).glob(f"{kind}-*.json"),
                    key=lambda path: (_mtime(path), path.name), reverse=True)
     for path in files[:KEEP_RUNS]:
         yield path.stem
@@ -109,7 +109,7 @@ def recent_ids(data_dir: Path, kind: str) -> Iterator[str]:
 def read_run(data_dir: Path, run_id: str) -> dict:
     if not isinstance(run_id, str) or not re.fullmatch(r"[a-z-]+-\d{8}T\d{6}Z-[0-9a-f]{8}", run_id):
         raise AiError("unknown run id", "ai-input")
-    path = _runs_dir(data_dir) / f"{run_id}.json"
+    path = runs_dir(data_dir) / f"{run_id}.json"
     try:
         return read_ai_json(path)
     except FileNotFoundError:
