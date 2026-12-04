@@ -1,5 +1,6 @@
 """Regression tests for AI usage retention and disconnected clients."""
 import json
+import os
 import socket
 import tempfile
 import threading
@@ -8,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_skills, webapp, ai_runs
+from skillsmgr import ai, ai_ledger, ai_skills, ai_transport, webapp, ai_runs
 from skillsmgr.atomic_io import register_lock_root
 
 
@@ -28,7 +29,7 @@ class UsageRetentionTests(unittest.TestCase):
 
     def test_empty_one_and_hundred_thousand(self):
         self.assertEqual(ai.usage_summary(self.root)['calls'], 0)
-        ai._record_usage(self.root, self.row())
+        ai_ledger.record_usage(self.root, self.row())
         self.assertEqual(ai.usage_summary(self.root)['calls'], 1)
         old = json.dumps(self.row(100)) + '\n'
         recent = json.dumps(self.row()) + '\n'
@@ -41,7 +42,7 @@ class UsageRetentionTests(unittest.TestCase):
     def test_recent_large_ledger_is_not_rewritten_and_cutoff_is_inclusive(self):
         recent = json.dumps(self.row()) + "\n"
         self.path.write_text(recent * 20000)
-        with patch.object(ai.os, "replace", wraps=ai.os.replace) as replace:
+        with patch.object(os, "replace", wraps=os.replace) as replace:
             self.assertEqual(ai.usage_summary(self.root)["calls"], 20000)
             replace.assert_not_called()
         with self.path.open("a") as handle:
@@ -54,7 +55,7 @@ class UsageRetentionTests(unittest.TestCase):
 
     def test_corruption_and_concurrent_appends(self):
         self.path.write_bytes((b'invalid\n' * 160000) + b'\xff')
-        threads = [threading.Thread(target=ai._record_usage, args=(self.root, self.row()))
+        threads = [threading.Thread(target=ai_ledger.record_usage, args=(self.root, self.row()))
                    for _ in range(20)]
         for thread in threads:
             thread.start()
@@ -78,7 +79,7 @@ class DisconnectTests(unittest.TestCase):
                 calls.append(1)
                 client.close()
                 return '{}', {'input_tokens': 1, 'output_tokens': 1}
-            with patch.object(ai, 'resolve_config', return_value=config), patch.object(ai, '_call', side_effect=fake_call):
+            with patch.object(ai, 'resolve_config', return_value=config), patch.object(ai_transport, 'call', side_effect=fake_call):
                 with ai.client_disconnect_check(lambda: webapp._client_disconnected(server)):
                     run = ai.AiRun(Path(tmp), 'trigger-test')
                     run.ask_json('system', 'first')

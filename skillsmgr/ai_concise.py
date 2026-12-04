@@ -7,12 +7,15 @@ import re
 import stat
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 from . import frontmatter, source_update
 from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import save_run
 from .ai_parse import estimate_flag
+from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
 from .file_reads import open_directory
+from .markdown_blocks import HEADING, lines_with_code_state
 from .sidecar_binding import MANAGER_SIDECARS
 from .source_lock import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TOTAL_BYTES,
                           MAX_SOURCE_PATH_DEPTH)
@@ -30,11 +33,9 @@ _SYSTEM = ('You help shorten an AI coding-agent skill. Return JSON with body and
            'Each reference has a path references/<lowercase-slug>.md and a text field. '
            'The body must link every new reference. Do not change frontmatter.')
 _REF_PATH = re.compile(r'^references/[a-z0-9]+(?:-[a-z0-9]+)*\.md$')
-_HEADING = re.compile(r'^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$')
-_FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
 
 
-def _guard_available() -> None:
+def guard_available() -> None:
     if (os.name != 'posix' or not getattr(os, 'O_NOFOLLOW', 0)
             or not getattr(os, 'O_DIRECTORY', 0) or os.open not in os.supports_dir_fd
             or os.stat not in os.supports_dir_fd or os.scandir not in os.supports_fd):
@@ -106,8 +107,8 @@ def _tree_hash(files: dict) -> str:
     return digest.hexdigest()
 
 
-def _capture(path: Path) -> tuple[dict, dict, str]:
-    _guard_available()
+def capture(path: Path) -> tuple[dict, dict, str]:
+    guard_available()
     try:
         fd = open_directory(path)
         try:
@@ -120,22 +121,48 @@ def _capture(path: Path) -> tuple[dict, dict, str]:
         raise AiError(f'cannot safely capture skill tree: {exc}', 'ai-input') from None
 
 
-def _document(files: dict, disabled: bool, name: str) -> tuple[str, str, str]:
-    primary = 'SKILL.md.disabled' if disabled else 'SKILL.md'
+def primary_name(disabled: bool) -> str:
+    return DISABLED_DOCUMENT if disabled else ACTIVE_DOCUMENT
+
+
+def disk_body(body: str, prefix: str) -> str:
+    """``body`` with the document's CRLF line endings restored."""
+    return body.replace('\n', '\r\n') if prefix.endswith('\r\n') else body
+
+
+def document(files: dict, disabled: bool, name: str) -> tuple[str, str, str]:
+    primary = primary_name(disabled)
     try:
         text = files[primary][0].decode('utf-8')
-        data, body = frontmatter.parse_frontmatter(text)
-        lines = text.split('\n')
-        normalized = frontmatter._normalize_crlf(text.removeprefix('\ufeff')).split('\n')
-        end = frontmatter._find_closing_marker(normalized) if normalized and frontmatter._DOC_MARKER.match(normalized[0].strip()) else None
-        if end is None or data.get('name') != name:
+        data, _ = frontmatter.parse_frontmatter(text)
+        try:
+            prefix, body = frontmatter.split_document(text)
+        except frontmatter.FrontmatterError:
+            raise ValueError('frontmatter or skill name is invalid') from None
+        if data.get('name') != name:
             raise ValueError('frontmatter or skill name is invalid')
-        prefix = '\n'.join(lines[:end + 1]) + '\n'
         if len(prefix + body) > MAX_BODY:
             raise ValueError('skill document exceeds model input limit')
         return primary, prefix, body
     except (KeyError, UnicodeError, frontmatter.FrontmatterError, ValueError) as exc:
         raise AiError(f'cannot read skill document: {exc}', 'ai-input') from None
+
+
+class Capture(NamedTuple):
+    """One safely read skill folder: its files and directories with modes, tree hash and primary document."""
+
+    files: dict
+    directories: dict
+    digest: str
+    primary: str
+    prefix: str
+
+
+def capture_skill(target: dict) -> tuple[Capture, str]:
+    """Capture ``target``'s physical folder and read its primary document: ``(capture, body)``."""
+    files, directories, digest = capture(Path(target['physical_path']))
+    primary, prefix, body = document(files, target['disabled'], target['name'])
+    return Capture(files, directories, digest, primary, prefix), body
 
 
 def _section_row(heading: str, line: int, text: str) -> dict:
@@ -145,16 +172,9 @@ def _section_row(heading: str, line: int, text: str) -> dict:
 
 def _sections(body: str) -> list[dict]:
     sections, chunk = [], []
-    heading, start, fence = 'Preamble', 1, None
-    for number, line in enumerate(body.splitlines(keepends=True), 1):
-        match = _FENCE.match(line.rstrip('\r\n'))
-        if match:
-            marker, tail = match.groups()
-            if fence is None:
-                fence = marker
-            elif marker[0] == fence[0] and len(marker) >= len(fence) and not tail.strip():
-                fence = None
-        title = _HEADING.match(line.rstrip('\r\n')) if fence is None and not match else None
+    heading, start = 'Preamble', 1
+    for number, (line, in_code) in enumerate(lines_with_code_state(body.splitlines(keepends=True)), 1):
+        title = None if in_code else HEADING.match(line.rstrip('\r\n'))
         if title:
             if chunk:
                 sections.append(_section_row(heading, start, ''.join(chunk)))
@@ -165,7 +185,7 @@ def _sections(body: str) -> list[dict]:
     return sections
 
 
-def _utf8_size(text: str) -> int:
+def utf8_size(text: str) -> int:
     try:
         return len(text.encode('utf-8'))
     except UnicodeError:
@@ -177,7 +197,7 @@ def _reference(item, existing: set) -> dict:
         raise AiError('model returned invalid reference', 'ai-bad-output', 502)
     path, text = item.get('path'), item.get('text')
     if (not isinstance(path, str) or len(path) > 200 or not _REF_PATH.fullmatch(path)
-            or path.casefold() in existing or not isinstance(text, str) or _utf8_size(text) > MAX_REF_BYTES):
+            or path.casefold() in existing or not isinstance(text, str) or utf8_size(text) > MAX_REF_BYTES):
         raise AiError('model reference has an unsafe path, collision, or oversized text', 'ai-bad-output', 502)
     existing.add(path.casefold())
     tokens, method = count_tokens(text)
@@ -197,18 +217,8 @@ def _references(answer: dict, files: dict, directories: dict) -> list[dict]:
 
 def _visible_markdown(body: str) -> str:
     body = re.sub(r'<!--.*?(?:-->|\Z)', '', body, flags=re.DOTALL)
-    visible, fence = [], None
-    for line in body.splitlines():
-        match = _FENCE.match(line)
-        if match:
-            marker, tail = match.groups()
-            if fence is None:
-                fence = marker
-            elif marker[0] == fence[0] and len(marker) >= len(fence) and not tail.strip():
-                fence = None
-            continue
-        if fence is None:
-            visible.append(re.sub(r'`+[^`]*`+', '', line))
+    visible = [re.sub(r'`+[^`]*`+', '', line)
+               for line, in_code in lines_with_code_state(body.splitlines()) if not in_code]
     return '\n'.join(visible)
 
 
@@ -221,7 +231,7 @@ def _proposal(answer, files: dict, directories: dict) -> dict:
     if not isinstance(answer, dict) or not isinstance(answer.get('body'), str):
         raise AiError('model returned no proposed body', 'ai-bad-output', 502)
     body = answer['body']
-    if not body.strip() or len(body) > MAX_BODY or _utf8_size(body) > MAX_SOURCE_FILE_BYTES:
+    if not body.strip() or len(body) > MAX_BODY or utf8_size(body) > MAX_SOURCE_FILE_BYTES:
         raise AiError('model returned an empty or oversized body', 'ai-bad-output', 502)
     refs = _references(answer, files, directories)
     for ref in refs:
@@ -255,11 +265,11 @@ def _write_candidate(root: Path, files: dict, directories: dict) -> None:
         (root / directory).chmod(directories[directory])
 
 
-def _stage(data_dir: Path, target: dict, original: dict, directories: dict, digest: str,
-           primary: str, prefix: str, proposal: dict, *, local_edit: bool = False,
-           provenance: dict | None = None) -> dict:
+def stage(data_dir: Path, target: dict, cap: Capture, proposal: dict, *, local_edit: bool = False,
+          provenance: dict | None = None) -> dict:
+    original, directories, digest = cap.files, cap.directories, cap.digest
     files = dict(original)
-    files[primary] = ((prefix + proposal['body']).encode('utf-8'), original[primary][1])
+    files[cap.primary] = ((cap.prefix + proposal['body']).encode('utf-8'), original[cap.primary][1])
     for ref in proposal['references']:
         files[ref['path']] = (ref['text'].encode('utf-8'), 0o600)
     with tempfile.TemporaryDirectory(prefix='skillsmgr-ai-candidate-') as temp:
@@ -271,7 +281,7 @@ def _stage(data_dir: Path, target: dict, original: dict, directories: dict, dige
                                                     source_value=LOCAL_EDIT_SOURCE if local_edit else CONCISE_SOURCE,
                                                     local_edit=local_edit, provenance=provenance)
     try:
-        current_files, current_directories, current_digest = _capture(Path(target['physical_path']))
+        current_files, current_directories, current_digest = capture(Path(target['physical_path']))
         if (review.get('current_hash') != digest or current_digest != digest
                 or current_files != original or current_directories != directories):
             raise AiError('skill changed while the proposal was being prepared', 'ai-conflict', 409)
@@ -290,12 +300,11 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
         target = source_update.resolve_target(Path(data_dir), name, scope, payload.get('target_path'))
     except (source_update.SourceUpdateError, ValueError, TypeError) as exc:
         raise AiError(str(exc), 'ai-input') from None
-    files, directories, digest = _capture(Path(target['physical_path']))
-    primary, prefix, body = _document(files, target['disabled'], name)
-    original_text = files[primary][0].decode('utf-8')
+    cap, body = capture_skill(target)
+    original_text = cap.files[cap.primary][0].decode('utf-8')
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'concise', estimate_only=estimate)
-    request = ('Shorten this skill and propose reference files.\n' + untrusted_block('skill', prefix + body)
+    request = ('Shorten this skill and propose reference files.\n' + untrusted_block('skill', cap.prefix + body)
                + '\nReturn JSON: {"body":"...","references":[{"path":"references/name.md","text":"..."}]}')
     answer = run.ask_json(_SYSTEM, request, max_output=4000)
     result = {'kind': 'concise', 'scope': scope, 'name': name, 'status': 'estimate',
@@ -304,13 +313,13 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
               'egress': [f'The full primary skill document for {name} goes to the configured model.'],
               'run': run.label()}
     if not estimate:
-        proposal = _proposal(answer, files, directories)
-        review = _stage(data_dir, target, files, directories, digest, primary, prefix, proposal,
-                        provenance=run.provenance('Shorten this skill', 'whole tree'))
+        proposal = _proposal(answer, cap.files, cap.directories)
+        review = stage(data_dir, target, cap, proposal,
+                       provenance=run.provenance('Shorten this skill', 'whole tree'))
         status = {'pending': 'review-required', 'blocked': 'blocked', 'no-change': 'no-change'}.get(
             review.get('review_state'), 'blocked')
         result.update({'status': status, 'proposal': proposal, 'review': review,
-                       'tokens': _counts(original_text, prefix + proposal['body'], proposal['references'])})
+                       'tokens': _counts(original_text, cap.prefix + proposal['body'], proposal['references'])})
         try:
             result['run_id'] = save_run(data_dir, result)
         except Exception:

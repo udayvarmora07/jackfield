@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import ai, ai_runs, ai_skills, ai_trigger_evidence, cli, context
+from skillsmgr import ai, ai_listing, ai_runs, ai_skills, ai_trigger_evidence, cli, context
 from tests.test_ai_features import FakeProvider, SECRET
 from tools.ai_fidelity import run as fidelity
 
@@ -343,8 +343,8 @@ class AiCliTests(unittest.TestCase):
         ai_skills.save_prompt_set(self.data, {"scope": "claude-code", "replace": True,
                                               "prompts": prompts})
         self.assertEqual(len(ai_skills.read_prompt_set(self.data, "claude-code")["prompts"]), 500)
-        listing = [{"name": f"skill-{i}", "description": "\U0001f9e0" * ai_skills.DESCRIPTION_CAP}
-                   for i in range(ai_skills.MAX_LISTED)]
+        listing = [{"name": f"skill-{i}", "description": "\U0001f9e0" * ai_listing.DESCRIPTION_CAP}
+                   for i in range(ai_listing.MAX_LISTED)]
         result = {"kind": "trigger-test", "listing_snapshot": listing, "run": {"model": "fake-model"}}
         run_id = ai_runs.save_run(self.data, result)
         self.assertEqual(ai_runs.read_run(self.data, run_id), result)

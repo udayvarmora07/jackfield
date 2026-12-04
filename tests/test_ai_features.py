@@ -17,7 +17,7 @@ from unittest import mock
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import ai, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
+from skillsmgr import ai, ai_listing, ai_settings, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
 from skillsmgr.store import Store
 from smoke_fixtures import start_server, stop_server
 
@@ -222,9 +222,9 @@ class AiFeatureTests(unittest.TestCase):
         endpoint = f"http://127.0.0.1:{self.port}"
         # This fake endpoint is not Anthropic's default, so the environment key
         # is withheld (2026-11-19 security review) until the operator opts in.
-        with mock.patch.dict(os.environ, {ai.ENV_KEY_ENDPOINT_VAR: ""}):
+        with mock.patch.dict(os.environ, {ai_settings.ENV_KEY_ENDPOINT_VAR: ""}):
             self.assertEqual(ai.public_settings(self.store.data_dir)["key_source"], "none")
-        with mock.patch.dict(os.environ, {ai.ENV_KEY_ENDPOINT_VAR: endpoint}):
+        with mock.patch.dict(os.environ, {ai_settings.ENV_KEY_ENDPOINT_VAR: endpoint}):
             public = ai.public_settings(self.store.data_dir)
         self.assertEqual(public["key_source"], "env:ANTHROPIC_API_KEY")
         self.assertNotIn("sk-from-environment", json.dumps(public))
@@ -356,7 +356,7 @@ class AiFeatureTests(unittest.TestCase):
     def test_disabled_skills_are_not_listed(self):
         doc = self.home / ".claude/skills/sql-tuning/SKILL.md"
         doc.rename(doc.with_name("SKILL.md.disabled"))
-        listing = ai_skills.build_listing("claude-code")
+        listing = ai_listing.build_listing("claude-code")
         self.assertNotIn("sql-tuning", [e["name"] for e in listing["entries"]])
         self.assertEqual(listing["hidden"], 1)
 

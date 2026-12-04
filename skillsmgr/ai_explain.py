@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .ai import AiRun, untrusted_block
 from .ai_runs import save_run
-from .ai_skills import skill_record
+from .ai_listing import skill_record
 from .ai_parse import OPINIONS, estimate_flag, items, opinion_row, quote_in, squash
 from .risk import risk_file_listing, risk_scan
 

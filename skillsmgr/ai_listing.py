@@ -1,0 +1,98 @@
+"""The skill listing one agent scope offers a model, and what may be sent of it.
+
+A skill hidden from the model (disabled, unreadable, ``disable-model-invocation``)
+is not in the listing; descriptions are capped as the agents cap them.
+"""
+from __future__ import annotations
+
+import random
+import re
+
+from . import scopes
+from .ai import AiRun
+from .ai_errors import AiError
+from .names import validate_skill_name
+
+DESCRIPTION_CAP = 1536          # Claude Code's per-entry listing cap (docs/34)
+MAX_LISTED = 600
+
+
+def unreadable(record: dict) -> bool:
+    """The loader could not read this skill, so there is no text to show a model."""
+    return any(record.get(flag) for flag in ("decode_error", "document_missing", "malformed"))
+
+
+def hidden(record: dict) -> bool:
+    """Not offered to the model by the agent: disabled, unreadable, unaddressable or opted out."""
+    if record.get("disabled") or unreadable(record) or record.get("addressable") is False:
+        return True
+    for part in ("portable_frontmatter", "frontmatter_extensions"):
+        mapping = record.get(part)
+        if isinstance(mapping, dict) and mapping.get("disable-model-invocation") is True:
+            return True
+    return False
+
+
+def listing_text(record: dict) -> str:
+    description = record.get("description") if isinstance(record.get("description"), str) else ""
+    extensions = record.get("frontmatter_extensions")
+    when = extensions.get("when_to_use") if isinstance(extensions, dict) else None
+    combined = description + ((" " + when) if isinstance(when, str) and when else "")
+    return re.sub(r"\s+", " ", combined).strip()
+
+
+def build_listing(scope_id: str) -> dict:
+    """The skills one agent scope offers a model: what it would see."""
+    if not isinstance(scope_id, str) or not scope_id or scope_id == "all":
+        raise AiError("choose one agent scope to test", "ai-input")
+    try:
+        records = scopes.scan_scope(scope_id)
+    except Exception as exc:  # noqa: BLE001 - surfaced as a clean input error
+        raise AiError(f"cannot read scope {scope_id!r}: {exc}", "ai-input") from None
+    entries, seen, skipped, over_cap = [], set(), 0, []
+    for record in records:
+        name = record.get("name")
+        if not isinstance(name, str) or name in seen:
+            continue
+        if hidden(record):
+            skipped += 1
+            continue
+        seen.add(name)
+        text = listing_text(record)
+        if len(text) > DESCRIPTION_CAP:
+            over_cap.append(name)
+        entries.append({"name": name, "description": text[:DESCRIPTION_CAP]})
+    if not entries:
+        raise AiError("this scope has no enabled, readable skills to test", "ai-input")
+    if len(entries) > MAX_LISTED:
+        raise AiError(f"this scope lists {len(entries)} skills; the trigger test supports "
+                      f"at most {MAX_LISTED}", "ai-input")
+    return {"scope": scope_id, "entries": entries, "hidden": skipped, "over_cap": over_cap,
+            "chars": sum(len(e["name"]) + len(e["description"]) + 4 for e in entries)}
+
+
+def render_listing(entries: list[dict], overrides: dict, order_seed: int) -> str:
+    ordered = list(entries)
+    # Reproduce listing permutations for a routing experiment, not a security decision.
+    random.Random(order_seed).shuffle(ordered)  # nosec B311 - experimental order control (docs/39 section 5).
+    lines = []
+    for entry in ordered:
+        description = overrides.get(entry["name"], entry["description"])
+        lines.append(f"- {entry['name']}: {description[:DESCRIPTION_CAP]}")
+    return "\n".join(lines)
+
+
+def skill_record(scope_id, name) -> dict:
+    """One skill record, or ``AiError``: an unknown scope or skill is user input."""
+    try:
+        validate_skill_name(name if isinstance(name, str) else "")
+        return scopes.get_skill(scope_id, name)
+    except Exception as exc:  # noqa: BLE001 - unknown scope or missing skill is user input
+        raise AiError(f"cannot read {name!r} in {scope_id!r}: {exc}", "ai-input") from None
+
+
+def egress(listing: dict, prompts: int, extra: list[str], run: AiRun) -> list[str]:
+    where = run.destination()
+    return [f"Names and descriptions of {len(listing['entries'])} skills in "
+            f"{listing['scope']} go to {where}.",
+            f"{prompts} test prompts go with them."] + extra

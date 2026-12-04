@@ -26,14 +26,14 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
-from . import ai_concise, ai_evals, ai_runs, ai_trials, evals, source_update, trial_stats
+from . import ai_concise, ai_evals, ai_hunks, ai_runs, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun
 from .ai_runs import evidence, save_run
 from .ai_parse import bounded_int, estimate_flag
+from .markdown_blocks import HEADING, lines_with_code_state
 from .tokens import count_tokens
 
 MARGIN = 0.10
-_REQUEST_SUMMARY = 200
 
 
 def sections(body: str) -> list[dict]:
@@ -43,20 +43,11 @@ def sections(body: str) -> list[dict]:
     higher level, so it includes its own subsections. Headings inside code
     fences are ignored. Text before the first heading is not a section.
     """
-    heads, fence, offset = [], None, 0
-    for number, line in enumerate(io.StringIO(body, newline=''), 1):
-        bare = line.rstrip('\r\n')
-        match = ai_concise._FENCE.match(bare)
-        if match:
-            marker, tail = match.groups()
-            if fence is None:
-                fence = marker
-            elif marker[0] == fence[0] and len(marker) >= len(fence) and not tail.strip():
-                fence = None
-        elif fence is None:
-            title = ai_concise._HEADING.match(bare)
-            if title:
-                heads.append((offset, len(title.group(1)), title.group(2).strip(), number))
+    heads, offset = [], 0
+    for number, (line, in_code) in enumerate(lines_with_code_state(io.StringIO(body, newline='')), 1):
+        title = None if in_code else HEADING.match(line.rstrip('\r\n'))
+        if title:
+            heads.append((offset, len(title.group(1)), title.group(2).strip(), number))
         offset += len(line)
     rows = []
     for index, (start, level, heading, line) in enumerate(heads):
@@ -78,7 +69,7 @@ def _chosen(listed: list, value):
     return listed[bounded_int(value, 0, len(listed) - 1, 'choose one of the listed sections')]
 
 
-def _library_skill(store, name) -> tuple[dict, dict, dict, str, str, str, str]:
+def _library_skill(store, name) -> tuple[dict, ai_concise.Capture, str]:
     skill_dir = ai_evals._skill_dir(store, name)
     try:
         target = source_update.resolve_target(store.data_dir, name, 'global', skill_dir)
@@ -86,9 +77,8 @@ def _library_skill(store, name) -> tuple[dict, dict, dict, str, str, str, str]:
         raise AiError(str(exc), 'ai-input') from None
     if target['disabled']:
         raise AiError('turn this skill on before testing it', 'ai-input')
-    files, directories, digest = ai_concise._capture(Path(target['physical_path']))
-    primary, prefix, body = ai_concise._document(files, False, name)
-    return target, files, directories, digest, primary, prefix, body
+    cap, body = ai_concise.capture_skill(target)
+    return target, cap, body
 
 
 def _calls(run: AiRun, cases: list, prompts: dict, documents: dict, trials: int) -> list:
@@ -168,15 +158,13 @@ def _ladder(name: str) -> list:
     ]
 
 
-def _stage_removal(store, target, files, directories, digest, primary, prefix, body, proposed, run, section):
-    provenance = run.provenance(f'Remove section "{section["heading"]}"'[:_REQUEST_SUMMARY],
-                                section['heading'][:40])
-    disk = proposed.replace('\n', '\r\n') if prefix.endswith('\r\n') else proposed
-    review = ai_concise._stage(store.data_dir, target, files, directories, digest, primary, prefix,
-                               {'body': disk, 'references': []}, local_edit=True, provenance=provenance)
-    from .ai_edit import _public_hunks
+def _stage_removal(store, target, cap, body, proposed, run, section):
+    provenance = run.provenance(f'Remove section "{section["heading"]}"', section['heading'][:40])
+    review = ai_concise.stage(store.data_dir, target, cap,
+                              {'body': ai_concise.disk_body(proposed, cap.prefix), 'references': []},
+                              local_edit=True, provenance=provenance)
     return {'review': review, 'current': body, 'proposed': proposed, 'provenance': provenance,
-            'hunks': _public_hunks(body, proposed), 'tree_hash': digest, 'target': target}
+            'hunks': ai_hunks.public_hunks(body, proposed), 'tree_hash': cap.digest, 'target': target}
 
 
 _FILLER = ('This paragraph is neutral filler of the same length as the removed text. '
@@ -274,7 +262,8 @@ def ablate(store, payload: dict) -> dict:
     """Estimate or run one ablation; a section removal is staged for review."""
     payload = payload if isinstance(payload, dict) else {}
     name = payload.get('name')
-    target, files, directories, digest, primary, prefix, body = _library_skill(store, name)
+    target, cap, body = _library_skill(store, name)
+    prefix, digest = cap.prefix, cap.digest
     listed = sections(body)
     section = _chosen(listed, payload.get('section'))
     trials = ai_trials.trial_count(payload.get('trials'))
@@ -325,7 +314,7 @@ def ablate(store, payload: dict) -> dict:
     elif result['decision'] == 'remove' and remaining.strip():
         try:
             result['proposal'] = {'kind': 'remove-section', **_stage_removal(
-                store, target, files, directories, digest, primary, prefix, body, remaining, run, section)}
+                store, target, cap, body, remaining, run, section)}
         except AiError as exc:
             result['proposal_error'] = str(exc)
     elif result['decision'] == 'remove':

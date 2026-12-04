@@ -9,8 +9,8 @@ from pathlib import Path
 
 from . import adapters, catalog, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_concise import _guard_available
-from .ai_skills import DESCRIPTION_CAP, _listing_text
+from .ai_concise import guard_available
+from .ai_listing import DESCRIPTION_CAP, listing_text, unreadable
 from .ai_runs import save_run
 from .ai_parse import estimate_flag
 from .context import bound_store
@@ -49,22 +49,11 @@ def _project(project, roots: list[Path]) -> Path:
 
 
 def _open_project(project: Path, roots: list[Path]) -> int:
-    _guard_available()
-    candidates = [root for root in roots if project == root or root in project.parents]
-    if not candidates:
+    guard_available()
+    if not any(project == root or root in project.parents for root in roots):
         raise AiError('the project is unavailable or outside managed roots', 'ai-input', 403)
-    root = max(candidates, key=lambda p: len(p.parts))
     try:
-        fd = open_directory(root)
-        try:
-            for component in project.relative_to(root).parts:
-                child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-                os.close(fd)
-                fd = child
-            return fd
-        except BaseException:
-            os.close(fd)
-            raise
+        return open_directory(project)
     except OSError:
         raise AiError('the project changed or cannot be accessed safely', 'ai-input') from None
 
@@ -143,9 +132,7 @@ def _redact_description(text: str) -> str:
 
 
 def _usable_record(record: dict) -> bool:
-    if record.get('decode_error') or record.get('document_missing') or record.get('malformed'):
-        return False
-    if record.get('addressable') is False:
+    if unreadable(record) or record.get('addressable') is False:
         return False
     try:
         validate_skill_name(record.get('name'))
@@ -171,7 +158,7 @@ def _skills(data_dir: Path, scope: str) -> list[dict]:
         if not _usable_record(record) or record['name'] in seen:
             continue
         seen.add(record['name'])
-        skills.append({'name': record['name'], 'description': _redact_description(_listing_text(record))})
+        skills.append({'name': record['name'], 'description': _redact_description(listing_text(record))})
         if len(skills) > MAX_SKILLS:
             raise AiError(f'this scope has more than {MAX_SKILLS} readable skills', 'ai-input')
     return skills

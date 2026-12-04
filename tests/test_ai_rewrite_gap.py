@@ -1,7 +1,7 @@
 """Description rewrites report their held-out gap and selection optimism."""
 import unittest
 
-from skillsmgr import ai_skills
+from skillsmgr import ai_routing, ai_skills
 
 
 def _summary(train_hits: int, hold_hits: int, total: int = 4) -> dict:
@@ -52,9 +52,9 @@ class GapTests(unittest.TestCase):
         answers = {}
         batch = [{"id": "p1"}, {"id": "p2"}]
         names = {"x"}
-        ai_skills._record_answers({"answers": 1}, batch, names, answers)
+        ai_routing.record_answers({"answers": 1}, batch, names, answers)
         self.assertEqual(answers, {})
-        ai_skills._record_answers({"answers": [
+        ai_routing.record_answers({"answers": [
             {"id": ["p1"], "skill": "x"},
             {"id": "p1", "skill": "x", "runner_up": {"name": "x"}},
             {"id": "p2", "skill": ["x"]},

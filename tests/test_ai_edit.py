@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_edit, context, source_update
+from skillsmgr import ai, ai_edit, ai_hunks, context, source_update
 from skillsmgr.sidecar_binding import PROVENANCE_FILENAME
 from skillsmgr.store import Store
 
@@ -273,14 +273,14 @@ class HunkSelectionTests(EditFixture):
         review_id = result['review']['review_id']
         first = result['hunks'][0]['id']
         created = []
-        real_stage = ai_edit.ai_concise._stage
+        real_stage = ai_edit.ai_concise.stage
 
         def stage(*args, **kwargs):
             staged = real_stage(*args, **kwargs)
             created.append(staged['review_id'])
             return staged
 
-        with patch.object(ai_edit.ai_concise, '_stage', side_effect=stage), \
+        with patch.object(ai_edit.ai_concise, 'stage', side_effect=stage), \
                 patch.object(ai_edit.source_update, 'cancel_update_review',
                              wraps=source_update.cancel_update_review) as cancel:
             cancel.side_effect = [source_update.SourceUpdateError('review-not-pending', 'gone'), None]
@@ -292,7 +292,7 @@ class HunkSelectionTests(EditFixture):
     def test_unreviewable_selection_keeps_the_full_proposal(self):
         result = self.propose()
         review_id = result['review']['review_id']
-        with patch.object(ai_edit.ai_concise, '_stage', return_value={'review_state': 'blocked', 'review_id': None}):
+        with patch.object(ai_edit.ai_concise, 'stage', return_value={'review_state': 'blocked', 'review_id': None}):
             with self.assertRaises(ai.AiError):
                 ai_edit.select_hunks(self.data, {'review_id': review_id, 'body': self.body,
                                                  'accepted': [result['hunks'][0]['id']]})
@@ -320,13 +320,13 @@ class HunkBoundTests(unittest.TestCase):
         before = 'x\n' * 2000
         after = ''.join('y\n' if i % 2 else 'x\n' for i in range(2000))
         started = time.monotonic()
-        hunks = ai_edit._hunks(before, after)
+        hunks = ai_hunks.hunks(before, after)
         self.assertLess(time.monotonic() - started, 2)
         self.assertEqual(len(hunks), 1)
-        self.assertEqual(ai_edit._merge(before, after, hunks, {hunks[0]['id']}), after)
-        self.assertEqual(ai_edit._merge(before, after, hunks, set()), before)
+        self.assertEqual(ai_hunks.merge(before, after, hunks, {hunks[0]['id']}), after)
+        self.assertEqual(ai_hunks.merge(before, after, hunks, set()), before)
 
     def test_common_ends_are_not_reported(self):
-        hunks = ai_edit._hunks('a\nb\nc\nd\n', 'a\nB\nc\nd\n')
+        hunks = ai_hunks.hunks('a\nb\nc\nd\n', 'a\nB\nc\nd\n')
         self.assertEqual([(h['line'], h['removed'], h['added']) for h in hunks], [(2, 'b\n', 'B\n')])
-        self.assertEqual(ai_edit._hunks('same\n', 'same\n'), [])
+        self.assertEqual(ai_hunks.hunks('same\n', 'same\n'), [])

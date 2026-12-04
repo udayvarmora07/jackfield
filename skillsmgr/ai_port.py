@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import key_support
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import skill_record
+from .ai_listing import skill_record
 from .ai_parse import answer_field, clip, estimate_flag, items
 from .names import validate_skill_name
 

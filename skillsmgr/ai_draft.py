@@ -9,8 +9,8 @@ from . import scopes, validator
 from .loader import scan_dir
 from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import save_run
-from .ai_skills import (DESCRIPTION_CAP, MAX_LISTED, _egress, _generation_request, _GEN_SYSTEM, _hidden,
-                        _listing_text, _route, normalize_prompts)
+from .ai_listing import DESCRIPTION_CAP, MAX_LISTED, egress, hidden, listing_text
+from .ai_routing import GEN_SYSTEM, generation_request, normalize_prompts, route
 from .ai_parse import answer_field, estimate_flag, items
 
 MAX_BRIEF = 10_000
@@ -53,10 +53,10 @@ def _scope_listing(scope: str, *, routing: bool = True) -> tuple[dict, set, Path
     entries, seen = [], set()
     for record in records:
         name = record.get('name')
-        if not isinstance(name, str) or name in seen or _hidden(record):
+        if not isinstance(name, str) or name in seen or hidden(record):
             continue
         seen.add(name)
-        entries.append({'name': name, 'description': _listing_text(record)[:DESCRIPTION_CAP]})
+        entries.append({'name': name, 'description': listing_text(record)[:DESCRIPTION_CAP]})
     if len(entries) >= MAX_LISTED:
         raise AiError('scope has no room for a draft in the routing test', 'ai-input')
     listing = {'scope': scope, 'entries': entries, 'hidden': len(records) - len(entries),
@@ -98,7 +98,7 @@ def _author_request(brief: str, name: str | None, context: str) -> str:
 def _draft_suggestions(answer: dict) -> dict:
     cases, seen = [], set()
     for row in items(answer, 'cases')[:12]:
-        if not isinstance(row, dict) or not isinstance(row.get('text'), str) or type(row.get('should_trigger')) is not bool:
+        if not isinstance(row.get('text'), str) or type(row.get('should_trigger')) is not bool:
             continue
         prompt = row['text'].strip()[:600]
         if prompt and prompt not in seen:
@@ -114,7 +114,7 @@ def _author_draft(data_dir: Path, payload: dict, scope: str, brief: str, name: s
     if not isinstance(context, str) or len(context) > MAX_CONTEXT:
         raise AiError(f'source excerpts must be at most {MAX_CONTEXT} characters', 'ai-input')
     _, names, root = _scope_listing(scope, routing=False)
-    if name and (name in names or _entry_exists(root, name)):
+    if name and _name_taken(names, root, name):
         raise AiError('a skill with this name already exists in this scope', 'ai-input', 409)
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)
@@ -130,7 +130,10 @@ def _author_draft(data_dir: Path, payload: dict, scope: str, brief: str, name: s
     return result
 
 
-def _entry_exists(root: Path, name: str) -> bool:
+def _name_taken(names: set, root: Path, name: str) -> bool:
+    """A listed skill, or any entry on disk, already uses ``name``."""
+    if name in names:
+        return True
     try:
         validator.validate_skill_name(name)
     except ValueError:
@@ -150,7 +153,7 @@ def _validate_draft(answer, requested: str | None, names: set, root: Path) -> tu
         result.add('error', str(exc), 'name')
     if requested and name != requested:
         result.add('error', 'draft name does not match the requested name', 'name')
-    if isinstance(name, str) and (name in names or _entry_exists(root, name)):
+    if isinstance(name, str) and _name_taken(names, root, name):
         result.add('error', 'a skill with this name already exists in this scope', 'name')
     if len(result.body.splitlines()) > 500:
         result.add('error', 'body must be at most 500 lines', 'body')
@@ -164,8 +167,8 @@ def _validate_draft(answer, requested: str | None, names: set, root: Path) -> tu
 def _generate(run: AiRun, listing: dict, targets: list[str], near: int) -> list[dict]:
     if not targets:
         return []
-    user = _generation_request(listing, targets, 3, near)
-    answer = run.ask_json(_GEN_SYSTEM, user, max_output=min(4000, 120 * (3 * len(targets) + near) + 200))
+    user = generation_request(listing, targets, 3, near)
+    answer = run.ask_json(GEN_SYSTEM, user, max_output=min(4000, 120 * (3 * len(targets) + near) + 200))
     if run.estimate_only:
         return ([{'text': 'x ' * 300, 'expected': n} for n in targets for _ in range(3)]
                 + [{'text': 'x ' * 300, 'expected': None} for _ in range(near)])
@@ -231,8 +234,8 @@ def _evaluate(run: AiRun, listing: dict, draft: dict, sampled: list[str]) -> dic
         return _verification([], {}, {}, name, sampled, len(listing['entries']))
     prompts = normalize_prompts(raw, {e['name'] for e in augmented['entries']})
     old_prompts = [p for p in prompts if p['expected'] in sampled]
-    before = _route(run, listing, old_prompts, {}, 0)
-    after = _route(run, augmented, prompts, {}, 0)
+    before = route(run, listing, old_prompts, {}, 0)
+    after = route(run, augmented, prompts, {}, 0)
     return _verification(prompts, before, after, name, sampled, len(listing['entries']))
 
 
@@ -243,7 +246,7 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
     if payload.get('verify') is False:
         return _author_draft(data_dir, payload, scope, brief, requested)
     listing, names, root = _scope_listing(scope)
-    if requested and (requested in names or _entry_exists(root, requested)):
+    if requested and _name_taken(names, root, requested):
         raise AiError('a skill with this name already exists in this scope', 'ai-input', 409)
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)
@@ -251,7 +254,7 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
     sampled = _sample(listing, brief)
     result = {'kind': 'draft-skill', 'scope': scope, 'status': 'estimate', 'draft': None,
               'validation': None, 'verification': None,
-              'egress': _egress(listing, 3 * (len(sampled) + 2),
+              'egress': egress(listing, 3 * (len(sampled) + 2),
                                 ['Your brief and generated draft go to the model for drafting and verification.'], run)}
     if estimate:
         draft = {'name': requested or _placeholder_name(names), 'description': 'x ' * 512}
