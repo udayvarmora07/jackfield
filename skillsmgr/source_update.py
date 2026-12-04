@@ -245,11 +245,7 @@ def _target_record(record: dict, scope: str, name: str, ambiguous: bool) -> dict
         physical_path = _resolved(record.get("physical_path") or record["path"])
     except (KeyError, SourceUpdateError):
         raise SourceUpdateError("target-not-found", "the observed target is unavailable")
-    try:
-        contained = physical_path != physical_root and physical_path.is_relative_to(physical_root)
-    except AttributeError:  # pragma: no cover - Python 3.10 fallback
-        contained = physical_path != physical_root and str(physical_path).startswith(str(physical_root) + os.sep)
-    if not contained:
+    if physical_path == physical_root or not physical_path.is_relative_to(physical_root):
         raise SourceUpdateError("target-mismatch", "the observed target is outside its scope root")
     if not _target_writable(physical_path, physical_root, record):
         raise SourceUpdateError("target-not-writable", "the observed target is not writable")
@@ -591,11 +587,8 @@ def _snapshot_folder(data_dir: Path, target: dict, snapshot_id: str) -> Path:
     folder = base / _valid_review_id(snapshot_id)
     if folder.is_symlink() or not folder.is_dir():
         raise SourceUpdateError("snapshot-not-found", "recovery snapshot was not found")
-    try:
-        if not folder.resolve().is_relative_to(base.resolve()):
-            raise SourceUpdateError("snapshot-unavailable", "recovery snapshot is outside managed storage")
-    except AttributeError:  # pragma: no cover - Python 3.10 fallback
-        pass
+    if not folder.resolve().is_relative_to(base.resolve()):
+        raise SourceUpdateError("snapshot-unavailable", "recovery snapshot is outside managed storage")
     children = [item for item in folder.iterdir() if item.is_dir() and not item.is_symlink()]
     for child in sorted(children, reverse=True):
         if (child / "SKILL.md").is_file() or (child / "SKILL.md.disabled").is_file():

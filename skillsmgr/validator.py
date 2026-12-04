@@ -351,10 +351,7 @@ def _check_layout(result: ValidationResult, body: str, skill_dir: Path) -> None:
         for candidate in candidates:
             try:
                 target = (root / candidate).resolve()
-                try:
-                    inside = target.is_relative_to(root)
-                except AttributeError:
-                    inside = str(target).startswith(str(root) + "/")
+                inside = target.is_relative_to(root)
             except (OSError, RuntimeError, ValueError):
                 if candidate == candidates[0]:
                     result.add(
@@ -457,10 +454,7 @@ def _check_links(result: ValidationResult, body: str, skill_dir: Path) -> None:
         for candidate in candidates:
             try:
                 target_path = (root / candidate).resolve()
-                try:
-                    inside = target_path.is_relative_to(root)
-                except AttributeError:
-                    inside = str(target_path).startswith(str(root) + "/")
+                inside = target_path.is_relative_to(root)
             except (OSError, RuntimeError, ValueError):
                 if candidate == candidates[0]:
                     result.add(
