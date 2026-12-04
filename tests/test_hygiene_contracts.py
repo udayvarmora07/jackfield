@@ -36,7 +36,7 @@ class HygieneContracts(unittest.TestCase):
         patched to 3 rather than building 4,097 skill directories, because the
         property under test is the decision, not the scale.
         """
-        from skillsmgr import loader
+        from skillsmgr import document_cache, loader
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -48,21 +48,21 @@ class HygieneContracts(unittest.TestCase):
                 seen.append(kwargs.get("reuse", True))
                 return real(path, **kwargs)
 
-            loader.clear_document_cache()
+            document_cache.clear_document_cache()
             try:
-                with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 3), \
+                with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 3), \
                         mock.patch.object(loader, "load_skill", spy):
                     hygiene._prepare_records(records, 10)
                 self.assertEqual(seen, [False] * 5, "above the bound, reuse must be off")
 
                 seen.clear()
-                with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 3), \
+                with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 3), \
                         mock.patch.object(loader, "load_skill", spy):
                     hygiene._prepare_records(records, 2)
                 # max_instances truncates to 2, which is now at the bound.
                 self.assertEqual(seen, [True, True], "at or below the bound, reuse stays on")
             finally:
-                loader.clear_document_cache()
+                document_cache.clear_document_cache()
 
     def test_the_reuse_decision_is_made_after_truncation(self):
         """The bound is about documents *loaded*, not records supplied.
@@ -72,7 +72,7 @@ class HygieneContracts(unittest.TestCase):
         reuse against 100. Red-first: judging against ``len(records)`` would
         switch reuse off for a batch that fits many times over.
         """
-        from skillsmgr import loader
+        from skillsmgr import document_cache, loader
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -84,15 +84,15 @@ class HygieneContracts(unittest.TestCase):
                 seen.append(kwargs.get("reuse", True))
                 return real(path, **kwargs)
 
-            loader.clear_document_cache()
+            document_cache.clear_document_cache()
             try:
-                with mock.patch.object(loader, "MAX_DOCUMENT_CACHE", 20), \
+                with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 20), \
                         mock.patch.object(loader, "load_skill", spy):
                     hygiene._prepare_records(records, 5)
                 self.assertEqual(len(seen), 5, "truncation bounds the work")
                 self.assertEqual(seen, [True] * 5, "5 loaded documents fit a 20-entry bound")
             finally:
-                loader.clear_document_cache()
+                document_cache.clear_document_cache()
 
     def test_instruction_normalization_is_narrow(self):
         self.assertEqual(

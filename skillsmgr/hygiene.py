@@ -14,7 +14,7 @@ import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
-from . import authoring, discovery_diagnostics, key_support, loader, lockfiles, paths, project_config, source_lock, validator
+from . import authoring, discovery_diagnostics, document_cache, key_support, loader, lockfiles, paths, project_config, source_lock, validator
 from .lockfiles import MAX_STRING, bounded_text as _bounded
 from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, RESOLVED_IDENTITIES, make_finding, current_home_prefix, record_identity, public_instance, record_sort_key, redacted_path
@@ -145,7 +145,7 @@ def _read_observation(record: dict, degraded: list[dict], *, reuse: bool = True)
     ``reuse`` is forwarded to :func:`loader.load_skill`'s bounded derived-record
     reuse.  The caller measures it once for the whole batch, because a scan
     holding more documents than the cache can retain evicts every entry before
-    the next pass reaches it -- see :func:`loader.document_reuse_worthwhile`.
+    the next pass reaches it -- see :func:`document_cache.document_reuse_worthwhile`.
     """
     path = _path(record)
     if path is None or ("body" in record and "content_hash" in record):
@@ -284,7 +284,7 @@ def _prepare_records(records: list[dict], max_instances: int) -> tuple[list[dict
     # and pay the bookkeeping for zero reuse -- a regression strictly worse
     # than having no cache at all.  Measured at 5,000 documents through a
     # 1,000-entry bound the second pass re-derived 5,001.
-    reuse = loader.document_reuse_worthwhile(len(prepared))
+    reuse = document_cache.document_reuse_worthwhile(len(prepared))
     for record in prepared:
         _read_observation(record, degraded, reuse=reuse)
         record["_issues"] = _validate_record(record, degraded)

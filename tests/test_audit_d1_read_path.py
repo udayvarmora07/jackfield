@@ -28,7 +28,7 @@ from pathlib import Path
 from unittest import mock
 
 from skillsmgr import context
-from skillsmgr import path_safety, registry
+from skillsmgr import document_cache, path_safety, registry, registry_provenance
 from skillsmgr.path_safety import contained_path
 from skillsmgr.registry import RegistryError, read_provenance
 from skillsmgr.store import Store
@@ -256,13 +256,13 @@ class ProvenanceSidecarProbeTests(ReadPathTestCase):
     def test_reading_a_missing_sidecar_walks_no_ancestry(self):
         skill_dir = _write_skill(self.store.skills_dir, "alpha")
         walked = []
-        real_reject = registry._reject_symlink_ancestors
+        real_reject = registry_provenance.reject_registry_symlink_ancestors
 
         def counting_reject(path):
             walked.append(str(path))
             return real_reject(path)
 
-        with mock.patch.object(registry, "_reject_symlink_ancestors", counting_reject):
+        with mock.patch.object(registry_provenance, "reject_registry_symlink_ancestors", counting_reject):
             self.assertIsNone(read_provenance(skill_dir))
 
         self.assertEqual([], walked, "the ancestry walk ran for a sidecar that does not exist")
@@ -340,30 +340,30 @@ class StoreListReuseGuardTests(ReadPathTestCase):
 
     def setUp(self):
         super().setUp()
-        from skillsmgr import loader
+        from skillsmgr import document_cache, loader
 
         self.loader = loader
-        loader.clear_document_cache()
-        self.addCleanup(loader.clear_document_cache)
+        document_cache.clear_document_cache()
+        self.addCleanup(document_cache.clear_document_cache)
 
     def test_a_store_above_the_bound_lists_everything_and_reuses_nothing(self):
         self.seed(6)
         # seed() indexes the store, which populates the reuse cache at the real
         # bound. Clear it so this measures `list()` and nothing before it.
-        self.loader.clear_document_cache()
-        with mock.patch.object(self.loader, "MAX_DOCUMENT_CACHE", 4):
+        document_cache.clear_document_cache()
+        with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 4):
             rows = self.store.list()
             self.assertEqual(6, len(rows), "turning reuse off must not change a single row")
             self.assertEqual(
-                0, self.loader.document_cache_size(),
+                0, document_cache.document_cache_size(),
                 "a batch above the bound must not populate the cache it cannot hold",
             )
 
     def test_a_store_within_the_bound_still_reuses(self):
         self.seed(4)
-        with mock.patch.object(self.loader, "MAX_DOCUMENT_CACHE", 64):
+        with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 64):
             self.store.list()
-            self.assertEqual(4, self.loader.document_cache_size())
-            self.loader.clear_document_cache()
+            self.assertEqual(4, document_cache.document_cache_size())
+            document_cache.clear_document_cache()
             self.store.list()
-            self.assertEqual(4, self.loader.document_cache_size())
+            self.assertEqual(4, document_cache.document_cache_size())
