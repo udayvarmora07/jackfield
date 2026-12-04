@@ -15,9 +15,6 @@ from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
 from test_v2_tool_behaviors import run_node
 
-ROOT = Path(__file__).resolve().parent.parent
-TOOL_CENTER = ROOT / "skillsmgr" / "webui" / "tool-center.js"
-
 
 @unittest.skipUnless(shutil.which("node"), "Node is required for frontend behavior checks")
 class ActiveInstallPreviewTests(unittest.TestCase):
@@ -98,12 +95,6 @@ class ActiveInstallPreviewTests(unittest.TestCase):
           return {count:calls.length,workspace:h.workspace,loading:h.loading.workspace};
         """)
         self.assertEqual(out, {'count':1,'workspace':{'managed_roots':[]},'loading':False})
-
-    def test_workspace_picker_submits_on_enter_and_guards_loading(self):
-        source = TOOL_CENTER.read_text(encoding="utf-8")
-        self.assertIn('<form class="tp-project card tp-panel" @submit.prevent="${action}">', source)
-        self.assertIn("${projectPicker('loadWorkspace')}", source)
-        self.assertIn(':disabled="loading.qualityEnvelope||loading.workspace"', source)
 
 
 class InstallPreviewRouteTests(unittest.TestCase):

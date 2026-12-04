@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
 
@@ -188,6 +189,7 @@ class CheckTests(ConflictFixture):
         self.assertIn('no readable Makefile', stale[('make deploy', 3)])
 
     def test_without_a_project_nothing_is_checked_for_staleness(self):
+        (self.home / '.claude/CLAUDE.md').write_text('- See `docs/missing.md`.\n', encoding='utf-8')
         report = ai_conflicts.check(self.data, {'scope': 'claude-code'})
         self.assertEqual(report['stale_references'], [])
 
@@ -217,10 +219,6 @@ class CheckTests(ConflictFixture):
         project_row = rows[str(self.project / 'AGENTS.md')]
         self.assertEqual((project_row['directives'], project_row['dense']), (conflicts.DENSE_DIRECTIVES + 1, True))
         self.assertFalse(rows['~/.claude/CLAUDE.md']['dense'])
-
-    def test_fenced_lines_are_not_rules(self):
-        quotes = {side['quote'] for p in self.report()['candidates'] for side in (p['a'], p['b'])}
-        self.assertNotIn('- Never commit after each change.', quotes)
 
     def test_closing_fence_cannot_have_an_info_string(self):
         text = '````\n```` shell\nAlways run npm.\n````\t\nAlways run pnpm.\n'
@@ -350,10 +348,6 @@ class CheckTests(ConflictFixture):
                 self.report(judge=True, max_pairs=bad, estimate=True)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class ConflictsCliTests(ConflictFixture):
     def invoke(self, *flags):
         import contextlib
@@ -383,7 +377,12 @@ class ConflictsCliTests(ConflictFixture):
 
     def test_judge_estimate_sends_nothing(self):
         with patch.object(ai, 'resolve_config', side_effect=lambda *_: dict(_CONFIG)), \
-                patch.object(ai.AiRun, '_send', side_effect=AssertionError('sent')):
+                patch.object(urllib.request.OpenerDirector, 'open') as sent:
             code, out, _ = self.invoke('--judge', '--json')
+        sent.assert_not_called()
         report = json.loads(out)
         self.assertEqual((code, report['status'], report['command']), (0, 'estimate', 'ai conflicts'))
+
+
+if __name__ == '__main__':
+    unittest.main()

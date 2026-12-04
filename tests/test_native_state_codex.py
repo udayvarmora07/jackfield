@@ -151,7 +151,7 @@ class CodexBoundsTests(CodexCase):
 
     def test_reads_the_file_once_per_batch(self):
         self.config('[[skills.config]]\nname = "deploy"\nenabled = false\n')
-        with patch.object(native_state, "_load_toml", wraps=native_state._load_toml) as spy:
+        with patch.object(native_state, "read_regular_file", wraps=native_state.read_regular_file) as spy:
             observe_codex_states([("deploy", None), ("other", None), ("x", None)], home=self.home)
         self.assertEqual(spy.call_count, 1)
 

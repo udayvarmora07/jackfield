@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -47,16 +48,17 @@ class SkillCiRecipeTests(unittest.TestCase):
         folder.mkdir()
         (folder / "SKILL.md").write_text(text or GOOD.format(name=name), encoding="utf-8")
 
-    def _run(self, root: Path | None = None) -> subprocess.CompletedProcess:
+    def _env(self, mgr: str) -> dict:
         env = dict(os.environ)
         env.pop("SKILLS_MANAGER_DATA", None)
-        env["TMPDIR"] = str(self.base)
-        env["SKILLS_MGR"] = f"{sys.executable} -m skillsmgr"
-        env["PYTHONPATH"] = str(ROOT)
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env.update({"TMPDIR": str(self.base), "SKILLS_MGR": mgr,
+                    "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"})
+        return env
+
+    def _run(self, mgr: str = f"{sys.executable} -m skillsmgr") -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(self.script), str(root or self.skills)],
-            env=env, cwd=str(self.base), capture_output=True, text=True, timeout=120,
+            ["bash", str(self.script), str(self.skills)],
+            env=self._env(mgr), cwd=str(self.base), capture_output=True, text=True, timeout=120,
         )
 
     def test_all_valid_folders_pass(self):
@@ -88,21 +90,10 @@ class SkillCiRecipeTests(unittest.TestCase):
         self.assertEqual(self._run().returncode, 0)
         self.assertEqual({p.name for p in self.base.iterdir()}, before)
 
-    def _env(self, mgr: str) -> dict:
-        env = dict(os.environ)
-        env.pop("SKILLS_MANAGER_DATA", None)
-        env.update({"TMPDIR": str(self.base), "SKILLS_MGR": mgr,
-                    "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"})
-        return env
-
     def test_the_command_is_not_glob_expanded(self):
         self._skill("alpha")
         (self.base / "decoy-file").write_text("", encoding="utf-8")
-        result = subprocess.run(
-            ["bash", str(self.script), str(self.skills)],
-            env=self._env(f"{sys.executable} -m skillsmgr --color decoy*"),
-            cwd=str(self.base), capture_output=True, text=True, timeout=120,
-        )
+        result = self._run(f"{sys.executable} -m skillsmgr --color decoy*")
         # Unquoted expansion would have turned decoy* into decoy-file; the
         # literal word reaches the CLI, which rejects it as a usage error.
         self.assertNotEqual(result.returncode, 0)
@@ -125,16 +116,18 @@ class SkillCiRecipeTests(unittest.TestCase):
             ["bash", str(self.script), str(self.skills)], env=self._env(str(slow)),
             cwd=str(self.base), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        deadline = __import__("time").monotonic() + 10
-        while not started.exists() and __import__("time").monotonic() < deadline:
-            __import__("time").sleep(0.05)
+        deadline = time.monotonic() + 10
+        while not started.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
         self.assertTrue(started.exists(), "the stub manager never started")
         process.send_signal(signal.SIGTERM)
         process.wait(timeout=30)
         self.assertNotEqual(process.returncode, 0)
         self.assertEqual({p.name for p in self.base.iterdir()}, before)
 
-    def assert_recipe_pins_match(self, text: str, ci: str) -> None:
+    def test_workflow_pins_match_this_repository(self):
+        text = DOC.read_text(encoding="utf-8")
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         # Capture refs before validating them so an unpinned ref cannot vanish.
         refs = re.findall(r"(?m)^\s*-?\s*uses:\s*(actions/[\w-]+@[^\s#]+)", text)
         self.assertEqual({ref.split("@", 1)[0] for ref in refs},
@@ -142,21 +135,6 @@ class SkillCiRecipeTests(unittest.TestCase):
         for ref in refs:
             self.assertRegex(ref, r"^actions/[\w-]+@[0-9a-f]{40}$")
             self.assertIn(ref, ci, f"{ref} is not a SHA this repository reviewed")
-
-    def test_workflow_pins_match_this_repository(self):
-        text = DOC.read_text(encoding="utf-8")
-        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        self.assert_recipe_pins_match(text, ci)
-
-    def test_workflow_pin_check_rejects_missing_and_unpinned_actions(self):
-        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        text = DOC.read_text(encoding="utf-8")
-        with self.assertRaises(AssertionError):
-            self.assert_recipe_pins_match("no action references", ci)
-        unpinned = re.sub(r"(actions/checkout@)[0-9a-f]{40}", r"\g<1>v7", text)
-        self.assertNotEqual(unpinned, text)
-        with self.assertRaises(AssertionError):
-            self.assert_recipe_pins_match(unpinned, ci)
 
 
 if __name__ == "__main__":

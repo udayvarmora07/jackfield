@@ -1,12 +1,12 @@
 """Failure paths and path handling retained by the review extraction."""
-import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import backup_sync, registry, source_update
+from skillsmgr import atomic_io, backup_sync, registry, source_update
+from skillsmgr.store import Store
 
 
 class ReviewArtifactFailures(unittest.TestCase):
@@ -16,10 +16,10 @@ class ReviewArtifactFailures(unittest.TestCase):
             (root / 'elsewhere' / 'child').mkdir(parents=True)
             (root / 'link').symlink_to(root / 'elsewhere' / 'child', target_is_directory=True)
             with self.assertRaisesRegex(backup_sync.BackupSyncError, 'path cannot contain a symlink'):
-                backup_sync._review_path(root / 'link' / '..' / 'data', 'a' * 32)
+                backup_sync.read_sync_review(root / 'link' / '..' / 'data', 'a' * 32)
 
     @unittest.skipIf(os.name == 'nt', 'Windows cannot rename a directory that holds an open file')
-    def test_source_writer_cleans_temp_after_directory_move(self):
+    def test_atomic_write_cleans_temp_after_directory_move(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             directory = root / 'review'
@@ -32,7 +32,7 @@ class ReviewArtifactFailures(unittest.TestCase):
 
             with mock.patch('skillsmgr.atomic_io.os.fsync', side_effect=move_then_fail):
                 with self.assertRaises(OSError):
-                    source_update._write_record(directory, {'status': 'pending'})
+                    atomic_io.atomic_write_text(directory / 'review.json', '{}')
             self.assertEqual([], list(moved.iterdir()))
 
     def test_registry_closes_descriptor_if_fchmod_fails(self):
@@ -52,10 +52,16 @@ class ReviewArtifactFailures(unittest.TestCase):
                 os.fstat(captured[0])
             self.assertEqual([], list(root.iterdir()))
 
-    def test_source_writer_does_not_require_fchmod(self):
+    def test_update_review_is_written_where_fchmod_is_unsupported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            with mock.patch('skillsmgr.review_artifacts.os.fchmod', side_effect=OSError('unsupported'), create=True):
-                source_update._write_record(root, {'status': 'pending'})
-            self.assertEqual(json.loads((root / 'review.json').read_text(encoding='utf-8')),
-                             {'status': 'pending'})
+            store = Store(Path(tmp) / 'data')
+            store.init_db()
+            store.create('demo', 'Use demo when testing.')
+            source = Path(tmp) / 'source'
+            source.mkdir()
+            (source / 'SKILL.md').write_text(
+                '---\nname: demo\ndescription: Use demo when testing.\n---\nnew\n', encoding='utf-8')
+            with mock.patch('os.fchmod', side_effect=OSError('unsupported'), create=True):
+                review = source_update.prepare_local_update(store.data_dir, 'demo', 'global', source)
+            stored = source_update.read_update_review(store.data_dir, review['review_id'])
+            self.assertEqual(stored['review_state'], 'pending')

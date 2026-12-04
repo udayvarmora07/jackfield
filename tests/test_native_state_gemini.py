@@ -164,10 +164,11 @@ class GeminiInputBoundsTests(GeminiNativeStateCase):
 
     def test_each_file_is_loaded_once_per_batch(self):
         self.user({'skills': {'disabled': ['one']}})
-        with patch.object(native_state, '_load', wraps=native_state._load) as loader:
+        with patch.object(native_state, 'read_regular_file',
+                          wraps=native_state.read_regular_file) as reads:
             states = observe_native_states('gemini', ['one', 'two'],
                                            home=self.home, project=self.project)
-        self.assertEqual(loader.call_count, 4)
+        self.assertEqual(reads.call_count, 4)
         self.assertEqual(states['one']['observed_setting'], 'disabled')
         self.assertEqual(states['two']['observed_setting'],
                          'not disabled by the files read')

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import hygiene
+from skillsmgr import document_cache, hygiene
 
 
 def _record(root: Path, name: str, *, scope: str = "global", body: str = "# Work\nDo the work.\n", description: str = "Use this skill when doing the work.") -> dict:
@@ -22,77 +22,20 @@ def _record(root: Path, name: str, *, scope: str = "global", body: str = "# Work
 
 
 class HygieneContracts(unittest.TestCase):
-    def test_a_batch_above_the_reuse_bound_loads_without_reuse(self):
-        """A scan larger than the reuse cache would thrash it; measure first.
+    def test_a_batch_above_the_reuse_bound_is_not_cached(self):
+        """A batch larger than the cache would evict itself before any reuse.
 
-        ``hygiene_report`` defaults ``max_instances`` to 10,000 while the
-        derived-record reuse holds 4,096, so an above-bound scan evicts every
-        entry before the next pass reaches it and pays the bookkeeping for zero
-        reuse — measured at 5,000 documents through a 1,000-entry bound, where
-        the second pass re-derived 5,001.
-
-        Red-first: before ``reuse`` was threaded through, every load defaulted
-        to ``True``, so this assertion saw ``[True, True, ...]``. The bound is
-        patched to 3 rather than building 4,097 skill directories, because the
-        property under test is the decision, not the scale.
+        The bound applies to the documents loaded, after ``max_instances``.
         """
-        from skillsmgr import document_cache, loader
-
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            records = [_record(root, f"skill-{i}") for i in range(5)]
-            real = loader.load_skill
-            seen: list[bool] = []
-
-            def spy(path, **kwargs):
-                seen.append(kwargs.get("reuse", True))
-                return real(path, **kwargs)
-
-            document_cache.clear_document_cache()
-            try:
-                with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 3), \
-                        mock.patch.object(loader, "load_skill", spy):
-                    hygiene._prepare_records(records, 10)
-                self.assertEqual(seen, [False] * 5, "above the bound, reuse must be off")
-
-                seen.clear()
-                with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 3), \
-                        mock.patch.object(loader, "load_skill", spy):
-                    hygiene._prepare_records(records, 2)
-                # max_instances truncates to 2, which is now at the bound.
-                self.assertEqual(seen, [True, True], "at or below the bound, reuse stays on")
-            finally:
+            records = [_record(Path(tmp), f"skill-{i}") for i in range(5)]
+            self.addCleanup(document_cache.clear_document_cache)
+            with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 3):
                 document_cache.clear_document_cache()
-
-    def test_the_reuse_decision_is_made_after_truncation(self):
-        """The bound is about documents *loaded*, not records supplied.
-
-        ``max_instances`` truncates before the loop, so a caller passing 10,000
-        records with ``max_instances=100`` loads 100 documents and must judge
-        reuse against 100. Red-first: judging against ``len(records)`` would
-        switch reuse off for a batch that fits many times over.
-        """
-        from skillsmgr import document_cache, loader
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            records = [_record(root, f"skill-{i}") for i in range(40)]
-            real = loader.load_skill
-            seen: list[bool] = []
-
-            def spy(path, **kwargs):
-                seen.append(kwargs.get("reuse", True))
-                return real(path, **kwargs)
-
-            document_cache.clear_document_cache()
-            try:
-                with mock.patch.object(document_cache, "MAX_DOCUMENT_CACHE", 20), \
-                        mock.patch.object(loader, "load_skill", spy):
-                    hygiene._prepare_records(records, 5)
-                self.assertEqual(len(seen), 5, "truncation bounds the work")
-                self.assertEqual(seen, [True] * 5, "5 loaded documents fit a 20-entry bound")
-            finally:
-                document_cache.clear_document_cache()
+                hygiene.hygiene_report(records, scope="global")
+                self.assertEqual(document_cache.document_cache_size(), 0)
+                hygiene.hygiene_report(records, scope="global", max_instances=2)
+                self.assertEqual(document_cache.document_cache_size(), 2)
 
     def test_instruction_normalization_is_narrow(self):
         self.assertEqual(

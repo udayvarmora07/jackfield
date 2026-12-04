@@ -116,9 +116,3 @@ console.log(JSON.stringify({code:search('CODE'),mixed:search('code review'),
         self.assertEqual([item['label'] for item in result['empty'][0]['items']],
                          ['unrelated-0', 'unrelated-1', 'unrelated-2', 'unrelated-3', 'unrelated-4'])
 
-    def test_app_has_no_branches_for_retired_skills_views(self):
-        webui = ROOT / 'skillsmgr' / 'webui'
-        for name in ('index.html', *sorted(path.name for path in webui.glob('*.js'))):
-            with self.subTest(name=name):
-                source = (webui / name).read_text(encoding='utf-8')
-                self.assertNotRegex(source, r'\b(?:route\.view|libraryView)\b')

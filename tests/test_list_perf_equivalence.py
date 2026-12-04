@@ -113,7 +113,7 @@ class ResolvedPathEquivalenceTests(ListPerfCase):
                     os.path.realpath(row["path"]), row["physical_path"], row["name"]
                 )
 
-    def test_the_memoised_realpath_matches_realpath_for_awkward_spellings(self):
+    def test_the_memoised_physical_path_matches_realpath_for_awkward_spellings(self):
         self.seed()
         claude = self.home / ".claude" / "skills"
         spellings = [
@@ -132,12 +132,12 @@ class ResolvedPathEquivalenceTests(ListPerfCase):
         for path in spellings:
             with self.subTest(path=str(path)):
                 self.assertEqual(
-                    os.path.realpath(path), scopes._memoized_realpath(str(path), memo)
+                    os.path.realpath(path), scopes.physical_path_of(str(path), memo)
                 )
         # No memo at all is the unchanged call.
         self.assertEqual(
             os.path.realpath(claude / "alias"),
-            scopes._memoized_realpath(str(claude / "alias"), None),
+            scopes.physical_path_of(str(claude / "alias")),
         )
 
     def test_a_memo_is_not_reused_across_scans(self):
@@ -151,29 +151,34 @@ class ResolvedPathEquivalenceTests(ListPerfCase):
         second = {r["name"]: r["physical_path"] for r in scopes.scan_scope("claude-code")}
         self.assertEqual(str(claude / "gamma"), second["alpha"])
 
-    @unittest.skipUnless(os.name == "posix", "the lexical shortcut answers only on POSIX; elsewhere it defers to realpath by design")
-    def test_the_lexical_shortcut_defers_whenever_it_could_differ(self):
+    @unittest.skipUnless(os.name == "posix", "the lexical shortcut answers only on POSIX")
+    def test_a_contained_path_is_realpath_or_refused(self):
         self.seed()
-        claude = str(self.home / ".claude" / "skills")
-        real = path_safety._lexical_below
-        self.assertEqual(claude + "/alpha", real(claude, ("alpha",)))
-        self.assertEqual(
-            str(self.home / ".agents/skills/apps/web/nested"),
-            real(str(self.home / ".agents/skills"), ("apps", "web", "nested")),
-        )
-        for parts in (
-            ("alias",),  # a link
-            ("dangling",),
-            ("missing",),  # absent
-            ("alpha", "SKILL.md", "x"),  # below a file
-            ("..",),
-            (".",),
-            ("",),
-            ("a/b",),
-            ("alpha\0",),
+        claude = (self.home / ".claude" / "skills").resolve()
+        agents = (self.home / ".agents" / "skills").resolve()
+        for root, parts, contained in (
+            (claude, ("alpha",), True),
+            (agents, ("apps", "web", "nested"), True),
+            (claude, ("alias",), True),
+            (claude, ("missing",), True),
+            (claude, ("alpha", "SKILL.md", "x"), True),
+            (claude, (".",), True),
+            (claude, ("",), True),
+            (claude, ("a/b",), True),
+            (claude, ("..",), False),
+            (claude, ("dangling",), False),
+            (claude, ("escapee",), False),
+            (claude, ("alpha\0",), False),
         ):
             with self.subTest(parts=parts):
-                self.assertIsNone(real(claude, parts))
+                if contained:
+                    self.assertEqual(
+                        os.path.realpath(root.joinpath(*parts)),
+                        str(path_safety.contained_path_under(root, *parts)),
+                    )
+                else:
+                    with self.assertRaises(ValueError):
+                        path_safety.contained_path_under(root, *parts)
 
     def test_contained_entry_keeps_the_named_entry_and_still_rejects_escapes(self):
         self.seed()
@@ -191,14 +196,17 @@ class ResolvedPathEquivalenceTests(ListPerfCase):
             str(path_safety.contained_path_under(resolved, "alias")),
         )
 
-    def test_a_global_row_path_is_the_contained_path_of_its_name(self):
+    def test_a_global_row_without_a_path_gets_the_contained_one_or_none(self):
         self.seed()
         resolved = self.store.skills_dir.resolve()
+        good, bad = {"name": "alpha"}, {"name": "Not_Canonical"}
+        for row in (good, bad):
+            scopes.stamp_global_row(row, self.store, str(resolved))
         self.assertEqual(
-            str(path_safety.safe_skill_path(self.store.skills_dir, "alpha")),
-            scopes._global_row_path("alpha", resolved),
+            str(path_safety.safe_skill_path(self.store.skills_dir, "alpha")), good["path"]
         )
-        self.assertIsNone(scopes._global_row_path("Not_Canonical", resolved))
+        # One unaddressable row name must not abort an aggregate listing.
+        self.assertIsNone(bad["path"])
 
 
 class ProbeAndValidatorTests(ListPerfCase):
@@ -295,7 +303,6 @@ class ListEndpointEquivalenceTests(ListPerfCase):
         _, _, raw = self.request("GET", _LIST)
         parsed = json.loads(raw)
         self.assertEqual(json.dumps(parsed, separators=(",", ":")).encode(), raw)
-        self.assertEqual(parsed, json.loads(json.dumps(parsed)))
         # Only list pages opt in; a single value keeps the established spelling.
         self.assertEqual(b'{"ok": true}', json_bytes({"ok": True}))
         self.assertEqual(b'{"ok":true}', json_bytes({"ok": True}, compact=True))
