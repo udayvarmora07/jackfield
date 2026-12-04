@@ -30,21 +30,21 @@ def verify_project_lock(project_root: str | Path) -> dict:
     """Return lock evidence and whether all entries were verified, without writes."""
     project = Path(project_root).expanduser()
     lock = lockfiles.read_lock(project / lockfiles.PROJECT_LOCK_FILENAME, kind="project")
-    token = lockfiles._REQUEST_BUDGET.set(lockfiles._RequestBudget())
+    token = lockfiles.REQUEST_BUDGET.set(lockfiles.RequestBudget())
     try:
-        result = lockfiles._evaluated_lock(
+        result = lockfiles.evaluated_lock(
             lock, project / ".agents" / "skills",
             "portable" if lock.get("version") == 2 else "computed",
         )
     finally:
-        lockfiles._REQUEST_BUDGET.reset(token)
+        lockfiles.REQUEST_BUDGET.reset(token)
     for row, entry in zip(result["entries"], lock["entries"]):
         skill = project / ".agents" / "skills" / entry["installed_name"]
         if row["present"] and not _has_contained_document(skill):
             row["present"] = False
             row["hash_status"] = "missing"
             row["hash_reason"] = "the installed skill has no SKILL.md"
-    result["counts"] = lockfiles._counts(result["entries"])
+    result["counts"] = lockfiles.counts(result["entries"])
     result["verified"] = (
         result["state"] == "ok" and not result["omitted"] and
         not result["name_collisions"] and
@@ -64,7 +64,7 @@ def _read_document(project):
     except FileNotFoundError:
         return None, {"version": 2, "skills": {}}
     try:
-        document = json.loads(raw.decode("utf-8"), object_pairs_hook=lockfiles._unique_lock_object)
+        document = json.loads(raw.decode("utf-8"), object_pairs_hook=lockfiles.unique_lock_object)
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise lockfiles.LockfileError("invalid lockfile JSON") from exc
     if (not isinstance(document, dict) or type(document.get("version")) is not int or
@@ -134,12 +134,12 @@ def _write_plan(project_root, names, local_sources):
         raise lockfiles.LockfileError("local sources must name selected skills")
     before, document = _read_document(project)
     original = json.dumps(document, ensure_ascii=False, indent=2)
-    token = lockfiles._REQUEST_BUDGET.set(lockfiles._RequestBudget())
+    token = lockfiles.REQUEST_BUDGET.set(lockfiles.RequestBudget())
     try:
         for name in names:
             _update_entry(project, document, name, sources)
     finally:
-        lockfiles._REQUEST_BUDGET.reset(token)
+        lockfiles.REQUEST_BUDGET.reset(token)
     updated = json.dumps(document, ensure_ascii=False, indent=2)
     after = before if before is not None and original == updated else (updated + "\n").encode("utf-8")
     if len(after) > lockfiles.MAX_LOCK_BYTES:
@@ -328,7 +328,7 @@ def _read_lock_receipt(path, project):
         raw, info = read_regular_file_with_stat(path, lockfiles.MAX_LOCK_BYTES * 2, follow_symlinks=False)
         if os.name == "posix" and info.st_mode & 0o077:
             raise ValueError("project lock backup must be private")
-        receipt = json.loads(raw, object_pairs_hook=lockfiles._unique_lock_object)
+        receipt = json.loads(raw, object_pairs_hook=lockfiles.unique_lock_object)
         before = None if receipt["before"] is None else base64.b64decode(receipt["before"], validate=True)
         if type(receipt["mode"]) is not int or not 0 <= receipt["mode"] <= 0o7777:
             raise ValueError("project lock receipt has invalid permissions")

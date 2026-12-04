@@ -17,13 +17,13 @@ from pathlib import Path
 from . import authoring, discovery_diagnostics, key_support, loader, lockfiles, paths, project_config, source_lock, validator
 from .lockfiles import MAX_STRING, bounded_text as _bounded
 from .tokens import DEFAULT_WINDOW, estimate, window_name
-from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, _RESOLVED_IDENTITIES, _finding, _home_prefix, _identity, _public_instance, _record_sort_key, _redacted_path
-from .hygiene_base import THIN_DESCRIPTION_CHARS, _json_default  # noqa: F401  re-exported for callers and tools
+from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, RESOLVED_IDENTITIES, make_finding, current_home_prefix, record_identity, public_instance, record_sort_key, redacted_path
+from .hygiene_base import THIN_DESCRIPTION_CHARS, json_default  # noqa: F401  re-exported for callers and tools
 from .hygiene_claude import claude_skill_listing  # noqa: F401  public re-export
-from .hygiene_claude import _agents_bridge_section, _claude_listing_section, _note_listing_scope
-from .hygiene_codex import _codex_config_section, _codex_listing_section
-from .hygiene_opencode import _autoinvoke_conflict_findings, _opencode_size_findings
-from .hygiene_plugins import MAX_SKILLS_DIR_PLUGINS, _plugin_member_findings, _skills_dir_plugins_section
+from .hygiene_claude import agents_bridge_section, claude_listing_section, note_listing_scope
+from .hygiene_codex import codex_config_section, codex_listing_section
+from .hygiene_opencode import autoinvoke_conflict_findings, opencode_size_findings
+from .hygiene_plugins import MAX_SKILLS_DIR_PLUGINS, plugin_member_findings, skills_dir_plugins_section
 
 
 MAX_PAIRS = 100_000
@@ -97,10 +97,10 @@ def _deduplicate_physical_instances(records: list[dict]) -> list[dict]:
     for original in records:
         if not isinstance(original, dict):
             continue
-        grouped[_identity(original)].append(dict(original))
+        grouped[record_identity(original)].append(dict(original))
     result = []
     for physical in sorted(grouped):
-        aliases = sorted(grouped[physical], key=_record_sort_key)
+        aliases = sorted(grouped[physical], key=record_sort_key)
         # Prefer the observation with the richest body/hash/validation data,
         # using scope/path only as deterministic tie breakers.
         chosen = max(
@@ -110,12 +110,12 @@ def _deduplicate_physical_instances(records: list[dict]) -> list[dict]:
                 int(bool(item.get("content_hash"))),
                 int(bool(item.get("metadata_hash"))),
                 int(bool(item.get("description"))),
-                tuple(reversed(_record_sort_key(item))),
+                tuple(reversed(record_sort_key(item))),
             ),
         )
         chosen["_aliases"] = [_alias_observation(alias) for alias in aliases]
         result.append(chosen)
-    return sorted(result, key=_record_sort_key)
+    return sorted(result, key=record_sort_key)
 
 
 def _alias_observation(alias: dict) -> dict:
@@ -153,7 +153,7 @@ def _read_observation(record: dict, degraded: list[dict], *, reuse: bool = True)
     try:
         if not path.exists():
             degraded.append({
-                "instance": _bounded(_identity(record)),
+                "instance": _bounded(record_identity(record)),
                 "section": "filesystem-observation",
                 "reason": "observed skill path disappeared before hygiene analysis",
                 "truncated": False,
@@ -163,7 +163,7 @@ def _read_observation(record: dict, degraded: list[dict], *, reuse: bool = True)
             return
     except OSError as exc:
         degraded.append({
-            "instance": _bounded(_identity(record)),
+            "instance": _bounded(record_identity(record)),
             "section": "filesystem-observation",
             "reason": _bounded(str(exc)),
         })
@@ -173,7 +173,7 @@ def _read_observation(record: dict, degraded: list[dict], *, reuse: bool = True)
         observed = loader.load_skill(path, include_husks=True, reuse=reuse)
     except Exception as exc:  # a single disappearing/readable entry is bounded
         degraded.append({
-            "instance": _bounded(_identity(record)),
+            "instance": _bounded(record_identity(record)),
             "section": "filesystem-observation",
             "reason": _bounded(str(exc)),
         })
@@ -254,7 +254,7 @@ def _validate_record(record: dict, degraded: list[dict]) -> list[dict]:
         return [_issue_dict(issue) for issue in result.issues]
     except Exception as exc:
         degraded.append({
-            "instance": _bounded(_identity(record)),
+            "instance": _bounded(record_identity(record)),
             "section": "validation",
             "reason": _bounded(str(exc)),
         })
@@ -296,7 +296,7 @@ def _prepare_records(records: list[dict], max_instances: int) -> tuple[list[dict
 
 
 def _public_observation(record: dict) -> dict:
-    result = _public_instance(record)
+    result = public_instance(record)
     for key in ("chars", "lines"):
         if key in record:
             result[key] = int(record.get(key, 0) or 0)
@@ -311,7 +311,7 @@ def _validation_findings(records: list[dict]) -> list[dict]:
         issues = record.get("_issues", [])
         structural = []
         if record.get("document_missing"):
-            findings.append(_finding(
+            findings.append(make_finding(
                 "missing-document", "error", "observed",
                 f"{record.get('name', '')} has no skill document",
                 "The observed skill directory has neither SKILL.md nor SKILL.md.disabled.",
@@ -319,7 +319,7 @@ def _validation_findings(records: list[dict]) -> list[dict]:
                 "Inspect the exact physical directory and restore one primary document deliberately.",
             ))
         if record.get("decode_error"):
-            findings.append(_finding(
+            findings.append(make_finding(
                 "unreadable-document", "error", "observed",
                 f"{record.get('name', '')} cannot be read as a clean document",
                 "The primary document is unreadable, non-UTF-8, or otherwise carries a loader read error.",
@@ -327,7 +327,7 @@ def _validation_findings(records: list[dict]) -> list[dict]:
                 "Inspect the exact physical document and re-save it as valid UTF-8 if appropriate.",
             ))
         if record.get("document_conflict"):
-            findings.append(_finding(
+            findings.append(make_finding(
                 "document-conflict", "error", "observed",
                 f"{record.get('name', '')} has conflicting documents",
                 "Both SKILL.md and SKILL.md.disabled are present, so the active document is ambiguous.",
@@ -337,7 +337,7 @@ def _validation_findings(records: list[dict]) -> list[dict]:
         if record.get("link_escape"):
             structural.append({"level": "error", "key": "path", "message": _bounded(record.get("decode_error", "skill path escapes its scope"))})
         if record.get("addressable") is False:
-            findings.append(_finding(
+            findings.append(make_finding(
                 "unaddressable", "warning", "observed",
                 f"{record.get('name', '')} cannot be addressed by name",
                 "The directory is readable but its name does not satisfy the manager's canonical skill-name rule.",
@@ -352,7 +352,7 @@ def _validation_findings(records: list[dict]) -> list[dict]:
         if record.get("malformed") and not structural and not record.get("document_conflict"):
             structural.append({"level": "error", "key": "document", "message": "loader marked the document malformed"})
         if structural:
-            findings.append(_finding(
+            findings.append(make_finding(
                 "validation", "error", "observed",
                 f"{record.get('name', '')} has validation errors",
                 "The existing validator reported one or more error-level issues for this physical instance.",
@@ -369,7 +369,7 @@ def _parse_risk_findings(records: list[dict]) -> list[dict]:
         issues = [issue for issue in record.get("_issues", [])
                   if issue.get("message") in validator.SILENT_FAILURE_MESSAGES]
         if issues:
-            findings.append(_finding(
+            findings.append(make_finding(
                 "agent-parse-risk", "warning", "observed",
                 f"{record.get('name', '')} may be skipped by an agent's frontmatter parser",
                 "This tool reads the document, but a stricter agent parser drops frontmatter like this, "
@@ -406,7 +406,7 @@ def _duplicate_findings(records: list[dict]) -> list[dict]:
             identical = [item for item in group if item.get("content_hash") == content_hash]
             if len(identical) < 2:
                 continue
-            findings.append(_finding(
+            findings.append(make_finding(
                 "same-name-identical", "info", "observed",
                 f"{name} is identical across {len(identical)} physical copies",
                 "Distinct physical instances with the same observed name have the same complete primary-document hash.",
@@ -414,7 +414,7 @@ def _duplicate_findings(records: list[dict]) -> list[dict]:
                 "Inspect the exact copies and retain or converge them deliberately; no winner is selected.",
             ))
         if len(hashes) > 1:
-            findings.append(_finding(
+            findings.append(make_finding(
                 "divergent-name", "warning", "observed",
                 f"{name} differs across {len(group)} physical copies",
                 "The observed primary-document hashes are not equal; consumer precedence and effective load are not inferred.",
@@ -436,7 +436,7 @@ def _duplicate_findings(records: list[dict]) -> list[dict]:
         group = by_hash[content_hash]
         names = {str(item.get("name", "")) for item in group}
         if len(group) > 1 and len(names) > 1:
-            findings.append(_finding(
+            findings.append(make_finding(
                 "exact-document-duplicate", "info", "observed",
                 f"{len(group)} differently named copies share one document",
                 "Distinct physical instances with different observed names have the same complete primary-document hash.",
@@ -453,7 +453,7 @@ def _duplicate_findings(records: list[dict]) -> list[dict]:
         names = {str(item.get("name", "")) for item in group}
         documents = {item.get("content_hash") for item in group if item.get("content_hash")}
         if len(group) > 1 and len(names) > 1 and len(documents) > 1:
-            findings.append(_finding(
+            findings.append(make_finding(
                 "exact-instruction-duplicate", "info", "observed",
                 f"{len(group)} differently named copies share one instruction body",
                 "Non-empty instruction bodies match after only line-ending, trailing-space, and outer-blank-line normalization.",
@@ -521,7 +521,7 @@ def near_duplicate_candidates(
         raise HygieneError("max_pairs must be a positive integer")
     if isinstance(max_results, bool) or not isinstance(max_results, int) or max_results < 1:
         raise HygieneError("max_results must be a positive integer")
-    ordered = sorted((dict(record) for record in records if isinstance(record, dict)), key=_record_sort_key)
+    ordered = sorted((dict(record) for record in records if isinstance(record, dict)), key=record_sort_key)
     features = [_features(record) for record in ordered]
     pairs, candidate_truncated = _candidate_pairs(features, max_pairs)
     results = []
@@ -568,7 +568,7 @@ def near_duplicate_candidates(
             "shared_description_tokens": sorted(shared_descriptions)[:MAX_SHARED_FEATURES],
             "reason": "shared normalized name features or description tokens exceed the documented heuristic threshold",
         })
-    results.sort(key=lambda item: (-item["similarity"], _identity(item["records"][0]), _identity(item["records"][1])))
+    results.sort(key=lambda item: (-item["similarity"], record_identity(item["records"][0]), record_identity(item["records"][1])))
     result_truncated = len(results) > max_results
     return {
         "candidates": results[:max_results],
@@ -615,7 +615,7 @@ def _reference_findings(records: list[dict]) -> list[dict]:
         if not issues:
             continue
         severity = "error" if any(item.get("level") == "error" for item in issues) else "warning"
-        findings.append(_finding(
+        findings.append(make_finding(
             "broken-reference", severity, "observed",
             f"{record.get('name', '')} has broken references",
             "The existing validator reported missing, unresolvable, out-of-root, or missing-layout targets.",
@@ -642,7 +642,7 @@ def _description_findings(records: list[dict]) -> list[dict]:
         if not description.strip() and not messages:
             messages = [{"level": "error", "key": "description", "message": "description is missing or empty"}]
         severity = "error" if any(item.get("level") == "error" for item in messages) else "warning"
-        findings.append(_finding(
+        findings.append(make_finding(
             "activation-description", severity, "observed",
             f"{record.get('name', '')} has activation-description evidence",
             "The existing description guidance reports missing context, vague filler, invalid content, or a short description.",
@@ -734,7 +734,7 @@ def _key_finding(key: str, documenting: list[str], missing: list[str],
         )
     if sources:
         explanation += " Source: " + ", ".join(sources) + "."
-    return _finding(
+    return make_finding(
         "ignored-frontmatter", "info", "documented", title, explanation, records,
         evidence,
         "Review whether this key is needed; it only has effect where documented.",
@@ -824,7 +824,7 @@ def _context_findings(records: list[dict]) -> tuple[list[dict], list[dict]]:
             )
         ]
         if over_tokens or over_lines or validator_issues:
-            findings.append(_finding(
+            findings.append(make_finding(
                 "context-over-limit", "warning", "observed",
                 f"{record.get('name', '')} exceeds a documented body limit",
                 "The validator's existing progressive-disclosure thresholds identify unusually large body context.",
@@ -850,7 +850,7 @@ def _source_lock_status(record: dict, path: str, degraded: list[dict]) -> dict:
     try:
         return source_lock.source_lock_status(path)
     except Exception as exc:
-        degraded.append({"instance": _bounded(_identity(record)), "section": "source-lock", "reason": _bounded(str(exc))})
+        degraded.append({"instance": _bounded(record_identity(record)), "section": "source-lock", "reason": _bounded(str(exc))})
         return {"state": "inaccessible", "error": str(exc)}
 
 
@@ -859,7 +859,7 @@ def _source_lock_finding(record: dict, status: dict) -> dict:
     state = status.get("state", "inaccessible")
     lock = status.get("lock") if isinstance(status.get("lock"), dict) else {}
     if state == "changed":
-        return _finding(
+        return make_finding(
             "source-lock-drift", "warning", "observed",
             f"{record.get('name', '')} differs from its source lock",
             "The installed tree differs from the recorded source-lock content hash.",
@@ -867,7 +867,7 @@ def _source_lock_finding(record: dict, status: dict) -> dict:
             "Inspect the exact source/update review before applying any deliberate change.",
         )
     if state == "inaccessible":
-        return _finding(
+        return make_finding(
             "source-lock-inaccessible", "warning", "observed",
             f"{record.get('name', '')} source evidence is inaccessible",
             "The source-lock sidecar or current tree could not be safely read or manifested.",
@@ -875,7 +875,7 @@ def _source_lock_finding(record: dict, status: dict) -> dict:
             "Inspect the exact physical directory and source-lock sidecar permissions manually.",
         )
     if state == "unbound":
-        return _finding(
+        return make_finding(
             "source-lock-unbound", "warning", "observed",
             f"{record.get('name', '')} source-lock sidecar is not bound to this install",
             "No binding recorded in the manager's private data directory matches this sidecar, so it may have been forged or copied from another install.",
@@ -887,7 +887,7 @@ def _source_lock_finding(record: dict, status: dict) -> dict:
             },
             "Treat this source evidence as unverified until a reviewed source/update is applied here.",
         )
-    return _finding(
+    return make_finding(
         "source-lock-evidence", "info", "observed",
         f"{record.get('name', '')} has source-lock evidence",
         "A source identity and recorded content hash are present; this is evidence, not a safety or trust verdict.",
@@ -1000,7 +1000,7 @@ def _lockfile_section(
             project_root=project_root,
             xdg_state_home=xdg_state_home,
         )
-        return _redact_lockfile_paths(evidence, _home_prefix(resolved_home))
+        return _redact_lockfile_paths(evidence, current_home_prefix(resolved_home))
     except Exception as exc:  # bounded evidence, never a report failure
         reason = _bounded(str(exc))
         degraded.append({"section": "lockfiles", "reason": reason})
@@ -1015,20 +1015,20 @@ def _redact_lockfile_paths(evidence: dict, home_prefix: str) -> dict:
             continue
         for key in ("path", "installed_root"):
             if lock.get(key):
-                lock[key] = _redacted_path(lock[key], home_prefix)
+                lock[key] = redacted_path(lock[key], home_prefix)
         for row in lock.get("entries") or []:
             if isinstance(row, dict) and row.get("installed_path"):
-                row["installed_path"] = _redacted_path(row["installed_path"], home_prefix)
+                row["installed_path"] = redacted_path(row["installed_path"], home_prefix)
         _redact_collision_paths(lock.get('name_collisions', []), home_prefix)
     for signal in evidence.get("unavailable_signals") or []:
         if isinstance(signal, dict) and signal.get("path"):
-            signal["path"] = _redacted_path(signal["path"], home_prefix)
+            signal["path"] = redacted_path(signal["path"], home_prefix)
     return evidence
 
 
 def _redact_collision_paths(collisions, home_prefix):
     for collision in collisions:
-        collision['installed_path'] = _redacted_path(collision['installed_path'], home_prefix)
+        collision['installed_path'] = redacted_path(collision['installed_path'], home_prefix)
 
 
 def _lockfile_path_findings(section):
@@ -1037,7 +1037,7 @@ def _lockfile_path_findings(section):
         lock = section.get(kind, {})
         collisions = lock.get('name_collisions', [])
         if collisions:
-            findings.append(_finding(
+            findings.append(make_finding(
                 'lockfile-name-collision', 'warning', 'observed',
                 f'{kind.title()} lock names map to the same installed folder',
                 'Different declared skill names normalize to one local folder. Per-entry '
@@ -1047,7 +1047,7 @@ def _lockfile_path_findings(section):
             ))
         uncertain = [row for row in lock.get('entries', []) if _uncertain_source_path(row)]
         if uncertain:
-            findings.append(_finding(
+            findings.append(make_finding(
                 'lockfile-source-path', 'info', 'partial',
                 f'{kind.title()} lock source paths need review',
                 'A source-path declaration has an unknown type, parent segments or an oversized value. '
@@ -1088,7 +1088,7 @@ def _codex_project_section(scope, project_root, unavailable):
         unavailable.append({'signal': 'codex-project-config-partial', 'explanation': 'Project declaration evidence is incomplete; document coverage is separate.'})
     if section['state'] != 'observed' or not (section['rules'] or section['include_instructions'] is False):
         return section, []
-    finding = _finding(
+    finding = make_finding(
         'codex-project-skill-config', 'info', 'partial',
         'Codex project skill declarations need session verification',
         'Skill settings were observed in the supplied project config. Issue #24237 reports '
@@ -1110,7 +1110,7 @@ def _grouped_personal_section(scope, home, unavailable):
         unavailable.append({'signal': 'claude-grouped-personal-folders', 'explanation': 'Group inspection was incomplete or unsafe; these folders are outside the flat document inventory.'})
     if not section['groups']:
         return section, []
-    finding = _finding(
+    finding = make_finding(
         'claude-grouped-personal-folders', 'info', 'partial',
         'Grouped personal skill folders need discovery review',
         'Nested primary-document folders were observed below personal group directories '
@@ -1135,7 +1135,7 @@ def hygiene_report(
     window: str = DEFAULT_WINDOW,
 ) -> dict:
     """Build a stable JSON-safe read-only hygiene report."""
-    token = _RESOLVED_IDENTITIES.set({})
+    token = RESOLVED_IDENTITIES.set({})
     try:
         return _hygiene_report(
             records,
@@ -1145,7 +1145,7 @@ def hygiene_report(
             **_report_extras(project_root, home, xdg_state_home),
         )
     finally:
-        _RESOLVED_IDENTITIES.reset(token)
+        RESOLVED_IDENTITIES.reset(token)
 
 
 def _hygiene_report(
@@ -1161,13 +1161,13 @@ def _hygiene_report(
     prepared, degraded = _prepare_records(records, max_instances)
     unavailable = _unavailable_signals()
     findings = _validation_findings(prepared)
-    findings.extend(authoring._authoring_hint_findings(prepared))
+    findings.extend(authoring.authoring_hint_findings(prepared))
     findings.extend(_parse_risk_findings(prepared))
     findings.extend(_duplicate_findings(prepared))
     near = near_duplicate_candidates(prepared)
     for item in near["candidates"]:
         pair = item["records"]
-        findings.append(_finding(
+        findings.append(make_finding(
             "near-duplicate", "info", "heuristic",
             f"{pair[0].get('name', '')} and {pair[1].get('name', '')} may overlap",
             "Differently named readable instances passed the bounded local text-feature heuristic; this is not a confirmed duplicate.",
@@ -1196,7 +1196,7 @@ def _hygiene_report(
         xdg_state_home=xdg_state_home,
     )
     findings.extend(_lockfile_path_findings(lockfile_section))
-    claude_listing, listing_findings = _claude_listing_section(
+    claude_listing, listing_findings = claude_listing_section(
         prepared,
         home=home,
         project_root=project_root,
@@ -1204,19 +1204,19 @@ def _hygiene_report(
         degraded=degraded,
     )
     findings.extend(listing_findings)
-    _note_listing_scope(unavailable, claude_listing)
-    agents_bridge, bridge_findings = _agents_bridge_section(
+    note_listing_scope(unavailable, claude_listing)
+    agents_bridge, bridge_findings = agents_bridge_section(
         prepared, scope=scope, home=home, degraded=degraded
     )
     findings.extend(bridge_findings)
-    codex_config, codex_findings = _codex_config_section(scope, home)
+    codex_config, codex_findings = codex_config_section(scope, home)
     findings.extend(codex_findings)
-    codex_listing, codex_listing_findings = _codex_listing_section(prepared, home=home, window=window)
+    codex_listing, codex_listing_findings = codex_listing_section(prepared, home=home, window=window)
     findings.extend(codex_listing_findings)
-    findings.extend(_opencode_size_findings(prepared))
-    findings.extend(_autoinvoke_conflict_findings(prepared))
-    findings.extend(_plugin_member_findings(prepared, home))
-    skills_dir_plugins = _skills_dir_plugins_section(scope, home, degraded)
+    findings.extend(opencode_size_findings(prepared))
+    findings.extend(autoinvoke_conflict_findings(prepared))
+    findings.extend(plugin_member_findings(prepared, home))
+    skills_dir_plugins = skills_dir_plugins_section(scope, home, degraded)
     codex_project, project_findings = _codex_project_section(scope, project_root, unavailable)
     findings.extend(project_findings)
     grouped_personal, grouped_findings = _grouped_personal_section(scope, home, unavailable)

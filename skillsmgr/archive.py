@@ -808,7 +808,7 @@ def commit_staged_skill(
     if dest_exists:
         if not replace:
             return False, None
-        if not _compatible_destination(source, dest):
+        if not compatible_destination(source, dest):
             return False, "the destination must be an unlinked skill directory"
 
     transaction = None
@@ -848,14 +848,14 @@ def _stage_replacement(source: Path, dest: Path, *, copytree, copyfile, rmtree) 
     return transaction
 
 
-def _compatible_destination(source: Path, dest: Path) -> bool:
+def compatible_destination(source: Path, dest: Path) -> bool:
     return not dest.is_symlink() and (dest.is_dir() if source.is_dir() else dest.is_file())
 
 
 def check_full_destination(source: Path, dest: Path, *, replace: bool) -> bool:
     """Return whether the exact destination exists and can be replaced if requested."""
     exists = os.path.lexists(dest)
-    if exists and replace and not _compatible_destination(source, dest):
+    if exists and replace and not compatible_destination(source, dest):
         raise ArchiveError(f"cannot replace full archive destination {dest}: expected an unlinked entry of the same type")
     return exists
 

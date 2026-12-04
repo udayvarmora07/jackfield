@@ -7,7 +7,7 @@ from pathlib import Path
 from . import loader, native_state
 from .lockfiles import bounded_text as _bounded
 from .tokens import DEFAULT_WINDOW, WINDOWS, count_tokens
-from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, _finding, _frontmatter_value, _home_prefix, _identity, _memoized_identity, _record_scopes, _record_sort_key, _redacted_path
+from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, make_finding, frontmatter_value, current_home_prefix, record_identity, memoized_identity, record_scopes, record_sort_key, redacted_path
 
 
 #: Claude Code scope ids.  ``claude-code`` is the personal ``~/.claude/skills``
@@ -36,7 +36,7 @@ LISTING_CANDIDATE_WORDING = (
 
 def _listing_path(record: dict, home_prefix: str) -> str:
     """A bounded, home-redacted path for the listing evidence."""
-    return _redacted_path(record.get("physical_path") or record.get("path") or "", home_prefix)
+    return redacted_path(record.get("physical_path") or record.get("path") or "", home_prefix)
 
 
 def _listing_description(record: dict) -> str:
@@ -63,7 +63,7 @@ def _scan_project_claude_listing(project_root, degraded: list[dict]) -> list[dic
         row["scope_label"] = "Project .claude"
         row["consumer"] = "claude-code"
         row["path"] = row.get("path") or str(root / str(row.get("name", "")))
-        row["physical_path"] = _memoized_identity(row["path"])
+        row["physical_path"] = memoized_identity(row["path"])
     return rows
 
 
@@ -72,17 +72,17 @@ def _claude_listing_records(prepared: list[dict], project_root,
     """Split observed instances into Claude Code's personal and project roots."""
     personal, project = [], []
     for record in prepared:
-        scopes = _record_scopes(record)
+        scopes = record_scopes(record)
         if _CLAUDE_PERSONAL_SCOPE in scopes:
             personal.append(record)
         elif _CLAUDE_PROJECT_SCOPE in scopes and project_root is None:
             project.append(record)
-    seen = {_identity(record) for record in personal + project}
+    seen = {record_identity(record) for record in personal + project}
     if project_root is not None:
         for row in _scan_project_claude_listing(project_root, degraded):
-            if _identity(row) not in seen:
+            if record_identity(row) not in seen:
                 project.append(row)
-                seen.add(_identity(row))
+                seen.add(record_identity(row))
     return personal, project
 
 
@@ -101,7 +101,7 @@ def _listing_hidden_reason(record: dict, state) -> str | None:
         return "skillOverrides_off"
     if state == "user-invocable-only":
         return "skillOverrides_user_invocable_only"
-    if _frontmatter_value(record, "disable-model-invocation") is True:
+    if frontmatter_value(record, "disable-model-invocation") is True:
         return "disable_model_invocation"
     return None
 
@@ -283,7 +283,7 @@ def claude_skill_listing(name: str, frontmatter: dict, *, disabled: bool, home) 
             "basis": f"Based on {budget['basis']}. Project settings not observed."}
 
 
-def _note_listing_scope(unavailable: list[dict], section: dict) -> None:
+def note_listing_scope(unavailable: list[dict], section: dict) -> None:
     """Record that this report observed no Claude Code instances at all."""
     if section.get("instances_observed"):
         return
@@ -309,7 +309,7 @@ def _project_listing_state(project_root, project_records: list[dict],
         }
     return {
         "state": "observed",
-        "root": _redacted_path(project_root, home_prefix),
+        "root": redacted_path(project_root, home_prefix),
         "instances": len(project_records),
     }
 
@@ -317,7 +317,7 @@ def _project_listing_state(project_root, project_records: list[dict],
 def _claude_listing_finding(section: dict, records: list[dict]) -> dict:
     """One advisory finding when the estimate exceeds the budget."""
     budget = section["budget"]
-    return _finding(
+    return make_finding(
         "claude-listing-budget", "info", "heuristic",
         "Claude Code's skill listing may exceed its character budget",
         (
@@ -344,10 +344,10 @@ def _largest_cuts(pairs: list, limit: int = 20) -> list[dict]:
     return sorted(cut, key=lambda entry: (-entry["cut_chars"], entry["name"]))[:limit]
 
 
-def _claude_listing_section(prepared: list[dict], *, home, project_root, window: str,
+def claude_listing_section(prepared: list[dict], *, home, project_root, window: str,
                             degraded: list[dict]) -> tuple[dict, list[dict]]:
     """Estimate Claude Code's skill-listing budget from observed instances."""
-    home_prefix = _home_prefix(home)
+    home_prefix = current_home_prefix(home)
     observation = native_state.observe_claude_listing(
         home=home_prefix or None, project=project_root
     )
@@ -435,7 +435,7 @@ _BRIDGE_REMEDIES = (
 
 def _bridge_candidate(record: dict) -> bool:
     """An enabled, readable copy in ``~/.agents/skills`` only."""
-    scopes_seen = _record_scopes(record)
+    scopes_seen = record_scopes(record)
     return (
         _BRIDGE_SOURCE_SCOPE in scopes_seen
         and _CLAUDE_PERSONAL_SCOPE not in scopes_seen
@@ -446,13 +446,13 @@ def _bridge_candidate(record: dict) -> bool:
 
 def _bridge_missing(prepared: list[dict]) -> list[dict]:
     claude_names = {
-        str(r.get("name", "")) for r in prepared if _CLAUDE_PERSONAL_SCOPE in _record_scopes(r)
+        str(r.get("name", "")) for r in prepared if _CLAUDE_PERSONAL_SCOPE in record_scopes(r)
     }
     missing = [
         r for r in prepared
         if _bridge_candidate(r) and str(r.get("name", "")) not in claude_names
     ]
-    return sorted(missing, key=_record_sort_key)
+    return sorted(missing, key=record_sort_key)
 
 
 def _bridge_unavailable_reason(scope: str, degraded: list[dict]) -> tuple[str, str] | None:
@@ -466,7 +466,7 @@ def _bridge_unavailable_reason(scope: str, degraded: list[dict]) -> tuple[str, s
     return None
 
 
-def _agents_bridge_section(prepared: list[dict], *, scope: str, home,
+def agents_bridge_section(prepared: list[dict], *, scope: str, home,
                            degraded: list[dict]) -> tuple[dict, list[dict]]:
     """Explain, read-only, which ~/.agents/skills skills Claude Code cannot see."""
     section = {
@@ -485,7 +485,7 @@ def _agents_bridge_section(prepared: list[dict], *, scope: str, home,
     if blocked is not None:
         section["state"], section["reason"] = blocked
         return section, []
-    home_prefix = _home_prefix(home)
+    home_prefix = current_home_prefix(home)
     missing = _bridge_missing(prepared)
     section["state"] = "observed"
     section["missing"] = [
@@ -496,7 +496,7 @@ def _agents_bridge_section(prepared: list[dict], *, scope: str, home,
     section["omitted"] = max(0, len(missing) - MAX_BRIDGE_NAMES)
     if not missing:
         return section, []
-    finding = _finding(
+    finding = make_finding(
         "agents-bridge-gap", "info", "observed",
         f"{len(missing)} skill(s) in ~/.agents/skills are not visible to Claude Code",
         _BRIDGE_EXPLANATION,

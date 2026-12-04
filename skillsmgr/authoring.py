@@ -112,7 +112,7 @@ def _finding(hint: str, records: list[dict]) -> dict:
     }
 
 
-def _authoring_hint_findings(records: list[dict]) -> list[dict]:
+def authoring_hint_findings(records: list[dict]) -> list[dict]:
     """Return at most three grouped informational findings, without filesystem access."""
     grouped = {"missing-example": [], "missing-validation-step": [], "deep-reference-nesting": []}
     for record in records:

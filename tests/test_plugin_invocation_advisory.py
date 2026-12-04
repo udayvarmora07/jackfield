@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from skillsmgr import hygiene, loader
+from skillsmgr import hygiene_plugins, loader
 
 
 class PluginInvocationAdvisoryTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class PluginInvocationAdvisoryTests(unittest.TestCase):
         (self.skill / doc).write_text('---\nname: demo\ndescription: Use when testing.\n' + extra + '---\nBody\n')
         record = loader.load_skill(self.skill)
         record.update(scope='agents', path=str(self.skill))
-        result = hygiene._plugin_member_findings([record], self.home)
+        result = hygiene_plugins.plugin_member_findings([record], self.home)
         return [item for item in result if item['category'] == 'plugin-invocation-policy']
 
     def test_true_intent_is_observed_with_a_version_scoped_report(self):
@@ -62,5 +62,5 @@ class PluginInvocationAdvisoryTests(unittest.TestCase):
     def test_unreadable_record_does_not_establish_frontmatter_intent(self):
         record = {'name': 'demo', 'path': str(self.skill), 'scope': 'agents',
                   'decode_error': 'unreadable', 'frontmatter_extensions': {'disable-model-invocation': True}}
-        found = hygiene._plugin_member_findings([record], self.home)
+        found = hygiene_plugins.plugin_member_findings([record], self.home)
         self.assertFalse([item for item in found if item['category'] == 'plugin-invocation-policy'])

@@ -6,7 +6,7 @@ from datetime import datetime
 
 
 def configure(seed, root):
-    from skillsmgr import clock, hygiene, hygiene_base
+    from skillsmgr import clock, hygiene_base
 
     original_iso = clock.iso
     instant = datetime.fromisoformat(seed.replace('Z', '+00:00'))
@@ -20,13 +20,13 @@ def configure(seed, root):
     def stable_finding_id(category, records):
         identities = []
         for record in records:
-            identity = hygiene._identity(record)
+            identity = hygiene_base.record_identity(record)
             if identity == prefix or identity.startswith(prefix + os.sep):
                 identity = '/snapshot-fixture' + identity[len(prefix):].replace(os.sep, '/')
             identities.append(identity)
         payload = json.dumps({'category': category, 'instances': sorted(identities)},
                              ensure_ascii=False, sort_keys=True, separators=(',', ':'),
-                             default=hygiene._json_default).encode('utf-8')
+                             default=hygiene_base.json_default).encode('utf-8')
         return hashlib.sha256(payload).hexdigest()[:16]
 
-    hygiene_base._stable_finding_id = stable_finding_id
+    hygiene_base.stable_finding_id = stable_finding_id

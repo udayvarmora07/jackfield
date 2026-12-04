@@ -153,27 +153,27 @@ class HygieneMemoContracts(unittest.TestCase):
         def nested(records, *, scope, max_instances, window):
             nonlocal outer_memo
             if scope == 'outer':
-                outer_memo = hygiene._RESOLVED_IDENTITIES.get()
-                hygiene._identity(record)
+                outer_memo = hygiene_base.RESOLVED_IDENTITIES.get()
+                hygiene_base.record_identity(record)
                 with self.assertRaisesRegex(ValueError, 'inner failed'):
                     hygiene.hygiene_report([], scope='inner')
-                self.assertIs(outer_memo, hygiene._RESOLVED_IDENTITIES.get())
-                hygiene._identity(record)
+                self.assertIs(outer_memo, hygiene_base.RESOLVED_IDENTITIES.get())
+                hygiene_base.record_identity(record)
                 return {}
             raise ValueError('inner failed')
         with mock.patch.object(hygiene, '_hygiene_report', side_effect=nested), \
              mock.patch.object(hygiene_base, '_resolve_identity', wraps=hygiene_base._resolve_identity) as resolve:
             hygiene.hygiene_report([], scope='outer')
             self.assertEqual(1, resolve.call_count)
-        self.assertIsNone(hygiene._RESOLVED_IDENTITIES.get())
+        self.assertIsNone(hygiene_base.RESOLVED_IDENTITIES.get())
 
     def test_concurrent_reports_do_not_share_memo(self):
         barrier = threading.Barrier(2)
         record = {'name': 'alpha', 'scope': 'global', 'path': '/tmp/alpha'}
         def report(records, *, scope, max_instances, window):
-            hygiene._identity(record)
+            hygiene_base.record_identity(record)
             barrier.wait(timeout=3)
-            hygiene._identity(record)
+            hygiene_base.record_identity(record)
             return {}
         with mock.patch.object(hygiene, '_hygiene_report', side_effect=report), \
              mock.patch.object(hygiene_base, '_resolve_identity', wraps=hygiene_base._resolve_identity) as resolve:

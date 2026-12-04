@@ -811,7 +811,7 @@ def _import_review(skills_dir: Path, archive: Path, force: bool, full: bool, pla
         dest = skills_dir.resolve() / name
         state = _import_destination_evidence(dest, presence_only=not force)
         exists = state["type"] != "missing"
-        compatible = not exists or _archive._compatible_destination(source, dest)
+        compatible = not exists or _archive.compatible_destination(source, dest)
         action = "add" if not exists else "replace" if force and compatible else "skip"
         row = {"name": name, "place": "library", "action": action}
         if action == "skip":

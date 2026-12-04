@@ -23,7 +23,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import hygiene, loader
+from skillsmgr import hygiene, hygiene_plugins, loader
 
 DOC = "---\nname: {n}\ndescription: Use when {n}.\n{extra}---\nBody\n"
 
@@ -112,7 +112,7 @@ class HostileManifestTests(_Fixture):
 
     def test_an_unresolvable_home_degrades_instead_of_raising(self):
         with patch("skillsmgr.hygiene.paths.home_dir", side_effect=RuntimeError("no home")):
-            section = hygiene._skills_dir_plugins_section("claude-code", None, [])
+            section = hygiene_plugins.skills_dir_plugins_section("claude-code", None, [])
         self.assertEqual(section["state"], "unavailable")
 
 

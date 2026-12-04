@@ -26,7 +26,7 @@ MAX_NOTE = 500
 _SCOPE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
 
 
-def _key(scope, name):
+def record_key(scope, name):
     if not isinstance(scope, str) or not _SCOPE.fullmatch(scope):
         raise StoreError("invalid pin scope")
     try:
@@ -36,7 +36,7 @@ def _key(scope, name):
     return f"{scope}/{name}"
 
 
-def _root(data_dir, *, create=False):
+def lifecycle_root(data_dir, *, create=False):
     try:
         root = trusted_root(Path(data_dir))
         if create:
@@ -48,10 +48,10 @@ def _root(data_dir, *, create=False):
         raise StoreError("cannot access private lifecycle data directory") from exc
 
 
-_unique_object = unique_keys(lambda: StoreError("pins file has duplicate keys"))
+unique_object = unique_keys(lambda: StoreError("pins file has duplicate keys"))
 
 
-def _load(root):
+def load_records(root):
     try:
         path = root / "pins.json"
         raw = read_regular_file(path, MAX_PIN_BYTES, follow_symlinks=False)
@@ -66,7 +66,7 @@ def _load(root):
 
 def _decode_pins(raw):
     try:
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
     except (ValueError, RecursionError) as exc:
         raise StoreError("invalid pins file") from exc
     if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
@@ -77,7 +77,7 @@ def _decode_pins(raw):
     for key, value in pins.items():
         if not isinstance(key, str) or key.count("/") != 1 or not isinstance(value, dict):
             raise StoreError("invalid pin entry")
-        _key(*key.split("/"))
+        record_key(*key.split("/"))
         if not isinstance(value.get("note", ""), str):
             raise StoreError("invalid pin note")
     return data
@@ -88,12 +88,12 @@ def _hash(data):
 
 
 def _plan(root, scope, name, pinned, note):
-    key = _key(scope, name)
+    key = record_key(scope, name)
     if type(pinned) is not bool:
         raise StoreError("pin state must be true or false")
     if not isinstance(note, str) or len(note) > MAX_NOTE or any(ord(c) < 32 or ord(c) == 127 for c in note):
         raise StoreError("pin note must be printable and at most 500 characters")
-    before, doc = _load(root)
+    before, doc = load_records(root)
     previous = doc["pins"].get(key)
     action = {"path": str(root), "key": key, "pinned": pinned, "note": note,
               "preimage": None if before is None else _hash(before)}
@@ -103,7 +103,7 @@ def _plan(root, scope, name, pinned, note):
 
 
 def preview_pin_change(data_dir, scope, name, pinned, *, note=""):
-    root = _root(data_dir)
+    root = lifecycle_root(data_dir)
     _, _, previous, binding, changed = _plan(root, scope, name, pinned, note)
     return {"scope": scope, "name": name, "pinned": pinned, "note": note,
             "previous": previous, "changed": changed, "plan_hash": issue_plan_token(binding)}
@@ -126,7 +126,7 @@ def _write(path, data, *, limit=MAX_PIN_BYTES):
 
 
 def apply_pin_change(data_dir, scope, name, pinned, plan_hash, *, note=""):
-    root = _root(data_dir, create=True)
+    root = lifecycle_root(data_dir, create=True)
     register_lock_root(root)
     path = root / "pins.json"
     with mutation_lock(path):
@@ -135,7 +135,7 @@ def apply_pin_change(data_dir, scope, name, pinned, plan_hash, *, note=""):
             raise StoreError("pin preview is stale; preview again")
         if not changed:
             return {"changed": False, "plan_hash": plan_hash}
-        key = _key(scope, name)
+        key = record_key(scope, name)
         if pinned:
             doc["pins"][key] = {"at": datetime.now(timezone.utc).isoformat(), "note": note}
         else:
@@ -153,7 +153,7 @@ def apply_pin_change(data_dir, scope, name, pinned, plan_hash, *, note=""):
                    "before_hash": None if before is None else _hash(before),
                    "after": _hash(after), "scope": scope, "name": name}
         _write(receipt_path, json.dumps(receipt), limit=MAX_PIN_BYTES * 2)
-        current, _ = _load(root)
+        current, _ = load_records(root)
         if current != before:
             raise StoreError("pins changed before replacement")
         _write(path, after.decode("utf-8"))
@@ -165,7 +165,7 @@ def _read_undo_receipt(path):
         raw = read_regular_file(path, MAX_PIN_BYTES * 2, follow_symlinks=False)
         if os.name == "posix" and path.lstat().st_mode & 0o077:
             raise ValueError("pin undo receipt must be private")
-        receipt = json.loads(raw, object_pairs_hook=_unique_object)
+        receipt = json.loads(raw, object_pairs_hook=unique_object)
         if receipt["state"] not in ("recorded", "applied"):
             raise StoreError("pin change was not confirmed as applied")
         before = None if receipt["before"] is None else base64.b64decode(receipt["before"], validate=True)
@@ -185,7 +185,7 @@ def _read_undo_receipt(path):
 def undo_pin_change(data_dir, plan_hash):
     if not is_plan_token(plan_hash):
         raise StoreError("invalid pin plan hash")
-    root = _root(data_dir)
+    root = lifecycle_root(data_dir)
     register_lock_root(root)
     path = root / "pins.json"
     with mutation_lock(path):
@@ -193,7 +193,7 @@ def undo_pin_change(data_dir, plan_hash):
         if receipt_path.parent.is_symlink():
             raise StoreError("pin backup directory is a symlink")
         receipt, before = _read_undo_receipt(receipt_path)
-        current, doc = _load(root)
+        current, doc = load_records(root)
         if current is None or _hash(current) != receipt.get("after"):
             raise StoreError("pins changed after this action; undo refused")
         if receipt["state"] == "recorded" and doc.get("last_pin_plan") != plan_hash:
@@ -258,8 +258,8 @@ def candidate_report(skills, usage_report, *, data_dir, days=90, now=None, inven
         raise StoreError("current time must include a timezone")
     today = now.astimezone(timezone.utc).date()
     cutoff = today - timedelta(days=days - 1)
-    root = _root(data_dir)
-    _, pins = _load(root)
+    root = lifecycle_root(data_dir)
+    _, pins = load_records(root)
     usage = _usage_index(usage_report, cutoff, today)
     selected = list(itertools.islice(iter(skills), MAX_SKILLS + 1))
     # The inventory is populated as the skill iterator scans each scope.
@@ -269,7 +269,7 @@ def candidate_report(skills, usage_report, *, data_dir, days=90, now=None, inven
         if not isinstance(skill, dict):
             raise StoreError("invalid skill record")
         scope, name = skill.get("scope", "global"), skill.get("name")
-        _key(scope, name)
+        record_key(scope, name)
         pinned_scopes = sorted(
             peer for peer in (scope, *coalesced.get(scope, ())) if f"{peer}/{name}" in pins["pins"]
         )

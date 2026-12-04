@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from . import file_reads
-from .hygiene_base import _finding, _frontmatter_value, _record_scopes
+from .hygiene_base import make_finding, frontmatter_value, record_scopes
 
 
 # OpenCode keeps only the head of a tool result: 2,000 lines / 50 KiB by
@@ -37,7 +37,7 @@ def _document_size(document: Path) -> tuple[int, int | None] | None:
 
 def _opencode_size_finding(record: dict) -> dict | None:
     """One warning when OpenCode would cut this enabled document short."""
-    if not (_record_scopes(record) & _OPENCODE_SCOPES) or record.get("disabled") or record.get("decode_error"):
+    if not (record_scopes(record) & _OPENCODE_SCOPES) or record.get("disabled") or record.get("decode_error"):
         return None
     body = record.get("body") if isinstance(record.get("body"), str) else ""
     if len(body.encode("utf-8")) <= _OPENCODE_MAX_BYTES - 4096 and body.count("\n") < _OPENCODE_MAX_LINES - 100:
@@ -45,7 +45,7 @@ def _opencode_size_finding(record: dict) -> dict | None:
     size = _document_size(Path(str(record.get("path") or "")) / "SKILL.md")
     if size is None or (size[0] <= _OPENCODE_MAX_BYTES and (size[1] or 0) <= _OPENCODE_MAX_LINES):
         return None
-    return _finding(
+    return make_finding(
         "opencode-output-truncation", "warning", "observed",
         f"OpenCode reads only the first part of {record.get('name', '')}",
         ("OpenCode keeps the first 2,000 lines / 50 KiB of a tool result by default, so "
@@ -57,7 +57,7 @@ def _opencode_size_finding(record: dict) -> dict | None:
     )
 
 
-def _opencode_size_findings(prepared: list[dict]) -> list[dict]:
+def opencode_size_findings(prepared: list[dict]) -> list[dict]:
     return [f for f in (_opencode_size_finding(r) for r in prepared) if f]
 
 
@@ -84,16 +84,16 @@ def _loose_bool(value) -> bool | None:
 
 def _autoinvoke_conflict_finding(record: dict) -> dict | None:
     """Warn when Claude Code's and OpenCode's invocation switches disagree."""
-    if not (_record_scopes(record) & _OPENCODE_SCOPES) or record.get("disabled"):
+    if not (record_scopes(record) & _OPENCODE_SCOPES) or record.get("disabled"):
         return None
-    hidden = _loose_bool(_frontmatter_value(record, "disable-model-invocation"))
-    metadata = _frontmatter_value(record, "metadata")
+    hidden = _loose_bool(frontmatter_value(record, "disable-model-invocation"))
+    metadata = frontmatter_value(record, "metadata")
     offered = _loose_bool(metadata.get("opencode/autoinvoke")) if isinstance(metadata, dict) else None
     if hidden is None or offered is None or hidden != offered:
         return None
     claude = "hides it from" if hidden else "offers it to"
     opencode = "offers it to" if offered else "hides it from"
-    return _finding(
+    return make_finding(
         "opencode-autoinvoke-conflict", "warning", "documented",
         f"{record.get('name', '')} is offered to the model by one agent and hidden by another",
         (f"disable-model-invocation {claude} Claude Code's model, but metadata.opencode/autoinvoke "
@@ -105,5 +105,5 @@ def _autoinvoke_conflict_finding(record: dict) -> dict | None:
     )
 
 
-def _autoinvoke_conflict_findings(prepared: list[dict]) -> list[dict]:
+def autoinvoke_conflict_findings(prepared: list[dict]) -> list[dict]:
     return [f for f in (_autoinvoke_conflict_finding(r) for r in prepared) if f]

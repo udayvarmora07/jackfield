@@ -75,7 +75,7 @@ MAX_REQUEST_HASH_FILES = 20_000
 MAX_REQUEST_HASH_BYTES = 256 * 1024 * 1024
 
 
-class _RequestBudget:
+class RequestBudget:
     __slots__ = ("files", "bytes")
 
     def __init__(self) -> None:
@@ -90,7 +90,7 @@ class _RequestBudget:
                                    "remaining entries were not hashed")
 
 
-_REQUEST_BUDGET: contextvars.ContextVar[_RequestBudget | None] = contextvars.ContextVar(
+REQUEST_BUDGET: contextvars.ContextVar[RequestBudget | None] = contextvars.ContextVar(
     "skillsmgr_lockfile_request_budget", default=None)
 
 
@@ -105,7 +105,7 @@ class _HashBudget:
     def __init__(self) -> None:
         self.files = 0
         self.bytes = 0
-        self.request = _REQUEST_BUDGET.get()
+        self.request = REQUEST_BUDGET.get()
 
     def add(self, size: int) -> None:
         self.files += 1
@@ -401,14 +401,14 @@ def _missing_lock(target: Path, kind: str) -> dict:
     }
 
 
-_unique_lock_object = unique_keys(lambda: LockfileError("duplicate JSON key in lockfile"))
+unique_lock_object = unique_keys(lambda: LockfileError("duplicate JSON key in lockfile"))
 
 
 def _load_lock_document(target: Path, kind: str) -> tuple[dict | None, dict | None]:
     """Return ``(payload, invalid_record)``; exactly one of the two is set."""
     try:
         raw = read_regular_file(target, MAX_LOCK_BYTES, follow_symlinks=False)
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_lock_object)
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_lock_object)
     except FileNotFoundError:
         return None, _missing_lock(target, kind)
     except SymlinkNotAllowed:
@@ -586,7 +586,7 @@ def _installed_name_collisions(rows: list[dict], entries: list[dict]) -> list[di
             for _key, group in sorted(groups.items()) if len(group) > 1]
 
 
-def _counts(rows: list[dict]) -> dict:
+def counts(rows: list[dict]) -> dict:
     result = {
         "declared": len(rows),
         "present": 0,
@@ -610,12 +610,12 @@ def _counts(rows: list[dict]) -> dict:
     return result
 
 
-def _evaluated_lock(lock: dict, installed_root: Path, mode: str) -> dict:
+def evaluated_lock(lock: dict, installed_root: Path, mode: str) -> dict:
     result = dict(lock)
     result["installed_root"] = bounded_text(str(installed_root))
     if lock.get("state") != "ok":
         result["entries"] = []
-        result["counts"] = _counts([])
+        result["counts"] = counts([])
         result["name_collisions"] = []
         return result
     rows = [
@@ -623,7 +623,7 @@ def _evaluated_lock(lock: dict, installed_root: Path, mode: str) -> dict:
         for entry in lock.get("entries", [])
     ]
     result["entries"] = rows
-    result["counts"] = _counts(rows)
+    result["counts"] = counts(rows)
     result["name_collisions"] = _installed_name_collisions(rows, lock.get('entries', []))
     return result
 
@@ -639,7 +639,7 @@ def _unavailable_lock(kind: str, reason: str) -> dict:
         "omitted": 0,
         "total_entries": 0,
         "installed_root": "",
-        "counts": _counts([]),
+        "counts": counts([]),
     }
 
 
@@ -664,7 +664,7 @@ def _undeclared(installed_root: Path, lock: dict) -> dict:
 
 
 def _total_counts(locks: list[dict]) -> dict:
-    total = _counts([])
+    total = counts([])
     for lock in locks:
         for key, value in lock.get("counts", {}).items():
             total[key] = total.get(key, 0) + int(value)
@@ -678,7 +678,7 @@ def unavailable_evidence(reason: str) -> dict:
         "global": _unavailable_lock("global", reason),
         "project": _unavailable_lock("project", "no project root context is available"),
         "undeclared": {"names": [], "total": 0, "truncated": False},
-        "summary": _counts([]),
+        "summary": counts([]),
         "unavailable_signals": [
             {"signal": "lockfiles", "explanation": bounded_text(reason)}
         ],
@@ -698,11 +698,11 @@ def lockfile_evidence(
     xdg_state_home: str | Path | None = None,
 ) -> dict:
     """Build the read-only lockfile evidence section for a hygiene report."""
-    token = _REQUEST_BUDGET.set(_RequestBudget())
+    token = REQUEST_BUDGET.set(RequestBudget())
     try:
         return _lockfile_evidence(home, project_root, xdg_state_home)
     finally:
-        _REQUEST_BUDGET.reset(token)
+        REQUEST_BUDGET.reset(token)
 
 
 def _apm_project_signals(project_path: Path) -> list[dict]:
@@ -736,7 +736,7 @@ def _lockfile_evidence(home, project_root, xdg_state_home) -> dict:
         if xdg_state_home
         else home_path / ".agents" / GLOBAL_LOCK_FILENAME
     )
-    global_lock = _evaluated_lock(
+    global_lock = evaluated_lock(
         read_lock(global_path, kind="global"),
         home_path / ".agents" / "skills",
         "tree",
@@ -750,7 +750,7 @@ def _lockfile_evidence(home, project_root, xdg_state_home) -> dict:
         project_path = Path(project_root).expanduser()
         project_installed = project_path / ".agents" / "skills"
         project_document = read_lock(project_path / PROJECT_LOCK_FILENAME, kind="project")
-        project_lock = _evaluated_lock(
+        project_lock = evaluated_lock(
             project_document,
             project_installed,
             _project_hash_mode(project_document),

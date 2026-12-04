@@ -29,7 +29,7 @@ MAX_BRIDGE_NAMES = 50
 THIN_DESCRIPTION_CHARS = 20
 
 
-def _json_default(value: object) -> str:
+def json_default(value: object) -> str:
     return _bounded(value)
 
 
@@ -39,7 +39,7 @@ def _json_default(value: object) -> str:
 # report).  The memo lives only for one ``hygiene_report`` call -- it is never
 # a cache across requests, so a symlink changed between two reports is seen by
 # the second one.  Outside a report (``None``) every call resolves afresh.
-_RESOLVED_IDENTITIES: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
+RESOLVED_IDENTITIES: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
     "hygiene_resolved_identities", default=None
 )
 
@@ -51,8 +51,8 @@ def _resolve_identity(value) -> str:
         return _bounded(value)
 
 
-def _memoized_identity(value) -> str:
-    memo = _RESOLVED_IDENTITIES.get()
+def memoized_identity(value) -> str:
+    memo = RESOLVED_IDENTITIES.get()
     if memo is None:
         return _resolve_identity(value)
     key = str(value)
@@ -61,27 +61,27 @@ def _memoized_identity(value) -> str:
     return memo[key]
 
 
-def _identity(record: dict) -> str:
+def record_identity(record: dict) -> str:
     value = record.get("physical_path") or record.get("path")
     if not value and isinstance(record.get("provenance"), dict):
         value = record["provenance"].get("path")
     if value:
-        return _memoized_identity(value)
+        return memoized_identity(value)
     scope = _bounded(record.get("scope", ""), 128)
     name = _bounded(record.get("name", ""), 128)
     return f"<missing-path>/{scope}/{name}"
 
 
-def _record_sort_key(record: dict) -> tuple[str, str, str, str]:
+def record_sort_key(record: dict) -> tuple[str, str, str, str]:
     return (
         str(record.get("name", "")).casefold(),
         str(record.get("scope", "")).casefold(),
-        _identity(record),
+        record_identity(record),
         str(record.get("path", "")),
     )
 
 
-def _public_instance(record: dict) -> dict:
+def public_instance(record: dict) -> dict:
     result = {
         "name": _bounded(record.get("name", ""), 128),
         "scope": _bounded(record.get("scope", ""), 128),
@@ -115,19 +115,19 @@ def _public_aliases(record: dict) -> dict:
     return result
 
 
-def _stable_finding_id(category: str, records: list[dict]) -> str:
-    identities = sorted(_identity(record) for record in records)
+def stable_finding_id(category: str, records: list[dict]) -> str:
+    identities = sorted(record_identity(record) for record in records)
     payload = json.dumps(
         {"category": category, "instances": identities},
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
-        default=_json_default,
+        default=json_default,
     ).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()[:16]
 
 
-def _finding(
+def make_finding(
     category: str,
     severity: str,
     confidence: str,
@@ -137,27 +137,27 @@ def _finding(
     evidence: dict,
     recommendation: str,
 ) -> dict:
-    ordered = sorted(records, key=_record_sort_key)
+    ordered = sorted(records, key=record_sort_key)
     shown = ordered[:MAX_GROUP_INSTANCES]
-    safe_evidence = json.loads(json.dumps(evidence, ensure_ascii=False, default=_json_default))
+    safe_evidence = json.loads(json.dumps(evidence, ensure_ascii=False, default=json_default))
     if len(ordered) > MAX_GROUP_INSTANCES:
         safe_evidence["instances_truncated"] = True
         safe_evidence["instances_total"] = len(ordered)
     return {
-        "id": _stable_finding_id(category, ordered),
+        "id": stable_finding_id(category, ordered),
         "category": category,
         "severity": severity,
         "confidence": confidence,
         "title": _bounded(title),
         "explanation": _bounded(explanation),
         "evidence": safe_evidence,
-        "instances": [_public_instance(record) for record in shown],
+        "instances": [public_instance(record) for record in shown],
         "recommendation": _bounded(recommendation),
         "automatic_action": False,
     }
 
 
-def _home_prefix(home) -> str:
+def current_home_prefix(home) -> str:
     """The resolved home directory, for displaying paths as ``~/…``."""
     base = home
     if base is None:
@@ -171,7 +171,7 @@ def _home_prefix(home) -> str:
         return ""
 
 
-def _redacted_path(value, home_prefix: str) -> str:
+def redacted_path(value, home_prefix: str) -> str:
     """A bounded path with the home directory shown as ``~``, in native separators."""
     if not value:
         return "path unavailable"
@@ -181,7 +181,7 @@ def _redacted_path(value, home_prefix: str) -> str:
     return text
 
 
-def _record_scopes(record: dict) -> set[str]:
+def record_scopes(record: dict) -> set[str]:
     scopes = {str(record.get("scope") or "")}
     for alias in record.get("_aliases", []):
         if isinstance(alias, dict):
@@ -189,7 +189,7 @@ def _record_scopes(record: dict) -> set[str]:
     return scopes
 
 
-def _frontmatter_value(record: dict, key: str):
+def frontmatter_value(record: dict, key: str):
     for partition in ("portable_frontmatter", "frontmatter_extensions"):
         mapping = record.get(partition)
         if isinstance(mapping, dict) and key in mapping:

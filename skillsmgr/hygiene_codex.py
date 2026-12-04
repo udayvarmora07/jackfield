@@ -8,7 +8,7 @@ from pathlib import Path
 from . import native_state
 from .lockfiles import bounded_text as _bounded
 from .tokens import WINDOWS
-from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, _finding, _home_prefix, _record_scopes, _redacted_path
+from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, make_finding, current_home_prefix, record_scopes, redacted_path
 
 
 _CODEX_CONFIG_SCOPES = frozenset({"codex", "all"})
@@ -19,23 +19,23 @@ _CODEX_CONFIG_EXPLANATION = (
 )
 
 
-def _codex_config_section(scope: str, home) -> tuple[dict, list[dict]]:
+def codex_config_section(scope: str, home) -> tuple[dict, list[dict]]:
     """Explain, read-only, Codex config entries that can never match a skill."""
     if scope not in _CODEX_CONFIG_SCOPES:
         return {"version": 1, "state": "unavailable", "reason": "needs the codex or all scope",
                 "entries": [], "total": 0, "omitted": 0, "writes_nothing": True}, []
     report = native_state.codex_config_dead_entries(home=home)
-    prefix = _home_prefix(home)
-    entries = [dict(entry, path=_redacted_path(entry["path"], prefix),
-                    suggested_path=_redacted_path(entry["suggested_path"], prefix)
+    prefix = current_home_prefix(home)
+    entries = [dict(entry, path=redacted_path(entry["path"], prefix),
+                    suggested_path=redacted_path(entry["suggested_path"], prefix)
                     if entry["suggested_path"] else None) for entry in report["entries"]]
     section = {"version": 1, "state": report["state"],
-               "config_path": _redacted_path(report["config_path"], prefix),
+               "config_path": redacted_path(report["config_path"], prefix),
                "explanation": _CODEX_CONFIG_EXPLANATION, "entries": entries,
                "total": report["total"], "omitted": report["omitted"], "writes_nothing": True}
     if not report["total"]:
         return section, []
-    finding = _finding(
+    finding = make_finding(
         "codex-config-dead-entry", "warning", "observed",
         f"{report['total']} Codex skills.config path entr{'y matches' if report['total'] == 1 else 'ies match'} no skill",
         _CODEX_CONFIG_EXPLANATION, [], {"entries": entries[:MAX_GROUP_INSTANCES], "total": report["total"]},
@@ -116,7 +116,7 @@ def _codex_listing_candidates(prepared: list[dict]) -> tuple[list[tuple], dict]:
     excluded = {"disabled": 0, "unreadable": 0, "config_disabled": 0, "explicit_only": 0}
     candidates = []
     for record in prepared:
-        if _CODEX_LISTING_SCOPE not in _record_scopes(record):
+        if _CODEX_LISTING_SCOPE not in record_scopes(record):
             continue
         if record.get("disabled"):
             excluded["disabled"] += 1
@@ -213,7 +213,7 @@ def _codex_explicit_finding(block: dict) -> list[dict]:
     if not block["total"]:
         return []
     first = block["names"][0]
-    return [_finding(
+    return [make_finding(
         "codex-explicit-only-skill", "info", "observed",
         f"{block['total']} skill{'s are' if block['total'] != 1 else ' is'} hidden from Codex's model",
         _CODEX_EXPLICIT_EXPLANATION, [], {"names": block["names"], "total": block["total"],
@@ -223,7 +223,7 @@ def _codex_explicit_finding(block: dict) -> list[dict]:
     )]
 
 
-def _codex_listing_section(prepared: list[dict], *, home, window: str) -> tuple[dict, list[dict]]:
+def codex_listing_section(prepared: list[dict], *, home, window: str) -> tuple[dict, list[dict]]:
     """Estimate Codex's user-root listing against its observed/default budget."""
     listed, excluded, explicit, unknown_metadata = _codex_listing_rows(prepared, home)
     explicit_block = _codex_explicit_block(explicit)
@@ -259,7 +259,7 @@ def _codex_listing_section(prepared: list[dict], *, home, window: str) -> tuple[
     }
     if status != "over_budget_estimate":
         return section, _codex_explicit_finding(explicit_block)
-    finding = _finding(
+    finding = make_finding(
         "codex-listing-budget", "info", "heuristic",
         "Codex's skill listing may exceed its context budget",
         (f"The ~/.agents/skills listing costs about {total} tokens against {budget['budget_tokens']} "

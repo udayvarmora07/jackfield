@@ -131,8 +131,8 @@ def _binding(root, source):
         if not os.path.lexists(source):
             raise SkillNotFound(f"library skill '{name}' is not installed") from exc
         raise
-    _, pins = lifecycle._load(root)
-    if lifecycle._key("global", name) in pins["pins"]:
+    _, pins = lifecycle.load_records(root)
+    if lifecycle.record_key("global", name) in pins["pins"]:
         raise StoreError(f"library skill '{name}' is pinned")
     return tree_hash, revision
 
@@ -149,13 +149,13 @@ def _preview_result(source, base, tree_hash, plan_id):
 
 
 def _source(root, name):
-    lifecycle._key("global", name)
+    lifecycle.record_key("global", name)
     return root / "skills" / name
 
 
 def preview_archive(store, name):
     try:
-        root = lifecycle._root(store.data_dir)
+        root = lifecycle.lifecycle_root(store.data_dir)
         source = _source(root, name)
         base = _archive_base(root)
         tree_hash, revision = _binding(root, source)
@@ -194,7 +194,7 @@ def apply_archive(store, name, plan_id):
     if not is_plan_token(plan_id):
         raise StoreError("invalid archive plan ID")
     try:
-        root = lifecycle._root(store.data_dir)
+        root = lifecycle.lifecycle_root(store.data_dir)
         source = _source(root, name)
         with _skill_and_index_locks(source.parent, source), mutation_lock(root / "pins.json"):
             return _apply_locked(store, root, source, plan_id)
@@ -245,10 +245,10 @@ def _read_receipt(entry):
         if not stat.S_ISREG(_metadata(path).st_mode):
             raise ValueError
         receipt = json.loads(read_regular_file(path, MAX_RECEIPT_BYTES, follow_symlinks=False),
-                             object_pairs_hook=lifecycle._unique_object)
+                             object_pairs_hook=lifecycle.unique_object)
         if not _receipt_matches(receipt, entry.name):
             raise ValueError
-        lifecycle._key("global", receipt.get("name"))
+        lifecycle.record_key("global", receipt.get("name"))
         return receipt
     except (OSError, ValueError, StoreError, RecursionError) as exc:
         raise StoreError("invalid or missing archive receipt") from exc
@@ -258,7 +258,7 @@ def restore_archive(store, archive_id):
     if not is_valid_review_id(archive_id):
         raise StoreError("invalid archive ID")
     try:
-        root = lifecycle._root(store.data_dir)
+        root = lifecycle.lifecycle_root(store.data_dir)
         entry = _archive_base(root) / archive_id
         receipt = _read_receipt(entry)
         destination = _source(root, receipt["name"])

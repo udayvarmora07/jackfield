@@ -73,6 +73,6 @@ class LockfilePathDiagnosticsTests(unittest.TestCase):
         lock.write_text(json.dumps({'version': 3, 'skills': {'one': {}, 'two': {}}}))
         deep = root.joinpath(*['a' * 120 for _ in range(5)])
         deep.mkdir(parents=True)
-        result = lockfiles._evaluated_lock(lockfiles.read_lock(lock), deep, 'tree')
+        result = lockfiles.evaluated_lock(lockfiles.read_lock(lock), deep, 'tree')
         self.assertEqual(result['entries'][0]['installed_path'], result['entries'][1]['installed_path'])
         self.assertEqual(result['name_collisions'], [])

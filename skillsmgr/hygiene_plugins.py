@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import file_reads, paths
 from .lockfiles import bounded_text as _bounded
-from .hygiene_base import _finding, _frontmatter_value, _home_prefix, _redacted_path
+from .hygiene_base import make_finding, frontmatter_value, current_home_prefix, redacted_path
 
 
 # Claude Code loads a skills-directory folder holding .claude-plugin/plugin.json
@@ -50,21 +50,21 @@ def _plugin_member_finding(record: dict, cache: dict, home_prefix: str) -> dict 
     present, name = cache[folder]
     if not present:
         return None
-    return _finding(
+    return make_finding(
         "plugin-member-skill", "info", "observed",
         f"{record.get('name', '')} is part of a plugin folder",
         ("A plugin manifest was observed for this folder; actual plugin loading is unknown. "
          "The skill may depend on its manifest, hooks and ${CLAUDE_PLUGIN_ROOT}. Copying only the skill folder, as "
          "sync and `npx skills add` do, drops them (vercel-labs/skills#2609)."),
-        [record], {"plugin_dir": _redacted_path(str(folder), home_prefix), "plugin_name": name,
+        [record], {"plugin_dir": redacted_path(str(folder), home_prefix), "plugin_name": name,
                    "source": _PLUGIN_SOURCE},
         "Copy the whole plugin folder into the agent's skills directory instead of this skill alone.",
     )
 
 
-def _plugin_member_findings(prepared: list[dict], home) -> list[dict]:
+def plugin_member_findings(prepared: list[dict], home) -> list[dict]:
     cache: dict = {}
-    home_prefix = _home_prefix(home)
+    home_prefix = current_home_prefix(home)
     findings = []
     for record in prepared:
         member = _plugin_member_finding(record, cache, home_prefix)
@@ -80,9 +80,9 @@ def _plugin_invocation_finding(record: dict, member: dict) -> dict | None:
     """Separate a portable manual-only declaration from observed native behavior."""
     if (not member['evidence'].get('plugin_name') or record.get('disabled') or
             record.get('document_missing') or record.get('decode_error') or
-            _frontmatter_value(record, 'disable-model-invocation') is not True):
+            frontmatter_value(record, 'disable-model-invocation') is not True):
         return None
-    return _finding(
+    return make_finding(
         'plugin-invocation-policy', 'info', 'partial',
         'Manual-only intent in a plugin member needs runtime verification',
         'This plugin member declares disable-model-invocation: true. Claude Code documents '
@@ -127,7 +127,7 @@ def _skills_dir_plugin(entry) -> dict | None:
     }
 
 
-def _skills_dir_plugins_section(scope: str, home, degraded: list[dict]) -> dict:
+def skills_dir_plugins_section(scope: str, home, degraded: list[dict]) -> dict:
     """List ~/.claude/skills folders Claude Code loads as plugins (read-only)."""
     section = {"version": 1, "consumer": "claude-code", "source": _PLUGIN_SOURCE,
                "plugins": [], "total": 0, "omitted": 0, "writes_nothing": True}
