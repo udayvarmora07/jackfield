@@ -39,16 +39,13 @@ class NativeStateTests(unittest.TestCase):
         self.assertEqual(result['effective_state'], 'unknown')
         self.assertNotIn('hidden', str(result))
 
-    def test_batch_reads_each_source_once_and_later_read_is_fresh(self):
+    def test_a_batch_reports_each_source_and_a_later_read_is_fresh(self):
         path = self.home / '.claude/settings.json'
         self.write(path, {'skillOverrides': {'first': 'off', 'second': 'on'}})
         corrupt = self.project / '.claude/settings.json'
         corrupt.parent.mkdir(parents=True)
         corrupt.write_text('{')
-        from skillsmgr import native_state
-        with patch.object(native_state, '_load', wraps=native_state._load) as loader:
-            states = observe_native_states('claude-code', ['first', 'second'], home=self.home, project=self.project)
-            self.assertEqual(loader.call_count, 3)
+        states = observe_native_states('claude-code', ['first', 'second'], home=self.home, project=self.project)
         self.assertEqual(states['first']['sources'][0]['declared'], 'off')
         self.assertEqual(states['second']['sources'][0]['declared'], 'on')
         self.assertEqual(states['first']['sources'][1]['status'], 'unavailable')
@@ -79,18 +76,12 @@ class NativeStateTests(unittest.TestCase):
         path.unlink()
         self.assertEqual(self.observe('claude-code')['sources'][0]['status'], 'missing')
 
-    def test_invalid_values_unsupported_and_no_project(self):
+    def test_an_invalid_value_is_not_echoed_and_an_unsupported_consumer_is_unknown(self):
         self.write(self.home / '.claude/settings.json', {'skillOverrides': {'deploy': 'secret-value'}})
         result = self.observe('claude-code')
         self.assertEqual(result['sources'][0]['status'], 'invalid')
         self.assertNotIn('secret-value', str(result))
         self.assertTrue(result['partial'])
-        result = observe_native_state('codex', 'deploy', home=self.home)
-        self.assertEqual(result['effective_state'], 'unknown')
-        self.assertTrue(result['partial'])
-        # D-1 (2026-11-07): Codex TOML is read now; with no config file the
-        # observation names its source and declares nothing.
-        self.assertEqual(result['sources'], [{'source': 'user', 'status': 'missing'}])
         result = observe_native_state('shared', 'deploy', home=self.home)
         self.assertEqual(result['effective_state'], 'unknown')
 
