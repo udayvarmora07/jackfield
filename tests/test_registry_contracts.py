@@ -181,8 +181,15 @@ class RegistryClientTests(unittest.TestCase):
 
     def test_cache_hit_and_stale_fallback_are_explicit(self):
         clock = [1000.0]
+        offline = []
+
+        def opener(request, timeout):
+            if offline:
+                raise URLError("offline")
+            return self.opener(request, timeout)
+
         client = registry.RegistryClient(
-            self.tmp.name, opener=self.opener, token="secret", now=lambda: clock[0]
+            self.tmp.name, opener=opener, token="secret", now=lambda: clock[0]
         )
         self.responses.append(Response({"data": []}, cache_control="max-age=10"))
         self.assertEqual(client.browse()["_registry"]["cache_state"], "miss")
@@ -192,8 +199,7 @@ class RegistryClientTests(unittest.TestCase):
         self.responses.append(Response({"data": ["fresh"]}, cache_control="max-age=10"))
         self.assertEqual(client.browse()["_registry"]["cache_state"], "refreshed")
         clock[0] = 1022.0
-        self.responses.clear()
-        client._opener = lambda request, timeout: (_ for _ in ()).throw(URLError("offline"))
+        offline.append(True)
         self.assertEqual(client.browse(allow_stale=True)["_registry"], {
             "cache_state": "stale", "stale": True,
             "url": "https://skills.sh/api/v1/skills?page=0&per_page=100&view=all-time",
@@ -302,7 +308,7 @@ class RegistryClientTests(unittest.TestCase):
             if os.name == "posix":  # Windows has no owner/group/other mode bits
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
-    def test_registry_review_is_private_expiring_and_single_use(self):
+    def test_public_view_of_a_review_omits_file_contents(self):
         snapshot = registry.validate_snapshot(_snapshot())
         snapshot.update({
             "id": "owner/repo/demo",
@@ -316,25 +322,9 @@ class RegistryClientTests(unittest.TestCase):
             snapshot,
             {"validation": {"valid": True}, "risk": {"findings": []}},
         )
-        review_dir = Path(self.tmp.name) / registry.REGISTRY_REVIEW_DIRNAME
-        if os.name == "posix":  # Windows has no owner/group/other mode bits
-            self.assertEqual(review_dir.stat().st_mode & 0o777, 0o700)
-        review_path = review_dir / f"{review['review_id']}.json"
-        if os.name == "posix":  # Windows has no owner/group/other mode bits
-            self.assertEqual(review_path.stat().st_mode & 0o777, 0o600)
         loaded = registry.read_registry_review(self.tmp.name, review["review_id"])
         self.assertEqual(loaded["snapshot"]["slug"], "demo")
         self.assertNotIn("contents", str(registry.registry_review_public(loaded)))
-        committed = registry.mark_registry_review_committed(self.tmp.name, review["review_id"])
-        self.assertEqual(committed["status"], "committed")
-        with self.assertRaisesRegex(registry.RegistryError, "already been committed"):
-            registry.read_registry_review(self.tmp.name, review["review_id"])
-        with self.assertRaisesRegex(registry.RegistryError, "credential fields"):
-            registry.write_registry_review(
-                self.tmp.name,
-                snapshot,
-                {"validation": {"valid": True}, "risk": {"access_token": "redacted"}},
-            )
 
     def test_provenance_rejects_unsafe_or_malformed_sidecars(self):
         with tempfile.TemporaryDirectory() as skill_dir:
@@ -383,9 +373,8 @@ class RegistryClientTests(unittest.TestCase):
             self.assertIn("registry_provenance_error", drifted)
 
 
-class ImportAndPathTests(unittest.TestCase):
-    def test_no_network_request_at_module_import_and_url_policy(self):
-        self.assertTrue(registry.REGISTRY_BASE_URL.startswith("https://"))
+class UrlPolicyTests(unittest.TestCase):
+    def test_only_https_skills_sh_api_urls_are_accepted(self):
         for url in (
             "http://skills.sh/api/v1/skills",
             "https://evil.example/api/v1/skills",

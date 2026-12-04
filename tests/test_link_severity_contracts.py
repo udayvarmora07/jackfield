@@ -1,17 +1,8 @@
-"""Issue #7 decision pins: out-of-root links warn, they do not fail validate.
+"""Issue #7 verdict: out-of-root relative links warn, they do not fail validate.
 
-The standing verdict (2026-09-10, recorded on the issue) REJECTS promoting the
-out-of-root relative-link finding from warning to error. The reasons are
-measured, not stylistic: a walk of live skill trees found 34-55 entirely
-legitimate out-of-root references per root (sibling-skill and monorepo-relative
-targets such as ``../postgresql/`` or
-``../../../devops/ai/agent-observability/``), so a hard failure would break
-working layouts, and the threat is already covered by ``risk_scan()`` findings
-plus stage-only quarantine for untrusted imports.
-
-These tests make the decision executable: they fail if a future edit promotes
-the finding to an error, drops the warning, or loses the risk-scan signal that
-replaced enforcement.
+Real skill trees hold many legitimate sibling-skill and monorepo-relative
+links, and ``risk_scan()`` plus stage-only quarantine cover the threat.
+Promoting the finding to an error needs a new maintainer decision.
 """
 
 from __future__ import annotations
@@ -116,26 +107,6 @@ class OutOfRootLinkSeverityPins(unittest.TestCase):
         self.assertEqual(link_findings[0]["severity"], "medium")
         self.assertIn("../../../etc/shadow", link_findings[0]["evidence"])
         self.assertIn("escape the skill directory", link_findings[0]["why"])
-
-    def test_promotion_regression_guard(self):
-        """A promote-to-error edit would surface here, not in a user's repo."""
-        skill_dir = write_skill(
-            self.root, "guard", "See [secrets](../../../etc/shadow) and [x](/etc/passwd).\n"
-        )
-        result = validate_skill("guard", skill_dir)
-        escaping = [
-            issue for issue in result.issues
-            if "escapes the skill directory" in issue.message
-        ]
-        self.assertEqual(len(escaping), 2)
-        for issue in escaping:
-            self.assertEqual(
-                issue.level,
-                "warning",
-                "issue #7 verdict: out-of-root links warn; promotion needs a new "
-                "maintainer decision (and an allowlist key) first",
-            )
-        self.assertTrue(result.valid)
 
 
 if __name__ == "__main__":

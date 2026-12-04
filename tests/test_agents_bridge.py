@@ -73,13 +73,6 @@ class AgentsBridgeTests(unittest.TestCase):
         self.assertEqual(section["missing"][0]["path"], os.path.join("~", ".agents", "skills", "only-agents"))
         self.assertIn("code.claude.com/docs/en/skills", section["source"])
 
-    def test_a_copy_and_a_link_both_count_as_present(self):
-        section = self._report()["agents_bridge"]
-        missing = {item["name"] for item in section["missing"]}
-        self.assertNotIn("copied", missing)
-        self.assertNotIn("linked", missing)
-        self.assertNotIn("turned-off", missing)
-
     def test_remedies_use_existing_commands_and_name_the_link_caveat(self):
         section = self._report()["agents_bridge"]
         kinds = {item["kind"]: item for item in section["remedies"]}

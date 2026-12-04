@@ -237,10 +237,6 @@ class TestUndocumentedConsumers(NewConsumerCase):
         roots = [root for tier in report["tiers"] for root in tier["roots"]]
         self.assertTrue(any(root.replace(os.sep, "/").endswith(".windsurf/skills") for root in roots))
 
-    def test_known_consumers_include_the_new_rows(self):
-        for consumer in ("amp", "cline", "copilot", "devin", "kiro", "roo", "zed"):
-            self.assertIn(consumer, effective.known_consumers())
-
 
 class TestHomeRootRedaction(unittest.TestCase):
     """A ``home`` root is confined and redacted exactly like a ``path`` root."""

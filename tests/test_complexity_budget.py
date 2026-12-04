@@ -107,12 +107,7 @@ class ComplexityRatchetTests(unittest.TestCase):
         self.assertEqual(list(baseline["functions"]), ["a.py::first", "b.py::second"])
 
     def test_a_baseline_entry_that_no_longer_resolves_is_reported(self) -> None:
-        """A renamed function must not silently stop being guarded.
-
-        ``evaluate_metrics`` walks the *measured* metrics, so a baseline key for
-        a function that no longer exists is never consulted. That is a gate
-        reporting PASS about a path it cannot see, so it is surfaced instead.
-        """
+        """A renamed function must not silently stop being guarded."""
         metrics = [check_complexity.FunctionMetric("a.py", "kept", 1, 2, 1)]
         baseline = {
             "version": 2,
@@ -127,17 +122,11 @@ class ComplexityRatchetTests(unittest.TestCase):
         stale = check_complexity.unresolved_baseline_keys(metrics, baseline)
 
         self.assertEqual(stale, ["a.py::renamed_away", "gone.py::removed"])
-        # And it is not counted as a complexity violation -- it is its own class.
+        # It is its own class, not a complexity violation.
         self.assertEqual(check_complexity.evaluate_metrics(metrics, baseline), [])
 
     def test_a_baseline_entry_above_the_measured_metric_is_reported(self) -> None:
-        """A stale-high entry is silent guard headroom (docs/24 A4).
-
-        The ratchet only fails on *increase*, so a baseline that records a
-        number higher than the function measures lets complexity grow back
-        unnoticed.  ``_route_get`` sat recorded at 96 while the code measured
-        13, which would have allowed a sevenfold regrowth with no complaint.
-        """
+        """The ratchet only fails on increase, so a stale-high entry is silent headroom."""
         source = "def demo(v):\n" + "".join(
             f"    if v == {i}:\n        return {i}\n" for i in range(12)
         ) + "    return -1\n"
@@ -146,7 +135,6 @@ class ComplexityRatchetTests(unittest.TestCase):
         baseline = {"threshold": 15, "functions": {metrics[0].key: 96}}
         slack = check_complexity.slack_baseline_keys(metrics, baseline)
         self.assertEqual([f"{metrics[0].key}: baseline 96 > measured 13"], slack)
-        # ... and it is not a violation-of-budget in its own right: 13 <= 15.
         self.assertEqual([], check_complexity.evaluate_metrics(metrics, baseline))
 
     def test_a_baseline_entry_at_or_below_the_measured_metric_is_not_slack(self) -> None:
