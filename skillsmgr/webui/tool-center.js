@@ -1,6 +1,6 @@
 /* Production v2 tools. All server-provided content is rendered as text. */
 (function () {
-  const { api, post, enc } = window.SkillManagerDomain;
+  const { api, post, enc, formatNumber, formatDate } = window.SkillManagerDomain;
 
   const Prefs=window.JackfieldPrefs;
   const stored=(name,fallback)=>Prefs.read(name)||fallback;
@@ -159,7 +159,7 @@
       registryInput() { return JSON.stringify([this.source.trim(), this.stale]); },
       runnerSignature(){return JSON.stringify([this.source.trim(),this.runner,this.runnerScope,this.agents,this.filter,this.copy,this.listOnly]);
       },
-      localePreview(){try{return new Intl.NumberFormat(this.locale==='system'?undefined:this.locale).format(1234567.89)}catch(e){return 'Unavailable'}},
+      localePreview(){return formatNumber(1234567.89,this.locale)},
     },
     watch:{registryInput:{flush:'sync',handler(){this.invalidateRegistryReview();}},runnerSignature(){this.runnerGeneration++;this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';if(this.page==='install'&&this.tab==='runner')this.result=null;},severity(){this.findingsShown=50;},search(){this.findingsShown=50;},availableToolPage:{immediate:true,handler(page, previous) {
         this.sequence++;
@@ -212,8 +212,8 @@
       },
       safeAuditLink(link){return !!(link && typeof link.url==='string' && /^https:\/\/(?:www\.)?skills\.sh\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/security\/(?:agent-trust-hub|socket|snyk)$/.test(link.url));},
       human(v){const t=String(v==null?'':v).replace(/[-_]+/g,' ').trim();return t?t.charAt(0).toUpperCase()+t.slice(1):'Unknown';},
-      when(iso){if(!iso)return 'Not returned';const d=new Date(iso);if(isNaN(d))return String(iso);try{return new Intl.DateTimeFormat(this.locale==='system'?undefined:this.locale,{dateStyle:'medium',timeStyle:'short'}).format(d)}catch(e){return String(iso)}},
-      fmtN(n){if(n==null||n==='')return '—';try{return new Intl.NumberFormat(this.locale==='system'?undefined:this.locale).format(n)}catch(e){return String(n)}},
+      when(iso){if(!iso)return 'Not returned';const d=new Date(iso);return isNaN(d)?String(iso):formatDate(d,this.locale,{dateStyle:'medium',timeStyle:'short'})},
+      fmtN(n){return n==null||n===''?'—':formatNumber(n,this.locale)},
       sevTone(s){return SEVERITY[s]||'off';},
       sevIcon(s){return SEVERITY[s]||'info';},
       memberTone(s){return /observed|active|enabled/.test(s||'')?'ok':/disabled|off/.test(s||'')?'off':/diverg|differ/.test(s||'')?'warn':'bad';},
