@@ -168,8 +168,8 @@ def route(run: AiRun, listing: dict, prompts: list[dict], overrides: dict, seed:
     return answers
 
 
-def _tally(prompt: dict, passes: list[dict], tally: dict) -> dict:
-    """Count one prompt's choices across passes into a per-prompt row."""
+def _tally(prompt: dict, passes: list[dict], tally: dict) -> tuple[dict, int]:
+    """Count one prompt's choices across passes: the per-prompt row and how many answers hit."""
     counts: dict[str, int] = {}
     for answers in passes:
         if prompt["id"] not in answers:
@@ -185,12 +185,11 @@ def _tally(prompt: dict, passes: list[dict], tally: dict) -> dict:
     return {"id": prompt["id"], "text": prompt["text"], "expected": prompt["expected"],
             "split": prompt.get("split"), "choices": counts,
             "top": max(counts, key=lambda k: (counts[k], k == target)) if counts else None,
-            "hit_rate": hits / answered if answered else None, "answered": answered,
-            "_hits": hits}
+            "hit_rate": hits / answered if answered else None, "answered": answered}, hits
 
 
-def _accumulate(row: dict, tally: dict, per_skill: dict, focus: str | None) -> None:
-    expected, answered, hits = row["expected"], row["answered"], row.pop("_hits")
+def _accumulate(row: dict, hits: int, tally: dict, per_skill: dict, focus: str | None) -> None:
+    expected, answered = row["expected"], row["answered"]
     positive = expected == focus if focus is not None else bool(expected)
     if positive:
         tally["positives"] += answered
@@ -233,8 +232,8 @@ def summarize(listing: dict, prompts: list[dict], passes: list[dict], focus: str
     per_skill: dict = {}
     rows = []
     for prompt in prompts:
-        row = _tally(prompt, passes, tally)
-        _accumulate(row, tally, per_skill, focus)
+        row, hits = _tally(prompt, passes, tally)
+        _accumulate(row, hits, tally, per_skill, focus)
         rows.append(row)
     chosen = {name for row in rows for name in row["choices"] if name != NONE}
     return {

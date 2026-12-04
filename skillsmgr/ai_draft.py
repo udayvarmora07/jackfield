@@ -98,7 +98,7 @@ def _author_request(brief: str, name: str | None, context: str) -> str:
 def _draft_suggestions(answer: dict) -> dict:
     cases, seen = [], set()
     for row in items(answer, 'cases')[:12]:
-        if not isinstance(row, dict) or not isinstance(row.get('text'), str) or type(row.get('should_trigger')) is not bool:
+        if not isinstance(row.get('text'), str) or type(row.get('should_trigger')) is not bool:
             continue
         prompt = row['text'].strip()[:600]
         if prompt and prompt not in seen:
@@ -114,7 +114,7 @@ def _author_draft(data_dir: Path, payload: dict, scope: str, brief: str, name: s
     if not isinstance(context, str) or len(context) > MAX_CONTEXT:
         raise AiError(f'source excerpts must be at most {MAX_CONTEXT} characters', 'ai-input')
     _, names, root = _scope_listing(scope, routing=False)
-    if name and (name in names or _entry_exists(root, name)):
+    if name and _name_taken(names, root, name):
         raise AiError('a skill with this name already exists in this scope', 'ai-input', 409)
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)
@@ -130,7 +130,10 @@ def _author_draft(data_dir: Path, payload: dict, scope: str, brief: str, name: s
     return result
 
 
-def _entry_exists(root: Path, name: str) -> bool:
+def _name_taken(names: set, root: Path, name: str) -> bool:
+    """A listed skill, or any entry on disk, already uses ``name``."""
+    if name in names:
+        return True
     try:
         validator.validate_skill_name(name)
     except ValueError:
@@ -150,7 +153,7 @@ def _validate_draft(answer, requested: str | None, names: set, root: Path) -> tu
         result.add('error', str(exc), 'name')
     if requested and name != requested:
         result.add('error', 'draft name does not match the requested name', 'name')
-    if isinstance(name, str) and (name in names or _entry_exists(root, name)):
+    if isinstance(name, str) and _name_taken(names, root, name):
         result.add('error', 'a skill with this name already exists in this scope', 'name')
     if len(result.body.splitlines()) > 500:
         result.add('error', 'body must be at most 500 lines', 'body')
@@ -243,7 +246,7 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
     if payload.get('verify') is False:
         return _author_draft(data_dir, payload, scope, brief, requested)
     listing, names, root = _scope_listing(scope)
-    if requested and (requested in names or _entry_exists(root, requested)):
+    if requested and _name_taken(names, root, requested):
         raise AiError('a skill with this name already exists in this scope', 'ai-input', 409)
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)

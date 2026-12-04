@@ -49,13 +49,13 @@ def build_listing(scope_id: str) -> dict:
         records = scopes.scan_scope(scope_id)
     except Exception as exc:  # noqa: BLE001 - surfaced as a clean input error
         raise AiError(f"cannot read scope {scope_id!r}: {exc}", "ai-input") from None
-    entries, seen, hidden, over_cap = [], set(), 0, []
+    entries, seen, skipped, over_cap = [], set(), 0, []
     for record in records:
         name = record.get("name")
         if not isinstance(name, str) or name in seen:
             continue
         if hidden(record):
-            hidden += 1
+            skipped += 1
             continue
         seen.add(name)
         text = listing_text(record)
@@ -67,7 +67,7 @@ def build_listing(scope_id: str) -> dict:
     if len(entries) > MAX_LISTED:
         raise AiError(f"this scope lists {len(entries)} skills; the trigger test supports "
                       f"at most {MAX_LISTED}", "ai-input")
-    return {"scope": scope_id, "entries": entries, "hidden": hidden, "over_cap": over_cap,
+    return {"scope": scope_id, "entries": entries, "hidden": skipped, "over_cap": over_cap,
             "chars": sum(len(e["name"]) + len(e["description"]) + 4 for e in entries)}
 
 
