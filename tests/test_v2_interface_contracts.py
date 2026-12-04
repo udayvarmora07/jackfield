@@ -345,9 +345,9 @@ class RenderSafetyTests(unittest.TestCase):
         self.assertIn("too large for formatted preview", html["large"])
         self.assertIn("&lt;img src=x&gt;", html["large"])
 
-    def test_diff_reports_only_changes_and_survives_large_inputs(self):
+    def test_diff_reports_changes_and_survives_large_inputs(self):
         out = _node(HELPERS + """
-        const small=M.changes('a\\nb\\nc','a\\nx\\nc').map(l=>l.t+':'+l.x);
+        const small=M.diffLines(['a','b','c'],['a','x','c']).map(l=>l.t+':'+l.x);
         const big=Array.from({length:3000},(_,i)=>'line '+i).join('\\n');
         const t0=Date.now();const d=M.diffLines(big.split('\\n'),big.split('\\n').reverse());
         return {small, bigLines:d.length, ms:Date.now()-t0};""")
@@ -813,7 +813,8 @@ class BodyLazyLoadTests(unittest.TestCase):
         center = (V2 / "ai-center.js").read_text(encoding="utf-8")
         ids = set(re.findall(r'id: "(ai-[a-z-]+)"', model)) - {"ai-settings"}
         self.assertTrue(ids)
-        self.assertRegex(center, r"<h1[^>]*>\{\{ toolName\(page\) \|\| 'AI assist' \}\}")
+        self.assertRegex(center, r"<h1[^>]*>\{\{ toolName \|\| 'AI assist' \}\}")
+        self.assertIn(':tool-name="toolName"', (V2 / "tool-center.js").read_text(encoding="utf-8"))
         for tool in ids:
             self.assertRegex(model, r'id: "' + tool + r'", name: "[^"]+"')
 

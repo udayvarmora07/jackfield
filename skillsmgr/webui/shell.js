@@ -37,8 +37,6 @@ Jack.feature({
         (scope) => this.agentOf(scope).name, toolItems, (id) => Model.toolAvailable(this.toolGroupsOn, id));
     },
     commandChoices() { return this.commandGroups.flatMap((group) => group.items); },
-    /* A description longer than about four reader lines is folded so the
-     * document itself starts above the fold on a 768px-tall laptop. */
     themeLabel() { return { system: "follows your computer", light: "light", dark: "dark" }[this.theme]; },
     themeIcon() { return Jack.icons[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
   },
@@ -56,7 +54,6 @@ Jack.feature({
     openSkillTool(tool) { if (this.refCopy) { this.toolTarget = markRaw(this.refCopy.record); Router.go(Router.toolHref(tool)); } },
     openConciseReview(handoff) { if(!handoff||!handoff.target||!handoff.reviewId)return;this.toolTarget=markRaw(handoff.target);this.sourceReviewHandoff={...handoff,target:this.toolTarget};Router.go(Router.toolHref("source-update")); },
     sourceReviewConsumed(reviewId) { if(this.sourceReviewHandoff&&this.sourceReviewHandoff.reviewId===reviewId)this.sourceReviewHandoff=null; },
-    inspectRecord(record) { this.openRecord(record); },
     openRecord(record) {
       this.toolTarget = markRaw(record);
       const path = record.physical_path || record.path;
@@ -103,16 +100,9 @@ Jack.feature({
       } catch (e) { if (gen === this.catalogGen) this.catalogError = this.friendly(e.message); }
     },
 
-    /* ----- documents (fetched only where a view needs one) -----
-     * The list request omits document bodies; this fetches one lazily. The
-     * cache key includes the observed content hash, so a changed document
-     * always refetches, and two callers asking for the same copy share one
-     * request. A body is never assumed loaded: `bodyLoaded` tells an empty
-     * document from one that has not been read yet. */
     skipToContent() { const h = document.getElementById("h1") || this.$refs.main; if (h) h.focus(); },
     focusH1() { this.$nextTick(() => { const h = document.getElementById("h1"); if (h) h.focus({ preventScroll: true }); }); },
 
-    /* ----- toasts & dialogs ----- */
     friendly(msg) {
       let s = String(msg || "Something went wrong.");
       if (/invalid archive|not a gzip|ReadError|zipfile/i.test(s)) return "That file is not a backup archive. Choose a .tar.gz, .tar or .zip file made by Jackfield.";

@@ -30,7 +30,7 @@
     <tool-center v-else-if="route.page === 'tools'" :groups-on="toolGroupsOn" :tracking-line="trackSettingsLine"
       :tracking-ready="!!tracking" :tracking-error="trackingError" @retry-tracking="loadTracking()" @tool-group="trackGroupByKey"
       :theme="theme" :size="textSize" :locale="formatLocale" :page="route.tool" :records="records" :scopes="scopes" :target="toolTarget" :source-review-handoff="sourceReviewHandoff" :attention-count="tableProblems.length"
-      @changed="refresh()" @inspect="inspectRecord($event)" @open-record="openRecord($event)" @preference="preferencesChanged()"
+      @changed="refresh()" @inspect="openRecord($event)" @open-record="openRecord($event)" @preference="preferencesChanged()"
       @use-draft="useDraft($event)" @open-source-review="openConciseReview($event)" @source-review-consumed="sourceReviewConsumed($event)">
       <template #instances>
         <p class="state-note err" role="alert" v-if="catalogError">Tags and profiles are unavailable: {{catalogError}} <button class="btn btn-line btn-sm" @click="loadCatalog()">Retry</button></p>
@@ -69,7 +69,7 @@
       <details class="jf-trash-card jf-trash-more">
         <summary>History and text snapshots</summary>
         <tool-center page="recovery-extra" :theme="theme" :size="textSize" :locale="formatLocale" :records="records" :scopes="scopes" :target="toolTarget"
-          @changed="refresh()" @inspect="inspectRecord($event)"></tool-center>
+          @changed="refresh()" @inspect="openRecord($event)"></tool-center>
       </details>
     </jf-trash-screen>
     <div class="page" v-else-if="loading && !m">

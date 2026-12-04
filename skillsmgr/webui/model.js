@@ -454,12 +454,6 @@
     while (j < m) out.push({ t: "add", x: b[j++] });
     return includeEmpty ? out : out.filter((l) => l.x.trim());
   }
-  /* Only changed lines, plus one line of context before each change. */
-  function changes(fromBody, toBody) {
-    const d = diffLines(String(fromBody).split("\n"), String(toBody).split("\n"));
-    return d.filter((l, i) => l.t !== "same" || (d[i + 1] && d[i + 1].t !== "same" && (!d[i - 1] || d[i - 1].t === "same")));
-  }
-
   /* Preserve Markdown, whitespace and document line numbers. A replacement
    * occupies one row in split view, with its deletion first in unified view. */
   function documentPreview(before, after, limit = 48) {
@@ -754,9 +748,9 @@
 
   window.SkillsV2Model = Object.freeze({
     metadataFields, metadataOf,
-    agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, homePath, BATCH_LIMIT, build, STATUS, BROKEN_WHY, validName,
+    agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, homePath, BATCH_LIMIT, build, BROKEN_WHY, validName,
     tableAgents, squareCamps, squareStatus, squareStatuses, squareLabels, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolAvailable, toolAlwaysAvailable, toolGroupAvailable, toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
-    diffLines, changes, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
+    diffLines, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
   });
 })();

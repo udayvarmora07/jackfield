@@ -581,7 +581,7 @@
       </template>
 
       <template v-else-if="page.startsWith('ai-')">
-        <ai-center :page="page" :records="records" :scopes="scopes" :target="target" @changed="$emit('changed')" @use-draft="$emit('use-draft',$event)" @open-source-review="$emit('open-source-review',$event)" @open-record="$emit('open-record',$event)"></ai-center>
+        <ai-center :page="page" :tool-name="toolName" :tool-lede="toolLede" :records="records" :scopes="scopes" :target="target" @changed="$emit('changed')" @use-draft="$emit('use-draft',$event)" @open-source-review="$emit('open-source-review',$event)" @open-record="$emit('open-record',$event)"></ai-center>
       </template>
 
       <template v-else-if="page==='install'">

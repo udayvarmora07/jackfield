@@ -94,7 +94,7 @@ function panelWords(selection) {
 
 const statusIsSplit = (status) => status === "version-1" || status === "version-2";
 
-Jack.table = { TABLE_WORDS, tableKey, columnScopes, oneColumnCopy, tableWritable, tableSource, copyFileState, replacementEffect, tableChoice, statusIsSplit };
+Jack.table = { TABLE_WORDS, tableKey, columnScopes, oneColumnCopy, tableWritable, tableSource, copyFileState, replacementEffect, tableChoice };
 
 Jack.feature({
   mounted() {
