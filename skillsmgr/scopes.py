@@ -15,6 +15,7 @@ import shutil
 import stat
 import threading
 from dataclasses import dataclass
+from functools import partial
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -303,6 +304,11 @@ def _aliases_known_scope(candidate: Path, scopes: list[Scope]) -> bool:
     return any(physical == scope.base.resolve() for scope in scopes if scope.base.exists())
 
 
+def _home_scope(home: Path, row: tuple[str, str, str, bool, str]) -> Scope:
+    scope_id, label, folder, recursive, consumer = row
+    return Scope(scope_id, label, home / folder, "agent", True, recursive=recursive, consumer=consumer)
+
+
 def builtin_agent_scopes() -> list[Scope]:
     """Every built-in agent root (shared folder included), without the global store.
 
@@ -312,10 +318,7 @@ def builtin_agent_scopes() -> list[Scope]:
     trigger data-root validation.
     """
     home = paths.home_dir()
-    return [
-        Scope(scope_id, label, home / folder, "agent", True, recursive=recursive, consumer=consumer)
-        for scope_id, label, folder, recursive, consumer in home_skill_folders()
-    ]
+    return list(map(partial(_home_scope, home), home_skill_folders()))
 
 
 def base_agent_scopes() -> list[Scope]:
