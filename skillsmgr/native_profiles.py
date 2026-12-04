@@ -177,7 +177,6 @@ def _digest(data: bytes | None) -> str:
 
 
 def _handoff(project: Path, agent: str, names: list[str]) -> dict:
-    """Describe a session override or manual edit, never write native settings."""
     try:
         if project.resolve(strict=True) != project or not project.is_dir():
             raise OSError("expected a plain project directory")
@@ -225,7 +224,6 @@ def _review_diff(before: bytes | None, after: bytes, names: list[str]) -> tuple[
     return ''.join(lines), False
 
 def preview_native(project: Path, agent: str, off: list[str]) -> dict:
-    """Return an exact-byte preview; no directories or files are created."""
     project = _canonical_project(project)
     if not isinstance(off, list) or len(off) > 1000:
         raise NativeProfileError('Expected at most 1000 skill names.')
@@ -326,7 +324,6 @@ def _record_replacement(data_dir, backup_id, record, revision):
 
 
 def apply_native(project: Path, agent: str, off: list[str], plan_id: str, data_dir: Path) -> dict:
-    """Recompute the preview, then back up and apply if its exact plan still matches."""
     if agent in ('codex', 'commandcode'):
         raise NativeProfileError('This agent supports a read-only handoff only; apply is unavailable.')
     data_dir = _canonical_project(data_dir)
@@ -368,7 +365,6 @@ def apply_native(project: Path, agent: str, off: list[str], plan_id: str, data_d
 
 
 def undo_native(backup_id: str, data_dir: Path) -> dict:
-    """Restore a private preimage only when the current postimage still matches."""
     if not isinstance(backup_id, str) or len(backup_id) != 32 or any(c not in '0123456789abcdef' for c in backup_id):
         raise NativeProfileError('Invalid backup id.')
     data_dir = _canonical_project(data_dir)
