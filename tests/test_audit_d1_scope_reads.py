@@ -83,13 +83,6 @@ class ScanScopePathTests(ScopeReadCase):
         derive.assert_not_called()
 
     def test_a_symlinked_scope_base_still_reports_the_resolved_base(self):
-        """The scan's own entry is used, not the raw enumerating path.
-
-        ``scan_dir`` enumerates under the unresolved base, so ``str(child)``
-        would carry the symlinked spelling while every pre-fix record carried the
-        resolved one.  This is the assertion that makes handing the validated
-        entry over safe.
-        """
         real = self.home / "real-gemini"
         (real / "skills").mkdir(parents=True)
         (real / "skills" / "linked").mkdir()

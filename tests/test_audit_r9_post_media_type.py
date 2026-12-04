@@ -1,8 +1,4 @@
-"""R9 / S4 (docs/28): bodyless mutating POSTs require ``application/json``.
-
-``POST /api/trash/purge`` with ``text/plain`` used to answer 200 and delete
-data, because only routes that parsed a body checked the media type.
-"""
+"""Bodyless mutating POSTs require ``application/json``."""
 
 from __future__ import annotations
 
