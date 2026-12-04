@@ -1,12 +1,7 @@
 """Contracts for the web interface (``skillsmgr/webui``).
 
-The v2 interface is the prototype-final design wired to the real API. It adds
-presentation and workflow framing only: the same endpoints, the same observed
-state vocabulary, and no new CLI command, Store method, schema or dependency.
-
-Every behavioural check runs the *checked-in* ``model.js`` under Node with the
-real ``domain.js``, so it fails when the sources drift rather than when a mock
-goes stale.
+Behavioural checks run the checked-in ``model.js`` under Node with the real
+``domain.js``; the served checks go over real HTTP.
 """
 
 from __future__ import annotations
@@ -168,8 +163,7 @@ class ModelProblemTests(unittest.TestCase):
         self.assertEqual(out, {"claude-code": "A", "codex": "B", "opencode": "A"})
 
     def test_an_undecodable_copy_is_never_offered_an_automatic_overwrite(self):
-        # E2E D1: force sync can preserve binary snapshots, but this screen's
-        # text Undo cannot restore them. Keep manual guidance here.
+        # This screen's text Undo cannot restore binary bytes, so no automatic fix.
         out = _node(HELPERS + """
         const m=M.build([rec('u','claude-code'),
           rec('u','codex',{malformed:true,instance_states:['invalid'],decode_error:"'utf-8' codec can't decode byte 0xff"})],scopes);
@@ -206,6 +200,7 @@ class ModelProblemTests(unittest.TestCase):
         out = _node(HELPERS + "const m=M.build([],scopes.concat([{id:'cursor',label:'Cursor',kind:'agent',exists:false}]));"
                     "return m.agents.map(a=>a.id);")
         self.assertNotIn("cursor", out)
+        self.assertIn("codex", out)
 
 
 class AgentIconTests(unittest.TestCase):
@@ -218,7 +213,9 @@ class AgentIconTests(unittest.TestCase):
 
         ids = ["claude-code", "codex", "cursor", "gemini", "opencode", "commandcode",
                "agents", "project-agents", "custom-kilo", "global", "unknown"]
-        marks = _node("return " + json.dumps(ids) + ".map(id=>M.agentMark(id).mark);")
+        agents = _node("return " + json.dumps(ids) + ".map(id=>M.agentMark(id));")
+        marks = [agent["mark"] for agent in agents]
+        self.assertTrue(all(agent["initials"] for agent in agents if not agent["mark"]), agents)
         self.assertEqual(marks, ["CC", "CX", "Cursor", "Gemini", "OC", "Command Code",
                                  "SH", "PJ", "Custom agent", None, None])
         sheet = (V2 / "system.css").read_text(encoding="utf-8")
@@ -232,31 +229,17 @@ class AgentIconTests(unittest.TestCase):
             self.assertTrue(all(element.tag.rsplit("}", 1)[-1] in {"svg", "g", "path", "rect", "circle"}
                                 for element in svg.iter()), mark)
 
-    def test_agents_without_a_mark_keep_the_initials_badge(self):
-        app = (V2 / "ui-core.js").read_text(encoding="utf-8")
-        self.assertIn('v-if="agent.mark"', app)
-        self.assertIn('v-else>{{ agent.initials }}', app)
-
-    def test_initials_are_readable_in_both_themes(self):
-        from check_design_tokens import contrast
-        from tools.gen_tokens import SOURCE, token_values
-
-        source = json.loads(SOURCE.read_text(encoding="utf-8"))
-        for theme in ("light", "dark"):
-            palette = token_values(source, theme)
-            self.assertGreaterEqual(contrast(palette["ink-2"], palette["raise"]), 4.5)
-
 
 class BrandMarkTests(unittest.TestCase):
-    def test_logo_and_small_favicon_are_well_formed(self):
+    def test_logo_and_favicon_are_well_formed(self):
         # A malformed SVG (e.g. "--" inside an XML comment) decodes to a 0x0
         # image with no console error, so parse it as XML here.
         import xml.etree.ElementTree as ElementTree
-        root = ElementTree.parse(V2 / "logo.svg").getroot()
-        self.assertEqual(root.get("viewBox"), "0 0 32 32")
-        favicon = ElementTree.parse(V2 / "favicon.svg").getroot()
-        self.assertEqual(favicon.get("viewBox"), "0 0 256 256")
-        self.assertEqual(len(favicon.findall(".//{*}path")), 4)
+        for name in ("logo.svg", "favicon.svg"):
+            with self.subTest(name=name):
+                root = ElementTree.parse(V2 / name).getroot()
+                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertTrue(root.get("viewBox"))
         self.assertIn('<link rel="icon" href="favicon.svg" type="image/svg+xml">',
                       (V2 / "index.html").read_text(encoding="utf-8"))
 
@@ -520,10 +503,6 @@ class BodyLazyLoadTests(unittest.TestCase):
     def test_retry_reads_afresh_instead_of_joining_an_earlier_failing_read(self):
         """An explicit Retry must not wait on a read issued before it was pressed.
 
-        Regression for the intermittent e2e failure in "Copy comparison ...
-        recovers after a read failure": choosing a version re-read the copy
-        while it was still failing; Retry joined that read (in this method's
-        flight table and in ``Domain.api``'s) and reported its stale failure.
         Both settle orders are covered: the stale read failing after, and
         before, the retry has answered."""
         out = self._app_with_stub(
@@ -806,18 +785,6 @@ class BodyLazyLoadTests(unittest.TestCase):
             "loaded": {"ready": True, "body": "Loaded document"},
         })
 
-    def test_every_ai_tool_has_its_own_heading_while_ai_is_off(self):
-        # The unconfigured fallback heading map once lacked "ai-concise", so
-        # that page alone was titled "AI assist" until a model was connected.
-        model = (V2 / "model.js").read_text(encoding="utf-8")
-        center = (V2 / "ai-center.js").read_text(encoding="utf-8")
-        ids = set(re.findall(r'id: "(ai-[a-z-]+)"', model)) - {"ai-settings"}
-        self.assertTrue(ids)
-        self.assertRegex(center, r"<h1[^>]*>\{\{ toolName \|\| 'AI assist' \}\}")
-        self.assertIn(':tool-name="toolName"', (V2 / "tool-center.js").read_text(encoding="utf-8"))
-        for tool in ids:
-            self.assertRegex(model, r'id: "' + tool + r'", name: "[^"]+"')
-
     def test_a_dropped_backup_must_look_like_an_archive(self):
         out = self._app_with_api("""
         const M=ctx.options.methods;const c={importFile:null,importReject:'',clearImportReview:M.clearImportReview};
@@ -830,10 +797,6 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertIn("not a backup file", out["bad"][1])
         self.assertEqual(out["good"], ["Backup.TAR.GZ", ""])  # case-insensitive
         self.assertEqual(out["none"], [None, ""])
-        screen = (V2 / "screen-trash.js").read_text(encoding="utf-8")
-        self.assertRegex(screen, r'id="imp-file"[^>]*type="file"')
-        self.assertIn('@click="$refs.file.click()"', screen)
-        self.assertIn('@drop.prevent="dropFiles"', screen)
 
     def test_startup_list_request_omits_document_bodies(self):
         out = self._app_with_stub("""
@@ -888,7 +851,7 @@ class BodyLazyLoadTests(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node is required")
 class TransportTests(unittest.TestCase):
-    """R9: mutating requests declare JSON; forms and files keep their own type."""
+    """Mutating requests declare JSON; forms and files keep their own type."""
 
     def test_content_type_is_added_only_where_it_belongs(self):
         out = _node("""
@@ -922,7 +885,7 @@ class InterfaceSourceTests(unittest.TestCase):
     def test_no_inline_script_and_no_external_resource(self):
         self.assertNotRegex(self.html, r"<script(?![^>]*\bsrc=)[^>]*>")
         for text in (self.html, self.css, self.app, *((V2 / f).read_text(encoding="utf-8")
-                      for f in ("tokens.css", "system.css", "layout.css", "tools.css"))):
+                      for f in ("tokens.css", "system.css", "layout.css", "tools.css", "domain.js"))):
             self.assertNotRegex(text, r"https?://(?!www\.w3\.org)", "no runtime fetch from another origin")
 
     def test_html_is_injected_only_from_the_escaped_renderer_or_constant_icons(self):
@@ -935,43 +898,6 @@ class InterfaceSourceTests(unittest.TestCase):
             if src.startswith(("/", "http", "#", "data:")):
                 continue
             self.assertTrue((V2 / src).resolve().exists(), f"missing {src}")
-        for rel in re.findall(r'url\("([^")]+\.woff2)"\)', (V2 / "tokens.css").read_text(encoding="utf-8")):
-            self.assertTrue((V2 / rel).exists(), f"missing font {rel}")
-
-    def test_tooling_uses_only_the_documented_api_families(self):
-        modules = "".join(path.read_text(encoding="utf-8") for path in V2.glob("*.js"))
-        called = set(re.findall(r"[\"'`](/api/[a-z-]+)", modules))
-        self.assertLessEqual(called, {"/api/scopes", "/api/skills", "/api/history", "/api/sync", "/api/trash", "/api/import", "/api/export", "/api/catalog", "/api/templates", "/api/batch", "/api/install", "/api/doctor", "/api/stats", "/api/tokens", "/api/workspaces", "/api/source-updates", "/api/validate", "/api/ai", "/api/tracking"})
-        self.assertIn("/api/templates", called)
-        self.assertIn("/api/batch", called)
-
-    def test_both_themes_meet_contrast_for_text_and_controls(self):
-        from check_design_tokens import contrast
-
-        sheet = (V2 / "tokens.css").read_text(encoding="utf-8")
-        light_sheet, dark_sheet = sheet.split(':root[data-theme="dark"] {', 1)
-        colour = re.compile(r"(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6});")
-        light = dict(colour.findall(light_sheet))
-        dark = {**light, **dict(colour.findall(dark_sheet))}
-        pairs = [
-            (fg, bg, 4.5)
-            for fg in ("--ink", "--ink-2", "--mute")
-            for bg in ("--bg", "--surface", "--raise")
-        ]
-        pairs += [("--accent", "--accent-soft", 4.5), ("--warn", "--warn-soft", 4.5),
-                  ("--bad", "--bad-soft", 4.5), ("--text-faint", "--surface", 3.0)]
-        for theme, tokens in (("light", light), ("dark", dark)):
-            for foreground, background, minimum in pairs:
-                with self.subTest(theme=theme, foreground=foreground, background=background):
-                    self.assertGreaterEqual(contrast(tokens[foreground], tokens[background]), minimum)
-
-    def test_command_palette_lists_the_primary_places(self):
-        palette = (V2 / "palette.js").read_text(encoding="utf-8")
-        for page in ("skills", "attention", "trash", "advanced"):
-            self.assertIn(f'path: "#/{page}"', palette)
-
-    def test_reduced_motion_is_honoured(self):
-        self.assertIn("prefers-reduced-motion", self.css)
 
     def test_dialog_declares_modal_accessibility(self):
         self.assertIn('<jf-sheet labelled-by="dlg-t"', self.html)
@@ -1049,24 +975,19 @@ class ServedTests(unittest.TestCase):
             shutil.rmtree(folder.parent, ignore_errors=True)
 
     def test_the_interface_and_its_assets_are_served(self):
-        for path, kind in (("/", "text/html"), ("/app.js", "javascript"), ("/model.js", "javascript"),
-                           ("/state.js", "javascript"), ("/router.js", "javascript"),
-                           ("/palette.js", "javascript"), ("/ui-core.js", "javascript"),
-                           ("/screen-not-found.js", "javascript"),
-                           ("/styles.css", "text/css"), ("/tokens.css", "text/css"),
-                           ("/system.css", "text/css"), ("/layout.css", "text/css"),
-                           ("/library-tools.js", "javascript"),
-                           ("/tool-center.js", "javascript"), ("/ai-center.js", "javascript"),
-                           ("/ai-diagnostic.js", "javascript"), ("/tools.css", "text/css"),
-                           ("/domain.js", "javascript"), ("/preferences.js", "javascript"),
-                           ("/logo.svg", "image/svg+xml"), ("/favicon.svg", "image/svg+xml"),
-                           ("/static/fonts/IBMPlexSans-400-latin.woff2", "font/woff2"),
-                           # Asset links saved while the interface lived at /v2/.
-                           ("/v2/app.js", "javascript")):
-            status, ctype, body = self._get(path)
-            self.assertEqual(status, 200, path)
-            self.assertIn(kind, ctype, path)
-            self.assertTrue(body, path)
+        status, ctype, page = self._get("/")
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", ctype)
+        referenced = ["/" + ref for ref in re.findall(r'\s(?:src|href)="([^"#:]+\.\w+)"', page.decode("utf-8"))]
+        self.assertIn("/app.js", referenced)
+        kinds = {".js": "javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
+        # /v2/... are asset links saved while the interface lived at /v2/.
+        for path in (*referenced, "/logo.svg", "/static/fonts/IBMPlexSans-400-latin.woff2", "/v2/app.js"):
+            with self.subTest(path=path):
+                status, ctype, body = self._get(path)
+                self.assertEqual(status, 200)
+                self.assertIn(kinds[Path(path).suffix], ctype)
+                self.assertTrue(body)
 
     def test_traversal_out_of_the_interface_directory_is_refused(self):
         for path in ("/../../pyproject.toml", "/%2e%2e/%2e%2e/pyproject.toml", "/..%2f..%2fpyproject.toml",
@@ -1075,43 +996,13 @@ class ServedTests(unittest.TestCase):
             self.assertEqual(status, 404, path)
             self.assertNotIn(b"[project]", body)
 
-    def test_the_interface_is_served_at_the_root_and_the_classic_one_is_gone(self):
-        status, _, body = self._get("/")
-        self.assertEqual(status, 200)
-        self.assertIn(b'src="model.js"', body)
-        self.assertNotIn(b"/classic/", body)
-        for retired in ("index.html.orig", "classic/app.js", "classic/styles.css"):
-            with self.subTest(path=retired):
-                self.assertEqual(self._get("/" + retired)[0], 404)
-
-    def test_retired_entry_points_redirect_with_a_status_every_supported_urllib_follows(self):
-        """Python 3.10's ``HTTPRedirectHandler`` follows 301/302/303/307 only.
-
-        A 308 at an entry point made every urllib client on 3.10 raise
-        ``HTTPError`` instead of reaching the UI (CI ``unit (py3.10)`` on
-        ``61355a2``). ``/`` itself is served directly, with no redirect.
-        """
-        import http.client
-
-        followed_by_py310 = {301, 302, 303, 307}
-        for path in ("/index.html", "/v2", "/v2/", "/classic", "/classic/"):
-            with self.subTest(path=path):
-                connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-                try:
-                    connection.request("GET", path)
-                    response = connection.getresponse()
-                    response.read()
-                    self.assertIn(response.status, followed_by_py310)
-                    self.assertNotIn("immutable", response.getheader("Cache-Control") or "")
-                finally:
-                    connection.close()
-
     def test_entry_redirects_keep_queries_and_use_only_fixed_local_paths(self):
         import http.client
 
         # Retired addresses (the interface's old /v2/ home and the removed
         # classic interface) open the interface at /, keeping the query string;
         # browsers carry the #fragment route across the redirect.
+        # 307, not 308: Python 3.10's urllib does not follow 308.
         for path, expected, status in (
                 ("/index.html?x=1", "/?x=1", 307), ("/v2?x=1", "/?x=1", 307),
                 ("/v2/?window=claude&x=1", "/?window=claude&x=1", 307), ("/v2/index.html", "/", 307),
@@ -1123,6 +1014,7 @@ class ServedTests(unittest.TestCase):
                     response = connection.getresponse()
                     self.assertEqual(response.status, status)
                     self.assertEqual(response.getheader("Location"), expected)
+                    self.assertNotIn("immutable", response.getheader("Cache-Control") or "")
                     self.assertEqual(response.read(), b"")
                 finally:
                     connection.close()

@@ -1,8 +1,7 @@
 """Agent tracking (web only, B1): ``<data>/tracking.json`` and its three routes.
 
 Hermetic: HOME, $SKILLS_MANAGER_DATA and the working directory are a fresh
-temp tree per test.  The contract under test is the signed-off one in
-``ux-brief.md`` ("Feature: Agent tracking" -> Backend contract): tracking is a
+temp tree per test.  Tracking is a
 view, never a change on disk; untracked agents are absent from every web route
 and refused by every write; the CLI keeps seeing every scope.
 """
@@ -200,7 +199,9 @@ class TestStopTracking(TrackingServerCase):
         rows = self.get("/api/skills?scope=gemini")
         rows = rows["items"] if isinstance(rows, dict) else rows
         beta = next(r for r in rows if r["name"] == "beta")
-        self.assertNotEqual(beta.get("instance_state"), "link_escape")
+        self.assertTrue(beta.get("link_followed"), beta)
+        self.assertFalse(beta.get("malformed"), beta.get("decode_error"))
+        self.assertEqual(beta["instance_states"], ["active"])
 
 
 class TestRevisionAndFile(TrackingServerCase):
@@ -262,7 +263,7 @@ class TestRevisionAndFile(TrackingServerCase):
         self.assertEqual(current["revision"], result["revision"] + 1)
         self.assertFalse(current["settings"]["tool_groups"]["add-skills"])
 
-    def test_journal_keeps_oversized_settings_when_replacement_write_fails(self):
+    def test_failed_save_keeps_an_oversized_settings_file_and_leaves_no_copy(self):
         path = self.store.data_dir / "tracking.json"
         original = b"x" * (tracking.MAX_FILE_BYTES + 1)
         path.write_bytes(original)
@@ -274,14 +275,15 @@ class TestRevisionAndFile(TrackingServerCase):
         self.assertEqual(list(path.parent.glob("tracking.broken-*.json")), [])
 
     def test_only_here_is_unknown_when_a_tracked_scan_is_partial(self):
-        scope_names = tracking._scope_names
+        scan = scopes.scan_agent_root
 
-        def partial_scope_names(scope):
-            if scope.id == "claude-code":
-                return "ok", ["alpha"], False
-            return scope_names(scope)
+        def partly_unreadable(scope, **options):
+            rows = scan(scope, **options)
+            if scope.id == "claude-code" and options.get("collector") is not None:
+                options["collector"].append({"reason": "a folder could not be read"})
+            return rows
 
-        with mock.patch.object(tracking, "_scope_names", side_effect=partial_scope_names):
+        with mock.patch.object(scopes, "scan_agent_root", side_effect=partly_unreadable):
             report = self.get("/api/tracking")
         cursor = next(agent for agent in report["agents"] if agent["id"] == "cursor")
         self.assertEqual(cursor["skill_count"], 3)
@@ -422,8 +424,7 @@ class TestProjectsAndNotices(TrackingServerCase):
             self.assertEqual(body["preview"]["skill_count"], 1)
         finally:
             (self.home / ".kilo/skills/kilo-one/SKILL.md").chmod(0o644)
-        untracked = self.track_only("claude-code")
-        del untracked
+        self.track_only("claude-code")
         body = self.call("POST", "/api/tracking/check-folder", {"path": "~/.cursor/skills", "purpose": "agent"})[1]
         self.assertIn("Track Cursor instead", body["problems"][0]["message"])
 

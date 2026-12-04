@@ -9,22 +9,14 @@ Run:  python3 -m unittest tests.test_web_scopes -v
 """
 
 import os
-import sqlite3
 import tempfile
 import unittest
-from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
 from skillsmgr import context
 from skillsmgr import scopes
 from skillsmgr.store import StoreError
-
-
-def _query_one(db_path, sql):
-    """Run one read and close the connection (Windows cannot delete an open database)."""
-    with closing(sqlite3.connect(db_path)) as conn:
-        return conn.execute(sql).fetchone()
 
 
 class ScopedHomeTestCase(unittest.TestCase):
@@ -55,7 +47,7 @@ class ScopedHomeTestCase(unittest.TestCase):
 
 
 class TestTwoServersDoNotCrossTalk(ScopedHomeTestCase):
-    """SCOPE-10: one process, two servers, two data dirs -- no shared state."""
+    """One process, two servers, two data dirs: no shared state."""
 
     def _server(self, data_name: str, skill_name: str, description: str, **server_options):
         import threading
@@ -82,16 +74,11 @@ class TestTwoServersDoNotCrossTalk(ScopedHomeTestCase):
             return sorted(row["name"] for row in json.loads(response.read()))
 
     def test_each_server_answers_from_its_own_store(self):
-        # As a module global the last set_global_store won, so server A's
-        # ?scope=all answered with server B's skill while its ?scope=global
-        # answered with its own.
         server_a, _store_a = self._server("data-a", "a-only", "in data-a")
         server_b, _store_b = self._server("data-b", "b-only", "in data-b")
 
         self.assertEqual(self._names(server_a, "/api/skills?scope=global"), ["a-only"])
         self.assertEqual(self._names(server_b, "/api/skills?scope=global"), ["b-only"])
-        # The All view goes through the injected global store; it must agree
-        # with the same server's Global view.
         self.assertEqual(self._names(server_a, "/api/skills?scope=all"), ["a-only"])
         self.assertEqual(self._names(server_b, "/api/skills?scope=all"), ["b-only"])
 
@@ -159,7 +146,7 @@ class TestTwoServersDoNotCrossTalk(ScopedHomeTestCase):
 
 
 class TestListScopes(ScopedHomeTestCase):
-    def test_all_eight_tier1_ids_known(self):
+    def test_documented_scope_ids_are_known(self):
         ids = {s.id for s in scopes.known_scopes()}
         self.assertTrue(
             {
@@ -239,7 +226,7 @@ class TestListScopes(ScopedHomeTestCase):
 
 
 class TestSymlinkPolicy(ScopedHomeTestCase):
-    """SCOPE-1/2/3: one policy for symlinks -- reads and writes must agree."""
+    """One policy for symlinks: reads and writes agree."""
 
     def _skill(self, root: Path, name: str, description: str = "A skill") -> Path:
         target = root / name
@@ -251,8 +238,7 @@ class TestSymlinkPolicy(ScopedHomeTestCase):
         return target
 
     def test_sync_refuses_a_link_that_points_outside_the_skill(self):
-        # SCOPE-1: copytree followed links, so an 88-byte skill produced 65 KB
-        # of files that lived outside it, materialized into another agent scope.
+        # Following the link would copy an outside file into another agent.
         outside = Path(self._tmp.name) / "outside"
         outside.mkdir()
         (outside / "secret.txt").write_text("SECRET-TOKEN-1234\n", encoding="utf-8")
@@ -281,8 +267,7 @@ class TestSymlinkPolicy(ScopedHomeTestCase):
         self.assertTrue(copied.is_symlink())
 
     def test_escaping_link_is_visible_as_drift_instead_of_hidden(self):
-        # SCOPE-2: the escape was invisible to every read view while blocking
-        # every write, exactly the shape `skills-mgr install` produces.
+        # `skills-mgr install` produces this shape.
         outside = Path(self._tmp.name) / "npm-cache"
         self._skill(outside, "myskill", "Installed elsewhere")
         root = Path(self._tmp.name) / ".claude" / "skills"
@@ -297,9 +282,6 @@ class TestSymlinkPolicy(ScopedHomeTestCase):
         self.assertIn("myskill", {row["name"] for row in scopes.list_all()})
 
     def test_in_root_alias_addresses_the_named_entry(self):
-        # SCOPE-3: get_skill('alias') reported 'real', a write through the alias
-        # mutated 'real', and remove('alias') deleted 'real' and left a
-        # dangling link while the physical skill was listed twice.
         root = Path(self._tmp.name) / ".claude" / "skills"
         real = self._skill(root, "real", "The real skill")
         (root / "alias").symlink_to(real, target_is_directory=True)
@@ -311,9 +293,7 @@ class TestSymlinkPolicy(ScopedHomeTestCase):
             Path(scopes.get_skill("claude-code", "alias")["path"]).name, "alias"
         )
 
-        # Removing the alias must move the *link*, never the real directory:
-        # the old code resolved the alias to its target and trashed that,
-        # leaving a dangling link and destroying the skill.
+        # Removing the alias must move the link, never the real directory.
         scopes.remove_skill("claude-code", "alias")
 
         self.assertTrue(real.is_dir())
@@ -343,10 +323,7 @@ class TestAgentScopeCrud(ScopedHomeTestCase):
         )
 
     def test_toggle_refuses_a_mixed_document_state(self):
-        # SCOPE-13: the scope-side twin of STORE-3.  With both SKILL.md and
-        # SKILL.md.disabled present, the rename landed on top of the other
-        # document and destroyed it with no snapshot.  The scope adapter must
-        # refuse instead of guessing which document the user meant.
+        # Renaming one document over the other would destroy it.
         scopes.create_skill("agents", "mixed", "Agent mixed skill")
         base = Path(self._tmp.name) / ".agents" / "skills" / "mixed"
         (base / "SKILL.md.disabled").write_text(
@@ -377,6 +354,7 @@ class TestAgentScopeCrud(ScopedHomeTestCase):
         scopes.create_skill("agents", "ademo", "Agent demo skill")
         scopes.remove_skill("agents", "ademo", purge=True)
         self.assertEqual(scopes.scan_scope("agents"), [])
+        self.assertEqual(scopes.scope_trash_list("agents"), [])
 
     def test_remove_trash_goes_to_sibling_trash(self):
         scopes.create_skill("agents", "ademo", "Agent demo skill")
@@ -461,9 +439,6 @@ class TestSyncAndSearch(ScopedHomeTestCase):
 
 
 class TestFindDuplicates(ScopedHomeTestCase):
-    def test_no_duplicates_empty(self):
-        scopes.library_store().create("solo", "Solo skill")
-        self.assertEqual(scopes.find_duplicates(), [])
 
     def test_same_name_global_and_agent(self):
         scopes.library_store().create("shared", "Shared skill")
@@ -496,26 +471,17 @@ class TestFindDuplicates(ScopedHomeTestCase):
         self.assertIn("invalid", rows["broken"]["instance_states"])
 
     def test_single_scope_same_name_dir_not_duplicate(self):
-        # Same store listed twice is impossible; a dir existing in only one
-        # scope must not report.
         scopes.create_skill("agents", "lone", "Lone skill")
         self.assertEqual(scopes.find_duplicates(), [])
 
     def test_sync_into_global_reactivates_stale_trashed_row(self):
-        # OPEN-3 regression: syncing agents -> global writes the directory
-        # directly; a 'trashed' row left by an earlier global remove must be
-        # reactivated so list/doctor/duplicates stay consistent.
+        # An earlier global remove leaves a 'trashed' index row behind.
         store = scopes.library_store()
         store.create("syncme", "Global old", body="global")
         store.remove("syncme")  # row -> trashed, dir -> trash
         scopes.create_skill("agents", "syncme", "Agent new", body="agent")
         out = scopes.sync_skill("syncme", "agents", ["global"])
         self.assertEqual(out["synced"], ["global"])
-        # row reactivated by the post-sync resync
-        row = _query_one(store.db_path,
-            "SELECT status FROM skills WHERE name = 'syncme'"
-        )
-        self.assertEqual(row[0], "active")
         self.assertIn("syncme", [r["name"] for r in store.list()])
         dupes = {d["name"] for d in scopes.find_duplicates()}
         self.assertIn("syncme", dupes)

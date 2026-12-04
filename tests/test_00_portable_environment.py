@@ -23,10 +23,8 @@ module directly bypasses it; on macOS or Windows run through discovery.
 
 3. **Windows temp cleanup rides out a momentary sharing violation.** A file the
    suite has just closed can still be held for a moment by another process
-   (Defender, the indexer), so ``TemporaryDirectory.cleanup`` raised
-   ``WinError 32`` on lock files of unrelated tests at random (CI run
-   44680042298, three tests, only Windows / Python 3.11). Cleanup now retries
-   for up to 2 s; a handle the product genuinely leaks stays open longer than
+   (Defender, the indexer), so ``TemporaryDirectory.cleanup`` can raise
+   ``WinError 32`` at random. Cleanup retries for up to 2 s; a handle the product genuinely leaks stays open longer than
    that and still fails the test.
 
 4. **No inherited data override.**  ``JACKFIELD_DATA`` takes precedence over
@@ -38,8 +36,7 @@ module directly bypasses it; on macOS or Windows run through discovery.
    ``Project .agents``, ...) are read from the working directory through
    ``scopes.working_directory()``.  The suite runs from the repository root, so skills a
    maintainer installed there for their own agents (``.claude/skills``,
-   ``.agents/skills``) leaked into "all scopes" expectations: 15 failures on
-   2026-11-27 in a checkout whose CI was green.  While the working directory
+   ``.agents/skills``) would leak into "all scopes" expectations.  While the working directory
    is the checkout, ``working_directory()`` now answers an empty folder instead.  A test
    that changes directory, or patches ``working_directory`` itself, is unaffected.
 """

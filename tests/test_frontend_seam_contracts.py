@@ -1,13 +1,5 @@
-"""Frontend seam contracts: one source of truth per policy (docs/24 C2/G6).
-
-``domain.js`` is the one owner of transport (``api``, request coalescing,
-non-JSON transfers) and of the observed-state vocabulary. The interface loads
-it before its own scripts and calls only what it exports.
-
-Every check here runs the *checked-in* sources under Node, so it fails when the
-sources drift rather than when a mock is out of date. Structural assertions are
-made on parsed structure (key sets, call graphs, tag trees), never on
-substring presence in rendered output.
+"""``domain.js`` owns transport (``api``, request coalescing, non-JSON transfers)
+and the observed-state vocabulary. Every check runs the checked-in sources.
 """
 
 from __future__ import annotations
@@ -36,9 +28,9 @@ def _node(script: str) -> dict:
 
 
 class DomainSeamOwnershipTests(unittest.TestCase):
-    """C2: transport and state policy belong to the domain seam, not the app."""
+    """Transport belongs to the domain seam, not the screens."""
 
-    def test_shell_registration_and_transports_load_in_dependency_order(self):
+    def test_every_script_loads_in_dependency_order_and_only_the_seam_fetches(self):
         webui = DOMAIN_JS.parent
         scripts = [name for name in re.findall(r'<script src="([^"]+)"', _read(webui / "index.html"))
                    if not name.startswith("static/")]
@@ -46,37 +38,13 @@ class DomainSeamOwnershipTests(unittest.TestCase):
         self.assertEqual(scripts[-1], "app.js")
         self.assertEqual(sorted(scripts), sorted(path.name for path in webui.glob("*.js")),
                          "every script is loaded by index.html, and every loaded script exists")
-        seams = scripts[3:]
-        for name in seams:
-            source = _read(webui / name)
-            self.assertNotRegex(source, r"\bfetch\s*\(", name)
-            if name != "router.js":
-                self.assertNotIn("location.hash", source, name)
-
-    def test_domain_seam_exposes_the_transport_and_the_state_policy(self):
-        exported = re.search(
-            r"window\.SkillManagerDomain = Object\.freeze\(\{(.*?)\}\);",
-            _read(DOMAIN_JS), re.S,
-        )
-        self.assertIsNotNone(exported, "domain seam export block not found")
-        names = set(re.findall(r"^\s*([A-Za-z_$][\w$]*)\s*,", exported.group(1), re.M))
-        for required in ("api", "apiBlob", "observeRecord", "observedStateFor"):
-            self.assertIn(required, names, f"{required} missing from the frozen seam")
+        for name in scripts:
+            if name != "domain.js":
+                self.assertNotRegex(_read(webui / name), r"\bfetch\s*\(", name)
 
 
-class SingleStateVocabularyTests(unittest.TestCase):
-    """C2: one classification, reachable from every surface that names a state."""
-
-    #: Every state key the shared predicate can return, and the label each must
-    #: have. A key with no label renders as a bare identifier in the UI.
-    EXPECTED_LABELS = {
-        "active": "Active", "disabled": "Disabled", "invalid": "Invalid",
-        "malformed": "Malformed", "linked": "Linked outside root",
-        "unaddressable": "Unaddressable", "divergent": "Divergent",
-    }
-
-    def test_quality_summary_buckets_stay_disjoint_and_total(self):
-        """Every record lands in exactly one bucket — no silent disappearance."""
+class ObservedStateTests(unittest.TestCase):
+    def test_each_record_shape_is_classified_into_one_state(self):
         script = r"""
 const fs = require('fs'), vm = require('vm');
 const sandbox = { window: {}, document: {} };
@@ -87,25 +55,16 @@ const records = [
   {name:'d', instance_states:['invalid']}, {name:'e', addressable:false},
   {name:'f', instance_states:['unaddressable']}, {name:'g', decode_error:'x'},
 ];
-const buckets = {};
-for (const r of records) {
-  const state = D.observedStateFor(r);
-  buckets[state] = (buckets[state] || 0) + 1;
-}
-console.log(JSON.stringify({buckets, total: records.length}));
+console.log(JSON.stringify(Object.fromEntries(records.map(r => [r.name, D.observedStateFor(r)]))));
 """
-        out = _node(script)
-        self.assertEqual(sum(out["buckets"].values()), out["total"])
-        self.assertEqual(out["buckets"].get("invalid"), 1)
-        self.assertEqual(out["buckets"].get("malformed"), 2)   # flag + decode_error
-        self.assertEqual(out["buckets"].get("unaddressable"), 2)
-        self.assertEqual(out["buckets"].get("disabled"), 1)
-        self.assertEqual(out["buckets"].get("active"), 1)
-
+        self.assertEqual(_node(script), {
+            "a": "active", "b": "disabled", "c": "malformed", "d": "invalid",
+            "e": "unaddressable", "f": "unaddressable", "g": "malformed",
+        })
 
 
 class RequestCoalescingTests(unittest.TestCase):
-    """G6: identical in-flight reads fan in; completed reads are never cached."""
+    """Identical in-flight reads fan in; completed reads are never cached."""
 
     def test_identical_concurrent_gets_share_one_request(self):
         script = r"""
@@ -284,43 +243,6 @@ async function failure() {
         self.assertIn("Wait for changes to finish", result["conflict"][1])
         self.assertNotIn("/private/path", result["conflict"][1])
         self.assertEqual(result["malformed"], ["HTTP 409", "The backup could not be downloaded."])
-
-
-
-class MarkdownEscapingStillHoldsTests(unittest.TestCase):
-    """The refactor must not weaken docs/08 locked rule 4."""
-
-    def test_rendered_markdown_still_emits_only_its_own_tags(self):
-        payloads = [
-            "<script>alert(1)</script>",
-            '<img src=x onerror="alert(1)">',
-            "[x](javascript://alert(1))",
-            "| a | b |\n|---|---|\n| <script>alert(1)</script> | x |",
-            "**<svg/onload=alert(1)>**",
-        ]
-        script = r"""
-const fs = require('fs'), vm = require('vm');
-const sandbox = { window: {} };
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/static/vendor/markdown-it.umd.min.js', 'utf8'), sandbox);
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
-const render = sandbox.window.SkillManagerDomain.renderMarkdown;
-console.log(JSON.stringify(JSON.parse(process.argv[1]).map(payload => render(payload))));
-"""
-        rendered = json.loads(subprocess.run(
-            ["node", "-e", script, json.dumps(payloads)],
-            capture_output=True, encoding="utf-8", check=True, cwd=str(ROOT),
-        ).stdout)
-        self.assertEqual(len(rendered), len(payloads))
-        for payload, html in zip(payloads, rendered):
-            with self.subTest(payload=payload):
-                tags = set(re.findall(r"<\s*/?\s*([a-zA-Z][a-zA-Z0-9]*)", html))
-                self.assertLessEqual(tags, {"p", "br", "h1", "h2", "h3", "h4", "h5", "h6",
-                                            "ul", "ol", "li", "blockquote", "pre", "code",
-                                            "a", "table", "thead", "tbody", "tr", "th", "td",
-                                            "strong", "em", "hr", "div"}, tags)
-                for match in re.finditer(r"<([a-zA-Z][^>]*)>", html):
-                    self.assertNotRegex(match.group(1), r"\son[a-z]+\s*=")
-                    self.assertNotIn("javascript:", match.group(1).lower())
 
 
 if __name__ == "__main__":

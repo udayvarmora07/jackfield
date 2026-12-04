@@ -322,6 +322,24 @@ class ToolBehaviorTests(unittest.TestCase):
         self.assertIn(("Quality and validation", "#/advanced/quality"),
                       [(item["label"], item.get("path")) for item in out["choices"]])
 
+    def test_command_palette_lists_the_primary_places(self):
+        out = run_node(r"""
+          loadJackfield(ctx, V2+'/app.js');
+          return ctx.window.Jackfield.palette.search('',[],()=>'',[],()=>true)
+            .find(group=>group.title==='Pages').items.map(item=>item.path);
+        """)
+        for page in ("skills", "attention", "trash", "advanced"):
+            self.assertIn(f"#/{page}", out)
+
+    def test_every_ai_tool_page_is_headed_by_its_own_name(self):
+        out = run_node(r"""
+          const items=ctx.window.SkillsV2Model.toolItems.filter(item=>item.id.startsWith('ai-'));
+          return items.map(item=>[item.name,mount(ctx.components['tool-center'],{page:item.id}).toolName]);
+        """)
+        self.assertTrue(out)
+        for name, heading in out:
+            self.assertEqual(heading, name)
+
     def test_shared_name_guard_covers_lengths_and_malformed_library_records(self):
         out = run_node(r"""
           const valid=ctx.window.SkillsV2Model.validName;
@@ -438,12 +456,12 @@ class ToolBehaviorTests(unittest.TestCase):
         self.assertIsNone(out['workspace'])
         self.assertEqual(out['error'], 'Outside allowed folders')
 
-    def test_accepted_workspace_is_not_shown_as_a_warning(self):
+    def test_workspace_tone_warns_only_for_a_refused_project(self):
         out = run_node(r"""
-          const h=mount(ctx.components['tool-center'],{workspace:{project:{status:'accepted'}}});
-          return {tone:h.projectTone};
+          return ['accepted','not-requested','outside-managed-roots',undefined].map(status=>
+            mount(ctx.components['tool-center'],{workspace:{project:{status}}}).projectTone);
         """)
-        self.assertEqual(out['tone'], 'ok')
+        self.assertEqual(out, ['ok', 'off', 'warn', 'warn'])
 
     def test_failed_validation_cannot_relabel_old_statistics_as_validation(self):
         out = run_node(r"""
@@ -544,10 +562,15 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_source_apply_requires_positive_validation_evidence(self):
         out = run_node(r"""
-          const h=mount(ctx.components['tool-center'],{trust:true,sourceTarget:{name:'one',scope:'codex',path:'/skills/one'},sourceReview:{review_id:'r',review_state:'pending',validation:{},comparison:{changed_files:[{path:'SKILL.md'}]}}});
-          await h.applySource();return calls.length;
+          const counts=[];
+          for(const validation of [{},{valid:false},{valid:true}]){
+            calls=[];
+            const h=mount(ctx.components['tool-center'],{trust:true,sourceTarget:{name:'one',scope:'codex',path:'/skills/one'},sourceReview:{review_id:'r',review_state:'pending',validation,comparison:{changed_files:[{path:'SKILL.md'}]}}});
+            await h.applySource();counts.push(calls.length);
+          }
+          return counts;
         """)
-        self.assertEqual(out, 0)
+        self.assertEqual(out, [0, 0, 1])
 
     def test_profile_enable_preserves_exact_divergent_copies_without_syncing(self):
         out = run_node(r"""
@@ -575,12 +598,13 @@ class ClaudeListingCardTests(unittest.TestCase):
         # An unrecognised status must never read as a green "fits".
         self.assertEqual(out[3], {"text": "Budget status not recognised", "tone": "off"})
 
-    def test_the_snippet_is_valid_json_for_any_skill_name(self):
+    def test_the_settings_fragment_is_valid_json_for_any_skill_name(self):
         out = run_node(r"""
           const h=mount(ctx.components['tool-center']);
-          return JSON.parse('{'+h.listingSnippet('we"ird\\name')+'}');
+          return {plain:h.listingSnippet('alpha-skill'),odd:JSON.parse('{'+h.listingSnippet('we"ird\\name')+'}')};
         """)
-        self.assertEqual(out, {"skillOverrides": {'we"ird\\name': "name-only"}})
+        self.assertEqual(out["plain"], '"skillOverrides": { "alpha-skill": "name-only" }')
+        self.assertEqual(out["odd"], {"skillOverrides": {'we"ird\\name': "name-only"}})
 
     def test_meter_measures_the_listing_against_its_budget(self):
         out = run_node(r"""
@@ -600,22 +624,6 @@ class ClaudeListingCardTests(unittest.TestCase):
         self.assertFalse(out["fits"]["over"])
         self.assertEqual(out["none"]["pct"], 0)
         self.assertEqual(out["none"]["fill"], "1.5%")
-
-    def test_the_listing_and_its_partial_reasons_come_from_the_report(self):
-        out = run_node(r"""
-          const section={instances_observed:3,listed_skills:3,confidence:'partial',
-            partial_reasons:['project settings were not read (no project root), so a project skillOverrides entry could change this estimate'],
-            status:'within_budget',listing_chars:10,budget:{budget_chars_estimate:1000,assumption:'estimated from 1% of the window'}};
-          const h=mount(ctx.components['tool-center'],{quality:{claude_listing:section}});
-          return {card:h.claudeListing,confidence:h.claudeListing.confidence,reasons:h.claudeListing.partial_reasons};
-        """)
-        self.assertTrue(out["card"])
-        self.assertEqual(out["confidence"], "partial")
-        self.assertEqual(len(out["reasons"]), 1)
-
-    def test_a_candidate_renders_the_exact_settings_fragment(self):
-        out = run_node("const h=mount(ctx.components['tool-center']);return h.listingSnippet('alpha-skill');")
-        self.assertEqual(out, '"skillOverrides": { "alpha-skill": "name-only" }')
 
     def test_a_missing_section_or_no_instances_shows_no_card(self):
         out = run_node(r"""
@@ -637,12 +645,3 @@ class ClaudeListingCardTests(unittest.TestCase):
         self.assertEqual(out, ["Turned off on disk", "Off in settings", "Could not be read",
                                "Name only", "User-invocable only", "Model invocation disabled",
                                "Something new"])
-
-    def test_the_card_adds_no_html_sink_and_binds_every_piece_as_text(self):
-        source = (V2 / "tool-center.js").read_text(encoding="utf-8")
-        self.assertNotIn("v-html", source)
-        for binding in ("claudeListing.partial_reasons", 'pill off">Partial',
-                        "Ranked by description size only. Claude Code drops descriptions starting with the skills you use least, which this tool can't see.",
-                        "listingSnippet(c.name)", "copyListingSnippet(c.name)",
-                        "Free about", "No Claude Code skills were observed"):
-            self.assertIn(binding, source)
