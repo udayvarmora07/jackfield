@@ -1,8 +1,4 @@
-"""Markdown line classification shared by every Markdown reader: which lines are code.
-
-One scanner for fenced code blocks (open and close by marker character and
-length), so headings and links inside a fence are never mistaken for prose.
-"""
+"""Which Markdown lines are code, so fenced headings and links are not read as prose."""
 from __future__ import annotations
 
 import re

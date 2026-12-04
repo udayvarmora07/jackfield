@@ -30,7 +30,6 @@ def document_observations(
     text: str,
     frontmatter: dict,
 ) -> dict:
-    """Return derived hashes, provenance, and frontmatter partitioning."""
     portable = {key: value for key, value in frontmatter.items() if key in PORTABLE_FRONTMATTER_KEYS}
     extensions = {key: value for key, value in frontmatter.items() if key not in PORTABLE_FRONTMATTER_KEYS}
     return {
@@ -48,7 +47,6 @@ def document_observations(
 
 
 def stamp_provenance(record: dict, scope: str, consumer: str) -> None:
-    """Name the scope and consumer a loaded record was observed through."""
     if isinstance(record.get("provenance"), dict):
         record["provenance"]["scope"] = scope
         record["provenance"]["consumer"] = consumer

@@ -129,7 +129,7 @@ def _group(fd, name, observation, budget):
 
 
 def observe_grouped_personal_skills(home=None):
-    """Observe two-level personal folders; this does not establish runtime loading."""
+    """Does not establish runtime loading."""
     result = {"source": SOURCE, "state": "observed", "runtime_state": "unknown",
               "partial": False, "groups": []}
     if not _supports_safe_scan():

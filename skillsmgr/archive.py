@@ -36,11 +36,11 @@ from .names import validate_skill_name
 
 
 class ArchiveError(StoreError):
-    """Raised for archive validation or extraction failures (a ``StoreError``)."""
+    """A ``StoreError``."""
 
 
 class BackupSourceChanged(ArchiveError):
-    """The staged export observed concurrent source changes and can be retried."""
+    """The export observed concurrent source changes and can be retried."""
 
     status = 409
     code = "backup_source_changed"
@@ -60,10 +60,8 @@ _WINDOWS_DEVICE_NAMES = frozenset({"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT
     f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in "123456789¹²³"
 })
 _WINDOWS_RESERVED_CHARACTERS = frozenset('<>:"|?*')
-# Hard ceiling on how far into the *decompressed* tar stream any read may
-# reach.  The expanded-size budget counts member payloads only; headers,
-# PAX/GNU long-name records and 512-byte padding ride on top of it. Keep a
-# separate cap on that overhead as well as the individual payload budgets.
+# The expanded-size budget counts member payloads only, so tar headers,
+# PAX/GNU records and padding get a separate cap.
 MAX_ARCHIVE_DECOMPRESSED_BYTES = MAX_ARCHIVE_EXPANDED_BYTES + 24 * 1024 * 1024
 
 _TAR_DECOMPRESSION_ERRORS = (
@@ -77,15 +75,11 @@ _TAR_DECOMPRESSION_ERRORS = (
 )
 
 
-# Manager-owned evidence files.  They describe *this* install (registry
-# provenance, source-lock identity) and are unauthenticated, so a copy that
-# arrives from outside — an added folder, an archive, an upload — is never
-# trusted: a forged provenance file once made ``Store.get`` report
-# ``hash_verified: true`` for a skill that was never fetched (R2/S2).
+# Manager-owned evidence about *this* install, unauthenticated: never trust a
+# copy from outside, or a forged provenance file reads as verified (R2/S2).
 
 
 def ignore_manager_sidecars(_directory: str, names: list[str]) -> set[str]:
-    """``shutil.copytree`` ignore callable that drops manager sidecars at any depth."""
     return {name for name in names if name in MANAGER_SIDECARS}
 
 
@@ -126,15 +120,10 @@ def sanitize_import_tree(root: Path, skills: list[dict]) -> None:
 def normalize_member_name(name: str) -> str:
     if not isinstance(name, str) or not name or "\x00" in name:
         raise ArchiveError(f"unsafe archive member: {name!r}")
-    # Reject Windows separators on every host so a tar authored on Windows
-    # cannot smuggle a nested path past the "/" split below (tar member
-    # names are "/"-separated per POSIX; "\" must never become a separator).
+    # Reject Windows separators on every host: "\" must never become one.
     if name.startswith(("/", "\\")) or "\\" in name:
         raise ArchiveError(f"unsafe archive member: {name!r}")
-    # Reject drive-letter prefixes ("C:...", including slash variants) on
-    # every host so extraction stays inside the managed root on Windows too;
-    # pathlib treats "C:..." as relative on POSIX while Windows resolves it
-    # against the current drive.
+    # Reject drive letters on every host: relative on POSIX, not on Windows.
     if re.fullmatch(r"[A-Za-z]:.*", name):
         raise ArchiveError(f"unsafe archive member: {name!r}")
     normalized = name.rstrip("/")
@@ -191,12 +180,10 @@ def _validate_archive_limits(
 
 
 def _zip_member_is_dir(member: zipfile.ZipInfo) -> bool:
-    """Use the trailing slash as the portable directory marker.
+    """The trailing slash is the portable directory marker.
 
-    ZIP writers vary widely in ``external_attr`` defaults.  A missing DOS/Unix
-    directory bit is therefore tolerated for a slash-terminated name, while a
-    positive directory bit on a non-directory name is rejected as contradictory.
-    Special Unix types are rejected by the caller.
+    ZIP writers vary in ``external_attr``, so a missing directory bit is
+    tolerated.
     """
     dos_dir = bool(member.external_attr & 0x10)
     name_dir = member.filename.endswith("/")
@@ -232,8 +219,6 @@ def _validate_archive_layout(normalized: str, is_dir: bool, is_file: bool) -> No
 
 
 class _ArchivePaths:
-    """Track explicit and implicit paths before anything is extracted."""
-
     def __init__(self) -> None:
         self.files: set[str] = set()
         self.directories: dict[str, str] = {}
@@ -265,13 +250,7 @@ class _ArchivePaths:
 
 
 class _BoundedReader:
-    """A seekable view of a decompressed stream that refuses to read past a cap.
-
-    Walking member data on a compressed stream means decompressing it.
-    Checking the *position* before delegating bounds each read or seek.
-    ``_BoundedTarInfo`` also checks entire metadata payloads up front, so
-    chunked tarfile reads cannot accumulate the budget before rejection.
-    """
+    """A seekable view of a decompressed stream that refuses to read past a cap."""
 
     def __init__(self, raw, limit: int):
         self._raw = raw
@@ -284,7 +263,7 @@ class _BoundedReader:
     def read(self, size: int = -1) -> bytes:
         position = self._raw.tell()
         if size is None or size < 0:
-            # Unbounded read: ask for one byte past the cap so overflow is seen.
+            # One byte past the cap, so overflow is seen.
             size = max(self._limit - position + 1, 0)
         else:
             self._check(position + size)
@@ -317,10 +296,8 @@ class _BoundedReader:
 class _BoundedTarInfo(tarfile.TarInfo):
     """Check extension sizes before tarfile accumulates their payloads.
 
-    Newer tarfile versions read PAX/GNU metadata in chunks, so bounding each
-    read alone allows the stream budget to accumulate in memory before the
-    final read is refused.  ``_proc_member`` is tarfile's subclass dispatch
-    hook, including for recursively processed extension headers.
+    Newer tarfile reads PAX/GNU metadata in chunks. ``_proc_member`` is its
+    subclass dispatch hook.
     """
 
     def _proc_member(self, tar):
@@ -344,11 +321,9 @@ def _open_decompressed(path: Path):
 
 @contextlib.contextmanager
 def open_tar(path: Path):
-    """Open a tar archive (plain, gzip, bzip2 or xz) behind a decompression cap.
+    """Open a tar archive behind a decompression cap.
 
-    Yields a ``tarfile.TarFile`` reading through ``_BoundedReader``.  Every
-    decompressor or tar-format failure becomes ``ArchiveError``, so a hostile
-    or truncated stream can never escape as a raw ``OSError``/``LZMAError``.
+    Every decompressor or tar-format failure becomes ``ArchiveError``.
     """
     compressed_size = path.stat().st_size
     if compressed_size > MAX_ARCHIVE_COMPRESSED_BYTES:
@@ -375,12 +350,11 @@ def open_tar(path: Path):
 
 
 def _iter_tar_members(tar: tarfile.TarFile):
-    """Yield members one header at a time, never materialising the full list.
+    """Yield members one header at a time.
 
-    ``tar.getmembers()`` reads every header before a single cap applies, so a
-    13 KB bz2 of repeated headers once reached 373 MB RSS and 49 s (R1/S1).
-    The caller validates each member *before* asking for the next, so the
-    member-count, per-member and expanded-size caps stop the walk early.
+    ``getmembers()`` reads every header before any cap applies: a 13 KB bz2 of
+    repeated headers reached 373 MB RSS and 49 s (R1/S1). Validate each member
+    before asking for the next.
     """
     while True:
         try:
@@ -420,8 +394,8 @@ def validate_members(tar: tarfile.TarFile, compressed_size: int) -> list[tuple[t
 
 
 def _export_revision(info: os.stat_result) -> tuple[int, ...]:
-    # Windows Python may report different ctime semantics for path and handle
-    # stats. Both expose creation time as birthtime from Python 3.12 onwards.
+    # Windows ctime differs between path and handle stats; birthtime exists
+    # from Python 3.12.
     timestamp = info.st_ctime_ns
     if hasattr(info, "st_file_attributes"):
         timestamp = getattr(info, "st_birthtime_ns", timestamp)
@@ -453,8 +427,7 @@ def _export_root_revision(path: Path) -> _ExportRootRevision:
     except OSError as exc:
         raise ArchiveError(f"could not inspect backup source: {path}") from exc
     try:
-        # Directory timestamps can be coarse. Compare actual member names so
-        # moving a skill within one clock tick is still observable.
+        # Directory timestamps can be coarse, so compare member names.
         names = frozenset(child.name for child in path.iterdir()) if stat.S_ISDIR(metadata.st_mode) else None
     except FileNotFoundError as exc:
         raise _export_source_changed(path) from exc
@@ -464,7 +437,7 @@ def _export_root_revision(path: Path) -> _ExportRootRevision:
 
 
 def export_root_revisions(paths: tuple[Path, ...]) -> dict[Path, _ExportRootRevision]:
-    """Observe the roots before listing them, including roots that are absent."""
+    """Observe the roots before listing them, including absent ones."""
     return {path: _export_root_revision(path) for path in paths}
 
 
@@ -489,8 +462,7 @@ class ExportWriter:
         self._source_trees: dict[Path, tuple[Path, ...]] = {}
 
     def _header(self, name: str, size: int) -> tarfile.TarInfo:
-        # The finished gzip stream has the exact compressed size. Until it
-        # closes, use the ceiling and enforce the other budgets before reading.
+        # The exact compressed size is unknown until close; assume the ceiling.
         normalized, self.expanded_size = _validate_archive_limits(
             name, size, MAX_ARCHIVE_COMPRESSED_BYTES, self.seen, self.expanded_size,
             max_members=MAX_ARCHIVE_MEMBERS,
@@ -561,7 +533,6 @@ class ExportWriter:
 
 
 def verify_export(path: Path) -> None:
-    """Check the compressed size, ratio and decompression overhead before publishing."""
     with open_tar(path) as tar:
         validate_members(tar, path.stat().st_size)
 
@@ -588,13 +559,11 @@ def _validate_manifest_payload_labels(manifest: dict, field: str) -> None:
         seen.add(key)
 
 
-#: The ``app`` a manifest of this format carries; ``Store.export`` writes it and
-#: ``validate_manifest`` requires it.
+#: ``validate_manifest`` requires this ``app`` value.
 ARCHIVE_APP = "skills-mgr"
 
 
 def new_manifest(entries: list[dict], *, full: bool) -> dict:
-    """The manifest skeleton ``Store.export`` fills in as it writes the archive."""
     return {
         "app": ARCHIVE_APP,
         "version": __version__,
@@ -667,8 +636,7 @@ def validate_zip_members(
         is_dir = _zip_member_is_dir(member)
         if mode == 0o120000 or (mode not in (0, 0o040000, 0o100000) and not is_dir):
             raise ArchiveError(f"unsupported archive member type: {member.filename!r}")
-        # A per-member ratio keeps a stored, incompressible member from
-        # masking a later bomb; the cumulative total is checked below too.
+        # Per-member, so a stored member cannot mask a later bomb.
         if not is_dir and member.file_size > max(member.compress_size, 1) * MAX_ARCHIVE_COMPRESSION_RATIO:
             raise ArchiveError(f"archive compression ratio exceeds {MAX_ARCHIVE_COMPRESSION_RATIO}:1")
         normalized, expanded_size = _validate_archive_limits(
@@ -696,7 +664,6 @@ def extract_zip_members(
     dest: Path,
     members: list[tuple[zipfile.ZipInfo, str]],
 ) -> None:
-    """Extract validated ZIP regular files into a private destination."""
     expanded_written = 0
     for member, normalized in members:
         target = path_safety.contained_path(dest, *normalized.split("/"))
@@ -754,7 +721,7 @@ def extract_members(tar: tarfile.TarFile, dest: Path, members: list[tuple[tarfil
 
 
 def has_unambiguous_skill_document(source: Path) -> bool:
-    """Whether *source* holds a document; raises ``ArchiveError`` when it holds both an enabled and a disabled one."""
+    """Raises ``ArchiveError`` when both an enabled and a disabled document exist."""
     if conflicting_documents(source):
         raise ArchiveError(f"skill directory contains both enabled and disabled documents: {source.name!r}")
     return has_document(source)
@@ -780,7 +747,6 @@ def _validate_skill_document(payload: bytes, name: str) -> None:
 
 
 def verify_full_skill_hashes(planned: list[tuple[str, Path, dict]]) -> None:
-    """Verify the checksums a full archive supplies before restoring any data."""
     for name, source, entry in planned:
         if "content_hash" not in entry:
             continue  # Full backups from older versions may omit the checksum.
@@ -934,14 +900,10 @@ def restore_full_payload(
     checked_entries=None,
     check_destination=None,
 ) -> tuple[list[str], list[str], list[str], bool]:
-    """Install validated full-import payloads as one all-or-nothing transaction.
+    """Install validated full-import payloads all-or-nothing.
 
-    ``entries`` are ``(kind, label, source, dest)`` tuples that were validated
-    before any mutation. Each payload is staged on the destination filesystem,
-    the previous entry is moved aside, and the staged copy is moved into place;
-    any failure during installation or reconciliation rolls back the swaps. A blocked
-    rollback leaves the original in its private transaction directory and
-    reports the directory in diagnostics.
+    ``entries`` are ``(kind, label, source, dest)``. A blocked rollback leaves
+    the original in its transaction directory and reports it.
     """
     move = move or os.replace
     rmtree = rmtree or shutil.rmtree

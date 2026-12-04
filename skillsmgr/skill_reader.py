@@ -43,7 +43,7 @@ def _line_count(text: str | None) -> int | None:
 
 
 def read_skill_view(scope: str, name: str, target_path: str) -> dict:
-    """Return literal UTF-8 and the rendered-source body from the same read."""
+    """Text and body come from the same read."""
     folder = scopes.reader_directory(scope, name, target_path)
     try:
         document = document_path(folder)

@@ -1,10 +1,7 @@
 """Reviewed batch operations over exact physical skill instances.
 
-A preview resolves each requested target against the current scope rows and
-binds the plan id to every target's content hash, enabled state and (for
-sync and remove) whole-tree hash.  Execution recomputes the plan and refuses a
-stale one, then applies each target independently and reports per-item
-results; a batch is never atomic.
+Execution refuses a stale plan, then applies targets independently: a batch is
+never atomic.
 """
 
 from __future__ import annotations
@@ -103,7 +100,6 @@ def resolve_target(item: object, records: list[dict], seen: set[tuple[str, str, 
     }
 
 def _sync_destinations(name: str, data: dict, records: list[dict]) -> list[dict]:
-    """The destination copies a sync would overwrite, as observed at preview."""
     wanted = set(requested_scopes(data))
     return sorted(
         (
@@ -121,7 +117,6 @@ def _with_sync_destinations(targets: list[dict], data: dict, records: list[dict]
     return targets
 
 def _resolve_targets(data: dict) -> list[dict]:
-    """Validate and resolve an exact physical target selection."""
     raw = data.get("targets")
     if not isinstance(raw, list) or not raw or len(raw) > 500:
         raise StoreError("targets must be a non-empty list of at most 500 items")
@@ -134,10 +129,7 @@ def _resolve_targets(data: dict) -> list[dict]:
 def requested_scopes(data: dict, name: str = "to_scopes") -> list[str]:
     """Return a validated list of scope ids, or raise a clean 400.
 
-    ``/api/sync`` validated nothing: ``to_scopes: [123]`` answered 200 and
-    reflected the integer back as an "unknown scope", and ``to_scopes:
-    "global"`` answered 200 by iterating the string's *characters* -- six
-    "unknown scope" entries, one per letter of "global" (docs/24 §D3-8).
+    A bare string would be iterated by character (docs/24 §D3-8).
     """
     raw = data.get(name)
     if raw is None:
@@ -179,7 +171,6 @@ def _operation(data: dict) -> str:
 
 
 def preview(data: dict) -> dict:
-    """Resolve the requested targets and return the plan to approve."""
     operation = _operation(data)
     if operation == "sync" and not isinstance(data.get("to_scopes"), list):
         raise StoreError("sync batch plans require a to_scopes list")
@@ -198,7 +189,7 @@ def _apply(operation: str, target: dict, options: dict) -> dict:
 
 
 def execute(data: dict) -> dict:
-    """Apply an approved plan, refusing one the current state no longer matches."""
+    """Refuses a plan the current state no longer matches."""
     operation = _operation(data)
     targets = _resolve_targets(data)
     current = plan(operation, targets, data)

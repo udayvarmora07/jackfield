@@ -429,8 +429,7 @@ def _build_fixture(kind: str, workspace: Path) -> tuple[Store, dict]:
             )
     store.resync()
     if kind == "divergent":
-        # HOME is set by run_fixture before scope discovery; these are the
-        # expected merged-view observations, not private-user data.
+        # run_fixture sets HOME first; these are not private-user data.
         os.environ["HOME"] = str(workspace / "home")
     return store, {
         "kind": kind,

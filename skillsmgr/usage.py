@@ -141,7 +141,7 @@ def _load_consent(directory: Path) -> dict:
 
 
 def consent_state(data_dir: Path | str | None = None) -> dict:
-    """Return consent metadata only; this function never opens transcript roots."""
+    """Never opens transcript roots."""
     directory = _usage_dir(data_dir)
     roots = _load_consent(directory) if _ensure_private_usage_dir(directory) else {}
     return {"enabled": bool(roots), "agents": sorted(roots), "roots": roots}
@@ -164,7 +164,7 @@ def _clear_agent_evidence(cache: dict, agent: str) -> None:
 
 def _enable_unlocked(data_dir: Path | str | None = None, agents: Sequence[str] | None = None,
                      *, home: Path | None = None) -> dict:
-    """Grant CLI consent for exact configured transcript roots, without reading them."""
+    """Grant consent for exact roots, without reading them."""
     selected = list(_AGENTS if not agents else agents)
     if not selected or len(set(selected)) != len(selected) or any(a not in _AGENTS for a in selected):
         raise UsageError("choose one or more supported agents: " + ", ".join(_AGENTS))
@@ -208,7 +208,7 @@ def enable(data_dir: Path | str | None = None, agents: Sequence[str] | None = No
 
 def _disable_unlocked(data_dir: Path | str | None = None, agents: Sequence[str] | None = None,
                       *, purge: bool = False) -> dict:
-    """Revoke consent for selected agents. Purge removes all cached counts."""
+    """Purge removes all cached counts."""
     directory = _usage_dir(data_dir)
     if purge:
         if agents is not None:
@@ -261,7 +261,7 @@ def _valid_daily_count(value):
 
 
 def _is_agent_key(key) -> bool:
-    """``<agent>\\0<sha256>``, the key of one seen event or one transcript watermark."""
+    """``<agent>\\0<sha256>``, the key of one seen event or transcript watermark."""
     agent, separator, digest = key.partition("\0") if isinstance(key, str) else ("", "", "")
     return bool(separator) and agent in _AGENTS and _DIGEST_RE.fullmatch(digest) is not None
 
@@ -582,8 +582,8 @@ def _opencode_snapshot(path):
     except FileNotFoundError:
         pass
     else:
-        # Immutable SQLite ignores the WAL. Wait for a checkpoint instead of
-        # opening read/write or reporting an incomplete live database as current.
+        # Immutable SQLite ignores the WAL; wait for a checkpoint rather than
+        # open read/write or report stale data as current.
         if not stat.S_ISREG(wal.st_mode) or wal.st_size > 32:
             raise OSError("OpenCode database has an uncheckpointed WAL")
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
@@ -650,8 +650,7 @@ def _append_offset(old, info, head):
         return 0
     if not info.st_ino or old.get("inode") != info.st_ino:
         return 0
-    # A short file's head grows when a new line is appended. Compare only the
-    # bytes that existed when the previous watermark was saved.
+    # A short file's head grows on append: compare only the previously saved bytes.
     if old.get("head_hash") != hashlib.sha256(head[:old_size]).hexdigest():
         return 0
     if old_size == info.st_size and old.get("mtime_ns") != info.st_mtime_ns:
@@ -673,8 +672,7 @@ def _scan_text_file(agent, path, old, scan_left, deadline, visit):
             and old.get("inode") == before.st_ino and old.get("head_hash") == head_hash
             and offset == before.st_size):
         return old, 0
-    # Earlier partial watermarks did not distinguish skipped records from
-    # retryable tails. Re-read them once so skips continue to be reported.
+    # Partial watermarks without "skipped" are re-read once so skips are reported.
     if old.get("partial") and "skipped" not in old:
         offset = 0
     discarding = False
@@ -818,10 +816,10 @@ def _retain_days(cache: dict, cutoff: str, today: str) -> None:
 
 
 def _scan_agents(cache: dict, roots: dict[str, Path], cutoff: str, today: str, home: Path | None) -> dict:
-    """Scan each agent within one shared time and byte budget; return coverage per agent.
+    """Scan within one shared time and byte budget.
 
-    When the budget runs out, the next refresh starts with the agent after this
-    run's first one, so a large source cannot starve the others.
+    The next refresh starts one agent later, so a large source cannot starve
+    the others.
     """
     order = list(roots)
     if len(order) > 1 and cache.get("next_scan_agent") in order:
@@ -856,7 +854,7 @@ def _scan_agents(cache: dict, roots: dict[str, Path], cutoff: str, today: str, h
 
 
 def _count_row(item: dict, min_day: str) -> dict | None:
-    """One skill's report row: aggregates only, never IDs, paths, text or arguments."""
+    """Aggregates only: never IDs, paths, text or arguments."""
     by_day = {day: n if isinstance(n, dict) else {"explicit": n}
               for day, n in item["by_day"].items() if day >= min_day}
     if not by_day:
@@ -870,11 +868,7 @@ def _count_row(item: dict, min_day: str) -> dict | None:
 
 def _agent_problems(cache: dict, requested: list[str], initial_consents: dict, consents: dict,
                     home: Path | None, refresh: bool) -> dict[str, str | None]:
-    """Why each agent has no usable evidence, or ``None``.
-
-    Cached evidence belongs to the folder it was read from.  A refresh drops
-    evidence from another folder and binds the cache to the consented one.
-    """
+    """Why each agent has no usable evidence, or ``None``."""
     configured = {agent: str(root.absolute()) for agent, root in _roots(home).items()}
     bindings = cache["root_bindings"]
     problems: dict[str, str | None] = {}
@@ -897,7 +891,6 @@ def _agent_problems(cache: dict, requested: list[str], initial_consents: dict, c
 
 def _report_unlocked(data_dir: Path | str | None = None, agents: Sequence[str] | None = None,
                      *, days: int = 90, refresh: bool = False, home: Path | None = None) -> dict:
-    """Return skill counts and per-agent scan coverage, reading only consented roots."""
     if isinstance(days, bool) or not isinstance(days, int) or days < 1 or days > 400:
         raise UsageError("days must be between 1 and 400")
     directory = _usage_dir(data_dir)

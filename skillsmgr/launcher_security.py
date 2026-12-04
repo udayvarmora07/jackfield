@@ -1,11 +1,7 @@
-"""Small trust checks for executables discovered from ``PATH``.
+"""Trust checks for executables found on ``PATH``.
 
-The developer browser harness and optional desktop launcher execute programs
-selected through the caller's environment. A PATH entry must therefore point
-to a real executable whose file and containing directories are not writable by
-another Unix user. On Windows, the POSIX ownership bits do not describe the
-effective ACL, so the portable regular-file/executable checks remain in force
-and the platform's normal executable policy applies.
+They must not be writable by another user. Windows POSIX bits do not describe
+the ACL, so only the regular-file/executable checks apply there.
 """
 
 from __future__ import annotations
@@ -62,10 +58,8 @@ def untrusted_reason(path: str | os.PathLike[str] | None) -> str | None:
 def trusted_executable(
     name: str, *, which: Callable[[str], str | None] = shutil.which
 ) -> str | None:
-    """The standard ``which`` API returns only one result. When it is the real
-    :func:`shutil.which`, inspect every POSIX PATH entry so an unsafe earlier match is skipped
-    rather than executed or allowed to mask a safe one. A custom resolver remains a
-    single-candidate seam for callers and tests.
+    """With the real :func:`shutil.which`, every POSIX PATH entry is inspected, so an unsafe
+    earlier match cannot mask a safe one.
     """
     if which is shutil.which and os.name != "nt":
         for directory in os.get_exec_path():

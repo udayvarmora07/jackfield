@@ -1,10 +1,6 @@
-"""The skills.sh provenance sidecar, and the registry rules it is checked against.
+"""The skills.sh provenance sidecar and the registry rules it is checked against.
 
-A registry install leaves ``.registry-provenance.json`` beside ``SKILL.md``.  This module
-reads, validates and writes that sidecar, together with the small set of
-registry facts the check needs: the URL policy, the snapshot path rules, the
-size limits and the snapshot hash.  It never touches the network, so the
-loader can read a sidecar without importing the registry client.
+Never touches the network.
 """
 
 from __future__ import annotations
@@ -51,7 +47,6 @@ def origin_fault(parsed) -> str | None:
     return None
 
 def registry_url(url: str) -> str:
-    """Validate that *url* is a registry HTTPS URL with no user-controlled host."""
     if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:
         raise RegistryError("registry URL is invalid or too long")
     parsed = urlparse(url)
@@ -90,7 +85,6 @@ def safe_join(root: Path, relative: str, *, inspect_symlinks: bool = True) -> Pa
 
 
 def _reject_symlinked_components(root: Path, parts: tuple[str, ...], candidate: Path) -> None:
-    """Refuse a snapshot path whose directories or leaf are symlinks."""
     current = root
     try:
         for part in parts[:-1]:
@@ -104,7 +98,6 @@ def _reject_symlinked_components(root: Path, parts: tuple[str, ...], candidate: 
 
 
 def reject_registry_symlink_ancestors(path: Path) -> None:
-    """Reject existing symlinks in a caller-provided destination ancestry."""
     reject_symlink_ancestors(
         path,
         RegistryError,
@@ -113,13 +106,7 @@ def reject_registry_symlink_ancestors(path: Path) -> None:
     )
 
 def snapshot_hash(files: list[dict]) -> str:
-    """Hash a snapshot with explicit path/content boundaries.
-
-    Length framing prevents a path/content pair from being confused with a
-    different pair that has the same concatenated byte stream.  The result is
-    stable across platforms because paths are sorted POSIX text and all
-    framing uses big-endian unsigned lengths.
-    """
+    """Length framing keeps different path/content pairs from colliding."""
     digest = hashlib.sha256()
     for entry in sorted(files, key=lambda item: item["path"]):
         path = entry["path"].encode("utf-8")
@@ -227,7 +214,6 @@ def _validate_provenance_files(files: object) -> None:
         raise RegistryError("registry provenance file manifest is incomplete")
 
 def _local_file_manifest(root: Path) -> tuple[list[dict], str]:
-    """Hash the local text files represented by a provenance sidecar."""
     files: list[dict] = []
     total = 0
     try:
@@ -249,7 +235,7 @@ def _local_file_manifest(root: Path) -> tuple[list[dict], str]:
                 raise RegistryError("local skill files exceed the registry limit") from None
             if total + len(raw) > MAX_TOTAL_FILE_BYTES:
                 raise RegistryError("local skill files exceed the registry limit")
-            # ``read_text`` semantics: universal newlines, as the digest has always used.
+            # Universal newlines, as the digest has always used.
             contents = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
         except (OSError, UnicodeError, NotRegularFile, SymlinkNotAllowed) as exc:
             raise RegistryError(f"could not read skill file {relative!r}: {exc}") from exc
@@ -285,7 +271,6 @@ def _reconcile_provenance(root: Path, value: dict) -> None:
         raise RegistryError("registry provenance local hash does not match local files")
 
 def _provenance_bytes(value: dict) -> bytes:
-    """Serialize a validated provenance record to the exact sidecar bytes."""
     try:
         text = json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2)
     except (TypeError, ValueError) as exc:
@@ -293,7 +278,6 @@ def _provenance_bytes(value: dict) -> bytes:
     return (text + "\n").encode("utf-8")
 
 def write_provenance(skill_dir: str | Path, provenance: dict) -> Path:
-    """Atomically write a validated credential-free registry sidecar."""
     root = Path(skill_dir).expanduser()
     reject_registry_symlink_ancestors(root)
     if not root.is_dir() or root.is_symlink():
@@ -317,11 +301,9 @@ def write_provenance(skill_dir: str | Path, provenance: dict) -> Path:
     return destination
 
 def _with_install_binding(value: dict, root: Path, raw: bytes) -> dict:
-    """Return a copy carrying the read-time install-binding annotations.
+    """``install_binding`` and ``trusted`` are never file fields.
 
-    ``install_binding`` and ``trusted`` are annotations, never file fields: a
-    sidecar that carries them is rejected by :func:`_validate_provenance`, so a
-    forgery cannot claim its own trust.
+    :func:`_validate_provenance` rejects them, so a forgery cannot claim trust.
     """
     state = sidecar_binding.binding_state(root, PROVENANCE_FILENAME, raw)
     result = dict(value)
@@ -335,12 +317,10 @@ def _with_install_binding(value: dict, root: Path, raw: bytes) -> dict:
     return result
 
 def locate_sidecar(skill_dir: str | Path) -> tuple[Path, Path] | None:
-    """``(directory, sidecar path)`` when a sidecar exists there, else ``None``.
+    """``(directory, sidecar path)`` when a sidecar exists, else ``None``.
 
-    The common answer -- no sidecar -- needs no ``Path``: building two of them
-    (``expanduser`` and ``/``) cost more than the ``lstat`` they fed, once per
-    skill on every list.  A leading ``~`` is the only spelling ``expanduser``
-    rewrites, so it keeps the original path.
+    Avoids building a ``Path`` in the common no-sidecar case: it cost more than
+    the ``lstat``.
     """
     raw_dir = os.fspath(skill_dir)
     if raw_dir and not raw_dir.startswith("~") and not os.path.lexists(
@@ -352,15 +332,10 @@ def locate_sidecar(skill_dir: str | Path) -> tuple[Path, Path] | None:
     return (root, path) if os.path.lexists(path) else None
 
 def read_provenance(skill_dir: str | Path) -> dict | None:
-    """Read and validate a registry provenance sidecar, if present.
+    """Read and validate the provenance sidecar, if present.
 
-    The existence probe comes first on purpose.  The ancestry walk below
-    costs one ``lstat`` per component from the skill directory to the
-    filesystem root, and it exists to protect *reading this file* -- so a
-    library where nothing came from the registry was paying that walk for
-    every skill on every read to guard a file that was not there
-    (docs/24 §D1).  When the sidecar is present the guard still runs first,
-    unchanged.
+    Probes existence first: the symlink ancestry walk costs one ``lstat`` per
+    component for every skill (docs/24 §D1).
     """
     located = locate_sidecar(skill_dir)
     if located is None:

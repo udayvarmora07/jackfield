@@ -149,7 +149,6 @@ try:
     assert len(store.list()) == 1  # fixture-skill only
     assert store.get("fixture-skill")["status"] == "active"
 
-    # orphan detection: create a dir on disk without db row
     orphan = os.path.join(tmp, "skills", "orphan-x")
     os.makedirs(os.path.join(orphan), exist_ok=True)
     with open(os.path.join(orphan, "SKILL.md"), "w") as fh:

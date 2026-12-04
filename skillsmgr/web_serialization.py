@@ -9,12 +9,8 @@ from .errors import RequestError, StoreError
 
 
 def json_bytes(obj: Any, *, compact: bool = False) -> bytes:
-    """Serialize a response object using the existing UTF-8 JSON contract.
-
-    ``compact`` drops the padding after ``,`` and ``:``.  It parses to the same
-    value -- only insignificant whitespace goes -- and measured about 30% less
-    encoder time and 4% fewer bytes on a 1,000-record list, which is why the
-    list pages opt in.  Every other response keeps the default spelling.
+    """``compact`` measured about 30% less encoder time and 4% fewer bytes on a
+    1,000-record list; only list pages use it.
     """
 
     if compact:
@@ -23,11 +19,7 @@ def json_bytes(obj: Any, *, compact: bool = False) -> bytes:
 
 
 def parse_json_object(raw: bytes, content_type: str) -> dict:
-    """Decode an ``application/json`` body and require a JSON object.
-
-    The status/error messages intentionally match the original handler
-    implementation so callers and clients keep their existing contract.
-    """
+    """Status codes and messages are part of the client contract."""
 
     if not (content_type.split(";", 1)[0].strip().lower() == "application/json"):
         raise RequestError(415, "JSON request body required")
@@ -42,7 +34,7 @@ def parse_json_object(raw: bytes, content_type: str) -> dict:
 
 
 def _check_json_depth(data: dict) -> None:
-    """Bound nesting before downstream recursive frontmatter/metadata handling."""
+    """Bound nesting before recursive frontmatter/metadata handling."""
     stack = [iter((data,))]
     while stack:
         try:

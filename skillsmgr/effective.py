@@ -1,13 +1,11 @@
 """Read-only effective-resolution diagnostic for one consumer and project.
 
-Nothing is persisted. Every precedence row cites the primary source recorded in
+Precedence rows cite sources recorded in
 ``docs/12-agent-root-discovery-2026-09-08.md`` (refreshed from
-``docs/34-agent-skill-loading-research-2026-11-07.md``). A consumer whose
-same-name order is documented nowhere (Cursor) returns ``undocumented-precedence``
-and an unknown consumer ``unknown-consumer``, never a guess.
+``docs/34-agent-skill-loading-research-2026-11-07.md``). An undocumented order
+(Cursor) or unknown consumer is reported as such, never guessed.
 
-A ``disabled`` document is ``SKILL.md.disabled``, which a consumer scanning for
-``SKILL.md`` cannot see; an ``invalid`` document is reported but cannot be effective.
+A ``disabled`` document (``SKILL.md.disabled``) is invisible to consumers.
 """
 
 from __future__ import annotations
@@ -24,17 +22,15 @@ from .frontmatter import parse_frontmatter
 from .loader import required_field_gaps, scan_dir
 from .names import validate_skill_name
 
-#: SEC-2: ``Path.rglob`` descends the whole tree to prove no further match exists,
-#: so ``project=/`` never returned. The walk is bounded by entries visited and
-#: depth reached, not by results.
+#: SEC-2: bounds on entries and depth, not results, or ``project=/`` never
+#: returns.
 MAX_ROOTS = 32
 MAX_INSTANCES = 500
 MAX_WALK_ENTRIES = 2000
 MAX_WALK_DEPTH = 8
 MAX_STANDALONE_SKILL_BYTES = 1024 * 1024
 
-#: SEC-3: paths outside the allowlisted root are replaced by these markers for
-#: HTTP callers; the local CLI passes ``disclose_paths=True``.
+#: SEC-3: HTTP callers see these for paths outside the allowlisted root.
 REDACTED_PROJECT = "<redacted: outside the managed skill directories>"
 REDACTED_ROOT = "<redacted>"
 REDACTION_NOTE = (
@@ -495,9 +491,7 @@ def _resolve_root(root_spec: dict, project: Path | None) -> Path | None:
 
 
 def _physical(path: Path | str | None) -> Path | None:
-    """Physical identity of *path*, so a root reached through a symlink
-    (``.gemini/skills -> .agents/skills``) is not scanned twice (ADR-002 invariant 1).
-    """
+    """So a root reached through a symlink is not scanned twice (ADR-002 invariant 1)."""
     if path is None:
         return None
     try:
@@ -544,8 +538,7 @@ def under_any(roots: list[Path], candidate: Path) -> bool:
 
 
 def _bounded_walk(root: Path, rel: str, budget: dict) -> list[Path]:
-    """Find ``rel`` directories below *root*, stopping after ``MAX_WALK_ENTRIES``
-    entries or ``MAX_WALK_DEPTH`` levels (SEC-2)."""
+    """Bounded by ``MAX_WALK_ENTRIES`` and ``MAX_WALK_DEPTH`` (SEC-2)."""
     wanted = Path(rel)
     if wanted.is_absolute() or ".." in wanted.parts:
         return []
@@ -578,8 +571,7 @@ def _bounded_walk(root: Path, rel: str, budget: dict) -> list[Path]:
 
 
 def _nested_roots(project: Path | None, rel: str, budget: dict) -> list[Path]:
-    """*budget* is the caller's shared diagnostic budget; ``entries`` counts walk work
-    and ``walk_truncated`` records that the bound was hit."""
+    """*budget* is the caller's shared diagnostic budget, updated in place."""
     if project is None or not project.is_dir() or not rel:
         return []
     return _bounded_walk(project, rel, budget)
@@ -689,10 +681,7 @@ def _tier_report(tier: dict) -> dict:
 
 def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
                 stop_at_skill: bool = False, standalone_document: bool = False) -> dict:
-    """Resolve and read one documented tier.
-
-    A root already read by a higher tier is recorded as an *alias*, not read again.
-    """
+    """A root already read by a higher tier is recorded as an *alias*, not read again."""
     roots: list[Path] = []
     aliases: list[str] = []
     instances: list[dict] = []
@@ -823,8 +812,7 @@ def _no_instance(skill: str) -> dict:
 
 
 def _overall(policy: str, skills: dict[str, dict]) -> str:
-    """Summarise the per-skill resolutions without over-claiming: ``resolved`` is
-    not reported when every skill is ``no-instances`` (SCOPE-6)."""
+    """``resolved`` is not reported when every skill is ``no-instances`` (SCOPE-6)."""
     if not skills:
         return "no-instances"
     resolutions = {entry["resolution"] for entry in skills.values()}
@@ -837,8 +825,7 @@ def _overall(policy: str, skills: dict[str, dict]) -> str:
     if "ambiguous" in resolutions:
         return "partially-ambiguous"
     if resolutions == {"both-load-only"}:
-        # Every visible copy loads through the both-load rule; no ordered tier
-        # elected a winner, so "resolved" would over-claim.
+        # No ordered tier elected a winner, so "resolved" would over-claim.
         return "both-load-only"
     if "no-instances" in resolutions or "both-load-only" in resolutions:
         return "partially-resolved"
@@ -869,11 +856,7 @@ def _redaction_key(key: str) -> str:
 
 
 def _redact_value(key: str, value, roots: list[Path]):
-    """Redact one report value that names a path outside the allowlisted roots.
-
-    A path key keeps redacting the strings beneath it; a ``list`` keeps the key
-    because its elements are the paths, a ``dict`` does not.
-    """
+    """A path key keeps redacting the strings beneath it; a ``list`` keeps the key, a ``dict`` does not."""
     if isinstance(value, str):
         if not key or value == "" or under_any(roots, Path(value)):
             return value
@@ -889,10 +872,7 @@ def _redact_value(key: str, value, roots: list[Path]):
 
 
 def _redact_report(report: dict, roots: list[Path]) -> tuple[dict, bool]:
-    """Replace every path outside *allowed_root* with a redaction marker (SEC-3).
-
-    Returns ``(report, redacted_anything)``.
-    """
+    """SEC-3. Returns ``(report, redacted_anything)``."""
     redacted = {
         key: _redact_value(_redaction_key(key), value, roots)
         for key, value in report.items()
@@ -976,13 +956,9 @@ def explain(consumer: str, project: str | Path | None = None, *,
             allowed_root=None) -> dict:
     """Explain the effective instance for ``(consumer, project, skill)``.
 
-    Returns a JSON-serialisable read-only report. An unknown consumer or missing
-    project is an explicit ``unknown-consumer``/``missing-project`` result, not an
-    exception.
-
-    *allowed_root* confines path disclosure (the HTTP layer sets it to the data
-    directory): paths outside it are redacted and a ``project`` outside it is not
-    walked (SEC-2, SEC-3). ``None`` leaves the report fully transparent.
+    Unknown consumer or missing project are results, not exceptions.
+    *allowed_root* (set by HTTP) redacts outside paths and skips walking an
+    outside project (SEC-2, SEC-3); ``None`` discloses everything.
     """
     allowed = _allowed_roots(allowed_root)
     if not isinstance(consumer, str) or not consumer.strip():

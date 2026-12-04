@@ -139,8 +139,7 @@ def apply_pin_change(data_dir, scope, name, pinned, plan_hash, *, note=""):
             doc["pins"][key] = {"at": datetime.now(timezone.utc).isoformat(), "note": note}
         else:
             del doc["pins"][key]
-        # A repeated pin/unpin can produce the same visible set. Bind the
-        # published bytes to this specific plan before writing its receipt.
+        # A repeated pin/unpin can yield the same set: bind the bytes to this plan.
         doc["last_pin_plan"] = plan_hash
         after = (json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
         if len(after) > MAX_PIN_BYTES or len(doc["pins"]) > MAX_SKILLS:

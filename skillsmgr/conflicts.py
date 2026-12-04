@@ -1,15 +1,8 @@
 """Deterministic contradiction candidates (docs/60 G2).
 
-Pairs instruction lines from different sources that may disagree: ``choice``
-(different options from one exclusive set, or one line uses what the other
-forbids) and ``polarity`` (opposite strong directives about the same words).
-Every pair involves at least one always-loaded instruction file (CLAUDE.md,
-AGENTS.md, GEMINI.md); two skills that disagree are left to ``ai_overlap``.
-
-Candidates are heuristic and labelled as such; ``ai_conflicts`` can ask a model
-to judge them. Every quote is the source line verbatim. Imports such as
-``@AGENTS.md`` are not followed. No agent documents which instruction wins, so
-precedence is reported as unknown rather than guessed.
+Candidates are heuristic. Every pair involves an always-loaded instruction file.
+Imports such as ``@AGENTS.md`` are not followed. No agent documents which
+instruction wins, so precedence is reported as unknown.
 """
 from __future__ import annotations
 
@@ -153,7 +146,7 @@ def _instruction_sources(project: Path | None, home: Path | None) -> tuple[list,
 
 
 def _document_body(folder: Path) -> str | None:
-    """A skill's instructions with frontmatter lines blanked, so line numbers match the file."""
+    """Frontmatter lines are blanked, so line numbers match the file."""
     try:
         raw = file_reads.read_regular_file(folder / "SKILL.md", MAX_FILE_BYTES, follow_symlinks=False)
         text = _LINES.sub("\n", raw.decode("utf-8"))
@@ -234,18 +227,12 @@ def _prepared(sources: list, limits: list) -> list:
 
 
 def _comparable(a: dict, b: dict) -> bool:
-    """Different sources, at least one always loaded.
-
-    Skill-against-skill word clashes are overwhelmingly noise.
-    """
+    """Skill-against-skill word clashes are overwhelmingly noise."""
     return a["source"] != b["source"] and (a["always"] or b["always"])
 
 
 def _choice_pairs(items: list, limits: list) -> list:
-    """Directive lines that pick different options, one side always an instruction file.
-
-    Only always-loaded lines start a comparison, so work does not grow with the square of the library.
-    """
+    """Only always-loaded lines start a comparison, so work is not quadratic in library size."""
     by_facet: dict = {}
     for position, item in enumerate(items):
         if item["directive"]:
@@ -269,10 +256,7 @@ def _choice_pairs(items: list, limits: list) -> list:
 
 
 def _polarity_pairs(items: list, limits: list) -> list:
-    """Strong lines with opposite polarity sharing words; one side always an instruction file.
-
-    Every strong line probes an index of instruction-file lines only.
-    """
+    """Strong lines with opposite polarity sharing words."""
     index: dict = {}
     for position, item in enumerate(items):
         if item["always"] and item["strong"]:
@@ -301,10 +285,7 @@ def _polarity_pairs(items: list, limits: list) -> list:
 
 
 def candidates(sources: list, limits: list | None = None) -> tuple[list, bool]:
-    """Ranked candidate pairs and whether the list was cut at ``MAX_CANDIDATES``.
-
-    Inputs dropped by the other bounds are described in ``limits``.
-    """
+    """``(pairs, cut_at_MAX_CANDIDATES)``; other dropped inputs are added to ``limits``."""
     limits = [] if limits is None else limits
     items = _prepared(sources, limits)
     pairs = _choice_pairs(items, limits) + _polarity_pairs(items, limits)
@@ -429,11 +410,10 @@ def _stale_reason(project: Path, span: str, facts: dict) -> str | None:
 
 
 def stale_references(sources: list, project: Path | None) -> list:
-    """Code spans in project instruction files naming paths, scripts or targets that do not exist.
+    """Code spans naming paths, scripts or targets that do not exist.
 
-    A stale command costs an agent extra tool calls and never raises an error
-    (arXiv 2611.09802). Only spans that resolve inside the project are checked,
-    so the report never reveals whether files outside it exist.
+    A stale command costs extra tool calls and never errors (arXiv 2611.09802).
+    Only spans resolving inside the project are checked, so nothing outside leaks.
     """
     if project is None:
         return []

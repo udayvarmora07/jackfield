@@ -37,8 +37,7 @@ def _binding_root(resolved: Path) -> Path:
     store = active_store()
     if store is not None:
         return Path(os.path.realpath(Path(store.data_dir).expanduser()))
-    # Preserve direct operations on a Store's own tree without allowing an
-    # unrelated Store registration to redirect external agent-scope records.
+    # An unrelated Store registration must not redirect external scope records.
     containing = atomic_io.registered_root_containing(resolved)
     return containing if containing is not None else paths.data_dir()
 
@@ -72,9 +71,7 @@ def _ensure_binding_dir(root: Path) -> Path:
 
 
 def record_binding(skill_dir: str | Path, sidecar_name: str, sidecar_bytes: bytes) -> Path:
-    """Failure to record raises, so the caller can remove the unbound sidecar instead of
-    leaving evidence no read can trust.
-    """
+    """Raises on failure, so the caller can remove the unbound sidecar."""
     if not isinstance(sidecar_name, str) or not sidecar_name:
         raise ValueError("sidecar name must be a non-empty string")
     if not isinstance(sidecar_bytes, (bytes, bytearray)):
@@ -117,12 +114,9 @@ def _record_matches(value: object, resolved: Path, sidecar_name: str,
 
 
 def binding_state(skill_dir: str | Path, sidecar_name: str, sidecar_bytes: bytes) -> str:
-    """Classify a sidecar against the private binding record for this install.
+    """``"recorded"``, ``"mismatch"`` (record disagrees) or ``"unrecorded"``.
 
-    Returns ``"recorded"`` when the record exists for the resolved install path
-    and the sidecar's exact bytes, ``"mismatch"`` when a record exists but does
-    not describe these bytes, and ``"unrecorded"`` otherwise.  Reads create
-    nothing and this never raises.
+    Creates nothing and never raises.
     """
     try:
         resolved = _real_skill_dir(skill_dir)
@@ -150,7 +144,6 @@ __all__ = ["BINDING_DIRNAME", "binding_state", "record_binding"]
 
 
 def bind_or_remove(root: Path, sidecar_name: str, destination: Path, encoded: bytes, error: type) -> None:
-    """Bind a just-written sidecar to this install, or remove it and raise ``error``."""
     try:
         record_binding(root, sidecar_name, encoded)
     except Exception as exc:

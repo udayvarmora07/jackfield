@@ -21,7 +21,6 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 
 def multipart_boundary(content_type: str) -> str:
-    """The boundary token of a ``multipart/form-data`` Content-Type header."""
     match = re.search(r"boundary=([^;]+)", content_type)
     if not match:
         raise StoreError("multipart boundary missing")
@@ -31,26 +30,14 @@ def multipart_boundary(content_type: str) -> str:
 def parse_multipart(raw: bytes, boundary: str) -> list[dict]:
     """Parse the limited multipart form used by webkitdirectory uploads.
 
-    Returns dictionaries containing ``name``, ``filename`` and byte
-    ``content``.  Relative paths in ``filename`` are retained for the folder
-    staging helper; the helper validates containment before writing anything.
-
-    SEC-11: framing follows RFC 2046 — a delimiter is CRLF + ``--`` + boundary —
-    and exactly the one CRLF belonging to the delimiter is removed.  The previous
-    parser split on the bare delimiter anywhere in the bytes and then
-    ``rstrip``-ed every trailing newline, so an uploaded document was stored
-    altered: trailing blank lines disappeared from every upload, and content was
-    silently cut at a literal ``--boundary`` inside it.  Filenames now come from
-    the email parser rather than a regex, so an RFC 2231/5987 encoded name
-    (non-ASCII or quoted, which is what browsers send in that case) arrives
-    decoded instead of missing or truncated.
+    Returns dicts of ``name``, ``filename`` and ``content``; the caller must
+    validate filename containment. SEC-11: RFC 2046 framing keeps content bytes
+    exact, and the email parser decodes RFC 2231/5987 filenames.
     """
 
     marker = b"--" + boundary.encode()
     chunks = _split_multipart(raw, marker)
-    # The first split is the opening delimiter.  A second split is the closing
-    # delimiter (or the next part), so a two-chunk body is an unterminated
-    # single-part upload and still carries its one framing CRLF.
+    # A two-chunk body is unterminated and still carries its framing CRLF.
     has_delimiter = len(chunks) > 2
     parts = []
     for index, chunk in enumerate(chunks):
@@ -63,9 +50,7 @@ def parse_multipart(raw: bytes, boundary: str) -> list[dict]:
         header_blob, sep, content = chunk.partition(b"\r\n\r\n")
         if not sep:
             continue
-        # With a real delimiter the CRLF immediately before it was consumed by
-        # _split_multipart.  Only a malformed/unterminated body leaves that
-        # framing CRLF in the final chunk, so remove exactly that one there.
+        # Only an unterminated body still has the framing CRLF here.
         if not has_delimiter and index == len(chunks) - 1:
             if content.endswith(b"\r\n"):
                 content = content[:-2]
@@ -91,11 +76,7 @@ def parse_multipart(raw: bytes, boundary: str) -> list[dict]:
 def _split_multipart(raw: bytes, marker: bytes) -> list[bytes]:
     """Split a multipart body on exact RFC 2046 delimiter lines.
 
-    The primary framing is CRLF + ``--`` + boundary, and the boundary must be
-    followed by CRLF, LF, ``--`` (closing), or end-of-body.  Checking the suffix
-    matters: ``CRLF--boundary-not-the-boundary`` is file content, not a part
-    delimiter.  A body framed with bare LF remains an accepted fallback for
-    hand-rolled local clients.
+    Bare LF framing is accepted from hand-rolled local clients.
     """
     for line_break in (b"\r\n", b"\n"):
         framed = line_break + raw
@@ -111,9 +92,7 @@ def _split_multipart(raw: bytes, marker: bytes) -> list[bytes]:
             after = index + len(prefix)
             suffix = framed[after:after + 2]
             if suffix not in (b"\r\n", b"\n", b"--", b""):
-                # It is content, not framing.  Advance only the search cursor;
-                # the output chunk must retain every byte since the last real
-                # delimiter.
+                # Content, not framing: advance only the search cursor.
                 search = index + len(line_break)
                 continue
             chunks.append(framed[cursor:index])
@@ -125,16 +104,9 @@ def _split_multipart(raw: bytes, marker: bytes) -> list[bytes]:
 
 
 def _unsafe_part_reason(rel: str) -> str | None:
-    """Why *rel* may not be staged under the upload root, or ``None`` if it may.
-
-    One predicate for both upload paths, because they had drifted into
-    disagreeing about the same input: ``staged_single_skill`` raised for these
-    conditions while ``upload_folder`` skipped the part and still answered
-    ``200 {"skipped": []}`` -- so a part the user sent was dropped and the
-    response claimed nothing was skipped (docs/24 §D3-5).
-    """
+    """Why *rel* may not be staged under the upload root, or ``None`` (docs/24 §D3-5)."""
     if not rel:
-        # Not a file part (a form field). There is no path to judge.
+        # A form field has no path to judge.
         return None
     if rel.startswith("/"):
         return "absolute path"
@@ -148,19 +120,10 @@ def _unsafe_part_reason(rel: str) -> str | None:
 
 
 def _plan_staging(file_parts: list[dict]) -> list[tuple[str, bytes]]:
-    """Decide every destination from the upload alone, before touching disk.
+    """Decide every destination before touching disk.
 
-    Two policies live here, both of which used to depend on what had already
-    been written, and therefore could only be applied *during* the write pass:
-
-    * an unsafe path rejects the whole upload -- previously the part was skipped
-      with ``continue`` and the client still got ``200 {"skipped": []}``,
-      which reads as "everything you sent was processed" (docs/24 §D3-5);
-    * one name being both a file and a directory is the same actionable
-      conflict in either part order (SEC-6).
-
-    Returns ``(relative path, bytes)`` pairs, skipping parts with no filename
-    (a form field carries no file, so there is no path to judge).
+    An unsafe path rejects the whole upload (docs/24 §D3-5), as does a name
+    that is both file and directory (SEC-6).
     """
     planned: list[tuple[str, bytes]] = []
     staged: set[str] = set()
@@ -172,13 +135,11 @@ def _plan_staging(file_parts: list[dict]) -> list[tuple[str, bytes]]:
         if reason is not None:
             raise StoreError(f"uploaded file {rel!r} is unsafe: {reason}")
         parts = PurePosixPath(rel).parts
-        # A directory needed by this file is already staged as a file.
         for index in range(len(parts) - 1):
             if "/".join(parts[: index + 1]) in staged:
                 raise StoreError(
                     f"a file and a directory share the name {parts[index]!r}"
                 )
-        # This file is a directory that something already staged needs.
         for existing in staged:
             if existing.startswith(rel + "/"):
                 raise StoreError(
@@ -198,7 +159,6 @@ def _check_limits(file_parts: list[dict]) -> None:
 
 
 def _write_staged(tmp_root: Path, planned: list[tuple[str, bytes]]) -> None:
-    """Write planned parts below *tmp_root*, refusing anything that escapes it."""
     for rel, content in planned:
         target = (tmp_root / rel).resolve()
         if not target.is_relative_to(tmp_root):
@@ -207,8 +167,7 @@ def _write_staged(tmp_root: Path, planned: list[tuple[str, bytes]]) -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
         except (OSError, ValueError) as exc:
-            # Never surface a raw Python exception as the client's error
-            # message (SEC-6); the OS's own wording is the useful part.
+            # SEC-6: the OS wording, never a raw Python exception.
             reason = getattr(exc, "strerror", None) or "unsupported file name"
             raise StoreError(f"cannot stage uploaded file {rel!r}: {reason}") from exc
 
@@ -216,14 +175,7 @@ def _write_staged(tmp_root: Path, planned: list[tuple[str, bytes]]) -> None:
 def upload_folder(file_parts: list[dict], add_skill: Callable[[Path], dict]) -> dict:
     """Stage a webkitdirectory upload, then add each discovered skill.
 
-    ``add_skill`` is the Store adapter supplied by the handler.  Keeping the
-    filesystem staging and per-skill result contract here makes this policy
-    independently testable without exposing a new Store method or changing
-    ``WebAppHandler``/``WebAppServer`` interfaces.
-
-    **[SPEC] An unsafe part aborts the upload.** Every path is planned before
-    anything is written, so a rejected upload installs nothing, leaves no
-    staging tree, and answers ``400`` naming the part the client sent.
+    **[SPEC] An unsafe part aborts the upload** before anything is written.
     """
 
     _check_limits(file_parts)
@@ -256,13 +208,7 @@ def upload_folder(file_parts: list[dict], add_skill: Callable[[Path], dict]) -> 
 
 @contextmanager
 def staged_single_skill(file_parts: list[dict]):
-    """Yield one bounded uploaded skill root for review-first operations.
-
-    Unlike ``upload_folder`` this helper never installs anything. It accepts a
-    single directory tree, requires exactly one primary skill document, and
-    removes the temporary bytes when the caller has copied them into its own
-    durable review artifact.
-    """
+    """Yield one uploaded skill root for review-first operations; never installs."""
     _check_limits(file_parts)
     names = [part.get("filename") for part in file_parts if part.get("filename")]
     primary = [name for name in names if PurePosixPath(name).name in DOCUMENT_NAMES]
@@ -276,9 +222,7 @@ def staged_single_skill(file_parts: list[dict]):
     planned = _plan_staging(file_parts)
     tmp_root = canonical_mkdtemp("skillsmgr-update-")
     try:
-        # Only the staging is wrapped: an error the caller raises inside its
-        # ``with`` block re-enters here at the ``yield`` and must not be
-        # relabelled as a staging failure.
+        # Wrap only staging: the caller's own errors re-enter at the ``yield``.
         try:
             _write_staged(tmp_root, planned)
         except (OSError, ValueError) as exc:

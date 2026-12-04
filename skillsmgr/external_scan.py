@@ -70,11 +70,9 @@ _ISSUE_TEXT = ("id", "category", "pattern", "severity", "finding", "explanation"
 
 
 def scan_options(value: object) -> dict | None:
-    """Normalise an opt-in value from CLI, JSON or a form field.
+    """``None``/``False``/``""``: no scan; ``True``/``"static"``; ``"llm"``/``{"llm": true}``.
 
-    ``None``/``False``/``""`` (an empty form field) mean no scan; ``True``/``"static"`` a static scan;
-    ``"llm"`` or ``{"llm": true}`` an LLM-assisted scan. Anything else is a
-    clean ``StoreError`` rather than a silent default.
+    Anything else raises ``StoreError``.
     """
     if value is None or value is False or value == "":
         return None
@@ -231,9 +229,7 @@ def _unavailable_reason() -> str:
 
 def skillspector_evidence(candidate: str | Path, *, llm: bool = False,
                           timeout: float | None = None) -> dict:
-    """Never raises for tool problems: a missing tool, a timeout, an error exit or an unreadable
-    report each become a ``status`` the caller shows as-is.
-    """
+    """Never raises for tool problems; they become a ``status``."""
     executable = trusted_executable(EXECUTABLE)
     if executable is None:
         return _result("unavailable", llm=llm, reason=_unavailable_reason())

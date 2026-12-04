@@ -1,10 +1,4 @@
-"""The doctor report both front-ends show.
-
-``store.doctor()`` audits the global Store against its index.  An agent scope
-has no index, so it is audited from its filesystem tree.  ``scope=all`` adds the
-per-scope summary and same-name duplicates, and ``hygiene`` adds the read-only
-hygiene evidence.  The CLI and ``GET /api/doctor`` render this one report.
-"""
+"""The doctor report shared by the CLI and ``GET /api/doctor``."""
 
 from __future__ import annotations
 
@@ -25,13 +19,12 @@ _MAX_REASON = 512
 
 
 def require_scope(scope: str) -> None:
-    """Refuse a scope id that is neither ``all`` nor a known scope."""
     if scope != "all" and scope not in {item.id for item in scopes.known_scopes()}:
         raise StoreError(f"unknown scope {scope!r}")
 
 
 def reject_hygiene_with_explain(hygiene: bool, explain: object, *, flag_prefix: str = "") -> None:
-    """Refuse the two diagnostic modes together; ``--`` prefixes CLI flag names."""
+    """``flag_prefix`` is ``--`` for CLI flag names."""
     if hygiene and explain:
         raise StoreError(
             f"doctor {flag_prefix}hygiene cannot be combined with {flag_prefix}explain"
@@ -39,11 +32,7 @@ def reject_hygiene_with_explain(hygiene: bool, explain: object, *, flag_prefix: 
 
 
 def scope_doctor_report(scope_id: str, *, _snapshot=None) -> dict:
-    """Audit one agent scope directly from its filesystem tree.
-
-    Malformed documents must stay visible here instead of being hidden behind
-    ``store.doctor()``, which knows only the global tree.
-    """
+    """Audit one agent scope from its filesystem tree."""
     scope, entries, scan_issues = _scope_snapshot(scope_id, _snapshot)
 
     def names(flag: str) -> list[str]:
@@ -64,7 +53,6 @@ def scope_doctor_report(scope_id: str, *, _snapshot=None) -> dict:
 
 
 def _scope_doctor_scan(scope_id: str, *, collector=None):
-    """Keep managed peer-link reads while distinguishing an unreadable root."""
     scope = scopes.scope_by_id(scope_id)
     if scope is None:
         raise StoreError(f"unknown scope {scope_id!r}")
@@ -83,16 +71,12 @@ def _scope_doctor_scan(scope_id: str, *, collector=None):
 
 
 def _scope_snapshot(scope_id, snapshot):
-    """The caller's scan, or a fresh one; a call keeps the report within its complexity baseline."""
+    # A call keeps the report within its complexity baseline.
     return _scope_doctor_scan(scope_id) if snapshot is None else snapshot
 
 
 def _add_scope_summary(report: dict) -> None:
-    """Add scopes and duplicates for ``scope=all`` from one merged snapshot.
-
-    BUG-8: a failure is reported under ``degraded`` with empty sections, so a
-    client can tell "no duplicates" from "the duplicate scan crashed".
-    """
+    """BUG-8: a failure is reported under ``degraded``, not as "no duplicates"."""
     try:
         records = scopes.list_all()
         report["scopes"] = scopes.list_scopes(records=records)
@@ -108,7 +92,7 @@ def _add_scope_summary(report: dict) -> None:
 
 
 def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
-    """Observed records for the requested scope, without widening roots."""
+    """Never widens roots."""
     records: list[dict] = []
     degraded: list[dict] = []
     descriptors = [item for item in scopes.known_scopes() if scope == "all" or item.id == scope]
@@ -126,7 +110,6 @@ def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
 
 
 def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) -> dict:
-    """The read-only hygiene report for one scope (or ``all``)."""
     records, degraded = _hygiene_snapshot(store, scope, _snapshot)
     try:
         result = hygiene_report(records, scope=scope, project_root=project_root)
@@ -156,7 +139,7 @@ def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) ->
 
 
 def _hygiene_snapshot(store, scope, snapshot):
-    """The caller's records, or a fresh scan; a call keeps the report within its complexity baseline."""
+    # A call keeps the report within its complexity baseline.
     return _hygiene_records(store, scope) if snapshot is None else snapshot
 
 
@@ -176,7 +159,6 @@ def _agent_report(store, scope, hygiene):
 
 
 def _rescan_agent_report(store, scope, events):
-    """Retain diagnostics while preserving the distinct recursive scan rules."""
     report = scope_doctor_report(scope)
     records, degraded = _hygiene_records(store, scope)
     degraded.extend({**event, 'scope': scope} for event in events
@@ -192,7 +174,6 @@ def _without_husks(entries):
 
 
 def doctor_report(store, scope: str, *, hygiene: bool = False, project_root=None) -> dict:
-    """Compose the doctor report for ``global``, one agent scope, or ``all``."""
     require_scope(scope)
     report, snapshot = (store.doctor(), None) if scope in ("global", "all") else _agent_report(store, scope, hygiene)
     if scope == "all":

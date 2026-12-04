@@ -27,7 +27,7 @@ def _has_contained_document(skill: Path) -> bool:
 
 
 def verify_project_lock(project_root: str | Path) -> dict:
-    """Return lock evidence and whether all entries were verified, without writes."""
+    """Never writes."""
     project = Path(project_root).expanduser()
     lock = lockfiles.read_lock(project / lockfiles.PROJECT_LOCK_FILENAME, kind="project")
     with lockfiles.request_budget():
@@ -146,7 +146,7 @@ def _write_plan(project_root, names, local_sources):
 
 
 def _review_entries(data, names):
-    """Display selected managed fields without echoing arbitrary lockfile data."""
+    """Never echoes arbitrary lockfile data."""
     skills = json.loads(data)["skills"] if data is not None else {}
     selected = {}
     for name in sorted(names):
@@ -267,8 +267,7 @@ def _new_lock_mode():
 
 
 def _require_write_access(path, mode):
-    # Rename checks the containing directory, so enforce the existing file's
-    # write protection separately. A new file has no existing mode to check.
+    # Rename checks only the directory, so enforce the file's write protection.
     if mode is not None and (not mode & 0o222 or not os.access(path, os.W_OK)):
         raise lockfiles.LockfileError("project lockfile is not writable")
 

@@ -163,11 +163,7 @@ class _SuggestingParser(argparse.ArgumentParser):
             self.suggest_on_error = True
 
     def _check_value(self, action, value):
-        """Before Python 3.14, add the closest choice to an invalid-choice error.
-
-        3.14's ``suggest_on_error`` does this itself; older interpreters
-        printed every command and no hint, so ``jackfield lst`` gave nothing.
-        """
+        """Python before 3.14 has no ``suggest_on_error``."""
         try:
             super()._check_value(action, value)
         except argparse.ArgumentError as exc:
@@ -181,8 +177,7 @@ class _SuggestingParser(argparse.ArgumentParser):
 
 
 def build_parser(commands) -> argparse.ArgumentParser:
-    """``commands`` maps command/registration helper names to callables, so the handler module
-    stays the single owner of command behavior."""
+    """``commands`` maps helper names to callables."""
     parser = _SuggestingParser(
         prog="jackfield",
         description="Manage agentic AI skills (SKILL.md) from the command line.",

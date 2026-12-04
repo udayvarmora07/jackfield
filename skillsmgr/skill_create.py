@@ -6,8 +6,7 @@ from .names import require_skill_name
 from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 
 
-#: The text fields of a skill a caller may set.  Layers hand them to each other as
-#: ``**fields``; ``metadata_extra`` (a mapping) is the one other field the library takes.
+#: Passed between layers as ``**fields``; ``metadata_extra`` is separate.
 SKILL_FIELDS = ("description", "license", "category", "compatibility", "version", "allowed_tools", "body")
 
 
@@ -52,18 +51,15 @@ def edited_skill_text(
     compatibility: str | None = None, version: str | None = None, allowed_tools: str | None = None,
     body: str | None = None, metadata_extra: dict | None = None, enforce_limits: bool = False,
 ) -> tuple[str, bool]:
-    """Apply editor fields to a document, keeping unrelated frontmatter and key order.
+    """Apply editor fields, keeping unrelated frontmatter and key order.
 
-    Returns ``(content, changed)``.  The global Store passes ``enforce_limits``
-    (description/compatibility length) and ``metadata_extra``; agent scopes do
-    not.  ``scope_id`` only words the error messages.
+    Returns ``(content, changed)``. ``scope_id`` only words errors.
     """
     where = f" in scope '{scope_id}'" if scope_id else ""
     try:
         data, original_body = parse_frontmatter(text)
     except FrontmatterError as exc:
-        # An unparseable document treated as "no frontmatter" would be re-emitted
-        # as the *body* under a fresh block: four '---' fences, no 'name'.
+        # Treating it as "no frontmatter" would re-emit it as the body of a new block.
         raise StoreError(
             f"cannot safely edit skill '{name}'{where}: its frontmatter is "
             f"malformed ({exc}); repair it by hand first"
@@ -96,10 +92,8 @@ def edited_skill_text(
 
 
 def check_lengths(description: str | None, compatibility: str | None) -> None:
-    """Refuse a description or compatibility over the specification's length.
-
-    Creating a skill enforces this in every scope; the editors enforce it only for the
-    global library, so an agent folder's existing longer text can still be edited.
+    """Create enforces this everywhere; editors only for the global library, so
+    existing longer text in agent folders stays editable.
     """
     for field, value, limit in (
         ("description", description, MAX_DESCRIPTION),

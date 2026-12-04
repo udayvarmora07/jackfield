@@ -1,10 +1,6 @@
-"""Wildcard-aware search ranking over skill records.
+"""Wildcard-aware search ranking.
 
-``*`` matches any run of characters and ``?`` matches a single character;
-all other characters are matched literally. Repeated stars are collapsed and
-queries are bounded to 200 characters and 10 effective stars. Records are scored 0-100 by
-where the match lands (exact name, name prefix, name substring, then
-description/category), so users can type ``k8s-*`` or ``terraform?``.
+``*`` matches any run and ``?`` one character; all else is literal.
 """
 
 from __future__ import annotations
@@ -18,13 +14,10 @@ MAX_WILDCARD_STARS = 10
 
 
 class WildcardPattern:
-    """A case-insensitive wildcard pattern that never backtracks across stars.
+    """Never backtracks across stars: each ``(?>.*?segment)`` is atomic.
 
-    Joining the literal segments with ``.*`` makes a failing match retry every
-    split of the text between the stars. Here each ``(?>.*?segment)`` is atomic,
-    so a segment stays at its first position, which leaves the most room for
-    the ones after it. ``search`` also tries from line starts only (``*`` does
-    not cross newlines), so a line is not rescanned from each of its characters.
+    ``search`` tries from line starts only (``*`` does not cross newlines), so a
+    line is not rescanned from each character.
     """
 
     def __init__(self, segments: list[str]) -> None:
@@ -42,11 +35,9 @@ class WildcardPattern:
         self._full = re.compile(full, re.IGNORECASE)
 
     def search(self, text: str) -> bool:
-        """True when the pattern matches somewhere in *text*."""
         return self._search.search(text) is not None
 
     def fullmatch(self, text: str) -> bool:
-        """True when the pattern matches the whole of *text*."""
         return self._full.fullmatch(text) is not None
 
 

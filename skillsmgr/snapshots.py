@@ -32,12 +32,12 @@ _SCOPE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 def snapshots_root(data_dir: Path) -> Path:
-    """``<data>/snapshots``; a snapshot is ``<scope>/<name>/<id>.md`` beneath it."""
+    """A snapshot is ``<scope>/<name>/<id>.md`` beneath this."""
     return Path(data_dir) / "snapshots"
 
 
 def stale_snapshots(data_dir: Path) -> list[str]:
-    """Files under the snapshots folder that do not follow the layout, relative to *data_dir*."""
+    """Files not following the layout, relative to *data_dir*."""
     root = snapshots_root(data_dir)
     if not root.is_dir():
         return []
@@ -60,12 +60,11 @@ def _check_snapshot_target(scope: str, name: str) -> None:
 
 
 def write_snapshot(data_dir: Path, scope: str, name: str, text: str) -> str:
-    """Save pre-write skill content and retain only the newest five snapshots."""
+    """Retains only the newest five."""
     return write_snapshot_bytes(data_dir, scope, name, text.encode("utf-8"))
 
 
 def write_snapshot_bytes(data_dir: Path, scope: str, name: str, content: bytes) -> str:
-    """Preserve exact bytes in the ordinary snapshot location."""
     _check_snapshot_target(scope, name)
     snap_dir = path_safety.contained_path(snapshots_root(data_dir), scope, name)
     snap_dir.mkdir(parents=True, exist_ok=True)
@@ -80,7 +79,7 @@ def write_snapshot_bytes(data_dir: Path, scope: str, name: str, content: bytes) 
 
 
 def list_snapshots(data_dir: Path, scope: str, name: str) -> list[str]:
-    """Return valid snapshot ids for a skill, newest first."""
+    """Newest first."""
     _check_snapshot_target(scope, name)
     snap_dir = path_safety.contained_path(snapshots_root(data_dir), scope, name)
     if not snap_dir.is_dir():
@@ -92,7 +91,6 @@ def list_snapshots(data_dir: Path, scope: str, name: str) -> list[str]:
 
 
 def read_snapshot(data_dir: Path, scope: str, name: str, snapshot: str) -> str:
-    """Read a validated snapshot id for a skill."""
     _check_snapshot_target(scope, name)
     if not SNAPSHOT_ID_RE.fullmatch(snapshot):
         raise StoreError(f"invalid snapshot id {snapshot!r}")
@@ -107,11 +105,9 @@ def begin_document_restore(
     document: Path, data_dir: Path, scope: str, name: str, *, subject: str,
     expected: tuple[str, str] | None,
 ) -> str:
-    """Read the live document, check the caller's expectation, snapshot it.
+    """Check the expectation, snapshot, and return the current text for rollback.
 
-    The shared first half of a snapshot restore (global and agent scopes);
-    returns the current text so the caller can write the restored content and
-    roll back to it.  The caller holds the locks.
+    The caller holds the locks.
     """
     current = read_skill_text_strict(document, subject=subject)
     check_edit_target(document, current, expected)

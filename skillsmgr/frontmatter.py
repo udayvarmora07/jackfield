@@ -43,10 +43,7 @@ def _indent_of(line: str) -> int:
 
 
 def _block_scalar_content_indent(header: str, parent_indent: int) -> int:
-    """An explicit indentation indicator is relative to the parent node.
-
-    Without one the indent is unknown until the first non-blank content line (``-1``).
-    """
+    """``-1``: unknown until the first non-blank content line."""
     info = header[1:].strip()
     if info and info[0] in "123456789":
         return parent_indent + int(info[0])
@@ -54,11 +51,7 @@ def _block_scalar_content_indent(header: str, parent_indent: int) -> int:
 
 
 def _find_closing_marker(lines: list[str]) -> int | None:
-    """Return the index of the closing ``---`` marker.
-
-    The split happens before YAML parsing, so a ``---`` line inside a ``|``/``>``
-    value must be read as content, not as a document marker.
-    """
+    """A ``---`` line inside a ``|``/``>`` value is content, not the closing marker."""
     i = 1
     n = len(lines)
     while i < n:
@@ -93,10 +86,7 @@ def _find_closing_marker(lines: list[str]) -> int | None:
 
 
 def _normalize_crlf(text: str) -> str:
-    """Normalize a document whose every line terminator is CRLF.
-
-    A lone CR inside a line, or a mixed file, is content and is left alone.
-    """
+    """Only an all-CRLF document is normalized; a lone or mixed CR is content."""
     lines = text.split("\n")
     body = lines[:-1] if lines and lines[-1] == "" else lines
     if body and all(line.endswith("\r") for line in body):
@@ -200,7 +190,7 @@ class _Parser:
             return {}
         stripped = self.lines[idx].strip()
         if self._is_list_marker(stripped):
-            # Callers expect a dict; a sequence root is malformed.
+            # Callers expect a dict.
             raise FrontmatterError(
                 "frontmatter root must be a mapping of keys, not a sequence"
             )
@@ -241,10 +231,7 @@ class _Parser:
     def _parse_inline_mapping(
         self, idx: int, indent: int, first_rest: str, depth: int
     ) -> tuple[dict, int]:
-        """Parse a mapping whose first key sits after ``- `` on one line.
-
-        Continuation keys sit at *indent*.
-        """
+        """Continuation keys sit at *indent*."""
         data: dict = {}
         key, rest, ok = self._split_key(first_rest)
         if not ok:
@@ -732,10 +719,9 @@ class _Parser:
 
 
 def split_document(text: str) -> tuple[str, str]:
-    """Split a document into ``(prefix, body)``.
+    """``(prefix, body)``; the prefix keeps its closing marker and line endings.
 
-    ``prefix`` is the frontmatter block through its closing marker, original line
-    endings kept. Raises :class:`FrontmatterError` without a closed frontmatter block.
+    Raises :class:`FrontmatterError` without a closed frontmatter block.
     """
     _, body = parse_frontmatter(text)
     normalized = _normalize_crlf(text.removeprefix("\ufeff")).split("\n")
@@ -763,7 +749,7 @@ def _is_hex(s: str) -> bool:
 
 
 def _reject_surrogates(value: str) -> None:
-    """Reject lone surrogates: they cannot be encoded as UTF-8, so every write would fail."""
+    """Lone surrogates cannot be encoded as UTF-8."""
     for char in value:
         if 0xD800 <= ord(char) <= 0xDFFF:
             raise FrontmatterError(
@@ -773,7 +759,7 @@ def _reject_surrogates(value: str) -> None:
 
 
 def _decode_escape(digits: str) -> str:
-    """Decode one ``\\x``/``\\u``/``\\U`` escape; invalid ranges raise FrontmatterError."""
+    """Invalid ranges raise FrontmatterError."""
     code = int(digits, 16)
     if 0xD800 <= code <= 0xDFFF:
         raise FrontmatterError(
@@ -793,10 +779,7 @@ _KEYWORD_LIKE = {
 
 
 def dump_frontmatter(data: dict, /, *, key_order: list[str] | None = None) -> str:
-    """Serialize *data* to a full frontmatter block including markers.
-
-    Keys not listed in *key_order* follow the listed ones in their original order.
-    """
+    """Full frontmatter block with markers; unlisted keys follow *key_order* in original order."""
     if not isinstance(data, dict):
         raise TypeError("frontmatter must be a mapping")
     _check_dump_nesting(data)
@@ -817,7 +800,7 @@ def dump_frontmatter(data: dict, /, *, key_order: list[str] | None = None) -> st
 
 
 def _check_dump_nesting(data: dict) -> None:
-    """Reject graphs deeper than the parser can read, before the recursive renderers hit Python's recursion limit."""
+    """Reject graphs deeper than the parser can read, before rendering hits Python's recursion limit."""
     stack = [(data, 0, False)]
     active: set[int] = set()
     while stack:
@@ -889,10 +872,7 @@ def _dump_sequence_element_value(item, indent: int) -> list[str]:
 
 
 def _dump_scalar_value_nested(value, indent: int) -> str:
-    """Render the first value of a ``- key: value`` block item.
-
-    Empty collections stay inline (``{}``/``[]``) so they parse back to the same value.
-    """
+    """Empty collections stay inline so they parse back to the same value."""
     if isinstance(value, dict):
         if not value:
             return "{}"
@@ -1006,10 +986,7 @@ def _format_flow_list(items: list) -> str:
 
 
 def _format_flow_item(item, depth: int) -> str:
-    """Serialize one flow element: a scalar or nested list.
-
-    The flow grammar cannot hold mappings, so they raise; block sequences carry them.
-    """
+    """The flow grammar cannot hold mappings, so they raise."""
     if isinstance(item, dict):
         raise TypeError(
             "cannot serialize a mapping inside a flow (bracket) list: "
@@ -1073,7 +1050,7 @@ _DOUBLE_QUOTE_ESCAPES = {
 
 
 def _double_quote(s: str) -> str:
-    """Render *s* as a double-quoted scalar, for values a block scalar cannot express (whitespace and newlines only)."""
+    """For values a block scalar cannot express (whitespace and newlines only)."""
     out = ['"']
     for char in s:
         escaped = _DOUBLE_QUOTE_ESCAPES.get(char)
@@ -1111,10 +1088,7 @@ _QUOTE_KEY_CHARS = ("'", '"', "[", "]", "{", "}", "(", ")")
 
 
 def _reject_unwritable_key(k: str) -> None:
-    """Reject a mapping key this parser cannot read back.
-
-    Surrogate code points cannot be encoded as UTF-8, even when escaped.
-    """
+    """Reject a mapping key this parser cannot read back."""
     if any(0xD800 <= ord(char) <= 0xDFFF for char in k):
         raise ValueError(
             f"frontmatter key {k!r} contains a surrogate and cannot be "

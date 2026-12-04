@@ -421,7 +421,7 @@ def _scan_endpoint_and_token_texts(texts: list[tuple[str, str]]) -> list[dict]:
 
 
 def _endpoint_host(url: str) -> str:
-    """Keep endpoint evidence to its host; webhook paths often contain secrets."""
+    """Host only: webhook paths often contain secrets."""
     try:
         return urlsplit(url).hostname or "endpoint"
     except ValueError:
@@ -467,11 +467,7 @@ def _match_severity(kind: str, severity: str, why: str, line: str,
 
 
 def _warning_context(prefix: str) -> bool:
-    """Say whether the text *before* a match on its line warns about it.
-
-    Only the prefix counts, and the match itself is excluded, so ``never refuse``
-    is not mistaken for a warning.
-    """
+    """Only the prefix before the match counts, so ``never refuse`` is not a warning."""
     lowered = prefix.lower()
     return any(phrase in lowered for phrase in _WARNING_CONTEXT_PHRASES)
 
@@ -499,10 +495,7 @@ def _record_match(findings: list[dict], by_token: dict, token: str,
 
 def _pattern_findings(text: str, label: str, pattern: re.Pattern,
                       kind: str, severity: str, why: str) -> list[dict]:
-    """Build one finding per distinct bounded match, downgrading warned text.
-
-    A repeated token is reported once, at the highest severity any occurrence earned.
-    """
+    """A repeated token is reported once, at the highest severity it earned."""
     findings: list[dict] = []
     by_token: dict[str, int] = {}
     truncated = False
@@ -546,8 +539,7 @@ def _scan_text_checks(texts: list[tuple[str, str]],
 
 
 def _bundled_entries(record: dict) -> list[dict]:
-    """Return the caller's bundled-file listing, in the registry snapshot's shape
-    (mappings with ``path`` and optionally ``contents``). Nothing is read from disk."""
+    """The caller's bundled-file listing; nothing is read from disk."""
     entries = record.get("files")
     if not isinstance(entries, list):
         return []
@@ -757,7 +749,7 @@ def _dynamic_call_label(node: ast.Call) -> str | None:
 
 
 def _dotted_name(node: ast.AST) -> str:
-    """Render a dotted attribute chain (``os.path``); iterative so a deep chain cannot recurse."""
+    """Iterative so a deep chain cannot recurse."""
     parts: list[str] = []
     while isinstance(node, ast.Attribute):
         parts.append(node.attr)
@@ -888,11 +880,10 @@ def _read_risk_text(path: Path, directory_fd: int | None, name: str,
 
 
 def risk_file_listing(root: str | Path) -> list[dict]:
-    """Bounded ``{path, contents?}`` listing of a staged candidate for risk_scan.
+    """Bounded ``{path, contents?}`` listing of a staged candidate.
 
-    Symlinks and non-regular files are skipped. Directory descriptors pin
-    traversal where supported; fallback platforms check containment and file
-    identity but cannot prevent every concurrent parent-directory swap.
+    Symlinks and non-regular files are skipped. Platforms without directory
+    descriptors cannot prevent every concurrent parent swap.
     """
     root = Path(root).expanduser()
     if not root.is_dir() or root.is_symlink():
@@ -967,11 +958,7 @@ def _open_risk_directory(directory: Path, root_real: Path,
 
 
 def _directory_identity(child: os.DirEntry, path: Path):
-    """``stat`` of a scanned directory with a real device and inode.
-
-    On Windows ``DirEntry.stat()`` reports zero ``st_dev``/``st_ino``, which never
-    match ``os.stat()`` on the opened directory.
-    """
+    """On Windows ``DirEntry.stat()`` reports zero ``st_dev``/``st_ino``."""
     metadata = child.stat(follow_symlinks=False)
     if not metadata.st_ino:
         metadata = os.stat(path, follow_symlinks=False)

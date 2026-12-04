@@ -189,7 +189,7 @@ def _directory_files(root: Path):
 
 
 def _read_budgeted(path: Path, budget: _HashBudget) -> tuple[bytes, os.stat_result]:
-    """Read one file under the hash budget; a file that grows still hits the cap."""
+    """A file that grows still hits the cap."""
     size = path.stat().st_size
     budget.add(size)
     try:
@@ -204,12 +204,9 @@ def _read_budgeted(path: Path, budget: _HashBudget) -> tuple[bytes, os.stat_resu
 
 
 def computed_folder_hash(directory: str | Path, order: str = "codepoint") -> str:
-    """Return the upstream ``computedHash`` for *directory* under *order*.
+    """The upstream ``computedHash`` under *order*, ``codepoint`` or ``casefold``.
 
-    ``order`` is ``"codepoint"`` (plain Python string order) or ``"casefold"``
-    (a case-insensitive approximation of JavaScript's ICU ``localeCompare``).
-    Neither is guaranteed to reproduce ICU ordering for arbitrary text; callers
-    must treat a mismatch as one of the two possible explanations.
+    Neither is guaranteed to match JavaScript's ``localeCompare``.
     """
     if order not in {"codepoint", "casefold"}:
         raise LockfileError(f"unsupported ordering {order!r}")
@@ -288,9 +285,8 @@ def _git_blob_digest(data: bytes) -> bytes:
 
 
 def _tree_entry_name(entry, as_enabled: bool) -> bytes:
-    # This tool disables a skill by renaming SKILL.md to SKILL.md.disabled.
-    # Compared under its enabled name, a disabled-but-unchanged skill matches
-    # the upstream tree instead of reading as drift.
+    # This tool disables by renaming to SKILL.md.disabled; hash under the enabled
+    # name so a disabled skill does not read as drift.
     name = "SKILL.md" if as_enabled and entry.name == "SKILL.md.disabled" else entry.name
     return name.encode("utf-8", "surrogateescape")
 
@@ -319,8 +315,7 @@ def _git_tree_digest(directory: Path, budget: _HashBudget, as_enabled: bool = Fa
                         rows.append((_tree_entry_name(entry, as_enabled),
                                      mode, _git_blob_digest(data)))
                 except OSError as exc:
-                    # An unreadable entry makes the tree unknowable; skipping
-                    # it would report a false "differs".
+                    # Skipping an unreadable entry would report a false "differs".
                     raise LockfileError(f"cannot read {entry.name!r}") from exc
     except OSError as exc:
         raise LockfileError(str(exc)) from exc
@@ -332,7 +327,7 @@ def _git_tree_digest(directory: Path, budget: _HashBudget, as_enabled: bool = Fa
 
 
 def skill_folder_tree_sha(directory: str | Path, *, as_enabled: bool = False) -> str:
-    """The object hash GitHub reports as ``skillFolderHash``, computed with the standard library."""
+    """The object hash GitHub reports as ``skillFolderHash``."""
     root = Path(directory).expanduser()
     if not root.is_dir() or root.is_symlink():
         raise LockfileError("skill folder is not a readable directory")
@@ -389,7 +384,7 @@ unique_lock_object = unique_keys(lambda: LockfileError("duplicate JSON key in lo
 
 
 def _load_lock_document(target: Path, kind: str) -> tuple[dict | None, dict | None]:
-    """Return ``(payload, invalid_record)``; exactly one of the two is set."""
+    """``(payload, invalid_record)``; exactly one is set."""
     try:
         raw = read_regular_file(target, MAX_LOCK_BYTES, follow_symlinks=False)
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_lock_object)
@@ -481,8 +476,7 @@ def _portable_outcome(directory: Path, recorded: str) -> tuple[str, str]:
 def _tree_outcome(directory: Path, recorded: str) -> tuple[str, str]:
     if skill_folder_tree_sha(directory) == recorded:
         return "match", ""
-    # Only a lone SKILL.md.disabled is renamed; with both documents present a
-    # rename would create a duplicate tree entry.
+    # With both documents present a rename would duplicate a tree entry.
     lone_disabled = (directory / "SKILL.md.disabled").is_file() and not (directory / "SKILL.md").exists()
     if lone_disabled and skill_folder_tree_sha(directory, as_enabled=True) == recorded:
         return "match", "matches the recorded tree once SKILL.md.disabled is read as SKILL.md"

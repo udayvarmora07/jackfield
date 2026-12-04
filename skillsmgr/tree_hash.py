@@ -33,8 +33,7 @@ def _file_digest(entry: Path, total: int, subject: str) -> tuple[bytes, int]:
 
 
 def _entry_mode(info: os.stat_result, subject: str) -> int:
-    # Windows junctions and other reparse points can look like ordinary
-    # directories to a walk with followlinks=False.
+    # Windows junctions look like ordinary directories with followlinks=False.
     if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         raise StoreError(f"{subject} contains a symlink or reparse point")
     return info.st_mode
@@ -43,7 +42,7 @@ def _entry_mode(info: os.stat_result, subject: str) -> int:
 def reviewed_tree_hash(path: object, *, subject: str = "skill tree") -> str:
     """Hash at most 256 entries, depth 16, 4 MiB per file and 16 MiB total.
 
-    *subject* words the refusals, so each caller's users read their own noun.
+    *subject* names the tree in refusals.
     """
     root = Path(str(path or ""))
     digest = hashlib.sha256()
@@ -95,7 +94,7 @@ def regular_tree_files(root: Path, *, exclude: frozenset[str] = frozenset()) -> 
 
 
 def strict_regular_tree_files(root: Path, *, exclude: frozenset[str]) -> Iterator[Path]:
-    """Yield files in the same order, propagating directory and metadata errors."""
+    """Same order, propagating directory and metadata errors."""
     pending = [root]
     while pending:
         with os.scandir(pending.pop()) as entries:
@@ -115,14 +114,10 @@ def strict_regular_tree_files(root: Path, *, exclude: frozenset[str]) -> Iterato
 def tree_content_hash(
     root: Path, *, separator: str = "/", exclude: frozenset[str] = frozenset()
 ) -> str:
-    """Hash relative file names and bytes for a directory tree.
+    """Hash relative file names and bytes of regular files; never follows symlinks (STORE-9).
 
-    Only regular, non-symlink files are hashed, and symlinked directories are
-    never descended into (STORE-9). Excluded names are skipped at every depth.
-
-    ``separator="\\"`` reproduces the digest Windows builds before 2026-11-20
-    wrote into export manifests (``str(relative)`` used the OS separator); it
-    exists only so :func:`tree_hash_matches` can verify those archives.
+    ``separator="\\"`` reproduces the digest earlier Windows builds wrote into
+    export manifests.
     """
     _require_separator(separator)
     digest = hashlib.sha256()
@@ -138,25 +133,14 @@ def _require_separator(separator: str) -> None:
 
 
 def tree_hash_matches(root: Path, expected: str) -> bool:
-    """True when *root* hashes to *expected* in the current or legacy form.
-
-    The current form joins relative names with ``/`` on every OS.  An archive
-    a Windows build exported before that change carries the ``\\`` form, and
-    it described the same bytes, so it is accepted too -- the bytes are still
-    fully hashed, only the name spelling differs.  Top-level files hash the
-    same either way, so the second walk runs only for nested trees that missed.
-    """
+    """Also accepts the ``\\``-separated digest older Windows exports carry."""
     if tree_content_hash(root) == expected:
         return True
     return tree_content_hash(root, separator="\\") == expected
 
 
 def _digest_member(digest, root: Path, path: Path, separator: str = "/") -> None:
-    """Add one regular file's name and bytes to ``digest``, streamed.
-
-    Chunked reads give the same digest as hashing the whole file at once,
-    without holding a large file in memory.
-    """
+    """Add one regular file's name and bytes to ``digest``, streamed."""
     digest.update(separator.join(path.relative_to(root).parts).encode("utf-8"))
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):

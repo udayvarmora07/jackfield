@@ -1,24 +1,9 @@
 """What the web app tracks: agents, project folders and tool groups (B1).
 
-``<data>/tracking.json`` says what the web UI *shows*; it never changes a skill
-on disk.  The filesystem stays the truth: a tracked agent whose folder is gone
-simply has nothing to show, and an untracked one is left alone completely.
-
-Only the web app binds an :class:`Overlay` (``skillsmgr.context.SCOPE_OVERLAY``); the CLI
-binds nothing, so ``--scope`` and every command keep seeing every scope.
-
-Document (hand-readable, paths stored home-relative)::
-
-    {"version": 1, "revision": 7,
-     "agents": {"chosen": true, "tracked": [...], "seen": [...],
-                "count_projects": {"cursor": false}},
-     "custom_agents": [{"id": "custom-kilo", "name": "Kilo",
-                        "folder": "~/.kilo/skills", "project_folder": ".kilo/skills"}],
-     "projects": {"folders": ["~/work/api"], "showing": "~/work/api"},
-     "tool_groups": {"add-skills": true, "check-setup": true, "ai-assist": true}}
-
-Missing file: track everything found.  Broken file: track everything found,
-say so, and copy the file aside before the first new save.
+``<data>/tracking.json`` only changes what the web UI shows, never a skill on
+disk. Only the web app binds an :class:`Overlay`; the CLI sees every scope.
+Paths are stored home-relative. A missing or broken file means track everything
+found; a broken one is copied aside before the first new save.
 """
 
 from __future__ import annotations
@@ -125,8 +110,7 @@ def settings_path(data_dir: Path) -> Path:
 
 
 def _startup_project() -> Path | None:
-    """A candidate that *is* a built-in root (starting in the home folder makes
-    ``./.claude/skills`` Claude Code's own folder) doesn't count."""
+    """A candidate that *is* a built-in root (starting in the home folder) doesn't count."""
     cwd = scopes.working_directory()
     built_in = {_real(s.base) for s in scopes.builtin_agent_scopes()}
     for spec in project_scope_specs():
@@ -203,8 +187,7 @@ def _normalize_custom(raw) -> dict:
 def normalize(raw, *, strict: bool) -> dict:
     """Return a clean document, or raise ``StoreError`` with a plain reason.
 
-    ``strict`` (a save) refuses ids the app doesn't know; a hand-edited file
-    being *read* drops them instead, so one stale id doesn't break the page.
+    ``strict`` (a save) refuses unknown ids; a read drops them.
     """
     _need(isinstance(raw, dict), "the settings must be a JSON object")
     _need(raw.get("version", VERSION) == VERSION, "the settings were written by another version")
@@ -348,8 +331,7 @@ class TrackingView:
         return scope_id in self.tracked
 
     def custom_scopes(self) -> list[tuple[str, str, Path]]:
-        """A hand-edited file is never trusted with a write target: a folder that now resolves
-        outside the home folder, or onto a built-in root or the library, is left out."""
+        """A hand-edited file never gets a write target outside home or on a built-in root or the library."""
         return [(c["id"], c["name"], expand_path(c["folder"])) for c in self.customs
                 if c["id"] in self.tracked and custom_folder_safe(expand_path(c["folder"]))]
 
@@ -855,8 +837,8 @@ def save(data_dir: Path, store_skills_dir: Path, body: dict) -> dict:
         _validate_against(new, current, state, store_skills_dir)
         first_choice = new["agents"]["chosen"] and not (state == "ok" and current["agents"]["chosen"])
         if first_choice:
-            # Agents on the page when the user first chose count as seen; only one found later
-            # raises the "Found Gemini" notice (T7).
+            # Agents present at the first choice count as seen; only later ones
+            # raise the "Found Gemini" notice (T7).
             seen = new["agents"]["seen"]
             for agent in known_agents():
                 if agent.id not in seen and count_skill_folders(agent.base, recursive=False)[0] == "ok":

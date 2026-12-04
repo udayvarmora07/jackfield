@@ -1,48 +1,8 @@
 """Shared mechanics for private, expiring, single-use review artifacts.
 
-Three modules keep their own review store and their own domain contract:
-
-* ``skillsmgr.registry``      ``<data>/registry-reviews/<id>.json``
-* ``skillsmgr.backup_sync``   ``<data>/sync-reviews/<id>.json``
-* ``skillsmgr.source_update`` ``<data>/source-update-reviews/<id>/review.json``
-
-This module owns only the mechanics; it deliberately does not unify semantics.
-
-Deliberately kept per module (do not unify these)
--------------------------------------------------
-* **Storage shape.** registry and backup_sync store one flat ``<id>.json``;
-  source_update stores ``<id>/review.json`` next to a staged ``candidate/``
-  tree. Each caller still constructs its own artifact paths.
-* **Id generation.** registry and source_update use ``secrets.token_hex(16)``;
-  backup_sync derives its id from the target, candidate hash and remote
-  manifest, then truncates a SHA-256 digest to 32 hex characters.
-* **Status vocabulary.** registry and backup_sync accept ``pending`` and
-  ``committed``; source_update also persists ``cancelled`` and ``expired`` and
-  rewrites the record when a review lapses.
-* **Expiry semantics.** registry separates an unusable ``expires_epoch``
-  ("invalid") from a lapsed one ("expired"); backup_sync reports both as
-  expired; source_update additionally accepts a numeric string (it reads the
-  value with ``float()``) and marks the record ``expired`` on disk.
-* **TTLs and size limits.** 24 h everywhere, but the review payload limits are
-  16 MiB (registry), 16 MiB (backup_sync) and 2 MiB (source_update), and
-  source_update counts the trailing newline in its limit while the other two
-  do not.
-* **JSON framing.** registry writes default ``json.dumps`` separators;
-  backup_sync and source_update write compact separators.
-* **Error classes and messages.** ``RegistryError``, ``BackupSyncError`` and
-  ``SourceUpdateError`` (with its stable ``code``) are preserved exactly, as
-  are their messages and the REST status mapping callers branch on.
-* **Mutation locks.** registry locks ``<id>.json`` from the CLI/commit seam,
-  backup_sync locks the review file, and source_update locks
-  ``<id>/.review.lock`` while also taking the library index lock at commit.
-* **Public projections and extra fields.** Each module keeps its own record
-  shape, ``_review_public``/``registry_review_public``/
-  ``_copy_public_preview`` projection, and commit/tombstone bookkeeping.
-* **Audit artifacts.** source_update prunes the staged candidate on cancel and
-  expiry; the other two have no staged tree to prune.
-
-Validation helpers take a ``fail`` callable that builds the caller's own
-exception. Each module retains its own error type and message.
+``registry``, ``backup_sync`` and ``source_update`` deliberately keep their own
+storage shape, ids, statuses, expiry rules, size limits, JSON framing, errors
+and locks: do not unify them. REST callers branch on their messages and codes.
 """
 
 from __future__ import annotations
@@ -67,7 +27,7 @@ PLAN_TOKEN_PATTERN = re.compile(r"[0-9a-f]{32}\.[0-9a-f]{64}\Z")
 
 CREDENTIAL_KEYS = frozenset({"authorization", "bearer", "credential", "password", "secret", "token"})
 
-#: Builds a caller-owned exception; ``raise fail(message)``.
+#: ``raise fail(message)``.
 Fail = Callable[[str], BaseException]
 
 
@@ -115,9 +75,7 @@ def reject_symlink_ancestors(
     inspect_message: str | None,
     normalize: bool = True,
 ) -> None:
-    """``inspect_message`` is a ``str.format`` template for an unreadable component; pass
-    ``None`` to let the ``OSError`` propagate unchanged.
-    """
+    """``inspect_message=None`` lets the ``OSError`` for an unreadable component propagate."""
     current = Path(os.path.abspath(path)) if normalize else Path(path)
     while True:
         try:
@@ -155,9 +113,7 @@ def reject_credential_keys(
 
 
 def review_expiry(record: object, *, numeric_strings: bool = False):
-    """``numeric_strings`` mirrors ``source_update``'s ``float()`` read; the other two stores
-    require a real number.
-    """
+    """Only ``source_update`` accepts ``numeric_strings``."""
     if not isinstance(record, dict):
         return None
     value = record.get("expires_epoch")
@@ -178,8 +134,7 @@ def encode_review(
     fail: Fail | None = None,
     json_error: str | None = None,
 ) -> bytes:
-    """With ``fail``/``json_error`` an encoding failure becomes the caller's own error;
-    without them ``TypeError``/``ValueError`` propagates."""
+    """Without ``fail``, ``TypeError``/``ValueError`` propagates."""
     try:
         return json.dumps(
             record, ensure_ascii=False, sort_keys=True, separators=separators

@@ -1,5 +1,4 @@
-"""Scope-root inventory for archive candidates: which skills each scope holds, their
-document mtimes, and shared-root de-duplication so one folder is scanned once."""
+"""Scope-root inventory for archive candidates."""
 
 import stat
 from pathlib import Path
@@ -14,12 +13,10 @@ def _candidate_mtime(record):
     if record.get("malformed") or record.get("read_only"):
         return None
     name = DISABLED_DOCUMENT if record["disabled"] else ACTIVE_DOCUMENT
-    # The loader's provenance keeps the named entry, even when the global
-    # scope row's path has already resolved an in-library directory alias.
+    # The loader's provenance keeps the named entry even when ``path`` resolved an alias.
     document = Path(record["provenance"]["path"]) / name
     try:
-        # Use the chosen on-disk document. Skip links, including links in an
-        # ancestor, and files that can no longer be inspected after scanning.
+        # Skip links, including linked ancestors, and files gone since the scan.
         if document.resolve(strict=True) != document:
             return None
         info = document.lstat()
@@ -36,8 +33,7 @@ def _candidate_rows(records, physical_root, named_root):
             validate_skill_name(record["name"])
         except ValueError:
             continue
-        # The peer-link record's provenance names the target. Keep the named
-        # entry in this scope, as we do for in-scope links and ordinary skills.
+        # A peer-link record's provenance names the target; keep the named entry.
         entry = record.get("path") if record.get("read_only") else record["provenance"]["path"]
         path = Path(entry) if entry else None
         relative = None

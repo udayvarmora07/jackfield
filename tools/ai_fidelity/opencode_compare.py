@@ -31,7 +31,7 @@ def _reject():
 
 
 def compare(prompt_set, simulation, native, *, prompt_set_sha256, simulation_sha256):
-    """Validate records and calculate agreement; no source authenticity is implied."""
+    """No source authenticity is implied."""
     if not _digest(prompt_set_sha256) or not _digest(simulation_sha256):
         _reject()
     joined, meta = fidelity.join_runs(prompt_set, simulation, scope='opencode')

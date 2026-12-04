@@ -1,8 +1,6 @@
 """Compatibility API for advisory, read-only insight helpers.
 
-Risk scanning, registry parsing, and install rendering are owned by their
-respective domain modules. The legacy entry points retain their strict input
-contract while delegating those operations.
+The legacy entry points keep their strict input contract.
 """
 from __future__ import annotations
 
@@ -146,12 +144,7 @@ def diff_three_way(base: dict, left: dict, right: dict) -> dict:
     return {"merged": merged, "conflicts": conflicts, "sides": sides}
 
 def _record_invalid(record: dict) -> bool:
-    """Fail-closed invalid check over loader and validator signals.
-
-    ``record["body"]`` is the body only, so it is never re-validated as a full
-    SKILL.md. ``invalid`` means the loader ``malformed`` flag or
-    ``validator.validate_skill()`` errors against the record's skill directory.
-    """
+    """``record["body"]`` lacks frontmatter, so it is never re-validated as a SKILL.md."""
     if record.get("malformed"):
         return True
     path = record.get("path")
@@ -239,7 +232,7 @@ def update_preview(current: dict, incoming: dict,
     }
 
 def quarantine_plan(name: str, source: str = "unknown") -> dict:
-    """Return a stage-only quarantine plan; performs zero disk mutation."""
+    """Stage-only; performs zero disk mutation."""
     canonical = _canonical_name(name, "name")
     if not isinstance(source, str):
         raise ValueError("source must be a string")
@@ -254,7 +247,7 @@ def quarantine_plan(name: str, source: str = "unknown") -> dict:
     }
 
 def registry_preview(entry: dict, trust_confirmed: bool = False) -> dict:
-    """Offline registry dry-run: preview without download or install."""
+    """Offline: no download or install."""
     _require_record(entry, "entry")
     raw_name = entry.get("name")
     if not isinstance(raw_name, str) or not raw_name.strip():
@@ -301,7 +294,6 @@ def _safe_install_value(value: object, label: str) -> str:
 
 
 def eval_plan(skill: str, cases: list[dict]) -> dict:
-    """Provider-neutral eval plan: deterministic cases, stdlib-only runner."""
     name = _canonical_name(skill, "skill")
     if not isinstance(cases, list) or not cases:
         raise ValueError("eval cases must be a non-empty list")

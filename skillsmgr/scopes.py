@@ -1,10 +1,4 @@
-"""Skill scopes — global store plus per-agent filesystem roots.
-
-Each scope is an independent SKILL.md tree we can list/search and write
-into. Global scope is the Jackfield Store; every other scope is a
-plain filesystem dir scanned on demand (no DB). Discovery probes real
-paths at runtime; missing dirs show count 0.
-"""
+"""Skill scopes: the global store plus per-agent filesystem roots (no DB)."""
 
 from __future__ import annotations
 
@@ -66,15 +60,10 @@ def library_store() -> Store:
 
 
 def _global_skills_dir() -> Path:
-    """Return the one authoritative skills tree for the ``global`` scope.
+    """The one authoritative skills tree for ``global``: the injected Store's.
 
-    SCOPE-9: ``known_scopes()`` derived the global root from the *environment*
-    while ``scan_scope("global")`` derived it from the *injected Store*.  With
-    an injected Store on another data dir the two disagreed, so
-    ``sync_skill(..., ["global"])`` reported success while creating a
-    destination that ``store.list()``, ``scan_scope("global")`` and
-    ``get_skill("global", ...)`` could never see.  There is now one identity:
-    the injected Store's own tree whenever a Store is injected.
+    SCOPE-9: deriving it from the environment as well let a sync write a copy no
+    read could see.
     """
     store = active_store()
     return store.skills_dir if store is not None else paths.skills_dir()
@@ -83,21 +72,15 @@ def _global_skills_dir() -> Path:
 def safe_scope_skill_path(scope: "Scope", name: str) -> Path:
     """Return a validated skill path contained by an agent scope root.
 
-    Uses ``contained_entry`` rather than ``contained_path`` so the *named*
-    entry is addressed (SCOPE-3): resolving the final component turned an
-    in-root alias into the physical skill, so a write through the alias mutated
-    a different skill than the one requested, the physical skill was listed
-    twice, and remove() deleted the target while leaving a dangling link.
+    Addresses the *named* entry, not its link target (SCOPE-3): otherwise a
+    write through an in-root alias mutates a different skill.
     """
     try:
         direct = path_safety.contained_entry(scope.base, name)
-        # A recursive scope can have a grouping folder with the same name as
-        # its nested skill (SCOPE-18).
+        # SCOPE-18: a grouping folder may share its nested skill's name.
         if not scope.recursive or has_document(direct):
             return direct
-        # Recursive consumers may discover a skill below a project/category
-        # directory. Preserve the existing name-based public API by resolving
-        # the first deterministic observed instance when the flat path is absent.
+        # No flat skill: take the first observed nested instance.
         resolved_base = root_discovery.resolved_root(scope)
         for record in scan_agent_root(scope):
             if record.get("name") == name and record.get("path"):
@@ -114,10 +97,7 @@ def safe_scope_skill_path(scope: "Scope", name: str) -> Path:
 def peer_link_roots(scope: "Scope") -> tuple[Path, ...]:
     """Resolved bases of the *other* managed agent roots (SCOPE-2).
 
-    The global store is deliberately excluded to retain its containment policy;
-    its filesystem remains authoritative and SQLite is only an index. A root is
-    not a peer when missing, unreadable, or the same physical directory as this
-    scope.
+    The global store is excluded to keep its own containment policy.
     """
     if scope.id == "global":
         return ()
@@ -126,9 +106,8 @@ def peer_link_roots(scope: "Scope") -> tuple[Path, ...]:
     except OSError:
         own = scope.base
     roots: list[Path] = []
-    # Every built-in root counts as a peer, tracked or not: a link inside a
-    # tracked agent's folder that points into an untracked agent's folder is
-    # still the tracked agent's skill, not a link escape (agent tracking, B1).
+    # Untracked built-ins count as peers too, so a tracked agent's link into one
+    # is not a link escape (B1).
     for other in known_scopes() + builtin_agent_scopes():
         if other.id == "global" or other.id == scope.id:
             continue
@@ -145,12 +124,9 @@ def peer_link_roots(scope: "Scope") -> tuple[Path, ...]:
 
 
 def _peer_link_info(scope: "Scope", name: str) -> dict | None:
-    """Describe a flat scope entry that is a link into a peer root.
+    """Describe a flat scope entry that is a link into a peer root, else ``None``.
 
-    Returns ``{"path", "target", "linked_to", "link_target_root"}`` or ``None``
-    when the entry is not a symlink, its target is not a directory inside a
-    peer root, or the target fails that root's containment guard (which also
-    refuses a chain of links leaving the peer root).
+    A chain of links leaving the peer root is refused.
     """
     try:
         validate_skill_name(name)
@@ -180,10 +156,7 @@ def _peer_link_info(scope: "Scope", name: str) -> dict | None:
 def _refused_path_error(scope: "Scope", name: str, exc: Exception) -> StoreError:
     """The clean refusal for a path guard that rejected *name*.
 
-    SCOPE-2: a link into a peer root is readable but never writable through
-    this scope.  Name the peer directory and where to make the change, rather
-    than surfacing the interpreter-level containment message; every other
-    refusal keeps that message unchanged.
+    SCOPE-2: a link into a peer root is readable but never writable here.
     """
     link = _peer_link_info(scope, name)
     if link is None:
@@ -195,12 +168,7 @@ def _refused_path_error(scope: "Scope", name: str, exc: Exception) -> StoreError
 
 
 def _scope_read_dir(scope: "Scope", name: str) -> tuple[Path, dict | None]:
-    """Resolve one skill directory for a read, following a peer link.
-
-    Returns ``(directory, link)`` where ``link`` is the peer-link description
-    for a followed link and ``None`` for an ordinary skill.  Writers must not
-    use this: :func:`safe_scope_skill_path` still refuses out-of-root links.
-    """
+    """``(directory, link)``, following a peer link. Writers must not use this."""
     try:
         skill_dir = safe_scope_skill_path(scope, name)
     except StoreError:
@@ -247,13 +215,7 @@ def scan_agent_root(scope: Scope, **options) -> list[dict]:
 
 
 def _escaping_links(root: Path) -> list[str]:
-    """Return links inside *root* whose target leaves *root* (SCOPE-1).
-
-    ``shutil.copytree`` follows symlinks by default, so one link to a file
-    outside the scope made a sync read that file's bytes and materialize them
-    into another agent scope -- an 88-byte skill produced 65 KB of files that
-    lived outside the skill directory, in a place the agent then loads.
-    """
+    """Return links inside *root* whose target leaves *root* (SCOPE-1)."""
     resolved_root = root.resolve()
     escaping: list[str] = []
     for path in sorted(root.rglob("*")):
@@ -272,11 +234,7 @@ def _escaping_links(root: Path) -> list[str]:
 def copy_skill_tree(src_dir: Path, dest: Path) -> None:
     """Copy a skill directory without following symlinks out of it (SCOPE-1).
 
-    Symlinks are copied *as links* (``symlinks=True``), so no bytes from
-    outside the skill directory can be materialized into the destination; a
-    link that escapes the source is refused outright, because copying it as a
-    link would install a dangling or out-of-scope reference in the target
-    scope.
+    Links are copied as links; one that escapes the source is refused.
     """
     escaping = _escaping_links(src_dir)
     if escaping:
@@ -306,30 +264,25 @@ def _home_scope(home: Path, row: tuple[str, str, str, bool, str]) -> Scope:
 
 
 def builtin_agent_scopes() -> list[Scope]:
-    """Every built-in agent root (shared folder included), without the global store.
+    """Every built-in agent root, without the global store.
 
-    The home directory comes from ``paths.home_dir()`` so an empty ``$HOME``
-    cannot relocate every agent scope to ``/`` (SCOPE-17).  Resolving these
-    needs no data root, so callers that only compare agent folders never
-    trigger data-root validation.
+    ``paths.home_dir()`` keeps an empty ``$HOME`` from moving every scope to
+    ``/`` (SCOPE-17). Needs no data root.
     """
     home = paths.home_dir()
     return list(map(partial(_home_scope, home), home_skill_folders()))
 
 
 def base_agent_scopes() -> list[Scope]:
-    """The global store plus every built-in agent root, before any overlay."""
     return [Scope("global", "Global", _global_skills_dir(), "global", True, consumer="skills-manager"),
             *builtin_agent_scopes()]
 
 
 def project_scope_id(label: str) -> str:
-    """The scope id a project descriptor label maps to (``Project .claude`` -> ``project-claude``)."""
     return label.lower().replace(" ", "-").replace(".", "")
 
 
 def _overlaid_scopes(base: list[Scope], view) -> tuple[list[Scope], list, Path | None]:
-    """Apply a tracking view: tracked roots, custom agents, the shown project."""
     specs = list(root_discovery.project_scope_specs())
     if view is None:
         return list(base), specs, working_directory()
@@ -344,9 +297,8 @@ def _project_scopes(project: Path, specs: list, view, known: list[Scope],
                     include_project_aliases: bool) -> list[Scope]:
     """Project-local scopes under *project* that exist and are counted.
 
-    Aliases are judged against every built-in root, tracked or not, so a
-    project folder that *is* an untracked agent's root cannot bring that agent
-    back under another name.
+    Aliases are judged against every built-in root, so an untracked agent cannot
+    return under another name.
     """
     found: list[Scope] = []
     for label, rel, recursive, consumer in specs:
@@ -361,11 +313,7 @@ def _project_scopes(project: Path, specs: list, view, known: list[Scope],
 def known_scopes(*, include_project_aliases: bool = False) -> list[Scope]:
     """All scopes we know about, in stable UI order.
 
-    Inventory callers can keep project aliases when their discovery rules also
-    matter.  When the web app has bound a tracking overlay (B1), only what the
-    user tracks is returned: untracked agents are absent, custom agents are
-    added, and project scopes come from the folder the table is showing
-    instead of the start-up folder.  The CLI never binds one.
+    Under a tracking overlay (B1, web app only) just what the user tracks.
     """
     base = base_agent_scopes()
     overlay = active_scope_overlay()
@@ -377,22 +325,15 @@ def known_scopes(*, include_project_aliases: bool = False) -> list[Scope]:
 
 
 def _untracked_reason(scope_id: str) -> str | None:
-    """Plain words for an agent the bound tracking view leaves out, if any."""
     overlay = active_scope_overlay()
     return overlay.view().untracked_message(scope_id) if overlay is not None else None
 
 
 def _unknown_skip_reason(scope_id: str) -> str:
-    """A sync target's skip reason: untracked in plain words, else ``unknown scope``."""
     return _untracked_reason(scope_id) or "unknown scope"
 
 
 def unknown_scope_error(scope_id: str) -> StoreError:
-    """The refusal for a scope id this view does not know.
-
-    Under a tracking overlay an untracked agent is named in plain words rather
-    than reported as an unknown id.
-    """
     return StoreError(_untracked_reason(scope_id) or f"unknown scope {scope_id!r}")
 
 
@@ -404,7 +345,6 @@ def scope_by_id(scope_id: str) -> Scope | None:
 
 
 def _summary_entries(s: Scope, exists: bool, by_scope: dict[str, list[dict]] | None) -> list[dict]:
-    """The skills one scope row counts: rescanned, or taken from a caller's snapshot."""
     if by_scope is None:
         return scan_agent_root(s, link_roots=peer_link_roots(s)) if exists else []
     if s.id == "global":
@@ -417,15 +357,10 @@ def list_scopes(
 ) -> list[dict]:
     """Return scope descriptors with live counts and token totals.
 
-    ``records`` is an internal request-level seam: when a caller already has a
-    merged snapshot (the Web UI stats route), summarize its agent rows instead
-    of rescanning every root.  The global library is always counted from its
-    folder, because its index rows can omit documents added since the last sync.
+    ``records``: a caller's merged snapshot, used instead of rescanning agent
+    roots. Global is always counted from its folder, since the index can lag.
     """
-    # A broken layout is one condition with one answer, whatever the route.
-    # Reporting the global root as ``missing`` -- and ``writable`` -- while four
-    # other routes answer 404 was how the UI ended up half-broken and
-    # half-looking-healthy (docs/24 §D3-4).
+    # A broken layout must fail here as on every other route (docs/24 §D3-4).
     library_store()._check_store_layout()
     by_scope: dict[str, list[dict]] | None = None
     if records is not None:
@@ -466,13 +401,7 @@ def list_scopes(
 def _global_row_path(name: str, resolved_root: Path):
     """Return the on-disk path of a global row, or ``None`` when unaddressable.
 
-    SCOPE-15: resolving a row name through the name guard raised a raw
-    ``ValueError`` for any row whose name fails the canonical rule, and one such
-    row aborted ``scan_scope("global")``, ``list_all()`` and ``search_all()``
-    together.  A row the tool cannot address simply has no path.
-
-    *resolved_root* is the scan's already-resolved skills root: resolving it
-    again for every row (``safe_skill_path``) repeated that walk per skill.
+    SCOPE-15: one invalid row name must not abort every aggregate listing.
     """
     try:
         return str(path_safety.safe_skill_path_under(resolved_root, name))
@@ -481,16 +410,10 @@ def _global_row_path(name: str, resolved_root: Path):
 
 
 def _memoized_realpath(path: str, parents: dict[str, str] | None) -> str:
-    """``os.path.realpath(path)``, answered from a scan's memo of its parents.
+    """``os.path.realpath(path)``, using a per-scan memo of parent directories.
 
-    The rows of one scope share their parent directory, and ``realpath`` pays
-    one ``lstat`` per component to answer a question whose answer for the
-    parent is already known; with the memo each row costs one ``lstat`` of its
-    own last component.  The shortcut applies only when that component is a
-    plain, present, non-link entry on a POSIX host; a link, a missing entry, an
-    odd component or no memo takes the unchanged ``realpath`` path.  The memo
-    lives for one scan and is never shared, so it cannot serve a resolution
-    from an earlier request.
+    Saves one ``lstat`` per path component per row. Never share the memo across
+    requests.
     """
     if parents is not None and os.name == "posix":
         head, _, tail = path.rpartition(os.sep)
@@ -508,15 +431,10 @@ def _memoized_realpath(path: str, parents: dict[str, str] | None) -> str:
 
 
 def physical_path_of(path: str, parents: dict[str, str] | None = None) -> str:
-    """The resolved physical spelling of *path*.
+    """The resolved physical spelling of *path*, or best effort.
 
-    ``Path(path).resolve()`` and ``os.path.realpath(path)`` answer the same
-    question, but only the second is ``os.path.realpath`` itself; wrapping it in
-    ``Path`` reparsed every component of every row, which was the largest
-    single cost left in the per-row annotation loop (docs/24 §D1).  The
-    best-effort fallback the old expression had is kept: a row whose path
-    cannot be resolved is still a row the user has to see.  *parents* is the
-    scan's memo, see :func:`_memoized_realpath`.
+    ``os.path.realpath`` rather than ``Path.resolve()``: reparsing through
+    ``Path`` was the largest per-row cost (docs/24 §D1).
     """
     try:
         return _memoized_realpath(path, parents)
@@ -525,21 +443,13 @@ def physical_path_of(path: str, parents: dict[str, str] | None = None) -> str:
 
 
 def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: str) -> list[dict]:
-    """Stamp the per-scope fields on every entry a scan of *scope* produced.
-
-    Split out of :func:`scan_scope` because two of the answers are functions of
-    the scope, not of the row: ``root_discovery.availability`` costs an ``is_dir`` and an
-    ``os.access`` per call and used to be asked once per skill, and the
-    physical root is resolved once for the whole scan.
-    """
     availability = root_discovery.availability(scope)
     parents: dict[str, str] = {}
     for e in entries:
         e["scope"] = scope.id
         e["scope_label"] = scope.label
         try:
-            # ``contained_entry`` keeps the *named* entry so a read and a write
-            # of the same skill address the same path (SCOPE-3).
+            # SCOPE-3: keep the named entry.
             e["path"] = e.get("path") or str(path_safety.contained_entry(scope.base, e["name"]))
         except (ValueError, OSError):
             continue
@@ -572,12 +482,7 @@ GLOBAL_SCOPE_FIELDS = {"scope": "global", "scope_label": "Global"}
 
 
 def stamp_row_tokens(store: Store, row: dict, label: str = "global scope") -> None:
-    """Give *row* a token estimate when ``Store.list()`` did not already derive one.
-
-    ``Store.list()`` estimates from the bytes it observed, so only a row without
-    a non-zero estimate is read again.  An unreadable document is marked
-    ``unavailable`` rather than reported as occupying no context.
-    """
+    """Give *row* a token estimate if it lacks a non-zero one."""
     if row.get("tokens"):
         return
     try:
@@ -599,7 +504,6 @@ def stamp_row_tokens(store: Store, row: dict, label: str = "global scope") -> No
 def stamp_global_row(
     r: dict, store: Store, physical_root: str, parents: dict[str, str] | None = None
 ) -> None:
-    """Stamp one ``Store.list()`` row with its scope, physical-path and token fields."""
     r.update(GLOBAL_SCOPE_FIELDS)
     if not r.get("path"):
         r["path"] = _global_row_path(r["name"], Path(physical_root))
@@ -617,7 +521,6 @@ def stamp_global_row(
 def scan_global(
     store: Store, *, include_husks: bool = False, collector: list[dict] | None = None
 ) -> list[dict]:
-    """List the skills of *store*'s library, annotated with scope fields."""
     rows = (store.list() if collector is None else
             scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
     physical_root = str(store.skills_dir.resolve())
@@ -628,7 +531,6 @@ def scan_global(
 
 
 def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None) -> list[dict]:
-    """List skills in one scope, annotated with scope fields."""
     if scope_id == "global":
         return scan_global(library_store(), include_husks=include_husks, collector=collector)
     scope = scope_by_id(scope_id)
@@ -638,15 +540,12 @@ def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[di
 
 
 def rows_for_scope(scope_id: str | None) -> list[dict]:
-    """Annotated rows for one scope id, or for every scope when it is ``""``, ``None`` or ``"all"``."""
     if scope_id in ("all", "", None):
         return list_all()
     return scan_scope(scope_id)
 
 
 def scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> list[dict]:
-    """Scan an observed agent or project descriptor with its own discovery rules."""
-    # Reuse the entry the scan already validated to avoid resolving it per row.
     entries = scan_agent_root(
         scope,
         include_husks=include_husks,
@@ -669,7 +568,6 @@ def _merged_scope_ids(*, include_missing: bool = False) -> list[str]:
 
 
 def list_all(*, include_missing: bool = False) -> list[dict]:
-    """Merged list across global + every existing agent scope."""
     store = library_store()
     key = ("list-all", str(Path(store.data_dir).resolve()), include_missing)
     return coalesced_read(
@@ -683,13 +581,8 @@ def list_all(*, include_missing: bool = False) -> list[dict]:
 def _list_all_uncached(*, include_missing: bool = False) -> list[dict]:
     """Merged list across global + every existing agent scope.
 
-    SCOPE-11: the dedupe key includes the on-disk path.  One *recursive* scope
-    can hold two genuinely different skills with the same name -- the documented
-    monorepo ``apps/*/<root>/`` shape.  Keying on ``(scope, name)`` dropped the
-    second copy, re-annotated the survivor as ``['active']`` (erasing the
-    duplicate/divergent signal that ``scan_scope`` and ``find_duplicates``
-    report), and made this list disagree with both the per-scope scan and
-    ``/api/stats``' summed counts.
+    SCOPE-11: dedupe keys include the path, because one recursive scope can hold
+    different skills with the same name (``apps/*/<root>/``).
     """
     merged: list[dict] = []
     seen: set[tuple[str, str, str]] = set()
@@ -705,28 +598,14 @@ def _list_all_uncached(*, include_missing: bool = False) -> list[dict]:
 
 
 def _merged_records(records: list[dict] | None) -> list[dict]:
-    """Return *records* when a caller already holds a merged filesystem snapshot.
-
-    The request-level seam shared by :func:`list_scopes` and
-    :func:`find_duplicates`: a caller that has already merged every scope must
-    not force a second full pass over every root. ``None`` keeps the
-    filesystem-authoritative scan for every existing caller.
-    """
     return list_all() if records is None else records
 
 
 def find_duplicates(records: list[dict] | None = None) -> list[dict]:
-    """Same-name skills present in more than one scope.
+    """Same-name skills present in more than one scope (read-only).
 
-    Read-only grouping over list_all(): each entry is
-    {"name", "scopes", "count", "descriptions_differ", "records"} where
-    records carry scope/scope_label/description/disabled/tokens. Converge
-    with the existing sync_skill() — no new mutation paths.
-
-    ``records`` is the same request-level seam :func:`list_scopes` accepts: a
-    caller that already holds a merged filesystem snapshot passes it instead of
-    forcing a second full pass over every root.  The default remains the
-    filesystem-authoritative scan.
+    Each entry is {"name", "scopes", "count", "descriptions_differ", "records"}.
+    ``records`` is an already merged snapshot, if the caller has one.
     """
     groups: dict[str, list[dict]] = {}
     for rec in _merged_records(records):
@@ -767,8 +646,7 @@ def get_skill(scope_id: str, name: str) -> dict:
     if scope_id == "global":
         rec = library_store().get(name)
         if not rec.get("installed"):
-            # STORE-10 keeps a stale index row visible to doctor(); its stored
-            # body must not be served as if the document still existed.
+            # STORE-10: never serve the stored body of a missing document.
             raise SkillNotFound(
                 f"skill '{name}' is not installed; run doctor to see why the index "
                 "still has a row for it"
@@ -809,7 +687,6 @@ def get_skill(scope_id: str, name: str) -> dict:
 
 
 def reader_directory(scope_id: str, name: str, target_path: str) -> Path:
-    """Resolve one named entry within the selected skill discovery scope."""
     validate_skill_name(name)
     scope = scope_by_id(scope_id)
     if scope is None:
@@ -852,8 +729,8 @@ def _reader_direct_entry(scope: Scope, root: Path, name: str) -> Path:
 
 
 def _reader_recursive_entry(root: Path, relative: Path, consumer: str | None) -> bool:
-    # Recursive discovery does not descend through directory links. Command
-    # Code also stops at the first skill it finds in each branch.
+    # Recursive discovery skips directory links. Command Code also stops at the
+    # first skill in each branch.
     folder = root
     for part in relative.parts[:-1]:
         folder /= part
@@ -863,7 +740,6 @@ def _reader_recursive_entry(root: Path, relative: Path, consumer: str | None) ->
 
 
 def get_raw(scope_id: str, name: str) -> str:
-    """Raw SKILL.md text for one skill in one scope."""
     if scope_id == "global":
         store = library_store()
         rec = store.get(name)
@@ -906,9 +782,8 @@ def check_mutation_documents(skill_dir: Path) -> None:
 
 
 def scope_mutation_lock(skill_dir: Path):
-    # A document symlink changes the lock's resolved key across a rename.
-    # Refuse it before calculating the same key used by Store, then recheck
-    # inside the lock before touching either document.
+    # A document symlink changes the lock's key across a rename: refuse it
+    # before computing the key, and recheck inside the lock.
     check_mutation_documents(skill_dir)
     return skill_lock(skill_dir)
 
@@ -925,7 +800,6 @@ def create_skill(
     allowed_tools: str | None = None,
     body: str | None = None,
 ) -> dict:
-    """Create a skill in the given scope."""
     fields = dict(license=license, category=category, compatibility=compatibility,
                   version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
@@ -934,23 +808,16 @@ def create_skill(
     if scope is None:
         raise unknown_scope_error(scope_id)
     name, description = new_skill_fields(name, description, compatibility)
-    # Create always targets the flat public install address.  A recursive
-    # resolver may return an existing nested instance for reads, but that must
-    # not make an unrelated category prevent creating the flat skill.
+    # Always the flat address: an existing nested skill of the same name must
+    # not block creating it.
     try:
         skill_dir = path_safety.contained_entry(scope.base, name)
     except ValueError as exc:
         raise _refused_path_error(scope, name, exc) from exc
-    # Do not let the sidecar lock's preparation create the candidate directory;
-    # an absent flat path is precisely the successful create case.
+    # The lock's preparation must not create the candidate directory.
     scope.base.mkdir(parents=True, exist_ok=True)
     with scope_mutation_lock(skill_dir):
         check_mutation_documents(skill_dir)
-        # A recursive scope may already contain an observed nested instance with
-        # this name.  The flat destination is the public create address, so it
-        # is still valid to create it only when the flat path itself is absent;
-        # the previous resolver returned the nested instance here and made a
-        # fresh create look like a duplicate of an unrelated category.
         if skill_dir.exists():
             raise StoreError(f"skill '{name}' already exists in scope '{scope_id}'")
         content = new_skill_document(name, description, **fields)
@@ -1046,7 +913,6 @@ def _origin_relative(scope: Scope, name: str, destination: Path) -> str:
 
 
 def move_to_recovery(scope: Scope, name: str, source: Path, target: Path, destination: Path) -> None:
-    """Record the original location before parking an agent-scope tree."""
     relative = _origin_relative(scope, name, destination)
     record = {"version": 1, "scope": scope.id, "name": name,
               "trash_name": target.name, "relative": relative}
@@ -1134,9 +1000,7 @@ def _retire_origin_metadata(source: Path, original: Path | None) -> None:
 def _agent_scope(scope_id: str) -> Scope:
     """Resolve a non-global scope for trash work.
 
-    ``global`` is refused on purpose: its trash lives in the manager's own data
-    root and is served by ``Store.trash_list`` / ``Store.restore``.  Only agent
-    scopes have the sibling ``trash`` folder :func:`remove_skill` uses.
+    ``global`` is refused: its trash is served by ``Store``.
     """
     if scope_id == "global":
         raise StoreError("the global library trash is not an agent trash folder")
@@ -1147,9 +1011,8 @@ def _agent_scope(scope_id: str) -> Scope:
 
 
 def _checked_scope_trash_dir(scope: Scope) -> Path:
-    # The scope root may itself be reached through a symlinked home or agent
-    # directory. Anchor trash below its resolved parent, then refuse a linked
-    # trash root so listing/restoring cannot cross into an unrelated tree.
+    # The scope root may be reached through a symlinked home: anchor trash below
+    # its resolved parent, and refuse a linked trash root.
     try:
         parent = scope.base.parent.resolve()
         trash = parent / "trash"
@@ -1183,12 +1046,7 @@ def _scope_trash_size(entry: Path) -> int:
 
 
 def _parse_scope_trash_entry(scope_id: str, entry: Path) -> dict | None:
-    """Return the listing row for one trash directory, or ``None``.
-
-    A symlink is never a trashed skill: this tool will not follow one out of the
-    trash folder, and ``remove_skill`` never creates one.  The returned row
-    carries its numeric suffix as ``_copy`` for ordering only.
-    """
+    """The listing row for one trash directory, or ``None``; never follows a symlink."""
     match = parse_scope_trash_name(scope_id, entry.name)
     if match is None:
         return None
@@ -1223,11 +1081,8 @@ def _parse_scope_trash_entry(scope_id: str, entry: Path) -> dict | None:
 def scope_trash_list(scope_id: str) -> list[dict]:
     """List soft-deleted skills for one agent scope, newest first.
 
-    Only plain directories matching ``<scope>__<name>-<timestamp>[-<n>]``
-    whose name still passes the canonical rule are returned. The filename is
-    an address for recovery, not authentication of the folder's origin.
-    Reads create nothing, a missing trash folder is an empty list, and the
-    result is bounded to ``MAX_SCOPE_TRASH_ROWS``.
+    The filename is an address for recovery, not proof of origin. Creates
+    nothing; bounded to ``MAX_SCOPE_TRASH_ROWS``.
     """
     scope = _agent_scope(scope_id)
     trash = _checked_scope_trash_dir(scope)
@@ -1254,7 +1109,6 @@ def scope_trash_list(scope_id: str) -> list[dict]:
 def _select_trash_entry(
     candidates: list[dict], trash_path: str | None, scope_id: str, name: str
 ) -> dict:
-    """Pick the entry to restore: the exact requested path, else the newest."""
     if trash_path is not None:
         if not isinstance(trash_path, str) or not trash_path.strip():
             raise StoreError("trash_path must be a non-empty string")
@@ -1312,11 +1166,9 @@ def _validated_scope_trash_entry(
 def restore_trashed(scope_id: str, name: str, trash_path: str | None = None) -> dict:
     """Move one trashed agent-scope skill back where the agent reads it.
 
-    The destination must be free (a symlink counts as occupied), and the move
-    is a rename under the per-skill mutation lock the other scoped writes use.
-    When trash and scope sit on different volumes the tree is copied beside the
-    destination, verified byte for byte, published, and only then retired; a
-    failure leaves just the untouched trashed original.
+    The destination must be free (a symlink counts as occupied). Across volumes
+    the tree is copied, verified, published, then retired; a failure leaves the
+    trashed original untouched.
     """
     name = require_skill_name(name)
     scope = _agent_scope(scope_id)
@@ -1330,16 +1182,14 @@ def restore_trashed(scope_id: str, name: str, trash_path: str | None = None) -> 
                 f"skill '{name}' already exists in scope '{scope_id}'; remove it "
                 "before restoring the trashed copy"
             )
-        # Listing and selection happen before the mutation lock. Revalidate
-        # both the root and the exact child while holding it so a replaced root
-        # or entry cannot redirect this rename to a symlinked external tree.
+        # Revalidate under the lock so a replaced root or entry cannot redirect
+        # the rename into a symlinked external tree.
         source = _validated_scope_trash_entry(scope, scope_id, name, entry)
         _recheck_recovery_origin(scope, scope_id, name, source, original)
         try:
             move_trash_tree(source, skill_dir)
         except FileNotFoundError:
-            # The advisory lock excludes cooperating writers, but this trash
-            # folder is a plain directory another tool may edit.
+            # Another tool may edit this plain directory despite the lock.
             raise StoreError(
                 f"the trashed copy of '{name}' changed concurrently in scope "
                 f"'{scope_id}'; retry the restore"
@@ -1360,8 +1210,6 @@ def toggle_skill(scope_id: str, name: str, *, enable: bool) -> dict:
     if scope is None:
         raise unknown_scope_error(scope_id)
     skill_dir = safe_scope_skill_path(scope, name)
-    # STORE-11: the checks and the rename are one step under the same lock key
-    # the sibling scope writers use.
     with scope_mutation_lock(skill_dir):
         check_mutation_documents(skill_dir)
         toggle_document(skill_dir, name, enable=enable, scope_id=scope_id)
@@ -1412,29 +1260,17 @@ def sync_skill(
 ) -> dict:
     """Copy skill `name` from `from_scope` to each scope in `to_scopes`.
 
-    Default: when from_scope is global, copy to every other **writable**
-    existing scope (a read-only root is not a target at all). Returns
-    {synced:[scope_id], skipped:[{scope,reason}]}.
-
-    SCOPE-8: each target is independent.  A target that cannot be written is
-    reported in ``skipped`` with its reason, and the other targets still run —
-    the caller sees what actually landed instead of losing the whole run to the
-    first failure.  Only when *no* target succeeded does this raise, and then as
-    a clean ``StoreError`` (previously a raw ``OSError`` reached the CLI and the
-    REST layer as a 500).
+    Default from global: every other writable existing scope. Returns
+    {synced:[scope_id], skipped:[{scope,reason}]}. SCOPE-8: targets are
+    independent; raises StoreError only when none succeeded.
     """
     name = require_skill_name(name)
     src = get_skill(from_scope, name)
     src_dir = Path(src["path"])
     if not src_dir.is_dir():
         raise SkillNotFound(f"source skill '{name}' has no directory in scope '{from_scope}'")
-    # SCOPE-14: the copy below is a whole-tree ``copytree``, so a source holding
-    # both documents *created* the mixed state in every target -- the one thing
-    # ``Store.add`` (STORE-3) and both archive importers refuse to install, and
-    # the one thing every toggle then refuses forever with no route back
-    # through sync while the source stayed mixed.  Refuse the source up front,
-    # before any target is touched, so a refused sync is a no-op rather than a
-    # partial install.
+    # SCOPE-14: a source holding both documents would install that mixed state in
+    # every target. Refuse before touching any (STORE-3).
     reject_conflicting_documents(src_dir, name, scope_id=from_scope)
 
     if to_scopes is None:
@@ -1467,8 +1303,8 @@ def sync_skill(
             continue
         target_roots.add(root_key)
         if root_discovery.availability(scope) == "read-only":
-            # The declared ``writable`` flag is always True; the computed
-            # availability is what the filesystem actually allows (SCOPE-8).
+            # ``writable`` is always declared True; availability is what the
+            # filesystem allows (SCOPE-8).
             skipped.append({"scope": sid, "reason": "read-only root (cannot be written)"})
             continue
         dest = safe_scope_skill_path(scope, name)
@@ -1491,8 +1327,7 @@ def sync_skill(
                 copy_skill_tree(src_dir, stage)
                 _publish_sync_stage(stage, dest, backup, name, force)
             except StoreError as exc:
-                # Policy refusals happen before replacement (retained backup
-                # or unsafe source). Keep recovery evidence and other targets.
+                # Policy refusals happen before replacement.
                 reason = str(exc)
                 failures.append((sid, reason))
                 skipped.append({"scope": sid, "reason": f"failed: {reason}"})
@@ -1512,9 +1347,7 @@ def sync_skill(
         failed_scope, reason = failures[0]
         raise StoreError(f"sync to '{failed_scope}' failed: {reason}")
     if "global" in synced:
-        # The global scope is Store-backed: raw staged writes above bypass the
-        # index, so reconcile the row (reactivating it when a stale 'trashed'
-        # row predated the sync) through the public resync seam.
+        # The raw writes above bypass the index.
         library_store().resync()
     return {"name": name, "from_scope": from_scope, "synced": synced, "skipped": skipped, **recovery}
 
@@ -1524,7 +1357,6 @@ _MAX_SYNC_COMPANION_BYTES = 16 * 1024 * 1024
 
 
 def _companion_entries(root: Path) -> dict[str, object]:
-    """Compare companion bytes, directory entries, modes and symbolic links."""
     def refuse_read_error(error):
         raise error
 
@@ -1576,11 +1408,9 @@ def new_scope_trash_path(scope: Scope, scope_id: str, name: str) -> Path:
 
 
 def _retire_sync_backup(scope: Scope, scope_id: str, name: str, backup: Path, installed: Path) -> tuple[str, str]:
-    """Delete the replaced tree, or move it to trash when the sync dropped or changed its files.
+    """Delete the replaced tree, or move it to trash if the sync dropped or changed files.
 
-    The text snapshot only covers the skill document. Scripts and references
-    that existed only in the replaced copy would otherwise be lost for good,
-    so that tree goes to the scope's trash where Recovery can restore it.
+    The text snapshot covers only the skill document.
     """
     if not (backup.exists() or backup.is_symlink()):
         return "", ""
@@ -1633,7 +1463,6 @@ def restore_snapshot(scope_id: str, name: str, snapshot: str, *, expected: tuple
 
 
 def _indexed_bodies(store: Store) -> dict[str, str]:
-    """Map every indexed skill name to its stored body, in one read."""
     return {
         row["name"]: row["body"]
         for row in store._index_rows("SELECT name, body FROM skills")
@@ -1643,25 +1472,9 @@ def _indexed_bodies(store: Store) -> dict[str, str]:
 def _global_search_records(store: Store | None = None) -> list[dict]:
     """Return global list rows with their indexed bodies attached.
 
-    Bodies come from one ``SELECT name, body`` rather than a ``Store.get()`` per
-    row.  ``Store.get()`` returns ``body`` *from the index* and spends its
-    document read filling ``Store._OBSERVED_KEYS`` -- and this caller discards
-    every one of those keys, so the old form re-read and re-hashed every
-    document in the library to derive metadata nobody looked at.  It was the
-    whole cost of the call: the reuse cache cannot help, because proving the
-    bytes unchanged *is* the file read.
-
-    The body **source is deliberately unchanged** -- still the index, exactly as
-    ``Store.search()`` has always used it -- so the CLI and the web route keep
-    agreeing on what a body match means.  Making this route filesystem-
-    authoritative instead would leave ``jackfield search`` disagreeing with it,
-    which is a worse defect than the staleness it removes.
-
-    One ``_index_rows`` call rather than a new public ``Store`` method: the read
-    seam already exists, it is what every other read uses, and a new public
-    method is locked-constraint 5.  ``scopes`` already reaches a private ``Store``
-    method (``_check_store_layout``), so this crosses the same line that already
-    exists rather than drawing a new one.
+    One query, not ``Store.get()`` per row, which re-read every document for
+    discarded fields. Bodies stay index-sourced so CLI and web search agree
+    with ``Store.search()``.
     """
     store = store or library_store()
     bodies = _indexed_bodies(store)
@@ -1676,7 +1489,6 @@ def _global_search_records(store: Store | None = None) -> list[dict]:
 def search_all(
     term: str, scope_id: str | None = None, *, store: Store | None = None
 ) -> list[dict]:
-    """Case-insensitive search over name, description and body."""
     selected_store = store or library_store()
     key = (
         "search-all",
@@ -1695,12 +1507,7 @@ def search_all(
 def search_ranked(
     term: str, scope_id: str | None = None, *, store: Store | None = None
 ) -> list[tuple[dict, int]]:
-    """``(row, score)`` pairs, best first: name/description/body search.
-
-    scope_id == None or 'all' -> all scopes; otherwise one scope.  The
-    optional store selects the global records for callers serving a requested
-    data directory; agent scopes continue using their filesystem adapters.
-    """
+    """``(row, score)`` pairs, best first; ``scope_id`` None or 'all' means all scopes."""
     if len(term) > MAX_SEARCH_LENGTH:
         raise StoreError("search query too long")
     if scope_id in (None, "all"):
@@ -1715,17 +1522,14 @@ def search_ranked(
     else:
         pool = scan_scope(scope_id)
 
-    # Rank via search.py scoring for consistent ordering.  The matcher raises
-    # ValueError for bounded wildcard violations; scope callers expose the
-    # established StoreError contract instead of leaking that implementation
-    # exception through CLI or REST adapters.
+    # The matcher raises ValueError for bounded wildcard violations; callers
+    # expect StoreError.
     try:
         ranked = rank_results(pool, term) if term else [(r, 0) for r in pool]
     except ValueError as exc:
         raise StoreError(str(exc)) from exc
     ranked.sort(key=lambda p: (-p[1], p[0]["name"].lower()))
-    # Store.search historically omits body from global result rows.  Keep that
-    # output shape while retaining the body in the private ranking pool.
+    # Store.search omits body from global rows; keep that shape.
     for record, _score in ranked:
         if record.get("scope") == "global":
             record.pop("body", None)

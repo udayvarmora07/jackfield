@@ -29,7 +29,7 @@ def _valid_payload(tag, length):
 
 
 def write_frame(sock, tag, payload, *, deadline):
-    """Write one frame; the caller is responsible for its application size cap."""
+    """The caller is responsible for the application size cap."""
     if (not isinstance(tag, bytes) or tag not in _TAGS
             or not isinstance(payload, bytes) or len(payload) > _MAX_LENGTH
             or not _valid_payload(tag, len(payload))):
@@ -47,7 +47,7 @@ def write_frame(sock, tag, payload, *, deadline):
 
 
 def read_frame(sock, *, allowed, deadline):
-    """Read one allowed frame, or return None on EOF before its header."""
+    """Return None on EOF before the header."""
     try:
         if not hasattr(allowed, 'items'):
             _fail()

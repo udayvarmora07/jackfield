@@ -50,10 +50,8 @@ MAX_EVALS_FILE_BYTES = 1_000_000
 MAX_PATTERN_LENGTH = 200
 MAX_REGEX_INPUT = 50_000
 MAX_SLUG_LENGTH = 48
-#: CLI-1: ``re`` cannot be interrupted from outside, so a catastrophic pattern in a
-#: hostile ``evals.json`` pins the whole process (GIL-wide: the Web UI freezes and
-#: Ctrl-C cannot run). Every pattern evaluation therefore runs under a wall-clock
-#: alarm and aborts as a failed assertion.
+#: CLI-1: ``re`` cannot be interrupted and holds the GIL, so a hostile pattern
+#: would freeze the process. Evaluation runs under a wall-clock alarm.
 REGEX_TIMEOUT_SECONDS = 2.0
 #: Only the main thread of the main interpreter can take a signal.
 REGEX_UNSAFE_THREAD_REASON = (
@@ -82,8 +80,7 @@ def evals_file(skill_dir: Path) -> Path:
 
 
 def workspace_for(data_dir: Path, name: str) -> Path:
-    """Default run workspace: beside ``skills/``, never inside it, so the skill scan,
-    ``doctor`` orphan detection, and export never see eval run data."""
+    """Beside ``skills/``, never inside, so scans, ``doctor`` and export never see run data."""
     workspace = Path(data_dir) / EVALS_DIRNAME / f"{validate_skill_name(name)}{WORKSPACE_SUFFIX}"
     return ensure_workspace_outside(workspace, data_dir)
 
@@ -102,11 +99,9 @@ def _is_within(path: Path, root: Path) -> bool:
 
 
 def workspace_for_dir(skill_dir: Path, data_dir: Path, name: str) -> Path:
-    """Resolve a workspace for a skill addressed by directory.
+    """The workspace for a skill addressed by directory.
 
-    A checkout outside the managed store keeps the beside-the-skill workspace. A
-    directory inside ``skills/`` falls back to ``<data>/evals/<name>-workspace``,
-    because a sibling there would be read as skill data.
+    Never beside a managed skill, where it would be read as skill data.
     """
     skill_dir = Path(skill_dir)
     if _is_within(skill_dir, Path(data_dir) / "skills"):
@@ -155,7 +150,7 @@ def _case_files(value: object, label: str) -> list[str]:
         if not isinstance(item, str) or not item.strip():
             raise ValueError(f"eval case {label} entries must be non-empty strings")
         text = item.strip()
-    # pathlib treats ``C:/...`` as relative on POSIX.
+        # pathlib treats ``C:/...`` as relative on POSIX.
         if (
             text.startswith(("/", "\\"))
             or ".." in Path(text).parts
@@ -346,11 +341,7 @@ def _require_regex_timer() -> None:
 
 @contextmanager
 def _regex_deadline(seconds: float = REGEX_TIMEOUT_SECONDS):
-    """Abort a runaway regex search instead of hanging the process (CLI-1).
-
-    SIGALRM is the only way to stop CPython's backtracking engine mid-search; the
-    alarm is armed around one ``re`` call and the previous handler restored.
-    """
+    """SIGALRM is the only way to stop CPython's regex engine mid-search (CLI-1)."""
     _require_regex_timer()
 
     def _expired(signum, frame):
@@ -370,10 +361,7 @@ class RegexUnavailable(Exception):
 
 
 def _regex_search(pattern: str, output: str) -> tuple[bool, str | None]:
-    """Returns ``(matched, failure_reason)``.
-
-    ``re.error`` is re-raised; a timeout or unsafe thread is a failed assertion.
-    """
+    """``(matched, failure_reason)``; ``re.error`` propagates."""
     haystack = output[:MAX_REGEX_INPUT]
     try:
         compiled = re.compile(pattern)
@@ -526,7 +514,6 @@ def _optional_number(value: object, label: str):
 
 
 def all_assertions_passed(grade: dict) -> bool:
-    """Whether every assertion in a graded result passed."""
     return grade["passed"] == grade["total"]
 
 
@@ -616,11 +603,7 @@ def _restore_backup_if_needed(backup_iteration: Path | None, final_iteration: Pa
 
 
 def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object) -> dict:
-    """Write one complete iteration, replacing any previous contents atomically.
-
-    The iteration is staged in a sibling directory first, so a failed write leaves
-    the previous one intact.
-    """
+    """Write one complete iteration, replacing previous contents atomically."""
     normalized = normalize_runs(cases, runs)
     slugs = case_slugs(cases)
     slug_by_id = {case.get("id"): slugs[index] for index, case in enumerate(cases)}
@@ -644,7 +627,7 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
                 target = variant_dir(stage_root, iteration, slug, run["variant"])
                 output_path = target / OUTPUTS_DIRNAME / OUTPUT_FILENAME
                 atomic_write_text(output_path, run["output"])
-                # Keep API paths lexical: resolving through an iteration symlink would
+                # Stay lexical: resolving through an iteration symlink would
                 # report its external target.
                 final_target = final_iteration / slug / run["variant"]
                 written.append(str(final_target / OUTPUTS_DIRNAME / OUTPUT_FILENAME))
@@ -694,10 +677,7 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
 
 
 def eval_report(skill_dir: Path, workspace: Path, name: str, *, runs=None, iteration: int = 1) -> dict:
-    """The advisory eval report for one skill, recording ``runs`` when given.
-
-    Recording writes only inside ``workspace``; without ``runs`` this reads.
-    """
+    """Writes only inside ``workspace``, and only when ``runs`` is given."""
     report = load_cases(skill_dir)
     report["workspace"] = str(workspace)
     if runs is None:

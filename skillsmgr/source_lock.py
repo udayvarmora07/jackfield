@@ -42,11 +42,7 @@ class SourceLockError(ValueError):
 
 
 def source_text_fault(text: str, limit: int) -> str | None:
-    """Name what makes a stripped source string unsafe to store, or ``None``.
-
-    Returns ``"size"`` (too long or a NUL byte), ``"credentials"`` or
-    ``"query"``; each caller words the refusal for its own protocol.
-    """
+    """``"size"`` (too long or NUL), ``"credentials"``, ``"query"``, or ``None``."""
     if len(text) > limit or "\x00" in text:
         return "size"
     parsed = urlparse(text)
@@ -241,9 +237,7 @@ def source_lock_record(source: dict, content_hash: str, target: dict, *,
 
 
 def _read_source_lock_bytes(root: Path) -> tuple[dict | None, bytes]:
-    """One read serves validation and the install-binding check, so the binding is judged on
-    the bytes that were validated.
-    """
+    """One read, so the binding is judged on the bytes that were validated."""
     if not root.is_dir() or root.is_symlink():
         raise SourceLockError("source-lock skill directory does not exist safely")
     path = _lock_path(root)
@@ -289,9 +283,7 @@ def write_source_lock(skill_dir: str | Path, lock: dict) -> Path:
 
 
 def _bind_staged_lock(staged_root: Path, destination: Path) -> None:
-    """``write_source_lock`` binds the staging path; after the atomic swap the sidecar lives at
-    ``destination``, which needs its own record or our own commit would read as unbound.
-    """
+    """The lock was bound at the staging path; record it again for ``destination``."""
     try:
         raw = (staged_root / SOURCE_LOCK_FILENAME).read_bytes()
         sidecar_binding.record_binding(destination, SOURCE_LOCK_FILENAME, raw)
@@ -340,7 +332,7 @@ def _line_ending_only(left: bytes, right: bytes) -> bool:
 
 
 def _looks_binary(raw: bytes) -> bool:
-    """Treat NUL/control-bearing payloads as binary, even when UTF-8 decodes."""
+    """NUL/control bytes count as binary even when UTF-8 decodes."""
     return b"\x00" in raw or any(
         byte < 0x09 or byte in (0x0B, 0x0C, 0x7F) or 0x0E <= byte < 0x20
         for byte in raw
@@ -709,8 +701,7 @@ def _remove_stage_binding(staged_root: Path) -> None:
 
 
 def _preserve_edit_sidecars(current: Path, staged_root: Path) -> None:
-    # Keep the original bytes and existing path bindings. An edited skill's
-    # content will still compare against the upstream baseline it was installed from.
+    # An edited skill is still compared against its installed upstream baseline.
     for name in MANAGER_SIDECARS:
         source = current / name
         if os.path.lexists(source):
@@ -738,9 +729,9 @@ def commit_local_update(current: str | Path, candidate: str | Path, *, target: d
                         review: dict, approve: bool = False, snapshot_root: str | Path | None = None,
                         provenance: dict | None = None, name: str | None = None,
                         source: dict | None = None, local_edit: bool = False) -> dict:
-    """The review is re-run under the same cross-process mutation lock as the replacement, so
-    a changed target or candidate cannot slip in between review and commit. ``approve=True``
-    and an explicit snapshot root are both mandatory.
+    """Re-reviews under the replacement's mutation lock, so nothing can change in between.
+
+    Requires ``approve=True`` and a snapshot root.
     """
     if approve is not True:
         raise SourceLockError("source update requires explicit approve=True")
@@ -769,8 +760,7 @@ def commit_local_update(current: str | Path, candidate: str | Path, *, target: d
             staged_root = stage / current.name
             lock = _stage_update_lock(staged_root, current, fresh, source, review, local_edit)
             _swap_and_bind(current, staged_root, backup, bind=not local_edit)
-            # The transaction is committed; cleanup must not report a failed
-            # update after its rollback tree has already been partly removed.
+            # Committed: cleanup must not report a failed update.
             shutil.rmtree(backup, ignore_errors=True)
             shutil.rmtree(stage, ignore_errors=True)
         except _SourceRecoveryRequired:
@@ -786,7 +776,6 @@ def commit_local_update(current: str | Path, candidate: str | Path, *, target: d
                 os.replace(backup, current)
             raise SourceLockError(f"could not commit source update: {exc}") from exc
         finally:
-            # write_source_lock also binds the temporary staging path.
             _remove_stage_binding(stage / current.name)
     return {
         "committed": True,
