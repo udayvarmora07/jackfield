@@ -1,25 +1,8 @@
 """Minimal, dependency-free YAML frontmatter parser and dumper.
 
-Handles the YAML subset that appears in SKILL.md frontmatter (and the
-vast majority of real-world frontmatter):
-
-  * block mappings with string keys (``key: value``)
-  * block lists (``- item``) including lists of mappings and nested lists
-  * nested mappings by indentation
-  * flow collections (``[a, b]``, ``{k: v}``)
-  * block scalars ``|`` and ``>`` with ``-``/``+`` chomping and an
-    optional indentation indicator (``|2-``)
-  * single- and double-quoted scalars with escapes
-  * inline comments
-
-Coercion policy (string-oriented, round-trip friendly):
-  * true/false/yes/no/on/off -> bool
-  * null/~ -> None
-  * everything else, including numbers, stays a string
-
-The dumper quotes or switches to block scalars whenever a plain scalar
-would change meaning, so ``parse_frontmatter(dump_frontmatter(data))``
-returns an equivalent structure.
+Handles the YAML subset used in SKILL.md frontmatter. Coercion is
+string-oriented: true/false/yes/no/on/off become bool, null/~ become None,
+and everything else, numbers included, stays a string.
 """
 
 from __future__ import annotations
@@ -29,14 +12,8 @@ import re
 __all__ = ["FrontmatterError", "parse_frontmatter", "dump_frontmatter", "split_document"]
 
 _DOC_MARKER = re.compile(r"^---(?:\s+#.*)?$")
-# ``key:`` optionally followed by a block-scalar header (``|``/``>`` plus
-# optional indentation/chomping indicators) and an optional trailing comment.
 _BLOCK_SCALAR_KEY = re.compile(r"^[^#]*:[ \t]+[|>][0-9+-]*[ \t]*(?:#.*)?$")
-#: A '#' that the parser reads as the start of an inline comment (FM-8).
 _INLINE_COMMENT_RE = re.compile(r"(?:^|[ \t])#")
-#: A ':' that the parser reads as a mapping-key separator -- followed by
-#: whitespace or end of line (see ``_split_key``).  The dumper used to quote
-#: only for ": ", so a value containing ":\t" was re-parsed as a mapping.
 _KEY_SEPARATOR_RE = re.compile(r":(?:[ \t]|$)")
 
 MAX_DOCUMENT_CHARS = 512 * 1024
@@ -51,15 +28,10 @@ class FrontmatterError(ValueError):
 
 
 def _fold_separator(previous: str, current: str) -> str:
-    """Return the YAML folded-scalar separator for adjacent content lines."""
     if previous.startswith((" ", "\t")) or current.startswith((" ", "\t")):
         return "\n"
     return " "
 
-
-# --------------------------------------------------------------------------
-# Parsing
-# --------------------------------------------------------------------------
 
 _TRUE_WORDS = {"true", "yes", "on"}
 _FALSE_WORDS = {"false", "no", "off"}
@@ -71,11 +43,9 @@ def _indent_of(line: str) -> int:
 
 
 def _block_scalar_content_indent(header: str, parent_indent: int) -> int:
-    """Indentation of a block scalar's content, per its header.
+    """An explicit indentation indicator is relative to the parent node.
 
-    YAML resolves an explicit indentation indicator relative to the parent
-    node; without one the content indent is not known until the first
-    non-blank content line is seen (signalled by ``-1``).
+    Without one the indent is unknown until the first non-blank content line (``-1``).
     """
     info = header[1:].strip()
     if info and info[0] in "123456789":
@@ -84,14 +54,10 @@ def _block_scalar_content_indent(header: str, parent_indent: int) -> int:
 
 
 def _find_closing_marker(lines: list[str]) -> int | None:
-    """Return the index of the frontmatter block's closing ``---`` marker.
+    """Return the index of the closing ``---`` marker.
 
-    The split happens *before* YAML parsing, so the scan has to know about
-    block scalars: a line like ``---`` inside a ``|``/``>`` value is content,
-    not a document marker.  Treating it as a marker truncates the value
-    silently *and* promotes the rest of the value into the document body --
-    which every write path then persists.  A bare ``---`` at column zero
-    still closes the block, which is what the emitted documents rely on.
+    The split happens before YAML parsing, so a ``---`` line inside a ``|``/``>``
+    value must be read as content, not as a document marker.
     """
     i = 1
     n = len(lines)
@@ -127,13 +93,9 @@ def _find_closing_marker(lines: list[str]) -> int | None:
 
 
 def _normalize_crlf(text: str) -> str:
-    """Normalize a document that uses CRLF line endings throughout.
+    """Normalize a document whose every line terminator is CRLF.
 
-    FM-7: the old code did ``rstrip("\\r")`` on every line, which cannot tell a
-    CRLF terminator from a CR that is genuine *content* -- so a value holding
-    ``line1\\r\\nline2`` lost its CR on the next round trip.  Only a document
-    whose every line terminator is CRLF is treated as a CRLF document; a lone
-    CR inside a line (or a mixed file) is left alone as content.
+    A lone CR inside a line, or a mixed file, is content and is left alone.
     """
     lines = text.split("\n")
     body = lines[:-1] if lines and lines[-1] == "" else lines
@@ -145,9 +107,8 @@ def _normalize_crlf(text: str) -> str:
 def parse_frontmatter(text: str) -> tuple[dict, str]:
     """Split *text* into ``(frontmatter_dict, body)``.
 
-    When the document has no leading ``---`` marker, ``({}, text)`` is
-    returned.  When a marker exists but no closing marker is found, a
-    ``FrontmatterError`` is raised.
+    Without a leading ``---`` marker returns ``({}, text)``; an unclosed block
+    raises ``FrontmatterError``.
     """
     if text.startswith("\ufeff"):
         text = text[1:]
@@ -175,8 +136,6 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
 
 
 class _Parser:
-    """Line-based recursive descent parser for the YAML subset."""
-
     def __init__(self, lines: list[str]):
         self.lines = lines
         self.n = len(lines)
@@ -210,8 +169,6 @@ class _Parser:
         _reject_surrogates(value)
         return value
 
-    # -- helpers -----------------------------------------------------------
-
     @staticmethod
     def _indent(line: str) -> int:
         return len(line) - len(line.lstrip(" "))
@@ -229,7 +186,6 @@ class _Parser:
         return stripped == "-" or stripped.startswith("- ")
 
     def _skip_noise(self, idx: int) -> int:
-        """Advance past blank and comment-only lines."""
         while idx < self.n:
             line = self.lines[idx]
             if self._is_blank(line) or self._is_comment(line):
@@ -238,25 +194,18 @@ class _Parser:
                 break
         return idx
 
-    # -- document entry point ---------------------------------------------
-
     def parse_document(self) -> dict:
         idx = self._skip_noise(0)
         if idx >= self.n:
             return {}
         stripped = self.lines[idx].strip()
         if self._is_list_marker(stripped):
-            # FM-2: this parser's contract is ``-> dict``.  Returning the list
-            # made every consumer die with a raw AttributeError (``.get`` on a
-            # list) from doctor/resync/db_rebuild/validate/scan.  A document
-            # whose frontmatter root is a sequence is malformed here.
+            # Callers expect a dict; a sequence root is malformed.
             raise FrontmatterError(
                 "frontmatter root must be a mapping of keys, not a sequence"
             )
         data, _ = self._parse_mapping(idx, 0, 0)
         return data
-
-    # -- mappings ----------------------------------------------------------
 
     def _parse_mapping(self, idx: int, indent: int, depth: int) -> tuple[dict, int]:
         self._check_depth(depth)
@@ -294,8 +243,7 @@ class _Parser:
     ) -> tuple[dict, int]:
         """Parse a mapping whose first key sits after ``- `` on one line.
 
-        Continuation keys are expected at *indent* (the logical indentation
-        of the first key, conventionally dash-indent + 2).
+        Continuation keys sit at *indent*.
         """
         data: dict = {}
         key, rest, ok = self._split_key(first_rest)
@@ -335,8 +283,6 @@ class _Parser:
             _store_mapping_value(data, key, value, idx)
         return data, idx
 
-    # -- block lists -------------------------------------------------------
-
     def _parse_block_list(self, idx: int, indent: int, depth: int = 0) -> tuple[list, int]:
         self._check_depth(depth)
         items = []
@@ -365,22 +311,15 @@ class _Parser:
     def _parse_list_item(
         self, idx: int, indent: int, rest: str, depth: int
     ) -> tuple[object, int]:
-        """Parse the value of one ``- `` sequence element."""
         if rest == "":
             return self._parse_nested(idx, indent, depth + 1)
         if rest[0] in "|>":
-            # A block scalar as a bare sequence element (``- |``): without this
-            # the marker was read as the plain scalar "|" and the scalar's own
-            # lines then tripped the indentation guard, so a value the dumper
-            # emitted could not be read back at all.
             return self._parse_block_scalar(
                 idx, indent, self._strip_inline_comment(rest)
             )
         if self._looks_like_key(rest):
             return self._parse_inline_mapping(idx, indent + 2, rest, depth + 1)
         return self._parse_inline(rest), idx
-
-    # -- values ------------------------------------------------------------
 
     def _parse_value(
         self, idx: int, parent_indent: int, rest: str, depth: int
@@ -406,8 +345,6 @@ class _Parser:
             return self._parse_block_list(idx, ind, depth)
         return self._parse_mapping(idx, ind, depth)
 
-    # -- block scalars -----------------------------------------------------
-
     def _parse_block_scalar(
         self, idx: int, parent_indent: int, header: str
     ) -> tuple[str, int]:
@@ -432,9 +369,7 @@ class _Parser:
         while i < self.n:
             line = self.lines[i]
             if self._is_blank(line):
-                # FM-6: a whitespace-only line is content, not a blank line --
-                # collapsing it to "" silently ate the whitespace.  Only a
-                # genuinely empty line becomes the empty string.
+            # A whitespace-only line is content, not a blank line.
                 raw.append("" if line == "" else line)
                 i += 1
                 continue
@@ -444,7 +379,6 @@ class _Parser:
             i += 1
 
         if explicit_indent is not None:
-            # FM-14: an indentation indicator is *parent-relative*, not absolute.
             content_indent = parent_indent + explicit_indent
         else:
             non_blank = [self._indent(l) for l in raw if l.strip() != ""]
@@ -459,31 +393,21 @@ class _Parser:
 
         if style == "|":
             result = "\n".join(parts)
-        else:  # folded ">"
+        else:
             result = self._fold(parts)
 
-        # FM-12: chomping follows YAML.  ``joined`` has no trailing newline of
-        # its own, so the number of trailing empty lines is exactly the number
-        # of trailing newlines the content carries beyond the final line's
-        # terminator.  The old code added a newline only when one was missing,
-        # so clip kept too many trailing blank lines and keep dropped one.
         if chomp == "strip":
             result = result.rstrip("\n")
         elif chomp == "clip":
             stripped = result.rstrip("\n")
             result = stripped + "\n" if stripped else ""
-        else:  # keep
+        else:
             result = result + "\n" if raw else ""
         return self._check_scalar(result), i
 
     @staticmethod
     def _fold(parts: list[str]) -> str:
-        """Apply YAML folding while preserving more-indented lines.
-
-        A newline between ordinary content lines folds to a space. A line
-        that retains leading whitespace after the common block indentation is
-        more-indented content, so YAML keeps the line break around it.
-        """
+        """YAML folding: a newline between ordinary lines becomes a space; more-indented lines keep their breaks."""
         result = ""
         for index, part in enumerate(parts):
             if part == "":
@@ -493,7 +417,6 @@ class _Parser:
                 result += _fold_separator(parts[index - 1], part)
             result += part
         return result
-    # -- inline scalars ----------------------------------------------------
 
     def _parse_inline(self, s: str) -> object:
         s = self._strip_inline_comment(s).strip()
@@ -535,8 +458,6 @@ class _Parser:
         if low in _NULL_WORDS:
             return None
         return self._check_scalar(s)
-
-    # -- flow collections --------------------------------------------------
 
     def _find_flow_end(self, s: str, i: int, close_ch: str) -> int:
         depth = 1
@@ -648,8 +569,6 @@ class _Parser:
             _store_flow_value(data, key, rest, self._parse_inline)
         return data
 
-    # -- quoted scalars ----------------------------------------------------
-
     def _parse_single_quoted(self, s: str) -> str:
         result = []
         i = 1
@@ -732,11 +651,8 @@ class _Parser:
                 i += 1
         raise FrontmatterError(f"unterminated double-quoted string: {s!r}")
 
-    # -- keys and comments -------------------------------------------------
-
     def _split_key(self, s: str) -> tuple[str | None, str, bool]:
-        """Split ``key: rest`` at the first top-level colon followed by
-        whitespace or end of line."""
+        """Split ``key: rest`` at the first top-level colon followed by whitespace or end of line."""
         quote = None
         i = 0
         n = len(s)
@@ -781,7 +697,6 @@ class _Parser:
 
     @staticmethod
     def _strip_inline_comment(s: str) -> str:
-        """Remove a trailing ``#`` comment, respecting quotes."""
         out = []
         quote = None
         i = 0
@@ -819,11 +734,8 @@ class _Parser:
 def split_document(text: str) -> tuple[str, str]:
     """Split a document into ``(prefix, body)``.
 
-    ``prefix`` is the frontmatter block through its closing marker (original
-    line endings kept, one trailing newline) and ``body`` is what
-    :func:`parse_frontmatter` returns, so ``dump``-free callers can rewrite the
-    body and keep the block byte for byte.  Raises :class:`FrontmatterError`
-    when the document has no closed frontmatter block.
+    ``prefix`` is the frontmatter block through its closing marker, original line
+    endings kept. Raises :class:`FrontmatterError` without a closed frontmatter block.
     """
     _, body = parse_frontmatter(text)
     normalized = _normalize_crlf(text.removeprefix("\ufeff")).split("\n")
@@ -834,7 +746,6 @@ def split_document(text: str) -> tuple[str, str]:
 
 
 def _store_mapping_value(data: dict, key, value, idx: int) -> None:
-    """Store one block-mapping entry, rejecting duplicate keys loudly."""
     if key in data:
         raise FrontmatterError(
             f"line {idx + 1}: duplicate frontmatter key: {key!r}"
@@ -843,7 +754,6 @@ def _store_mapping_value(data: dict, key, value, idx: int) -> None:
 
 
 def _store_flow_value(data: dict, key, rest: str, parse_inline) -> None:
-    """Store one flow-map entry parsed from its inline text."""
     if key in data:
         raise FrontmatterError(f"duplicate frontmatter key: {key!r}")
     data[key] = parse_inline(rest) if rest != "" else None
@@ -853,12 +763,7 @@ def _is_hex(s: str) -> bool:
 
 
 def _reject_surrogates(value: str) -> None:
-    """Reject lone surrogates that only fail later, at write time.
-
-    FM-4: `\\uD800` parsed cleanly and passed validation, and then *every*
-    write path died with a raw UnicodeEncodeError.  The value is not
-    representable in UTF-8, so it has to be refused where it enters.
-    """
+    """Reject lone surrogates: they cannot be encoded as UTF-8, so every write would fail."""
     for char in value:
         if 0xD800 <= ord(char) <= 0xDFFF:
             raise FrontmatterError(
@@ -868,12 +773,7 @@ def _reject_surrogates(value: str) -> None:
 
 
 def _decode_escape(digits: str) -> str:
-    """Decode one ``\\x``/``\\u``/``\\U`` escape, rejecting invalid ranges.
-
-    FM-3: ``chr()`` raised a raw ValueError for out-of-range values and
-    ``\\uD800`` produced a string every write path then failed to encode.
-    Both bypassed every FrontmatterError guard, so they are translated here.
-    """
+    """Decode one ``\\x``/``\\u``/``\\U`` escape; invalid ranges raise FrontmatterError."""
     code = int(digits, 16)
     if 0xD800 <= code <= 0xDFFF:
         raise FrontmatterError(
@@ -887,10 +787,6 @@ def _decode_escape(digits: str) -> str:
     return chr(code)
 
 
-# --------------------------------------------------------------------------
-# Dumping
-# --------------------------------------------------------------------------
-
 _KEYWORD_LIKE = {
     "true", "false", "yes", "no", "on", "off", "null", "~",
 }
@@ -899,8 +795,7 @@ _KEYWORD_LIKE = {
 def dump_frontmatter(data: dict, /, *, key_order: list[str] | None = None) -> str:
     """Serialize *data* to a full frontmatter block including markers.
 
-    *key_order* (optional) controls the ordering of top-level keys; keys
-    not listed are appended afterwards in their original order.
+    Keys not listed in *key_order* follow the listed ones in their original order.
     """
     if not isinstance(data, dict):
         raise TypeError("frontmatter must be a mapping")
@@ -922,13 +817,7 @@ def dump_frontmatter(data: dict, /, *, key_order: list[str] | None = None) -> st
 
 
 def _check_dump_nesting(data: dict) -> None:
-    """Reject container graphs deeper than the parser can represent.
-
-    Programmatic callers can construct structures that could never be read
-    from frontmatter text.  Validate those structures iteratively so the
-    dumper reports its bounded public error before its recursive renderers
-    approach Python's recursion limit.
-    """
+    """Reject graphs deeper than the parser can read, before the recursive renderers hit Python's recursion limit."""
     stack = [(data, 0, False)]
     active: set[int] = set()
     while stack:
@@ -964,7 +853,6 @@ def _dump_kv(lines: list[str], key, value, indent: int) -> None:
 
 
 def _dump_mapping_tail(lines: list[str], prefix: str, key_str: str, value: dict, indent: int) -> None:
-    """Append the body after ``key:`` for one mapping value."""
     if not value:
         lines.append(f"{prefix}{key_str}: {{}}")
         return
@@ -975,7 +863,6 @@ def _dump_mapping_tail(lines: list[str], prefix: str, key_str: str, value: dict,
 
 
 def _dump_sequence_tail(lines: list[str], prefix: str, key_str: str, value: list, indent: int) -> None:
-    """Append the body after ``key:`` for one list value."""
     if not value or _all_scalars_and_scalar_lists(value):
         lines.append(f"{prefix}{key_str}: {_format_flow_list(value)}")
         return
@@ -985,7 +872,6 @@ def _dump_sequence_tail(lines: list[str], prefix: str, key_str: str, value: list
 
 
 def _dump_sequence_element_value(item, indent: int) -> list[str]:
-    """Render one block sequence element as lines (no ``- `` marker)."""
     if not isinstance(item, dict):
         raise TypeError("scalar sequence elements are handled by _dump_sequence_element")
     if not item:
@@ -1005,11 +891,7 @@ def _dump_sequence_element_value(item, indent: int) -> list[str]:
 def _dump_scalar_value_nested(value, indent: int) -> str:
     """Render the first value of a ``- key: value`` block item.
 
-    Scalars stay on the dash line; mappings and lists drop to nested block
-    lines joined by the caller. *indent* is the item indent; nested children
-    are re-emitted with a fresh key render so continuation lines line up.
-    Empty collections stay inline (``{}``/``[]``) so they parse back to the
-    same empty value instead of ``None``.
+    Empty collections stay inline (``{}``/``[]``) so they parse back to the same value.
     """
     if isinstance(value, dict):
         if not value:
@@ -1031,7 +913,6 @@ def _dump_scalar_value_nested(value, indent: int) -> str:
 
 
 def _dump_list_item(lines: list[str], item, indent: int) -> None:
-    """Append one block sequence item; the marker starts on the ``- `` line."""
     _dump_sequence_element(lines, "- ", item, indent)
 
 
@@ -1046,8 +927,6 @@ def _dump_sequence_element(lines: list[str], marker: str, item, indent: int) -> 
         if not item or _all_scalars(item):
             lines.append(f"{prefix}{marker}{_format_flow_list(item)}")
             return
-        # Non-scalar elements (nested lists, or mappings which flow brackets
-        # cannot hold) recurse as a nested block sequence.
         lines.append(f"{prefix}{marker.rstrip()}")
         for sub in item:
             _dump_sequence_element(lines, "- ", sub, indent + 2)
@@ -1060,8 +939,6 @@ def _all_scalars(items: list) -> bool:
 
 
 def _all_scalars_and_scalar_lists(items: list) -> bool:
-    """Flow-renderable lists: every element is a scalar or a scalar list."""
-
     def flowable(item) -> bool:
         if isinstance(item, dict):
             return False
@@ -1073,7 +950,6 @@ def _all_scalars_and_scalar_lists(items: list) -> bool:
 
 
 def _dump_scalar(value, indent: int) -> str:
-    """Render one scalar wherever a block value belongs (never in flow)."""
     return _render_block_scalar(value, indent)
 
 
@@ -1094,10 +970,7 @@ def _render_block_scalar(value, indent: int) -> str:
     s = str(value)
     if "\n" in s:
         if s.strip() == "":
-            # FM-6/FM-10: a value made only of whitespace and newlines cannot
-            # survive a block scalar -- the dumper's pad and the parser's
-            # indent detection both erase it (``"\\n"`` re-parsed as ``""`` and
-            # ``" \\n "`` as ``""``).  A quoted scalar round-trips it exactly.
+    # A block scalar cannot hold a value of only whitespace and newlines.
             return _double_quote(s)
         return _block_scalar(s, indent)
     return _quote_if_needed(s)
@@ -1119,11 +992,6 @@ _FLOW_QUOTE_CHARS = (",", "[", "]", "{", "}", "'", '"', "#")
 
 
 def _quote_flow_text(s: str) -> str:
-    """Quote text so it survives inside one flow (bracket) list element.
-
-    Bare commas/brackets/braces/quotes delimit or comment items; leaving them
-    bare would make the emitted text unparseable.
-    """
     if "\n" in s:
         escaped = s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
         return f'"{escaped}"'
@@ -1138,12 +1006,9 @@ def _format_flow_list(items: list) -> str:
 
 
 def _format_flow_item(item, depth: int) -> str:
-    """Serialize one flow element: scalars or nested lists.
+    """Serialize one flow element: a scalar or nested list.
 
-    Mappings cannot be expressed in this parser's flow grammar: the bracket
-    splitter cannot pair braces reliably across the outer list boundary, so
-    fail loudly (block sequences carry mappings instead -- see
-    _dump_sequence_element).
+    The flow grammar cannot hold mappings, so they raise; block sequences carry them.
     """
     if isinstance(item, dict):
         raise TypeError(
@@ -1160,19 +1025,12 @@ def _format_flow_item(item, depth: int) -> str:
 
 
 def _needs_indent_indicator(lines: list[str]) -> bool:
-    """True when the parser's min-indent heuristic would eat real indentation.
-
-    FM-5: the padded content of a value whose every line already begins with
-    whitespace has a *higher* minimum indentation than the pad, so the parser's
-    ``min(non-blank indents)`` strips the value's own indentation.  An explicit
-    indentation indicator removes the guesswork.
-    """
+    """True when the parser's min-indent heuristic would eat the value's own indentation."""
     content = [line for line in lines if line.strip() != ""]
     return bool(content) and all(line[:1] in (" ", "\t") for line in content)
 
 
 def _block_scalar_header(s: str) -> tuple[str, str]:
-    """Return ``(style, chomp)`` for *s* under YAML chomping rules."""
     if not s.endswith("\n"):
         return "|", "-"
     if s == s.rstrip("\n") + "\n":
@@ -1181,11 +1039,7 @@ def _block_scalar_header(s: str) -> tuple[str, str]:
 
 
 def _block_scalar_lines(s: str, chomp: str) -> list[str]:
-    """Return the content lines a block scalar needs to reproduce *s*.
-
-    A trailing newline is carried by a trailing empty line, because that is
-    what a line terminator is inside a block scalar.
-    """
+    """A trailing newline is carried by a trailing empty line."""
     content = s.rstrip("\n") if chomp else s
     lines = content.split("\n") if content != "" else []
     if chomp == "+":
@@ -1194,22 +1048,13 @@ def _block_scalar_lines(s: str, chomp: str) -> list[str]:
 
 
 def _block_scalar(s: str, indent: int) -> str:
-    """Return a block-scalar representation that re-parses to exactly *s*.
-
-    Header choice follows YAML chomping (FM-12): ``|-`` for a value with no
-    trailing newline, ``|`` for exactly one, and ``|+`` for more.
-    """
     pad = " " * (indent + 2)
     style, chomp = _block_scalar_header(s)
     lines = _block_scalar_lines(s, chomp)
-    # The indentation indicator precedes the chomping indicator (``|2-``): the
-    # parser reads the digit first.  It is parent-relative and the content is
-    # always padded exactly two columns past the key, so it is always 2.
+# The parser reads the indentation digit before the chomping indicator.
     indicator = "2" if _needs_indent_indicator(lines) else ""
     header = f"{style}{indicator}{chomp}"
-    # An empty content line stays genuinely empty: padding it would turn it
-    # into a whitespace-only line, which the parser preserves as content
-    # (FM-6) and would then round-trip as spaces.
+# Padding an empty line would make it whitespace-only, which the parser keeps as content.
     body = "\n".join((pad + line) if line != "" else "" for line in lines)
     return f"{header}\n{body}"
 
@@ -1228,12 +1073,7 @@ _DOUBLE_QUOTE_ESCAPES = {
 
 
 def _double_quote(s: str) -> str:
-    """Render *s* as a double-quoted scalar with escapes.
-
-    Used for values a block scalar cannot express -- a value that is nothing
-    but whitespace and newlines (FM-6, FM-10), where the dumper's own
-    indentation and chomping rules would destroy it.
-    """
+    """Render *s* as a double-quoted scalar, for values a block scalar cannot express (whitespace and newlines only)."""
     out = ['"']
     for char in s:
         escaped = _DOUBLE_QUOTE_ESCAPES.get(char)
@@ -1256,9 +1096,7 @@ def _quote_if_needed(s: str) -> str:
         return _single_quote(s)
     if _KEY_SEPARATOR_RE.search(s):
         return _single_quote(s)
-    # FM-8: the parser starts an inline comment at '#' preceded by a space *or
-    # a tab*, so quoting only for " #" truncated any value containing "a\t#b"
-    # to "a" with nothing reporting it.
+    # The parser starts an inline comment at '#' after a space or a tab.
     if _INLINE_COMMENT_RE.search(s):
         return _single_quote(s)
     if s.startswith(("#", "-", "?", "!", "&", "*", "[", "]", "{", "}",
@@ -1268,19 +1106,14 @@ def _quote_if_needed(s: str) -> str:
     return s
 
 
-# Keys containing these characters must be single-quoted: the parser treats a
-# bare quote or an inline-flow indicator mid-key as the start of a quoted
-# token and rejects the line.
+# The parser reads a bare quote or flow indicator mid-key as a quoted token.
 _QUOTE_KEY_CHARS = ("'", '"', "[", "]", "{", "}", "(", ")")
 
 
 def _reject_unwritable_key(k: str) -> None:
-    """Reject a mapping key this parser could never read back (FM-9).
+    """Reject a mapping key this parser cannot read back.
 
-    Escaped double-quoted keys can represent the control characters that the
-    line-based parser accepts in quoted input.  Unicode surrogate code points
-    are the exception: they cannot be encoded as UTF-8, even when escaped, so
-    reject them before the writer can leak a raw encoding failure.
+    Surrogate code points cannot be encoded as UTF-8, even when escaped.
     """
     if any(0xD800 <= ord(char) <= 0xDFFF for char in k):
         raise ValueError(
@@ -1296,12 +1129,8 @@ def _format_key(key) -> str:
 
 
 def _format_key_text(k: str) -> str:
-    """Choose an escaped, quoted, or bare representation for a key."""
     if (any(ord(char) < 0x20 or ord(char) == 0x7F for char in k)
             or any(char in "\u0085\u00a0\u2028\u2029" for char in k)):
-        # FM-9: the parser already decodes escaped double-quoted keys.  Keep
-        # the physical mapping entry on one line while preserving newlines,
-        # tabs, and other representable control characters in the key value.
         return _double_quote(k)
     needs_quotes = (
         k == ""
@@ -1313,7 +1142,6 @@ def _format_key_text(k: str) -> str:
 
 
 def _check_serialized_key_collisions(keys) -> None:
-    """Reject distinct mapping keys that would render to the same key text."""
     rendered: dict[str, object] = {}
     for key in keys:
         key_text = _format_key(key)

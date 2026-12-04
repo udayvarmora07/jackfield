@@ -1,29 +1,13 @@
 """Read-only effective-resolution diagnostic for one consumer and project.
 
-Issue #12 / TODO L3: derive, at read time, which instance of a skill a consumer
-would load for one ``(consumer, project-CWD, skill)`` triple — and say so
-honestly when the documented rules do not determine a winner.
+Nothing is persisted. Every precedence row cites the primary source recorded in
+``docs/12-agent-root-discovery-2026-09-08.md`` (refreshed from
+``docs/34-agent-skill-loading-research-2026-11-07.md``). A consumer whose
+same-name order is documented nowhere (Cursor) returns ``undocumented-precedence``
+and an unknown consumer ``unknown-consumer``, never a guess.
 
-Scope rules honoured here:
-
-* Nothing is persisted, cached, or written. Every value is derived from the
-  filesystem through existing read seams (``loader.scan_dir`` observations plus
-  the facade roots in ``scopes.known_scopes``); there is no new ``Store``
-  method, no SQLite access, and no schema or ``SCHEMA_VERSION`` change.
-* ``effective_state`` stays ``unresolved`` everywhere else (ADR-002). This
-  module is a diagnostic, not the approval-gated runtime
-  ``ConsumerRootBinding`` model.
-* Every precedence row cites the primary source recorded in
-  ``docs/12-agent-root-discovery-2026-09-08.md``, refreshed from
-  ``docs/34-agent-skill-loading-research-2026-11-07.md``. A consumer whose
-  same-name order is documented nowhere (Cursor) returns an explicit
-  ``undocumented-precedence`` result, and an unknown consumer returns
-  ``unknown-consumer`` — never a guess.
-
-Instance states reuse the observed vocabulary: a ``disabled`` document is
-``SKILL.md.disabled`` and a consumer scanning for ``SKILL.md`` cannot see it, so
-it is reported as skipped rather than loadable; an ``invalid`` (malformed or
-undecodable) document is reported but cannot be the effective guidance.
+A ``disabled`` document is ``SKILL.md.disabled``, which a consumer scanning for
+``SKILL.md`` cannot see; an ``invalid`` document is reported but cannot be effective.
 """
 
 from __future__ import annotations
@@ -40,25 +24,17 @@ from .frontmatter import parse_frontmatter
 from .loader import required_field_gaps, scan_dir
 from .names import validate_skill_name
 
-#: Bounds: a diagnostic must never walk an unbounded tree. ``MAX_ROOTS`` caps
-#: the nested-root search results, ``MAX_INSTANCES`` the instances read overall,
-#: and ``MAX_WALK_ENTRIES``/``MAX_WALK_DEPTH`` the *work*.
-#:
-#: SEC-2: ``MAX_ROOTS`` alone bounded results, not effort. ``Path.rglob`` is a
-#: generator that has to descend the entire tree to prove no further match
-#: exists, so a ``project`` with no nested skills root made one unauthenticated
-#: GET walk a caller-chosen directory to completion (``project=/`` never
-#: returned). The walk below is bounded by entries visited and depth reached.
+#: SEC-2: ``Path.rglob`` descends the whole tree to prove no further match exists,
+#: so ``project=/`` never returned. The walk is bounded by entries visited and
+#: depth reached, not by results.
 MAX_ROOTS = 32
 MAX_INSTANCES = 500
 MAX_WALK_ENTRIES = 2000
 MAX_WALK_DEPTH = 8
 MAX_STANDALONE_SKILL_BYTES = 1024 * 1024
 
-#: SEC-3: an unauthenticated HTTP caller must never be handed the user's real
-#: home directory or agent-skill inventory. Paths outside the allowlisted root
-#: are replaced by these markers in the report; the local CLI passes
-#: ``disclose_paths=True`` (it runs as the user who can already read them).
+#: SEC-3: paths outside the allowlisted root are replaced by these markers for
+#: HTTP callers; the local CLI passes ``disclose_paths=True``.
 REDACTED_PROJECT = "<redacted: outside the managed skill directories>"
 REDACTED_ROOT = "<redacted>"
 REDACTION_NOTE = (
@@ -67,25 +43,17 @@ REDACTION_NOTE = (
     "--disclose-paths for the full local view"
 )
 
-#: Reported on every result; the runtime contract itself is unchanged.
 UNRESOLVED = "unresolved"
 
-#: ``ordered`` elects the highest documented tier; ``no-merge`` and
-#: ``undocumented`` deliberately elect nobody.
 POLICY_OUTCOMES = {
     "ordered": "resolved",
     "no-merge": "no-merge",
     "undocumented": "undocumented-precedence",
 }
 
-# Root specs: ``scope`` reuses a facade root from ``scopes.known_scopes`` (one
-# place owns the path), ``rel`` is a documented project-relative path, ``path``
-# is a documented absolute path, ``home`` is a documented home-relative path
-# resolved against ``paths.home_dir()`` at read time, ``nested`` marks the
-# both-load nested scan, and ``path_known`` False marks a documented tier whose
-# path this tool cannot read.  A ``home`` root is confined and redacted exactly
-# like a ``path`` root: it is never inside the manager data directory, so the
-# HTTP boundary replaces it with the redaction marker (SEC-2/SEC-3).
+# ``home`` roots are never inside the manager data directory, so the HTTP boundary
+# redacts them like ``path`` roots (SEC-2/SEC-3). ``path_known`` False marks a
+# documented tier whose path this tool cannot read.
 CONSUMERS: dict[str, dict] = {
     "claude-code": {
         "label": "Claude Code",
@@ -490,12 +458,10 @@ CONSUMERS: dict[str, dict] = {
 
 
 def known_consumers() -> tuple[str, ...]:
-    """Return the consumers with a recorded precedence row."""
     return tuple(sorted(CONSUMERS))
 
 
 def _facade_root(scope_id: str) -> Path | None:
-    """Return one facade root by scope id, or ``None`` when it is unknown."""
     for scope in scopes.known_scopes():
         if scope.id == scope_id:
             return scope.base
@@ -503,7 +469,6 @@ def _facade_root(scope_id: str) -> Path | None:
 
 
 def _home_root(rel: str) -> Path | None:
-    """Resolve a documented home-relative root at read time."""
     try:
         return paths.home_dir() / rel
     except (OSError, RuntimeError):
@@ -511,7 +476,6 @@ def _home_root(rel: str) -> Path | None:
 
 
 def _relative_root(root_spec: dict, project: Path | None) -> Path | None:
-    """Resolve a documented project-relative root, if there is a project."""
     if project is None:
         return None
     rel = root_spec.get("rel")
@@ -521,7 +485,6 @@ def _relative_root(root_spec: dict, project: Path | None) -> Path | None:
 
 
 def _resolve_root(root_spec: dict, project: Path | None) -> Path | None:
-    """Resolve one root spec to a physical path, or ``None`` when unreadable."""
     if root_spec.get("scope"):
         return _facade_root(str(root_spec["scope"]))
     if root_spec.get("path"):
@@ -532,14 +495,8 @@ def _resolve_root(root_spec: dict, project: Path | None) -> Path | None:
 
 
 def _physical(path: Path | str | None) -> Path | None:
-    """Return the physical identity of *path* for alias deduplication.
-
-    SCOPE-7: the diagnostic never used ``root_discovery.resolved_root``, so a
-    root reached through a symlink (``.gemini/skills -> .agents/skills``) was
-    scanned twice: one physical file became two candidates and the tier was
-    reported ``ambiguous``, and in an ordered policy the winner was listed as
-    its own ``shadowed`` copy.  ADR-002 invariant 1 says aliases do not create a
-    second root, and this is the same rule for the diagnostic.
+    """Physical identity of *path*, so a root reached through a symlink
+    (``.gemini/skills -> .agents/skills``) is not scanned twice (ADR-002 invariant 1).
     """
     if path is None:
         return None
@@ -550,7 +507,6 @@ def _physical(path: Path | str | None) -> Path | None:
 
 
 def _scan_root_once(root: Path, budget: dict) -> bool:
-    """Claim *root*'s physical identity; False when it was already scanned."""
     physical = _physical(root)
     if physical is None:
         return True
@@ -561,7 +517,6 @@ def _scan_root_once(root: Path, budget: dict) -> bool:
 
 
 def _contains(root: Path, candidate: Path) -> bool:
-    """True when *candidate* is *root* or sits below it."""
     try:
         candidate.resolve().relative_to(root.resolve())
     except (OSError, ValueError):
@@ -570,7 +525,6 @@ def _contains(root: Path, candidate: Path) -> bool:
 
 
 def _allowed_roots(allowed_root) -> list[Path]:
-    """Normalise the confinement boundary into a list of absolute roots."""
     if allowed_root is None:
         return []
     if isinstance(allowed_root, (str, Path)):
@@ -586,18 +540,12 @@ def _allowed_roots(allowed_root) -> list[Path]:
 
 
 def under_any(roots: list[Path], candidate: Path) -> bool:
-    """True when *candidate* sits inside any allowlisted root."""
     return any(_contains(root, candidate) for root in roots)
 
 
 def _bounded_walk(root: Path, rel: str, budget: dict) -> list[Path]:
-    """Find ``rel`` directories below *root*, bounded by work not by results.
-
-    Depth-first over ``os.scandir`` (not ``rglob``), stopping as soon as
-    ``MAX_WALK_ENTRIES`` entries have been visited or ``MAX_WALK_DEPTH`` levels
-    have been reached.  A directory with no match therefore costs a bounded
-    amount of work instead of a full-tree traversal (SEC-2).
-    """
+    """Find ``rel`` directories below *root*, stopping after ``MAX_WALK_ENTRIES``
+    entries or ``MAX_WALK_DEPTH`` levels (SEC-2)."""
     wanted = Path(rel)
     if wanted.is_absolute() or ".." in wanted.parts:
         return []
@@ -630,11 +578,8 @@ def _bounded_walk(root: Path, rel: str, budget: dict) -> list[Path]:
 
 
 def _nested_roots(project: Path | None, rel: str, budget: dict) -> list[Path]:
-    """Project-relative roots below the project root (nested discovery).
-
-    *budget* is the caller's shared diagnostic budget; ``entries`` is the walk
-    work counter and ``walk_truncated`` records that the bound was hit.
-    """
+    """*budget* is the caller's shared diagnostic budget; ``entries`` counts walk work
+    and ``walk_truncated`` records that the bound was hit."""
     if project is None or not project.is_dir() or not rel:
         return []
     return _bounded_walk(project, rel, budget)
@@ -642,7 +587,6 @@ def _nested_roots(project: Path | None, rel: str, budget: dict) -> list[Path]:
 
 def _read_root(root: Path | None, *, tier: str, recursive: bool = False,
                scope: str | None = None, stop_at_skill: bool = False) -> list[dict]:
-    """Read one root's instances through the shared loader seam."""
     if root is None or not root.is_dir():
         return []
     instances = []
@@ -687,7 +631,6 @@ def _observe_tier_root(root, tier, scope, budget, *, recursive, stop_at_skill, s
 
 
 def _classify(instances: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Split instances into loadable ones and skipped ones with a reason."""
     loadable: list[dict] = []
     skipped: list[dict] = []
     for instance in instances:
@@ -704,7 +647,6 @@ def _classify(instances: list[dict]) -> tuple[list[dict], list[dict]]:
 
 
 def _instance_state(instance: dict) -> str:
-    """Observed state of one instance in the shared state vocabulary."""
     if instance.get("disabled"):
         return "disabled"
     if instance.get("malformed"):
@@ -713,7 +655,6 @@ def _instance_state(instance: dict) -> str:
 
 
 def _public_instance(instance: dict) -> dict:
-    """Return the diagnostic-facing projection of one instance."""
     return {
         "name": instance.get("name"),
         "path": instance.get("path"),
@@ -750,9 +691,7 @@ def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
                 stop_at_skill: bool = False, standalone_document: bool = False) -> dict:
     """Resolve and read one documented tier.
 
-    A root whose physical identity was already read by a higher tier (or an
-    earlier root of this one) is recorded as an *alias* and not read again, so
-    one physical skill cannot appear twice (SCOPE-7).
+    A root already read by a higher tier is recorded as an *alias*, not read again.
     """
     roots: list[Path] = []
     aliases: list[str] = []
@@ -799,7 +738,6 @@ def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
 
 
 def _build_tiers(spec: dict, project: Path | None, budget: dict) -> list[dict]:
-    """Read every documented tier in order (highest precedence first)."""
     return [_build_tier(tier_spec, project, budget, stop_at_skill=spec.get("stop_at_skill", False),
                         standalone_document=spec.get("standalone_document", False))
             for tier_spec in spec["tiers"]]
@@ -815,7 +753,6 @@ def _skipped_names(tiers: list[dict]) -> set[str]:
 
 
 def _resolve_ordered(skill: str, tiers: list[dict]) -> dict:
-    """Resolve one skill name by walking the documented tier order."""
     for index, tier in enumerate(tiers):
         matches = [item for item in tier["loadable"] if item.get("name") == skill]
         if not matches:
@@ -826,8 +763,6 @@ def _resolve_ordered(skill: str, tiers: list[dict]) -> dict:
             for lower in tiers[index + 1:]
             for item in lower["loadable"]
             if item.get("name") == skill
-            # An alias of the winner is the winner, not a shadowed copy of it
-            # (SCOPE-7): reporting it twice contradicts ADR-002 invariant 1.
             and _physical(item.get("path")) != winner_physical
         ]
         base = {
@@ -856,7 +791,6 @@ def _resolve_ordered(skill: str, tiers: list[dict]) -> dict:
 
 def _resolve_without_winner(skill: str, tiers: list[dict], outcome: str,
                             reason: str) -> dict:
-    """Every visible instance loads; there is no winner to elect."""
     instances = [
         _public_instance(item)
         for tier in tiers
@@ -889,14 +823,8 @@ def _no_instance(skill: str) -> dict:
 
 
 def _overall(policy: str, skills: dict[str, dict]) -> str:
-    """Summarise the per-skill resolutions without over-claiming (SCOPE-6).
-
-    This used to return the policy's outcome -- ``resolved`` -- whenever no
-    ambiguity was present, *including* when every skill was ``no-instances``.
-    The top-level verdict then contradicted the entries beneath it: a report
-    could say ``resolved`` while every skill said ``no-instances`` and no
-    winner existed anywhere.
-    """
+    """Summarise the per-skill resolutions without over-claiming: ``resolved`` is
+    not reported when every skill is ``no-instances`` (SCOPE-6)."""
     if not skills:
         return "no-instances"
     resolutions = {entry["resolution"] for entry in skills.values()}
@@ -909,13 +837,10 @@ def _overall(policy: str, skills: dict[str, dict]) -> str:
     if "ambiguous" in resolutions:
         return "partially-ambiguous"
     if resolutions == {"both-load-only"}:
-        # Every visible copy loads, but only through the both-load rule: no
-        # ordered tier elected a winner, so "resolved" would over-claim.
+        # Every visible copy loads through the both-load rule; no ordered tier
+        # elected a winner, so "resolved" would over-claim.
         return "both-load-only"
     if "no-instances" in resolutions or "both-load-only" in resolutions:
-        # Some skills resolve and others hold nothing (or only a nested copy):
-        # neither plain "resolved" nor "no-instances" is true of the report as
-        # a whole.
         return "partially-resolved"
     return POLICY_OUTCOMES[policy]
 
@@ -935,24 +860,19 @@ def _result(resolution: str, consumer: str | None = None, **extra) -> dict:
     return payload
 
 
-#: Report keys whose *values* are filesystem paths.
 _PATH_KEYS = frozenset({"project", "project_root", "roots", "path", "root"})
 _PROJECT_KEYS = frozenset({"project", "project_root"})
 
 
 def _redaction_key(key: str) -> str:
-    """Return the active path key, or ``""`` when nothing is being redacted."""
     return key if key in _PATH_KEYS else ""
 
 
 def _redact_value(key: str, value, roots: list[Path]):
     """Redact one report value that names a path outside the allowlisted roots.
 
-    Redaction is key-driven and follows two rules: a path key keeps redacting
-    the strings beneath it (a ``roots`` list, an instance's ``path``), and any
-    other key carries no redaction.  A ``list`` keeps the surrounding path key
-    because its elements are the paths; a ``dict`` does not, because its values
-    carry their own keys.
+    A path key keeps redacting the strings beneath it; a ``list`` keeps the key
+    because its elements are the paths, a ``dict`` does not.
     """
     if isinstance(value, str):
         if not key or value == "" or under_any(roots, Path(value)):
@@ -969,12 +889,8 @@ def _redact_value(key: str, value, roots: list[Path]):
 
 
 def _redact_report(report: dict, roots: list[Path]) -> tuple[dict, bool]:
-    """Replace every path outside *allowed_root* with a redaction marker.
+    """Replace every path outside *allowed_root* with a redaction marker (SEC-3).
 
-    SEC-3: the report carries absolute paths for the user's real agent-skill
-    roots and for every instance below them.  An unauthenticated HTTP caller
-    must not learn the home directory, the OS username, the data directory, or
-    the name/description/path inventory of skills installed for other tools.
     Returns ``(report, redacted_anything)``.
     """
     redacted = {
@@ -1006,19 +922,11 @@ def _scan_warnings(budget: dict) -> list[str]:
 
 
 def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list[dict]]:
-    """Collect the consumer's documented both-load instances, by skill name.
-
-    SCOPE-16: the shared instance budget was enforced only in ``_build_tier``,
-    so this scan could read past ``MAX_INSTANCES`` and the report then
-    contradicted the module's own documented bound with no truncation warning.
-    """
     config = spec.get("both_load")
     if not config:
         return {}
     collected: dict[str, list[dict]] = {}
     for root in _nested_roots(project, str(config["rel"]), budget):
-        # Same physical-identity rule as the tiers (SCOPE-7): a nested root
-        # that is an alias of one already read is not read a second time.
         if not _scan_root_once(root, budget):
             continue
         remaining = MAX_INSTANCES - budget["instances"]
@@ -1037,11 +945,6 @@ def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list
 
 
 def _facade_warnings(spec: dict, budget: dict) -> list[str]:
-    """Warn about facade-only instances, inside the shared read budget.
-
-    SCOPE-16: this read was outside the budget too, so its instances were not
-    counted against ``MAX_INSTANCES`` even though they were reported.
-    """
     if not spec.get("facade_warning"):
         return []
     remaining = MAX_INSTANCES - budget["instances"]
@@ -1061,7 +964,6 @@ def _facade_warnings(spec: dict, budget: dict) -> list[str]:
 
 
 def _project_paths(project: str | Path) -> tuple[Path, Path]:
-    """Translate expansion/resolution failures without echoing caller paths."""
     try:
         candidate = Path(str(project)).expanduser()
         return candidate, candidate.resolve()
@@ -1074,16 +976,13 @@ def explain(consumer: str, project: str | Path | None = None, *,
             allowed_root=None) -> dict:
     """Explain the effective instance for ``(consumer, project, skill)``.
 
-    Returns a JSON-serialisable read-only report.  An unknown consumer or a
-    missing project directory is never an exception and never a guess: it is an
-    explicit ``unknown-consumer``/``missing-project`` result.
+    Returns a JSON-serialisable read-only report. An unknown consumer or missing
+    project is an explicit ``unknown-consumer``/``missing-project`` result, not an
+    exception.
 
-    *allowed_root* is the confinement boundary for path disclosure.  When it is
-    set (the HTTP layer always sets it to the manager's data directory), any
-    path in the report that lies outside it is redacted, a ``project`` outside
-    it is not walked at all, and the caller is told why (SEC-2, SEC-3).  When
-    it is ``None`` the caller is a local process that can already read those
-    paths, so the report stays fully transparent.
+    *allowed_root* confines path disclosure (the HTTP layer sets it to the data
+    directory): paths outside it are redacted and a ``project`` outside it is not
+    walked (SEC-2, SEC-3). ``None`` leaves the report fully transparent.
     """
     allowed = _allowed_roots(allowed_root)
     if not isinstance(consumer, str) or not consumer.strip():
@@ -1117,9 +1016,7 @@ def explain(consumer: str, project: str | Path | None = None, *,
         project_outside = bool(allowed) and not under_any(allowed, resolved_project)
 
     if project_outside:
-        # Do not walk a caller-chosen tree at all: no nested-root search, no
-        # instance read, nothing that costs work or reveals a directory tree
-        # (SEC-2 and SEC-3 together).
+        # Walk nothing: a caller-chosen tree costs work and reveals its layout (SEC-2, SEC-3).
         return _result(
             "project-outside-managed-roots",
             consumer=key,
@@ -1186,11 +1083,6 @@ def explain(consumer: str, project: str | Path | None = None, *,
             str(spec["both_load"]["reason"]) if both_load.get(name) else None
         )
         if entry["resolution"] == "no-instances" and entry["also_loads"]:
-            # SCOPE-6: the reason used to read "no loadable instance ... in any
-            # documented root" while the entry's own also_loads list held that
-            # very loadable instance.  A nested copy loads through the
-            # documented both-load rule, so the honest answer is that it is the
-            # only loadable copy -- there is simply no ordered tier holding it.
             entry.update({
                 "resolution": "both-load-only",
                 "candidates": list(entry["also_loads"]),
