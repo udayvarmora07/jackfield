@@ -376,8 +376,7 @@ class TrackingView:
                 if c["id"] in self.tracked and custom_folder_safe(expand_path(c["folder"]))]
 
     def custom_project_specs(self) -> list[tuple[str, str, bool, str]]:
-        return [(f"Project {c['id']}", c["project_folder"], False, c["id"])
-                for c in self.customs if c.get("project_folder") and c["id"] in self.tracked]
+        return _project_specs([c for c in self.customs if c["id"] in self.tracked])
 
     def project(self) -> Path | None:
         if not self.showing:
@@ -545,117 +544,129 @@ def _project_report(folder: str, showing: str | None, custom_specs: list) -> dic
             "skill_folders": found, "skill_count": total if status == "ok" else None}
 
 
+class _FolderNames:
+    """Skill names per folder for one report, as the table counts them."""
+
+    def __init__(self, view: TrackingView, library: Path):
+        self._found: dict[str, tuple[str, list[str] | None]] = {}
+        self._complete = True
+        for scope in _view_scopes(view):
+            status, names, complete = _scope_names(scope)
+            self._found[scope.id] = status, names
+            self._complete &= complete
+        status, names = count_skill_folders(library, recursive=False)
+        self._complete &= status != "unreadable"
+        self._library = names or []
+
+    def count(self, scope_id: str, base: Path, *, recursive: bool) -> tuple[str, list[str] | None]:
+        """Status and names of one folder; a folder outside the view is counted now."""
+        return self._found.get(scope_id) or count_skill_folders(base, recursive=recursive)
+
+    def only_here(self, scope_id: str) -> dict | None:
+        """Skills no other shown folder has, or ``None`` when a folder could not be read."""
+        _status, mine = self._found.get(scope_id, ("", None))
+        if mine is None or not self._complete:
+            return None
+        elsewhere = {name for other, (_status, names) in self._found.items() if other != scope_id
+                     for name in names or ()}.union(self._library)
+        lonely = sorted(set(mine) - elsewhere, key=str.lower)
+        return {"count": len(lonely), "names": lonely[:ONLY_HERE_NAMES]}
+
+
+def _folder_facts(status: str, names: list[str] | None, folder: str) -> dict:
+    return {"found": status == "ok", "folder": folder, "folder_status": status,
+            "skill_count": len(names) if names is not None else None}
+
+
+def _known_agent_row(agent: scopes.Scope, view: TrackingView, folders: _FolderNames) -> dict:
+    tracked = agent.id in view.tracked
+    status, names = folders.count(agent.id, agent.base, recursive=agent.recursive)
+    reads = _folders_read(agent.id, view.tracked, view.shared)
+    return {
+        "id": agent.id, "name": agent.label, "kind": "known", "tracked": tracked,
+        **_folder_facts(status, names, display_path(agent.base)),
+        "only_here": folders.only_here(agent.id) if tracked else None,
+        "folders_read": reads,
+        "also_reads": [r for r in reads if not r["own"] and r["id"] != SHARED_ID],
+        "reads_shared": reads_shared(agent.id),
+        "count_projects": view.count.get(agent.id, True),
+        "has_project_folder": any(spec.consumer == agent.id for spec in project_scope_specs()),
+        "project_folder": None,
+    }
+
+
+def _custom_agent_row(custom: dict, view: TrackingView, folders: _FolderNames) -> dict:
+    tracked = custom["id"] in view.tracked
+    base = expand_path(custom["folder"])
+    status, names = (folders.count(custom["id"], base, recursive=False) if custom_folder_safe(base)
+                     else ("outside-home", None))
+    return {
+        "id": custom["id"], "name": custom["name"], "kind": "custom", "tracked": tracked,
+        **_folder_facts(status, names, custom["folder"]),
+        "only_here": folders.only_here(custom["id"]) if tracked and status == "ok" else None,
+        "folders_read": [{"id": custom["id"], "name": custom["name"], "path": custom["folder"],
+                          "own": True, "tracked": tracked}],
+        "also_reads": [], "reads_shared": False,
+        "count_projects": view.count.get(custom["id"], True),
+        "has_project_folder": bool(custom.get("project_folder")),
+        "project_folder": custom.get("project_folder"),
+    }
+
+
+def _shared_row(view: TrackingView, folders: _FolderNames) -> dict:
+    base = next(s.base for s in scopes.builtin_agent_scopes() if s.id == SHARED_ID)
+    status, names = folders.count(SHARED_ID, base, recursive=True)
+    return {
+        "id": SHARED_ID, "name": SHARED_LABEL, "shown": view.shared,
+        "read_by": [a.id for a in known_agents() if a.id in view.tracked and reads_shared(a.id)],
+        **_folder_facts(status, names, display_path(base)),
+        "only_here": folders.only_here(SHARED_ID) if view.shared else None,
+    }
+
+
+def _newly_found(agents_doc: dict, rows: list[dict]) -> list[dict]:
+    """Agents found on disk after the user chose what to track."""
+    if not agents_doc["chosen"]:
+        return []
+    seen = {*agents_doc["seen"], *agents_doc["tracked"]}
+    return [{"id": row["id"], "name": row["name"], "skill_count": row["skill_count"]} for row in rows
+            if row["kind"] == "known" and not row["tracked"] and row["found"] and row["id"] not in seen]
+
+
+def _project_specs(customs: list[dict]) -> list[tuple[str, str, bool, str]]:
+    return [(f"Project {c['id']}", c["project_folder"], False, c["id"])
+            for c in customs if c.get("project_folder")]
+
+
 def report(data_dir: Path, store_skills_dir: Path, *, saved_document: dict | None = None) -> dict:
     """Saved settings (or defaults) plus what is on disk right now."""
     document, state, reason = (load(data_dir) if saved_document is None else (saved_document, "ok", None))
+    saved = state == "ok"
     view = TrackingView(document, state)
-    agents_doc = document["agents"]
-    view_scopes = [s for s in _view_scopes(view)]
-    names_by_scope: dict[str, list[str] | None] = {}
-    status_by_scope: dict[str, str] = {}
-    incomplete = False
-    for scope in view_scopes:
-        status, names, complete = _scope_names(scope)
-        status_by_scope[scope.id], names_by_scope[scope.id] = status, names
-        incomplete = incomplete or not complete
-    global_status, global_names = count_skill_folders(Path(store_skills_dir), recursive=False)
-    names_by_scope["global"] = global_names or []
-
-    def only_here(scope_id: str) -> dict | None:
-        mine = names_by_scope.get(scope_id)
-        if mine is None or incomplete or global_status == "unreadable":
-            return None
-        elsewhere: set[str] = set()
-        for other, names in names_by_scope.items():
-            if other != scope_id and names:
-                elsewhere.update(names)
-        lonely = sorted({name for name in mine if name not in elsewhere}, key=str.lower)
-        return {"count": len(lonely), "names": lonely[:ONLY_HERE_NAMES]}
-
-    agents: list[dict] = []
-    for agent in known_agents():
-        tracked = agent.id in view.tracked
-        if tracked:
-            status, names = status_by_scope.get(agent.id), names_by_scope.get(agent.id)
-            if status is None:
-                status, names = count_skill_folders(agent.base, recursive=agent.recursive)
-        else:
-            status, names = count_skill_folders(agent.base, recursive=agent.recursive)
-        reads = _folders_read(agent.id, view.tracked, view.shared)
-        agents.append({
-            "id": agent.id, "name": agent.label, "kind": "known", "tracked": tracked,
-            "found": status == "ok", "folder": display_path(agent.base), "folder_status": status,
-            "skill_count": len(names) if names is not None else None,
-            "only_here": only_here(agent.id) if tracked else None,
-            "folders_read": reads,
-            "also_reads": [r for r in reads if not r["own"] and r["id"] != SHARED_ID],
-            "reads_shared": reads_shared(agent.id),
-            "count_projects": view.count.get(agent.id, True),
-            "has_project_folder": any(spec.consumer == agent.id for spec in project_scope_specs()),
-            "project_folder": None,
-        })
-    for custom in view.customs:
-        base = expand_path(custom["folder"])
-        tracked = custom["id"] in view.tracked
-        status, names = (status_by_scope.get(custom["id"]), names_by_scope.get(custom["id"])) if tracked else (None, None)
-        if not custom_folder_safe(base):
-            status, names = "outside-home", None
-        elif status is None:
-            status, names = count_skill_folders(base, recursive=False)
-        agents.append({
-            "id": custom["id"], "name": custom["name"], "kind": "custom", "tracked": tracked,
-            "found": status == "ok", "folder": custom["folder"], "folder_status": status,
-            "skill_count": len(names) if names is not None else None,
-            "only_here": only_here(custom["id"]) if tracked and status == "ok" else None,
-            "folders_read": [{"id": custom["id"], "name": custom["name"], "path": custom["folder"],
-                              "own": True, "tracked": tracked}],
-            "also_reads": [], "reads_shared": False,
-            "count_projects": view.count.get(custom["id"], True),
-            "has_project_folder": bool(custom.get("project_folder")),
-            "project_folder": custom.get("project_folder"),
-        })
-    shared_scope = next(s for s in scopes.builtin_agent_scopes() if s.id == SHARED_ID)
-    shared_status, shared_names = (status_by_scope.get(SHARED_ID), names_by_scope.get(SHARED_ID))
-    if shared_status is None:
-        shared_status, shared_names = count_skill_folders(shared_scope.base, recursive=True)
-    shared = {
-        "id": SHARED_ID, "name": SHARED_LABEL, "shown": view.shared,
-        "read_by": [a.id for a in known_agents() if a.id in view.tracked and reads_shared(a.id)],
-        "folder": display_path(shared_scope.base), "folder_status": shared_status,
-        "found": shared_status == "ok",
-        "skill_count": len(shared_names) if shared_names is not None else None,
-        "only_here": only_here(SHARED_ID) if view.shared else None,
-    }
-    folders = document["projects"]["folders"] if state == "ok" else ([view.showing] if view.showing else [])
-    custom_specs = [(f"Project {c['id']}", c["project_folder"], False, c["id"])
-                    for c in view.customs if c.get("project_folder")]
-    projects = [_project_report(folder, view.showing, custom_specs) for folder in folders]
-    newly = []
-    if state == "ok" and agents_doc["chosen"]:
-        seen = set(agents_doc["seen"]) | set(agents_doc["tracked"])
-        for row in agents:
-            if row["kind"] == "known" and not row["tracked"] and row["found"] and row["id"] not in seen:
-                newly.append({"id": row["id"], "name": row["name"], "skill_count": row["skill_count"]})
-    copies = sorted(p.name for p in Path(data_dir).glob("tracking.broken-*.json"))
+    folders = _FolderNames(view, Path(store_skills_dir))
+    agents = [_known_agent_row(agent, view, folders) for agent in known_agents()]
+    agents += [_custom_agent_row(custom, view, folders) for custom in view.customs]
+    project_folders = document["projects"]["folders"] if saved else ([view.showing] if view.showing else [])
+    custom_specs = _project_specs(view.customs)
+    groups = dict(document["tool_groups"]) if saved else {group: True for group in TOOL_GROUPS}
     return {
         "file": {"state": state, "reason": reason, "path": str(settings_path(data_dir)),
-                 "copies": copies[-5:]},
+                 "copies": sorted(p.name for p in Path(data_dir).glob("tracking.broken-*.json"))[-5:]},
         "settings": document,
-        "revision": document["revision"] if state == "ok" else 0,
+        "revision": document["revision"] if saved else 0,
         "tracked": sorted(view.tracked),
         "agents": agents,
-        "shared": shared,
-        "projects": projects,
+        "shared": _shared_row(view, folders),
+        "projects": [_project_report(folder, view.showing, custom_specs) for folder in project_folders],
         "showing": view.showing,
         "startup_folder": display_path(scopes._cwd()),
-        "tool_groups": dict(document["tool_groups"]) if state == "ok" else {g: True for g in TOOL_GROUPS},
-        "newly_found": newly,
+        "tool_groups": groups,
+        "newly_found": _newly_found(document["agents"], agents) if saved else [],
         "summary": {
             "agents_tracked": sum(1 for a in agents if a["tracked"]),
             "agents_total": len(agents),
-            "project_folders": len(projects),
-            "tool_groups_on": sum(1 for g in TOOL_GROUPS
-                                  if (document["tool_groups"] if state == "ok" else {}).get(g, True)),
+            "project_folders": len(project_folders),
+            "tool_groups_on": sum(1 for group in TOOL_GROUPS if groups.get(group, True)),
         },
     }
 
@@ -780,9 +791,7 @@ def check_folder(data_dir: Path, store_skills_dir: Path, data: dict) -> dict:
     else:
         problems = _project_folder_problems(path, document, ignore)
         if not problems:
-            customs = [(f"Project {c['id']}", c["project_folder"], False, c["id"])
-                       for c in document["custom_agents"] if c.get("project_folder")]
-            report_row = _project_report(display_path(path), None, customs)
+            report_row = _project_report(display_path(path), None, _project_specs(document["custom_agents"]))
             result["preview"] = {"skill_folders": report_row["skill_folders"],
                                  "skill_count": report_row["skill_count"] or 0}
     result["problems"] = problems

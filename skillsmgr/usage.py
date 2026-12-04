@@ -39,6 +39,8 @@ MAX_SECONDS = 5.0
 MAX_EVENTS = 100_000
 MAX_CACHE_BYTES = 64 * 1024 * 1024
 _AGENTS = ("claude-code", "codex", "commandcode", "gemini", "opencode")
+_CACHE_FIELDS = ("counts", "watermarks", "seen", "coverage")
+_DIGEST_RE = re.compile(r"[0-9a-f]{64}")
 # Windows text-mode descriptors would translate CRLF and invalidate byte offsets.
 _READ_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
 
@@ -258,55 +260,48 @@ def _valid_daily_count(value):
     )
 
 
+def _is_agent_key(key) -> bool:
+    """``<agent>\\0<sha256>``, the key of one seen event or one transcript watermark."""
+    agent, separator, digest = key.partition("\0") if isinstance(key, str) else ("", "", "")
+    return bool(separator) and agent in _AGENTS and _DIGEST_RE.fullmatch(digest) is not None
+
+
+def _valid_count_item(key, item) -> bool:
+    return (isinstance(item, dict) and item.get("agent") in _AGENTS
+            and isinstance(item.get("name"), str) and _valid_name(item["name"]) is not None
+            and key == item["agent"] + "\0" + item["name"]
+            and isinstance(item.get("by_day"), dict)
+            and all(_is_cache_day(day) and _valid_daily_count(daily) for day, daily in item["by_day"].items()))
+
+
+def _valid_cache(obj: dict) -> bool:
+    return (
+        obj.get("version") == 1
+        and all(isinstance(obj.get(key), dict) for key in (*_CACHE_FIELDS, "root_bindings"))
+        and all(_valid_count_item(key, item) for key, item in obj["counts"].items())
+        and all(_is_agent_key(key) and _is_cache_day(day) for key, day in obj["seen"].items())
+        and all(agent in _AGENTS and isinstance(digest, str) and _DIGEST_RE.fullmatch(digest)
+                for agent, digest in obj["root_bindings"].items())
+        and all(_is_agent_key(key) and isinstance(value, dict) for key, value in obj["watermarks"].items())
+    )
+
+
+def _empty_cache(**extra) -> dict:
+    return {"version": 1, **{field: {} for field in _CACHE_FIELDS}, "root_bindings": {}, **extra}
+
+
 def _load_cache(directory: Path) -> dict:
-    path = directory / "counts.json"
     try:
-        raw = read_regular_file(path, MAX_CACHE_BYTES, follow_symlinks=False)
+        raw = read_regular_file(directory / "counts.json", MAX_CACHE_BYTES, follow_symlinks=False)
         obj = json.loads(raw.decode("utf-8"))
-        if not isinstance(obj, dict):
-            raise ValueError("cache must be an object")
     except FileNotFoundError:
-        return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {}, "root_bindings": {}}
+        return _empty_cache()
     except (OSError, ValueError, RecursionError):
-        return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {},
-                "cache_status": "invalid"}
-    if obj.get("version") != 1:
-        return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {},
-                "cache_status": "invalid"}
-    obj.setdefault("root_bindings", {})
-    for key in ("counts", "watermarks", "seen", "coverage", "root_bindings"):
-        if not isinstance(obj.get(key), dict):
-            return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {},
-                    "cache_status": "invalid"}
-    if any(not isinstance(key, str) or not isinstance(value, dict) or value.get("agent") not in _AGENTS
-           or not isinstance(value.get("name"), str) or _valid_name(value.get("name")) is None
-           or key != value.get("agent", "") + "\0" + value.get("name", "")
-           or not isinstance(value.get("by_day"), dict) for key, value in obj["counts"].items()):
-        return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {},
-                "cache_status": "invalid"}
-    if any(not _is_cache_day(day) or not _valid_daily_count(daily)
-           for item in obj["counts"].values() for day, daily in item["by_day"].items()):
-        return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {},
-                "cache_status": "invalid"}
-    if any(not isinstance(key, str) or "\0" not in key
-           or key.split("\0", 1)[0] not in _AGENTS
-           or not re.fullmatch(r"[0-9a-f]{64}", key.split("\0", 1)[1])
-           or not _is_cache_day(day)
-           for key, day in obj["seen"].items()):
-        return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {},
-                "cache_status": "invalid"}
-    if any(agent not in _AGENTS or not isinstance(digest, str)
-           or not re.fullmatch(r"[0-9a-f]{64}", digest)
-           for agent, digest in obj["root_bindings"].items()):
-        return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {},
-                "cache_status": "invalid"}
-    if any(not isinstance(key, str) or "\0" not in key
-           or key.split("\0", 1)[0] not in _AGENTS
-           or not re.fullmatch(r"[0-9a-f]{64}", key.split("\0", 1)[1])
-           or not isinstance(value, dict)
-           for key, value in obj["watermarks"].items()):
-        return {"version": 1, "counts": {}, "watermarks": {}, "seen": {}, "coverage": {},
-                "cache_status": "invalid"}
+        return _empty_cache(cache_status="invalid")
+    if isinstance(obj, dict):
+        obj.setdefault("root_bindings", {})
+    if not isinstance(obj, dict) or not _valid_cache(obj):
+        return _empty_cache(cache_status="invalid")
     positions = obj.get("walk_positions")
     obj["walk_positions"] = {
         agent: offset for agent, offset in positions.items()
@@ -820,6 +815,96 @@ def _cached_coverage(cache, agent):
     return state
 
 
+def _retain_days(cache: dict, cutoff: str, today: str) -> None:
+    """Drop counts and seen events outside the retention window."""
+    for key, item in list(cache["counts"].items()):
+        retained = {day: n for day, n in item["by_day"].items() if cutoff <= day <= today}
+        if retained:
+            cache["counts"][key] = {"agent": item["agent"], "name": item["name"], "by_day": retained}
+        else:
+            del cache["counts"][key]
+    cache["seen"] = {key: day for key, day in cache["seen"].items() if cutoff <= day <= today}
+
+
+def _scan_agents(cache: dict, roots: dict[str, Path], cutoff: str, today: str, home: Path | None) -> dict:
+    """Scan each agent within one shared time and byte budget; return coverage per agent.
+
+    When the budget runs out, the next refresh starts with the agent after this
+    run's first one, so a large source cannot starve the others.
+    """
+    order = list(roots)
+    if len(order) > 1 and cache.get("next_scan_agent") in order:
+        first = order.index(cache["next_scan_agent"])
+        order = order[first:] + order[:first]
+    counts, seen = cache["counts"], cache["seen"]
+    deadline = time.monotonic() + MAX_SECONDS
+    bytes_left = MAX_SCAN_BYTES
+    coverage = {}
+    for agent in order:
+        if bytes_left <= 0 or time.monotonic() >= deadline:
+            # The source's saved file position stays as it was.
+            state, consumed = _unavailable_coverage("partial"), 0
+            state["parser_versions"] = [PARSER_VERSION]
+        elif agent == "opencode":
+            state, consumed = _scan_opencode(roots[agent], counts, seen, deadline, bytes_left, cutoff, today)
+        else:
+            state, consumed = _scan_text_agent(
+                agent, roots[agent], cache, counts, seen, deadline, bytes_left, cutoff, today, home=home
+            )
+        bytes_left = max(0, bytes_left - consumed)
+        _describe_observation(state)
+        if cache.get("cache_status") == "invalid":
+            state["status"] = "partial"
+            state["cache_recovered_from_transcripts"] = True
+        coverage[agent] = cache["coverage"][agent] = state
+    if len(order) > 1:
+        if bytes_left <= 0 or time.monotonic() >= deadline:
+            cache["next_scan_agent"] = order[1]
+        else:
+            cache.pop("next_scan_agent", None)
+    return coverage
+
+
+def _count_row(item: dict, min_day: str) -> dict | None:
+    """One skill's report row: aggregates only, never IDs, paths, text or arguments."""
+    by_day = {day: n if isinstance(n, dict) else {"explicit": n}
+              for day, n in item["by_day"].items() if day >= min_day}
+    if not by_day:
+        return None
+    return {"agent": item["agent"], "name": item["name"],
+            "explicit": sum(n.get("explicit", 0) for n in by_day.values()),
+            "inferred": sum(n.get("inferred", 0) for n in by_day.values()),
+            "by_day": {day: sum(n.values()) for day, n in by_day.items()},
+            "first_seen": min(by_day), "last_seen": max(by_day)}
+
+
+def _agent_problems(cache: dict, requested: list[str], initial_consents: dict, consents: dict,
+                    home: Path | None, refresh: bool) -> dict[str, str | None]:
+    """Why each agent has no usable evidence, or ``None``.
+
+    Cached evidence belongs to the folder it was read from.  A refresh drops
+    evidence from another folder and binds the cache to the consented one.
+    """
+    configured = {agent: str(root.absolute()) for agent, root in _roots(home).items()}
+    bindings = cache["root_bindings"]
+    problems: dict[str, str | None] = {}
+    for agent in requested:
+        if agent not in consents:
+            problems[agent] = "no-consent"
+            continue
+        if configured.get(agent) != consents[agent]:
+            problems[agent] = "configuration-changed" if agent in configured else "source-unavailable"
+            continue
+        binding = _root_binding(consents[agent])
+        moved = initial_consents.get(agent) != consents[agent] or bindings.get(agent, binding) != binding
+        if refresh:
+            if moved:
+                _clear_agent_evidence(cache, agent)
+            bindings[agent] = binding
+        problems[agent] = "cache-root-mismatch" if moved and not refresh else None
+    return problems
+
+
 def _report_unlocked(data_dir: Path | str | None = None, agents: Sequence[str] | None = None,
                      *, days: int = 90, refresh: bool = False, home: Path | None = None) -> dict:
     """Return skill counts and per-agent scan coverage, reading only consented roots."""
@@ -827,110 +912,32 @@ def _report_unlocked(data_dir: Path | str | None = None, agents: Sequence[str] |
         raise UsageError("days must be between 1 and 400")
     directory = _usage_dir(data_dir)
     exists = _ensure_private_usage_dir(directory)
+    # Consent is read on both sides of the cache, so a change made meanwhile shows as a mismatch.
     initial_consents = _load_consent(directory) if exists else {}
     cache = _load_cache(directory)
     consents = _load_consent(directory) if exists else {}
-    requested = list(agents) if agents else list(_AGENTS)
-    if any(agent not in _AGENTS for agent in requested):
+    if any(agent not in _AGENTS for agent in agents or ()):
         raise UsageError("unsupported agent requested")
-    requested = list(dict.fromkeys(requested))
-    configured_roots = {agent: str(root.absolute()) for agent, root in _roots(home).items()}
-    active_agents = {agent for agent in requested if agent in consents and configured_roots.get(agent) == consents[agent]}
-    bindings = cache.setdefault("root_bindings", {})
-    mismatched = {agent for agent in active_agents if (
-        initial_consents.get(agent) != consents[agent]
-        or (agent in bindings and bindings[agent] != _root_binding(consents[agent]))
-    )}
+    requested = list(dict.fromkeys(agents or _AGENTS))
+    problems = _agent_problems(cache, requested, initial_consents, consents, home, refresh)
+    usable = [agent for agent in requested if problems[agent] is None]
+    today = _utc_now().date()
+    cutoff = (today - _dt.timedelta(days=RETENTION_DAYS - 1)).isoformat()
+    _retain_days(cache, cutoff, today.isoformat())
+    coverage = {agent: _unavailable_coverage(problem) for agent, problem in problems.items() if problem}
     if refresh:
-        for agent in mismatched:
-            _clear_agent_evidence(cache, agent)
-        for agent in active_agents:
-            bindings[agent] = _root_binding(consents[agent])
-        mismatched.clear()
-    reportable_agents = active_agents - mismatched
-    counts, seen = cache["counts"], cache["seen"]
-    now = _utc_now()
-    today = now.date().isoformat()
-    cutoff = (now.date() - _dt.timedelta(days=RETENTION_DAYS - 1)).isoformat()
-    for key, item in list(counts.items()):
-        retained = {day: n for day, n in item["by_day"].items() if cutoff <= day <= today}
-        if retained:
-            counts[key] = {"agent": item["agent"], "name": item["name"], "by_day": retained}
-        else:
-            del counts[key]
-    seen = {key: day for key, day in seen.items() if cutoff <= day <= today}
-    deadline = time.monotonic() + MAX_SECONDS
-    bytes_left = MAX_SCAN_BYTES
-    coverage = {}
-    scan_order = requested
-    active_order = [agent for agent in requested if agent in active_agents]
-    next_agent = cache.get("next_scan_agent")
-    if refresh and len(active_order) > 1 and next_agent in active_order:
-        first = active_order.index(next_agent)
-        active_order = active_order[first:] + active_order[:first]
-        scan_order = active_order + [agent for agent in requested if agent not in active_agents]
-    for agent in scan_order:
-        if agent not in consents:
-            coverage[agent] = _unavailable_coverage("no-consent")
-            continue
-        root = Path(consents[agent])
-        if agent not in active_agents:
-            status = "configuration-changed" if agent in configured_roots else "source-unavailable"
-            coverage[agent] = _unavailable_coverage(status)
-            continue
-        if agent in mismatched:
-            coverage[agent] = _unavailable_coverage("cache-root-mismatch")
-            continue
-        if not refresh:
-            coverage[agent] = _cached_coverage(cache, agent)
-            continue
-        if bytes_left <= 0 or time.monotonic() >= deadline:
-            # Leave the source's saved file position intact when another
-            # agent consumed the shared budget before this one could start.
-            state, consumed = _unavailable_coverage("partial"), 0
-            state["parser_versions"] = [PARSER_VERSION]
-        elif agent == "opencode":
-            state, consumed = _scan_opencode(root, counts, seen, deadline, bytes_left, cutoff, today)
-        else:
-            state, consumed = _scan_text_agent(
-                agent, root, cache, counts, seen, deadline, bytes_left, cutoff, today, home=home
-            )
-        bytes_left = max(0, bytes_left - consumed)
-        _describe_observation(state)
-        if cache.get("cache_status") == "invalid":
-            state["status"] = "partial"
-            state["cache_recovered_from_transcripts"] = True
-        coverage[agent] = state
-        cache["coverage"][agent] = state
-    if refresh and len(active_order) > 1:
-        if bytes_left <= 0 or time.monotonic() >= deadline:
-            cache["next_scan_agent"] = active_order[1]
-        else:
-            cache.pop("next_scan_agent", None)
-    # Only report aggregates for requested agents; never include IDs, paths, text, or arguments.
-    min_day = (now.date() - _dt.timedelta(days=days - 1)).isoformat()
-    rows = []
-    for item in counts.values():
-        if item["agent"] not in reportable_agents:
-            continue
-        by_day = {day: n for day, n in item.get("by_day", {}).items() if day >= min_day}
-        if not by_day:
-            continue
-        explicit = sum((n.get("explicit", 0) if isinstance(n, dict) else n) for n in by_day.values())
-        inferred = sum(n.get("inferred", 0) for n in by_day.values() if isinstance(n, dict))
-        rows.append({"agent": item["agent"], "name": item["name"],
-                     "explicit": explicit, "inferred": inferred,
-                     "by_day": {day: sum(n.values()) if isinstance(n, dict) else n for day, n in by_day.items()},
-                     "first_seen": min(by_day), "last_seen": max(by_day)})
-    rows.sort(key=lambda row: (row["agent"], row["name"]))
-    # Store counts by kind explicitly for correct day-bucket rollups.
-    cache["counts"] = counts
-    cache["seen"] = seen
+        coverage |= _scan_agents(cache, {agent: Path(consents[agent]) for agent in usable},
+                                 cutoff, today.isoformat(), home)
+    else:
+        coverage |= {agent: _cached_coverage(cache, agent) for agent in usable}
+    min_day = (today - _dt.timedelta(days=days - 1)).isoformat()
+    rows = [_count_row(item, min_day) for item in cache["counts"].values() if item["agent"] in usable]
     if consents and refresh:
         _ensure_private_usage_dir(directory, create=True)
         cache.pop("cache_status", None)
         _write_json(directory / "counts.json", cache)
-    return {"consented": sorted(consents), "coverage": {agent: coverage[agent] for agent in requested}, "counts": rows,
+    return {"consented": sorted(consents), "coverage": {agent: coverage[agent] for agent in requested},
+            "counts": sorted(filter(None, rows), key=lambda row: (row["agent"], row["name"])),
             "days": days, "parser_version": PARSER_VERSION}
 
 
