@@ -117,7 +117,7 @@
     }
     if (route.screen === "new") return "New skill";
     if (route.page === "tools" && route.tool !== "tools") {
-      return window.SkillsV2Model.toolItems.find((tool) => tool.id === route.tool)?.name || titles.tools;
+      return window.SkillsV2Model.toolItem(route.tool)?.name || titles.tools;
     }
     return titles[route.page];
   }

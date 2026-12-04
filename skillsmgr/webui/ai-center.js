@@ -188,7 +188,7 @@
     methods: {
       /* The page's one-line purpose, from the shared tool catalog, so a page
        * reached with AI off still says what it is for. */
-      toolItem(id) { return (window.SkillsV2Model.toolItems || []).find((t) => t.id === id); },
+      toolItem(id) { return window.SkillsV2Model.toolItem(id); },
       toolName(id) { return this.toolItem(id)?.name || ""; },
       toolLede(id) { return this.toolItem(id)?.text || ""; },
       pct,
@@ -477,7 +477,7 @@
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working… model calls can take a minute.</p>
 
       <template v-if="page==='ai-settings'">
-        <h1 class="h1" id="h1" tabindex="-1">Connection</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Connect your own model to test and improve how agents pick your skills. Off until you choose a provider.</p>
         <section class="card tp-panel" aria-labelledby="ai-conn-h">
           <header class="tp-panel-h"><h2 id="ai-conn-h">Model connection</h2>
@@ -517,7 +517,7 @@
         </section>
       </template>
 
-      <template v-else-if="!configured && settings && page !== 'ai-conflicts' && page !== 'ai-port' && page !== 'ai-explain'">
+      <template v-else-if="!configured && settings && !toolItem(page)?.localFirst">
         <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) || 'AI assist' }}</h1>
         <p class="lede">{{ toolLede(page) }}</p>
         <section class="card tp-panel ai-off" aria-labelledby="ai-off-h">
@@ -531,7 +531,7 @@
       </template>
 
       <template v-else-if="page==='ai-trigger'">
-        <h1 class="h1" id="h1" tabindex="-1">Trigger test</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Simulate which skill your configured model selects for a request, using an observed list of skill names and descriptions.</p>
         <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
         <section class="card tp-panel" aria-labelledby="ai-tt-h">
@@ -605,7 +605,7 @@
       </template>
 
       <template v-else-if="page==='ai-concise'">
-        <h1 class="h1" id="h1" tabindex="-1">Shorten a skill</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Ask for a shorter primary document. Any new reference files and the exact folder change go through the normal source-update review.</p>
         <section class="card tp-panel" aria-labelledby="ai-concise-form-h">
           <h2 id="ai-concise-form-h">Choose the exact skill copy</h2>
@@ -637,7 +637,7 @@
       </template>
 
       <template v-else-if="page==='ai-draft'">
-        <h1 class="h1" id="h1" tabindex="-1">Draft a skill</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Describe a task or workflow. The draft is checked and tested against the selected scope before it can fill the New skill form.</p>
         <section class="card tp-panel" aria-labelledby="ai-draft-h">
           <h2 id="ai-draft-h">Describe the skill</h2>
@@ -685,7 +685,7 @@
       </template>
 
       <template v-else-if="page==='ai-explain'">
-        <h1 class="h1" id="h1" tabindex="-1">Explain risk findings</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">The pattern scanner runs first, without AI, over one installed skill. Your model then gives a second opinion on each finding. An opinion is shown beside its finding and never changes its severity; calling something a false positive needs a quote from the file.</p>
         <section class="card tp-panel" aria-labelledby="ai-ex-h">
           <h2 id="ai-ex-h">Choose a skill</h2>
@@ -714,7 +714,7 @@
       </template>
 
       <template v-else-if="page==='ai-port'">
-        <h1 class="h1" id="h1" tabindex="-1">Porting notes</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Before copying a skill to another agent: which of its settings that agent does not document, and which parts of its text assume a particular agent. The facts are found without AI; your model only explains them.</p>
         <section class="card tp-panel" aria-labelledby="ai-po-h">
           <h2 id="ai-po-h">Choose a skill and a target</h2>
@@ -742,7 +742,7 @@
       </template>
 
       <template v-else-if="page==='ai-ask'">
-        <h1 class="h1" id="h1" tabindex="-1">Ask your library</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Describe a task in your own words and get the skills that fit it. Every suggested skill is checked against your real library.</p>
         <section class="card tp-panel" aria-labelledby="ai-ask-h">
           <h2 id="ai-ask-h" class="sr-only">Question</h2>
@@ -771,7 +771,7 @@
       </template>
 
       <template v-else-if="page==='ai-profile'">
-        <h1 class="h1" id="h1" tabindex="-1">Suggest a profile</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Use repository structure to suggest a named set of existing skills. You can edit it before saving; this does not apply settings or change any skills.</p>
         <section class="card tp-panel" aria-labelledby="ai-profile-setup-h">
           <h2 id="ai-profile-setup-h">Choose project and scope</h2>
@@ -811,7 +811,7 @@
       </template>
 
       <template v-else-if="page==='ai-evals'">
-        <h1 class="h1" id="h1" tabindex="-1">Does it help?</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Runs a skill's own <code>evals/evals.json</code> cases through your model twice, with and without the skill, and grades both with the cases' own assertions. Results are saved in the skill's eval workspace.</p>
         <section class="card tp-panel" aria-labelledby="ai-ev-h">
           <h2 id="ai-ev-h">Choose a skill</h2>
@@ -842,7 +842,7 @@
       </template>
 
       <template v-else-if="page==='ai-ablate'">
-        <h1 class="h1" id="h1" tabindex="-1">Does it earn its place?</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Runs a skill's own <code>evals/evals.json</code> cases with the whole skill and without one section, or without the skill at all. If results are not worse without it, removal is proposed: ties go to removal. Nothing changes until you review and save.</p>
         <section class="card tp-panel" aria-labelledby="ai-ab-h">
           <h2 id="ai-ab-h">Choose what to test</h2>
@@ -883,7 +883,7 @@
       </template>
 
       <template v-else-if="page==='ai-conflicts'">
-        <h1 class="h1" id="h1" tabindex="-1">Contradiction check</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Finds lines in CLAUDE.md, AGENTS.md and GEMINI.md that may disagree with each other or with your skills. Finding candidates uses word patterns only and sends nothing. Optionally, your model judges the top pairs.</p>
         <section class="card tp-panel" aria-labelledby="ai-cf-h">
           <h2 id="ai-cf-h">Set up</h2>
@@ -927,7 +927,7 @@
       </template>
 
       <template v-else-if="page==='ai-budget'">
-        <h1 class="h1" id="h1" tabindex="-1">Fit the listing budget</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Propose shorter descriptions to fit an estimated listing budget, then compare their simulated selection rates with the original descriptions.</p>
         <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
         <section class="card tp-panel" aria-labelledby="ai-bu-h">
@@ -967,7 +967,7 @@
       </template>
 
       <template v-else-if="page==='ai-overlap'">
-        <h1 class="h1" id="h1" tabindex="-1">Overlap check</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Pairs of skills an agent could confuse, or whose instructions contradict each other. Each pair is judged twice with the order swapped, and quoted conflicts must appear word for word in the files.</p>
         <section class="card tp-panel" aria-labelledby="ai-ov-h">
           <h2 id="ai-ov-h">Set up</h2>
@@ -1004,7 +1004,7 @@
       </template>
 
       <template v-else-if="page==='ai-improve'">
-        <h1 class="h1" id="h1" tabindex="-1">Improve a description</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Your model proposes new descriptions, then each one is re-tested against prompts it never saw. Only a measurable improvement is recommended.</p>
         <section class="card tp-panel" aria-labelledby="ai-im-h">
           <h2 id="ai-im-h">Choose a skill</h2>

@@ -588,10 +588,10 @@
       { id: "ai-budget", name: "Fit the listing budget", text: "Try shorter descriptions and compare how often your model picks each skill in a simulation.", commandLabel: "AI fit listing budget" },
       { id: "ai-evals", name: "Does it help?", text: "Run the same requests with and without a skill, then compare results against its test checks.", commandLabel: "AI eval runner" },
       { id: "ai-ablate", name: "Does it earn its place?", text: "Test a skill or one section by removing it; removal is proposed when results are not worse.", commandLabel: "AI ablate and retire" },
-      { id: "ai-conflicts", name: "Contradiction check", text: "Find lines in CLAUDE.md and AGENTS.md that may disagree with each other or your skills.", commandLabel: "Contradiction check" },
+      { id: "ai-conflicts", name: "Contradiction check", text: "Find lines in CLAUDE.md and AGENTS.md that may disagree with each other or your skills.", commandLabel: "Contradiction check", localFirst: true },
       { id: "ai-overlap", name: "Overlap check", text: "Find skills that compete for the same requests or give conflicting instructions.", commandLabel: "AI overlap check" },
-      { id: "ai-explain", name: "Explain risk findings", text: "Scan an installed skill for risky patterns, then get a second opinion that can only demote a finding.", commandLabel: "AI explain risk findings" },
-      { id: "ai-port", name: "Porting notes", text: "See what changes when another agent reads a skill, from documented facts.", commandLabel: "AI porting notes" },
+      { id: "ai-explain", name: "Explain risk findings", text: "Scan an installed skill for risky patterns, then get a second opinion that can only demote a finding.", commandLabel: "AI explain risk findings", localFirst: true },
+      { id: "ai-port", name: "Porting notes", text: "See what changes when another agent reads a skill, from documented facts.", commandLabel: "AI porting notes", localFirst: true },
     ] },
   ].map((group) => Object.freeze({ ...group, items: Object.freeze(group.items.map((item) => Object.freeze(item))) }));
   const toolItems = Object.freeze(toolGroups.flatMap((group) => group.items));
@@ -731,7 +731,7 @@
   window.SkillsV2Model = Object.freeze({
     agentMark, scopeName, placeName, plural, join, words, titleCase, homePath, BATCH_LIMIT, build, STATUS, BROKEN_WHY, validName,
     tableAgents, squareCamps, squareStatus, squareStatuses, rowVerdict, attentionItems,
-    toolGroups: Object.freeze(toolGroups), toolItems, toolIds, advancedGroups,
+    toolGroups: Object.freeze(toolGroups), toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
     diffLines, changes, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
   });
 })();

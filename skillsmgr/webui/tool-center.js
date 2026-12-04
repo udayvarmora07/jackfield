@@ -42,7 +42,9 @@
               <p v-for="(n,i) in (${ev}.egress||[])" :key="'g'+i" class="tp-fine">Data sent: {{n}}.</p>
             </section>`;
 
-  const { toolGroups: TOOL_GROUPS, toolItems: TOOL_ITEMS } = window.SkillsV2Model;
+  const { toolGroups: TOOL_GROUPS, toolItem: toolById, advancedGroups: ADVANCED_GROUPS } = window.SkillsV2Model;
+  /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
+  const alwaysAvailable = (id) => id === 'settings' || id === 'recovery-extra';
 
   const ToolCenter = {
     props: {page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
@@ -64,16 +66,16 @@
        * so a bulk import is one row, not a screen of identical lines. A single
        * event stays a plain row; the names stay reachable in a native <details>. */
       historyGroups(){const out=[];for(const row of (this.history||[])){const minute=String(row.at||'').slice(0,16);const last=out[out.length-1];if(last&&last.action===row.action&&last.minute===minute&&row.action){last.rows.push(row);}else{out.push({action:row.action,minute,at:row.at,rows:[row]});}}return out;},
-      /* Settings belongs to no switchable group, so it always stays in the nav. */
-      toolGroups(){return TOOL_GROUPS.map(g=>(this.groupsOn||{})[g.key]===false?{...g,items:g.items.filter(i=>i.id==='settings')}:g).filter(g=>g.items.length);},
-      offGroup(){if(this.page==='settings'||this.page==='recovery-extra')return null;const g=TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page));return g&&(this.groupsOn||{})[g.key]===false?g:null;},
-      offGroupName(){const g=this.offGroup;return g?{add:'Add skills',inspect:'Check my setup',ai:'AI assist'}[g.key]:'';},
+      toolGroups(){return TOOL_GROUPS.map(g=>(this.groupsOn||{})[g.key]===false?{...g,items:g.items.filter(i=>alwaysAvailable(i.id))}:g).filter(g=>g.items.length);},
+      offGroup(){if(alwaysAvailable(this.page))return null;const g=TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page));return g&&(this.groupsOn||{})[g.key]===false?g:null;},
+      offGroupName(){const g=this.offGroup;return g?ADVANCED_GROUPS.find(x=>x.key===g.key).label:'';},
       availableToolPage() {
-        if (this.page === 'settings' || this.page === 'recovery-extra') return this.page;
+        if (alwaysAvailable(this.page)) return this.page;
         return this.trackingReady !== false && !this.trackingError && !this.offGroup ? this.page : null;
       },
+      toolLede() { return toolById(this.page)?.text || ''; },
       toolName() {
-        return TOOL_ITEMS.find(item => item.id === this.page)?.name || 'Advanced';
+        return toolById(this.page)?.name || 'Advanced';
       },
       doctorSummary() {
         const r = this.doctorReport;
@@ -514,12 +516,12 @@
         <div v-else class="tp-acts"><p class="tp-fine" role="alert">Could not read tool group settings.</p><button type="button" class="btn btn-line" @click="$emit('retry-tracking')">Retry settings</button></div>
       </template>
       <template v-else-if="page==='instances'">
-        <h1 class="h1" id="h1" tabindex="-1">Skill copies</h1>
-        <p class="lede">Select exact copies to manage files, tags and profiles.</p>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
+        <p class="lede">{{toolLede}}</p>
         <slot name="instances"></slot>
       </template>
       <template v-else-if="page==='doctor'">
-        <h1 class="h1" id="h1" tabindex="-1">Doctor</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Compare your library index with the files on disk and check the skill documents and settings Jackfield can read.</p>
         <div class="tp-acts">
           <button type="button" class="btn btn-ink" :aria-disabled="loading.doctorReport || null" @click="loadDoctor">{{error ? 'Try again' : doctorReport ? 'Run again' : 'Run Doctor'}}</button>
@@ -561,7 +563,7 @@
       </template>
 
       <template v-else-if="page==='install'">
-        <h1 class="h1" id="h1" tabindex="-1">Install</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Bring a skill in from the skills.sh registry, a package command, or a folder on this computer. Review each source before installing.</p>
         <div class="seg tp-tabs" role="group" aria-label="Install source">
           <button v-for="t in [['registry','Registry'],['runner','Package command'],['folder','Local folder']]" :key="t[0]" type="button" :aria-pressed="tab===t[0]" @click="switchInstallTab(t[0])">{{t[1]}}</button>
@@ -689,7 +691,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='profiles'">
-        <h1 class="h1" id="h1" tabindex="-1">Profiles</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">A named set of skills you want switched on together, for example “frontend work”. Applying one only turns on copies that already exist — it never installs or turns anything off.</p>
         <div class="tp-split">
           <section class="tp-list" aria-labelledby="tp-prof-h">
@@ -753,7 +755,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='templates'">
-        <h1 class="h1" id="h1" tabindex="-1">Templates</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Starting documents for new skills. Saving a template does not create a skill.</p>
         <div class="tp-split">
           <section class="tp-list" aria-labelledby="tp-tl-h">
@@ -793,7 +795,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='quality'">
-        <h1 class="h1" id="h1" tabindex="-1">Quality</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">What the files say about your skills: broken documents, weak descriptions, copies that drifted apart. It does not certify safety or which copy an agent loads.</p>
         <section-jumps v-if="quality" :sections="qualitySections"></section-jumps>
         ${projectPicker('loadQuality')}
@@ -940,7 +942,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='workspaces'">
-        <h1 class="h1" id="h1" tabindex="-1">Where agents look</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Where each agent looks for skills, and what a given project folder adds. This is declared evidence — which copy an agent actually loads stays unknown.</p>
         ${projectPicker('loadWorkspace')}
         <template v-if="workspace">
@@ -989,7 +991,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='settings'">
-        <h1 class="h1" id="h1" tabindex="-1">Settings</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Appearance and scanning are stored in this browser only.</p>
         <section class="card tp-panel" aria-labelledby="tp-track-h">
           <h2 id="tp-track-h">What to track</h2>
@@ -1025,7 +1027,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='source-update'">
-        <h1 class="h1" id="h1" tabindex="-1">Update from folder</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Replace one exact copy of a skill with a newer folder, after reviewing every change. A snapshot of the whole folder is kept so you can roll back.</p>
         <ol class="tp-steps">
           <li :class="{done: !!selected}">
