@@ -1,11 +1,8 @@
-"""Read-only evidence for lockfiles written by the ``skills`` CLI.
+"""Read-only evidence for lockfiles written by the ``skills`` CLI: ``skills-lock.json``
+(project lock, versions 1 and 2) and ``.skill-lock.json`` (global lock, version 3).
 
-The filesystem remains the source of truth.  This module never writes, caches,
-or contacts the network: it only parses ``skills-lock.json`` (project lock,
-versions 1 and 2) and ``.skill-lock.json`` (global lock, version 3), compares each
-declared skill with its installed copy, and reports what the recorded hashes
-say.  A hash mismatch is evidence that bytes or ordering differ -- never proof
-of tampering or of an available update.
+A hash mismatch is evidence that bytes or ordering differ -- never proof of tampering or of
+an available update.
 """
 
 from __future__ import annotations
@@ -69,9 +66,8 @@ class LockfileTooLarge(LockfileError):
     """Raised when a skill folder exceeds the local hashing budget."""
 
 
-# One report request hashes at most this much in total, across every entry of
-# every lock. Without it the per-skill budget alone allowed ~500 x 64 MiB per
-# unauthenticated /api/doctor?hygiene=1 request (independent review, 2026-11-07).
+# One report request hashes at most this much across every lock; the per-skill budget alone
+# allowed ~500 x 64 MiB per unauthenticated /api/doctor?hygiene=1 request.
 MAX_REQUEST_HASH_FILES = 20_000
 MAX_REQUEST_HASH_BYTES = 256 * 1024 * 1024
 
@@ -97,7 +93,6 @@ _REQUEST_BUDGET: contextvars.ContextVar[_RequestBudget | None] = contextvars.Con
 
 @contextmanager
 def request_budget():
-    """Bound the total file and byte work of one lock request."""
     token = _REQUEST_BUDGET.set(_RequestBudget())
     try:
         yield
@@ -106,10 +101,6 @@ def request_budget():
 
 
 class _HashBudget:
-    """Shared per-skill file/byte budget for both hash algorithms.
-
-    It also charges the request-wide budget when one is active.
-    """
 
     __slots__ = ("files", "bytes", "request")
 
@@ -146,11 +137,7 @@ _WITHHELD_SOURCE = "source withheld (unparseable)"
 
 
 def _parse_source(text: str):
-    """Return ``(parsed_url, None)`` or ``(None, safe_label)``.
-
-    Anything that cannot be parsed and rebuilt is withheld rather than echoed,
-    because an unparsed string may still carry userinfo or a token.
-    """
+    """Unparsable strings are withheld rather than echoed: they may carry userinfo or a token."""
     if len(text) > 2048 or "\x00" in text:
         return None, _WITHHELD_SOURCE
     try:
@@ -163,7 +150,6 @@ def _parse_source(text: str):
 
 
 def safe_source_url(value: object) -> str:
-    """Return a credential-free source label with userinfo/query removed."""
     if not isinstance(value, str) or not value.strip():
         return ""
     text = value.strip()
@@ -178,7 +164,6 @@ def safe_source_url(value: object) -> str:
 
 
 def _directory_files(root: Path):
-    """Yield regular-file entries without following symlinks or skipped dirs."""
     stack = [root]
     while stack:
         directory = stack.pop()
@@ -250,7 +235,6 @@ def computed_folder_hash(directory: str | Path, order: str = "codepoint") -> str
 
 
 def portable_folder_hash(directory: str | Path) -> str:
-    """Hash a project skill using the upstream version 2 portable format."""
     root = Path(directory).expanduser()
     if not root.is_dir() or root.is_symlink():
         raise LockfileError("skill folder is not a readable directory")
@@ -348,11 +332,7 @@ def _git_tree_digest(directory: Path, budget: _HashBudget, as_enabled: bool = Fa
 
 
 def skill_folder_tree_sha(directory: str | Path, *, as_enabled: bool = False) -> str:
-    """Return the local git tree object SHA-1 for *directory*.
-
-    This is the same object hash GitHub reports as ``skillFolderHash`` for a
-    skill folder, computed with the standard library only.
-    """
+    """The object hash GitHub reports as ``skillFolderHash``, computed with the standard library."""
     root = Path(directory).expanduser()
     if not root.is_dir() or root.is_symlink():
         raise LockfileError("skill folder is not a readable directory")
@@ -429,7 +409,6 @@ def _load_lock_document(target: Path, kind: str) -> tuple[dict | None, dict | No
 
 
 def read_lock(path: str | Path, *, kind: str | None = None) -> dict:
-    """Parse one lockfile into a bounded, JSON-safe evidence record."""
     target = Path(path).expanduser()
     if kind is not None and kind not in _LOCK_VERSIONS:
         raise LockfileError(f"unsupported lock kind {kind!r}")
@@ -468,7 +447,6 @@ def read_lock(path: str | Path, *, kind: str | None = None) -> dict:
 def _source_label(entry: dict) -> dict:
     label = safe_source_url(entry.get("sourceUrl"))
     if not label:
-        # The fallback goes through the same credential stripping.
         label = safe_source_url(entry.get("source", ""))
     return {
         "label": label,
@@ -512,7 +490,6 @@ def _tree_outcome(directory: Path, recorded: str) -> tuple[str, str]:
 
 
 def _hash_outcome(directory: Path, entry: dict, mode: str) -> tuple[str, str]:
-    """Return ``(hash_status, hash_reason)`` for one installed copy."""
     if _unsafe_portable_root(directory, mode):
         return "unverifiable", "symlinked installed root"
     recorded_key = "computedHash" if mode in {"computed", "portable"} else "skillFolderHash"
@@ -581,7 +558,6 @@ def _declared_source_path(entry: dict) -> dict:
 
 
 def _installed_name_collisions(rows: list[dict], entries: list[dict]) -> list[dict]:
-    """Different lock keys can normalize to the same local folder name."""
     groups: dict[str, list[dict]] = {}
     for row, entry in zip(rows, entries):
         key = entry.get('installed_name', sanitize_name(entry['name']))
@@ -676,7 +652,6 @@ def _total_counts(locks: list[dict]) -> dict:
 
 
 def unavailable_evidence(reason: str) -> dict:
-    """Return the lockfile section shape when evidence cannot be gathered."""
     return {
         "policy": "read-only evidence; a hash mismatch is not a tampering verdict",
         "global": _unavailable_lock("global", reason),
@@ -724,7 +699,6 @@ def lockfile_evidence(
     project_root: str | Path | None = None,
     xdg_state_home: str | Path | None = None,
 ) -> dict:
-    """Build the read-only lockfile evidence section for a hygiene report."""
     if home is None:
         return unavailable_evidence("home directory is not resolvable")
     home_path = Path(home).expanduser()
