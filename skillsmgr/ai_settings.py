@@ -22,22 +22,40 @@ from .atomic_io import atomic_write_text, mutation_lock
 from .path_safety import mkdir_private
 
 
+_EFFORT_MODEL_RE = re.compile(
+    r"^claude-(?:(?:fable|mythos)-|(?:opus|sonnet|haiku)-[5-9]|opus-4-[5-9]|sonnet-4-6)")
+_REASONING_MODEL_RE = re.compile(r"^(?:gpt-5|o[1-9])(?!.*chat)")
+_OBSERVED_REASONING_MODELS = frozenset({"deepseek/deepseek-v4.1-flash", "meta/muse-ember"})
+
+
+def _openai_reasoning(model: str) -> bool:
+    return bool(_REASONING_MODEL_RE.match(model))
+
+
 #: Provider presets.  ``kind`` picks the request shape; ``env`` is checked
-#: before the stored key; ``key`` says whether a key is required.
+#: before the stored key; ``key`` says whether a key is required.  The optional
+#: predicates over a model id (see ``quirk``) are this table's description of
+#: provider behaviour: ``thinks`` (thinking shares the output allowance with the
+#: answer), ``reasoning_effort`` (sends ``reasoning_effort``) and
+#: ``cache_breakpoint`` (OpenRouter caches Claude only behind an explicit breakpoint).
 PROVIDERS: dict[str, dict] = {
     "anthropic": {
         "label": "Anthropic (Claude)", "kind": "anthropic",
         "base_url": "https://api.anthropic.com", "env": ("ANTHROPIC_API_KEY",),
         "key": True, "suggested_models": ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"),
+        "thinks": lambda model: bool(_EFFORT_MODEL_RE.match(model)),
     },
     "openai": {
         "label": "OpenAI", "kind": "openai", "base_url": "https://api.openai.com/v1",
         "env": ("OPENAI_API_KEY",), "key": True, "suggested_models": (),
         "json_mode": True, "max_tokens_field": "max_completion_tokens",
+        "thinks": lambda model: _openai_reasoning(model) or model in _OBSERVED_REASONING_MODELS,
+        "reasoning_effort": _openai_reasoning,
     },
     "openrouter": {
         "label": "OpenRouter", "kind": "openai", "base_url": "https://openrouter.ai/api/v1",
         "env": ("OPENROUTER_API_KEY",), "key": True, "suggested_models": (),
+        "cache_breakpoint": lambda model: model.startswith("anthropic/"),
     },
     "gemini": {
         "label": "Google Gemini", "kind": "openai",
@@ -126,6 +144,12 @@ def _is_loopback(host: str) -> bool:
         return ip_address(host.strip("[]")).is_loopback
     except ValueError:
         return False
+
+
+def quirk(config: dict, name: str) -> bool:
+    """Whether the configured provider's ``name`` predicate holds for the configured model."""
+    predicate = PROVIDERS.get(config["provider"], {}).get(name)
+    return bool(predicate and predicate(config["model"]))
 
 
 def _cap(value, default: int, name: str) -> int:

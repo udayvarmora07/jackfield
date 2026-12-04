@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 
 from .ai_errors import AiError
+from .ai_settings import quirk
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 REQUEST_TIMEOUT = 120.0
@@ -33,10 +34,6 @@ _FINAL_ERROR_CODES = frozenset({
 #: Extra output allowance for models that think before answering; their
 #: thinking counts against the same ``max_tokens`` as the JSON answer.
 THINKING_HEADROOM = 4_096
-_EFFORT_MODEL_RE = re.compile(
-    r"^claude-(?:(?:fable|mythos)-|(?:opus|sonnet|haiku)-[5-9]|opus-4-[5-9]|sonnet-4-6)")
-_REASONING_MODEL_RE = re.compile(r"^(?:gpt-5|o[1-9])(?!.*chat)")
-_OBSERVED_REASONING_MODELS = frozenset({"deepseek/deepseek-v4.1-flash", "meta/muse-ember"})
 
 #: Called before each retry; ``AiRun`` sets it to notice a disconnected client.
 retry_hook = contextvars.ContextVar("ai_retry_hook", default=None)
@@ -163,16 +160,8 @@ _THOUGHT_OUT = ("the model spent its whole output allowance thinking and wrote n
                 "try again, choose fewer items per run, or pick a faster model")
 
 
-def _thinks(config: dict) -> bool:
-    """Models whose thinking shares the output allowance with the answer."""
-    if config["provider"] == "anthropic":
-        return bool(_EFFORT_MODEL_RE.match(config["model"]))
-    return config["provider"] == "openai" and (
-        bool(_REASONING_MODEL_RE.match(config["model"])) or config["model"] in _OBSERVED_REASONING_MODELS)
-
-
 def output_allowance(config: dict, max_output: int) -> int:
-    return max_output + (THINKING_HEADROOM if _thinks(config) else 0)
+    return max_output + (THINKING_HEADROOM if quirk(config, "thinks") else 0)
 
 
 def positive_int(value) -> int:
@@ -199,7 +188,7 @@ def _anthropic_usage(usage: dict) -> dict:
 def _anthropic_body(config: dict, system: str, user: str, max_output: int, prefix: str) -> dict:
     body = {"model": config["model"], "max_tokens": max_output, "system": system,
             "messages": [{"role": "user", "content": _anthropic_content(user, prefix)}]}
-    if _thinks(config):
+    if quirk(config, "thinks"):
         body["output_config"] = {"effort": "low"}
         body["max_tokens"] = output_allowance(config, max_output)
     return body
@@ -237,7 +226,7 @@ def _openai_usage(usage: dict) -> dict:
 
 def _openai_user(config: dict, user: str, prefix: str):
     """The user message; OpenRouter caches Claude only behind an explicit breakpoint."""
-    if prefix and config["provider"] == "openrouter" and config["model"].startswith("anthropic/"):
+    if prefix and quirk(config, "cache_breakpoint"):
         return _anthropic_content(user, prefix)
     # Automatic prefix caching needs the stable part first; it already is.
     return prefix + user
@@ -248,8 +237,8 @@ def _openai_body(config: dict, system: str, user: str, max_output: int, prefix: 
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": _openai_user(config, user, prefix)}],
             config["max_tokens_field"]: max_output}
-    if _thinks(config):
-        if _REASONING_MODEL_RE.match(config["model"]):
+    if quirk(config, "thinks"):
+        if quirk(config, "reasoning_effort"):
             body["reasoning_effort"] = "low"
         body[config["max_tokens_field"]] = output_allowance(config, max_output)
     if config["json_mode"]:
@@ -265,7 +254,7 @@ def _openai_text(data: dict, config: dict) -> tuple[str, bool, bool]:
     if not text and message.get("refusal"):
         raise AiError("the model refused this request", "ai-refused", 502)
     truncated = first.get("finish_reason") == "length"
-    return text, truncated, bool(truncated and not text.strip() and _thinks(config))
+    return text, truncated, bool(truncated and not text.strip() and quirk(config, "thinks"))
 
 
 def _call_openai(config: dict, system: str, user: str, max_output: int,

@@ -140,6 +140,16 @@ class AiRun:
                                       "status": "disconnected", "run": self.label()})
             raise ClientDisconnected()
 
+    @contextmanager
+    def using_model(self, model: str):
+        """Send to ``model`` inside the block; the run's counters and ledger carry on."""
+        original = self.config
+        self.config = {**original, "model": model}
+        try:
+            yield
+        finally:
+            self.config = original
+
     def _on_retry(self) -> None:
         self.retries += 1
         self._check_disconnected()

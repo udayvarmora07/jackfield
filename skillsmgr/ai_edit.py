@@ -205,14 +205,11 @@ def _run_trials(run: AiRun, cases: list, documents: dict, trials: int) -> list:
 
 def _compare_another_model(run: AiRun, model: str, cases: list, documents: dict, trials: int) -> tuple[list, str]:
     """Run the same cases on a second model; a failure keeps the primary results."""
-    original = run.config['model']
-    run.config['model'] = model
     try:
-        return _run_trials(run, cases, documents, trials), ''
+        with run.using_model(model):
+            return _run_trials(run, cases, documents, trials), ''
     except AiError as exc:
         return [], str(exc)
-    finally:
-        run.config['model'] = original
 
 
 def _passed(row: dict):
