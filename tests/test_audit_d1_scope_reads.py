@@ -1203,7 +1203,7 @@ class ObservedAtRefreshTests(ScopeReadCase):
         skill = self._skill(self.base / "skills" / "one", "one")
         with self._frozen_clock("2026-10-05T18:00:00") as at:
             first = loader.load_skill(skill)
-            stored = next(iter(loader._document_cache.values()))
+            stored = next(iter(document_cache._document_cache.values()))
             self.assertEqual("2026-10-05T18:00:00Z", stored["observed_at"])
             at("2026-10-05T18:00:05")
             second = loader.load_skill(skill)
@@ -1211,14 +1211,14 @@ class ObservedAtRefreshTests(ScopeReadCase):
             self.assertEqual("2026-10-05T18:00:00Z", first["observed_at"])
             self.assertEqual(
                 "2026-10-05T18:00:00Z",
-                next(iter(loader._document_cache.values()))["observed_at"],
+                next(iter(document_cache._document_cache.values()))["observed_at"],
             )
             at("2026-10-05T18:00:09")
             third = loader.load_skill(skill)
             self.assertEqual("2026-10-05T18:00:09Z", third["observed_at"])
             self.assertEqual(
                 "2026-10-05T18:00:00Z",
-                next(iter(loader._document_cache.values()))["observed_at"],
+                next(iter(document_cache._document_cache.values()))["observed_at"],
             )
         self.assertEqual(1, document_cache.document_cache_size())
 
