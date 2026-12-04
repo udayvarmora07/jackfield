@@ -11,13 +11,13 @@ WEBUI = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
 
 class EvidenceContractTests(unittest.TestCase):
     def test_no_combined_score_or_inferred_state_was_introduced(self):
-        for name in ("index.html", "app.js", "model.js"):
+        for name in ("index.html", *sorted(path.name for path in WEBUI.glob("*.js"))):
             text = (WEBUI / name).read_text(encoding="utf-8")
             for invented in ("qualityScore", "trustVerdict", "effectiveState ="):
                 self.assertNotIn(invented, text, name)
 
     def test_application_does_not_bypass_transport_seam(self):
-        app = (WEBUI / "app.js").read_text(encoding="utf-8")
+        app = "".join(path.read_text(encoding="utf-8") for path in WEBUI.glob("*.js") if path.name != "domain.js")
         domain = (WEBUI / "domain.js").read_text(encoding="utf-8")
         self.assertIn("async function api(", domain)
         self.assertNotIn("window.fetch(", app)

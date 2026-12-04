@@ -780,7 +780,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertIsNone(out["other"]["name"])
 
     def test_no_reactive_body_check_uses_an_untracked_own_property_test(self):
-        app = (V2 / "app.js").read_text(encoding="utf-8")
+        app = (V2 / "reader.js").read_text(encoding="utf-8")
         self.assertNotIn("hasOwnProperty.call(this.bodies", app)
         self.assertIn("in this.bodies", app)
 
@@ -900,8 +900,7 @@ class InterfaceSourceTests(unittest.TestCase):
             self.assertTrue((V2 / rel).exists(), f"missing font {rel}")
 
     def test_tooling_uses_only_the_documented_api_families(self):
-        modules = self.app + "".join((V2 / name).read_text(encoding="utf-8")
-                                     for name in ("state.js", "library-tools.js", "tool-center.js"))
+        modules = "".join(path.read_text(encoding="utf-8") for path in V2.glob("*.js"))
         called = set(re.findall(r"[\"'`](/api/[a-z-]+)", modules))
         self.assertLessEqual(called, {"/api/scopes", "/api/skills", "/api/history", "/api/sync", "/api/trash", "/api/import", "/api/export", "/api/catalog", "/api/templates", "/api/batch", "/api/install", "/api/doctor", "/api/stats", "/api/tokens", "/api/workspaces", "/api/source-updates", "/api/validate", "/api/ai", "/api/tracking"})
         self.assertIn("/api/templates", called)
@@ -1110,7 +1109,7 @@ class LazyBodyReactivityContracts(unittest.TestCase):
     """
 
     def test_body_accessors_use_a_tracked_membership_test(self):
-        source = (ROOT / "skillsmgr" / "webui" / "app.js").read_text(encoding="utf-8")
+        source = (ROOT / "skillsmgr" / "webui" / "reader.js").read_text(encoding="utf-8")
         start = source.index("bodyReady(c)")
         end = source.index("bodyErrorOf(c)")
         accessors = source[start:end]

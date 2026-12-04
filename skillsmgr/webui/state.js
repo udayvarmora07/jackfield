@@ -155,9 +155,48 @@
     };
   }
 
+  const features = [];
+  const LIFECYCLE = ["mounted", "updated", "beforeUnmount"];
+
+  /* The root component is the union of the features' data(), computed, watch and
+   * methods. A name defined twice is a bug, so it throws instead of one silently
+   * replacing the other; lifecycle hooks of every feature run in turn. */
+  function compose() {
+    const merge = (kind) => {
+      const out = {};
+      for (const feature of features) {
+        for (const [key, value] of Object.entries(feature[kind] || {})) {
+          if (key in out) throw new Error(`Jackfield: ${kind} "${key}" is defined by two features`);
+          out[key] = value;
+        }
+      }
+      return out;
+    };
+    const root = {
+      data() {
+        const out = {};
+        for (const feature of features) {
+          for (const [key, value] of Object.entries(feature.data ? feature.data.call(this) : {})) {
+            if (key in out) throw new Error(`Jackfield: data "${key}" is defined by two features`);
+            out[key] = value;
+          }
+        }
+        return out;
+      },
+      computed: merge("computed"), watch: merge("watch"), methods: merge("methods"),
+    };
+    for (const hook of LIFECYCLE) {
+      const hooks = features.map((feature) => feature[hook]).filter(Boolean);
+      if (hooks.length) root[hook] = function () { for (const run of hooks) run.call(this); };
+    }
+    return root;
+  }
+
   window.Jackfield = {
     register: (register) => registrations.push(register),
     install: (app) => registrations.forEach((register) => register(app)),
+    feature: (feature) => { features.push(feature); },
+    compose,
     // Vue makes this contribution reactive as part of the one root data object.
     createState: () => ({
       refreshGen: 0, m: null, loading: true, loadError: "", history: [], historyError: "", checkedAt: 0,
@@ -322,4 +361,5 @@
       },
     },
   };
+  window.Jackfield.feature({ data: window.Jackfield.createState, methods: window.Jackfield.stateActions });
 })();

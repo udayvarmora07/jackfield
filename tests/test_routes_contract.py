@@ -96,7 +96,7 @@ console.log(JSON.stringify({skill:search('alpha'),hidden:search('hidden'),instal
 
     def test_app_has_no_branches_for_retired_skills_views(self):
         webui = ROOT / 'skillsmgr' / 'webui'
-        for name in ('app.js', 'index.html'):
+        for name in ('index.html', *sorted(path.name for path in webui.glob('*.js'))):
             with self.subTest(name=name):
                 source = (webui / name).read_text(encoding='utf-8')
                 self.assertNotRegex(source, r'\b(?:route\.view|libraryView)\b')
