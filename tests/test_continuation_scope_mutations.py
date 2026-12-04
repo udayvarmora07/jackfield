@@ -187,7 +187,7 @@ class ScopeMutationTests(unittest.TestCase):
             context.set_active_store(store)
             self.addCleanup(context.set_active_store, None)
             directory = Path(scopes.create_skill("agents", "demo", "original")["path"])
-            snapshot = scopes._global_store().data_dir
+            snapshot = scopes.library_store().data_dir
             from skillsmgr.store import write_snapshot
             snapshot = write_snapshot(snapshot, "agents", "demo", (directory / "SKILL.md").read_text())
             entered, release, done = threading.Event(), threading.Event(), threading.Event()

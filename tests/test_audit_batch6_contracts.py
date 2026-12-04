@@ -335,12 +335,12 @@ class SymlinkedScopeRootTests(BatchSixCase):
 
 class SyncFailureHandlingTests(BatchSixCase):
     def test_non_force_collision_preserves_external_destination_and_backup(self):
-        scopes._global_store().create("collision", "A skill synced to an empty target.")
+        scopes.library_store().create("collision", "A skill synced to an empty target.")
         root = self.home / ".agents" / "skills"
         root.mkdir(parents=True)
         destination = root / "collision"
         backup = root / ".collision.skillsmgr-backup"
-        copy = scopes._copy_skill_tree
+        copy = scopes.copy_skill_tree
 
         def copy_then_create_destination(source, stage):
             copy(source, stage)
@@ -349,7 +349,7 @@ class SyncFailureHandlingTests(BatchSixCase):
             backup.mkdir()
             (backup / "keep.txt").write_text("external backup", encoding="utf-8")
 
-        with mock.patch.object(scopes, "_copy_skill_tree", side_effect=copy_then_create_destination):
+        with mock.patch.object(scopes, "copy_skill_tree", side_effect=copy_then_create_destination):
             with self.assertRaises(StoreError):
                 scopes.sync_skill("collision", "global", ["agents"])
 
@@ -358,7 +358,7 @@ class SyncFailureHandlingTests(BatchSixCase):
         self.assertFalse((root / ".collision.skillsmgr-stage").exists())
 
     def test_non_force_collision_at_rename_preserves_nonempty_destination(self):
-        scopes._global_store().create("late", "A skill synced to an empty target.")
+        scopes.library_store().create("late", "A skill synced to an empty target.")
         root = self.home / ".agents" / "skills"
         root.mkdir(parents=True)
         destination = root / "late"
@@ -377,18 +377,18 @@ class SyncFailureHandlingTests(BatchSixCase):
         self.assertFalse((root / ".late.skillsmgr-stage").exists())
 
     def test_non_force_success_does_not_retire_new_external_backup(self):
-        scopes._global_store().create("backup-race", "A skill synced to an empty target.")
+        scopes.library_store().create("backup-race", "A skill synced to an empty target.")
         root = self.home / ".agents" / "skills"
         root.mkdir(parents=True)
         backup = root / ".backup-race.skillsmgr-backup"
-        copy = scopes._copy_skill_tree
+        copy = scopes.copy_skill_tree
 
         def copy_then_create_backup(source, stage):
             copy(source, stage)
             backup.mkdir()
             (backup / "keep.txt").write_text("external backup", encoding="utf-8")
 
-        with mock.patch.object(scopes, "_copy_skill_tree", side_effect=copy_then_create_backup):
+        with mock.patch.object(scopes, "copy_skill_tree", side_effect=copy_then_create_backup):
             result = scopes.sync_skill("backup-race", "global", ["agents"])
 
         self.assertEqual(result["synced"], ["agents"])
@@ -396,11 +396,11 @@ class SyncFailureHandlingTests(BatchSixCase):
         self.assertNotIn("replaced_to_trash", result)
 
     def test_non_force_collision_rejects_dangling_symlink(self):
-        scopes._global_store().create("linkrace", "A skill synced to an empty target.")
+        scopes.library_store().create("linkrace", "A skill synced to an empty target.")
         root = self.home / ".agents" / "skills"
         root.mkdir(parents=True)
         destination = root / "linkrace"
-        copy = scopes._copy_skill_tree
+        copy = scopes.copy_skill_tree
 
         def copy_then_link(source, stage):
             copy(source, stage)
@@ -409,7 +409,7 @@ class SyncFailureHandlingTests(BatchSixCase):
             except (OSError, NotImplementedError):
                 self.skipTest("creating directory symlinks is unavailable")
 
-        with mock.patch.object(scopes, "_copy_skill_tree", side_effect=copy_then_link):
+        with mock.patch.object(scopes, "copy_skill_tree", side_effect=copy_then_link):
             with self.assertRaises(StoreError):
                 scopes.sync_skill("linkrace", "global", ["agents"])
 
@@ -432,7 +432,7 @@ class SyncFailureHandlingTests(BatchSixCase):
         # scope"; a read-only root is not writable, so it is not a target and
         # the run must not fail.
         self._read_only("gemini")
-        scopes._global_store().create("implicit", "A skill for the implicit target list.")
+        scopes.library_store().create("implicit", "A skill for the implicit target list.")
 
         result = scopes.sync_skill("implicit", "global", None)
 
@@ -441,7 +441,7 @@ class SyncFailureHandlingTests(BatchSixCase):
 
     def test_an_explicit_read_only_target_is_skipped_with_a_reason(self):
         self._read_only("gemini")
-        scopes._global_store().create("explicit", "A skill for an explicit target.")
+        scopes.library_store().create("explicit", "A skill for an explicit target.")
 
         result = scopes.sync_skill("explicit", "global", ["gemini"])
 
@@ -452,7 +452,7 @@ class SyncFailureHandlingTests(BatchSixCase):
 
     def test_a_failed_target_does_not_discard_the_targets_that_succeeded(self):
         self._read_only("gemini")
-        scopes._global_store().create("partial", "A skill synced to two targets.")
+        scopes.library_store().create("partial", "A skill synced to two targets.")
 
         with mock.patch.object(
             scopes.shutil, "copytree", side_effect=self._fail_for_stage("agents")
@@ -476,7 +476,7 @@ class SyncFailureHandlingTests(BatchSixCase):
         return copytree
 
     def test_a_total_failure_is_a_clean_store_error(self):
-        scopes._global_store().create("total", "A skill whose only target fails.")
+        scopes.library_store().create("total", "A skill whose only target fails.")
 
         with mock.patch.object(
             scopes.shutil, "copytree", side_effect=self._fail_for_stage("codex")
@@ -548,7 +548,7 @@ class AggregateScanCostTests(BatchSixCase):
 
     def test_the_merged_list_still_reports_every_scope_and_path(self):
         self._seed_scopes()
-        scopes._global_store().create("global-skill", "A global skill.")
+        scopes.library_store().create("global-skill", "A global skill.")
 
         rows = scopes.list_all()
 

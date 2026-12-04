@@ -132,4 +132,4 @@ def scan_candidate_scope(descriptor, *, collector):
 
     if descriptor.id == "global":
         return scopes.scan_scope("global", collector=collector)
-    return scopes._scan_agent_scope(descriptor, collector=collector)
+    return scopes.scan_agent_scope(descriptor, collector=collector)

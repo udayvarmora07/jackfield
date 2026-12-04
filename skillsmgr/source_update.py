@@ -842,7 +842,7 @@ def commit_update_review(
     # lock and nothing else, so an edit could land between the target-hash
     # revalidation below and the atomic replacement inside commit_local_update,
     # and be silently overwritten. Take the index lock outermost -- matching
-    # store._skill_and_index_locks' index-first ordering, so the two orderings
+    # store.skill_and_index_locks' index-first ordering, so the two orderings
     # cannot deadlock -- and hold it across the whole revalidate-then-swap
     # window rather than only the post-hoc resync.
     with mutation_lock(index_lock_path(Store(data_dir=data).skills_dir)):

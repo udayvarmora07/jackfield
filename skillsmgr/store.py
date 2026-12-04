@@ -144,7 +144,7 @@ def _record_trashed_skill(store: Store, conn: sqlite3.Connection, name: str, res
 
 
 @contextmanager
-def _skill_and_index_locks(skills_dir: Path, skill_dir: Path):
+def skill_and_index_locks(skills_dir: Path, skill_dir: Path):
     """Hold the shared index lock and one skill's lock together.
 
     A mutation must exclude both a whole-tree scan (STORE-12) and a concurrent
@@ -858,7 +858,7 @@ def _apply_import_skills(store: "Store", planned: list, force: bool, checked, gu
             continue
         try:
             dest = path_safety.contained_entry(store.skills_dir, name)
-            with _skill_and_index_locks(store.skills_dir, dest):
+            with skill_and_index_locks(store.skills_dir, dest):
                 committed, reason = _archive.commit_staged_skill(
                     source, dest, entry.get("content_hash"),
                     replace=force, upsert=record_import, checked_action=action,
@@ -1659,7 +1659,7 @@ class Store:
         *, expected: tuple[str, str] | None = None,
     ) -> dict:
         skill_dir = _safe_skill_path(self.skills_dir, name)
-        with _skill_and_index_locks(self.skills_dir, skill_dir):
+        with skill_and_index_locks(self.skills_dir, skill_dir):
             return self._edit_unlocked(
                 name,
                 description=description,

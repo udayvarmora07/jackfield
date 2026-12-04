@@ -15,7 +15,7 @@ class NativeApiTests(RequestCase):
         (skill / "SKILL.md").write_bytes(document)
         config = home / ".claude/settings.json"
         config.write_text(json.dumps({"skillOverrides": {"native-demo": "off"}, "secret": "private-value"}))
-        with patch("skillsmgr.scopes._cwd", return_value=self.root / "project"):
+        with patch("skillsmgr.scopes.working_directory", return_value=self.root / "project"):
             for path in ("/api/skills?scope=claude-code", "/api/skills/native-demo?scope=claude-code",
                          "/api/search?q=native-demo&scope=claude-code"):
                 status, payload = self.request("GET", path)

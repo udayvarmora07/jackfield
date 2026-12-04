@@ -139,7 +139,7 @@ def _startup_project() -> Path | None:
     ``./.claude/skills`` Claude Code's own folder) doesn't count, so the home
     folder is never listed as a project.
     """
-    cwd = scopes._cwd()
+    cwd = scopes.working_directory()
     built_in = {_real(s.base) for s in scopes.builtin_agent_scopes()}
     for spec in project_scope_specs():
         try:
@@ -383,7 +383,7 @@ class TrackingView:
             return None
         folder = expand_path(self.showing)
         # Same rule as a save: inside home, or the folder the app started in.
-        if _inside_home(folder) or _real(folder) == _real(scopes._cwd()):
+        if _inside_home(folder) or _real(folder) == _real(scopes.working_directory()):
             return folder
         return None
 
@@ -419,7 +419,7 @@ class Overlay:
         except OSError:
             info = None
         key = (info.st_mtime_ns, info.st_size, info.st_ino) if info else None
-        return key, str(scopes._cwd()), str(_home())
+        return key, str(scopes.working_directory()), str(_home())
 
     def view(self) -> TrackingView:
         signature = self._signature()
@@ -506,7 +506,7 @@ def _scope_names(scope: scopes.Scope) -> tuple[str, list[str] | None, bool]:
         if not os.access(scope.base, os.R_OK | os.X_OK):
             return "unreadable", None, False
         problems: list[dict] = []
-        rows = scopes._scan_agent_root(scope, link_roots=scopes._peer_link_roots(scope), collector=problems)
+        rows = scopes.scan_agent_root(scope, link_roots=scopes._peer_link_roots(scope), collector=problems)
     except OSError:
         return "unreadable", None, False
     return "ok", [str(row.get("name")) for row in rows], not problems
@@ -659,7 +659,7 @@ def report(data_dir: Path, store_skills_dir: Path, *, saved_document: dict | Non
         "shared": _shared_row(view, folders),
         "projects": [_project_report(folder, view.showing, custom_specs) for folder in project_folders],
         "showing": view.showing,
-        "startup_folder": display_path(scopes._cwd()),
+        "startup_folder": display_path(scopes.working_directory()),
         "tool_groups": groups,
         "newly_found": _newly_found(document["agents"], agents) if saved else [],
         "summary": {
@@ -744,7 +744,7 @@ def _agent_folder_problems(path: Path, document: dict, view: TrackingView, ignor
 
 
 def _project_folder_problems(path: Path, document: dict, ignore: str | None) -> list[dict]:
-    if _real(path) == _real(scopes._cwd()) and path.is_dir():
+    if _real(path) == _real(scopes.working_directory()) and path.is_dir():
         problems = []
     else:
         problems, _status = _folder_problems(path)
@@ -837,7 +837,7 @@ def _validate_against(new: dict, current: dict, current_state: str, store_skills
         if not agents["tracked"]:
             raise StoreError("At least one agent stays tracked.")
     old_folders = set(current["projects"]["folders"]) if current_state == "ok" else set()
-    start = scopes._cwd()
+    start = scopes.working_directory()
     for folder in new["projects"]["folders"]:
         path = expand_path(folder)
         is_start = _real(path) == _real(start)

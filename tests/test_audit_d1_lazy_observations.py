@@ -429,7 +429,7 @@ class ObservationSignalsSurviveTheFastPath(LazyObservationTestCase):
         )
         store.db_rebuild()
 
-        previous = scopes._global_store()
+        previous = scopes.library_store()
         context.set_active_store(store)
         self.addCleanup(context.set_active_store, previous)
 

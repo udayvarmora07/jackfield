@@ -26,7 +26,7 @@ def _preview_output(result, *, json_output):
         print("Plan ID", result.get("plan_id", result.get("plan_hash")))
 
 
-def _usage(args, store):
+def usage_command(args, store):
     from . import usage
 
     if args.usage_action == "enable":
@@ -58,7 +58,7 @@ def _usage(args, store):
         print("No usage events in this report.")
 
 
-def _lock_verify(args, _store):
+def lock_verify(args, _store):
     from .project_lock_commands import verify_project_lock
 
     result = verify_project_lock(args.project)
@@ -73,7 +73,7 @@ def _lock_verify(args, _store):
     return 0 if result["verified"] else 1
 
 
-def _lock_write(args, store):
+def lock_write(args, store):
     from .project_lock_commands import apply_project_lock_write, preview_project_lock_write
 
     sources = {}
@@ -94,7 +94,7 @@ def _lock_write(args, store):
         print("Lockfile saved." if result["changed"] else "No change needed.")
 
 
-def _lock_undo(args, store):
+def lock_undo(args, store):
     from .project_lock_commands import undo_project_lock_write
 
     result = undo_project_lock_write(args.project, args.plan_id, data_dir=store.data_dir)
@@ -104,7 +104,7 @@ def _lock_undo(args, store):
         print("Lockfile restored.")
 
 
-def _native(args, store):
+def native_change(args, store):
     from .native_profiles import apply_native, preview_native, undo_native
 
     if args.native_action == "undo":
@@ -143,7 +143,7 @@ def _native_off(args, store):
     return off
 
 
-def _candidates(args, store):
+def archive_candidates_command(args, store):
     from . import lifecycle, scopes, usage
     from .lifecycle_inventory import candidate_inventory, scan_candidate_scope
 
@@ -154,7 +154,7 @@ def _candidates(args, store):
         raise StoreError(f"unknown scope {args.scope!r}")
     inventory = {scope.id: {"status": "not-scanned", "diagnostics": []} for scope in descriptors}
     observed_roots = {}
-    workspace = scopes._cwd()
+    workspace = scopes.working_directory()
     project_paths = {scope.id: scope.base.relative_to(workspace).as_posix() for scope in descriptors
                      if scope.kind == "project" and scope.base.is_relative_to(workspace)}
     result = lifecycle.candidate_report(
@@ -199,7 +199,7 @@ def _candidates(args, store):
     print("Staleness requires a complete consumer map and continuous usage, edit and install evidence.")
 
 
-def _pin(args, store):
+def pin_change(args, store):
     from . import lifecycle, scopes
 
     if args.scope != "global" and scopes.scope_by_id(args.scope) is None:
@@ -219,7 +219,7 @@ def _pin(args, store):
     _preview_output(result, json_output=args.json)
 
 
-def _archive_apply(args, store):
+def archive_apply(args, store):
     from .lifecycle_archive import apply_archive, preview_archive
 
     result = apply_archive(store, args.name, args.plan_id) if args.plan_id else preview_archive(store, args.name)
@@ -237,7 +237,7 @@ def _archive_apply(args, store):
         print(result["index_warning"])
 
 
-def _archive_restore(args, store):
+def archive_restore(args, store):
     from .lifecycle_archive import restore_archive
 
     result = restore_archive(store, args.archive_id)
@@ -249,7 +249,7 @@ def _archive_restore(args, store):
         print(result["index_warning"])
 
 
-def _undo_pin(args, store):
+def undo_pin(args, store):
     from .lifecycle import undo_pin_change
 
     result = undo_pin_change(store.data_dir, args.plan_id)

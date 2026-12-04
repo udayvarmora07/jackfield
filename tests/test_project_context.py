@@ -67,7 +67,7 @@ class ProjectContextTests(unittest.TestCase):
             skill = project / '.claude/skills' / name
             skill.mkdir(parents=True)
             (skill / 'SKILL.md').write_text(f'---\nname: {name}\ndescription: Use for tests.\n---\n')
-        with mock.patch('skillsmgr.scopes._cwd', return_value=other):
+        with mock.patch('skillsmgr.scopes.working_directory', return_value=other):
             report = _doctor_payload(self.store, {
                 'scope': ['all'], 'hygiene': ['1'], 'project': [str(self.project)]
             }, [self.store.data_dir])

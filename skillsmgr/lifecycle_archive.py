@@ -16,7 +16,7 @@ from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
 from .errors import SkillNotFound, StoreError
 from .file_reads import read_regular_file
 from .review_artifacts import is_plan_token, is_valid_review_id, issue_plan_token, matches_plan_token
-from .store import _skill_and_index_locks
+from .store import skill_and_index_locks
 
 MAX_ENTRIES = 10_000
 MAX_FILE_BYTES = 16 * 1024 * 1024
@@ -196,7 +196,7 @@ def apply_archive(store, name, plan_id):
     try:
         root = lifecycle.lifecycle_root(store.data_dir)
         source = _source(root, name)
-        with _skill_and_index_locks(source.parent, source), mutation_lock(root / "pins.json"):
+        with skill_and_index_locks(source.parent, source), mutation_lock(root / "pins.json"):
             return _apply_locked(store, root, source, plan_id)
     except (OSError, ValueError, RuntimeError) as exc:
         raise StoreError("could not move the library skill safely") from exc
@@ -262,7 +262,7 @@ def restore_archive(store, archive_id):
         entry = _archive_base(root) / archive_id
         receipt = _read_receipt(entry)
         destination = _source(root, receipt["name"])
-        with _skill_and_index_locks(destination.parent, destination):
+        with skill_and_index_locks(destination.parent, destination):
             return _restore_locked(store, entry, receipt, destination)
     except (OSError, ValueError, RuntimeError) as exc:
         raise StoreError("could not restore the archive safely") from exc

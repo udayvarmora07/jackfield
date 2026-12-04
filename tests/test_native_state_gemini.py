@@ -209,7 +209,7 @@ class GeminiScopeAttachmentTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        cwd = patch.object(scopes, '_cwd', lambda: self.project)
+        cwd = patch.object(scopes, 'working_directory', lambda: self.project)
         cwd.start()
         self.addCleanup(cwd.stop)
         context.set_active_store(None)

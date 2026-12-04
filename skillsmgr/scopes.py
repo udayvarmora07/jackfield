@@ -60,7 +60,7 @@ _SCOPE_READ_FLIGHTS: dict = {}
 _SCOPE_READ_FLIGHTS_LOCK = threading.Lock()
 
 
-def _global_store() -> Store:
+def library_store() -> Store:
     store = active_store()
     return store if store is not None else Store()
 
@@ -103,7 +103,7 @@ def safe_scope_skill_path(scope: "Scope", name: str) -> Path:
         # directory. Preserve the existing name-based public API by resolving
         # the first deterministic observed instance when the flat path is absent.
         resolved_base = root_discovery.resolved_root(scope)
-        for record in _scan_agent_root(scope):
+        for record in scan_agent_root(scope):
             if record.get("name") == name and record.get("path"):
                 try:
                     relative = Path(record["path"]).resolve().relative_to(resolved_base)
@@ -244,7 +244,7 @@ class Scope:
     consumer: str | None = None
 
 
-def _scan_agent_root(scope: Scope, **options) -> list[dict]:
+def scan_agent_root(scope: Scope, **options) -> list[dict]:
     if scope.consumer == "commandcode":
         options["stop_at_skill"] = True
     return scan_dir(scope.base, recursive=scope.recursive, **options)
@@ -273,7 +273,7 @@ def _escaping_links(root: Path) -> list[str]:
     return escaping
 
 
-def _copy_skill_tree(src_dir: Path, dest: Path) -> None:
+def copy_skill_tree(src_dir: Path, dest: Path) -> None:
     """Copy a skill directory without following symlinks out of it (SCOPE-1).
 
     Symlinks are copied *as links* (``symlinks=True``), so no bytes from
@@ -292,7 +292,7 @@ def _copy_skill_tree(src_dir: Path, dest: Path) -> None:
     shutil.copytree(src_dir, dest, symlinks=True)
 
 
-def _cwd() -> Path:
+def working_directory() -> Path:
     try:
         return Path.cwd()
     except OSError:
@@ -339,7 +339,7 @@ def _overlaid_scopes(base: list[Scope], view) -> tuple[list[Scope], list, Path |
     """Apply a tracking view: tracked roots, custom agents, the shown project."""
     specs = list(root_discovery.project_scope_specs())
     if view is None:
-        return list(base), specs, _cwd()
+        return list(base), specs, working_directory()
     kept = [s for s in base if s.id == "global" or view.shows(s.id)]
     kept.extend(Scope(sid, label, folder, "agent", True, consumer=sid)
                 for sid, label, folder in view.custom_scopes())
@@ -424,7 +424,7 @@ def list_scopes(
     # Reporting the global root as ``missing`` -- and ``writable`` -- while four
     # other routes answer 404 was how the UI ended up half-broken and
     # half-looking-healthy (docs/24 §D3-4).
-    _global_store()._check_store_layout()
+    library_store()._check_store_layout()
     by_scope: dict[str, list[dict]] | None = None
     if records is not None:
         by_scope = {}
@@ -440,7 +440,7 @@ def list_scopes(
             by_scope.get(s.id, [])
             if by_scope is not None
             else (
-                _scan_agent_root(s, link_roots=_peer_link_roots(s))
+                scan_agent_root(s, link_roots=_peer_link_roots(s))
                 if exists
                 else []
             )
@@ -567,7 +567,7 @@ def _skill_document(entry: dict) -> Path | None:
 def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
     documents = [(entry["name"], _skill_document(entry)) for entry in entries]
     states = observe_native_entries(scope.consumer, documents,
-                                    home=paths.home_dir(), project=_cwd())
+                                    home=paths.home_dir(), project=working_directory())
     for entry, state in zip(entries, states):
         entry["native_state"] = state
     return entries
@@ -612,7 +612,7 @@ def stamp_global_row(
 def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None) -> list[dict]:
     """List skills in one scope, annotated with scope fields."""
     if scope_id == "global":
-        store = _global_store()
+        store = library_store()
         rows = (store.list() if collector is None else
                 scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
         physical_root = str(store.skills_dir.resolve())
@@ -623,7 +623,7 @@ def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[di
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
-    return _scan_agent_scope(scope, include_husks=include_husks, collector=collector)
+    return scan_agent_scope(scope, include_husks=include_husks, collector=collector)
 
 
 def rows_for_scope(scope_id: str | None) -> list[dict]:
@@ -633,13 +633,13 @@ def rows_for_scope(scope_id: str | None) -> list[dict]:
     return scan_scope(scope_id)
 
 
-def _scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> list[dict]:
+def scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> list[dict]:
     """Scan an observed agent or project descriptor with its own discovery rules."""
     # SEC-10/§D1: a flat record used to carry no path, so the loop below
     # re-derived it for every row -- re-resolving the scope base and re-running
     # the name/containment check the scan had already performed.  The scan can
     # hand over the exact entry it validated instead.
-    entries = _scan_agent_root(
+    entries = scan_agent_root(
         scope,
         include_husks=include_husks,
         annotate_paths=True,
@@ -669,7 +669,7 @@ def _merged_scope_ids(*, include_missing: bool = False) -> list[str]:
 
 def list_all(*, include_missing: bool = False) -> list[dict]:
     """Merged list across global + every existing agent scope."""
-    store = _global_store()
+    store = library_store()
     key = ("list-all", str(Path(store.data_dir).resolve()), include_missing)
     return coalesced_read(
         _SCOPE_READ_FLIGHTS,
@@ -764,7 +764,7 @@ def find_duplicates(records: list[dict] | None = None) -> list[dict]:
 def get_skill(scope_id: str, name: str) -> dict:
     """Full record for one skill in one scope (includes body, path)."""
     if scope_id == "global":
-        rec = _global_store().get(name)
+        rec = library_store().get(name)
         if not rec.get("installed"):
             # STORE-10 keeps a stale index row visible to doctor(); its stored
             # body must not be served as if the document still existed.
@@ -864,7 +864,7 @@ def _reader_recursive_entry(root: Path, relative: Path, consumer: str | None) ->
 def get_raw(scope_id: str, name: str) -> str:
     """Raw SKILL.md text for one skill in one scope."""
     if scope_id == "global":
-        store = _global_store()
+        store = library_store()
         rec = store.get(name)
         p = (
             Path(rec["path"])
@@ -898,17 +898,17 @@ def record_text(record: dict) -> str:
     return raw or record.get("body") or ""
 
 
-def _check_mutation_documents(skill_dir: Path) -> None:
+def check_mutation_documents(skill_dir: Path) -> None:
     for filename in DOCUMENT_NAMES:
         if (skill_dir / filename).is_symlink():
             raise StoreError("cannot mutate a symlinked skill document; replace the link with a regular file first")
 
 
-def _scope_mutation_lock(skill_dir: Path):
+def scope_mutation_lock(skill_dir: Path):
     # A document symlink changes the lock's resolved key across a rename.
     # Refuse it before calculating the same key used by Store, then recheck
     # inside the lock before touching either document.
-    _check_mutation_documents(skill_dir)
+    check_mutation_documents(skill_dir)
     return mutation_lock(skill_dir.resolve() / ACTIVE_DOCUMENT)
 
 
@@ -926,7 +926,7 @@ def create_skill(
 ) -> dict:
     """Create a skill in the given scope (scope-aware create)."""
     if scope_id == "global":
-        return _global_store().create(
+        return library_store().create(
             name,
             description,
             license=license,
@@ -950,8 +950,8 @@ def create_skill(
     # Do not let the sidecar lock's preparation create the candidate directory;
     # an absent flat path is precisely the successful create case.
     scope.base.mkdir(parents=True, exist_ok=True)
-    with _scope_mutation_lock(skill_dir):
-        _check_mutation_documents(skill_dir)
+    with scope_mutation_lock(skill_dir):
+        check_mutation_documents(skill_dir)
         # A recursive scope may already contain an observed nested instance with
         # this name.  The flat destination is the public create address, so it
         # is still valid to create it only when the flat path itself is absent;
@@ -984,7 +984,7 @@ def edit_skill(
     expected: tuple[str, str] | None = None,
 ) -> dict:
     if scope_id == "global":
-        return _global_store().edit(
+        return library_store().edit(
             name,
             description=description,
             license=license,
@@ -999,8 +999,8 @@ def edit_skill(
     if scope is None:
         raise unknown_scope_error(scope_id)
     skill_dir = safe_scope_skill_path(scope, name)
-    with _scope_mutation_lock(skill_dir):
-        _check_mutation_documents(skill_dir)
+    with scope_mutation_lock(skill_dir):
+        check_mutation_documents(skill_dir)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed in scope '{scope_id}'")
         md = require_enabled_document(skill_dir, name, scope_id=scope_id)
@@ -1012,7 +1012,7 @@ def edit_skill(
         )
         snapshot = None
         if changed:
-            snapshot = write_snapshot(_global_store().data_dir, scope_id, name, text)
+            snapshot = write_snapshot(library_store().data_dir, scope_id, name, text)
             try:
                 atomic_write_text(md, content)
             except OSError as exc:
@@ -1022,7 +1022,7 @@ def edit_skill(
 
 def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     if scope_id == "global":
-        return _global_store().remove(name, purge=purge)
+        return library_store().remove(name, purge=purge)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
@@ -1035,7 +1035,7 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     trash = _checked_scope_trash_dir(scope)
     trash.mkdir(parents=True, exist_ok=True)
     target = path_safety.new_trash_path(trash, f"{scope_id}__{name}")
-    _move_scoped_recovery(scope, scope_id, name, skill_dir, target, skill_dir)
+    move_to_recovery(scope, scope_id, name, skill_dir, target, skill_dir)
     return {"name": name, "action": "trashed", "scope": scope_id, "trash_path": str(target)}
 
 
@@ -1069,7 +1069,7 @@ def _origin_relative(scope: Scope, name: str, destination: Path) -> str:
     return "/".join(parts)
 
 
-def _move_scoped_recovery(scope: Scope, scope_id: str, name: str, source: Path,
+def move_to_recovery(scope: Scope, scope_id: str, name: str, source: Path,
                           target: Path, destination: Path) -> None:
     """Record the original location before parking an agent-scope tree."""
     relative = _origin_relative(scope, name, destination)
@@ -1354,8 +1354,8 @@ def restore_trashed(scope_id: str, name: str, trash_path: str | None = None) -> 
     candidates = [row for row in scope_trash_list(scope_id) if row["name"] == name]
     entry = _select_trash_entry(candidates, trash_path, scope_id, name)
     skill_dir, original = _recovery_destination(scope, scope_id, name, entry)
-    with _scope_mutation_lock(skill_dir):
-        _check_mutation_documents(skill_dir)
+    with scope_mutation_lock(skill_dir):
+        check_mutation_documents(skill_dir)
         if skill_dir.exists() or skill_dir.is_symlink():
             raise StoreError(
                 f"skill '{name}' already exists in scope '{scope_id}'; remove it "
@@ -1385,7 +1385,7 @@ def restore_trashed(scope_id: str, name: str, trash_path: str | None = None) -> 
 
 def toggle_skill(scope_id: str, name: str, *, enable: bool) -> dict:
     if scope_id == "global":
-        store = _global_store()
+        store = library_store()
         return store.enable(name) if enable else store.disable(name)
     scope = scope_by_id(scope_id)
     if scope is None:
@@ -1393,8 +1393,8 @@ def toggle_skill(scope_id: str, name: str, *, enable: bool) -> dict:
     skill_dir = safe_scope_skill_path(scope, name)
     # STORE-11: the checks and the rename are one step under the same lock key
     # the sibling scope writers use.
-    with _scope_mutation_lock(skill_dir):
-        _check_mutation_documents(skill_dir)
+    with scope_mutation_lock(skill_dir):
+        check_mutation_documents(skill_dir)
         toggle_document(skill_dir, name, enable=enable, scope_id=scope_id)
     return {"name": name, "disabled": not enable, "scope": scope_id}
 
@@ -1487,7 +1487,7 @@ def sync_skill(
     skipped: list[dict] = []
     recovery: dict[str, dict[str, str]] = {}
     failures: list[tuple[str, str]] = []
-    snapshot_data_dir = _global_store().data_dir
+    snapshot_data_dir = library_store().data_dir
     target_roots: set[Path] = set()
     for sid in to_scopes:
         if sid == from_scope:
@@ -1511,8 +1511,8 @@ def sync_skill(
         if dest.resolve() == src_dir.resolve():
             skipped.append({"scope": sid, "reason": "same physical skill as source"})
             continue
-        with _scope_mutation_lock(dest):
-            _check_mutation_documents(dest)
+        with scope_mutation_lock(dest):
+            check_mutation_documents(dest)
             reject_conflicting_documents(dest, name, scope_id=sid)
             if not _snapshot_sync_target(dest, snapshot_data_dir, sid, name, force):
                 skipped.append({"scope": sid, "reason": "already exists (use force)"})
@@ -1524,7 +1524,7 @@ def sync_skill(
                     shutil.rmtree(stage)
                 if backup.exists() or backup.is_symlink():
                     raise StoreError(f"a previous sync backup for '{name}' in scope '{sid}' needs manual review")
-                _copy_skill_tree(src_dir, stage)
+                copy_skill_tree(src_dir, stage)
                 _publish_sync_stage(stage, dest, backup, name, force)
             except StoreError as exc:
                 # Policy refusals happen before replacement (retained backup
@@ -1551,7 +1551,7 @@ def sync_skill(
         # The global scope is Store-backed: raw staged writes above bypass the
         # index, so reconcile the row (reactivating it when a stale 'trashed'
         # row predated the sync) through the public resync seam.
-        _global_store().resync()
+        library_store().resync()
     return {"name": name, "from_scope": from_scope, "synced": synced, "skipped": skipped, **recovery}
 
 
@@ -1601,9 +1601,9 @@ def _companions_survive(replaced_tree: Path, installed: Path) -> bool:
         return False
 
 
-def _sync_trash_path(scope: Scope, scope_id: str, name: str) -> Path:
+def new_scope_trash_path(scope: Scope, scope_id: str, name: str) -> Path:
     if scope_id == "global":
-        trash = _global_store().trash_dir
+        trash = library_store().trash_dir
         trash.mkdir(parents=True, exist_ok=True)
         return path_safety.new_trash_path(trash, name)
     trash = _checked_scope_trash_dir(scope)
@@ -1627,11 +1627,11 @@ def _retire_sync_backup(scope: Scope, scope_id: str, name: str, backup: Path, in
         if _companions_survive(backup, installed):
             shutil.rmtree(backup)
             return "", ""
-        target = _sync_trash_path(scope, scope_id, name)
+        target = new_scope_trash_path(scope, scope_id, name)
         if scope_id == "global":
             move_trash_tree(backup, target)
         else:
-            _move_scoped_recovery(scope, scope_id, name, backup, target, installed)
+            move_to_recovery(scope, scope_id, name, backup, target, installed)
         return "replaced_to_trash", str(target)
     except (OSError, ValueError, StoreError) as exc:
         _diagnose("sync completed but the replaced copy was kept for manual review", exc)
@@ -1640,25 +1640,25 @@ def _retire_sync_backup(scope: Scope, scope_id: str, name: str, backup: Path, in
 
 def list_snapshots_for(scope_id: str, name: str) -> list[str]:
     if scope_id == "global":
-        return list_snapshots(_global_store().data_dir, "global", name)
+        return list_snapshots(library_store().data_dir, "global", name)
     if scope_by_id(scope_id) is None:
         raise unknown_scope_error(scope_id)
-    return list_snapshots(_global_store().data_dir, scope_id, name)
+    return list_snapshots(library_store().data_dir, scope_id, name)
 
 
 def restore_snapshot(scope_id: str, name: str, snapshot: str, *, expected: tuple[str, str] | None = None) -> dict:
     if scope_id == "global":
-        return _global_store().restore(name, snapshot=snapshot, expected=expected)
+        return library_store().restore(name, snapshot=snapshot, expected=expected)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
-    content = read_snapshot(_global_store().data_dir, scope_id, name, snapshot)
+    content = read_snapshot(library_store().data_dir, scope_id, name, snapshot)
     skill_dir = safe_scope_skill_path(scope, name)
-    with _scope_mutation_lock(skill_dir):
-        _check_mutation_documents(skill_dir)
+    with scope_mutation_lock(skill_dir):
+        check_mutation_documents(skill_dir)
         md = require_enabled_document(skill_dir, name, scope_id=scope_id)
         begin_document_restore(
-            md, _global_store().data_dir, scope_id, name,
+            md, library_store().data_dir, scope_id, name,
             subject=f"skill '{name}' in scope '{scope_id}'", expected=expected,
         )
         try:
@@ -1699,7 +1699,7 @@ def _global_search_records(store: Store | None = None) -> list[dict]:
     method (``_check_store_layout``), so this crosses the same line that already
     exists rather than drawing a new one.
     """
-    store = store or _global_store()
+    store = store or library_store()
     bodies = _indexed_bodies(store)
     records: list[dict] = []
     for row in store.list():
@@ -1713,7 +1713,7 @@ def search_all(
     term: str, scope_id: str | None = None, *, store: Store | None = None
 ) -> list[dict]:
     """Case-insensitive search over name, description and body."""
-    selected_store = store or _global_store()
+    selected_store = store or library_store()
     key = (
         "search-all",
         str(Path(selected_store.data_dir).resolve()),

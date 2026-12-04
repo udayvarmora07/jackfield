@@ -16,7 +16,7 @@ from tests.test_web_scopes import ScopedHomeTestCase
 class SkillReaderTests(ScopedHomeTestCase):
     def setUp(self):
         super().setUp()
-        self.store = scopes._global_store()
+        self.store = scopes.library_store()
         self.server = WebAppServer(self.store, port=0)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()

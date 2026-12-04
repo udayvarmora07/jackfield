@@ -383,7 +383,7 @@ class ScopeToggleAtomicityTests(unittest.TestCase):
         os.environ["HOME"] = self._tmp.name
         os.environ["SKILLS_MANAGER_DATA"] = str(Path(self._tmp.name) / "data")
         context.set_active_store(scopes.Store())
-        scopes._global_store().init_db()
+        scopes.library_store().init_db()
         created = scopes.create_skill("agents", "demo", description="demo skill")
         self.skill_dir = Path(created["path"])
         self.active = self.skill_dir / "SKILL.md"

@@ -31,7 +31,7 @@ class PerformanceHTTPTests(unittest.TestCase):
         })
         environment.start()
         self.addCleanup(environment.stop)
-        cwd = mock.patch.object(scopes, "_cwd", return_value=home)
+        cwd = mock.patch.object(scopes, "working_directory", return_value=home)
         cwd.start()
         self.addCleanup(cwd.stop)
         self.store = Store()

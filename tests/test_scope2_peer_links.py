@@ -181,7 +181,7 @@ class PeerLinkReadTests(PeerLinkCase):
 
     def test_the_global_store_scan_is_unchanged(self):
         target = self._skill(self.home / ".agents" / "skills" / "demo")
-        store = scopes._global_store()
+        store = scopes.library_store()
         store.init_db()
         self._symlink(target, store.skills_dir / "demo")
 
@@ -196,7 +196,7 @@ class PeerLinkWriteRefusalTests(PeerLinkCase):
     def test_every_scoped_write_through_the_link_is_refused(self):
         target, _link = self._peer_setup()
         before = (target / "SKILL.md").read_bytes()
-        store = scopes._global_store()
+        store = scopes.library_store()
         store.init_db()
         store.create("demo", "global copy")
         snapshot = write_snapshot(store.data_dir, "claude-code", "demo", "previous\n")

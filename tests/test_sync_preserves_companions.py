@@ -73,13 +73,13 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
     def test_source_edit_after_copy_does_not_make_old_files_discardable(self):
         (self.source / "notes.md").write_text("installed version\n")
         (self.target / "notes.md").write_text("target original\n")
-        copy = scopes._copy_skill_tree
+        copy = scopes.copy_skill_tree
 
         def copy_then_edit(source, stage):
             copy(source, stage)
             (source / "notes.md").write_text("target original\n")
 
-        with mock.patch.object(scopes, "_copy_skill_tree", side_effect=copy_then_edit):
+        with mock.patch.object(scopes, "copy_skill_tree", side_effect=copy_then_edit):
             result = scopes.sync_skill("demo", "agents", ["codex"], force=True)
         retired = Path(result["replaced_to_trash"]["codex"])
         self.assertEqual((retired / "notes.md").read_text(), "target original\n")

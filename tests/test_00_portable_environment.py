@@ -36,12 +36,12 @@ module directly bypasses it; on macOS or Windows run through discovery.
 
 5. **The checkout is not a project.**  Project scopes (``Project .claude``,
    ``Project .agents``, ...) are read from the working directory through
-   ``scopes._cwd()``.  The suite runs from the repository root, so skills a
+   ``scopes.working_directory()``.  The suite runs from the repository root, so skills a
    maintainer installed there for their own agents (``.claude/skills``,
    ``.agents/skills``) leaked into "all scopes" expectations: 15 failures on
    2026-11-27 in a checkout whose CI was green.  While the working directory
-   is the checkout, ``_cwd()`` now answers an empty folder instead.  A test
-   that changes directory, or patches ``_cwd`` itself, is unaffected.
+   is the checkout, ``working_directory()`` now answers an empty folder instead.  A test
+   that changes directory, or patches ``working_directory`` itself, is unaffected.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ from skillsmgr import scopes as _scopes  # noqa: E402  (after the env reset)
 _CHECKOUT = os.path.realpath(Path(__file__).resolve().parent.parent)
 _EMPTY_PROJECT = Path(tempfile.mkdtemp(prefix="jackfield-suite-project-"))
 atexit.register(shutil.rmtree, _EMPTY_PROJECT, True)
-_original_cwd = _scopes._cwd
+_original_cwd = _scopes.working_directory
 
 
 def _same_folder(a, b) -> bool:
@@ -77,7 +77,7 @@ def _cwd_outside_the_checkout() -> Path:
     return here
 
 
-_scopes._cwd = _cwd_outside_the_checkout
+_scopes.working_directory = _cwd_outside_the_checkout
 
 if os.name == "nt":
     _original_write_text = Path.write_text
@@ -121,11 +121,11 @@ class PortableEnvironmentTests(unittest.TestCase):
         previous = os.getcwd()
         self.addCleanup(os.chdir, previous)
         os.chdir(_CHECKOUT)
-        self.assertEqual(_scopes._cwd(), _EMPTY_PROJECT)
+        self.assertEqual(_scopes.working_directory(), _EMPTY_PROJECT)
         self.assertEqual(list(_EMPTY_PROJECT.iterdir()), [])
         with tempfile.TemporaryDirectory() as made:
             os.chdir(made)
-            self.assertEqual(os.path.realpath(_scopes._cwd()), os.path.realpath(made))
+            self.assertEqual(os.path.realpath(_scopes.working_directory()), os.path.realpath(made))
             os.chdir(_CHECKOUT)
 
     @unittest.skipUnless(os.name == "nt", "Windows sharing violations only")

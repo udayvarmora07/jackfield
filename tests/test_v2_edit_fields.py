@@ -18,7 +18,7 @@ from tests.test_web_scopes import ScopedHomeTestCase
 class EditFieldsTests(ScopedHomeTestCase):
     def setUp(self):
         super().setUp()
-        self.store = scopes._global_store()
+        self.store = scopes.library_store()
         self.server = WebAppServer(self.store, port=0)
         self.thread = start_server_thread(self.server)
         self.addCleanup(self.stop)

@@ -40,7 +40,7 @@ class ScopedHomeTestCase(unittest.TestCase):
             Path(self._tmp.name) / "data"
         )
         context.set_active_store(scopes.Store())
-        scopes._global_store().init_db()
+        scopes.library_store().init_db()
 
     def tearDown(self):
         context.set_active_store(None)
@@ -110,7 +110,7 @@ class TestTwoServersDoNotCrossTalk(ScopedHomeTestCase):
                 f"---\nname: {name}\ndescription: Test skill.\n---\n", encoding="utf-8",
             )
 
-        with mock.patch.object(scopes, "_cwd", return_value=project):
+        with mock.patch.object(scopes, "working_directory", return_value=project):
             server, _store = self._server("data", "global-demo", "Library skill", extra_allowed_roots=[project])
             origin = f"http://127.0.0.1:{server.port}"
             with urllib.request.urlopen(origin + "/api/scopes", timeout=10) as response:
@@ -176,7 +176,7 @@ class TestListScopes(ScopedHomeTestCase):
         )
 
     def test_global_scope_counts_new_skill(self):
-        scopes._global_store().create("gdemo", "Global demo skill")
+        scopes.library_store().create("gdemo", "Global demo skill")
         descs = {d["id"]: d for d in scopes.list_scopes()}
         self.assertTrue(descs["global"]["exists"])
         self.assertEqual(descs["global"]["count"], 1)
@@ -201,7 +201,7 @@ class TestListScopes(ScopedHomeTestCase):
         self.assertEqual(len(physical), len(set(physical)))
 
     def test_sync_skips_duplicate_physical_target_root(self):
-        scopes._global_store().create("shared", "Shared skill")
+        scopes.library_store().create("shared", "Shared skill")
         agents_root = Path(self._tmp.name) / ".agents" / "skills"
         agents_root.mkdir(parents=True)
         cursor_root = Path(self._tmp.name) / ".cursor" / "skills"
@@ -398,7 +398,7 @@ class TestAgentScopeCrud(ScopedHomeTestCase):
 
 class TestSyncAndSearch(ScopedHomeTestCase):
     def test_sync_global_to_agents(self):
-        scopes._global_store().create("shared", "Shared skill")
+        scopes.library_store().create("shared", "Shared skill")
         out = scopes.sync_skill("shared", "global", ["agents"])
         self.assertEqual(out["synced"], ["agents"])
         self.assertEqual(
@@ -410,7 +410,7 @@ class TestSyncAndSearch(ScopedHomeTestCase):
         self.assertEqual(out2["skipped"][0]["scope"], "agents")
 
     def test_sync_force_creates_snapshot_and_agent_snapshot_restores(self):
-        scopes._global_store().create("shared", "Global version", body="global")
+        scopes.library_store().create("shared", "Global version", body="global")
         scopes.create_skill("agents", "shared", "Agent version", body="agent")
         out = scopes.sync_skill("shared", "global", ["agents"], force=True)
         self.assertEqual(out["synced"], ["agents"])
@@ -421,7 +421,7 @@ class TestSyncAndSearch(ScopedHomeTestCase):
         self.assertEqual(scopes.get_skill("agents", "shared")["description"], "Agent version")
 
     def test_sync_force_failure_preserves_existing_destination(self):
-        scopes._global_store().create("shared", "Global version", body="global")
+        scopes.library_store().create("shared", "Global version", body="global")
         scopes.create_skill("agents", "shared", "Agent version", body="agent")
         with mock.patch("skillsmgr.scopes.shutil.copytree", side_effect=OSError("copy failed")):
             with self.assertRaises(StoreError):
@@ -429,7 +429,7 @@ class TestSyncAndSearch(ScopedHomeTestCase):
         self.assertEqual(scopes.get_skill("agents", "shared")["description"], "Agent version")
 
     def test_search_all_finds_both_scopes(self):
-        scopes._global_store().create("gskill", "Global unique-term skill")
+        scopes.library_store().create("gskill", "Global unique-term skill")
         scopes.create_skill("agents", "askill", "Agent unique-term skill")
         hits = scopes.search_all("unique-term", scope_id="all")
         self.assertEqual(
@@ -438,7 +438,7 @@ class TestSyncAndSearch(ScopedHomeTestCase):
         )
 
     def test_search_all_uses_wildcards_consistently(self):
-        scopes._global_store().create("deploy-global", "Global deployment skill")
+        scopes.library_store().create("deploy-global", "Global deployment skill")
         scopes.create_skill("agents", "deploy-agent", "Agent deployment skill")
         hits = scopes.search_all("deploy-*", scope_id="all")
         self.assertEqual(
@@ -451,7 +451,7 @@ class TestSyncAndSearch(ScopedHomeTestCase):
             scopes.search_all("x" * 201, scope_id="all")
 
     def test_list_all_merges(self):
-        scopes._global_store().create("gskill", "Global skill")
+        scopes.library_store().create("gskill", "Global skill")
         scopes.create_skill("agents", "askill", "Agent skill")
         merged = scopes.list_all()
         self.assertEqual(
@@ -462,11 +462,11 @@ class TestSyncAndSearch(ScopedHomeTestCase):
 
 class TestFindDuplicates(ScopedHomeTestCase):
     def test_no_duplicates_empty(self):
-        scopes._global_store().create("solo", "Solo skill")
+        scopes.library_store().create("solo", "Solo skill")
         self.assertEqual(scopes.find_duplicates(), [])
 
     def test_same_name_global_and_agent(self):
-        scopes._global_store().create("shared", "Shared skill")
+        scopes.library_store().create("shared", "Shared skill")
         scopes.create_skill("agents", "shared", "Shared skill")
         dupes = scopes.find_duplicates()
         self.assertEqual(len(dupes), 1)
@@ -475,7 +475,7 @@ class TestFindDuplicates(ScopedHomeTestCase):
         self.assertFalse(dupes[0]["descriptions_differ"])
 
     def test_descriptions_differ_flag(self):
-        scopes._global_store().create("shared", "Global wording")
+        scopes.library_store().create("shared", "Global wording")
         scopes.create_skill("agents", "shared", "Agent wording")
         dupes = scopes.find_duplicates()
         self.assertEqual(len(dupes), 1)
@@ -505,7 +505,7 @@ class TestFindDuplicates(ScopedHomeTestCase):
         # OPEN-3 regression: syncing agents -> global writes the directory
         # directly; a 'trashed' row left by an earlier global remove must be
         # reactivated so list/doctor/duplicates stay consistent.
-        store = scopes._global_store()
+        store = scopes.library_store()
         store.create("syncme", "Global old", body="global")
         store.remove("syncme")  # row -> trashed, dir -> trash
         scopes.create_skill("agents", "syncme", "Agent new", body="agent")
