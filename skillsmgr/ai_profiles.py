@@ -9,7 +9,6 @@ from pathlib import Path
 
 from . import adapters, catalog, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_concise import guard_available
 from .ai_listing import DESCRIPTION_CAP, listing_text, unreadable
 from .ai_runs import save_run
 from .ai_parse import estimate_flag
@@ -19,6 +18,7 @@ from .loader import scan_dir
 from .errors import StoreError
 from .store import Store
 from .names import validate_skill_name
+from .skill_tree import guard_available
 
 MAX_ENTRIES = 10_000
 MAX_PER_DIR = 1_000

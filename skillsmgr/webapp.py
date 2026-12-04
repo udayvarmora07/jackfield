@@ -166,7 +166,7 @@ def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
     """
     if not (data.get("evals") or data.get("runs")):
         return payload
-    workspace = evals.ensure_workspace_outside(evals.workspace_for(store.data_dir, name), store.data_dir)
+    workspace = evals.workspace_for(store.data_dir, name)
     payload["evals"] = evals.eval_report(
         skill_dir, workspace, name, runs=data.get("runs") or None, iteration=data.get("iteration", 1)
     )

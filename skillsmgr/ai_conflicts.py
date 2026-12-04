@@ -14,7 +14,7 @@ from pathlib import Path
 from . import conflicts
 from .adapters import project_observation
 from .ai import AiError, AiRun, untrusted_block
-from .ai_runs import evidence, save_run
+from .ai_runs import save_run
 from .ai_parse import answer_field, bounded_int, estimate_flag
 from .ai_limits import DEFAULT_MAX_PAIRS, DEFAULT_VOTES
 from .errors import StoreError
@@ -147,5 +147,5 @@ def check(data_dir: Path, payload: dict, *, allowed_roots=None) -> dict:
                            if (pair.get("judge") or {}).get("verdict") == "conflict"]
     result["judged"] = len(verdicts)
     result["status"] = "complete" if len(verdicts) == len(chosen) else "partial"
-    result["run_id"] = save_run(data_dir, evidence(result))
+    result["run_id"] = save_run(data_dir, result)
     return result

@@ -7,26 +7,6 @@ unknown keys.
 
 from __future__ import annotations
 
-#: Keys with a documented behavioural effect in Claude Code. The hygiene finding reports one
-#: only when it is in an instance's top-level frontmatter and the reader does not document it.
-BEHAVIOURAL_KEYS = (
-    "disable-model-invocation",
-    "user-invocable",
-    "allowed-tools",
-    "disallowed-tools",
-    "model",
-    "effort",
-    "context",
-    "agent",
-    "background",
-    "hooks",
-    "paths",
-    "shell",
-    "arguments",
-    "argument-hint",
-    "when_to_use",
-)
-
 DOCUMENTED_KEYS: dict[str, dict] = {
     "claude-code": {
         "label": "Claude Code",
@@ -121,6 +101,13 @@ DOCUMENTED_KEYS: dict[str, dict] = {
         "note": "other specification fields are planned but not yet supported",
     },
 }
+
+
+#: Keys with a documented behavioural effect in Claude Code. The hygiene finding reports one
+#: only when it is in an instance's top-level frontmatter and the reader does not document it.
+BEHAVIOURAL_KEYS = tuple(
+    key for key in DOCUMENTED_KEYS["claude-code"]["keys"]
+    if key not in ("name", "description", "metadata", "license", "compatibility"))
 
 
 def known_consumers() -> tuple[str, ...]:

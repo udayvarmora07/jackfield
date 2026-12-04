@@ -11,7 +11,7 @@ import re
 from .ai_errors import AiError
 
 __all__ = ["OPINIONS", "answer_field", "bounded_int", "clip", "estimate_flag", "items",
-           "opinion_row", "quote_in", "squash"]
+           "opinion_row", "quote_in", "squash", "utf8_size"]
 
 OPINIONS = ("likely-real", "likely-false-positive", "unclear")
 
@@ -35,6 +35,13 @@ def answer_field(answer, key: str, default=None):
 def items(answer, key: str) -> list[dict]:
     values = answer_field(answer, key)
     return [v for v in values if isinstance(v, dict)] if isinstance(values, list) else []
+
+
+def utf8_size(text: str) -> int:
+    try:
+        return len(text.encode('utf-8'))
+    except UnicodeError:
+        raise AiError('model returned text that is not valid UTF-8', 'ai-bad-output', 502) from None
 
 
 def clip(value, limit: int) -> str:

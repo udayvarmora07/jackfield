@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_concise, context, source_update
+from skillsmgr import ai, ai_concise, context, skill_tree, source_update
 from skillsmgr.store import Store
 
 
@@ -205,7 +205,7 @@ class ConciseTests(unittest.TestCase):
         self.assertEqual([s['heading'] for s in sections], ['Preamble', 'Real', 'Next'])
 
     def test_cancel_review_if_recapture_fails(self):
-        capture = ai_concise.capture
+        capture = skill_tree.capture
         calls = []
         plan = self.concise(estimate=True)['plan']
         def fail_second(path):
@@ -213,7 +213,7 @@ class ConciseTests(unittest.TestCase):
             if len(calls) == 2:
                 raise ai.AiError('changed', 'ai-input')
             return capture(path)
-        with patch.object(ai_concise, 'capture', side_effect=fail_second), self.assertRaises(ai.AiError):
+        with patch.object(skill_tree, 'capture', side_effect=fail_second), self.assertRaises(ai.AiError):
             self.concise(plan=plan)
         reviews = list((self.data / 'source-update-reviews').iterdir())
         self.assertEqual(len(reviews), 1)
