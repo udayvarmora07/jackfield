@@ -21,12 +21,36 @@ __all__ = [
     "begin_document_restore",
     "list_snapshots",
     "read_snapshot",
+    "snapshots_root",
+    "stale_snapshots",
     "write_snapshot",
     "write_snapshot_bytes",
 ]
 
 SNAPSHOT_KEEP = 5
 _SCOPE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+def snapshots_root(data_dir: Path) -> Path:
+    """``<data>/snapshots``; a snapshot is ``<scope>/<name>/<id>.md`` beneath it."""
+    return Path(data_dir) / "snapshots"
+
+
+def stale_snapshots(data_dir: Path) -> list[str]:
+    """Files under the snapshots folder that do not follow the layout, relative to *data_dir*."""
+    root = snapshots_root(data_dir)
+    if not root.is_dir():
+        return []
+    return sorted(
+        str(path.relative_to(data_dir))
+        for path in root.rglob("*")
+        if path.is_file()
+        and (
+            path.suffix != ".md"
+            or not SNAPSHOT_ID_RE.fullmatch(path.stem)
+            or len(path.relative_to(root).parts) != 3
+        )
+    )
 
 
 def _check_snapshot_target(scope: str, name: str) -> None:
@@ -46,7 +70,7 @@ def write_snapshot(data_dir: Path, scope: str, name: str, text: str) -> str:
 def write_snapshot_bytes(data_dir: Path, scope: str, name: str, content: bytes) -> str:
     """Preserve exact bytes in the ordinary snapshot location."""
     _check_snapshot_target(scope, name)
-    snap_dir = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name)
+    snap_dir = path_safety.contained_path(snapshots_root(data_dir), scope, name)
     snap_dir.mkdir(parents=True, exist_ok=True)
     with mutation_lock(snap_dir):
         snapshot_path = path_safety.unique_child(snap_dir, stamp(), ".md")
@@ -61,7 +85,7 @@ def write_snapshot_bytes(data_dir: Path, scope: str, name: str, content: bytes) 
 def list_snapshots(data_dir: Path, scope: str, name: str) -> list[str]:
     """Return valid snapshot ids for a skill, newest first."""
     _check_snapshot_target(scope, name)
-    snap_dir = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name)
+    snap_dir = path_safety.contained_path(snapshots_root(data_dir), scope, name)
     if not snap_dir.is_dir():
         return []
     return sorted(
@@ -75,7 +99,7 @@ def read_snapshot(data_dir: Path, scope: str, name: str, snapshot: str) -> str:
     _check_snapshot_target(scope, name)
     if not SNAPSHOT_ID_RE.fullmatch(snapshot):
         raise StoreError(f"invalid snapshot id {snapshot!r}")
-    path = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name, f"{snapshot}.md")
+    path = path_safety.contained_path(snapshots_root(data_dir), scope, name, f"{snapshot}.md")
     if not path.is_file():
         raise StoreError(f"no snapshot {snapshot!r} for '{name}' in scope '{scope}'")
 

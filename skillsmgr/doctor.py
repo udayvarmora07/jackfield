@@ -120,8 +120,9 @@ def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
     for descriptor in descriptors:
         events: list[dict] = []
         try:
-            records.extend(scopes.scan_scope(descriptor.id, include_husks=descriptor.id == "global",
-                                             collector=events, store=store))
+            records.extend(scopes.scan_global(store, include_husks=True, collector=events)
+                           if descriptor.id == "global"
+                           else scopes.scan_scope(descriptor.id, collector=events))
         except Exception:
             events.append({"section": "scope-scan", "reason": "scope scan failed"})
         degraded.extend({**event, "scope": descriptor.id} for event in events)

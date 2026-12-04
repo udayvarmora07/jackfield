@@ -24,7 +24,6 @@ from .diagnostics import diagnose as _diagnose
 from .frontmatter import parse_frontmatter
 from .file_reads import read_regular_file, unique_keys
 from .documents import (
-    ACTIVE_DOCUMENT,
     DOCUMENT_NAMES,
     check_edit_target,
     document_path,
@@ -35,11 +34,12 @@ from .documents import (
     read_skill_text_strict,
     reject_conflicting_documents,
     require_enabled_document,
+    skill_lock,
     toggle_document,
 )
 from .loader import load_skill, scan_dir
 from . import root_discovery
-from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree, mutation_lock
+from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree
 from .context import active_scope_overlay, active_store
 from .read_flights import coalesced_read
 from .store import (
@@ -54,7 +54,7 @@ from .snapshots import begin_document_restore, list_snapshots, read_snapshot, wr
 from .tokens import aggregate, estimate
 from .names import validate_skill_name
 from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
-from .clock import STAMP_FORMAT, TRASH_TAIL_RE, iso
+from .clock import STAMP_FORMAT, iso, parse_scope_trash_name, scope_trash_base
 
 _SCOPE_READ_FLIGHTS: dict = {}
 _SCOPE_READ_FLIGHTS_LOCK = threading.Lock()
@@ -410,6 +410,15 @@ def scope_by_id(scope_id: str) -> Scope | None:
     return None
 
 
+def _summary_entries(s: Scope, exists: bool, by_scope: dict[str, list[dict]] | None) -> list[dict]:
+    """The skills one scope row counts: rescanned, or taken from a caller's snapshot."""
+    if by_scope is None:
+        return scan_agent_root(s, link_roots=_peer_link_roots(s)) if exists else []
+    if s.id == "global":
+        return scan_agent_root(s) if exists else []
+    return by_scope.get(s.id, [])
+
+
 def list_scopes(
     *, include_missing: bool = False, records: list[dict] | None = None
 ) -> list[dict]:
@@ -437,12 +446,7 @@ def list_scopes(
         availability = root_discovery.availability(s)
         if not exists and not include_missing and s.id != "global":
             continue
-        if by_scope is None:
-            entries = scan_agent_root(s, link_roots=_peer_link_roots(s)) if exists else []
-        elif s.id == "global":
-            entries = scan_agent_root(s) if exists else []
-        else:
-            entries = by_scope.get(s.id, [])
+        entries = _summary_entries(s, exists, by_scope)
         agg = aggregate(entries)
         out.append(
             {
@@ -617,23 +621,23 @@ def stamp_global_row(
     r["consumer"] = "skills-manager"
 
 
-def scan_scope(
-    scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None,
-    store: Store | None = None,
+def scan_global(
+    store: Store, *, include_husks: bool = False, collector: list[dict] | None = None
 ) -> list[dict]:
-    """List skills in one scope, annotated with scope fields.
+    """List the skills of *store*'s library, annotated with scope fields."""
+    rows = (store.list() if collector is None else
+            scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
+    physical_root = str(store.skills_dir.resolve())
+    parents: dict[str, str] = {}
+    for r in rows:
+        stamp_global_row(r, store, physical_root, parents)
+    return root_discovery.annotate_instance_states(rows)
 
-    *store* selects the library for ``global``; it is ignored for agent scopes.
-    """
+
+def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None) -> list[dict]:
+    """List skills in one scope, annotated with scope fields."""
     if scope_id == "global":
-        store = store or library_store()
-        rows = (store.list() if collector is None else
-                scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
-        physical_root = str(store.skills_dir.resolve())
-        parents: dict[str, str] = {}
-        for r in rows:
-            stamp_global_row(r, store, physical_root, parents)
-        return root_discovery.annotate_instance_states(rows)
+        return scan_global(library_store(), include_husks=include_husks, collector=collector)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
@@ -923,7 +927,7 @@ def scope_mutation_lock(skill_dir: Path):
     # Refuse it before calculating the same key used by Store, then recheck
     # inside the lock before touching either document.
     check_mutation_documents(skill_dir)
-    return mutation_lock(skill_dir.resolve() / ACTIVE_DOCUMENT)
+    return skill_lock(skill_dir)
 
 
 def create_skill(
@@ -1046,10 +1050,8 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     if purge:
         shutil.rmtree(skill_dir)
         return {"name": name, "action": "purged", "scope": scope_id}
-    trash = _checked_scope_trash_dir(scope)
-    trash.mkdir(parents=True, exist_ok=True)
-    target = path_safety.new_trash_path(trash, f"{scope_id}__{name}")
-    move_to_recovery(scope, scope_id, name, skill_dir, target, skill_dir)
+    target = new_scope_trash_path(scope, scope_id, name)
+    move_to_recovery(scope, name, skill_dir, target, skill_dir)
     return {"name": name, "action": "trashed", "scope": scope_id, "trash_path": str(target)}
 
 
@@ -1083,11 +1085,10 @@ def _origin_relative(scope: Scope, name: str, destination: Path) -> str:
     return "/".join(parts)
 
 
-def move_to_recovery(scope: Scope, scope_id: str, name: str, source: Path,
-                          target: Path, destination: Path) -> None:
+def move_to_recovery(scope: Scope, name: str, source: Path, target: Path, destination: Path) -> None:
     """Record the original location before parking an agent-scope tree."""
     relative = _origin_relative(scope, name, destination)
-    record = {"version": 1, "scope": scope_id, "name": name,
+    record = {"version": 1, "scope": scope.id, "name": name,
               "trash_name": target.name, "relative": relative}
     encoded = json.dumps(record, ensure_ascii=True, sort_keys=True).encode("ascii")
     if len(encoded) > _MAX_TRASH_ORIGIN_BYTES:
@@ -1228,16 +1229,13 @@ def _parse_scope_trash_entry(scope_id: str, entry: Path) -> dict | None:
     trash folder, and ``remove_skill`` never creates one.  The returned row
     carries its numeric suffix as ``_copy`` for ordering only.
     """
-    prefix = f"{scope_id}__"
-    if not entry.name.startswith(prefix):
+    match = parse_scope_trash_name(scope_id, entry.name)
+    if match is None:
         return None
     try:
         if entry.is_symlink() or not entry.is_dir():
             return None
     except OSError:
-        return None
-    match = TRASH_TAIL_RE.match(entry.name[len(prefix):])
-    if match is None:
         return None
     try:
         name = validate_skill_name(match.group("name"))
@@ -1622,7 +1620,7 @@ def new_scope_trash_path(scope: Scope, scope_id: str, name: str) -> Path:
         return path_safety.new_trash_path(trash, name)
     trash = _checked_scope_trash_dir(scope)
     trash.mkdir(parents=True, exist_ok=True)
-    return path_safety.new_trash_path(trash, f"{scope_id}__{name}")
+    return path_safety.new_trash_path(trash, scope_trash_base(scope_id, name))
 
 
 def _retire_sync_backup(scope: Scope, scope_id: str, name: str, backup: Path, installed: Path) -> tuple[str, str]:
@@ -1645,7 +1643,7 @@ def _retire_sync_backup(scope: Scope, scope_id: str, name: str, backup: Path, in
         if scope_id == "global":
             move_trash_tree(backup, target)
         else:
-            move_to_recovery(scope, scope_id, name, backup, target, installed)
+            move_to_recovery(scope, name, backup, target, installed)
         return "replaced_to_trash", str(target)
     except (OSError, ValueError, StoreError) as exc:
         _diagnose("sync completed but the replaced copy was kept for manual review", exc)

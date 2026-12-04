@@ -8,6 +8,7 @@ from unittest import mock
 
 from skillsmgr import context
 from skillsmgr import scopes, skill_create, snapshots
+from skillsmgr.documents import skill_lock
 
 
 class ScopeMutationTests(unittest.TestCase):
@@ -99,7 +100,7 @@ class ScopeMutationTests(unittest.TestCase):
             code = 'from skillsmgr import scopes; print("ready", flush=True); scopes.toggle_skill("agents", "alias", enable=False)'
             process = None
             try:
-                with scopes.mutation_lock(directory / "SKILL.md"):
+                with skill_lock(directory):
                     process = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                     self.assertEqual(process.stdout.readline().strip(), "ready")
                     with self.assertRaises(subprocess.TimeoutExpired):

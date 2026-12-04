@@ -29,12 +29,12 @@ from pathlib import Path
 from . import paths
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
-from .atomic_io import atomic_write_text, mutation_lock
+from .atomic_io import atomic_write_text, fsync_directory, mutation_lock
 from .atomic_io import BACKUP_MARKER, is_temporary_file, is_transaction_artifact, move_trash_tree, stage_sibling
 from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
 from .path_safety import mkdir_private
-from .documents import check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, toggle_document
+from .documents import check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, skill_lock, toggle_document
 from .read_flights import coalesced_read
 from .errors import (  # noqa: F401  (re-exported for compatibility)
     LockTimeoutError,
@@ -44,13 +44,15 @@ from .errors import (  # noqa: F401  (re-exported for compatibility)
 )
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .names import validate_skill_name
-from .clock import SNAPSHOT_ID_RE, TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
+from .clock import TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
 from .snapshots import (
     SNAPSHOT_KEEP as SNAPSHOT_KEEP,  # re-exported: callers import the snapshot API from here
     begin_document_restore,
     list_snapshots as list_snapshots,
     read_snapshot as read_snapshot,
     write_snapshot as write_snapshot,
+    snapshots_root,
+    stale_snapshots,
     write_snapshot_bytes as write_snapshot_bytes,
 )
 from .catalog import catalog_path, load_catalog
@@ -90,13 +92,13 @@ CREATE INDEX IF NOT EXISTS idx_skills_status ON skills(status);
 """
 
 
-def _with_skill_lock(skill_dir: Path, func, *args, **kwargs):
-    """Run *func* under the per-skill mutation lock shared with create/edit.
+def _with_index_lock(skills_dir: Path, func, *args, **kwargs):
+    """Run *func* under the shared library/index lock.
 
-    The nested lock/unlock body rarely changes, so centralizing it keeps the
-    individual mutation methods from accumulating complexity-budget drift.
+    A call rather than a ``with`` block keeps the mutation methods inside their
+    complexity baselines.
     """
-    lock = mutation_lock(skill_dir / "SKILL.md")
+    lock = mutation_lock(index_lock_path(skills_dir))
     lock.acquire()
     try:
         return func(*args, **kwargs)
@@ -115,16 +117,6 @@ def index_lock_path(skills_dir: Path) -> Path:
     pass.
     """
     return skills_dir / ".skillsmgr-index-lock"
-
-
-def _with_index_lock(skills_dir: Path, func, *args, **kwargs):
-    """Run *func* under the shared library/index lock."""
-    lock = mutation_lock(index_lock_path(skills_dir))
-    lock.acquire()
-    try:
-        return func(*args, **kwargs)
-    finally:
-        lock.release()
 
 
 def _record_trashed_skill(store: Store, conn: sqlite3.Connection, name: str, result: dict,
@@ -152,7 +144,7 @@ def skill_and_index_locks(skills_dir: Path, skill_dir: Path):
     this order so they cannot deadlock against each other.
     """
     with mutation_lock(index_lock_path(skills_dir)):
-        with mutation_lock(skill_dir / "SKILL.md"):
+        with skill_lock(skill_dir):
             yield
 
 
@@ -211,20 +203,6 @@ def _trash_prune_candidates(trash_dir: Path) -> list[tuple[Path, str]]:
     return candidates
 
 
-def _sync_parent_directory(path: Path) -> None:
-    """Best-effort fsync of a directory entry after a create/replace."""
-    try:
-        directory_fd = os.open(path, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        os.fsync(directory_fd)
-    except OSError:
-        pass
-    finally:
-        os.close(directory_fd)
-
-
 def _publish_export(staged: Path, dest: Path, default_stem: str | None) -> Path:
     """Choose the default name and publish the already-verified archive together."""
     lock = mutation_lock(dest.parent) if default_stem is not None else nullcontext()
@@ -235,7 +213,7 @@ def _publish_export(staged: Path, dest: Path, default_stem: str | None) -> Path:
                 dest = dest.with_name(f"{default_stem}-{serial}.tar.gz")
                 serial += 1
         os.replace(staged, dest)
-    _sync_parent_directory(dest.parent)
+    fsync_directory(dest.parent)
     return dest
 
 
@@ -259,7 +237,7 @@ def _prepare_export_destination(store: "Store", dest: str | Path) -> tuple[Path,
         # Keep those physical paths protected even outside the data root.
         linked_roots = (
             store.skills_dir, store.trash_dir, store.templates_dir,
-            catalog_path(store.data_dir).parent, store.data_dir / "snapshots",
+            catalog_path(store.data_dir).parent, snapshots_root(store.data_dir),
         )
         named_ok = _export_location_allowed(Path(os.path.abspath(target)), Path(os.path.abspath(store.data_dir)))
         physical_ok = _export_location_allowed(resolved, store.data_dir.resolve())
@@ -467,22 +445,6 @@ def _restoring_trash_copy(name: str, source: Path, skill_dir: Path):
         raise
 
 
-def _stale_snapshots(data_dir: Path) -> list[str]:
-    snapshots_root = data_dir / "snapshots"
-    if not snapshots_root.is_dir():
-        return []
-    return sorted(
-        str(path.relative_to(data_dir))
-        for path in snapshots_root.rglob("*")
-        if path.is_file()
-        and (
-            path.suffix != ".md"
-            or not SNAPSHOT_ID_RE.fullmatch(path.stem)
-            or len(path.relative_to(snapshots_root).parts) != 3
-        )
-    )
-
-
 #: STORE-11: a mutation that dies — or loses a cross-process race — between
 #: creating its staging file and renaming it leaves an artifact nothing else
 #: cleans.  ``doctor()`` reports it, so ``ok`` stays False, and before this
@@ -566,7 +528,7 @@ def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> d
             for path in paths
             if is_temporary_file(path.name)
         ),
-        "stale_snapshots": _stale_snapshots(data_dir),
+        "stale_snapshots": stale_snapshots(data_dir),
         "trash_names": trash_names,
         "trash_count": len(trash_names),
         "templates_count": (
@@ -1737,9 +1699,7 @@ class Store:
         # lock the same per-skill path; otherwise a concurrent writer can
         # strand its temp file inside a trash copy (see atomic_io). A bare
         # try/finally (no handlers) keeps the complexity ratchet flat.
-        return _with_index_lock(
-            self.skills_dir, self._remove_unlocked, name, purge=purge
-        )
+        return _with_index_lock(self.skills_dir, self._remove_unlocked, name, purge=purge)
 
     def _remove_unlocked(self, name: str, purge: bool = False, *, report_index_failure: bool = False) -> dict:
         """Move a skill to the trash, or permanently delete it with ``purge``."""
@@ -1853,9 +1813,13 @@ class Store:
         # The whole read-then-move sequence runs under the trash lock so a
         # concurrent purge_trash() cannot delete the candidate we picked
         # between listing it and moving it (STORE-5).
-        with mutation_lock(index_lock_path(self.skills_dir)), mutation_lock(_trash_lock_dir(self.trash_dir)):
+        with (
+            mutation_lock(index_lock_path(self.skills_dir)),
+            mutation_lock(_trash_lock_dir(self.trash_dir)),
+            skill_lock(skill_dir),
+        ):
             source = _trash_source(self.trash_dir, name, trash_path)
-            return _with_skill_lock(skill_dir, self._restore_unlocked, name, skill_dir, source)
+            return self._restore_unlocked(name, skill_dir, source)
 
     def _restore_unlocked(self, name: str, skill_dir: Path, source: Path) -> dict:
         """Move a validated trash copy and commit its index row and history together."""

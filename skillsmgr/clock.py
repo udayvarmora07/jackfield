@@ -18,9 +18,25 @@ _STAMP_DIGITS = r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}"
 TRASH_SUFFIX_RE = re.compile(rf"-{_STAMP_DIGITS}(?:-\d+)?Z?(?:-\d+)?$")
 #: The same suffix with its pieces captured, for ordering only (never validity).
 TRASH_ORDER_RE = re.compile(rf"-(?P<stamp>{_STAMP_DIGITS})(?:-(?P<early>\d+))?Z?(?:-(?P<late>\d+))?$")
-#: A whole agent-scope trash entry ``<name>-<stamp>Z[-<copy>]`` (the prefix removed by the caller).
-TRASH_TAIL_RE = re.compile(rf"^(?P<name>.+)-(?P<stamp>{_STAMP_DIGITS}Z)(?:-(?P<copy>\d+))?$")
+#: An agent-scope trash entry's name after its ``<scope>__`` prefix: ``<name>-<stamp>Z[-<copy>]``.
+_SCOPE_TRASH_TAIL_RE = re.compile(rf"^(?P<name>.+)-(?P<stamp>{_STAMP_DIGITS}Z)(?:-(?P<copy>\d+))?$")
 SNAPSHOT_ID_RE = re.compile(rf"^{_STAMP_DIGITS}Z?(?:-\d+)?$")
+
+
+def scope_trash_base(scope_id: str, name: str) -> str:
+    """The folder name, before its stamp, of a skill trashed from an agent scope."""
+    return f"{scope_id}__{name}"
+
+
+def parse_scope_trash_name(scope_id: str, entry_name: str) -> re.Match | None:
+    """Split an agent-scope trash entry into ``name``, ``stamp`` and ``copy``, or ``None``.
+
+    The inverse of :func:`scope_trash_base` plus the stamp suffix.
+    """
+    prefix = scope_trash_base(scope_id, "")
+    if not entry_name.startswith(prefix):
+        return None
+    return _SCOPE_TRASH_TAIL_RE.match(entry_name[len(prefix):])
 
 
 def iso(moment: datetime | float | None = None) -> str:

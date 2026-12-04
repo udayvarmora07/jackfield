@@ -14,6 +14,7 @@ from hashlib import sha256
 
 from pathlib import Path
 
+from .atomic_io import mutation_lock
 from .errors import SkillNotFound, StoreError
 
 ACTIVE_DOCUMENT = "SKILL.md"
@@ -32,8 +33,14 @@ __all__ = [
     "read_skill_text_strict",
     "reject_conflicting_documents",
     "require_enabled_document",
+    "skill_lock",
     "toggle_document",
 ]
+
+
+def skill_lock(skill_dir: Path):
+    """The mutation lock every writer of one skill holds, whatever its scope."""
+    return mutation_lock(Path(skill_dir) / ACTIVE_DOCUMENT)
 
 
 def read_skill_text(path: Path) -> tuple[str, str | None]:
