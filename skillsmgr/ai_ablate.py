@@ -27,7 +27,7 @@ import io
 from pathlib import Path
 
 from .ai_limits import DEFAULT_MAX_CASES
-from . import ai_concise, ai_evals, ai_hunks, ai_runs, ai_trials, evals, source_update, trial_stats
+from . import ai_evals, ai_hunks, ai_runs, ai_trials, evals, skill_tree, source_update, trial_stats
 from .ai import AiError, AiRun
 from .ai_runs import evidence, save_run
 from .ai_parse import bounded_int, estimate_flag
@@ -69,7 +69,7 @@ def _chosen(listed: list, value):
     return listed[bounded_int(value, 0, len(listed) - 1, 'choose one of the listed sections')]
 
 
-def _library_skill(store, name) -> tuple[dict, ai_concise.Capture, str]:
+def _library_skill(store, name) -> tuple[dict, skill_tree.Capture, str]:
     skill_dir = ai_evals.eval_skill_dir(store, name)
     try:
         target = source_update.resolve_target(store.data_dir, name, 'global', skill_dir)
@@ -77,7 +77,7 @@ def _library_skill(store, name) -> tuple[dict, ai_concise.Capture, str]:
         raise AiError(str(exc), 'ai-input') from None
     if target['disabled']:
         raise AiError('turn this skill on before testing it', 'ai-input')
-    cap, body = ai_concise.capture_skill(target)
+    cap, body = skill_tree.capture_skill(target)
     return target, cap, body
 
 
@@ -157,8 +157,8 @@ def _ladder(name: str) -> list:
 
 def _stage_removal(store, target, cap, body, proposed, run, section):
     provenance = run.provenance(f'Remove section "{section["heading"]}"', section['heading'][:40])
-    review = ai_concise.stage(store.data_dir, target, cap,
-                              {'body': ai_concise.disk_body(proposed, cap.prefix), 'references': []},
+    review = skill_tree.stage(store.data_dir, target, cap,
+                              {'body': skill_tree.disk_body(proposed, cap.prefix), 'references': []},
                               local_edit=True, provenance=provenance)
     return {'review': review, 'current': body, 'proposed': proposed, 'provenance': provenance,
             'hunks': ai_hunks.public_hunks(body, proposed), 'tree_hash': cap.digest, 'target': target}
