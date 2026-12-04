@@ -11,7 +11,7 @@ import stat
 import time
 from pathlib import Path
 
-from .atomic_io import EDIT_STAGE_PREFIX
+from .atomic_io import EDIT_STAGE_PREFIX, IS_WINDOWS, WINDOWS_RETRY_DELAY
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .observations import document_observations
 from . import documents, path_safety
@@ -66,14 +66,14 @@ def required_field_gaps(data: dict) -> list[str]:
 
 def _probe_document(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
     """:func:`_probe_once`, riding out a momentary replace on Windows."""
-    attempts = documents.WINDOWS_READ_ATTEMPTS if documents.IS_WINDOWS else 1
+    attempts = documents.WINDOWS_READ_ATTEMPTS if IS_WINDOWS else 1
     for attempt in range(1, attempts + 1):
         try:
             return _probe_once(skill_dir)
         except _UnreadableDocument as exc:
             if not exc.transient or attempt == attempts:
                 return exc.result
-            time.sleep(documents.WINDOWS_READ_DELAY)
+            time.sleep(WINDOWS_RETRY_DELAY)
     raise AssertionError("unreachable")  # pragma: no cover
 
 

@@ -359,12 +359,17 @@ def mutation_lock(path: Path) -> _CrossProcessLock:
 #: well under a millisecond.  POSIX replaces an open file atomically and never
 #: takes this path.
 _WINDOWS_REPLACE_ATTEMPTS = 100
-_WINDOWS_REPLACE_DELAY = 0.01
+
+#: Windows briefly refuses a file another handle is replacing ("delete pending");
+#: the replace above and the document readers in ``documents`` and ``loader``
+#: each retry that one condition on this pause, and never on POSIX.
+IS_WINDOWS = os.name == "nt"
+WINDOWS_RETRY_DELAY = 0.01
 
 
 def _replace(source: Path, destination: Path) -> None:
     """``os.replace`` that rides out a momentary reader on Windows."""
-    if os.name != "nt":
+    if not IS_WINDOWS:
         os.replace(source, destination)
         return
     for attempt in range(_WINDOWS_REPLACE_ATTEMPTS):
@@ -374,7 +379,7 @@ def _replace(source: Path, destination: Path) -> None:
         except PermissionError:
             if attempt == _WINDOWS_REPLACE_ATTEMPTS - 1:
                 raise
-            time.sleep(_WINDOWS_REPLACE_DELAY)
+            time.sleep(WINDOWS_RETRY_DELAY)
 
 
 def fsync_directory(directory: Path) -> None:
