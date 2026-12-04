@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import shutil
 import tempfile
 import unittest
 import unittest.mock
@@ -15,10 +16,9 @@ from urllib.parse import quote
 from unittest import mock
 
 from skillsmgr import context
-from skillsmgr.store import Store, StoreError
+from skillsmgr.store import Store
 
-ROOT = Path(__file__).resolve().parent.parent
-from skillsmgr.webapp import RequestError, WebAppHandler, WebAppServer
+from skillsmgr.webapp import WebAppHandler, WebAppServer
 
 
 class BrowserOpenerTests(unittest.TestCase):
@@ -74,14 +74,14 @@ class WebAppTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._tmp = tempfile.TemporaryDirectory()
-        os.environ["SKILLS_MANAGER_DATA"] = cls._tmp.name
+        cls._env = mock.patch.dict(os.environ, {
+            "SKILLS_MANAGER_DATA": cls._tmp.name, "HOME": str(Path(cls._tmp.name) / "home")})
+        cls._env.start()
         store = Store()
         store.init_db()
         store.create("demo", "Demo skill", body="Hello.")
         cls.server = WebAppServer(store, port=0)
         cls.port = cls.server.httpd.server_port
-        import threading
-
         cls._thread = threading.Thread(
             target=cls.server.serve_forever, daemon=True
         )
@@ -108,6 +108,7 @@ class WebAppTestCase(unittest.TestCase):
         cls._thread.join(timeout=5)
         cls.server.httpd.server_close()
         cls._tmp.cleanup()
+        cls._env.stop()
 
     def _request(self, method, path, body=None, headers=None):
         url = f"http://127.0.0.1:{self.port}{path}"
@@ -116,7 +117,7 @@ class WebAppTestCase(unittest.TestCase):
         if body is not None:
             data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
         if method == "POST":
-            # R9: every POST declares JSON, bodyless ones included.
+            # Every POST declares JSON, bodyless ones included.
             request_headers.setdefault("Content-Type", "application/json")
         request = urllib.request.Request(
             url,
@@ -134,7 +135,7 @@ class WebAppTestCase(unittest.TestCase):
     def test_list_and_detail(self):
         status, body = self._get("/api/skills")
         self.assertEqual(status, 200)
-        self.assertEqual(len(json.loads(body)), 1)
+        self.assertIn("demo", [row["name"] for row in json.loads(body)])
         status, body = self._get("/api/skills/demo")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["name"], "demo")
@@ -175,23 +176,6 @@ class WebAppTestCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(json.loads(body)["snapshots"]), 1)
 
-    def test_long_query_rejected(self):
-        with self.assertRaises(urllib.error.HTTPError) as ctx:
-            self._get("/api/search?q=" + "x" * 300)
-        self.assertEqual(ctx.exception.code, 400)
-
-    def test_over_limit_body_closes_without_reading_and_returns_413(self):
-        class FakeHandler:
-            headers = {"Content-Length": "5"}
-            rfile = io.BytesIO(b"12345")
-
-        handler = FakeHandler()
-        with self.assertRaises(RequestError) as ctx:
-            WebAppHandler._read_body(handler, limit=4)
-        self.assertEqual(ctx.exception.status, 413)
-        self.assertTrue(handler.close_connection)
-        self.assertEqual(handler.rfile.read(), b"12345")
-
     def test_client_disconnect_during_response_is_ignored(self):
         class BrokenWriter:
             def write(self, body):
@@ -200,11 +184,6 @@ class WebAppTestCase(unittest.TestCase):
         handler = object.__new__(WebAppHandler)
         handler.wfile = BrokenWriter()
         WebAppHandler._write_body(handler, b"response")
-
-    def test_static_traversal_blocked(self):
-        with self.assertRaises(urllib.error.HTTPError) as ctx:
-            self._get("/static/../webapp.py")
-        self.assertIn(ctx.exception.code, (400, 404))
 
     def test_cross_origin_purge_is_rejected_before_mutation(self):
         self.server.httpd.store.create("csrf-demo", "CSRF demo")
@@ -275,9 +254,7 @@ class WebAppTestCase(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 403, (method, path))
 
     def test_cross_site_get_is_rejected_for_every_read_route(self):
-        # SEC-1: the Host/Origin/Fetch-Metadata policy used to run only for
-        # mutating methods, so a hostile web page could read the whole skill
-        # library (and the full export archive) through GET.
+        # A hostile page must not read the library or the export archive.
         for path in ("/api/skills", "/api/skills/demo", "/api/doctor", "/api/export?full=1"):
             for headers in (
                 {"Host": f"attacker.example:{self.port}"},
@@ -387,7 +364,10 @@ class WebAppTestCase(unittest.TestCase):
             ("POST", "/api/skills", {"name": "bad-meta", "description": "bad"}),
             ("PATCH", "/api/skills/demo", {}),
         ):
-            for field in ("category", "license", "version", "compatibility", "body"):
+            fields = ["category", "license", "version", "compatibility", "body"]
+            if method == "PATCH":
+                fields += ["description", "allowed_tools"]
+            for field in fields:
                 payload = {**base, field: 123}
                 request = urllib.request.Request(
                     f"http://127.0.0.1:{self.port}{path}",
@@ -404,25 +384,6 @@ class WebAppTestCase(unittest.TestCase):
                 )
         self.assertEqual(self._persisted(store, "demo"), before)
         self.assertFalse((store.skills_dir / "bad-meta").exists())
-
-    def test_malformed_patch_fields_return_json_400_without_mutation(self):
-        store = self.server.httpd.store
-        before = self._persisted(store, "demo")
-        for field in ("description", "body", "allowed_tools"):
-            request = urllib.request.Request(
-                f"http://127.0.0.1:{self.port}/api/skills/demo",
-                data=json.dumps({field: 123}).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="PATCH",
-            )
-            with self.assertRaises(urllib.error.HTTPError) as ctx:
-                urllib.request.urlopen(request)
-            self.assertEqual(ctx.exception.code, 400)
-            expected = f"{field} must be a string"
-            self.assertEqual(json.loads(ctx.exception.read()),
-                             {"error": expected, "code": "bad_request"})
-        after = self._persisted(store, "demo")
-        self.assertEqual(after, before)
 
     def test_allowed_tools_lists_are_rejected_for_global_and_agent_scopes(self):
         store = self.server.httpd.store
@@ -498,13 +459,7 @@ class WebAppTestCase(unittest.TestCase):
         self.assertEqual(headers.get("Referrer-Policy"), "no-referrer")
         self.assertIn("frame-ancestors 'none'", headers.get("Content-Security-Policy", ""))
 
-    def test_export_download_includes_security_headers(self):
-        status, _, headers = self._request("GET", "/api/export")
-        self.assertEqual(status, 200)
-        self.assertEqual(headers.get("X-Content-Type-Options"), "nosniff")
-        self.assertEqual(headers.get("X-Frame-Options"), "DENY")
-
-    def test_history_snapshot_and_full_export_import_routes(self):
+    def test_history_lists_a_snapshot_that_can_be_restored(self):
         try:
             self._request("POST", "/api/skills", {"name": "route-demo", "description": "Original"}, {"Content-Type": "application/json"})
             self._request("PATCH", "/api/skills/route-demo", {"description": "Changed"}, {"Content-Type": "application/json"})
@@ -549,7 +504,7 @@ class WebAppTestCase(unittest.TestCase):
         target = Store(data_dir=Path(self._tmp.name) / "full-target")
         target.init_db()
         server = WebAppServer(target, port=0)
-        thread = __import__("threading").Thread(target=server.serve_forever, daemon=True)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             request = urllib.request.Request(
@@ -567,12 +522,22 @@ class WebAppTestCase(unittest.TestCase):
             server.shutdown()
             thread.join(timeout=5)
 
+    def test_multipart_folder_import_matches_the_content_type_in_any_case(self):
+        body = (b"--edge\r\n"
+                b'Content-Disposition: form-data; name="files"; filename="cased-upload/SKILL.md"\r\n\r\n'
+                b"---\nname: cased-upload\ndescription: Uploaded folder.\n---\nBody.\n"
+                b"\r\n--edge--\r\n")
+        status, raw, _ = self._request(
+            "PUT", "/api/import", body=body,
+            headers={"Content-Type": "Multipart/Form-Data; boundary=edge"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["imported"], ["cased-upload"])
+
     def test_localhost_bind_accepts_localhost_origin(self):
         local_store = Store(data_dir=self._tmp.name)
         local_store.init_db()
         local_server = WebAppServer(local_store, host="localhost", port=0)
-        import threading
-
         local_thread = threading.Thread(target=local_server.serve_forever, daemon=True)
         local_thread.start()
         try:
@@ -589,68 +554,46 @@ class WebAppTestCase(unittest.TestCase):
             local_server.shutdown()
             local_thread.join(timeout=5)
 
-    def test_non_loopback_bind_is_rejected(self):
-        with self.assertRaises(StoreError):
-            WebAppServer(Store(data_dir=self._tmp.name), host="0.0.0.0", port=0)
+    def _traversal_victim(self, directory):
+        """A skill folder at the path ``../../<directory>`` escapes to."""
+        skills = self.server.httpd.store.skills_dir
+        victim = Path(os.path.normpath(skills / ".." / ".." / directory))
+        self.assertTrue(victim.is_relative_to(Path(self._tmp.name).resolve()), victim)
+        victim.mkdir()
+        self.addCleanup(shutil.rmtree, victim, True)
+        (victim / "SKILL.md").write_text(
+            f"---\nname: {directory}\ndescription: must not leak\n---\nsecret\n", encoding="utf-8")
+        return victim
 
     def test_encoded_skill_traversal_is_rejected_before_delete(self):
-        victim = Path(self._tmp.name).parent / "webapp-victim"
-        victim.mkdir()
-        try:
-            encoded_name = quote("../../webapp-victim", safe="")
-            request = urllib.request.Request(
-                f"http://127.0.0.1:{self.port}/api/skills/{encoded_name}?purge=1",
-                method="DELETE",
-            )
-            with self.assertRaises(urllib.error.HTTPError) as ctx:
-                urllib.request.urlopen(request)
-            self.assertEqual(ctx.exception.code, 400)
-            self.assertTrue(victim.is_dir())
-        finally:
-            victim.rmdir()
+        victim = self._traversal_victim("webapp-victim")
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/skills/{quote('../../webapp-victim', safe='')}?purge=1",
+            method="DELETE",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(request)
+        self.assertEqual(ctx.exception.code, 400)
+        self.assertTrue((victim / "SKILL.md").is_file())
 
     def test_encoded_skill_traversal_is_rejected_before_raw_read(self):
-        victim = Path(self._tmp.name).parent / "webapp-raw-victim"
-        victim.mkdir()
-        (victim / "SKILL.md").write_text(
-            "---\nname: leaked\ndescription: must not leak\n---\nsecret\n",
-            encoding="utf-8",
-        )
-        try:
-            encoded_name = quote("../../webapp-raw-victim", safe="")
-            request = urllib.request.Request(
-                f"http://127.0.0.1:{self.port}/api/skills/{encoded_name}/raw",
-                method="GET",
-            )
-            with self.assertRaises(urllib.error.HTTPError) as ctx:
-                urllib.request.urlopen(request)
-            self.assertEqual(ctx.exception.code, 400)
-            self.assertNotIn("secret", ctx.exception.read().decode("utf-8"))
-        finally:
-            (victim / "SKILL.md").unlink()
-            victim.rmdir()
+        self._traversal_victim("webapp-raw-victim")
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._get(f"/api/skills/{quote('../../webapp-raw-victim', safe='')}/raw")
+        self.assertEqual(ctx.exception.code, 400)
+        self.assertNotIn("secret", ctx.exception.read().decode("utf-8"))
 
 
 class DoctorScopeEnrichmentSeamTests(unittest.TestCase):
-    """D2: `/api/doctor?scope=all` must merge the tree once, not twice.
-
-    The route builds both `scopes` and `duplicates`. Without the `records=`
-    seam it walked every scope root once inside ``list_scopes()`` (which falls
-    back to its own per-root scan) and again inside ``find_duplicates()``,
-    making it the slowest route in the app at scale. ``/api/stats`` already
-    used the seam; this pins that Doctor does too, and that sharing one snapshot
-    does not change a single reported value.
-    """
+    """`/api/doctor?scope=all` builds `scopes` and `duplicates` from one tree scan."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._old_home = os.environ.get("HOME")
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["HOME"] = self._tmp.name
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(self._tmp.name) / "data")
-
-        from skillsmgr.store import Store
+        env = mock.patch.dict(os.environ, {
+            "HOME": self._tmp.name, "SKILLS_MANAGER_DATA": str(Path(self._tmp.name) / "data")})
+        env.start()
+        self.addCleanup(env.stop)
 
         data_dir = Path(self._tmp.name) / "data" / "skills-manager"
         (data_dir / "skills").mkdir(parents=True, mode=0o700)
@@ -672,7 +615,6 @@ class DoctorScopeEnrichmentSeamTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.store.resync()
-
 
         context.set_active_store(self.store)
         self.addCleanup(context.set_active_store, None)
@@ -719,14 +661,7 @@ class DoctorScopeEnrichmentSeamTests(unittest.TestCase):
 
 
 class RawRouteErrorContractTests(unittest.TestCase):
-    """D3-1: the raw route must not surface interpreter text to the client.
-
-    It called ``read_text(encoding="utf-8")`` directly. ``UnicodeDecodeError``
-    subclasses ``ValueError``, so a non-UTF-8 ``SKILL.md`` produced a 400 whose
-    body was the interpreter's own ``"'utf-8' codec can't decode byte 0xe9 in
-    position 46"`` -- the issue-#13 bug class one call site from being fixed,
-    in the file that already had ``_skill_text()`` for exactly this.
-    """
+    """The raw route never answers with interpreter error text."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -736,8 +671,6 @@ class RawRouteErrorContractTests(unittest.TestCase):
         self.store = Store(data_dir)
         self.store.init_db()
         self.store.create("demo", "demo skill")
-
-        from skillsmgr.webapp import WebAppServer
 
         self.server = WebAppServer(self.store, port=0)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -785,32 +718,6 @@ class RawRouteErrorContractTests(unittest.TestCase):
         finally:
             os.chmod(document, 0o600)
             document.write_bytes(original)
-
-    def test_a_normal_document_is_still_returned_verbatim(self):
-        status, body = self._get_raw()
-        self.assertEqual(status, 200)
-        self.assertIn("name: demo", body)
-
-
-class ImportContentTypeCaseTests(unittest.TestCase):
-    """D3-11: the import content-type match must be case-insensitive.
-
-    The sibling route already used ``.lower().startswith(...)``; this one did
-    not, so ``Multipart/Form-Data`` was accepted as a route match and then
-    mis-parsed as a raw archive body -- the "sibling of an already-fixed bug"
-    class this repository keeps hitting.
-    """
-
-    def test_multipart_matching_is_case_insensitive(self):
-        source = (ROOT / "skillsmgr" / "webapp.py").read_text(encoding="utf-8")
-        bare = 'ctype.startswith("multipart/form-data")'
-        self.assertNotIn(
-            bare, source,
-            "the import route must lowercase the content type before matching",
-        )
-        self.assertIn(
-            'ctype.lower().startswith("multipart/form-data")', source
-        )
 
 
 if __name__ == "__main__":

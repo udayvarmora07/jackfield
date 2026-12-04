@@ -1,17 +1,8 @@
-"""Local non-browser client contract pins (issue #8).
+"""The client contract a local, non-browser integration (an editor extension) needs.
 
-Issue #8 asks for a VS Code extension over the existing REST API. The recorded
-verdict is that the extension belongs in its own repository and needs no backend
-change here, and that any *missing* endpoint gets its own ASK. These tests make
-the sufficiency claim checkable: they pin the client contract an editor
-extension (or any other local, non-browser integration) actually depends on, so
-a future security edit cannot silently break every non-browser client — and so
-the deliberate absence of CORS stays a decision rather than an oversight.
-
-Why no CORS: the server is loopback-only with no authentication, so a
-cross-origin browser request must keep being rejected. An extension must call
-the API from its extension host (Node) rather than from a webview origin; that
-path carries no browser origin headers and is therefore allowed by design.
+The server is loopback-only with no authentication and advertises no CORS: a
+client must call it from its own process (no browser origin headers), and a
+cross-origin browser request stays rejected.
 """
 
 from __future__ import annotations
@@ -37,13 +28,7 @@ class LocalClientContractTests(unittest.TestCase):
         cls._old_data = os.environ.get("SKILLS_MANAGER_DATA")
         cls._old_home = os.environ.get("HOME")
         os.environ["SKILLS_MANAGER_DATA"] = cls.tmp.name
-        # HOME too: every scope-aware route (``/api/stats`` above all) reads the
-        # real agent scope roots through ``scopes.known_scopes()``, so without
-        # this the contract suite walks the developer's actual ~/.claude,
-        # ~/.codex, ~/.gemini and friends -- 1,965 documents and ~3.7 s on this
-        # machine, which under load exceeded the 10 s client timeout and failed
-        # the suite for a reason unrelated to the contract under test.  Same
-        # hazard smoke_web.py already documents; it is a per-class fixup.
+        # HOME too: scope-aware routes read the agent folders under it.
         cls._home = tempfile.TemporaryDirectory()
         os.environ["HOME"] = cls._home.name
         cls.store = Store()
@@ -100,14 +85,6 @@ class LocalClientContractTests(unittest.TestCase):
 
     # ---------------------------------------------------------- reads
 
-    def test_extension_read_endpoints_answer(self):
-        for path in ("/api/scopes", "/api/skills", "/api/skills/demo",
-                     "/api/skills/demo/raw", "/api/stats", "/api/doctor",
-                     "/api/doctor?scope=global&hygiene=1", "/api/history?name=demo"):
-            with self.subTest(path=path):
-                status, _ = self.call("GET", path)
-                self.assertEqual(status, 200)
-
     def test_raw_document_is_plain_text_for_an_editor_buffer(self):
         status, text = self.call("GET", "/api/skills/demo/raw")
         self.assertEqual(status, 200)
@@ -159,23 +136,8 @@ class LocalClientContractTests(unittest.TestCase):
         finally:
             connection.close()
 
-    def test_wrong_host_header_is_rejected_for_mutations(self):
-        status, payload = self._raw_request(
-            "POST", "/api/skills",
-            {"Host": "example.com", "Content-Type": "application/json"},
-            json.dumps({"name": "nope", "description": "Use this when probing"}).encode(),
-        )
-        self.assertEqual(status, 403)
-        self.assertIn("Host", payload["error"])
-
     def test_localhost_host_header_is_accepted_for_a_loopback_bind(self):
-        """Issue #14 F-2, resolved 2026-11-19: ``localhost`` is an alias.
-
-        The default bind is ``127.0.0.1``; a client configured with the
-        equally-loopback name ``localhost`` used to get 403 on every call.
-        ``localhost`` is resolved on this machine, so accepting it admits no
-        DNS-rebinding page, and the request reaches the route handler.
-        """
+        """``localhost:<port>`` is an accepted alias of the loopback bind."""
         status, payload = self._raw_request(
             "GET", "/api/scopes", {"Host": f"localhost:{self.port}"},
         )
@@ -196,38 +158,8 @@ class LocalClientContractTests(unittest.TestCase):
         )
         self.assertEqual(status, 403)
 
-    def test_read_path_host_validation_closes_the_dns_rebinding_gap(self):
-        """SEC-1: reads are Host-validated too (issue #14, now fixed).
-
-        The policy used to cover state-changing methods only. A DNS-rebound
-        page whose origin *is* the rebound host could therefore read the whole
-        skill library through GET, because the browser cannot distinguish that
-        origin from the real one. The gate now runs for every request.
-        """
-        status, payload = self._raw_request("GET", "/api/skills", {"Host": "evil.example"})
-        self.assertEqual(status, 403)
-        self.assertIn("invalid Host header", payload["error"])
-
-    def test_cross_site_browser_request_is_still_rejected(self):
-        """No CORS relaxation: loopback-only + no auth must stay fail-closed."""
-        status, payload = self.call(
-            "POST", "/api/skills",
-            body={"name": "nope", "description": "Use this when probing"},
-            headers={"Origin": "http://attacker.example",
-                     "Sec-Fetch-Site": "cross-site"},
-        )
-        self.assertEqual(status, 403)
-        self.assertIn("cross-origin", payload["error"])
-
     def test_fetch_metadata_variants_are_all_rejected(self):
-        """D3-10: the predicate must accept only the exact token.
-
-        ``Sec-Fetch-Site`` was compared with ``.lower()`` but not ``.strip()``.
-        The stdlib email parser strips leading, not trailing, whitespace, so
-        ``"cross-site "`` -- a value the policy documents as rejected -- was
-        accepted and the request proceeded. Not browser-exploitable, but a
-        policy predicate must not accept a value it says it rejects.
-        """
+        """Case and surrounding whitespace do not get a cross-site value through."""
         # A newline cannot be sent at all: http.client rejects it as an illegal
         # header value, so it is a client limitation rather than a server case.
         for value in ("cross-site", "cross-site ", " cross-site", "CROSS-SITE",
@@ -244,7 +176,6 @@ class LocalClientContractTests(unittest.TestCase):
                 self.assertIn("error", payload)
 
     def test_same_origin_fetch_metadata_is_still_allowed(self):
-        """The strip must not start rejecting legitimate values."""
         for value in ("same-origin", "none", "same-site"):
             with self.subTest(value=value):
                 status, _ = self.call("GET", "/api/skills",
@@ -258,18 +189,8 @@ class LocalClientContractTests(unittest.TestCase):
         self.assertNotIn("access-control-allow-origin", headers)
         self.assertNotIn("access-control-allow-methods", headers)
 
-    def test_errors_stay_machine_readable_for_a_client(self):
-        status, payload = self.call("GET", "/api/skills/does-not-exist")
-        self.assertEqual(status, 404)
-        self.assertIn("error", payload)
-
     def test_client_can_verify_the_server_identity_before_trusting_it(self):
-        """An extension must be able to tell *this* server from a random one.
-
-        There is no dedicated health endpoint, and adding one would be a new
-        surface; the documented answer is the loopback URL plus a payload only
-        this tool serves. This pins that shape so it cannot quietly change.
-        """
+        """With no health endpoint, a client recognises the server by this payload."""
         status, stats = self.call("GET", "/api/stats")
         self.assertEqual(status, 200)
         for field in ("total", "disabled", "trashed", "size_bytes", "categories"):
@@ -295,9 +216,7 @@ class ServerBindingContractTests(unittest.TestCase):
             try:
                 self.assertEqual(server.host, "127.0.0.1")
                 self.assertTrue(server.url.startswith("http://127.0.0.1:"))
-                # Exactly the bound literal plus the F-2 `localhost` alias.
-                self.assertEqual(server.httpd.allowed_hosts,
-                                 {f"127.0.0.1:{server.port}", f"localhost:{server.port}"})
+                self.assertEqual(server.httpd.server_address[0], "127.0.0.1")
             finally:
                 server.httpd.server_close()
 

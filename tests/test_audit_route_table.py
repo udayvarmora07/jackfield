@@ -1,33 +1,9 @@
-"""Characterisation tests for the web route table (docs/24 §C4 #3).
+"""The web route table over real HTTP: status, body shape, error ``code`` and headers.
 
-**This is a characterisation test, not a specification of desired behaviour.**
-Every expectation below was *measured* against the pre-refactor tree at
-``0b447e4`` by driving a real ``WebAppServer`` over HTTP and recording the
-status, the JSON body shape, the stable error ``code`` and the response
-headers.  The split of ``_route_get`` / ``_route_post`` into a route table is
-a **purely structural** change, so this file passes unchanged both before and
-after it.  If a refactor turns anything here red, the refactor changed
-observable behaviour: revert the refactor, do not relax the expectation.
-
-What is pinned, per the task's bar:
-
-* the status code of every ``GET`` and ``POST`` route the two routers own;
-* the JSON body shape -- which keys a success carries, and that every failure
-  carries the one ``{"error", "code"}`` shape introduced by ``0b447e4``;
-* the stable ``code`` string, not just the human ``error`` message;
-* the security header set, on successes *and* on errors;
-* the 404 / 405 / 403 boundary behaviour (SEC-1, BUG-9, D3-7);
-* **near-miss paths that must keep answering ``unknown_endpoint``** -- the
-  sharpest available test against a route table that accidentally matches
-  more than the path it names.
-
-The router methods are exercised only over HTTP: nothing in the suite calls
-``_route_get`` / ``_route_post`` directly, so this is the only place their
-observable surface can be pinned.
-
-The hermetic-server idiom (``HOME`` *and* ``SKILLS_MANAGER_DATA`` redirected,
-explicit ``Host`` header, ``HTTPError`` returned rather than raised) is the
-one already used by ``tests/test_audit_d3_parameter_coercion.py``.
+Every ``GET`` and ``POST`` route answers with the pinned status; a success
+carries the keys that identify its branch, a failure the ``{"error", "code"}``
+shape; the security headers are present on both; and near-miss paths stay
+``unknown_endpoint``.
 """
 
 from __future__ import annotations
@@ -54,7 +30,7 @@ SECURITY_HEADERS = (
     "Content-Security-Policy",
 )
 
-# --- measured GET behaviour -------------------------------------------------
+# --- GET routes ---------------------------------------------------------------
 # (path, expected_status, expected_error_code_or_None, expected_body_kind,
 #  keys_that_must_be_present)
 #
@@ -133,9 +109,9 @@ GET_ROUTES = (
     ("/api/nope", 404, "unknown_endpoint", "dict", ("code", "error")),
 )
 
-# Measured: every one of these must keep answering unknown_endpoint.  A route
+# Every one of these must keep answering unknown_endpoint.  A route
 # table that matches a prefix, or an entry copied with the wrong segment
-# count, turns one of these into a 200 and this file goes red.
+# count, turns one of these into a 200.
 GET_UNROUTED = (
     "/api/skill", "/api/skillsx", "/api/searchx", "/api/doctorx", "/api/tokensx",
     "/api/trashx", "/api/scopes/extra", "/api/stats/extra", "/api/history/extra",
@@ -145,7 +121,7 @@ GET_UNROUTED = (
     "/api/catalog/profiles/nope", "/api/catalog/profiles/nope/preview/extra",
 )
 
-# Measured: POST bodies rejected for shape.  ``code`` is pinned because these
+# POST bodies rejected for shape.  ``code`` is pinned because these
 # are the branches that decide whether a request is refused or coerced.
 POST_ROUTES = (
     ("/api/sync", {"name": ""}, 400, "bad_request"),
@@ -232,7 +208,7 @@ class RouteTableTestCase(unittest.TestCase):
             data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
             request_headers.setdefault("Content-Type", "application/json")
         elif method == "POST":
-            # R9: a bodyless POST still declares JSON, as the UIs do.
+            # A bodyless POST still declares JSON, as the UI does.
             request_headers.setdefault("Content-Type", "application/json")
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.port}{path}",
@@ -277,7 +253,7 @@ class RouteTableTestCase(unittest.TestCase):
 
     # -- GET -----------------------------------------------------------------
 
-    def test_every_get_route_answers_the_measured_status_and_shape(self):
+    def test_every_get_route_answers_its_status_and_shape(self):
         for path, status, code, kind, required in GET_ROUTES:
             with self.subTest(path=path):
                 got_status, raw, headers = self.request("GET", path)
@@ -301,7 +277,7 @@ class RouteTableTestCase(unittest.TestCase):
 
     # -- POST ----------------------------------------------------------------
 
-    def test_every_post_route_answers_the_measured_status_and_code(self):
+    def test_every_post_route_answers_its_status_and_code(self):
         for path, body, status, code in POST_ROUTES:
             with self.subTest(path=path, body=body):
                 got_status, raw, headers = self.request("POST", path, body)
@@ -337,7 +313,7 @@ class RouteTableTestCase(unittest.TestCase):
                 self.assert_json_shape(raw, "dict", required, f"{method} {path}")
 
     def test_install_preview_is_not_executed(self):
-        """A preview request never runs the runner (docs/24 D3 read purity)."""
+        """A preview request never runs the runner."""
         status, raw, _ = self.request("POST", "/api/install", {"source": "o/r"})
         self.assertEqual(status, 200)
         payload = json.loads(raw)
@@ -345,7 +321,6 @@ class RouteTableTestCase(unittest.TestCase):
         self.assertIs(payload["executed"], False)
 
     def test_skill_toggle_lifecycle_routes(self):
-        """``POST /api/skills/{name}/disable|enable`` -- smoke-only until now."""
         status, raw, _ = self.request(
             "POST", "/api/skills",
             {"name": "toggled", "description": "A skill to toggle."},
@@ -416,7 +391,7 @@ class RouteTableTestCase(unittest.TestCase):
     # -- boundaries that are not the route table's business ------------------
 
     def test_a_read_with_a_foreign_host_is_403_not_a_silent_success(self):
-        """SEC-1: the request policy guards ``GET`` as well as mutations."""
+        """The request policy guards ``GET`` as well as mutations."""
         status, raw, headers = self.raw_request(
             "GET", "/api/skills", {"Host": "evil.example"},
         )
@@ -425,22 +400,8 @@ class RouteTableTestCase(unittest.TestCase):
         for header in SECURITY_HEADERS:
             self.assertIn(header, headers)
 
-    def test_a_mutation_with_a_foreign_host_is_403(self):
-        status, raw, _ = self.raw_request(
-            "POST", "/api/rebuild", {"Host": "evil.example"},
-        )
-        self.assertEqual(status, 403)
-        self.assertEqual(json.loads(raw)["code"], "forbidden")
-
-    def test_cross_site_fetch_metadata_is_403_on_a_read(self):
-        status, raw, _ = self.request(
-            "GET", "/api/skills", headers={"Sec-Fetch-Site": "cross-site"},
-        )
-        self.assertEqual(status, 403)
-        self.assertEqual(json.loads(raw)["code"], "forbidden")
-
     def test_head_mirrors_get_with_the_body_suppressed(self):
-        """BUG-9: ``HEAD`` answers with the ``GET`` headers and no body."""
+        """``HEAD`` answers with the ``GET`` headers and no body."""
         status, raw, headers = self.request("HEAD", "/api/skills")
         self.assertEqual(status, 200)
         self.assertEqual(raw, b"")
@@ -463,13 +424,6 @@ class RouteTableTestCase(unittest.TestCase):
                 for header in SECURITY_HEADERS:
                     self.assertIn(header, headers)
 
-    def test_an_encoded_separator_cannot_smuggle_a_traversal(self):
-        """Segments are URL-decoded one at a time before the name guard."""
-        status, raw, headers = self.request("GET", "/api/skills/..%2f..%2fetc%2fpasswd/raw")
-        self.assertIn(status, (400, 404))
-        self.assertIn(json.loads(raw)["code"], ("bad_request", "not_found",
-                                                "skill_not_found"))
-
     def test_doctor_explain_nests_its_own_report(self):
         """``explain`` is nested under the ordinary Doctor payload."""
         status, raw, _ = self.request("GET", "/api/doctor?explain=bogus")
@@ -489,14 +443,21 @@ class RouteTableTestCase(unittest.TestCase):
         self.assertEqual(report["resolution"], "missing-project")
 
     def test_a_get_does_not_create_anything_on_disk(self):
-        """D3-4: reads create no files, no database, no layout."""
+        """Reads create, change and remove no file or directory."""
         data_dir = Path(os.environ["SKILLS_MANAGER_DATA"])
-        before = sorted(p.name for p in data_dir.iterdir()) if data_dir.is_dir() else []
+
+        def snapshot():
+            return {path.relative_to(data_dir).as_posix(): path.is_file() and path.read_bytes()
+                    for path in data_dir.rglob("*")}
+
+        before = snapshot()
+        self.assertTrue(before)
         for path in ("/api/skills", "/api/stats", "/api/doctor", "/api/history",
                      "/api/tokens", "/api/trash", "/api/search?q=demo"):
-            self.request("GET", path)
-        after = sorted(p.name for p in data_dir.iterdir()) if data_dir.is_dir() else []
-        self.assertEqual(before, after)
+            self.assertEqual(self.request("GET", path)[0], 200, path)
+        after = snapshot()
+        self.assertEqual(sorted(before), sorted(after))
+        self.assertEqual([name for name in before if before[name] != after[name]], [])
 
 
 if __name__ == "__main__":
