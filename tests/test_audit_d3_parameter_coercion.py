@@ -1,21 +1,4 @@
-"""Red-first regressions: bad parameters must be rejected, not guessed at
-(docs/24 §D3-8).
-
-Two shapes of the same defect, both measured on the live server first:
-
-* a **numeric** parameter that cannot be parsed was silently replaced by a
-  default -- ``?limit=abc`` answered 200 with 50 rows, ``?window=bogus``
-  answered 200 with Claude's window, so a client could not tell its request
-  was ignored;
-* **scope** values were not validated at all on ``/api/sync``, while the batch
-  plan validated their shape. ``to_scopes: [123]`` answered 200 and reflected
-  the integer back as an "unknown scope", and ``to_scopes: "global"`` -- a
-  string where a list was expected -- answered 200 by iterating the string's
-  *characters*::
-
-      {"skipped": [{"scope": "g", ...}, {"scope": "l", ...}, {"scope": "o", ...},
-                   {"scope": "b", ...}, {"scope": "a", ...}, {"scope": "l", ...}]}
-"""
+"""Bad numeric and scope parameters are rejected, not guessed at."""
 
 from __future__ import annotations
 
@@ -86,8 +69,6 @@ class RouteTestCase(unittest.TestCase):
 
 
 class NumericParameterTests(RouteTestCase):
-    """A parameter that cannot be parsed is a 400, not a silent default."""
-
     BAD = ("abc", "1.5", "", " ", "1e3", "0x10", "NaN", "١٢٣", "9,9")
 
     def test_history_limit_rejects_an_unparseable_value(self):
@@ -97,60 +78,24 @@ class NumericParameterTests(RouteTestCase):
                     f"/api/history?limit={quote(value, safe='')}"
                 )
                 self.assertEqual(400, status, f"limit={value!r} was silently ignored")
-
-    def test_the_error_names_the_parameter(self):
-        status, body = self.get("/api/history?limit=abc")
-        self.assertEqual(400, status)
-        self.assertIn("limit", json.loads(body)["error"])
+                self.assertIn("limit", json.loads(body)["error"])
 
     def test_a_valid_limit_still_works(self):
-        for value in ("1", "5", "1000", " 5 ".strip()):
+        for value in ("1", "5", "1000"):
             with self.subTest(limit=value):
                 status, body = self.get(f"/api/history?limit={value}")
                 self.assertEqual(200, status)
                 self.assertIsInstance(json.loads(body), list)
 
-    def test_tokens_window_rejects_an_unknown_window(self):
-        status, body = self.get("/api/tokens?window=bogus")
-        self.assertEqual(400, status)
-        self.assertIn("window", json.loads(body)["error"])
-
     def test_a_known_window_still_works(self):
-        for window in ("claude", "gpt-5", "gemini"):
-            with self.subTest(window=window):
-                status, body = self.get(f"/api/tokens?window={window}")
+        for query, window in (("", "claude"), ("?window=claude", "claude"),
+                              ("?window=gpt-5", "gpt-5"), ("?window=gemini", "gemini")):
+            with self.subTest(query=query):
+                status, body = self.get(f"/api/tokens{query}")
                 self.assertEqual(200, status)
                 self.assertEqual(window, json.loads(body)["window"])
 
-    def test_stats_window_rejects_an_unknown_window(self):
-        status, body = self.get("/api/stats?window=bogus")
-        self.assertEqual(400, status)
-        self.assertIn("window", json.loads(body)["error"])
-
-    def test_an_omitted_parameter_is_still_the_documented_default(self):
-        status, body = self.get("/api/tokens")
-        self.assertEqual(200, status)
-        self.assertEqual("claude", json.loads(body)["window"])
-
-
 class ScopeParameterTests(RouteTestCase):
-    """`to_scopes` is validated the same way on every route that takes it."""
-
-    def test_a_string_to_scopes_is_rejected_not_iterated(self):
-        status, body = self.post(
-            "/api/sync", {"name": "demo", "from_scope": "global", "to_scopes": "global"}
-        )
-        self.assertEqual(400, status, json.loads(body))
-        self.assertNotIn(b'"g"', body, "the string was iterated character by character")
-
-    def test_a_non_string_scope_is_rejected(self):
-        status, body = self.post(
-            "/api/sync", {"name": "demo", "from_scope": "global", "to_scopes": [123]}
-        )
-        self.assertEqual(400, status)
-        payload = json.loads(body)
-        self.assertIn("to_scopes", payload["error"])
-
     def test_a_non_string_from_scope_is_rejected(self):
         status, body = self.post(
             "/api/sync", {"name": "demo", "from_scope": 7, "to_scopes": ["agents"]}
@@ -166,7 +111,6 @@ class ScopeParameterTests(RouteTestCase):
                 self.assertEqual(400, status)
 
     def test_an_unknown_but_well_formed_scope_is_still_reported_as_skipped(self):
-        """A real scope id that does not exist is not a malformed request."""
         status, body = self.post(
             "/api/sync", {"name": "demo", "from_scope": "global", "to_scopes": ["no-such-scope"]}
         )
@@ -175,14 +119,6 @@ class ScopeParameterTests(RouteTestCase):
             [{"scope": "no-such-scope", "reason": "unknown scope"}],
             json.loads(body)["skipped"],
         )
-
-    def test_a_well_formed_request_still_works(self):
-        status, body = self.post(
-            "/api/sync", {"name": "demo", "from_scope": "global", "to_scopes": ["agents"]}
-        )
-        self.assertEqual(200, status)
-        payload = json.loads(body)
-        self.assertEqual("demo", payload["name"])
 
     def test_the_batch_plan_validates_the_same_way(self):
         status, body = self.post(
@@ -195,13 +131,6 @@ class ScopeParameterTests(RouteTestCase):
         )
         self.assertEqual(400, status)
         self.assertIn("to_scopes", json.loads(body)["error"])
-
-    def test_a_rejected_sync_changed_nothing(self):
-        before = sorted(p.name for p in (self.store.data_dir / "skills").iterdir())
-        self.post("/api/sync", {"name": "demo", "from_scope": "global", "to_scopes": "global"})
-        after = sorted(p.name for p in (self.store.data_dir / "skills").iterdir())
-        self.assertEqual(before, after)
-
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

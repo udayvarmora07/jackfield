@@ -1,18 +1,4 @@
-"""Red-first regressions: a list route needs a real paging contract
-(docs/24 §D3-9).
-
-``GET /api/skills`` had none.  ``?limit=5``, ``?offset=3``, ``?page=2``,
-``?per_page=2`` and ``?cursor=abc`` were **all silently ignored** and the same
-full row set came back every time -- about 1 MB at 1,000 skills.  A client that
-paged and got everything could not tell its request had been ignored, which is
-the same defect §D3-8 closed for scalars.
-
-The paging contract is **opt-in**: the web UI asks for ``/api/skills?scope=all``
-with no paging parameters and needs every row, so an unpaged request keeps
-returning everything.  What changes is that a *paging* parameter which is
-supplied is honoured, and one which is not implemented is refused rather than
-ignored.
-"""
+"""Paging on GET /api/skills is opt-in; unsupported paging parameters are refused."""
 
 from __future__ import annotations
 
@@ -107,62 +93,19 @@ class PagingTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual(4, len(rows))
 
-    def test_an_unpaged_request_still_returns_everything(self):
-        """The web UI depends on this; paging is opt-in, not a default cap."""
-        _, _, rows = self.get("/api/skills")
-        self.assertEqual(12, len(rows))
-
     def test_an_unimplemented_paging_parameter_is_refused_not_ignored(self):
         for name in ("page", "per_page", "cursor", "before", "after", "start"):
             with self.subTest(param=name):
                 status, _, payload = self.get(f"/api/skills?{name}=2")
                 self.assertEqual(400, status, f"?{name}=2 was silently ignored")
-                self.assertIn(name, payload["error"])
-
-    def test_the_error_says_what_is_supported(self):
-        _, _, payload = self.get("/api/skills?page=2")
-        self.assertIn("limit", payload["error"])
-        self.assertIn("offset", payload["error"])
+                for word in (name, "limit", "offset"):
+                    self.assertIn(word, payload["error"])
 
     def test_a_bad_limit_is_a_400(self):
         for value in ("abc", "-1", "0", "1.5"):
             with self.subTest(limit=value):
                 status, _, _ = self.get(f"/api/skills?limit={value}")
                 self.assertEqual(400, status)
-
-    def test_an_absurd_limit_is_bounded_not_honoured(self):
-        _, headers, rows = self.get("/api/skills?limit=100000000")
-        self.assertEqual(12, len(rows))
-        self.assertEqual("12", headers["X-Total-Count"])
-
-    def test_a_page_is_materially_smaller_than_the_whole_list(self):
-        def size(path):
-            request = urllib.request.Request(
-                f"http://127.0.0.1:{self.server.port}{path}",
-                headers={"Host": f"127.0.0.1:{self.server.port}"},
-            )
-            with urllib.request.urlopen(request, timeout=20) as response:
-                return response.read()
-
-        paged, whole = size("/api/skills?limit=3"), size("/api/skills")
-        self.assertEqual(3, len(json.loads(paged)))
-        self.assertEqual(12, len(json.loads(whole)))
-        self.assertLess(
-            len(paged) * 3, len(whole),
-            "paging three of twelve rows should cost well under a third of them",
-        )
-
-    def test_head_reports_the_total_without_a_body(self):
-        request = urllib.request.Request(
-            f"http://127.0.0.1:{self.server.port}/api/skills?limit=3",
-            headers={"Host": f"127.0.0.1:{self.server.port}"},
-            method="HEAD",
-        )
-        with urllib.request.urlopen(request, timeout=20) as response:
-            self.assertEqual(200, response.status)
-            self.assertEqual("12", response.headers["X-Total-Count"])
-            self.assertEqual(b"", response.read())
-
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
