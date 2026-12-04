@@ -21,15 +21,15 @@ import hashlib
 import json
 import random
 import re
-import secrets
-import time
 from pathlib import Path
 
 from . import scopes
-from .ai import AiError, AiRun, committed_day_tokens, untrusted_block
+from .ai import AiRun, untrusted_block
+from .ai_errors import AiError
+from .ai_runs import KEEP_RUNS, list_runs, read_ai_json, read_run, save_run
+from .ai_parse import bounded_int, estimate_flag, items
 from .atomic_io import atomic_write_text, mutation_lock
 from .path_safety import mkdir_private
-from .file_reads import read_regular_file
 from .names import validate_skill_name
 
 DESCRIPTION_CAP = 1536          # Claude Code's per-entry listing cap (docs/34)
@@ -42,9 +42,9 @@ BATCH = 10
 MAX_BODY_CHARS = 4_000
 MAX_CANDIDATES = 3
 MAX_DESCRIPTION = 1024
-KEEP_RUNS = 50
-MAX_AI_ARTIFACT_BYTES = 16 * 1024 * 1024
 NONE = "(none)"
+TRIGGER_ROUTER = "trigger-test-v1"
+TRIGGER_EVIDENCE_VERSION = 1
 
 
 # -- the listing ------------------------------------------------------------
@@ -154,9 +154,7 @@ def normalize_prompts(raw, names: set[str]) -> list[dict]:
 def _repeats(value) -> int:
     if value in (None, ""):
         return 1
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_REPEATS:
-        raise AiError(f"repeats must be 1 to {MAX_REPEATS}", "ai-input")
-    return value
+    return bounded_int(value, 1, MAX_REPEATS, f"repeats must be 1 to {MAX_REPEATS}")
 
 
 # -- prompt generation ------------------------------------------------------
@@ -186,17 +184,20 @@ def _generation_request(listing: dict, targets: list[str], per_skill: int, near_
               '"near_misses":[{"text":"<request>","better":"<name or null>"}]}')
 
 
-def _items(answer, key: str) -> list[dict]:
-    """The dict items of one list field of a model answer; anything else is dropped."""
-    values = answer.get(key) if isinstance(answer, dict) else None
-    return [v for v in values if isinstance(v, dict)] if isinstance(values, list) else []
+def skill_record(scope_id, name) -> dict:
+    """One skill record, or ``AiError``: an unknown scope or skill is user input."""
+    try:
+        validate_skill_name(name if isinstance(name, str) else "")
+        return scopes.get_skill(scope_id, name)
+    except Exception as exc:  # noqa: BLE001 - unknown scope or missing skill is user input
+        raise AiError(f"cannot read {name!r} in {scope_id!r}: {exc}", "ai-input") from None
 
 
 def _parse_generated(answer, targets: list[str], names: set[str]) -> list[dict]:
     prompts = [{"text": item["text"][:MAX_PROMPT_CHARS], "expected": item["skill"]}
-               for item in _items(answer, "prompts")
+               for item in items(answer, "prompts")
                if item.get("skill") in targets and isinstance(item.get("text"), str)]
-    for item in _items(answer, "near_misses"):
+    for item in items(answer, "near_misses"):
         if isinstance(item.get("text"), str):
             better = item.get("better")
             prompts.append({"text": item["text"][:MAX_PROMPT_CHARS],
@@ -244,7 +245,7 @@ def _batch_request(batch: list[dict]) -> str:
 
 def _record_answers(answer, batch: list[dict], names: set, answers: dict) -> None:
     ids = {p["id"] for p in batch}
-    for row in _items(answer, "answers"):
+    for row in items(answer, "answers"):
         ident = row.get("id")
         if not _listed_name(ident, ids):
             continue
@@ -357,8 +358,7 @@ def _summarize(listing: dict, prompts: list[dict], passes: list[dict], focus: st
 
 
 def _egress(listing: dict, prompts: int, extra: list[str], run: AiRun) -> list[str]:
-    where = ("a model running on this machine" if run.config["local"]
-             else f"{run.config['label']} ({run.config['base_url']})")
+    where = run.destination()
     return [f"Names and descriptions of {len(listing['entries'])} skills in "
             f"{listing['scope']} go to {where}.",
             f"{prompts} test prompts go with them."] + extra
@@ -373,13 +373,11 @@ def _fingerprint(value) -> str:
 def _trigger_seed(value) -> int:
     if value is None:
         return 0
-    if type(value) is not int or not 0 <= value <= 4_294_967_295:
-        raise AiError("seed must be an integer from 0 to 4294967295", "ai-input")
-    return value
+    return bounded_int(value, 0, 4_294_967_295, "seed must be an integer from 0 to 4294967295")
 
 
 def _trigger_provenance(listing: dict, prompts: list, run: AiRun) -> dict:
-    return {"version": 1, "router": "trigger-test-v1",
+    return {"version": TRIGGER_EVIDENCE_VERSION, "router": TRIGGER_ROUTER,
             "prompt_sha256": _fingerprint([[p["text"], p["expected"]] for p in prompts]),
             "listing_sha256": _fingerprint(listing["entries"]),
             "endpoint_sha256": _fingerprint(run.config["base_url"])}
@@ -393,28 +391,13 @@ def _trigger_routes(run, listing, prompts, repeats, seed):
     return [_route(run, listing, prompts, {}, seed + offset) for offset in range(repeats)]
 
 
-def _preflight_trigger_budget(run, listing, prompts, repeats, seed):
-    """Estimate the captured route requests before a CLI run can spend."""
-    if run.estimate_only:
-        return
-    estimated_before = run.estimated_input
-    run.estimate_only = True
-    try:
-        _trigger_routes(run, listing, prompts, repeats, seed)
-        if committed_day_tokens(run.data_dir) + run.estimated_input > run.config["max_day_tokens"]:
-            raise AiError("the planned run exceeds today's AI token cap", "ai-budget", 409)
-    finally:
-        run.estimate_only = False
-        run.estimated_input = estimated_before
-
-
 def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
     """Run one input/configuration snapshot; saved-prompt preflight sends nothing."""
     payload = payload if isinstance(payload, dict) else {}
     listing = build_listing(payload.get("scope"))
     listing["entries"] = sorted(listing["entries"], key=lambda entry: entry["name"])
     names = {e["name"] for e in listing["entries"]}
-    estimate = bool(payload.get("estimate"))
+    estimate = estimate_flag(payload)
     run = AiRun(data_dir, "trigger-test", estimate_only=estimate)
     repeats = _repeats(payload.get("repeats"))
     seed = _trigger_seed(payload.get("seed"))
@@ -432,7 +415,7 @@ def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
     }
     if preflight is not None:
         preflight(result)
-        _preflight_trigger_budget(run, listing, prompts, repeats, seed)
+        run.check_day_budget(lambda: _trigger_routes(run, listing, prompts, repeats, seed))
     passes = _trigger_routes(run, listing, prompts, repeats, seed)
     result["run"] = run.label()
     if estimate:
@@ -445,7 +428,7 @@ def _finish_trigger_run(data_dir, payload, result, listing, prompts, passes, sou
     result.update(_summarize(listing, prompts, passes))
     if _compare_saved_result(payload, source):
         result["compared_with"], result["changes"] = _compare_with_previous(data_dir, result)
-    result["run_id"] = _save_run(data_dir, result)
+    result["run_id"] = save_run(data_dir, result)
     return result
 
 
@@ -480,20 +463,6 @@ MAX_SAVED_PER_SKILL = 20
 MAX_SAVED = 500
 
 
-def _read_ai_json(path: Path) -> dict:
-    """Bound private AI artifacts and refuse linked files or AI subdirectories."""
-    if path.parent.is_symlink() or path.parent.parent.is_symlink():
-        raise AiError("AI artifact directories must not be symlinks", "ai-input")
-    # ASCII-escaped JSON for 600 full descriptions can exceed 11 MiB.
-    if path.lstat().st_size > MAX_AI_ARTIFACT_BYTES:
-        raise AiError("AI artifact exceeds the 16 MiB limit", "ai-input")
-    raw = read_regular_file(path, MAX_AI_ARTIFACT_BYTES, follow_symlinks=False)
-    data = json.loads(raw.decode("utf-8"))
-    if not isinstance(data, dict):
-        raise AiError("AI artifact must be a JSON object", "ai-input")
-    return data
-
-
 def _prompt_set_path(data_dir: Path, scope_id: str) -> Path:
     if not isinstance(scope_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9:._-]{0,127}", scope_id):
         raise AiError("invalid scope id", "ai-input")
@@ -504,7 +473,7 @@ def read_prompt_set(data_dir: Path, scope_id: str) -> dict:
     """The saved regression prompts for one scope (empty when none)."""
     path = _prompt_set_path(data_dir, scope_id)
     try:
-        data = _read_ai_json(path)
+        data = read_ai_json(path)
     except FileNotFoundError:
         return {"scope": scope_id, "prompts": []}
     except (OSError, ValueError, RecursionError):
@@ -661,7 +630,7 @@ def _rewrite_request(listing: dict, name: str, body: str, baseline: dict, count:
 
 def _parse_candidates(answer, current: str, count: int) -> list[dict]:
     out = []
-    for item in _items(answer, "candidates"):
+    for item in items(answer, "candidates"):
         if not isinstance(item.get("description"), str):
             continue
         text = re.sub(r"\s+", " ", item["description"]).strip()
@@ -760,7 +729,7 @@ def improve_description(data_dir: Path, payload: dict) -> dict:
     current = next((e["description"] for e in listing["entries"] if e["name"] == name), None)
     if current is None:
         raise AiError(f"{name!r} is not an enabled, readable skill in this scope", "ai-input")
-    estimate = bool(payload.get("estimate"))
+    estimate = estimate_flag(payload)
     run = AiRun(data_dir, "improve-description", estimate_only=estimate)
     repeats = _repeats(payload.get("repeats"))
     count = max(1, min(int(payload.get("candidates") or 2), MAX_CANDIDATES))
@@ -781,73 +750,5 @@ def improve_description(data_dir: Path, payload: dict) -> dict:
         result.update(_ranked(baseline, scored))
     result["run"] = run.label()
     if not estimate:
-        result["run_id"] = _save_run(data_dir, result)
+        result["run_id"] = save_run(data_dir, result)
     return result
-
-
-# -- run files --------------------------------------------------------------
-
-
-def _runs_dir(data_dir: Path) -> Path:
-    return Path(data_dir) / "ai" / "runs"
-
-
-def _save_run(data_dir: Path, result: dict) -> str:
-    """Keep a copy of a finished run as a file (never SQLite); newest 50 kept."""
-    directory = mkdir_private(_runs_dir(data_dir))
-    run_id = f"{result['kind']}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{secrets.token_hex(4)}"
-    atomic_write_text(directory / f"{run_id}.json", json.dumps(result, indent=1, sort_keys=True))
-    try:
-        files = sorted(directory.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for old in files[KEEP_RUNS:]:
-            old.unlink(missing_ok=True)
-    except OSError:
-        pass
-    return run_id
-
-
-def _run_mtime(path: Path) -> float:
-    try:
-        return path.stat().st_mtime
-    except OSError:
-        return 0
-
-
-def _run_summary(path: Path) -> dict | None:
-    try:
-        data = _read_ai_json(path)
-    except (OSError, ValueError, RecursionError, AiError):
-        return None
-    if not isinstance(data, dict) or not isinstance(data.get("run", {}), dict):
-        return None
-    return {"run_id": path.stem, "kind": data.get("kind"), "scope": data.get("scope"),
-            "name": data.get("name"), "started": (data.get("run") or {}).get("started"),
-            "model": (data.get("run") or {}).get("model"), "status": data.get("status")}
-
-
-def list_runs(data_dir: Path, limit: int = 20) -> list[dict]:
-    try:
-        files = sorted(_runs_dir(data_dir).glob("*.json"), key=_run_mtime, reverse=True)
-    except OSError:
-        return []
-    out = []
-    for path in files:
-        summary = _run_summary(path)
-        if summary is not None:
-            out.append(summary)
-        if len(out) >= limit:
-            break
-    return out
-
-
-def read_run(data_dir: Path, run_id: str) -> dict:
-    if not isinstance(run_id, str) or not re.fullmatch(r"[a-z-]+-\d{8}T\d{6}Z-[0-9a-f]{8}", run_id):
-        raise AiError("unknown run id", "ai-input")
-    path = _runs_dir(data_dir) / f"{run_id}.json"
-    try:
-        return _read_ai_json(path)
-    except FileNotFoundError:
-        raise AiError("that run no longer exists", "ai-not-found", 404) from None
-    except (OSError, ValueError, RecursionError):
-        raise AiError("that run file cannot be read", "ai-input") from None
-

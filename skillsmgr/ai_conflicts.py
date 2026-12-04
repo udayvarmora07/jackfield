@@ -14,7 +14,8 @@ from pathlib import Path
 from . import conflicts
 from .adapters import project_observation
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _save_run
+from .ai_runs import evidence, save_run
+from .ai_parse import answer_field, bounded_int, estimate_flag
 from .errors import StoreError
 
 MAX_JUDGED = 40
@@ -45,9 +46,7 @@ def _project(raw, allowed_roots) -> Path | None:
 def _limit(value) -> int:
     if value is None:
         return 20
-    if type(value) is not int or not 1 <= value <= MAX_JUDGED:
-        raise AiError(f"max_pairs must be a whole number from 1 to {MAX_JUDGED}", "ai-input")
-    return value
+    return bounded_int(value, 1, MAX_JUDGED, f"max_pairs must be a whole number from 1 to {MAX_JUDGED}")
 
 
 def _request(batch: list, swapped: bool = False, repeat: bool = False) -> str:
@@ -65,7 +64,7 @@ def _request(batch: list, swapped: bool = False, repeat: bool = False) -> str:
 
 def _verdicts(answer, batch: list) -> dict:
     wanted = {pair["id"] for pair in batch}
-    rows = answer.get("verdicts") if isinstance(answer, dict) else None
+    rows = answer_field(answer, "verdicts")
     found = {}
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict):
@@ -87,9 +86,7 @@ def _agree(answers: list) -> dict:
 def _votes(value) -> int:
     if value is None:
         return 2
-    if type(value) is not int or value not in (2, 3):
-        raise AiError("votes must be 2 (both orders) or 3 (both orders and a repeat)", "ai-input")
-    return value
+    return bounded_int(value, 2, 3, "votes must be 2 (both orders) or 3 (both orders and a repeat)")
 
 
 def _judge(run: AiRun, chosen: list, votes: int = 2) -> dict:
@@ -130,12 +127,11 @@ def check(data_dir: Path, payload: dict, *, allowed_roots=None) -> dict:
     chosen = report["candidates"][:limit]
     if not chosen:
         return {**report, "judged": 0, "conflicts": [], "status": "nothing-to-judge"}
-    estimate = payload.get("estimate") is True
+    estimate = estimate_flag(payload)
     run = AiRun(data_dir, "conflicts", estimate_only=estimate)
     plan = run.review_plan(payload, [report["scope"], report["project"],
                                      [[p["id"], p["a"]["quote"], p["b"]["quote"]] for p in chosen], votes])
-    where = ("a model running on this machine" if run.config["local"]
-             else f"{run.config['label']} ({run.config['base_url']})")
+    where = run.destination()
     result = {**report, **plan, "judged_ids": [pair["id"] for pair in chosen],
               "votes": votes,
               "egress": [f"The two quoted lines of {len(chosen)} candidate pairs (not whole files) go to {where}, "
@@ -152,6 +148,5 @@ def check(data_dir: Path, payload: dict, *, allowed_roots=None) -> dict:
                            if (pair.get("judge") or {}).get("verdict") == "conflict"]
     result["judged"] = len(verdicts)
     result["status"] = "complete" if len(verdicts) == len(chosen) else "partial"
-    evidence = {key: value for key, value in result.items() if key not in ("plan", "destination")}
-    result["run_id"] = _save_run(data_dir, evidence)
+    result["run_id"] = save_run(data_dir, evidence(result))
     return result

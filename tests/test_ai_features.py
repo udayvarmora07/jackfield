@@ -17,7 +17,7 @@ from unittest import mock
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import ai, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update
+from skillsmgr import ai, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
 from skillsmgr.store import Store
 from smoke_fixtures import start_server, stop_server
 
@@ -319,6 +319,16 @@ class AiFeatureTests(unittest.TestCase):
         self.assertGreater(result["run"]["estimated_input_tokens"], 0)
         self.assertTrue(any("3 skills" in line for line in result["egress"]))
 
+    def test_any_truthy_estimate_flag_is_a_free_estimate(self):
+        # `1` used to be an estimate for most features but a paid send for copy-diff.
+        self._configure()
+        for flag in (True, 1, "yes"):
+            with self.subTest(flag=flag):
+                result = ai_review.explain_copy_diff(
+                    self.store.data_dir, {"before": "a\n", "after": "b\n", "estimate": flag})
+                self.assertTrue(result["run"]["estimate_only"])
+        self.assertEqual(FakeProvider.calls, [])
+
     def test_trigger_test_finds_the_skill_that_never_fires(self):
         self._configure()
         result = ai_skills.trigger_test(self.store.data_dir, {
@@ -335,7 +345,7 @@ class AiFeatureTests(unittest.TestCase):
         self.assertEqual(result["false_trigger_rate"], 0)
         self.assertIn("pdf-forms", result["never_chosen"])
         self.assertTrue(result["run_id"].startswith("trigger-test-"))
-        self.assertEqual(ai_skills.read_run(self.store.data_dir, result["run_id"])["scope"], "claude-code")
+        self.assertEqual(ai_runs.read_run(self.store.data_dir, result["run_id"])["scope"], "claude-code")
 
     def test_prompts_expecting_an_unlisted_skill_are_refused(self):
         self._configure()

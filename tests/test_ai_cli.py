@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import ai, ai_skills, cli, cli_ai, context
+from skillsmgr import ai, ai_runs, ai_skills, ai_trigger_evidence, cli, context
 from tests.test_ai_features import FakeProvider, SECRET
 from tools.ai_fidelity import run as fidelity
 
@@ -100,7 +100,7 @@ class AiCliTests(unittest.TestCase):
         code, report, _ = self.invoke("--run", "--seed", "17", "--repeats", "2")
         self.assertEqual(code, 0)
         self.assertEqual(requests, [r["body"] for r in FakeProvider.calls])
-        stored = ai_skills.read_run(self.data, first)
+        stored = ai_runs.read_run(self.data, first)
         self.assertEqual(stored["provenance"], report["result"]["provenance"])
         self.assertEqual(len(stored["provenance"]["listing_sha256"]), 64)
         self.assertNotIn(SECRET, json.dumps(report) + json.dumps(stored))
@@ -278,7 +278,7 @@ class AiCliTests(unittest.TestCase):
 
     def test_preflight_and_send_use_one_prompt_and_configuration_snapshot(self):
         baseline = self.baseline()
-        validate = cli_ai._validate_baseline
+        validate = ai_trigger_evidence.validate_baseline
         changed = False
 
         def change_after_validation(previous, current):
@@ -292,7 +292,7 @@ class AiCliTests(unittest.TestCase):
             return result
 
         FakeProvider.calls = []
-        with mock.patch.object(cli_ai, "_validate_baseline", side_effect=change_after_validation):
+        with mock.patch.object(ai_trigger_evidence, "validate_baseline", side_effect=change_after_validation):
             code, report, _ = self.invoke("--run", "--seed", "17", "--repeats", "2",
                                          "--baseline", baseline, "--fail-on-regression")
         self.assertEqual(code, 0)
@@ -346,8 +346,8 @@ class AiCliTests(unittest.TestCase):
         listing = [{"name": f"skill-{i}", "description": "\U0001f9e0" * ai_skills.DESCRIPTION_CAP}
                    for i in range(ai_skills.MAX_LISTED)]
         result = {"kind": "trigger-test", "listing_snapshot": listing, "run": {"model": "fake-model"}}
-        run_id = ai_skills._save_run(self.data, result)
-        self.assertEqual(ai_skills.read_run(self.data, run_id), result)
+        run_id = ai_runs.save_run(self.data, result)
+        self.assertEqual(ai_runs.read_run(self.data, run_id), result)
         observed, _ = fidelity.read_json(str(self.data / "ai/runs" / f"{run_id}.json"))
         self.assertEqual(observed, result)
 

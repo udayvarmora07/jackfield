@@ -23,7 +23,8 @@ from pathlib import Path
 
 from . import registry, source_update
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _items, _save_run
+from .ai_runs import save_run
+from .ai_parse import OPINIONS, answer_field, clip, estimate_flag, items, opinion_row, quote_in, squash
 
 MAX_EVIDENCE_CHARS = 40_000
 MAX_FILE_CHARS = 8_000
@@ -31,7 +32,6 @@ MAX_FILES = 25
 MAX_FINDINGS = 20
 _KINDS = ("network", "shell", "credentials", "file-write", "persistence", "other")
 _MATCH = ("yes", "partly", "no", "unclear")
-_OPINIONS = ("likely-real", "likely-false-positive", "unclear")
 
 _SYSTEM = (
     "You brief a developer who must decide whether to install or update an AI "
@@ -66,8 +66,8 @@ def _candidate_texts(directory: Path) -> dict[str, str]:
 
 def _update_evidence(data_dir: Path, review_id: str) -> dict:
     public = source_update.read_update_review(data_dir, review_id)
-    directory, _record = source_update._load_record(  # noqa: SLF001 - same package, read-only
-        source_update._data_path(data_dir), review_id)  # noqa: SLF001
+    directory, _record = source_update.load_record(
+        source_update.data_path(data_dir), review_id)
     staged = _candidate_texts(directory)
     files: dict[str, str] = {}
     for change in (public.get("comparison") or {}).get("changed_files", []):
@@ -125,19 +125,15 @@ def _evidence_text(evidence: dict) -> str:
               '"finding_opinions":[{"index":0,"opinion":"likely-real|likely-false-positive|unclear","why":"<one sentence>"}]}')
 
 
-def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"(?m)^[+\- ]", "", str(text))).strip().lower()
-
-
-def _cited(items: list[dict], files: dict[str, str], extra: tuple[str, ...] = ()) -> tuple[list[dict], int]:
+def _cited(claims: list[dict], files: dict[str, str], extra: tuple[str, ...] = ()) -> tuple[list[dict], int]:
     """Keep items whose quote really occurs in the file they name."""
     kept, dropped = [], 0
-    normalized = {path: _norm(text) for path, text in files.items()}
-    for item in items[:12]:
-        quote, path = _norm(item.get("quote", "")), str(item.get("file", ""))
-        if len(quote) >= 6 and path in normalized and quote in normalized[path]:
+    normalized = {path: squash(text, diff_marks=True) for path, text in files.items()}
+    for item in claims[:12]:
+        quote, path = squash(item.get("quote", ""), diff_marks=True), str(item.get("file", ""))
+        if path in normalized and quote_in(quote, normalized[path], 6):
             row = {"file": path, "quote": str(item["quote"])[:300],
-                   "text": str(item.get("text") or item.get("detail") or "")[:400]}
+                   "text": clip(item.get("text") or item.get("detail"), 400)}
             for key in extra:
                 row[key] = item.get(key)
             kept.append(row)
@@ -151,7 +147,7 @@ def explain_copy_diff(data_dir: Path, payload: dict) -> dict:
     files = {side: payload.get(side) for side in ('before', 'after')}
     if any(not isinstance(text, str) or len(text) > 12_000 for text in files.values()) or all(not text for text in files.values()):
         raise AiError('provide up to 12,000 characters on each side of the comparison', 'ai-input')
-    run = AiRun(data_dir, 'copy-diff', estimate_only=payload.get('estimate') is True)
+    run = AiRun(data_dir, 'copy-diff', estimate_only=estimate_flag(payload))
     plan = run.review_plan(payload, files)
     request = '\n'.join(untrusted_block(side, text) for side, text in files.items())
     answer = run.ask_json(
@@ -159,33 +155,31 @@ def explain_copy_diff(data_dir: Path, payload: dict) -> dict:
         'Use only the excerpts. Include changes to requirements, scope or examples, and '
         'skip uncertain claims. Return JSON {"changes":[{"file":"before or after",'
         '"quote":"exact excerpt","text":"why the change matters"}]}.', request, max_output=1250)
-    changes, dropped = _cited(_items(answer, 'changes'), files)
+    changes, dropped = _cited(items(answer, 'changes'), files)
     return {**plan, 'changes': changes, 'dropped': dropped, 'run': run.label(),
             'egress': 'Only the displayed Markdown excerpts go to the configured model.'}
 
 
 def _opinions(answer, findings: list) -> list[dict]:
     out = []
-    for item in _items(answer, "finding_opinions"):
+    for item in items(answer, "finding_opinions"):
         index = item.get("index")
         if isinstance(index, int) and 0 <= index < min(len(findings), MAX_FINDINGS) \
-                and item.get("opinion") in _OPINIONS:
+                and item.get("opinion") in OPINIONS:
             finding = findings[index] if isinstance(findings[index], dict) else {}
-            out.append({"index": index, "finding_kind": finding.get("kind"),
-                        "finding_severity": finding.get("severity"),
-                        "opinion": item["opinion"], "why": str(item.get("why") or "")[:300]})
+            out.append(opinion_row(index, finding, item["opinion"], item.get("why")))
     return out
 
 
 def _brief(answer, evidence: dict) -> dict:
     files = evidence["files"]
-    claims, d1 = _cited(_items(answer, "claims"), files)
-    caps, d2 = _cited(_items(answer, "capabilities"), files, ("kind",))
+    claims, d1 = _cited(items(answer, "claims"), files)
+    caps, d2 = _cited(items(answer, "capabilities"), files, ("kind",))
     for cap in caps:
         cap["kind"] = cap["kind"] if cap["kind"] in _KINDS else "other"
-    mismatches, d3 = _cited(_items(answer, "mismatches"), files)
-    match = answer.get("description_matches") if isinstance(answer, dict) else None
-    summary = answer.get("summary") if isinstance(answer, dict) else ""
+    mismatches, d3 = _cited(items(answer, "mismatches"), files)
+    match = answer_field(answer, "description_matches")
+    summary = answer_field(answer, "summary", "")
     return {"summary": re.sub(r"\s+", " ", summary)[:800] if isinstance(summary, str) else "",
             "claims": claims, "capabilities": caps,
             "description_matches": match if match in _MATCH else "unclear",
@@ -203,10 +197,9 @@ def review_briefing(data_dir: Path, payload: dict) -> dict:
     evidence = loader(Path(data_dir), review_id)
     if not evidence["files"]:
         raise AiError("this review has no readable text changes to brief", "ai-input")
-    run = AiRun(data_dir, "review-briefing", estimate_only=bool(payload.get("estimate")))
+    run = AiRun(data_dir, "review-briefing", estimate_only=estimate_flag(payload))
     answer = run.ask_json(_SYSTEM, _evidence_text(evidence), max_output=2_500)
-    where = ("a model running on this machine" if run.config["local"]
-             else f"{run.config['label']} ({run.config['base_url']})")
+    where = run.destination()
     result = {"kind": "review-briefing", "review_kind": kind, "review_id": review_id,
               "files_sent": sorted(evidence["files"]),
               "egress": [f"The text of {len(evidence['files'])} file(s) from this review"
@@ -217,5 +210,5 @@ def review_briefing(data_dir: Path, payload: dict) -> dict:
         result.update(_brief(answer, evidence))
     result["run"] = run.label()
     if answer is not None:
-        result["run_id"] = _save_run(data_dir, result)
+        result["run_id"] = save_run(data_dir, result)
     return result

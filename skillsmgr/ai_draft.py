@@ -8,8 +8,10 @@ from pathlib import Path
 from . import scopes, validator
 from .loader import scan_dir
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import (MAX_LISTED, _egress, _generation_request, _GEN_SYSTEM, _hidden,
-                        _items, _listing_text, _route, _save_run, normalize_prompts)
+from .ai_runs import save_run
+from .ai_skills import (DESCRIPTION_CAP, MAX_LISTED, _egress, _generation_request, _GEN_SYSTEM, _hidden,
+                        _listing_text, _route, normalize_prompts)
+from .ai_parse import answer_field, estimate_flag, items
 
 MAX_BRIEF = 10_000
 MAX_DRAFT = 64_000
@@ -54,7 +56,7 @@ def _scope_listing(scope: str, *, routing: bool = True) -> tuple[dict, set, Path
         if not isinstance(name, str) or name in seen or _hidden(record):
             continue
         seen.add(name)
-        entries.append({'name': name, 'description': _listing_text(record)[:1536]})
+        entries.append({'name': name, 'description': _listing_text(record)[:DESCRIPTION_CAP]})
     if len(entries) >= MAX_LISTED:
         raise AiError('scope has no room for a draft in the routing test', 'ai-input')
     listing = {'scope': scope, 'entries': entries, 'hidden': len(records) - len(entries),
@@ -95,7 +97,7 @@ def _author_request(brief: str, name: str | None, context: str) -> str:
 
 def _draft_suggestions(answer: dict) -> dict:
     cases, seen = [], set()
-    for row in _items(answer, 'cases')[:12]:
+    for row in items(answer, 'cases')[:12]:
         if not isinstance(row, dict) or not isinstance(row.get('text'), str) or type(row.get('should_trigger')) is not bool:
             continue
         prompt = row['text'].strip()[:600]
@@ -114,7 +116,7 @@ def _author_draft(data_dir: Path, payload: dict, scope: str, brief: str, name: s
     _, names, root = _scope_listing(scope, routing=False)
     if name and (name in names or _entry_exists(root, name)):
         raise AiError('a skill with this name already exists in this scope', 'ai-input', 409)
-    estimate = payload.get('estimate') is True
+    estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)
     request = _author_request(brief, name, context)
     plan = run.review_plan(payload, [scope, request])
@@ -137,7 +139,7 @@ def _entry_exists(root: Path, name: str) -> bool:
 
 
 def _validate_draft(answer, requested: str | None, names: set, root: Path) -> tuple[dict, dict]:
-    text = answer.get('skill') if isinstance(answer, dict) else None
+    text = answer_field(answer, 'skill')
     if not isinstance(text, str) or len(text) > MAX_DRAFT:
         raise AiError('the model did not return a bounded skill document', 'ai-bad-output', 502)
     result = validator.validate_text(text)
@@ -168,12 +170,12 @@ def _generate(run: AiRun, listing: dict, targets: list[str], near: int) -> list[
         return ([{'text': 'x ' * 300, 'expected': n} for n in targets for _ in range(3)]
                 + [{'text': 'x ' * 300, 'expected': None} for _ in range(near)])
     out, counts = [], {}
-    for item in _items(answer, 'prompts'):
+    for item in items(answer, 'prompts'):
         target, text = item.get('skill'), item.get('text')
         if target in targets and isinstance(text, str) and text.strip() and counts.get(target, 0) < 3:
             out.append({'text': text[:600], 'expected': target})
             counts[target] = counts.get(target, 0) + 1
-    for item in _items(answer, 'near_misses')[:near]:
+    for item in items(answer, 'near_misses')[:near]:
         text = item.get('text')
         if isinstance(text, str) and text.strip():
             out.append({'text': text[:600], 'expected': None})
@@ -243,7 +245,7 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
     listing, names, root = _scope_listing(scope)
     if requested and (requested in names or _entry_exists(root, requested)):
         raise AiError('a skill with this name already exists in this scope', 'ai-input', 409)
-    estimate = bool(payload.get('estimate'))
+    estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)
     answer = run.ask_json(_DRAFT_SYSTEM, _draft_request(brief, requested), max_output=4000)
     sampled = _sample(listing, brief)
@@ -263,5 +265,5 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
             result['status'] = 'verified' if verification['complete'] else 'unverified'
     result['run'] = run.label()
     if not estimate:
-        result['run_id'] = _save_run(data_dir, result)
+        result['run_id'] = save_run(data_dir, result)
     return result

@@ -58,7 +58,7 @@ def _validate_cases(joined, report):
                 or case['actual'] != case['observed_skills'][0] or case['multiple']
                 or len(case['observed_skills']) != 1 or case['agree'] != (case['actual'] == row['simulated'])):
             raise ValueError('inconsistent case')
-    if report['agreement'] != fidelity._agreement(cases):
+    if report['agreement'] != fidelity.case_agreement(cases):
         raise ValueError('inconsistent agreement')
     coverage = report['coverage']
     if (coverage != {'available': len(joined), 'requested': len(cases), 'unselected': 0,
@@ -69,14 +69,14 @@ def _validate_cases(joined, report):
 def check_evidence(root=EVIDENCE):
     try:
         prompt_path, run_path = root / 'prompts.json', root / 'simulation.json'
-        prompts, prompt_hash = fidelity._read_json(str(prompt_path))
-        simulation, run_hash = fidelity._read_json(str(run_path))
-        report, report_hash = fidelity._read_json(str(root / 'report.json'))
+        prompts, prompt_hash = fidelity.read_json(str(prompt_path))
+        simulation, run_hash = fidelity.read_json(str(run_path))
+        report, report_hash = fidelity.read_json(str(root / 'report.json'))
         if ((prompt_hash, run_hash, report_hash) != EVIDENCE_SHA256
                 or report['simulation']['prompt_set_sha256'] != prompt_hash
                 or report['simulation']['run_sha256'] != run_hash):
             raise ValueError('evidence hash mismatch')
-        joined, _ = fidelity._joined(prompts, simulation)
+        joined, _ = fidelity.join_runs(prompts, simulation)
         _validate_cases(joined, report)
         return True
     except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError):
@@ -129,12 +129,12 @@ def _bounded(command, cwd, env, timeout):
     process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     try:
-        output, error = fidelity._drain(process, timeout)
+        output, error = fidelity.drain_process(process, timeout)
         if error:
             raise ValueError('subprocess failed its output or time limit')
         return process.returncode, output
     finally:
-        fidelity._stop(process)
+        fidelity.stop_process(process)
         process.stdout.close()
         process.stderr.close()
 

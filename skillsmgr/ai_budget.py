@@ -16,8 +16,10 @@ from pathlib import Path
 
 from . import hygiene, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import (_egress, _items, _route, _save_run, _summarize, build_listing,
+from .ai_runs import save_run
+from .ai_skills import (_egress, _route, _summarize, build_listing,
                         generate_prompts, normalize_prompts)
+from .ai_parse import bounded_int, estimate_flag, items
 
 MAX_SKILLS = 10
 MIN_TARGET = 120
@@ -74,7 +76,7 @@ def _shorten(run: AiRun, chosen: list[dict]) -> dict:
                           max_output=min(4000, sum(c["target"] for c in chosen) // 2 + 300))
     limits = {c["name"]: c for c in chosen}
     out = {}
-    for item in _items(answer, "shortened"):
+    for item in items(answer, "shortened"):
         name, text = item.get("name"), item.get("description")
         if name in limits and isinstance(text, str):
             text = re.sub(r"\s+", " ", text).strip()
@@ -111,13 +113,11 @@ def fit_budget(data_dir: Path, payload: dict) -> dict:
     result = {"kind": "fit-budget", "scope": listing["scope"], **budget, "chars_to_free": need}
     if need == 0:
         return {**result, "status": "within-budget", "proposals": []}
-    limit = payload.get("max_skills") or 5
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_SKILLS:
-        raise AiError(f"max_skills must be 1 to {MAX_SKILLS}", "ai-input")
+    limit = bounded_int(payload.get("max_skills") or 5, 1, MAX_SKILLS, f"max_skills must be 1 to {MAX_SKILLS}")
     chosen = _choose(listing, need, limit)
     if not chosen:
         return {**result, "status": "nothing-to-shorten", "proposals": []}
-    run = AiRun(data_dir, "fit-budget", estimate_only=bool(payload.get("estimate")))
+    run = AiRun(data_dir, "fit-budget", estimate_only=estimate_flag(payload))
     short = _shorten(run, chosen)
     names = {e["name"] for e in listing["entries"]}
     prompts = normalize_prompts(generate_prompts(run, listing, list(short), per_skill=3), names)
@@ -133,5 +133,5 @@ def fit_budget(data_dir: Path, payload: dict) -> dict:
         result.update({"proposals": proposals, "safe_savings": saved, "fits": saved >= need})
     result["run"] = run.label()
     if not run.estimate_only:
-        result["run_id"] = _save_run(data_dir, result)
+        result["run_id"] = save_run(data_dir, result)
     return result

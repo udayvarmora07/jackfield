@@ -10,7 +10,8 @@ from pathlib import Path
 
 from . import frontmatter, source_update
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _save_run
+from .ai_runs import save_run
+from .ai_parse import estimate_flag
 from .file_reads import open_directory
 from .sidecar_binding import MANAGER_SIDECARS
 from .source_lock import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TOTAL_BYTES,
@@ -18,6 +19,10 @@ from .source_lock import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TO
 from .tokens import count_tokens
 
 MAX_BODY = 100_000
+#: ``source`` of a staged review.  An AI edit and an ablation (which stages
+#: its removal as a local edit) share the first, so both open in the hunk dialog.
+LOCAL_EDIT_SOURCE = 'skillsmgr-ai-edit'
+CONCISE_SOURCE = 'skillsmgr-ai-concise'
 MAX_REFS = 12
 MAX_REF_BYTES = 32_000
 _SYSTEM = ('You help shorten an AI coding-agent skill. Return JSON with body and references. '
@@ -263,7 +268,7 @@ def _stage(data_dir: Path, target: dict, original: dict, directories: dict, dige
         _write_candidate(candidate, files, directories)
         review = source_update.prepare_local_update(data_dir, target['name'], target['scope'], candidate,
                                                     target_path=target['physical_path'],
-                                                    source_value='skillsmgr-ai-edit' if local_edit else 'skillsmgr-ai-concise',
+                                                    source_value=LOCAL_EDIT_SOURCE if local_edit else CONCISE_SOURCE,
                                                     local_edit=local_edit, provenance=provenance)
     try:
         current_files, current_directories, current_digest = _capture(Path(target['physical_path']))
@@ -282,13 +287,13 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
     payload = payload if isinstance(payload, dict) else {}
     name, scope = payload.get('name'), payload.get('scope')
     try:
-        target = source_update._resolve_target(Path(data_dir), name, scope, payload.get('target_path'))
+        target = source_update.resolve_target(Path(data_dir), name, scope, payload.get('target_path'))
     except (source_update.SourceUpdateError, ValueError, TypeError) as exc:
         raise AiError(str(exc), 'ai-input') from None
     files, directories, digest = _capture(Path(target['physical_path']))
     primary, prefix, body = _document(files, target['disabled'], name)
     original_text = files[primary][0].decode('utf-8')
-    estimate = bool(payload.get('estimate'))
+    estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'concise', estimate_only=estimate)
     request = ('Shorten this skill and propose reference files.\n' + untrusted_block('skill', prefix + body)
                + '\nReturn JSON: {"body":"...","references":[{"path":"references/name.md","text":"..."}]}')
@@ -300,16 +305,14 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
               'run': run.label()}
     if not estimate:
         proposal = _proposal(answer, files, directories)
-        provenance = {'feature': 'concise', 'model': run.config['model'], 'provider': run.config['label'],
-                      'local': bool(run.config['local']), 'request': 'Shorten this skill', 'section': 'whole tree'}
         review = _stage(data_dir, target, files, directories, digest, primary, prefix, proposal,
-                        provenance=provenance)
+                        provenance=run.provenance('Shorten this skill', 'whole tree'))
         status = {'pending': 'review-required', 'blocked': 'blocked', 'no-change': 'no-change'}.get(
             review.get('review_state'), 'blocked')
         result.update({'status': status, 'proposal': proposal, 'review': review,
                        'tokens': _counts(original_text, prefix + proposal['body'], proposal['references'])})
         try:
-            result['run_id'] = _save_run(data_dir, result)
+            result['run_id'] = save_run(data_dir, result)
         except Exception:
             if review.get('review_id'):
                 source_update.cancel_update_review(data_dir, review['review_id'])

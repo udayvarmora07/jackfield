@@ -24,16 +24,15 @@ nothing is written. The saved evidence holds pass counts, never outputs.
 from __future__ import annotations
 
 import io
-import random
 from pathlib import Path
 
-from . import ai_concise, ai_evals, ai_skills, evals, source_update, trial_stats
+from . import ai_concise, ai_evals, ai_runs, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun
-from .ai_skills import _save_run
+from .ai_runs import evidence, save_run
+from .ai_parse import bounded_int, estimate_flag
 from .tokens import count_tokens
 
 MARGIN = 0.10
-MAX_TRIALS = 5
 _REQUEST_SUMMARY = 200
 
 
@@ -73,26 +72,16 @@ def _without(body: str, section: dict) -> str:
     return body[:section['start']] + body[section['end']:]
 
 
-def _trial_count(value) -> int:
-    if value is None:
-        return 1
-    if type(value) is not int or not 1 <= value <= MAX_TRIALS:
-        raise AiError(f'trials must be a whole number from 1 to {MAX_TRIALS}', 'ai-input')
-    return value
-
-
 def _chosen(listed: list, value):
     if value is None:
         return None
-    if type(value) is not int or not 0 <= value < len(listed):
-        raise AiError('choose one of the listed sections', 'ai-input')
-    return listed[value]
+    return listed[bounded_int(value, 0, len(listed) - 1, 'choose one of the listed sections')]
 
 
 def _library_skill(store, name) -> tuple[dict, dict, dict, str, str, str, str]:
     skill_dir = ai_evals._skill_dir(store, name)
     try:
-        target = source_update._resolve_target(store.data_dir, name, 'global', skill_dir)
+        target = source_update.resolve_target(store.data_dir, name, 'global', skill_dir)
     except (source_update.SourceUpdateError, TypeError, ValueError) as exc:
         raise AiError(str(exc), 'ai-input') from None
     if target['disabled']:
@@ -102,31 +91,15 @@ def _library_skill(store, name) -> tuple[dict, dict, dict, str, str, str, str]:
     return target, files, directories, digest, primary, prefix, body
 
 
-def _system(document: str) -> str:
-    if not document:
-        return ai_evals._BASE
-    return ai_evals._BASE + '\n\nFollow this skill whenever it applies:\n\n' + document
-
-
 def _calls(run: AiRun, cases: list, prompts: dict, documents: dict, trials: int) -> list:
-    """Every (trial, case, variant) call in a random order; one graded row per answer."""
-    order = [(trial, case, label) for trial in range(1, trials + 1) for case in cases for label in documents]
-    random.SystemRandom().shuffle(order)
+    """Every (trial, case, variant) answer, graded; one row each."""
+    systems = {label: ai_trials.system_for(document) for label, document in documents.items()}
     rows = []
-    for trial, case, label in order:
-        before = run.output_tokens
-        output = run.ask_text(_system(documents[label]), prompts[case['id']], max_output=ai_evals.MAX_EVAL_OUTPUT)
-        if output is None:
-            continue
-        output = output[:evals.MAX_OUTPUT_TEXT]
-        complete = bool(output.strip()) and not run.last_truncated
-        grade = evals.grade_output(case, output) if complete else None
-        graded = bool(grade and grade['graded'])
-        rows.append({'case': case['id'], 'variant': label, 'trial': trial,
-                     'passed': grade['passed'] == grade['total'] if graded else None,
-                     'tokens': run.output_tokens - before,
-                     'assertions': [item['passed'] for item in grade['assertions']] if graded else None,
-                     'output': output})
+    for answer in ai_trials.run_trials(run, [prompts[case['id']] for case in cases], systems, trials):
+        case = cases[answer.index]
+        grade = evals.grade_output(case, answer.output) if answer.complete else None
+        rows.append({**trial_stats.observation(case['id'], answer.variant, answer.trial, grade, answer.tokens),
+                     'output': answer.output})
     return rows
 
 
@@ -196,10 +169,8 @@ def _ladder(name: str) -> list:
 
 
 def _stage_removal(store, target, files, directories, digest, primary, prefix, body, proposed, run, section):
-    provenance = {'feature': 'ablate', 'model': run.config['model'], 'provider': run.config['label'],
-                  'local': bool(run.config['local']),
-                  'request': f'Remove section "{section["heading"]}"'[:_REQUEST_SUMMARY],
-                  'section': section['heading'][:40]}
+    provenance = run.provenance(f'Remove section "{section["heading"]}"'[:_REQUEST_SUMMARY],
+                                section['heading'][:40])
     disk = proposed.replace('\n', '\r\n') if prefix.endswith('\r\n') else proposed
     review = ai_concise._stage(store.data_dir, target, files, directories, digest, primary, prefix,
                                {'body': disk, 'references': []}, local_edit=True, provenance=provenance)
@@ -245,8 +216,7 @@ def _placebo(value) -> bool:
 
 
 def _egress(run: AiRun, name: str, count: int, trials: int, section, variants: int) -> str:
-    where = ('a model running on this machine' if run.config['local']
-             else f"{run.config['label']} ({run.config['base_url']})")
+    where = run.destination()
     what = 'without the skill' if section is None else f'without the section "{section["heading"]}"'
     placebo = ', and with same-length filler in its place' if variants == 3 else ''
     return (f"{name}'s SKILL.md and {count} eval prompts (with their input files) go to {where}, "
@@ -254,8 +224,7 @@ def _egress(run: AiRun, name: str, count: int, trials: int, section, variants: i
 
 
 def _evidence(result: dict) -> dict:
-    kept = {key: value for key, value in result.items()
-            if key not in ('plan', 'destination', 'cases', 'proposal', 'sections')}
+    kept = evidence(result, 'cases', 'proposal', 'sections')
     kept['cases'] = [{'case': row['case'], **{label: {k: row[label][k] for k in ('passed', 'graded', 'answers')}
                                               for label in result['variants']}} for row in result['cases']]
     return kept
@@ -270,17 +239,15 @@ def _previous(data_dir, name: str, section, model: str, digest: str) -> dict | N
     gone. Run files are local data that may be damaged; a malformed one is
     skipped, never trusted.
     """
-    files = sorted(ai_skills._runs_dir(data_dir).glob('ablate-*.json'),
-                   key=lambda path: (ai_skills._run_mtime(path), path.name), reverse=True)
-    for path in files[:ai_skills.KEEP_RUNS]:
+    for run_id in ai_runs.recent_ids(data_dir, 'ablate'):
         try:
-            old = ai_skills.read_run(data_dir, path.stem)
+            old = ai_runs.read_run(data_dir, run_id)
         except AiError:
             continue
         found = _previous_row(old, name, section, digest)
         if found:
             tree = found.pop('tree_hash')
-            return {'run_id': path.stem, **found, 'same_model': found['model'] == model,
+            return {'run_id': run_id, **found, 'same_model': found['model'] == model,
                     'same_revision': tree == digest}
     return None
 
@@ -310,12 +277,12 @@ def ablate(store, payload: dict) -> dict:
     target, files, directories, digest, primary, prefix, body = _library_skill(store, name)
     listed = sections(body)
     section = _chosen(listed, payload.get('section'))
-    trials = _trial_count(payload.get('trials'))
+    trials = ai_trials.trial_count(payload.get('trials'))
     skill_dir = Path(target['physical_path'])
     cases = ai_evals._cases(skill_dir, 10 if payload.get('max_cases') is None else payload['max_cases'])
     documents, remaining = _documents(prefix, body, section, _placebo(payload.get('placebo')))
     prompts = {case['id']: ai_evals._case_prompt(skill_dir, case) for case in cases}
-    estimate = payload.get('estimate') is True
+    estimate = estimate_flag(payload)
     run = AiRun(store.data_dir, 'ablate', estimate_only=estimate)
     plan = run.review_plan(payload, [name, digest, None if section is None else
                                      [section['index'], section['start'], section['end']],
@@ -352,7 +319,7 @@ def ablate(store, payload: dict) -> dict:
         result['status'] = 'estimate'
         return result
     result['previous'] = _previous(store.data_dir, name, result['section'], run.config['model'], digest)
-    result['run_id'] = _save_run(store.data_dir, _evidence(result))
+    result['run_id'] = save_run(store.data_dir, _evidence(result))
     if result['decision'] == 'remove' and section is None:
         result['proposal'] = {'kind': 'retire', 'ladder': _ladder(name)}
     elif result['decision'] == 'remove' and remaining.strip():

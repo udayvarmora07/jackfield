@@ -4,12 +4,12 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
-import random
 from pathlib import Path
 
-from . import ai_concise, ai_evals, evals, source_update, trial_stats
+from . import ai_concise, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun, _validated_model, untrusted_block
-from .ai_skills import _save_run
+from .ai_runs import evidence, save_run
+from .ai_parse import answer_field, estimate_flag
 from .atomic_io import is_sha256_hex
 
 
@@ -36,7 +36,7 @@ def _target(data_dir: Path, payload: dict) -> dict:
     if not isinstance(path, str) or not path or len(path) > 4096:
         raise AiError('choose an exact skill copy', 'ai-input')
     try:
-        return source_update._resolve_target(data_dir, payload.get('name'), payload.get('scope'), path)
+        return source_update.resolve_target(data_dir, payload.get('name'), payload.get('scope'), path)
     except (source_update.SourceUpdateError, TypeError, ValueError) as exc:
         raise AiError(str(exc), 'ai-input') from None
 
@@ -65,7 +65,7 @@ def _check_revision(payload: dict, document: bytes, digest: str) -> bool:
     observed = payload.get('document_hash')
     if not is_sha256_hex(observed) or hashlib.sha256(document).hexdigest() != observed:
         raise AiError('the skill changed on disk. Reopen it before editing', 'ai-conflict', 409)
-    estimate = payload.get('estimate') is True
+    estimate = estimate_flag(payload)
     if not estimate and payload.get('tree_hash') != digest:
         raise AiError('the skill folder changed. Preview the request again', 'ai-conflict', 409)
     return estimate
@@ -90,9 +90,8 @@ def propose_edit(data_dir: Path, payload: dict) -> dict:
               'egress': ['Your edit request, current editor instructions, and optional example go to the configured model.']}
     if estimate:
         return result
-    provenance = {'feature': 'edit-skill', 'model': run.config['model'], 'provider': run.config['label'],
-                  'local': bool(run.config['local']), 'request': instruction[:_REQUEST_SUMMARY],
-                  'section': 'selection' if payload.get('selection') is not None else 'whole body'}
+    provenance = run.provenance(instruction[:_REQUEST_SUMMARY],
+                                'selection' if payload.get('selection') is not None else 'whole body')
     return _review_edit(data_dir, target, files, directories, primary, prefix, current, body,
                         (start, end), answer, {**result, 'provenance': provenance})
 
@@ -102,7 +101,7 @@ def _disk_body(body: str, prefix: str) -> str:
 
 
 def _review_edit(data_dir, target, files, directories, primary, prefix, current, body, selection, answer, result):
-    replacement = answer.get('replacement') if isinstance(answer, dict) else None
+    replacement = answer_field(answer, 'replacement')
     if not isinstance(replacement, str) or '\x00' in replacement or len(replacement) > ai_concise.MAX_BODY:
         raise AiError('model returned an invalid replacement', 'ai-bad-output', 502)
     start, end = selection
@@ -191,13 +190,13 @@ def select_hunks(data_dir: Path, payload: dict) -> dict:
     """
     payload = payload if isinstance(payload, dict) else {}
     review = source_update.read_update_review(data_dir, payload.get('review_id'))
-    if (review['review_state'] != 'pending' or review.get('source', {}).get('value') != 'skillsmgr-ai-edit'
+    if (review['review_state'] != 'pending' or review.get('source', {}).get('value') != ai_concise.LOCAL_EDIT_SOURCE
             or not review['validation'].get('valid')):
         raise AiError('a pending, valid AI edit review is required', 'ai-conflict', 409)
     before = _text(payload.get('body'), ai_concise.MAX_BODY, 'editor instructions', allow_empty=True)
     documents = _review_documents(data_dir, review)
     target = review['target']
-    candidate_files, _, _ = ai_concise._capture(source_update._review_candidate(data_dir, review['review_id']))
+    candidate_files, _, _ = ai_concise._capture(source_update.review_candidate(data_dir, review['review_id']))
     _, _, proposed = ai_concise._document(candidate_files, target['disabled'], target['name'])
     proposed = proposed.replace('\r\n', '\n')
     hunks = _hunks(before, proposed)
@@ -243,10 +242,10 @@ def _primary_name(target: dict) -> str:
 def _review_documents(data_dir: Path, review: dict) -> dict:
     target = review['target']
     resolved = _target(data_dir, {**target, 'target_path': target['physical_path']})
-    if not source_update._same_target(target, resolved) or target['disabled'] != resolved['disabled']:
+    if not source_update.same_target(target, resolved) or target['disabled'] != resolved['disabled']:
         raise AiError('the reviewed target changed', 'ai-conflict', 409)
     folders = {'current': Path(target['physical_path']),
-               'candidate': source_update._review_candidate(data_dir, review['review_id'])}
+               'candidate': source_update.review_candidate(data_dir, review['review_id'])}
     documents = {}
     for key, folder in folders.items():
         files, _, digest = ai_concise._capture(folder)
@@ -268,39 +267,16 @@ def _comparison_case(raw) -> dict:
     return {'prompt': prompt, 'assertions': assertions}
 
 
-MAX_TRIALS = 5
-
-
-def _trial_count(value) -> int:
-    if value is None:
-        return 1
-    if type(value) is not int or not 1 <= value <= MAX_TRIALS:
-        raise AiError(f'trials must be a whole number from 1 to {MAX_TRIALS}', 'ai-input')
-    return value
-
-
-def _call(run: AiRun, document: str, case: dict) -> dict | None:
-    system = ai_evals._BASE + ('\n\nUse these skill instructions when applicable:\n' + document if document else '')
-    before = run.output_tokens
-    output = run.ask_text(system, case['prompt'], max_output=ai_evals.MAX_EVAL_OUTPUT)
-    if output is None:
-        return None
-    output = output[:evals.MAX_OUTPUT_TEXT]
-    complete = bool(output.strip()) and not run.last_truncated
-    return {'output': output, 'complete': complete, 'tokens': run.output_tokens - before,
-            'grade': evals.grade_output(case, output) if complete else None}
-
-
 def _run_trials(run: AiRun, cases: list, documents: dict, trials: int) -> list:
-    """Every (trial, case, variant) call in a random order, so drift is not confounded with a variant."""
-    order = [(trial, index, label) for trial in range(1, trials + 1)
-             for index in range(len(cases)) for label in documents]
-    random.SystemRandom().shuffle(order)
+    """Every (trial, case, variant) answer, graded; one row each."""
+    systems = {label: ai_trials.system_for(document, ai_trials.APPLICABLE)
+               for label, document in documents.items()}
     rows = []
-    for trial, index, label in order:
-        row = _call(run, documents[label], cases[index])
-        if row is not None:
-            rows.append({'trial': trial, 'case': index, 'variant': label, **row})
+    for answer in ai_trials.run_trials(run, [case['prompt'] for case in cases], systems, trials):
+        grade = evals.grade_output(cases[answer.index], answer.output) if answer.complete else None
+        rows.append({'trial': answer.trial, 'case': answer.index, 'variant': answer.variant,
+                     'output': answer.output, 'complete': answer.complete, 'tokens': answer.tokens,
+                     'grade': grade})
     return rows
 
 
@@ -335,10 +311,8 @@ def _by_case(rows: list, count: int) -> list:
 
 
 def _statistics(rows: list, labels) -> dict:
-    observations = [{'case': row['case'], 'variant': row['variant'], 'trial': row['trial'],
-                     'passed': _passed(row), 'tokens': row['tokens'],
-                     'assertions': [item['passed'] for item in row['grade']['assertions']]
-                     if _passed(row) is not None else None} for row in rows]
+    observations = [trial_stats.observation(row['case'], row['variant'], row['trial'], row['grade'],
+                                            row['tokens']) for row in rows]
     result = {'candidate_vs_current': trial_stats.summarize(observations, 'candidate', 'current')}
     if 'without_skill' in labels:
         result['candidate_vs_without_skill'] = trial_stats.summarize(observations, 'candidate', 'without_skill')
@@ -362,8 +336,8 @@ def compare_edit(data_dir: Path, payload: dict) -> dict:
     documents = _review_documents(data_dir, review)
     if payload.get('without_skill') is True:
         documents['without_skill'] = ''
-    estimate = payload.get('estimate') is True
-    trials = _trial_count(payload.get('trials'))
+    estimate = estimate_flag(payload)
+    trials = ai_trials.trial_count(payload.get('trials'))
     alternate = _validated_model(payload['comparison_model']) if payload.get('comparison_model') else None
     run = AiRun(data_dir, 'compare-edit', estimate_only=estimate)
     if alternate and run.config['model'] == alternate:
@@ -389,9 +363,8 @@ def compare_edit(data_dir: Path, payload: dict) -> dict:
         complete = (not alternate_error and len(primary) == expected and all(row['complete'] for row in primary)
                     and (not alternate or (len(other) == expected and all(row['complete'] for row in other))))
         result['status'] = 'complete' if complete else 'partial'
-        evidence = {key: value for key, value in result.items()
-                    if key not in ('plan', 'destination', 'cases', 'alternate_cases')}
-        evidence['cases'] = _evidence_cases(result['cases'])
-        evidence['alternate_cases'] = _evidence_cases(result['alternate_cases'])
-        result['run_id'] = _save_run(data_dir, evidence)
+        saved = evidence(result, 'cases', 'alternate_cases')
+        saved['cases'] = _evidence_cases(result['cases'])
+        saved['alternate_cases'] = _evidence_cases(result['alternate_cases'])
+        result['run_id'] = save_run(data_dir, saved)
     return result

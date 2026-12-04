@@ -13,10 +13,11 @@ from pathlib import Path
 
 from . import scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _items
+from .ai_parse import answer_field, clip, estimate_flag, items
 
 MAX_QUESTION = 500
 MAX_SENT = 300
+DESCRIPTION_CHARS = 300
 MAX_MATCHES = 8
 _SYSTEM = (
     "You help a developer find skills in their own AI coding-agent skill library. "
@@ -67,7 +68,7 @@ def _question(payload: dict) -> tuple[str, str]:
 def _matches(answer, library: dict[str, dict], sent: list[str]) -> tuple[list[dict], int]:
     """Suggested skills that exist; duplicates skipped, invented names counted."""
     matches, invented = [], 0
-    for item in _items(answer, "skills")[:MAX_MATCHES * 2]:
+    for item in items(answer, "skills")[:MAX_MATCHES * 2]:
         name = item.get("name")
         if any(m["name"] == name for m in matches):
             continue
@@ -75,8 +76,8 @@ def _matches(answer, library: dict[str, dict], sent: list[str]) -> tuple[list[di
             invented += 1
             continue
         matches.append({"name": name, "scopes": library[name]["scopes"],
-                        "description": library[name]["description"][:300],
-                        "why": str(item.get("why") or "")[:300]})
+                        "description": library[name]["description"][:DESCRIPTION_CHARS],
+                        "why": clip(item.get("why"), 300)})
     return matches[:MAX_MATCHES], invented
 
 
@@ -92,25 +93,24 @@ def ask_library(data_dir: Path, payload: dict) -> dict:
         raise AiError("no enabled, readable skills to search", "ai-input")
     sent = _narrow(library, question)
     listing = "\n".join(f"- {n} [{', '.join(str(s) for s in library[n]['scopes'])}]: "
-                        f"{library[n]['description'][:300]}" for n in sent)
-    run = AiRun(data_dir, "ask-library", estimate_only=bool(payload.get("estimate")))
+                        f"{library[n]['description'][:DESCRIPTION_CHARS]}" for n in sent)
+    run = AiRun(data_dir, "ask-library", estimate_only=estimate_flag(payload))
     request = ("Skill listing:\n" + untrusted_block("skill-listing", listing)
                + "\n\nQuestion:\n" + untrusted_block("question", question)
                + '\n\nAnswer as JSON: {"answer":"<two sentences>",'
                  '"skills":[{"name":"<exact name>","why":"<one sentence>"}]}')
     plan = _ask_plan(run, payload, scope_id, request)
     answer = run.ask_json(_SYSTEM, request, max_output=700)
-    where = ("a model running on this machine" if run.config["local"]
-             else f"{run.config['label']} ({run.config['base_url']})")
+    where = run.destination()
     result = {**plan, "kind": "ask-library", "scope": scope_id, "question": question,
               "searched": len(library), "sent": len(sent),
               "shortlist": sent,
-              "egress": [f"Your question and the names and first 300 description characters of "
+              "egress": [f"Your question and the names and first {DESCRIPTION_CHARS} description characters of "
                          f"{len(sent)} skills go to {where}. No skill bodies are sent."],
               "run": run.label()}
     if answer is not None:
         matches, invented = _matches(answer, library, sent)
-        text = answer.get("answer") if isinstance(answer, dict) else ""
+        text = answer_field(answer, "answer", "")
         result.update({"answer": re.sub(r"\s+", " ", text)[:600] if isinstance(text, str) else "",
                        "matches": matches, "dropped_unknown": invented})
     return result

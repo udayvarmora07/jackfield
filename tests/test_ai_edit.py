@@ -236,6 +236,8 @@ class HunkSelectionTests(EditFixture):
             fake = run.return_value
             fake.ask_json.return_value = {'replacement': 'One.\nTWO!\nThree.\nFOUR!\n'}
             fake.config = {'model': 'fake-model', 'label': 'Fake', 'local': True}
+            fake.feature = 'edit-skill'
+            fake.provenance.side_effect = lambda request, section: ai.AiRun.provenance(fake, request, section)
             estimate = ai_edit.propose_edit(self.data, {**self.input, 'estimate': True})
             return ai_edit.propose_edit(self.data, {**self.input, 'tree_hash': estimate['tree_hash']})
 

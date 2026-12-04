@@ -16,20 +16,18 @@ Evidence rules:
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
-from . import scopes
-from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _items, _save_run
+from .ai import AiRun, untrusted_block
+from .ai_runs import save_run
+from .ai_skills import skill_record
+from .ai_parse import OPINIONS, estimate_flag, items, opinion_row, quote_in, squash
 from .risk import risk_file_listing, risk_scan
-from .names import validate_skill_name
 
 MAX_FINDINGS = 30
 MAX_BODY_CHARS = 20_000
 MAX_FILE_CHARS = 6_000
 MAX_FILES = 15
-_OPINIONS = ("likely-real", "likely-false-positive", "unclear")
 _DOCUMENT = "SKILL.md"
 
 _SYSTEM = (
@@ -39,14 +37,6 @@ _SYSTEM = (
     "tells the reader not to do the flagged thing). Back a false-positive opinion "
     "with an exact quote from the named file. Return only JSON."
 )
-
-
-def _record(scope_id, name) -> dict:
-    try:
-        validate_skill_name(name if isinstance(name, str) else "")
-        return scopes.get_skill(scope_id, name)
-    except Exception as exc:  # noqa: BLE001 - unknown scope or missing skill is user input
-        raise AiError(f"cannot read {name!r} in {scope_id!r}: {exc}", "ai-input") from None
 
 
 def _files(record: dict) -> list[dict]:
@@ -78,21 +68,15 @@ def _prompt(record: dict, findings: list[dict], texts: dict[str, str]) -> str:
               '"why":"<one sentence>","file":"<path>","quote":"<exact text from that file>"}]}')
 
 
-def _norm(text) -> str:
-    return re.sub(r"\s+", " ", str(text or "")).strip().lower()
-
-
 def _opinion(item: dict, findings: list[dict], texts: dict[str, str]) -> tuple[dict | None, bool]:
     """One checked opinion, and whether a false-positive claim was demoted."""
     index = item.get("index")
-    if not isinstance(index, int) or not 0 <= index < len(findings) or item.get("opinion") not in _OPINIONS:
+    if not isinstance(index, int) or not 0 <= index < len(findings) or item.get("opinion") not in OPINIONS:
         return None, False
-    opinion, path, quote = item["opinion"], item.get("file"), _norm(item.get("quote"))
-    cited = len(quote) >= 6 and path in texts and quote in _norm(texts[path])
+    opinion, path, quote = item["opinion"], item.get("file"), squash(item.get("quote"))
+    cited = path in texts and quote_in(quote, squash(texts[path]), 6)
     demoted = opinion == "likely-false-positive" and not cited
-    finding = findings[index]
-    row = {"index": index, "finding_kind": finding.get("kind"), "finding_severity": finding.get("severity"),
-           "opinion": "unclear" if demoted else opinion, "why": str(item.get("why") or "")[:300]}
+    row = opinion_row(index, findings[index], "unclear" if demoted else opinion, item.get("why"))
     if cited:
         row.update(file=path, quote=str(item.get("quote"))[:300])
     return row, demoted
@@ -100,7 +84,7 @@ def _opinion(item: dict, findings: list[dict], texts: dict[str, str]) -> tuple[d
 
 def _opinions(answer, findings: list[dict], texts: dict[str, str]) -> dict:
     out, seen, demoted, dropped = [], set(), 0, 0
-    for item in _items(answer, "opinions"):
+    for item in items(answer, "opinions"):
         row, was_demoted = _opinion(item, findings, texts)
         if row is None or row["index"] in seen:
             dropped += 1
@@ -116,7 +100,7 @@ def explain_findings(data_dir: Path, payload: dict) -> dict:
     """Scan one installed skill, then ask the model for demote-only opinions."""
     payload = payload if isinstance(payload, dict) else {}
     scope_id, name = payload.get("scope"), payload.get("name")
-    record = _record(scope_id, name)
+    record = skill_record(scope_id, name)
     files = _files(record)
     findings = risk_scan({**record, "files": files})
     total = len(findings)
@@ -129,7 +113,7 @@ def explain_findings(data_dir: Path, payload: dict) -> dict:
     if not findings:
         return {**result, "clean": True, "opinions": []}
     texts = _texts(record, files)
-    run = AiRun(data_dir, "explain-findings", estimate_only=bool(payload.get("estimate")))
+    run = AiRun(data_dir, "explain-findings", estimate_only=estimate_flag(payload))
     request = _prompt(record, findings, texts)
     plan = run.review_plan(payload, [scope_id, name, _SYSTEM, request]) if payload.get("reviewed") is True else {}
     answer = run.ask_json(_SYSTEM, request, max_output=2_000)
@@ -139,5 +123,5 @@ def explain_findings(data_dir: Path, payload: dict) -> dict:
                               f"{len(findings)} finding(s) go to the configured model."]})
     if answer is not None:
         result.update(_opinions(answer, findings, texts))
-        result["run_id"] = _save_run(data_dir, result)
+        result["run_id"] = save_run(data_dir, result)
     return result

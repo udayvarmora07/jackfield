@@ -121,6 +121,15 @@ def non_discriminating(rows: list) -> list:
     return sorted(flagged, key=lambda item: (str(item['case']), item['assertion']))
 
 
+def observation(case, variant: str, trial: int, grade: dict | None, tokens) -> dict:
+    """One ``summarize`` row from a ``grade_output``-shaped ``grade`` (``None``: not graded)."""
+    graded = bool(grade and grade.get('graded') and grade.get('passed') is not None)
+    return {'case': case, 'variant': variant, 'trial': trial,
+            'passed': (grade['passed'] == grade['total']) if graded else None,
+            'tokens': tokens,
+            'assertions': [item.get('passed') for item in grade.get('assertions') or []] if graded else None}
+
+
 def summarize(rows: list, treatment: str, baseline: str) -> dict:
     """Compare ``treatment`` with ``baseline`` over paired cases.
 

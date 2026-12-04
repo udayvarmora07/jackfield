@@ -17,9 +17,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import key_support, scopes
+from . import key_support
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import _items
+from .ai_skills import skill_record
+from .ai_parse import answer_field, clip, estimate_flag, items
 from .names import validate_skill_name
 
 MAX_BODY_CHARS = 4_000
@@ -94,7 +95,7 @@ def porting_notes(data_dir: Path, payload: dict) -> dict:
     validate_skill_name(name if isinstance(name, str) else "")
     if target not in key_support.known_consumers():
         raise AiError("choose a target agent: " + ", ".join(key_support.known_consumers()), "ai-input")
-    record = _record(scope_id, name)
+    record = skill_record(scope_id, name)
     facts = porting_facts(record, target)
     result = {"kind": "porting-notes", "scope": scope_id, "name": name, "target": target,
               "target_label": key_support.label(target), "source": key_support.source(target),
@@ -103,7 +104,7 @@ def porting_notes(data_dir: Path, payload: dict) -> dict:
         return {**result, "portable": not bool(facts), "local_only": True}
     if not facts:
         return {**result, "portable": True, "notes": []}
-    run = AiRun(data_dir, "porting-notes", estimate_only=bool(payload.get("estimate")))
+    run = AiRun(data_dir, "porting-notes", estimate_only=estimate_flag(payload))
     request = _prompt(record, facts, result["target_label"])
     plan = run.review_plan(payload, [scope_id, name, target, _SYSTEM, request]) if payload.get("reviewed") is True else {}
     answer = run.ask_json(_SYSTEM, request, max_output=1_200)
@@ -116,20 +117,13 @@ def porting_notes(data_dir: Path, payload: dict) -> dict:
     return result
 
 
-def _record(scope_id, name: str) -> dict:
-    try:
-        return scopes.get_skill(scope_id, name)
-    except Exception as exc:  # noqa: BLE001 - unknown scope or missing skill is user input
-        raise AiError(f"cannot read {name!r} in {scope_id!r}: {exc}", "ai-input") from None
-
-
 def _notes(answer, facts: list[dict]) -> dict:
     """Model notes that explain a listed fact; anything else is dropped and counted."""
     ids = {f["id"] for f in facts}
-    raw = _items(answer, "notes")
-    notes = [{"fact": n["fact"], "explanation": str(n.get("explanation") or "")[:400],
-              "suggestion": str(n.get("suggestion") or "")[:400]}
+    raw = items(answer, "notes")
+    notes = [{"fact": n["fact"], "explanation": clip(n.get("explanation"), 400),
+              "suggestion": clip(n.get("suggestion"), 400)}
              for n in raw if n.get("fact") in ids]
-    summary = answer.get("summary") if isinstance(answer, dict) else ""
+    summary = answer_field(answer, "summary", "")
     return {"summary": summary[:500] if isinstance(summary, str) else "", "notes": notes,
             "dropped_notes": len(raw) - len(notes)}

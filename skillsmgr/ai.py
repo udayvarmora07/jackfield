@@ -41,8 +41,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import key_support
+from .ai_errors import AiError
+from .ai_parse import bounded_int
+from .ai_runs import save_run
 from .atomic_io import atomic_write_text, mutation_lock
-from .errors import StoreError
 from .path_safety import mkdir_private
 from .tokens import count_tokens
 
@@ -127,15 +129,6 @@ _MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$")
 _SETTINGS_LOCK = threading.Lock()
 
 
-class AiError(StoreError):
-    """A clean, user-facing AI failure with a stable ``code``."""
-
-    def __init__(self, message: str, code: str = "ai-error", status: int = 400):
-        super().__init__(message)
-        self.code = code
-        self.status = status
-
-
 # -- settings ---------------------------------------------------------------
 
 
@@ -206,10 +199,8 @@ def _is_loopback(host: str) -> bool:
 def _cap(value, default: int, name: str) -> int:
     if value is None or value == "":
         return default
-    if isinstance(value, bool) or not isinstance(value, int) or not 1_000 <= value <= MAX_CAP_TOKENS:
-        raise AiError(f"{name} must be an integer between 1000 and {MAX_CAP_TOKENS}",
-                      "ai-settings")
-    return value
+    return bounded_int(value, 1_000, MAX_CAP_TOKENS,
+                       f"{name} must be an integer between 1000 and {MAX_CAP_TOKENS}", "ai-settings")
 
 
 #: Operator opt-in: the one custom endpoint an environment key may be sent to.
@@ -400,6 +391,10 @@ def _usage_path(data_dir: Path) -> Path:
     return _ai_dir(data_dir) / "usage.jsonl"
 
 
+def _retention_cutoff(today: str) -> str:
+    return (date.fromisoformat(today) - timedelta(days=90)).isoformat()
+
+
 def _today() -> str:
     return time.strftime("%Y-%m-%d", time.gmtime())
 
@@ -469,7 +464,7 @@ def _prune_usage(path: Path, cutoff: str) -> None:
 def usage_summary(data_dir: Path) -> dict:
     """Today's recorded calls and tokens (UTC day), from the ledger."""
     today = _today()
-    cutoff = (date.fromisoformat(today) - timedelta(days=90)).isoformat()
+    cutoff = _retention_cutoff(today)
     path = _usage_path(data_dir)
     calls = input_tokens = output_tokens = 0
     try:
@@ -531,7 +526,7 @@ def _active_reservations(data_dir: Path) -> int:
 
 def _today_input_tokens(data_dir: Path) -> int:
     today = _today()
-    cutoff = (date.fromisoformat(today) - timedelta(days=90)).isoformat()
+    cutoff = _retention_cutoff(today)
     try:
         return _usage_counts(_usage_path(data_dir), today, cutoff)[1]
     except OSError:
@@ -629,12 +624,11 @@ def extract_json(text: str):
     """Parse the first JSON object or array in a model answer."""
     if not isinstance(text, str):
         raise AiError("the model returned no text", "ai-bad-output", 502)
-    cleaned = text
     decoder = json.JSONDecoder()
-    for index, char in enumerate(cleaned):
+    for index, char in enumerate(text):
         if char in "{[":
             try:
-                value, _end = decoder.raw_decode(cleaned, index)
+                value, _end = decoder.raw_decode(text, index)
             except ValueError:
                 continue
             return value
@@ -760,10 +754,6 @@ def _error_info(raw: bytes) -> tuple[str, set]:
     # Never echo anything shaped like a key back to the UI.
     message = re.sub(r"(sk|key|AIza)[-_A-Za-z0-9]{12,}", "[redacted]", message)
     return message[:300], _error_codes(err)
-
-
-def _error_detail(raw: bytes) -> str:
-    return _error_info(raw)[0]
 
 
 _THOUGHT_OUT = ("the model spent its whole output allowance thinking and wrote no answer; "
@@ -923,8 +913,7 @@ class AiRun:
     def _check_disconnected(self) -> None:
         check = _disconnect_check.get()
         if not self.estimate_only and check is not None and check():
-            from .ai_skills import _save_run
-            _save_run(self.data_dir, {**(_run_context.get() or {}), "kind": self.feature,
+            save_run(self.data_dir, {**(_run_context.get() or {}), "kind": self.feature,
                                       "status": "disconnected", "run": self.label()})
             raise ClientDisconnected()
 
@@ -940,6 +929,20 @@ class AiRun:
         """
         text = self.ask_text(system, user, max_output=max_output, json_output=True, prefix=prefix)
         return None if text is None else extract_json(text)
+
+    def check_day_budget(self, plan) -> None:
+        """Run ``plan`` (a callable that asks) as an estimate and refuse if today's cap would be passed."""
+        if self.estimate_only:
+            return
+        estimated_before = self.estimated_input
+        self.estimate_only = True
+        try:
+            plan()
+            if committed_day_tokens(self.data_dir) + self.estimated_input > self.config["max_day_tokens"]:
+                raise AiError("the planned run exceeds today's AI token cap", "ai-budget", 409)
+        finally:
+            self.estimate_only = False
+            self.estimated_input = estimated_before
 
     def _admit(self, estimate: int) -> None:
         if self.estimated_input + estimate > self.config["max_run_tokens"]:
@@ -1007,6 +1010,18 @@ class AiRun:
         if not self.estimate_only and payload.get('plan') != digest:
             raise AiError('the inputs or model connection changed. Preview the request again', 'ai-conflict', 409)
         return {'plan': digest, 'destination': destination['base_url']}
+
+    def destination(self) -> str:
+        """Where requests go, in the words of every egress notice."""
+        if self.config["local"]:
+            return "a model running on this machine"
+        return f"{self.config['label']} ({self.config['base_url']})"
+
+    def provenance(self, request: str, section: str) -> dict:
+        """Who proposed a staged edit, for its review record."""
+        return {"feature": self.feature, "model": self.config["model"],
+                "provider": self.config["label"], "local": bool(self.config["local"]),
+                "request": request, "section": section}
 
     def label(self) -> dict:
         """Provenance attached to every result: who answered, what it cost."""

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_ablate, ai_skills, context, source_update, trial_stats
+from skillsmgr import ai, ai_ablate, context, source_update, trial_stats, ai_runs, ai_trials
 from skillsmgr.store import Store
 
 _CONFIG = {'provider': 'custom', 'label': 'Fake', 'model': 'primary-model', 'local': True,
@@ -147,7 +147,7 @@ class AblateTests(unittest.TestCase):
                          ['slash-only', 'disable', 'archive'])
         self.assertIn('jackfield disable magic', [s['action'] for s in result['proposal']['ladder']])
         self.assertNotIn('review', result['proposal'])
-        self.assertTrue(any(system == ai_ablate._system('') for system in self.sent))
+        self.assertTrue(any(system == ai_trials.system_for('') for system in self.sent))
 
     def test_useful_whole_skill_is_kept(self):
         self.assertEqual(self.run_ablation()['decision'], 'keep')
@@ -174,7 +174,7 @@ class AblateTests(unittest.TestCase):
         self.assertEqual(result['placebo_statistics']['lift'], 0.8)
         self.assertIn('placebo', result['cases'][0])
         self.assertIn('same-length filler', result['egress'][0])
-        saved = ai_skills.read_run(self.data, result['run_id'])
+        saved = ai_runs.read_run(self.data, result['run_id'])
         self.assertEqual(set(saved['cases'][0]), {'case', 'full', 'ablated', 'placebo'})
 
     def test_a_repeat_run_points_to_the_previous_verdict_and_model(self):
@@ -238,7 +238,7 @@ class AblateTests(unittest.TestCase):
     def test_evidence_keeps_counts_not_outputs(self):
         result = self.run_ablation(section=0)
         self.assertIn('PINEAPPLE', result['cases'][0]['full']['first_output'])
-        saved = ai_skills.read_run(self.data, result['run_id'])
+        saved = ai_runs.read_run(self.data, result['run_id'])
         text = json.dumps(saved)
         self.assertNotIn('PINEAPPLE', text.replace('the magic word', ''))
         self.assertNotIn('first_output', text)
