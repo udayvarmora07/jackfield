@@ -14,18 +14,21 @@ import secrets
 import stat
 from pathlib import Path
 
+from .agents import AGENTS
 from .atomic_io import mutation_lock
 from .diagnostics import diagnose
-from .file_reads import file_revision
+from .file_reads import FileTooLarge, NotRegularFile, file_revision, read_child_file
 from .native_state import MAX_CONFIG_BYTES, _glob_match, _unique_object
 from .project_config import _open_project
 from .names import validate_skill_name
 
-_TARGETS = {
-    'claude-code': ('.claude', 'settings.local.json'),
-    'gemini': ('.gemini', 'settings.json'),
-    'opencode': (None, 'opencode.json'),
-}
+
+def _target(agent: str) -> tuple[str | None, str]:
+    folder, _, name = AGENTS[agent].settings.rpartition('/')
+    return folder or None, name
+
+
+_TARGETS = {agent: _target(agent) for agent in ('claude-code', 'gemini', 'opencode')}
 _NOTES = {
     'claude-code': 'Plugin skills are not affected; declaration is not effective state.',
     'gemini': 'User-level disables cannot be undone here; untrusted workspaces may ignore settings.',
@@ -73,27 +76,12 @@ def _parent(project: Path, agent: str) -> int:
 
 def _read_snapshot(fd: int, name: str) -> tuple[bytes | None, os.stat_result | None]:
     try:
-        target = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0), dir_fd=fd)
+        data, info = read_child_file(fd, name, MAX_CONFIG_BYTES, Path(name))
     except FileNotFoundError:
         return None, None
-    try:
-        info = os.fstat(target)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
-            raise NativeProfileError('Settings file is not regular or exceeds 1 MiB.')
-        chunks = []
-        remaining = MAX_CONFIG_BYTES + 1
-        while remaining:
-            chunk = os.read(target, min(remaining, 65536))
-            if not chunk:
-                break
-            chunks.append(chunk)
-            remaining -= len(chunk)
-        data = b''.join(chunks)
-        if len(data) > MAX_CONFIG_BYTES:
-            raise NativeProfileError('Settings file exceeds 1 MiB.')
-        return data, info
-    finally:
-        os.close(target)
+    except (NotRegularFile, FileTooLarge):
+        raise NativeProfileError('Settings file is not regular or exceeds 1 MiB.') from None
+    return data, info
 
 
 def _read(fd: int, name: str) -> tuple[bytes | None, int | None]:
@@ -203,7 +191,7 @@ def _handoff(project: Path, agent: str, names: list[str]) -> dict:
                 'argv': ['codex', '-c', 'skills.config=[' + rules + ']'],
                 'note': 'Use these arguments when launching Codex for this project; no settings file is written.'}
     return {**inputs, 'plan_id': plan_id, 'status': 'manual-patch',
-            'path': str(project / '.commandcode/settings.local.json'),
+            'path': str(project / AGENTS['commandcode'].settings),
             'patch': {'key': 'disabledSkills', 'operation': 'add names after reviewing existing layers',
                       'names': names},
             'note': 'Layer merge behavior is unverified; review existing user and project settings before editing.'}

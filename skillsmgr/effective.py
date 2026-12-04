@@ -66,8 +66,6 @@ REDACTION_NOTE = (
     "--project with a path inside the data directory, or run the CLI with "
     "--disclose-paths for the full local view"
 )
-#: A report is small; an oversized one is a symptom, not a payload.
-MAX_REPORT_INSTANCES = MAX_INSTANCES
 
 #: Reported on every result; the runtime contract itself is unchanged.
 UNRESOLVED = "unresolved"
@@ -587,7 +585,7 @@ def _allowed_roots(allowed_root) -> list[Path]:
     return roots
 
 
-def _under_any(roots: list[Path], candidate: Path) -> bool:
+def under_any(roots: list[Path], candidate: Path) -> bool:
     """True when *candidate* sits inside any allowlisted root."""
     return any(_contains(root, candidate) for root in roots)
 
@@ -663,7 +661,7 @@ def _read_standalone_skill(root: Path, tier: str, scope: str | None, budget: dic
     try:
         physical = root.resolve(strict=True)
         allowed = budget["allowed_roots"]
-        if allowed and not _under_any(allowed, physical):
+        if allowed and not under_any(allowed, physical):
             return None
         raw = read_regular_file(physical / ACTIVE_DOCUMENT, MAX_STANDALONE_SKILL_BYTES, follow_symlinks=False)
         header, _body = parse_frontmatter(raw.decode("utf-8"))
@@ -957,7 +955,7 @@ def _redact_value(key: str, value, roots: list[Path]):
     carry their own keys.
     """
     if isinstance(value, str):
-        if not key or value == "" or _under_any(roots, Path(value)):
+        if not key or value == "" or under_any(roots, Path(value)):
             return value
         return REDACTED_PROJECT if key in _PROJECT_KEYS else REDACTED_ROOT
     if isinstance(value, list):
@@ -1116,7 +1114,7 @@ def explain(consumer: str, project: str | Path | None = None, *,
                 source=spec["source"],
                 reason=f"project directory does not exist: {candidate}",
             )
-        project_outside = bool(allowed) and not _under_any(allowed, resolved_project)
+        project_outside = bool(allowed) and not under_any(allowed, resolved_project)
 
     if project_outside:
         # Do not walk a caller-chosen tree at all: no nested-root search, no

@@ -14,7 +14,7 @@ class VerifyUpgradeTests(unittest.TestCase):
         wheel = b"synthetic-wheel"
         checksum = hashlib.sha256(wheel).hexdigest()
         with patch.multiple(upgrade, BASELINE_SIZE=len(wheel), BASELINE_SHA256=checksum), \
-                patch.object(upgrade, "_read", return_value=wheel) as download:
+                patch.object(upgrade, "read_limited", return_value=wheel) as download:
             self.assertEqual(upgrade._baseline_bytes(None), wheel)
             self.assertEqual(download.call_args.args[:2], (upgrade.BASELINE_URL, len(wheel)))
             download.return_value = b"x" * len(wheel)
@@ -26,7 +26,7 @@ class VerifyUpgradeTests(unittest.TestCase):
         wheel = b"synthetic-wheel"
         checksum = hashlib.sha256(wheel).hexdigest()
         with patch.multiple(upgrade, BASELINE_SIZE=len(wheel), BASELINE_SHA256=checksum), \
-                patch.object(upgrade, "_read", side_effect=[TimeoutError("stalled"), wheel]) as download, \
+                patch.object(upgrade, "read_limited", side_effect=[TimeoutError("stalled"), wheel]) as download, \
                 patch.object(upgrade.time, "sleep") as backoff:
             self.assertEqual(upgrade._baseline_bytes(None), wheel)
             self.assertEqual(download.call_count, 2)
@@ -36,7 +36,7 @@ class VerifyUpgradeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / upgrade.BASELINE_NAME
             path.write_bytes(b"wrong")
-            with patch.object(upgrade, "_read") as download:
+            with patch.object(upgrade, "read_limited") as download:
                 with self.assertRaisesRegex(upgrade.VerificationError, "pinned PyPI artifact"):
                     upgrade._baseline_bytes(path)
                 download.assert_not_called()

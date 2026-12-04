@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import atomic_io
 from .context import active_store
+from .file_reads import read_regular_file
 from . import paths
 from .path_safety import mkdir_private
 from .clock import now_iso
@@ -45,12 +46,6 @@ def _binding_root(resolved: Path) -> Path:
     # unrelated Store registration to redirect external agent-scope records.
     containing = atomic_io.registered_root_containing(resolved)
     return containing if containing is not None else paths.data_dir()
-
-
-def _binding_dir(skill_dir: str | Path) -> Path:
-    """Return the private directory holding this install's binding records."""
-    resolved = _real_skill_dir(skill_dir)
-    return _binding_root(resolved) / BINDING_DIRNAME
 
 
 def _record_name(resolved: Path, sidecar_name: str) -> str:
@@ -117,11 +112,8 @@ def record_binding(skill_dir: str | Path, sidecar_name: str, sidecar_bytes: byte
 def _read_record(path: Path) -> dict | None:
     """Return a bounded binding record, or ``None`` when none can be used."""
     try:
-        if os.path.islink(path) or not path.is_file():
-            return None
-        if os.stat(path).st_size > MAX_BINDING_BYTES:
-            return None
-        value = json.loads(path.read_text(encoding="utf-8"))
+        raw = read_regular_file(path, MAX_BINDING_BYTES, follow_symlinks=False)
+        value = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeError, ValueError):
         return None
     return value if isinstance(value, dict) else None

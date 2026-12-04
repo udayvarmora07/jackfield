@@ -35,16 +35,15 @@ from pathlib import Path
 from . import effective, paths, scopes
 from .atomic_io import atomic_write_text, mutation_lock
 from .clock import stamp
-from .context import active_store
+from .context import active_store, bound_scope_overlay
 from .documents import DOCUMENT_NAMES
 from .errors import StoreError
 from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
-from .root_discovery import project_scope_specs
+from .root_discovery import home_label, project_scope_specs
 
 FILE_NAME = "tracking.json"
 VERSION = 1
 TOOL_GROUPS = ("add-skills", "check-setup", "ai-assist")
-TOOL_GROUP_LABELS = {"add-skills": "Add skills", "check-setup": "Check setup", "ai-assist": "AI assist"}
 SHARED_ID = "agents"
 SHARED_LABEL = "Shared folder"
 MAX_FILE_BYTES = 256 * 1024
@@ -83,13 +82,7 @@ def _inside_home(path: Path) -> bool:
 
 def display_path(path: Path) -> str:
     """``~/…`` for a path inside the home folder, else the absolute path."""
-    absolute = Path(os.path.abspath(path))
-    home = Path(os.path.abspath(_home()))
-    try:
-        rel = absolute.relative_to(home)
-    except ValueError:
-        return str(absolute)
-    return "~" if not rel.parts else "~/" + rel.as_posix()
+    return home_label(os.path.abspath(path), os.path.abspath(_home()))
 
 
 def expand_path(value: str) -> Path:
@@ -148,9 +141,9 @@ def _startup_project() -> Path | None:
     """
     cwd = scopes._cwd()
     built_in = {_real(s.base) for s in scopes.builtin_agent_scopes()}
-    for _label, rel, _recursive, _consumer in project_scope_specs():
+    for spec in project_scope_specs():
         try:
-            candidate = cwd / rel
+            candidate = cwd / spec.rel
             if candidate.is_dir() and _real(candidate) not in built_in:
                 return cwd
         except OSError:
@@ -598,7 +591,7 @@ def report(data_dir: Path, store_skills_dir: Path, *, saved_document: dict | Non
             "also_reads": [r for r in reads if not r["own"] and r["id"] != SHARED_ID],
             "reads_shared": reads_shared(agent.id),
             "count_projects": view.count.get(agent.id, True),
-            "has_project_folder": any(c == agent.id for _l, _r, _rec, c in project_scope_specs()),
+            "has_project_folder": any(spec.consumer == agent.id for spec in project_scope_specs()),
             "project_folder": None,
         })
     for custom in view.customs:
@@ -669,8 +662,6 @@ def report(data_dir: Path, store_skills_dir: Path, *, saved_document: dict | Non
 
 def _view_scopes(view: TrackingView) -> list[scopes.Scope]:
     """The scope list this view produces (same rules as ``known_scopes``)."""
-    from .context import bound_scope_overlay
-
     class _Fixed:
         def view(self):
             return view
@@ -928,7 +919,3 @@ def adapters_filter(view: TrackingView):
     return keep
 
 
-def tool_group_on(view: TrackingView, group: str) -> bool:
-    if view.state != "ok":
-        return True
-    return bool(view.document["tool_groups"].get(group, True))

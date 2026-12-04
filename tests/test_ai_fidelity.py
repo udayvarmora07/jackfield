@@ -177,7 +177,7 @@ print(json.dumps({'type':'result','subtype':'success','is_error':False}))
         cases = [{'status': 'conclusive', 'actual': 'demo', 'simulated': 'demo', 'expected': 'demo',
                   'observed_skills': ['demo', 'other'], 'multiple': True, 'agree': True},
                  {'status': 'inconclusive', 'expected': None, 'multiple': False, 'agree': None}]
-        result = fidelity._agreement(cases)
+        result = fidelity.case_agreement(cases)
         self.assertEqual(result['metric'], 'first-successful-skill')
         self.assertEqual(result['matched'], 1)
         none = next(item for item in result['by_expected'] if item['skill'] == '(none)')

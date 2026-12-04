@@ -36,6 +36,7 @@ import tempfile
 from pathlib import Path
 
 from .atomic_io import tree_content_hash
+from .file_reads import read_regular_file
 from .launcher_security import trusted_executable
 from .errors import StoreError
 
@@ -165,9 +166,7 @@ def _stderr_tail(path: Path) -> str:
 
 def _load_report(path: Path) -> dict | None:
     try:
-        if path.stat().st_size > MAX_REPORT_BYTES:
-            return None
-        report = json.loads(path.read_text(encoding="utf-8"))
+        report = json.loads(read_regular_file(path, MAX_REPORT_BYTES).decode("utf-8"))
     except (OSError, ValueError, RecursionError):
         return None
     return report if isinstance(report, dict) else None

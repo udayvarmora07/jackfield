@@ -35,7 +35,7 @@ class FidelityError(ValueError):
     """A safe, non-sensitive input or execution error."""
 
 
-def _read_json(path: str) -> tuple[dict, str]:
+def read_json(path: str) -> tuple[dict, str]:
     try:
         flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
         fd = os.open(path, flags)
@@ -63,7 +63,7 @@ def _read_json(path: str) -> tuple[dict, str]:
         raise FidelityError('input file is inaccessible, oversized, or invalid JSON') from None
 
 
-def _key(row: object) -> tuple[str, str | None]:
+def case_key(row: object) -> tuple[str, str | None]:
     if not isinstance(row, dict):
         raise FidelityError('prompt entry is invalid')
     text, expected = row.get('text'), row.get('expected')
@@ -140,7 +140,7 @@ def _simulation_meta(run: dict) -> dict:
             **_listing_meta(run)}
 
 
-def _joined(prompt_set: dict, run: dict) -> tuple[list[dict], dict]:
+def join_runs(prompt_set: dict, run: dict) -> tuple[list[dict], dict]:
     meta = _simulation_meta(run)
     if prompt_set.get('scope') != 'claude-code':
         raise FidelityError('prompt-set scope must be claude-code')
@@ -149,12 +149,12 @@ def _joined(prompt_set: dict, run: dict) -> tuple[list[dict], dict]:
             or not isinstance(rows, list) or len(rows) != len(prompts)
             or isinstance(repeats, bool) or not isinstance(repeats, int) or not 1 <= repeats <= 5):
         raise FidelityError('prompt set and simulation do not match')
-    expected = [_key(item) for item in prompts]
+    expected = [case_key(item) for item in prompts]
     if len(set(expected)) != len(expected):
         raise FidelityError('prompt set contains duplicate entries')
     scored = {}
     for row in rows:
-        key = _key(row)
+        key = case_key(row)
         if key in scored:
             raise FidelityError('simulation contains duplicate entries')
         scored[key] = _choice(row, repeats)
@@ -273,7 +273,7 @@ def parse_stream(raw: bytes) -> dict:
             'observed_skills': observed, 'multiple': len(observed) > 1, 'observed_model': observed_model}
 
 
-def _stop(process) -> None:
+def stop_process(process) -> None:
     try:
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
@@ -298,7 +298,7 @@ def _command(args) -> list[str]:
     return command
 
 
-def _drain(process, timeout: float) -> tuple[bytes, str | None]:
+def drain_process(process, timeout: float) -> tuple[bytes, str | None]:
     deadline = time.monotonic() + timeout
     output, stderr_size = bytearray(), 0
     with selectors.DefaultSelector() as selector:
@@ -340,7 +340,7 @@ def _invoke(args, prompt: str) -> dict:
         try:
             process.stdin.write(prompt.encode('utf-8'))
             process.stdin.close()
-            raw, error = _drain(process, args.timeout)
+            raw, error = drain_process(process, args.timeout)
         except (OSError, UnicodeError, ValueError):
             return _failure('agent-io-error')
         if error:
@@ -349,7 +349,7 @@ def _invoke(args, prompt: str) -> dict:
             return _failure('agent-failed')
         return parse_stream(raw)
     finally:
-        _stop(process)
+        stop_process(process)
         for pipe in (process.stdin, process.stdout, process.stderr):
             pipe.close()
 
@@ -389,7 +389,7 @@ def _group_agreement(name: str, cases: list[dict]) -> dict:
             'rate': wins / len(conclusive) if conclusive else None}
 
 
-def _agreement(cases: list[dict]) -> dict:
+def case_agreement(cases: list[dict]) -> dict:
     conclusive = [case for case in cases if case['status'] == 'conclusive']
     matched = sum(case['agree'] for case in conclusive)
     names = sorted({case['expected'] or '(none)' for case in cases})
@@ -400,9 +400,9 @@ def _agreement(cases: list[dict]) -> dict:
 
 def execute(argv: list[str]) -> dict:
     args = _arguments(argv)
-    prompt_set, prompt_hash = _read_json(args.prompt_set)
-    simulation, run_hash = _read_json(args.simulation)
-    joined, meta = _joined(prompt_set, simulation)
+    prompt_set, prompt_hash = read_json(args.prompt_set)
+    simulation, run_hash = read_json(args.simulation)
+    joined, meta = join_runs(prompt_set, simulation)
     cases = []
     for item in joined[:args.limit]:
         observation = _invoke(args, item['text']) if args.run_agent else {
@@ -412,7 +412,7 @@ def execute(argv: list[str]) -> dict:
                 'expected': item['expected'], 'simulated': item['simulated'], **observation}
         case['agree'] = (case['actual'] == case['simulated']) if case['status'] == 'conclusive' else None
         cases.append(case)
-    agreement = _agreement(cases)
+    agreement = case_agreement(cases)
     return {'schema': 1, 'status': 'complete' if args.run_agent else 'dry-run',
             'simulation': {**meta, 'run_sha256': run_hash, 'prompt_set_sha256': prompt_hash},
             'policy': {'max_budget_usd_per_call': args.max_budget_usd, 'timeout_seconds': args.timeout,
@@ -436,6 +436,15 @@ def main() -> int:
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
+
+
+# Aliases for tools/verify_ai.py, which still imports the underscore names.
+# alias to drop: _read_json, _joined, _agreement, _drain, _stop used by tools/verify_ai.py
+_read_json = read_json
+_joined = join_runs
+_agreement = case_agreement
+_drain = drain_process
+_stop = stop_process
 
 
 if __name__ == '__main__':

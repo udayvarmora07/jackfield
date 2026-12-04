@@ -287,7 +287,7 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
     payload = payload if isinstance(payload, dict) else {}
     name, scope = payload.get('name'), payload.get('scope')
     try:
-        target = source_update._resolve_target(Path(data_dir), name, scope, payload.get('target_path'))
+        target = source_update.resolve_target(Path(data_dir), name, scope, payload.get('target_path'))
     except (source_update.SourceUpdateError, ValueError, TypeError) as exc:
         raise AiError(str(exc), 'ai-input') from None
     files, directories, digest = _capture(Path(target['physical_path']))

@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import hygiene, read_flights
+from skillsmgr import hygiene, hygiene_base, read_flights
 
 
 class CoalescingContracts(unittest.TestCase):
@@ -116,8 +116,8 @@ class CoalescingContracts(unittest.TestCase):
 class HygieneMemoContracts(unittest.TestCase):
     def test_each_report_resolves_identity_again(self):
         records = [{'name': 'alpha', 'scope': 'global', 'path': '/tmp/alpha'}]
-        real = hygiene._resolve_identity
-        with mock.patch.object(hygiene, '_resolve_identity', wraps=real) as resolve:
+        real = hygiene_base._resolve_identity
+        with mock.patch.object(hygiene_base, '_resolve_identity', wraps=real) as resolve:
             hygiene.hygiene_report(records, scope='global')
             self.assertEqual(1, resolve.call_count)
             hygiene.hygiene_report(records, scope='global')
@@ -135,12 +135,12 @@ class HygieneMemoContracts(unittest.TestCase):
                 self.skipTest(f'symlinks unavailable: {exc}')
             records = [{'name': 'alpha', 'scope': 'global', 'path': str(link)}]
             resolved = []
-            real = hygiene._resolve_identity
+            real = hygiene_base._resolve_identity
             def observe(value):
                 result = real(value)
                 resolved.append(result)
                 return result
-            with mock.patch.object(hygiene, '_resolve_identity', side_effect=observe):
+            with mock.patch.object(hygiene_base, '_resolve_identity', side_effect=observe):
                 hygiene.hygiene_report(records, scope='global')
                 link.unlink()
                 link.symlink_to(second, target_is_directory=True)
@@ -162,7 +162,7 @@ class HygieneMemoContracts(unittest.TestCase):
                 return {}
             raise ValueError('inner failed')
         with mock.patch.object(hygiene, '_hygiene_report', side_effect=nested), \
-             mock.patch.object(hygiene, '_resolve_identity', wraps=hygiene._resolve_identity) as resolve:
+             mock.patch.object(hygiene_base, '_resolve_identity', wraps=hygiene_base._resolve_identity) as resolve:
             hygiene.hygiene_report([], scope='outer')
             self.assertEqual(1, resolve.call_count)
         self.assertIsNone(hygiene._RESOLVED_IDENTITIES.get())
@@ -176,7 +176,7 @@ class HygieneMemoContracts(unittest.TestCase):
             hygiene._identity(record)
             return {}
         with mock.patch.object(hygiene, '_hygiene_report', side_effect=report), \
-             mock.patch.object(hygiene, '_resolve_identity', wraps=hygiene._resolve_identity) as resolve:
+             mock.patch.object(hygiene_base, '_resolve_identity', wraps=hygiene_base._resolve_identity) as resolve:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 futures = [pool.submit(hygiene.hygiene_report, [], scope='global') for _ in range(2)]
                 for future in futures:

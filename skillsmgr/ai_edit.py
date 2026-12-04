@@ -36,7 +36,7 @@ def _target(data_dir: Path, payload: dict) -> dict:
     if not isinstance(path, str) or not path or len(path) > 4096:
         raise AiError('choose an exact skill copy', 'ai-input')
     try:
-        return source_update._resolve_target(data_dir, payload.get('name'), payload.get('scope'), path)
+        return source_update.resolve_target(data_dir, payload.get('name'), payload.get('scope'), path)
     except (source_update.SourceUpdateError, TypeError, ValueError) as exc:
         raise AiError(str(exc), 'ai-input') from None
 
@@ -196,7 +196,7 @@ def select_hunks(data_dir: Path, payload: dict) -> dict:
     before = _text(payload.get('body'), ai_concise.MAX_BODY, 'editor instructions', allow_empty=True)
     documents = _review_documents(data_dir, review)
     target = review['target']
-    candidate_files, _, _ = ai_concise._capture(source_update._review_candidate(data_dir, review['review_id']))
+    candidate_files, _, _ = ai_concise._capture(source_update.review_candidate(data_dir, review['review_id']))
     _, _, proposed = ai_concise._document(candidate_files, target['disabled'], target['name'])
     proposed = proposed.replace('\r\n', '\n')
     hunks = _hunks(before, proposed)
@@ -242,10 +242,10 @@ def _primary_name(target: dict) -> str:
 def _review_documents(data_dir: Path, review: dict) -> dict:
     target = review['target']
     resolved = _target(data_dir, {**target, 'target_path': target['physical_path']})
-    if not source_update._same_target(target, resolved) or target['disabled'] != resolved['disabled']:
+    if not source_update.same_target(target, resolved) or target['disabled'] != resolved['disabled']:
         raise AiError('the reviewed target changed', 'ai-conflict', 409)
     folders = {'current': Path(target['physical_path']),
-               'candidate': source_update._review_candidate(data_dir, review['review_id'])}
+               'candidate': source_update.review_candidate(data_dir, review['review_id'])}
     documents = {}
     for key, folder in folders.items():
         files, _, digest = ai_concise._capture(folder)

@@ -19,7 +19,7 @@ import stat
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
-from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file, unique_keys
+from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file, read_regular_file_with_stat, unique_keys
 
 
 MAX_LOCK_BYTES = 4 * 1024 * 1024
@@ -199,6 +199,21 @@ def _directory_files(root: Path):
             raise LockfileError("cannot read a skill folder directory") from exc
 
 
+def _read_budgeted(path: Path, budget: _HashBudget) -> tuple[bytes, os.stat_result]:
+    """Read one file under the hash budget; a file that grows still hits the cap."""
+    size = path.stat().st_size
+    budget.add(size)
+    try:
+        data, info = read_regular_file_with_stat(path, MAX_HASH_BYTES, follow_symlinks=False)
+    except FileTooLarge:
+        raise LockfileTooLarge(f"skill folder exceeds {MAX_HASH_BYTES} bytes") from None
+    except (NotRegularFile, SymlinkNotAllowed) as exc:
+        raise LockfileError(str(exc)) from exc
+    if len(data) > size:
+        budget.add(len(data) - size)
+    return data, info
+
+
 def computed_folder_hash(directory: str | Path, order: str = "codepoint") -> str:
     """Return the upstream ``computedHash`` for *directory* under *order*.
 
@@ -217,12 +232,7 @@ def computed_folder_hash(directory: str | Path, order: str = "codepoint") -> str
     for path in _directory_files(root):
         try:
             relative = path.relative_to(root).as_posix()
-            size = path.stat().st_size
-        except OSError as exc:
-            raise LockfileError(str(exc)) from exc
-        budget.add(size)
-        try:
-            data = path.read_bytes()
+            data, _ = _read_budgeted(path, budget)
         except OSError as exc:
             raise LockfileError(str(exc)) from exc
         key = (relative.casefold(), relative) if order == "casefold" else relative
@@ -274,11 +284,7 @@ def _collect_portable_files(root, directory, prefix, ancestors, budget, files):
                     if entry.name not in {".git", "__pycache__", "__pypackages__"}:
                         _collect_portable_files(root, target, relative + "/", branch, budget, files)
                 elif target.is_file():
-                    size = target.stat().st_size
-                    budget.add(size)
-                    data = read_regular_file(target, MAX_HASH_BYTES, follow_symlinks=False)
-                    if len(data) > size:
-                        budget.add(len(data) - size)
+                    data, _ = _read_budgeted(target, budget)
                     if b"\0" not in data:
                         data = data.replace(b"\r\n", b"\n")
                     files.append((relative.replace("\\", "/").encode("utf-8"), data))
@@ -320,10 +326,8 @@ def _git_tree_digest(directory: Path, budget: _HashBudget, as_enabled: bool = Fa
                                      b"40000", child))
                     elif entry.is_file(follow_symlinks=False):
                         path = Path(entry.path)
-                        size = path.stat().st_size
-                        budget.add(size)
-                        data = path.read_bytes()
-                        mode = b"100755" if path.stat().st_mode & stat.S_IXUSR else b"100644"
+                        data, info = _read_budgeted(path, budget)
+                        mode = b"100755" if info.st_mode & stat.S_IXUSR else b"100644"
                         rows.append((_tree_entry_name(entry, as_enabled),
                                      mode, _git_blob_digest(data)))
                 except OSError as exc:

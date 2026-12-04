@@ -20,7 +20,8 @@ from . import sidecar_binding
 from .sidecar_binding import MANAGER_SIDECARS, PROVENANCE_FILENAME, SOURCE_LOCK_FILENAME
 from .atomic_io import atomic_write_text, mutation_lock
 from .diagnostics import diagnose as _diagnose
-from .file_reads import read_regular_file
+from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
+from .tree_walk import sorted_tree
 from .risk import risk_file_listing, risk_scan
 from .validator import validate_text
 from .clock import now_iso
@@ -42,16 +43,32 @@ class SourceLockError(ValueError):
     """Raised when a candidate source cannot be inspected safely."""
 
 
+def source_text_fault(text: str, limit: int) -> str | None:
+    """Name what makes a stripped source string unsafe to store, or ``None``.
+
+    Returns ``"size"`` (too long or a NUL byte), ``"credentials"`` or
+    ``"query"``; each caller words the refusal for its own protocol.
+    """
+    if len(text) > limit or "\x00" in text:
+        return "size"
+    parsed = urlparse(text)
+    if parsed.username or parsed.password:
+        return "credentials"
+    if parsed.query or parsed.fragment:
+        return "query"
+    return None
+
+
 def _source_text(value: object, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise SourceLockError(f"{label} must be a non-empty string")
     value = value.strip()
-    if len(value) > 2048 or "\x00" in value:
+    fault = source_text_fault(value, 2048)
+    if fault == "size":
         raise SourceLockError(f"{label} is too long or contains a NUL byte")
-    parsed = urlparse(value)
-    if parsed.username or parsed.password:
+    if fault == "credentials":
         raise SourceLockError(f"{label} cannot contain credentials")
-    if parsed.query or parsed.fragment:
+    if fault:
         raise SourceLockError(f"{label} cannot contain query or fragment data")
     return value
 
@@ -86,18 +103,14 @@ def _relative_file(root: Path, path: Path) -> str:
 
 
 def _read_capped(path: Path, relative: str) -> bytes:
-    """Read one source file, refusing it by size before and during the read.
-
-    A huge (or growing) file must not exhaust memory before the cap applies.
-    """
-    too_big = SourceLockError(f"source file exceeds {MAX_SOURCE_FILE_BYTES} bytes: {relative}")
-    if path.stat().st_size > MAX_SOURCE_FILE_BYTES:
-        raise too_big
-    with path.open("rb") as handle:
-        raw = handle.read(MAX_SOURCE_FILE_BYTES + 1)
-    if len(raw) > MAX_SOURCE_FILE_BYTES:
-        raise too_big
-    return raw
+    """Read one source file; a huge or growing file is refused by the cap."""
+    try:
+        return read_regular_file(path, MAX_SOURCE_FILE_BYTES, follow_symlinks=False)
+    except FileTooLarge:
+        raise SourceLockError(
+            f"source file exceeds {MAX_SOURCE_FILE_BYTES} bytes: {relative}") from None
+    except (NotRegularFile, SymlinkNotAllowed):
+        raise SourceLockError(f"source contains a symlink: {relative}") from None
 
 
 def local_manifest(root: str | Path) -> dict:
@@ -110,16 +123,13 @@ def local_manifest(root: str | Path) -> dict:
             raise SourceLockError("source is inaccessible")
         files = []
         total = 0
-        # ``parts`` keeps the POSIX ordering on every OS; sorting the Path
-        # objects themselves is case-insensitive on Windows and would give the
-        # same tree a different digest there.
-        for path in sorted(root.rglob("*"), key=lambda item: item.parts):
-            if path.name in MANAGER_SIDECARS:
-                continue
+        for path in sorted_tree(
+            root, lambda item: item.parts,
+            lambda item: item.name not in MANAGER_SIDECARS
+            and (item.is_symlink() or item.is_file()),
+        ):
             if path.is_symlink():
                 raise SourceLockError(f"source contains a symlink: {_relative_file(root, path)}")
-            if not path.is_file():
-                continue
             relative = _relative_file(root, path)
             raw = _read_capped(path, relative)
             total += len(raw)
@@ -249,9 +259,10 @@ def _read_source_lock_bytes(root: Path) -> tuple[dict | None, bytes]:
     if path.is_symlink():
         raise SourceLockError("source-lock sidecar cannot be a symlink")
     try:
-        if path.stat().st_size > MAX_SOURCE_LOCK_BYTES:
-            raise SourceLockError("source-lock sidecar is too large")
-        raw = path.read_bytes()
+        try:
+            raw = read_regular_file(path, MAX_SOURCE_LOCK_BYTES, follow_symlinks=False)
+        except FileTooLarge:
+            raise SourceLockError("source-lock sidecar is too large") from None
         return _validate_lock(json.loads(raw.decode("utf-8"))), raw
     except SourceLockError:
         raise

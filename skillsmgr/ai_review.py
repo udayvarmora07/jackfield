@@ -66,8 +66,8 @@ def _candidate_texts(directory: Path) -> dict[str, str]:
 
 def _update_evidence(data_dir: Path, review_id: str) -> dict:
     public = source_update.read_update_review(data_dir, review_id)
-    directory, _record = source_update._load_record(  # noqa: SLF001 - same package, read-only
-        source_update._data_path(data_dir), review_id)  # noqa: SLF001
+    directory, _record = source_update.load_record(
+        source_update.data_path(data_dir), review_id)
     staged = _candidate_texts(directory)
     files: dict[str, str] = {}
     for change in (public.get("comparison") or {}).get("changed_files", []):

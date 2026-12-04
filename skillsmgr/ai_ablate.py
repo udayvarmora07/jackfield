@@ -81,7 +81,7 @@ def _chosen(listed: list, value):
 def _library_skill(store, name) -> tuple[dict, dict, dict, str, str, str, str]:
     skill_dir = ai_evals._skill_dir(store, name)
     try:
-        target = source_update._resolve_target(store.data_dir, name, 'global', skill_dir)
+        target = source_update.resolve_target(store.data_dir, name, 'global', skill_dir)
     except (source_update.SourceUpdateError, TypeError, ValueError) as exc:
         raise AiError(str(exc), 'ai-input') from None
     if target['disabled']:

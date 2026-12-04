@@ -46,7 +46,7 @@ into separate files is a later task. Phase 7 records this decision as Q14.
 
 ## Next
 
-Run Phase 7 in a Codex session with
-[the handoff prompt](phase-7-handoff-prompt.md). The maintainer's review of Advanced and Doctor (S9) is still open.
+Run Phase 7 in a Codex session. Its handoff prompt was removed with the
+other stale handoff files (see git history). The maintainer's review of Advanced and Doctor (S9) is still open.
 [Build progress](build-progress.md) ·
 [Status board](project-status.html)

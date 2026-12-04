@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   static-correctness:
-    name: static correctness (pyflakes gate)
+    name: static correctness (ruff F rules)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
@@ -40,11 +40,6 @@ jobs:
         with:
           version: "0.16.8"
           args: "check --output-format=github"
-          src: >-
-            skillsmgr tests smoke_store.py smoke_web.py browser_harness.py
-            desktop_launcher.py check_complexity.py check_docs.py check_package_data.py
-            check_design_tokens.py tools/parallel_tests.py tools/verify_ai.py tools/verify_published.py tools/verify_upgrade.py
-            tools/ai_fidelity tools/qa tools/e2e_v2
   unit:
     name: unit (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
@@ -59,7 +54,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile
-        run: python3 -m py_compile skillsmgr/*.py smoke_*.py tests/*.py check_*.py
+        run: python3 -m compileall -q .
       - name: Complexity budget ratchet
         run: python3 check_complexity.py
       - name: Unit tests (stdlib only, no deps)
@@ -142,7 +137,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile
-        run: python -m compileall -q skillsmgr tests check_package_data.py smoke_store.py smoke_web.py browser_harness.py check_docs.py check_complexity.py check_design_tokens.py
+        run: python -m compileall -q .
       - name: Full unit suite (stdlib only, every supported OS)
         # unittest gained --durations in Python 3.12. Keep the 3.11 gate portable.
         run: python -m unittest discover -s tests ${{ runner.os == 'Windows' && matrix.python-version == '3.14' && '--durations=20' || '' }}
