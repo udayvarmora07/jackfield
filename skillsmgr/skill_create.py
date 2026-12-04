@@ -107,7 +107,6 @@ def check_lengths(description: str | None, compatibility: str | None) -> None:
 
 
 def _apply_values(data: dict, updates: dict) -> bool:
-    """Set the supplied (non-``None``) values; True when any of them was different."""
     changes = {key: value for key, value in updates.items() if value is not None and data.get(key) != value}
     data.update(changes)
     return bool(changes)

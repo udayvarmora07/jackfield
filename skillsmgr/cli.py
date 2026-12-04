@@ -1,8 +1,6 @@
 """Command-line entry point for Jackfield (``jackfield``, alias ``skills-mgr``).
 
-Exit codes: 0 on success, 1 on operational errors, 2 on usage errors,
-130 on interrupt.  The parser lives in :mod:`skillsmgr.cli_parser` and the
-command behavior in :mod:`skillsmgr.cli_handlers`.
+Exit codes: 0 on success, 1 on operational errors, 2 on usage errors, 130 on interrupt.
 """
 
 from __future__ import annotations
@@ -105,7 +103,6 @@ __all__ = [
 
 
 def build_parser():
-    """Build the CLI parser wired to the command handlers."""
     return _build_parser(COMMANDS)
 
 
@@ -132,7 +129,6 @@ def _did_you_mean(args, store) -> str:
 
 
 def _call_with_hint(args, store) -> int:
-    """Run the handler, adding a close-name hint to a missing-skill error."""
     try:
         return args.func(args, store) or EXIT_OK
     except SkillNotFound as exc:
@@ -153,11 +149,8 @@ def _run(args) -> int:
 
 @contextlib.contextmanager
 def _scoped_data_env():
-    """Restore ``JACKFIELD_DATA`` after one command.
-
-    ``--data-dir`` reaches the Store through that variable (see
-    ``cli_handlers.make_store``); an in-process caller's later commands and
-    Stores must resolve their own root again, not this command's.
+    """``--data-dir`` reaches the Store through ``JACKFIELD_DATA`` (see ``cli_handlers.make_store``);
+    an in-process caller's later commands must resolve their own root again.
     """
     saved = os.environ.get("JACKFIELD_DATA")
     try:

@@ -1,9 +1,4 @@
-"""Private CLI parser construction.
-
-``skillsmgr.cli`` keeps the canonical :func:`build_parser` entry point for
-backwards compatibility; the per-command wiring lives here so the parser can
-be reviewed without reading every command handler.
-"""
+"""Private CLI parser construction; ``skillsmgr.cli`` keeps the canonical :func:`build_parser`."""
 
 from __future__ import annotations
 
@@ -20,7 +15,6 @@ _WINDOW_HELP = "context window: " + ", ".join(f"{name} ({size:,})" for name, siz
 
 
 def add_scope_arg(parser) -> None:
-    """Attach the shared ``--scope`` flag to a command parser."""
     parser.add_argument(
         "--scope",
         metavar="SCOPE",
@@ -161,7 +155,6 @@ def _pin_flags(parser):
 
 
 class _SuggestingParser(argparse.ArgumentParser):
-    """Enable argparse's optional typo suggestions on every parser."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -187,12 +180,8 @@ class _SuggestingParser(argparse.ArgumentParser):
 
 
 def build_parser(commands) -> argparse.ArgumentParser:
-    """Build the ``jackfield`` parser, wiring ``commands`` handlers.
-
-    ``commands`` maps command/registration helper names to callables so the
-    handler module stays the single owner of command behavior. Only the
-    registration names used below are required.
-    """
+    """``commands`` maps command/registration helper names to callables, so the handler module
+    stays the single owner of command behavior."""
     parser = _SuggestingParser(
         prog="jackfield",
         description="Manage agentic AI skills (SKILL.md) from the command line.",

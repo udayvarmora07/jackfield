@@ -34,7 +34,6 @@ import sys
 import time
 from pathlib import Path
 
-# (scope id, directory below HOME or the data root, recursive)
 _AGENT_ROOTS = [
     ("claude-code", ".claude/skills"),
     ("codex", ".codex/skills"),
@@ -73,10 +72,8 @@ def _document(index: int, name: str) -> str:
 
 
 def build(root: Path, skills: int) -> None:
-    """Write ``skills`` records spread over global + seven agent roots.
-
-    Roughly a third of the names recur in a second scope, as real libraries
-    mirror skills between agents, so duplicate/instance-state work is exercised.
+    """Roughly a third of the names recur in a second scope, as real libraries mirror skills
+    between agents, so duplicate/instance-state work is exercised.
     """
     home, data = root / "home", root / "data"
     targets = [data / "skills"] + [home / rel for _, rel in _AGENT_ROOTS]
@@ -96,7 +93,6 @@ def build(root: Path, skills: int) -> None:
 
 
 def _environ(root: Path) -> None:
-    """Point every path this process resolves at the fixture, before imports."""
     os.environ["HOME"] = str(root / "home")
     os.environ["JACKFIELD_DATA"] = os.environ["SKILLS_MANAGER_DATA"] = str(root / "data")
     os.environ["XDG_DATA_HOME"] = str(root / "xdg")

@@ -32,7 +32,6 @@ def _result(state: str, reason: str) -> dict:
 
 
 def open_project(project: Path) -> int:
-    """Anchor every directory component without following links."""
     if not all(hasattr(os, name) for name in ("O_NOFOLLOW", "O_DIRECTORY")):
         raise OSError("safe directory traversal unavailable")
     expanded = Path(os.path.expanduser(os.fspath(project)))
@@ -43,7 +42,6 @@ def open_project(project: Path) -> int:
 
 
 def _read_config(project: Path) -> bytes:
-    """Open the config through pinned directories; reject final links too."""
     try:
         project_fd = open_project(project)
     except OSError as exc:
@@ -110,7 +108,6 @@ def _observe_skills(skills: object) -> dict:
 
 
 def observe_project_skill_config(project: Path | None) -> dict:
-    """Read only project/.codex/config.toml, with no effective-state verdict."""
     if project is None:
         return _result('unavailable', 'No project supplied.')
     if not _supported():

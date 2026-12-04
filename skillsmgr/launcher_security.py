@@ -18,7 +18,6 @@ from typing import Callable
 
 
 def _inspect(path: str | os.PathLike[str] | None) -> tuple[str | None, str | None]:
-    """Return ``(resolved, None)`` when the trust checks pass, else ``(None, reason)``."""
     if not path:
         return None, "rejected: no path"
     try:
@@ -53,24 +52,20 @@ def _inspect(path: str | os.PathLike[str] | None) -> tuple[str | None, str | Non
 
 
 def _trusted_path(path: str | os.PathLike[str] | None) -> str | None:
-    """Return a resolved executable path only when its trust checks pass."""
     return _inspect(path)[0]
 
 
 def untrusted_reason(path: str | os.PathLike[str] | None) -> str | None:
-    """Say why *path* fails the trust checks, or ``None`` when it passes."""
     return _inspect(path)[1]
 
 
 def trusted_executable(
     name: str, *, which: Callable[[str], str | None] = shutil.which
 ) -> str | None:
-    """Return the first trusted PATH match for *name*.
-
-    The standard ``which`` API returns only one result. When it is the real
-    :func:`shutil.which`, inspect every POSIX PATH entry so an unsafe earlier
-    match is skipped rather than executed or allowed to mask a safe one. A
-    custom resolver remains a single-candidate seam for callers and tests.
+    """The standard ``which`` API returns only one result. When it is the real
+    :func:`shutil.which`, inspect every POSIX PATH entry so an unsafe earlier match is skipped
+    rather than executed or allowed to mask a safe one. A custom resolver remains a
+    single-candidate seam for callers and tests.
     """
     if which is shutil.which and os.name != "nt":
         for directory in os.get_exec_path():
