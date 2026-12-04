@@ -58,7 +58,7 @@ def _validate_cases(joined, report):
                 or case['actual'] != case['observed_skills'][0] or case['multiple']
                 or len(case['observed_skills']) != 1 or case['agree'] != (case['actual'] == row['simulated'])):
             raise ValueError('inconsistent case')
-    if report['agreement'] != fidelity._agreement(cases):
+    if report['agreement'] != fidelity.case_agreement(cases):
         raise ValueError('inconsistent agreement')
     coverage = report['coverage']
     if (coverage != {'available': len(joined), 'requested': len(cases), 'unselected': 0,
