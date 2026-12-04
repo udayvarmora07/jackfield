@@ -416,9 +416,9 @@ def list_scopes(
     """Return scope descriptors with live counts and token totals.
 
     ``records`` is an internal request-level seam: when a caller already has a
-    merged filesystem snapshot (the Web UI stats route), summarize it instead
-    of rescanning every root.  The default remains the filesystem-source-of-
-    truth scan for existing callers.
+    merged snapshot (the Web UI stats route), summarize its agent rows instead
+    of rescanning every root.  The global library is always counted from its
+    folder, because its index rows can omit documents added since the last sync.
     """
     # A broken layout is one condition with one answer, whatever the route.
     # Reporting the global root as ``missing`` -- and ``writable`` -- while four
@@ -430,21 +430,19 @@ def list_scopes(
         by_scope = {}
         for record in records:
             by_scope.setdefault(str(record.get("scope", "")), []).append(record)
+        by_scope["global"] = []
     out: list[dict] = []
     for s in root_discovery.unique_physical_scopes(known_scopes()):
         exists = s.base.is_dir()
         availability = root_discovery.availability(s)
         if not exists and not include_missing and s.id != "global":
             continue
-        entries = (
-            by_scope.get(s.id, [])
-            if by_scope is not None
-            else (
-                scan_agent_root(s, link_roots=_peer_link_roots(s))
-                if exists
-                else []
-            )
-        )
+        if by_scope is None:
+            entries = scan_agent_root(s, link_roots=_peer_link_roots(s)) if exists else []
+        elif s.id == "global":
+            entries = scan_agent_root(s) if exists else []
+        else:
+            entries = by_scope.get(s.id, [])
         agg = aggregate(entries)
         out.append(
             {

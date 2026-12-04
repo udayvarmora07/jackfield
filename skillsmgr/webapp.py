@@ -25,7 +25,6 @@ from .documents import document_text
 from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
 from .store import Store, StoreError, SkillNotFound
-from .loader import scan_dir
 from . import inventory
 from .ai_runs import list_runs, read_run
 from .tokens import DEFAULT_WINDOW, estimate, window_name
@@ -388,7 +387,7 @@ def _omit_list_view_fields(page: list) -> None:
                 row.pop(key, None)
 
 
-def _scope_summary(store: Store) -> list[dict]:
+def _scope_summary() -> list[dict]:
     """Reuse merged agent rows while keeping global counts filesystem-based."""
     try:
         records = scopes.list_all()
@@ -396,11 +395,7 @@ def _scope_summary(store: Store) -> list[dict]:
         # Scope discovery previously needed no readable SQLite index. Keep
         # that behavior, without rebuilding it as a side effect of this GET.
         return scopes.list_scopes()
-    # Global list rows come through the index and can omit newly added,
-    # unindexed documents. The scope descriptor must still count those files.
-    summary_rows = [record for record in records if record.get("scope") != "global"]
-    summary_rows.extend({**record, "scope": "global"} for record in scan_dir(store.skills_dir))
-    return scopes.list_scopes(records=summary_rows)
+    return scopes.list_scopes(records=records)
 
 
 def _window_param(qs: dict[str, list[str]], name: str = "window") -> str:
@@ -909,7 +904,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json({"name": name, "scope": scope, "snapshots": snapshots})
 
     def _scopes_get(self, parts, qs):
-        self._send_json(_scope_summary(self.store))
+        self._send_json(_scope_summary())
 
     def _catalog_get(self, parts, qs):
         self._send_json(load_catalog(self.store.data_dir))
