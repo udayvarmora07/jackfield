@@ -330,7 +330,8 @@ class ConcurrencyContractTests(unittest.TestCase):
         threads.append(threading.Thread(target=remover))
         for t in threads:
             t.start()
-        alive = self._join_all(threads)
+        # About 90 s on a normal Windows runner and twice that on a slow one.
+        alive = self._join_all(threads, deadline_seconds=600)
         self.assertEqual(alive, [])
         self.assertEqual(errors, [])
         self.store.resync()
