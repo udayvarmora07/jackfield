@@ -201,6 +201,7 @@ class PlanBindingTests(EditFixture):
         self.assertEqual((case['candidate']['trials'][0]['passed'], case['current']['trials'][0]['passed']),
                          (None, True))
         self.assertEqual(result['status'], 'partial')
+        self.assertEqual(result['statistics']['candidate_vs_current']['paired_cases'], 0)
 
     def test_trial_count_is_validated(self):
         prepared = self.prepare()

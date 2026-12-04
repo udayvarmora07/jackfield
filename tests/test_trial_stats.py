@@ -90,6 +90,14 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(result['excluded'], 2)
         self.assertEqual(result['pass_rate'], {'t': 1.0, 'b': 0.0})
 
+    def test_interval_is_deterministic(self):
+        rng = random.Random(3)
+        # Uneven trial counts give many distinct resample means, so an unseeded bootstrap shows.
+        outcomes = {(c, v): [rng.random() < 0.6 for _ in range(rng.randint(1, 9))]
+                    for c in range(30) for v in 'tb'}
+        rows = _rows(outcomes)
+        self.assertEqual(trial_stats.summarize(rows, 't', 'b'), trial_stats.summarize(rows, 't', 'b'))
+
     def test_interval_covers_a_known_lift(self):
         rng = random.Random(11)
         covered = 0
