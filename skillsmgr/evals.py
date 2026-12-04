@@ -1,14 +1,7 @@
-"""File-based, advisory-only eval harness (Agent Skills eval contract).
+"""File-based, advisory-only eval harness following the Agent Skills eval contract.
 
-The official "Evaluating skill output quality" guide keeps hand-authored cases
-in ``evals/evals.json`` inside a skill directory, runs each case with and
-without the skill, and records the results as files in an ``iteration-N/``
-workspace (``eval-<slug>/{with_skill,without_skill}/`` holding ``outputs/``,
-``timing.json``, and ``grading.json`` plus an aggregate benchmark).
-
-This module implements that file contract with the standard library only: no
-network access, no SDK, no third-party runner, no SQLite row, and no ``Store``
-method.  Results are advisory — a score never gates an install or an edit.
+Cases live in ``evals/evals.json`` in a skill directory; results are files in an
+``iteration-N/`` workspace. A score never gates an install or an edit.
 """
 
 from __future__ import annotations
@@ -38,8 +31,6 @@ GRADING_FILENAME = "grading.json"
 TIMING_FILENAME = "timing.json"
 BENCHMARK_FILENAME = "benchmark.json"
 
-# ``with_skill`` versus ``without_skill`` (or a previous skill version) is the
-# baseline pattern the guide prescribes.
 VARIANTS = ("with_skill", "without_skill", "previous_version")
 DEFAULT_VARIANT = "with_skill"
 BASELINE_VARIANT = "without_skill"
@@ -54,24 +45,19 @@ MAX_EVALS_FILE_BYTES = 1_000_000
 MAX_PATTERN_LENGTH = 200
 MAX_REGEX_INPUT = 50_000
 MAX_SLUG_LENGTH = 48
-#: CLI-1: a regex assertion in a hostile ``evals.json`` is caller-supplied code
-#: for Python's backtracking engine, and ``re`` cannot be interrupted from
-#: outside -- a catastrophic pattern pinned the whole process (GIL-wide, so the
-#: Web UI froze with it and Ctrl-C could not run). ``re.compile`` succeeding is
-#: not a safety check, so every pattern evaluation runs under a wall-clock
+#: CLI-1: ``re`` cannot be interrupted from outside, so a catastrophic pattern in a
+#: hostile ``evals.json`` pins the whole process (GIL-wide: the Web UI freezes and
+#: Ctrl-C cannot run). Every pattern evaluation therefore runs under a wall-clock
 #: alarm and aborts as a failed assertion.
 REGEX_TIMEOUT_SECONDS = 2.0
-#: Only the main thread of the main interpreter can take a signal; anywhere
-#: else (a Web UI request thread) the pattern is refused outright.
+#: Only the main thread of the main interpreter can take a signal.
 REGEX_UNSAFE_THREAD_REASON = (
     "regex assertions are only evaluated on the main thread: this process "
     "cannot time out a backtracking pattern safely"
 )
 
-#: Windows has no ``SIGALRM``/``setitimer``, and CPython's ``re`` holds the GIL
-#: for a whole search, so a watchdog thread could not interrupt it either.  The
-#: pattern is refused (a failed assertion with this reason) instead of risking an
-#: unbounded search.
+#: Windows has no ``SIGALRM``/``setitimer``, and ``re`` holds the GIL for a whole
+#: search, so a watchdog thread could not interrupt it either.
 REGEX_NO_TIMER_REASON = (
     "regex assertions are not evaluated on this platform: it has no signal "
     "timer, so a backtracking pattern could not be timed out safely"
@@ -87,28 +73,22 @@ _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
 def evals_file(skill_dir: Path) -> Path:
-    """Return the hand-authored case file path for one skill directory."""
     return Path(skill_dir) / EVALS_DIRNAME / EVALS_FILENAME
 
 
 def workspace_for(data_dir: Path, name: str) -> Path:
-    """Return the default run workspace for an installed skill.
-
-    The workspace lives beside ``skills/`` (never inside it) so the skill scan,
-    ``doctor`` orphan detection, and export never see eval run data.
-    """
+    """Default run workspace: beside ``skills/``, never inside it, so the skill scan,
+    ``doctor`` orphan detection, and export never see eval run data."""
     workspace = Path(data_dir) / EVALS_DIRNAME / f"{validate_skill_name(name)}{WORKSPACE_SUFFIX}"
     return ensure_workspace_outside(workspace, data_dir)
 
 
 def workspace_beside(skill_dir: Path) -> Path:
-    """Return the guide's authoring layout: ``<skill-dir>-workspace``."""
     skill_dir = Path(skill_dir)
     return skill_dir.parent / f"{skill_dir.name}{WORKSPACE_SUFFIX}"
 
 
 def _is_within(path: Path, root: Path) -> bool:
-    """Return True when lexical or resolved *path* is inside *root*."""
     lexical = Path(os.path.abspath(os.fspath(path)))
     lexical_root = Path(os.path.abspath(os.fspath(root)))
     resolved = Path(path).resolve()
@@ -119,11 +99,9 @@ def _is_within(path: Path, root: Path) -> bool:
 def workspace_for_dir(skill_dir: Path, data_dir: Path, name: str) -> Path:
     """Resolve a workspace for a skill addressed by directory.
 
-    Authoring layouts (a repo checkout, where ``--path`` points outside the
-    managed store) keep the guide's beside-the-skill workspace. A directory
-    inside the store's ``skills/`` must NOT get a sibling workspace — the skill
-    scan, ``doctor`` orphan detection, and export would treat it as skill data —
-    so it falls back to ``<data>/evals/<name>-workspace``.
+    A checkout outside the managed store keeps the beside-the-skill workspace. A
+    directory inside ``skills/`` falls back to ``<data>/evals/<name>-workspace``,
+    because a sibling there would be read as skill data.
     """
     skill_dir = Path(skill_dir)
     if _is_within(skill_dir, Path(data_dir) / "skills"):
@@ -132,14 +110,12 @@ def workspace_for_dir(skill_dir: Path, data_dir: Path, name: str) -> Path:
 
 
 def ensure_workspace_outside(workspace: Path, data_dir: Path) -> Path:
-    """Reject a workspace alias that could place eval output in managed skills."""
     if _is_within(Path(workspace), Path(data_dir) / "skills"):
         raise ValueError("eval workspace must not be inside the managed skills tree")
     return Path(workspace)
 
 
 def iteration_dir(workspace: Path, iteration: int = 1) -> Path:
-    """Return ``<workspace>/iteration-N`` after validating the number."""
     if isinstance(iteration, bool) or not isinstance(iteration, int) or iteration < 1:
         raise ValueError("iteration must be a positive integer")
     return Path(workspace) / f"iteration-{iteration}"
@@ -163,8 +139,7 @@ def _case_files(value: object, label: str) -> list[str]:
         if not isinstance(item, str) or not item.strip():
             raise ValueError(f"eval case {label} entries must be non-empty strings")
         text = item.strip()
-        # pathlib treats ``C:/...`` as relative on POSIX, so reject drive
-        # prefixes explicitly just as the archive path validator does.
+    # pathlib treats ``C:/...`` as relative on POSIX.
         if (
             text.startswith(("/", "\\"))
             or ".." in Path(text).parts
@@ -211,7 +186,6 @@ def _assertions(value: object) -> list[dict]:
 
 
 def normalize_case(case: object, index: int) -> dict:
-    """Validate and normalize one eval case from ``evals.json``."""
     if not isinstance(case, dict):
         raise ValueError("each eval case must be an object")
     raw_id = case.get("id", index + 1)
@@ -231,7 +205,6 @@ def normalize_case(case: object, index: int) -> dict:
 
 
 def load_cases(skill_dir: Path) -> dict:
-    """Read ``evals/evals.json`` for a skill (never raises on bad content)."""
     path = evals_file(skill_dir)
     report: dict = {
         "present": False,
@@ -290,7 +263,6 @@ def load_cases(skill_dir: Path) -> dict:
 
 
 def case_slugs(cases: list[dict]) -> list[str]:
-    """Return the guide's ``eval-<slug>`` directory name for each case."""
     slugs: list[str] = []
     for index, case in enumerate(cases):
         base = case.get("slug")
@@ -308,14 +280,12 @@ def case_slugs(cases: list[dict]) -> list[str]:
 
 
 def case_dir(workspace: Path, iteration: int, slug: str) -> Path:
-    """Return the contained directory for one graded case."""
     if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
         raise ValueError(f"invalid eval case slug {slug!r}")
     return contained_path(iteration_dir(workspace, iteration), slug)
 
 
 def variant_dir(workspace: Path, iteration: int, slug: str, variant: str) -> Path:
-    """Return the contained ``with_skill``/``without_skill`` directory."""
     if variant not in VARIANTS:
         raise ValueError(f"unsupported eval variant {variant!r} (use one of {', '.join(VARIANTS)})")
     return contained_path(case_dir(workspace, iteration, slug), variant)
@@ -330,7 +300,6 @@ class RegexTimeout(Exception):
 
 
 def _require_regex_timer() -> None:
-    """Refuse a regex search that this process could not time out safely."""
     if threading.current_thread() is not threading.main_thread():
         raise RegexUnavailable(REGEX_UNSAFE_THREAD_REASON)
     if not hasattr(signal, "SIGALRM") or not hasattr(signal, "setitimer"):
@@ -341,9 +310,8 @@ def _require_regex_timer() -> None:
 def _regex_deadline(seconds: float = REGEX_TIMEOUT_SECONDS):
     """Abort a runaway regex search instead of hanging the process (CLI-1).
 
-    SIGALRM is the only way to stop CPython's backtracking engine mid-search,
-    so this is deliberately narrow: the alarm is armed around one ``re`` call
-    and always disarmed afterwards, and the previous handler is restored.
+    SIGALRM is the only way to stop CPython's backtracking engine mid-search; the
+    alarm is armed around one ``re`` call and the previous handler restored.
     """
     _require_regex_timer()
 
@@ -364,11 +332,9 @@ class RegexUnavailable(Exception):
 
 
 def _regex_search(pattern: str, output: str) -> tuple[bool, str | None]:
-    """Search *output* for *pattern* under a wall-clock budget.
+    """Returns ``(matched, failure_reason)``.
 
-    Returns ``(matched, failure_reason)``.  ``re.error`` is re-raised because
-    ``_assertions`` has already rejected invalid patterns; a timeout or an
-    unsafe thread is reported as a failed assertion with the reason.
+    ``re.error`` is re-raised; a timeout or unsafe thread is a failed assertion.
     """
     haystack = output[:MAX_REGEX_INPUT]
     try:
@@ -427,7 +393,6 @@ def _assertion_result(assertion: dict, output: str) -> dict:
 
 
 def grade_output(case: dict, output: str) -> dict:
-    """Grade one run output against a case's deterministic assertions."""
     if not isinstance(output, str):
         raise ValueError("eval output must be a string")
     if len(output) > MAX_OUTPUT_TEXT:
@@ -445,7 +410,6 @@ def grade_output(case: dict, output: str) -> dict:
 
 
 def normalize_runs(cases: list[dict], runs: object) -> list[dict]:
-    """Validate caller-supplied runs against the loaded eval cases."""
     if not isinstance(runs, list) or not runs:
         raise ValueError("runs must be a non-empty list of run objects")
     if len(runs) > MAX_RUNS:
@@ -496,7 +460,6 @@ def _pass_rate(graded: int, passed: int) -> float | None:
 
 
 def benchmark(cases: list[dict], runs: list[dict]) -> dict:
-    """Aggregate graded runs into a per-variant benchmark with a baseline delta."""
     variants: dict[str, dict] = {}
     for run in runs:
         case = next((entry for entry in cases if entry.get("id") == run["case"]), None)
@@ -533,7 +496,6 @@ def benchmark(cases: list[dict], runs: list[dict]) -> dict:
 
 
 def score_runs(cases: list[dict], runs: object) -> dict:
-    """Grade every run and return results plus the aggregate benchmark."""
     normalized = normalize_runs(cases, runs)
     results = []
     for run in normalized:
@@ -550,12 +512,10 @@ def _write_json(path: Path, payload: dict) -> None:
 
 
 def _entry_exists(path: Path) -> bool:
-    """Return whether a directory entry exists, including dangling links."""
     return path.exists() or path.is_symlink()
 
 
 def _restore_backup_if_needed(backup_iteration: Path | None, final_iteration: Path) -> bool:
-    """Restore a moved iteration, returning whether its backup must be preserved."""
     if backup_iteration is None or not _entry_exists(backup_iteration):
         return False
     if _entry_exists(final_iteration):
@@ -570,11 +530,8 @@ def _restore_backup_if_needed(backup_iteration: Path | None, final_iteration: Pa
 def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object) -> dict:
     """Write one complete iteration, replacing any previous contents atomically.
 
-    Only the run workspace is written: skill files, the SQLite index, and the
-    trash are untouched, so a score can never block or alter an install.  The
-    complete iteration is built in a sibling staging directory first; a failed
-    write therefore leaves the previous iteration intact and never leaves a
-    partial replacement behind.
+    The iteration is staged in a sibling directory first, so a failed write leaves
+    the previous one intact.
     """
     normalized = normalize_runs(cases, runs)
     slugs = case_slugs(cases)
@@ -599,9 +556,8 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
                 target = variant_dir(stage_root, iteration, slug, run["variant"])
                 output_path = target / OUTPUTS_DIRNAME / OUTPUT_FILENAME
                 atomic_write_text(output_path, run["output"])
-                # Keep API paths lexical: resolving this against an existing
-                # iteration symlink would report the external target instead of
-                # the workspace-relative path that was committed.
+                # Keep API paths lexical: resolving through an iteration symlink would
+                # report its external target.
                 final_target = final_iteration / slug / run["variant"]
                 written.append(str(final_target / OUTPUTS_DIRNAME / OUTPUT_FILENAME))
                 _write_json(target / GRADING_FILENAME, {

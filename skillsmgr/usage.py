@@ -317,7 +317,6 @@ class _WalkProgress:
 
 
 def _candidate_files(agent: str, root: Path, deadline: float, walk: _WalkProgress) -> Iterator[Path]:
-    """Yield files as they are found so discovery shares the read deadline."""
     stack = [root]
     entries_seen = 0
     while stack:
@@ -390,9 +389,6 @@ def _read_lines(path, before, offset, scan_left, deadline, visit, discarding):
             raise OSError("not the observed regular file")
         os.lseek(fd, offset, os.SEEK_SET)
         with os.fdopen(fd, "rb", closefd=False) as handle:
-            # Bound the bytes in this refresh even when the file's remaining
-            # tail is too large. Process records as they arrive so a deadline
-            # cannot discard a batch of already-read evidence.
             return _scan_lines(handle, offset, info.st_size, scan_left, deadline, visit, discarding)
     finally:
         os.close(fd)
@@ -420,8 +416,6 @@ def _scan_lines(handle, offset, file_size, scan_left, deadline, visit, discardin
             if not line.endswith(b"\n"):
                 if len(line) <= MAX_LINE_BYTES:
                     break
-                # This record exceeds the line limit. Remember whether the
-                # newline was reached so the next refresh skips its suffix.
                 discarding = skipped = True
             else:
                 processed = _visit_line(line, visit)
@@ -616,8 +610,6 @@ def _scan_opencode(path, counts, seen, deadline, scan_left, cutoff, today):
     except (sqlite3.Error, OSError, ValueError):
         return state, 0
     state["files_seen"] = 1
-    # The deadline limits reading and extraction. Commit the bounded batch
-    # only after confirming the snapshot was stable throughout the read.
     if not _record_events(events, "opencode", counts, seen, state, None, cutoff, today):
         partial = True
     state["status"] = "partial" if partial else "available"
@@ -816,7 +808,6 @@ def _cached_coverage(cache, agent):
 
 
 def _retain_days(cache: dict, cutoff: str, today: str) -> None:
-    """Drop counts and seen events outside the retention window."""
     for key, item in list(cache["counts"].items()):
         retained = {day: n for day, n in item["by_day"].items() if cutoff <= day <= today}
         if retained:
@@ -842,7 +833,6 @@ def _scan_agents(cache: dict, roots: dict[str, Path], cutoff: str, today: str, h
     coverage = {}
     for agent in order:
         if bytes_left <= 0 or time.monotonic() >= deadline:
-            # The source's saved file position stays as it was.
             state, consumed = _unavailable_coverage("partial"), 0
             state["parser_versions"] = [PARSER_VERSION]
         elif agent == "opencode":
