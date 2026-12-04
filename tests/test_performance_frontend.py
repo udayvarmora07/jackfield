@@ -44,7 +44,7 @@ console.log(JSON.stringify({before, after:copyReads, problems:problems.length,
         self.assertEqual(result["problems"], 10_000)
         self.assertTrue(result["matching"])
 
-    def test_real_domain_formatters_preserve_locale_output_and_bound_cache(self):
+    def test_formatters_are_reused_per_locale_and_options_in_a_bounded_cache(self):
         result = run_frontend(r'''
 const fs = require('fs'), vm = require('vm');
 const NativeNumber = Intl.NumberFormat, NativeDate = Intl.DateTimeFormat;
@@ -63,14 +63,16 @@ const usFixed = d.numberFormatter('en-US',{minimumFractionDigits:2}).format(1234
 const date1 = d.dateFormatter('en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date('2026-09-22T13:45:00Z'));
 const date2 = d.dateFormatter('en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date('2026-09-22T13:45:00Z'));
 const reusedDate = dateBuilds;
-for (let i=0;i<70;i++) d.numberFormatter('en-US',{
-  minimumFractionDigits:i%21,
-  signDisplay:['auto','never','always','exceptZero'][Math.floor(i/21)]
+// Far more distinct option sets than the cache keeps, then the oldest again.
+for (let i=0;i<500;i++) d.numberFormatter('en-US',{
+  minimumIntegerDigits:1+i%21,
+  minimumFractionDigits:Math.floor(i/21)%6,
+  signDisplay:['auto','never','always','exceptZero'][Math.floor(i/126)]
 }).format(7);
-// The cache is capped at 64 entries; after its reset the oldest key must be
-// reconstructed, while repeated current keys above reuse the same instance.
-d.numberFormatter('en-US',{minimumFractionDigits:0,signDisplay:'auto'}).format(7);
-console.log(JSON.stringify({first,second,usDefault,usFixed,date1,date2,reusedAfterRepeat,reusedDate,numberBuilds,dateBuilds}));
+const beforeOldest = numberBuilds;
+d.numberFormatter('en-IN').format(7);
+const oldestRebuilt = numberBuilds - beforeOldest;
+console.log(JSON.stringify({first,second,usDefault,usFixed,date1,date2,reusedAfterRepeat,reusedDate,dateBuilds,oldestRebuilt}));
 ''')
         self.assertEqual(result["first"], "12,34,567")
         self.assertEqual(result["second"], result["first"])
@@ -80,7 +82,7 @@ console.log(JSON.stringify({first,second,usDefault,usFixed,date1,date2,reusedAft
         self.assertEqual(result["date2"], result["date1"])
         self.assertEqual(result["reusedDate"], 1)
         self.assertEqual(result["dateBuilds"], 1)
-        self.assertEqual(result["numberBuilds"], 74)
+        self.assertEqual(result["oldestRebuilt"], 1, "the cache grew without bound")
 
 
 if __name__ == "__main__":

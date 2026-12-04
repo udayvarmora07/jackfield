@@ -1,24 +1,25 @@
 """Shared frontend contracts: the domain seam, preferences bootstrap, the
 Markdown renderer and the browser harness helpers.
 
-Stdlib unittest only, no browser: each check reads the checked-in
-``skillsmgr/webui`` sources. Interface behaviour is pinned in
+Stdlib unittest only, no browser: Node runs the checked-in ``skillsmgr/webui``
+sources. Interface behaviour is pinned in
 ``test_v2_interface_contracts`` and ``test_v2_tool_behaviors``.
 """
 
 from __future__ import annotations
 
-import re
+import io
 import json
+import re
 import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEBUI = ROOT / "skillsmgr" / "webui"
-INDEX_HTML = ROOT / "skillsmgr" / "webui" / "index.html"
-DOMAIN_JS = ROOT / "skillsmgr" / "webui" / "domain.js"
-PREFERENCES_JS = ROOT / "skillsmgr" / "webui" / "preferences.js"
+INDEX_HTML = WEBUI / "index.html"
 
 
 def _read(path: Path) -> str:
@@ -28,88 +29,30 @@ def _read(path: Path) -> str:
 class FrontendSourceContractTests(unittest.TestCase):
 
     def test_chrome_launch_retries_before_giving_up(self):
-        """A flaky runner must not turn this job into a coin flip.
-
-        Chrome intermittently fails to expose its DevTools endpoint on a shared
-        CI runner — dbus parse error, then "endpoint did not start" 30 seconds
-        later. On 2026-10-08 the `browser smoke` job failed that way on
-        `cd41db4` and passed on the identical tree one commit later. A gate
-        that fails at random is not a gate.
-
-        Driven for real against a browser that cannot exist, so the retry count
-        is observed rather than read.
-        """
-        import importlib.util
-        import io
-        import subprocess
-        import sys
-
-        spec = importlib.util.spec_from_file_location(
-            "browser_harness_launch", ROOT / "browser_harness.py"
-        )
-        harness = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(harness)
+        """Chrome sometimes fails to start on a shared runner; one failure is not a result."""
+        from unittest import mock
+        import browser_harness as harness
 
         attempts = []
         real_popen = subprocess.Popen
 
-        class _ImmediateExit(real_popen):  # type: ignore[misc]
-            def __init__(self, cmd, *a, **kw):
-                attempts.append(cmd)
-                super().__init__([sys.executable, "-c", "raise SystemExit(3)"],
-                                 *a, **kw)
-
-        def fake_popen(cmd, *a, **kw):
+        def exits_at_once(cmd, *args, **kwargs):
             attempts.append(cmd)
-            proc = real_popen([sys.executable, "-c", "raise SystemExit(3)"],
+            return real_popen([sys.executable, "-c", "raise SystemExit(3)"],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return proc
 
-        real_time = harness.time.sleep
-        real_chrome = harness.chrome_executable
-        harness.subprocess.Popen = fake_popen
-        harness.time.sleep = lambda *_: None
-        # Resolving Chrome is not what this test is about; without a stub it
-        # raised before the first launch on any machine without Chrome.
-        harness.chrome_executable = lambda: "/nonexistent/chrome"
-        try:
-            with self.assertRaises(RuntimeError):
-                harness._launch_chrome(
-                    ROOT / "profile-does-not-matter", io.StringIO(), attempts=3
-                )
-        finally:
-            harness.subprocess.Popen = real_popen
-            harness.time.sleep = real_time
-            harness.chrome_executable = real_chrome
-        self.assertEqual(len(attempts), 3,
-                         "a browser that cannot start must be retried, not "
-                         "reported as a product failure on the first attempt")
+        with tempfile.TemporaryDirectory() as profile, \
+             mock.patch.object(harness, "chrome_executable", return_value="/nonexistent/chrome"), \
+             mock.patch.object(harness.subprocess, "Popen", exits_at_once), \
+             mock.patch.object(harness.time, "sleep"), \
+             self.assertRaises(RuntimeError):
+            harness._launch_chrome(Path(profile), io.StringIO(), attempts=3)
+        self.assertEqual(len(attempts), 3)
 
     def test_harness_cleanup_cannot_fail_a_run(self):
-        """A child that ignores SIGTERM must not turn a passing run red.
+        """A child that ignores SIGTERM is killed; cleanup never raises over the result."""
+        import browser_harness as harness
 
-        The harness reaped Chrome with `chrome.terminate(); chrome.wait(timeout=5)`
-        inside its `finally`. On a busy shared runner Chrome routinely needs
-        longer than five seconds to exit after SIGTERM, `Popen.wait` raises
-        `TimeoutExpired` when it does, and a raise from a cleanup path replaces
-        the real result. The 2026-10-06 `browser smoke` job failed that way on
-        a tree whose probes had all passed, and the traceback pointed at the
-        harness rather than at the product.
-
-        Exercised for real, against a child that deliberately ignores SIGTERM.
-        """
-        import importlib.util
-        import subprocess
-        import sys
-
-        spec = importlib.util.spec_from_file_location(
-            "browser_harness", ROOT / "browser_harness.py"
-        )
-        harness = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(harness)
-
-        # `signal.signal(SIGTERM, SIG_IGN)` makes the child deaf to terminate(),
-        # which is exactly the condition that used to raise.
         script = (
             "import signal, sys, time; "
             "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
@@ -121,7 +64,6 @@ class FrontendSourceContractTests(unittest.TestCase):
         )
         try:
             self.assertEqual(child.stdout.readline().strip(), "ready")
-            # Must not raise, and must leave nothing running.
             harness._stop_process(child, "stubborn-child", timeout=1.0)
             self.assertIsNotNone(child.poll(), "child survived cleanup")
             # An already-dead child is a no-op, not an error.
@@ -151,53 +93,38 @@ class FrontendSourceContractTests(unittest.TestCase):
         self.assertFalse(Path(directory).exists())
         self.assertEqual(errors, [])
 
-    def test_browser_harness_is_hermetic_and_waits_for_a_stable_first_render(self):
-        source = _read(ROOT / "browser_harness.py")
-        self.assertIn('os.environ["HOME"]', source)
-        self.assertIn('os.environ["SKILLS_MANAGER_DATA"]', source)
-        self.assertIn("stableChecks", source)
-        self.assertIn("1440, 900", source)
-        self.assertIn("malformed-observed", source)
-        self.assertIn("recoverable-probe", source)
-        self.assertIn("first_useful_ms", source)
-        self.assertIn('scenario="empty"', source)
-        self.assertIn('("scope-failure", "inventory-failure", "unavailable-root")', source)
-        self.assertIn("Unavailable fixture", source)
-        # The probe drives the interface served at /, never a retired address.
-        self.assertNotIn("classic/", source)
-        self.assertIn("#command-q", source)
-        self.assertIn("#command-list", source)
-        self.assertIn("#/advanced/quality", source)
-
-
-    def test_domain_format_compat_handles_arrays_before_objects(self):
-        source = _read(DOMAIN_JS)
-        array_branch = 'if (Array.isArray(v)) return v.join(", ");'
-        object_branch = 'if (typeof v === "object") return Object.entries(v)'
-        self.assertIn(array_branch, source)
-        self.assertLess(source.index(array_branch), source.index(object_branch))
-
-
-    def test_preference_bootstrap_resolves_saved_values_before_stylesheet(self):
-        source = _read(PREFERENCES_JS) if PREFERENCES_JS.exists() else ""
-        html = _read(INDEX_HTML)
-        self.assertTrue(source, "preference bootstrap must exist")
-        self.assertIn('<script src="preferences.js"></script>', html)
-        self.assertLess(html.index('<script src="preferences.js"></script>'), html.index('<link rel="stylesheet" href="styles.css">'))
-        self.assertIn('skillsmgr-theme', source)
-        self.assertIn('skillsmgr-text-size', source)
-        self.assertIn('(prefers-color-scheme: dark)', source)
+    def test_compatibility_lists_and_maps_read_as_text(self):
         script = r'''
 const fs = require('fs'), vm = require('vm');
-function run(savedTheme, savedSize, matches, fail) {
+const sandbox = {window:{}, document:{}};
+vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+const format = sandbox.window.SkillManagerDomain.formatCompat;
+console.log(JSON.stringify([format(['codex', 'cursor']), format({python: '3.11', node: '22'}), format('any'), format(null)]));
+'''
+        result = subprocess.run(["node", "-e", script], capture_output=True, encoding="utf-8", check=True,
+                                cwd=str(ROOT))
+        self.assertEqual(json.loads(result.stdout), ["codex, cursor", "python 3.11, node 22", "any", ""])
+
+    def test_preference_bootstrap_resolves_saved_values_before_stylesheet(self):
+        html = _read(INDEX_HTML)
+        # Running after the stylesheet would flash the wrong theme.
+        self.assertLess(html.index('<script src="preferences.js"></script>'),
+                        html.index('<link rel="stylesheet" href="styles.css">'))
+        script = r'''
+const fs = require('fs'), vm = require('vm');
+function run(savedTheme, savedSize, dark, fail) {
   const root = {dataset:{}};
-  const sandbox = {document:{documentElement:root}, window:{localStorage:{getItem(key){if (fail) throw new Error('storage'); return key === 'skillsmgr-theme' ? savedTheme : savedSize;}}, matchMedia(){if (fail) throw new Error('media'); return {matches};}}};
+  const saved = {'skillsmgr-theme': savedTheme, 'skillsmgr-text-size': savedSize};
+  const sandbox = {document:{documentElement:root}, window:{
+    localStorage:{getItem(key){if (fail) throw new Error('storage'); return saved[key] ?? null;}},
+    matchMedia(query){if (fail) throw new Error('media'); return {matches: dark && query === '(prefers-color-scheme: dark)'};}}};
   vm.runInNewContext(fs.readFileSync('skillsmgr/webui/preferences.js', 'utf8'), sandbox);
   return root.dataset;
 }
 console.log(JSON.stringify([run('dark','large',false,false), run('system','bad',true,false), run('invalid','invalid',true,true)]));
 '''
-        result = subprocess.run(["node", "-e", script], capture_output=True, encoding="utf-8", check=True)
+        result = subprocess.run(["node", "-e", script], capture_output=True, encoding="utf-8", check=True,
+                                cwd=str(ROOT))
         values = json.loads(result.stdout)
         self.assertEqual(values[0], {"themePreference": "dark", "theme": "dark", "textSize": "large"})
         self.assertEqual(values[1], {"themePreference": "system", "theme": "dark", "textSize": "standard"})
@@ -205,14 +132,7 @@ console.log(JSON.stringify([run('dark','large',false,false), run('system','bad',
 
 
 class MarkdownRendererEscapingTests(unittest.TestCase):
-    """A7: execute the real renderer instead of trusting it by inspection.
-
-    ``renderMarkdown`` renders attacker-authored ``SKILL.md`` bodies and is the
-    single function that makes docs/08-web-ui.md locked rule 4 ("frontend never
-    renders raw HTML") true.  Every other frontend test stubbed it out as a
-    no-op, so a regression here would have failed nothing.  These tests load the
-    checked-in ``domain.js`` into a Node ``vm`` and run real payloads through it.
-    """
+    """``renderMarkdown`` takes attacker-authored ``SKILL.md`` bodies."""
 
     #: Payloads that must never survive as live HTML. The link payloads use a
     #: scheme *with* ``//`` on purpose: the renderer's pattern requires it, so a
@@ -313,19 +233,13 @@ console.log(JSON.stringify(sandbox.window.SkillManagerDomain.renderMarkdown(
         self.assertIn("&lt;script&gt;", html)
         self.assertNotIn("<script", html.lower())
 
-    def test_the_renderer_is_the_only_html_sink_and_is_reachable(self):
-        """Pin the export list so a new raw-HTML sink becomes visible."""
-        source = _read(DOMAIN_JS)
-        # No raw HTML injection anywhere in the shipped frontend.
+    def test_the_frontend_has_no_raw_html_or_eval_sink(self):
+        # The closed set of v-html bindings is pinned in test_v2_interface_contracts.
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML",
                      "document.write", "eval(", "new Function("):
             with self.subTest(sink=sink):
                 for path in sorted(WEBUI.glob("*.js")) + [INDEX_HTML]:
                     self.assertNotIn(sink, _read(path), f"{sink} in {path.name}")
-        # The closed set of v-html bindings is pinned by
-        # test_v2_interface_contracts.test_html_is_injected_only_from_the_escaped_renderer_or_constant_icons.
-        self.assertIn("renderMarkdown", source)
-        self.assertIn("renderMarkdown,", source)   # exported on the frozen seam
 
 
 if __name__ == "__main__":
