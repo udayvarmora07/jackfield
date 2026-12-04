@@ -1058,113 +1058,97 @@ def provenance_for_snapshot(snapshot: dict) -> dict:
     }
 
 
+_PROVENANCE_FIELDS = frozenset({
+    "version", "kind", "id", "source", "slug", "page_url", "api_url",
+    "remote_hash", "remote_hash_verified", "registry_hash", "local_snapshot_hash",
+    "hash_verified", "fetched_at", "normalization", "cache_state", "files",
+})
+
+
+def _is_text(value: object, limit: int) -> bool:
+    return isinstance(value, str) and len(value) <= limit and "\x00" not in value
+
+
 def _validate_provenance(value: object) -> dict:
     if not isinstance(value, dict) or value.get("version") != 1 or value.get("kind") != "skills.sh":
         raise RegistryError("registry provenance sidecar has an invalid header")
-    allowed = {
-        "version", "kind", "id", "source", "slug", "page_url", "api_url",
-        "remote_hash", "remote_hash_verified",
-        "registry_hash", "local_snapshot_hash", "hash_verified", "fetched_at",
-        "normalization",
-        "cache_state", "files",
-    }
-    if set(value) - allowed:
+    if set(value) - _PROVENANCE_FIELDS:
         raise RegistryError("registry provenance sidecar contains unsupported fields")
-    required = ("id", "source", "slug", "api_url", "local_snapshot_hash", "files")
-    if any(key not in value for key in required):
+    if {"id", "source", "slug", "api_url", "local_snapshot_hash", "files"} - set(value):
         raise RegistryError("registry provenance sidecar is missing required fields")
     for field in ("id", "source", "slug"):
-        if (
-            not isinstance(value[field], str)
-            or not value[field].strip()
-            or value[field] != value[field].strip()
-            or len(value[field]) > MAX_QUERY_LENGTH
-            or "\x00" in value[field]
-        ):
+        text = value[field]
+        if not _is_text(text, MAX_QUERY_LENGTH) or not text.strip() or text != text.strip():
             raise RegistryError(f"registry provenance field {field!r} is invalid")
     if value["id"] != f"{value['source']}/{value['slug']}":
         raise RegistryError("registry provenance id does not match source and slug")
-    api_url = value.get("api_url")
-    if not isinstance(api_url, str) or not api_url:
-        raise RegistryError("registry provenance API URL is invalid")
-    _registry_url(api_url)
-    api_parsed = urlparse(api_url)
-    if api_parsed.query or api_parsed.fragment:
-        raise RegistryError("registry provenance API URL cannot contain query data")
-    if value.get("page_url") is not None:
-        page = value["page_url"]
-        if not isinstance(page, str) or len(page) > MAX_URL_LENGTH:
-            raise RegistryError("registry provenance page URL is invalid")
-        parsed = urlparse(page)
-        if _origin_fault(parsed) or parsed.query or parsed.fragment:
-            raise RegistryError("registry provenance page URL is invalid")
-    for field in ("remote_hash",):
-        if value.get(field) is not None and (
-            not is_sha256_hex(value[field])
-        ):
-            raise RegistryError(f"registry provenance field {field!r} is invalid")
-    if value.get("registry_hash") is not None and (
-        not is_sha256_hex(value["registry_hash"])
-    ):
-        raise RegistryError("registry provenance registry hash is invalid")
-    if value.get("normalization") is not None and (
-        not isinstance(value["normalization"], str)
-        or not value["normalization"].strip()
-        or len(value["normalization"]) > MAX_QUERY_LENGTH
-        or "\x00" in value["normalization"]
-    ):
+    _validate_provenance_urls(value)
+    _validate_provenance_hashes(value)
+    normalization = value.get("normalization")
+    if normalization is not None and not (_is_text(normalization, MAX_QUERY_LENGTH) and normalization.strip()):
         raise RegistryError("registry provenance normalization is invalid")
-    if not isinstance(value.get("remote_hash_verified", False), bool):
-        raise RegistryError("registry provenance remote_hash_verified is invalid")
-    if (
-        value.get("remote_hash") is not None
-        and value.get("registry_hash") is not None
-        and value.get("remote_hash_verified", True)
-        and value["remote_hash"].lower() != value["registry_hash"].lower()
-        and value.get("normalization") is None
-    ):
-        raise RegistryError("registry provenance hashes disagree")
-    if not is_sha256_hex(value["local_snapshot_hash"]):
-        raise RegistryError("registry provenance local hash is invalid")
-    if not isinstance(value.get("hash_verified", False), bool):
-        raise RegistryError("registry provenance hash_verified is invalid")
-    if value.get("fetched_at") is not None and (
-        not isinstance(value["fetched_at"], str)
-        or len(value["fetched_at"]) > 64
-        or "\x00" in value["fetched_at"]
-    ):
+    if value.get("fetched_at") is not None and not _is_text(value["fetched_at"], 64):
         raise RegistryError("registry provenance fetched_at is invalid")
     if value.get("cache_state", "unknown") not in _CACHE_STATES | {"unknown"}:
         raise RegistryError("registry provenance cache state is invalid")
-    files = value.get("files")
+    _validate_provenance_files(value["files"])
+    return dict(value)
+
+
+def _validate_provenance_urls(value: dict) -> None:
+    api_url, page = value["api_url"], value.get("page_url")
+    if not isinstance(api_url, str) or not api_url:
+        raise RegistryError("registry provenance API URL is invalid")
+    _registry_url(api_url)
+    parsed = urlparse(api_url)
+    if parsed.query or parsed.fragment:
+        raise RegistryError("registry provenance API URL cannot contain query data")
+    if page is None:
+        return
+    if not isinstance(page, str) or len(page) > MAX_URL_LENGTH:
+        raise RegistryError("registry provenance page URL is invalid")
+    parsed = urlparse(page)
+    if _origin_fault(parsed) or parsed.query or parsed.fragment:
+        raise RegistryError("registry provenance page URL is invalid")
+
+
+def _validate_provenance_hashes(value: dict) -> None:
+    remote, registry = value.get("remote_hash"), value.get("registry_hash")
+    if remote is not None and not is_sha256_hex(remote):
+        raise RegistryError("registry provenance field 'remote_hash' is invalid")
+    if registry is not None and not is_sha256_hex(registry):
+        raise RegistryError("registry provenance registry hash is invalid")
+    if not is_sha256_hex(value["local_snapshot_hash"]):
+        raise RegistryError("registry provenance local hash is invalid")
+    for field in ("remote_hash_verified", "hash_verified"):
+        if not isinstance(value.get(field, False), bool):
+            raise RegistryError(f"registry provenance {field} is invalid")
+    if (remote is not None and registry is not None and remote.lower() != registry.lower()
+            and value.get("remote_hash_verified", True) and value.get("normalization") is None):
+        raise RegistryError("registry provenance hashes disagree")
+
+
+def _validate_provenance_files(files: object) -> None:
     if not isinstance(files, list) or not files or len(files) > MAX_FILES:
         raise RegistryError("registry provenance file manifest is invalid")
-    seen: set[str] = set()
-    total = 0
+    sizes: dict[str, int] = {}
     for entry in files:
-        if (
-            not isinstance(entry, dict)
-            or set(entry) - {"path", "sha256", "bytes"}
-            or not isinstance(entry.get("path"), str)
-        ):
+        if (not isinstance(entry, dict) or set(entry) - {"path", "sha256", "bytes"}
+                or not isinstance(entry.get("path"), str)):
             raise RegistryError("registry provenance file manifest entry is invalid")
-        _safe_join(Path("."), entry["path"], inspect_symlinks=False)
-        if entry["path"] in seen:
+        path, size = entry["path"], entry.get("bytes")
+        _safe_join(Path("."), path, inspect_symlinks=False)
+        if path in sizes:
             raise RegistryError("registry provenance file manifest has duplicate paths")
-        seen.add(entry["path"])
-        if not is_sha256_hex(entry["sha256"]):
+        if not is_sha256_hex(entry.get("sha256")):
             raise RegistryError("registry provenance file hash is invalid")
-        if not isinstance(entry.get("bytes"), int) or entry["bytes"] < 0:
+        if not isinstance(size, int) or size < 0:
             raise RegistryError("registry provenance file size is invalid")
-        if entry["bytes"] > MAX_FILE_BYTES:
+        if size > MAX_FILE_BYTES:
             raise RegistryError("registry provenance file size exceeds the registry limit")
-        total += entry["bytes"]
-    if total > MAX_TOTAL_FILE_BYTES or "SKILL.md" not in seen:
+        sizes[path] = size
+    if sum(sizes.values()) > MAX_TOTAL_FILE_BYTES or "SKILL.md" not in sizes:
         raise RegistryError("registry provenance file manifest is incomplete")
-    forbidden = {"token", "authorization", "bearer", "credential", "secret"}
-    if forbidden & {str(key).lower() for key in value}:
-        raise RegistryError("registry provenance cannot contain credentials")
-    return dict(value)
 
 
 def _local_file_manifest(root: Path) -> tuple[list[dict], str]:
