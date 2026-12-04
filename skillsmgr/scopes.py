@@ -11,17 +11,17 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import shutil
 import stat
 import threading
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import paths
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
-from .frontmatter import FrontmatterError, dump_frontmatter, parse_frontmatter
+from .frontmatter import parse_frontmatter
 from .file_reads import read_regular_file, unique_keys
 from .documents import (
     ACTIVE_DOCUMENT,
@@ -34,11 +34,18 @@ from .documents import (
     read_skill_text,
     read_skill_text_strict,
     reject_conflicting_documents,
+    require_enabled_document,
     toggle_document,
 )
 from .loader import load_skill, scan_dir
 from . import root_discovery as _root_discovery
-from .atomic_io import atomic_write_text, move_trash_tree, mutation_lock
+from .root_discovery import (
+    annotate_instance_states as _annotate_instance_states,
+    availability as _availability,
+    resolved_root as _resolved_scope_root,
+    unique_physical_scopes as _unique_physical_scopes,
+)
+from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree, mutation_lock
 from .context import active_scope_overlay, active_store
 from .read_flights import coalesced_read
 from .store import (
@@ -48,11 +55,12 @@ from .store import (
 )
 from .native_state import observe_native_entries
 from .search import MAX_SEARCH_LENGTH, rank_results
-from .store import list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
+from .observations import stamp_provenance
+from .snapshots import begin_document_restore, list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
 from .tokens import aggregate, estimate
 from .names import validate_skill_name
-from .skill_create import new_skill_document, new_skill_fields
-from .clock import STAMP_FORMAT, iso
+from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
+from .clock import STAMP_FORMAT, TRASH_TAIL_RE, iso
 
 _SCOPE_READ_FLIGHTS: dict = {}
 _SCOPE_READ_FLIGHTS_LOCK = threading.Lock()
@@ -167,26 +175,16 @@ def _peer_link_info(scope: "Scope", name: str) -> dict | None:
         return None
     if not target.is_dir():
         return None
-    for peer_root in _peer_link_roots(scope):
-        try:
-            if target != peer_root and not target.is_relative_to(peer_root):
-                continue
-            relative = target.relative_to(peer_root)
-        except (AttributeError, ValueError):
-            continue
-        if not relative.parts:
-            continue
-        try:
-            contained = path_safety.contained_entry_under(peer_root, *relative.parts)
-        except ValueError:
-            continue
-        return {
-            "path": str(link),
-            "target": contained,
-            "linked_to": str(target),
-            "link_target_root": str(peer_root),
-        }
-    return None
+    peer = path_safety.peer_target(target, _peer_link_roots(scope))
+    if peer is None:
+        return None
+    peer_root, contained = peer
+    return {
+        "path": str(link),
+        "target": contained,
+        "linked_to": str(target),
+        "link_target_root": str(peer_root),
+    }
 
 
 def _refused_path_error(scope: "Scope", name: str, exc: Exception) -> StoreError:
@@ -258,10 +256,6 @@ def _scan_agent_root(scope: Scope, **options) -> list[dict]:
     return scan_dir(scope.base, recursive=scope.recursive, **options)
 
 
-def _resolved_scope_root(scope: Scope) -> Path:
-    return _root_discovery.resolved_root(scope)
-
-
 def _escaping_links(root: Path) -> list[str]:
     """Return links inside *root* whose target leaves *root* (SCOPE-1).
 
@@ -278,7 +272,7 @@ def _escaping_links(root: Path) -> list[str]:
         try:
             target = Path(os.path.realpath(path))
             inside = target == resolved_root or target.is_relative_to(resolved_root)
-        except (OSError, AttributeError):
+        except OSError:
             inside = False
         if not inside:
             escaping.append(str(path.relative_to(root)))
@@ -302,18 +296,6 @@ def _copy_skill_tree(src_dir: Path, dest: Path) -> None:
             + (" ..." if len(escaping) > 3 else "")
         )
     shutil.copytree(src_dir, dest, symlinks=True)
-
-
-def _unique_physical_scopes(scopes: list[Scope]) -> list[Scope]:
-    return _root_discovery.unique_physical_scopes(scopes)
-
-
-def _availability(scope: Scope) -> str:
-    return _root_discovery.availability(scope)
-
-
-def _annotate_instance_states(records: list[dict]) -> list[dict]:
-    return _root_discovery.annotate_instance_states(records)
 
 
 def _cwd() -> Path:
@@ -580,9 +562,7 @@ def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: st
         e["root_availability"] = availability
         e["discovery_recursive"] = scope.recursive
         e["consumer"] = scope.consumer
-        if isinstance(e.get("provenance"), dict):
-            e["provenance"]["scope"] = scope.id
-            e["provenance"]["consumer"] = scope.consumer
+        stamp_provenance(e, scope.id, scope.consumer)
     return _annotate_native_entries(entries, scope)
 
 
@@ -599,10 +579,10 @@ def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
     return entries
 
 
-def _enrich_global_row(
+def stamp_global_row(
     r: dict, store: Store, physical_root: str, parents: dict[str, str] | None = None
 ) -> None:
-    """Stamp the global-scope fields on one row from ``Store.list()``."""
+    """Stamp one ``Store.list()`` row with its scope, physical-path and token fields."""
     r["scope"] = "global"
     r["scope_label"] = "Global"
     if not r.get("path"):
@@ -644,12 +624,19 @@ def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[di
         physical_root = str(store.skills_dir.resolve())
         parents: dict[str, str] = {}
         for r in rows:
-            _enrich_global_row(r, store, physical_root, parents)
+            stamp_global_row(r, store, physical_root, parents)
         return _annotate_instance_states(rows)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
     return _scan_agent_scope(scope, include_husks=include_husks, collector=collector)
+
+
+def rows_for_scope(scope_id: str | None) -> list[dict]:
+    """Annotated rows for one scope id, or for every scope when it is ``""``, ``None`` or ``"all"``."""
+    if scope_id in ("all", "", None):
+        return list_all()
+    return scan_scope(scope_id)
 
 
 def _scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> list[dict]:
@@ -810,9 +797,7 @@ def get_skill(scope_id: str, name: str) -> dict:
     entry["scope_label"] = scope.label
     _apply_link_read(entry, skill_dir, link)
     entry["status"] = "disabled" if entry.get("disabled") else "active"
-    if isinstance(entry.get("provenance"), dict):
-        entry["provenance"]["scope"] = scope.id
-        entry["provenance"]["consumer"] = scope.consumer
+    stamp_provenance(entry, scope.id, scope.consumer)
     try:
         raw = document_text(skill_dir)
         data, _ = parse_frontmatter(raw)
@@ -890,7 +875,7 @@ def get_raw(scope_id: str, name: str) -> str:
         p = (
             Path(rec["path"])
             if rec.get("path")
-            else path_safety.safe_skill_path(paths.skills_dir(), name)
+            else path_safety.safe_skill_path(store.skills_dir, name)
         )
     else:
         scope = scope_by_id(scope_id)
@@ -1024,11 +1009,7 @@ def edit_skill(
         _check_mutation_documents(skill_dir)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed in scope '{scope_id}'")
-        md = skill_dir / "SKILL.md"
-        if not md.is_file():
-            if (skill_dir / "SKILL.md.disabled").is_file():
-                raise StoreError(f"skill '{name}' is disabled in scope '{scope_id}'; enable it first")
-            raise SkillNotFound(f"skill '{name}' has no SKILL.md in scope '{scope_id}'")
+        md = require_enabled_document(skill_dir, name, scope_id=scope_id)
         text = read_skill_text_strict(md, subject=f"skill '{name}'")
         check_edit_target(md, text, expected)
         content, changed = edited_skill_text(
@@ -1045,71 +1026,6 @@ def edit_skill(
         return {"name": name, "changed": changed, "scope": scope_id, **edit_receipt(expected, snapshot, content)}
 
 
-def edited_skill_text(
-    text: str,
-    name: str,
-    scope_id: str,
-    *,
-    description: str | None = None,
-    license: str | None = None,
-    category: str | None = None,
-    compatibility: str | None = None,
-    version: str | None = None,
-    allowed_tools: str | None = None,
-    body: str | None = None,
-) -> tuple[str, bool]:
-    """Apply editor fields without replacing unrelated frontmatter or files."""
-    try:
-        data, orig_body = parse_frontmatter(text)
-    except FrontmatterError as exc:
-        # SCOPE-12: treating an unparseable document as "no frontmatter" made
-        # the rewrite re-emit the corrupt document as the *body* and dump a
-        # fresh block above it -- four '---' fences, no 'name', and no error.
-        # Fail closed, mirroring the undecodable-document policy above.
-        raise StoreError(
-            f"cannot safely edit skill '{name}' in scope '{scope_id}': its "
-            f"frontmatter is malformed ({exc}); repair it by hand first"
-        ) from exc
-    orig_keys = list(data.keys())
-    changed = False
-    if description is not None:
-        description = description.strip()
-        if not description:
-            raise StoreError("description cannot be empty")
-    updates = {
-        "description": description,
-        "license": license,
-        "compatibility": compatibility,
-        "version": version,
-        "allowed-tools": allowed_tools.strip() if allowed_tools is not None else None,
-    }
-    for key, value in updates.items():
-        if value is not None and data.get(key) != value:
-            data[key] = value
-            changed = True
-    if category is not None and _update_edit_category(data, category):
-        changed = True
-    if body is not None:
-        if not body.endswith("\n"):
-            body += "\n"
-        if body != orig_body:
-            orig_body = body
-            changed = True
-    if not changed:
-        return text, False
-    order = orig_keys + [key for key in data if key not in orig_keys]
-    return dump_frontmatter(data, key_order=order) + orig_body, True
-
-
-def _update_edit_category(data: dict, category: str) -> bool:
-    if not isinstance(data.get("metadata"), dict):
-        data["metadata"] = {}
-    if data["metadata"].get("category") == category:
-        return False
-    data["metadata"]["category"] = category
-    return True
-
-
 def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     if scope_id == "global":
         return _global_store().remove(name, purge=purge)
@@ -1122,7 +1038,7 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     if purge:
         shutil.rmtree(skill_dir)
         return {"name": name, "action": "purged", "scope": scope_id}
-    trash = _scope_trash_dir(scope)
+    trash = _checked_scope_trash_dir(scope)
     trash.mkdir(parents=True, exist_ok=True)
     target = path_safety.new_trash_path(trash, f"{scope_id}__{name}")
     _move_scoped_recovery(scope, scope_id, name, skill_dir, target, skill_dir)
@@ -1134,11 +1050,6 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 
 MAX_SCOPE_TRASH_ROWS = 500
-# New removals write a numeric serial in the same suffix older versions used
-# for a collision counter. The fixed-width timestamp follows the skill name.
-_TRASH_TAIL_RE = re.compile(
-    r"^(?P<name>.+)-(?P<stamp>\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}Z)(?:-(?P<copy>\d+))?$"
-)
 
 _TRASH_ORIGIN_SUFFIX = ".origin.json"
 _MAX_TRASH_ORIGIN_BYTES = 4096
@@ -1266,10 +1177,6 @@ def _agent_scope(scope_id: str) -> Scope:
     return scope
 
 
-def _scope_trash_dir(scope: Scope) -> Path:
-    return _checked_scope_trash_dir(scope)
-
-
 def _checked_scope_trash_dir(scope: Scope) -> Path:
     # The scope root may itself be reached through a symlinked home or agent
     # directory. Anchor trash below its resolved parent, then refuse a linked
@@ -1321,14 +1228,13 @@ def _parse_scope_trash_entry(scope_id: str, entry: Path) -> dict | None:
             return None
     except OSError:
         return None
-    match = _TRASH_TAIL_RE.match(entry.name[len(prefix):])
+    match = TRASH_TAIL_RE.match(entry.name[len(prefix):])
     if match is None:
         return None
     try:
         name = validate_skill_name(match.group("name"))
     except ValueError:
         return None
-    from datetime import datetime, timezone
 
     try:
         trashed = datetime.strptime(
@@ -1358,7 +1264,7 @@ def scope_trash_list(scope_id: str) -> list[dict]:
     result is bounded to ``MAX_SCOPE_TRASH_ROWS``.
     """
     scope = _agent_scope(scope_id)
-    trash = _scope_trash_dir(scope)
+    trash = _checked_scope_trash_dir(scope)
     if not trash.is_dir():
         return []
     try:
@@ -1403,7 +1309,7 @@ def _validated_scope_trash_entry(
     scope: Scope, scope_id: str, name: str, entry: dict
 ) -> Path:
     """Recheck the chosen trash child and its root immediately before restore."""
-    trash = _scope_trash_dir(scope)
+    trash = _checked_scope_trash_dir(scope)
     source = Path(entry["trash_path"])
     if source.parent != trash:
         raise StoreError(
@@ -1617,8 +1523,8 @@ def sync_skill(
             if not _snapshot_sync_target(dest, snapshot_data_dir, sid, name, force):
                 skipped.append({"scope": sid, "reason": "already exists (use force)"})
                 continue
-            stage = scope.base / f".{name}.skillsmgr-stage"
-            backup = scope.base / f".{name}.skillsmgr-backup"
+            stage = scope.base / f".{name}{STAGE_MARKER}"
+            backup = scope.base / f".{name}{BACKUP_MARKER}"
             try:
                 if stage.exists():
                     shutil.rmtree(stage)
@@ -1706,7 +1612,7 @@ def _sync_trash_path(scope: Scope, scope_id: str, name: str) -> Path:
         trash = _global_store().trash_dir
         trash.mkdir(parents=True, exist_ok=True)
         return path_safety.new_trash_path(trash, name)
-    trash = _scope_trash_dir(scope)
+    trash = _checked_scope_trash_dir(scope)
     trash.mkdir(parents=True, exist_ok=True)
     return path_safety.new_trash_path(trash, f"{scope_id}__{name}")
 
@@ -1754,16 +1660,13 @@ def restore_snapshot(scope_id: str, name: str, snapshot: str, *, expected: tuple
         raise unknown_scope_error(scope_id)
     content = read_snapshot(_global_store().data_dir, scope_id, name, snapshot)
     skill_dir = safe_scope_skill_path(scope, name)
-    md = skill_dir / "SKILL.md"
     with _scope_mutation_lock(skill_dir):
         _check_mutation_documents(skill_dir)
-        if not md.is_file():
-            if (skill_dir / "SKILL.md.disabled").is_file():
-                raise StoreError(f"skill '{name}' is disabled in scope '{scope_id}'; enable it first")
-            raise SkillNotFound(f"skill '{name}' has no SKILL.md in scope '{scope_id}'")
-        current = read_skill_text_strict(md, subject=f"skill '{name}' in scope '{scope_id}'")
-        check_edit_target(md, current, expected)
-        write_snapshot(_global_store().data_dir, scope_id, name, current)
+        md = require_enabled_document(skill_dir, name, scope_id=scope_id)
+        begin_document_restore(
+            md, _global_store().data_dir, scope_id, name,
+            subject=f"skill '{name}' in scope '{scope_id}'", expected=expected,
+        )
         try:
             atomic_write_text(md, content)
         except OSError as exc:

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["FrontmatterError", "parse_frontmatter", "dump_frontmatter"]
+__all__ = ["FrontmatterError", "parse_frontmatter", "dump_frontmatter", "split_document"]
 
 _DOC_MARKER = re.compile(r"^---(?:\s+#.*)?$")
 # ``key:`` optionally followed by a block-scalar header (``|``/``>`` plus
@@ -814,6 +814,23 @@ class _Parser:
                     out.append(c)
             i += 1
         return "".join(out)
+
+
+def split_document(text: str) -> tuple[str, str]:
+    """Split a document into ``(prefix, body)``.
+
+    ``prefix`` is the frontmatter block through its closing marker (original
+    line endings kept, one trailing newline) and ``body`` is what
+    :func:`parse_frontmatter` returns, so ``dump``-free callers can rewrite the
+    body and keep the block byte for byte.  Raises :class:`FrontmatterError`
+    when the document has no closed frontmatter block.
+    """
+    _, body = parse_frontmatter(text)
+    normalized = _normalize_crlf(text.removeprefix("\ufeff")).split("\n")
+    end = _find_closing_marker(normalized) if _DOC_MARKER.match(normalized[0].strip()) else None
+    if end is None:
+        raise FrontmatterError("document has no closed frontmatter block")
+    return "\n".join(text.split("\n")[: end + 1]) + "\n", body
 
 
 def _store_mapping_value(data: dict, key, value, idx: int) -> None:

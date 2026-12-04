@@ -33,6 +33,11 @@ def catalog_path(data_dir: str | Path) -> Path:
     return Path(data_dir) / CATALOG_DIRNAME / CATALOG_FILENAME
 
 
+def row_physical_path(row: dict) -> str | None:
+    """Where a scope row's skill really lives: ``physical_path``, else its listed ``path``."""
+    return row.get("physical_path") or row.get("path")
+
+
 def empty_catalog() -> dict:
     return {"version": _LEGACY_CATALOG_VERSION, "tags": {}, "profiles": {}}
 
@@ -204,7 +209,7 @@ def plan_hash(operation: str, targets: list[dict], options: dict | None = None) 
                 {
                     "name": item.get("name"),
                     "scope": item.get("scope"),
-                    "physical_path": item.get("physical_path") or item.get("path"),
+                    "physical_path": row_physical_path(item),
                     # Bind the reviewed bytes and state, not only the identity:
                     # a rewrite, toggle or changed sync destination after the
                     # preview makes the plan stale.

@@ -29,9 +29,6 @@ def document_observations(
     skill_dir: Path,
     text: str,
     frontmatter: dict,
-    *,
-    scope: str | None = None,
-    consumer: str | None = None,
 ) -> dict:
     """Return derived hashes, provenance, and frontmatter partitioning."""
     portable = {key: value for key, value in frontmatter.items() if key in PORTABLE_FRONTMATTER_KEYS}
@@ -44,7 +41,14 @@ def document_observations(
         "observed_at": now_iso(),
         "provenance": {
             "path": str(Path(skill_dir)),
-            "scope": scope,
-            "consumer": consumer,
+            "scope": None,
+            "consumer": None,
         },
     }
+
+
+def stamp_provenance(record: dict, scope: str, consumer: str) -> None:
+    """Name the scope and consumer a loaded record was observed through."""
+    if isinstance(record.get("provenance"), dict):
+        record["provenance"]["scope"] = scope
+        record["provenance"]["consumer"] = consumer

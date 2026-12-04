@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from skillsmgr import context
-from skillsmgr import scopes
+from skillsmgr import scopes, skill_create, snapshots
 
 
 class ScopeMutationTests(unittest.TestCase):
@@ -42,7 +42,7 @@ class ScopeMutationTests(unittest.TestCase):
             release = threading.Event()
             done = threading.Event()
             errors = []
-            real_parse = scopes.parse_frontmatter
+            real_parse = skill_create.parse_frontmatter
 
             def pause(text):
                 entered.set()
@@ -64,7 +64,7 @@ class ScopeMutationTests(unittest.TestCase):
                 finally:
                     done.set()
 
-            with mock.patch.object(scopes, "parse_frontmatter", side_effect=pause):
+            with mock.patch.object(skill_create, "parse_frontmatter", side_effect=pause):
                 first = threading.Thread(target=edit)
                 second = None
                 first.start()
@@ -192,9 +192,11 @@ class ScopeMutationTests(unittest.TestCase):
             snapshot = write_snapshot(snapshot, "agents", "demo", (directory / "SKILL.md").read_text())
             entered, release, done = threading.Event(), threading.Event(), threading.Event()
             errors = []
-            real_read = scopes.read_skill_text_strict
+            real_read = snapshots.read_skill_text_strict
 
             def paused_read(*args, **kwargs):
+                if kwargs["subject"].startswith("snapshot"):
+                    return real_read(*args, **kwargs)
                 entered.set()
                 if not release.wait(5):
                     raise AssertionError("restore not released")
@@ -211,7 +213,7 @@ class ScopeMutationTests(unittest.TestCase):
                     if finished:
                         finished.set()
 
-            with mock.patch.object(scopes, "read_skill_text_strict", side_effect=paused_read):
+            with mock.patch.object(snapshots, "read_skill_text_strict", side_effect=paused_read):
                 first = threading.Thread(target=run, args=(lambda: scopes.restore_snapshot("agents", "demo", snapshot),))
                 second = None
                 first.start()
