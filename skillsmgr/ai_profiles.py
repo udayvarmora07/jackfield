@@ -10,7 +10,7 @@ from pathlib import Path
 from . import adapters, catalog, scopes
 from .ai import AiError, AiRun, untrusted_block
 from .ai_concise import _guard_available
-from .ai_skills import _listing_text
+from .ai_skills import DESCRIPTION_CAP, _listing_text
 from .ai_runs import save_run
 from .ai_parse import estimate_flag
 from .context import bound_store
@@ -139,7 +139,7 @@ def _signals(project: Path, roots: list[Path]) -> dict:
 
 def _redact_description(text: str) -> str:
     return ' '.join('[path]' if any(c in word for c in ('/', '\\', '~', ':')) else word
-                    for word in text.split())[:1536]
+                    for word in text.split())[:DESCRIPTION_CAP]
 
 
 def _usable_record(record: dict) -> bool:

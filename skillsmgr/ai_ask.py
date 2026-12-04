@@ -17,6 +17,7 @@ from .ai_parse import answer_field, clip, estimate_flag, items
 
 MAX_QUESTION = 500
 MAX_SENT = 300
+DESCRIPTION_CHARS = 300
 MAX_MATCHES = 8
 _SYSTEM = (
     "You help a developer find skills in their own AI coding-agent skill library. "
@@ -75,7 +76,7 @@ def _matches(answer, library: dict[str, dict], sent: list[str]) -> tuple[list[di
             invented += 1
             continue
         matches.append({"name": name, "scopes": library[name]["scopes"],
-                        "description": library[name]["description"][:300],
+                        "description": library[name]["description"][:DESCRIPTION_CHARS],
                         "why": clip(item.get("why"), 300)})
     return matches[:MAX_MATCHES], invented
 
@@ -92,7 +93,7 @@ def ask_library(data_dir: Path, payload: dict) -> dict:
         raise AiError("no enabled, readable skills to search", "ai-input")
     sent = _narrow(library, question)
     listing = "\n".join(f"- {n} [{', '.join(str(s) for s in library[n]['scopes'])}]: "
-                        f"{library[n]['description'][:300]}" for n in sent)
+                        f"{library[n]['description'][:DESCRIPTION_CHARS]}" for n in sent)
     run = AiRun(data_dir, "ask-library", estimate_only=estimate_flag(payload))
     request = ("Skill listing:\n" + untrusted_block("skill-listing", listing)
                + "\n\nQuestion:\n" + untrusted_block("question", question)
@@ -104,7 +105,7 @@ def ask_library(data_dir: Path, payload: dict) -> dict:
     result = {**plan, "kind": "ask-library", "scope": scope_id, "question": question,
               "searched": len(library), "sent": len(sent),
               "shortlist": sent,
-              "egress": [f"Your question and the names and first 300 description characters of "
+              "egress": [f"Your question and the names and first {DESCRIPTION_CHARS} description characters of "
                          f"{len(sent)} skills go to {where}. No skill bodies are sent."],
               "run": run.label()}
     if answer is not None:

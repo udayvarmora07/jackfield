@@ -391,6 +391,10 @@ def _usage_path(data_dir: Path) -> Path:
     return _ai_dir(data_dir) / "usage.jsonl"
 
 
+def _retention_cutoff(today: str) -> str:
+    return (date.fromisoformat(today) - timedelta(days=90)).isoformat()
+
+
 def _today() -> str:
     return time.strftime("%Y-%m-%d", time.gmtime())
 
@@ -460,7 +464,7 @@ def _prune_usage(path: Path, cutoff: str) -> None:
 def usage_summary(data_dir: Path) -> dict:
     """Today's recorded calls and tokens (UTC day), from the ledger."""
     today = _today()
-    cutoff = (date.fromisoformat(today) - timedelta(days=90)).isoformat()
+    cutoff = _retention_cutoff(today)
     path = _usage_path(data_dir)
     calls = input_tokens = output_tokens = 0
     try:
@@ -522,7 +526,7 @@ def _active_reservations(data_dir: Path) -> int:
 
 def _today_input_tokens(data_dir: Path) -> int:
     today = _today()
-    cutoff = (date.fromisoformat(today) - timedelta(days=90)).isoformat()
+    cutoff = _retention_cutoff(today)
     try:
         return _usage_counts(_usage_path(data_dir), today, cutoff)[1]
     except OSError:
@@ -620,12 +624,11 @@ def extract_json(text: str):
     """Parse the first JSON object or array in a model answer."""
     if not isinstance(text, str):
         raise AiError("the model returned no text", "ai-bad-output", 502)
-    cleaned = text
     decoder = json.JSONDecoder()
-    for index, char in enumerate(cleaned):
+    for index, char in enumerate(text):
         if char in "{[":
             try:
-                value, _end = decoder.raw_decode(cleaned, index)
+                value, _end = decoder.raw_decode(text, index)
             except ValueError:
                 continue
             return value
@@ -751,10 +754,6 @@ def _error_info(raw: bytes) -> tuple[str, set]:
     # Never echo anything shaped like a key back to the UI.
     message = re.sub(r"(sk|key|AIza)[-_A-Za-z0-9]{12,}", "[redacted]", message)
     return message[:300], _error_codes(err)
-
-
-def _error_detail(raw: bytes) -> str:
-    return _error_info(raw)[0]
 
 
 _THOUGHT_OUT = ("the model spent its whole output allowance thinking and wrote no answer; "

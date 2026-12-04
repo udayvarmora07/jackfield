@@ -9,7 +9,7 @@ from . import scopes, validator
 from .loader import scan_dir
 from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import save_run
-from .ai_skills import (MAX_LISTED, _egress, _generation_request, _GEN_SYSTEM, _hidden,
+from .ai_skills import (DESCRIPTION_CAP, MAX_LISTED, _egress, _generation_request, _GEN_SYSTEM, _hidden,
                         _listing_text, _route, normalize_prompts)
 from .ai_parse import answer_field, estimate_flag, items
 
@@ -56,7 +56,7 @@ def _scope_listing(scope: str, *, routing: bool = True) -> tuple[dict, set, Path
         if not isinstance(name, str) or name in seen or _hidden(record):
             continue
         seen.add(name)
-        entries.append({'name': name, 'description': _listing_text(record)[:1536]})
+        entries.append({'name': name, 'description': _listing_text(record)[:DESCRIPTION_CAP]})
     if len(entries) >= MAX_LISTED:
         raise AiError('scope has no room for a draft in the routing test', 'ai-input')
     listing = {'scope': scope, 'entries': entries, 'hidden': len(records) - len(entries),
