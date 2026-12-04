@@ -147,6 +147,9 @@ class InstallShTests(unittest.TestCase):
 
     def test_venv_install_links_a_working_command(self):
         self.add_fake("python3", FAKE_PYTHON)
+        startup_files = (".bashrc", ".zshrc", ".profile", ".bash_profile")
+        for name in startup_files:
+            (self.home / name).write_text("# mine\n", encoding="utf-8")
         out = self.run_sh("--source").stdout
         prefix = self.home / ".local/share/skill-control-plane/venv"
         link = self.home / ".local/bin/skills-mgr"
@@ -160,7 +163,9 @@ class InstallShTests(unittest.TestCase):
         self.assertIn("installed: skills-mgr 9.9.9", out)
         # PATH does not contain ~/.local/bin here, and the rc files stay untouched.
         self.assertIn('export PATH="', out)
-        self.assertEqual(sorted(p.name for p in self.home.iterdir()), [".local"])
+        self.assertEqual(sorted(p.name for p in self.home.iterdir()), sorted((".local", *startup_files)))
+        for name in startup_files:
+            self.assertEqual((self.home / name).read_text(encoding="utf-8"), "# mine\n")
 
     def test_xdg_data_home_and_explicit_dirs_are_honoured(self):
         self.add_fake("python3", FAKE_PYTHON)
@@ -336,15 +341,19 @@ class InstallShTests(unittest.TestCase):
 
     # --- structure --------------------------------------------------------
 
-    def test_script_body_runs_only_from_its_last_line(self):
-        # `curl | sh` on a cut-short download must not execute half a script.
-        lines = [l for l in INSTALL_SH.read_text(encoding="utf-8").splitlines() if l.strip()]
-        self.assertEqual(lines[-1], 'main "$@"')
+    def test_a_cut_short_download_runs_nothing(self):
+        # `curl | sh` on a truncated download must not execute half a script.
+        self.add_fake("uv", FAKE_UV)
+        lines = INSTALL_SH.read_text(encoding="utf-8").rstrip().splitlines()
+        env = {"PATH": str(self.bin), "HOME": str(self.home),
+               "FAKE_LOG": str(self.log), "FAKE_STATE": str(self.state)}
+        subprocess.run(["/bin/sh"], input="\n".join(lines[:-1]) + "\n", env=env,
+                       capture_output=True, text=True, timeout=60)
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(list(self.home.iterdir()), [])
 
-    def test_script_never_edits_shell_startup_files(self):
+    def test_script_never_pipes_into_another_shell(self):
         text = INSTALL_SH.read_text(encoding="utf-8")
-        for rc in (".bashrc", ".zshrc", ".profile", ".bash_profile"):
-            self.assertNotIn(rc, text)
         self.assertNotIn("| sh", text.split("set -eu", 1)[1])
 
     @unittest.skipUnless(shutil.which("shellcheck"), "shellcheck not installed")

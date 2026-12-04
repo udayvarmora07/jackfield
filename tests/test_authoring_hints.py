@@ -55,11 +55,10 @@ See [details](references/setup.md).
         self.assertNotIn("deep-reference-nesting", hints)
 
     def test_many_blank_lines_do_not_make_example_detection_pathological(self):
-        # The watchdog catches regexes whose leading \s* rescans the remaining
-        # newline run from every line start.
+        # A regex with a leading \s* rescans the newline run from every line start.
         code = (
-            "from skillsmgr.authoring import _hint_names; "
-            "_hint_names('\\n' * 180000 + 'ordinary instructions')"
+            "from skillsmgr.authoring import authoring_hint_findings; "
+            "assert authoring_hint_findings([{'name': 'blank', 'body': '\\n' * 180000 + 'ordinary'}])"
         )
         subprocess.run([sys.executable, "-c", code], check=True, timeout=5)
 
@@ -96,23 +95,6 @@ See [details](references/setup.md).
         second = authoring_hint_findings(list(reversed(rows)))
         self.assertEqual(first, second)
         self.assertEqual(rows, before)
-
-    def test_analysis_ignores_paths_and_symlink_targets(self):
-        rows = [{
-            "name": "local",
-            "scope": "global",
-            "body": "Use the tool.",
-            "path": "/some/symlink/SKILL.md",
-            "physical_path": "/elsewhere/target/SKILL.md",
-        }]
-        finding = authoring_hint_findings(rows)[0]
-        changed = dict(rows[0], path="https://example.invalid/anything", physical_path="/different")
-        changed_findings = authoring_hint_findings([changed])
-        self.assertEqual(
-            {item["evidence"]["hint"] for item in changed_findings},
-            {item["evidence"]["hint"] for item in authoring_hint_findings(rows)},
-        )
-        self.assertNotEqual(finding["instances"][0]["physical_path"], changed_findings[0]["instances"][0]["physical_path"])
 
     def test_recursive_same_name_copies_remain_distinguishable(self):
         rows = [

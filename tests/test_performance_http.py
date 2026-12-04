@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -14,7 +15,6 @@ from unittest import mock
 
 from skillsmgr import context
 from skillsmgr import scopes
-from skillsmgr import webapp
 from skillsmgr.store import Store
 from smoke_fixtures import start_server, stop_server
 
@@ -75,10 +75,11 @@ class PerformanceHTTPTests(unittest.TestCase):
                     self.assertIn("ONLY_IN_THE_BODY", full[0]["body"])
                 self.assertTrue(all("body" not in row for row in light))
                 # body=0 is the list view: it also drops the parsed frontmatter
-                # maps (2026-11-20).  Every other field is unchanged; read-time
-                # timestamps can change between requests.
-                omitted = set(webapp._LIST_VIEW_OMITTED) | {"observed_at"}
-                self.assertTrue(all(not (omitted - {"observed_at"}) & set(row) for row in light))
+                # maps.  Every other field is unchanged; read-time timestamps
+                # can change between requests.
+                heavy = {"body", "portable_frontmatter", "frontmatter_extensions"}
+                self.assertTrue(all(not heavy & set(row) for row in light))
+                omitted = heavy | {"observed_at"}
 
                 def stable(rows):
                     return [{key: value for key, value in row.items()
@@ -195,7 +196,6 @@ class PerformanceHTTPTests(unittest.TestCase):
                     self.assertTrue(scan_started.wait(5))
                     # The real coalescer joins all three HTTP requests. Poll a
                     # bounded condition instead of relying on scheduler sleep.
-                    import time
                     deadline = time.monotonic() + 5
                     joined = False
                     while time.monotonic() < deadline:

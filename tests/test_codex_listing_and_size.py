@@ -1,4 +1,4 @@
-"""Round 2: Codex's skill-listing budget and OpenCode's tool-output truncation.
+"""Codex's skill-listing budget and OpenCode's tool-output truncation.
 
 openai/codex#19679: Codex reserves 2% of the model's context window for the
 skill listing (8,000 characters when the window is unknown) and truncates
@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import hygiene, loader
+from skillsmgr import hygiene, hygiene_opencode, loader
 
 DOC = "---\nname: {n}\ndescription: {d}\n---\n{b}\n"
 
@@ -146,10 +146,11 @@ class OpenCodeTruncationTests(_Fixture):
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "needs FIFOs")
     def test_a_fifo_document_is_never_opened_for_a_blocking_read(self):
-        from skillsmgr.hygiene_opencode import _document_size
-        fifo = self.home / "pipe"
-        os.mkfifo(fifo)
-        self.assertIsNone(_document_size(fifo))
+        folder = self.home / "piped"
+        folder.mkdir()
+        os.mkfifo(folder / "SKILL.md")
+        record = {"name": "piped", "scope": "agents", "path": str(folder), "body": "line\n" * 2100}
+        self.assertEqual(hygiene_opencode.opencode_size_findings([record]), [])
 
     def test_a_scope_opencode_does_not_read_is_not_flagged(self):
         self.skill("big", "Use when big.", body="line\n" * 2100)

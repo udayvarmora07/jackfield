@@ -35,12 +35,11 @@ class PeerUserTests(unittest.TestCase):
         path.write_text(HEADER + "".join(rows), encoding="ascii")
         return (str(path),)
 
-    def test_address_spelling_matches_the_kernel(self):
-        self.assertEqual(web_security._proc_address("127.0.0.1", 8765), "0100007F:223D")
-        self.assertEqual(
-            web_security._proc_address("::1", 80), "00000000000000000000000001000000:0050"
-        )
-        self.assertIsNone(web_security._proc_address("not-an-ip", 1))
+    def test_ipv6_rows_are_matched_in_the_kernel_spelling(self):
+        loopback = "00000000000000000000000001000000"
+        tables = self._table(_row(loopback + ":9C40", loopback + ":0050", 4242))
+        self.assertEqual(connection_owner_uid(("::1", 40000), ("::1", 80), tables=tables), 4242)
+        self.assertIsNone(connection_owner_uid(("not-an-ip", 1), ("::1", 80), tables=tables))
 
     def test_the_client_row_is_matched_not_the_servers(self):
         client, server = ("127.0.0.1", 40000), ("127.0.0.1", 8765)

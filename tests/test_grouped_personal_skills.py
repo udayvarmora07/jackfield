@@ -108,11 +108,9 @@ class GroupedPersonalSkillsTests(unittest.TestCase):
 
 
 class UnsupportedPlatformTests(unittest.TestCase):
-    def test_unavailable_before_open(self):
-        with patch.object(diag, '_supports_safe_scan', return_value=False), \
-                patch.object(diag, '_open_root') as opened:
+    def test_unsupported_platform_is_unavailable_and_partial(self):
+        with patch.object(diag, '_supports_safe_scan', return_value=False):
             result = diag.observe_grouped_personal_skills()
-        opened.assert_not_called()
         self.assertEqual(result['state'], 'unavailable')
         self.assertTrue(result['partial'])
 

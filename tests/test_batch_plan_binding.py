@@ -1,10 +1,4 @@
-"""A batch plan is bound to the content and state it previewed (P3 decision).
-
-Before 2026-11-07 the plan id hashed only ``(name, scope, physical_path)``, so
-a preview stayed valid after the document it described was rewritten, toggled
-or -- for sync -- after the destination copy it would overwrite changed.  The
-user approved one set of bytes and the batch acted on another.
-"""
+"""A batch plan is bound to the content and state it previewed."""
 import json
 import os
 import tempfile
@@ -198,10 +192,14 @@ class BatchPlanBindingTests(unittest.TestCase):
         (self.agents / "demo").symlink_to(outside, target_is_directory=True)
         row = {"name": "demo", "scope": "agents", "path": str(self.agents / "demo"),
                "physical_path": str(outside), "read_only": True}
-        with mock.patch.object(batch, "reviewed_tree_hash") as hashed:
+        target = self.target()
+        # A real scan leaves the link out, so inject the row a racing scan could return.
+        records = scopes.list_all() + [row]
+        with mock.patch.object(scopes, "list_all", return_value=records), \
+                mock.patch.object(batch, "reviewed_tree_hash", wraps=batch.reviewed_tree_hash) as hashed:
             with self.assertRaises(webapp.StoreError):
-                batch._sync_destinations("demo", {"to_scopes": ["agents"]}, [row])
-            hashed.assert_not_called()
+                batch.preview({"operation": "sync", "targets": [target], "to_scopes": ["agents"]})
+        self.assertNotIn(outside.resolve(), [Path(call.args[0]).resolve() for call in hashed.call_args_list])
 
     def test_malformed_skill_can_be_trashed(self):
         self.document().write_text("---\nname: [broken\n---\nbody\n")

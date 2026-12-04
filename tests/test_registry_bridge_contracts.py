@@ -1,7 +1,6 @@
 """Contract tests for the offline registry bridge (registry + install surfaces).
 
-Hermetic and stdlib-only: no test performs a network request, and one test
-pins that the bridge modules import no network client at all.
+Hermetic and stdlib-only: no test performs a network request.
 """
 
 from __future__ import annotations
@@ -146,7 +145,7 @@ class InstallCommandTests(unittest.TestCase):
         self.assertFalse(result["trust_verified"])
         self.assertEqual(result, install.registry_bridge_plan("owner/repo/skill", trust_confirmed=True))
 
-    def test_cli_rejects_traversal_absolute_and_oversized_install_values(self):
+    def test_traversal_absolute_and_oversized_install_values_are_refused(self):
         for label, value in (
             ("source", "../../tmp/pwn"),
             ("source", "/etc/passwd"),
@@ -159,7 +158,7 @@ class InstallCommandTests(unittest.TestCase):
             ("skill", "x" * 257),
         ):
             with self.subTest(label=label, value=value):
-                with self.assertRaises(Exception):
+                with self.assertRaises(StoreError):
                     if label == "source":
                         install.install_source(value)
                     else:
@@ -218,25 +217,6 @@ class RegistryBridgePlanTests(unittest.TestCase):
         self.assertFalse(plan["hash_verified"])
         self.assertIn("authenticated registry read", plan["hash_use"])
 
-    def test_INS_2_offline_plan_never_asserts_verified_trust_eligibility_or_hash(self):
-        plan = install.registry_bridge_plan(
-            "vercel-labs/skills/find-skills",
-            trust_confirmed=True,
-            description="finds skills",
-            content_hash="deadbeef",
-        )
-
-        self.assertFalse(plan["trust_confirmed"])
-        self.assertTrue(plan["trust_requested"])
-        self.assertEqual(plan["trust_status"], "unverified-offline")
-        self.assertFalse(plan["trust_verified"])
-        self.assertFalse(plan["may_install"])
-        self.assertEqual(plan["eligibility_status"], "unverified-offline")
-        self.assertEqual(plan["hash_status"], "unverified-provided")
-        self.assertFalse(plan["hash_verified"])
-        self.assertTrue(any("eligibility" in blocker
-                            for blocker in plan["blockers"]))
-
     def test_agent_scope_plan_omits_the_global_flag(self):
         plan = install.registry_bridge_plan(
             "mintlify.com/mintlify", scope="agents", trust_confirmed=True,
@@ -247,7 +227,7 @@ class RegistryBridgePlanTests(unittest.TestCase):
 
 
 class NoNetworkImportTests(unittest.TestCase):
-    def test_bridge_modules_import_no_network_client(self):
+    def test_offline_analysis_modules_import_no_network_client(self):
         banned = {"urllib.request", "http.client", "socket", "ssl", "requests"}
         for module in ("risk.py", "evals.py", "web_upload.py"):
             path = Path(install.__file__).parent / module

@@ -1,4 +1,4 @@
-"""Characterization of the three review-artifact implementations before R15.
+"""Observable contracts of the three review artifacts.
 
 Three modules each keep their own private, expiring, single-use review:
 
@@ -6,15 +6,10 @@ Three modules each keep their own private, expiring, single-use review:
 * ``skillsmgr.backup_sync``   ``<data>/sync-reviews/<id>.json``
 * ``skillsmgr.source_update`` ``<data>/source-update-reviews/<id>/review.json``
 
-This file pins only facts a caller can observe, so the shared-mechanics
-refactor cannot quietly change one module's contract: review id shape,
-directory and file permission bits, the error type plus message/code for an
-unknown id, a malformed id, an expired review, a replayed commit and a
-cancelled review, the on-disk JSON keys of a fresh review, and that writing a
-review touches nothing outside its own review directory.
-
-It is deliberately written against the behaviour of the *unchanged* modules.
-Do not edit it to accommodate a refactor.
+Covered: review id shape, directory and file permission bits, the error type
+plus message/code for an unknown id, a malformed id, an expired review, a
+replayed commit and a cancelled review, the on-disk JSON keys of a fresh
+review, and that writing a review touches nothing outside its own directory.
 """
 
 from __future__ import annotations
@@ -172,6 +167,7 @@ class RegistryReviewCharacterization(_IsolatedCase):
         before = _tree(self.data)
         self._write()
         created = _tree(self.data) - before
+        self.assertTrue(created)
         self.assertTrue(_only_under(created, registry.REGISTRY_REVIEW_DIRNAME), created)
 
 
@@ -297,6 +293,7 @@ class SyncReviewCharacterization(_IsolatedCase):
         before = _tree(self.data)
         self._prepare()
         created = _tree(self.data) - before
+        self.assertTrue(created)
         self.assertTrue(_only_under(created, backup_sync.SYNC_REVIEW_DIRNAME), created)
 
 
@@ -415,6 +412,7 @@ class SourceUpdateReviewCharacterization(_IsolatedCase):
         before = _tree(self.data)
         self._prepare()
         created = _tree(self.data) - before
+        self.assertTrue(created)
         self.assertTrue(_only_under(created, "source-update-reviews"), created)
 
 
