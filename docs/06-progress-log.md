@@ -7,6 +7,32 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-04 — Repository organization and cleanup
+
+**[NOTE]** The build progress and UX review now sit beside the redesign plan
+in `docs/redesign-build/`. The project status pages, task tracker and
+redesign index link to the new locations. The two original bodies were
+verified after rebasing their links and adding document headers. All 20 local
+project status HTML file and anchor links resolved.
+
+The original 429-line loop-engineering report was restored byte-for-byte
+from `def659c` to @docs/archive/loop-engineering-findings-2026-09-09.md.
+The build spec now records that the handoff was added on 2026-11-28.
+
+A read-only duplicate scan of a clean Git snapshot found 30 repeated copies
+totaling 1,218,450 file bytes. The copies include assets required at their
+own paths and evidence retained under separate records. The cache review
+checked Git ignore state, directory and file types, Ruff's cache signature,
+Python bytecode headers against source files, and open file descriptors.
+It removed 21 generated files totaling 40,909 bytes from three local cache
+directories. [fdupes 2.4.0](https://github.com/adrianlopezroche/fdupes/releases/tag/v2.4.0)
+
+Python discovery ran 2,683 tests with 13 skips. Both smokes, compilation,
+Ruff, complexity, documentation and design-token checks passed. The pinned
+wheel and sdist built and installed cleanly. The two Python bytecode files
+recreated during discovery were also verified against their sources and
+cleared.
+
 ## 2026-12-04 — Codebase untangling continuation
 
 **[NOTE]** The Codex worktree replays the five resolved conflicts from the
@@ -212,7 +238,7 @@ copy, tree and destination. Editing the fixture after preview returned
 kept the source bytes unchanged. The final run passed 163 Chromium
 scenarios with CSS coverage, the focused Firefox regression, Python 3.12
 discovery with 2,669 tests, both smokes, and clean wheel and sdist
-installs. See @ux-review.md.
+installs. See @docs/redesign-build/ux-review.md.
 
 ## 2026-11-30 — Offline v58 board preview
 
@@ -241,7 +267,7 @@ result before sending. Saving a different endpoint drops the stored key
 unless a replacement is supplied. The final run passed 162 Chromium
 scenarios with CSS coverage and the focused Firefox regression. Python
 3.12 discovery ran 2,667 tests, and both clean package installs passed.
-See @ux-review.md.
+See @docs/redesign-build/ux-review.md.
 
 ## 2026-11-30 — Tool action assertions in eval imports
 
@@ -320,7 +346,7 @@ The copy selector now stays beside its label and the first document
 paragraph moved about 30 px higher in the checked fixture. At 390 px the
 selector stayed 44 px tall and the page had no horizontal overflow. The
 board’s desktop layout adapts at 390 px. The live screen uses a place grid
-and a bottom sheet for the selected square. See @ux-review.md.
+and a bottom sheet for the selected square. See @docs/redesign-build/ux-review.md.
 
 The same walkthrough found that reviewing a selected OpenCode comparison
 opened Codex. The reader now checks that the replacement panel represents
@@ -507,7 +533,7 @@ AI evidence and artifact verification passed.
 The F5 keyboard sample verified the leave guard at both widths and in
 both themes, and Save and Undo in one combination. The T3 keyboard sample
 verified preview, save and Undo at 390 px dark and 1440 px light, with
-invalid paths checked at the phone size. [UX review](../ux-review.md)
+invalid paths checked at the phone size. [UX review](redesign-build/ux-review.md)
 
 ## 2026-11-30 — Real-wheel distribution rename rehearsal
 
@@ -540,7 +566,7 @@ transition evidence remain open.
 in both themes. Tab reached Refresh and Enter updated the row, cleared the
 notice and returned focus to the Skills heading. The two dark variants
 captured the transient row highlight. File hashes matched in all four
-variants. [UX review](../ux-review.md)
+variants. [UX review](redesign-build/ux-review.md)
 
 ## 2026-11-30 — Phase 8 tracking, first launch and search comparisons
 
@@ -558,7 +584,7 @@ the boards. Skills captures include a held scan, its welcome card, a
 filesystem with no skills and a notice after a real synthetic file
 rename. The `code` search sample confirmed agent labels can promote
 unrelated skills. A synthetic Improve a description proposal was used to
-compare the tool page layout. No provider calls were made. [Review](../ux-review.md)
+compare the tool page layout. No provider calls were made. [Review](redesign-build/ux-review.md)
 
 ## 2026-11-30 — Phase 8 Orca speech spot checks
 
@@ -574,7 +600,7 @@ and tracking again after Undo. The Skills table lost and regained the
 Cursor column, and hash checks confirmed that its files stayed intact.
 The F2 square's pressed state describes the open panel, which was adding
 an ambiguous cue alongside the copy's On state. The review records that
-finding and the remaining physical-device checks. [Review](../ux-review.md)
+finding and the remaining physical-device checks. [Review](redesign-build/ux-review.md)
 
 The Q8 record and status boards now agree on the November 28 decision to
 include the existing handoff. Q9 still covers refreshing it from the
@@ -593,7 +619,7 @@ details are visible in the comparison after a version is selected and
 before any write. The switched-off AI tool was tested from bookmarks.
 It can be turned on and undone on the selected route. The board's longer
 explanation and the indistinguishable initial version previews are open
-review findings. [Review and walkthrough](../ux-review.md)
+review findings. [Review and walkthrough](redesign-build/ux-review.md)
 
 The isolated Orca preflight emitted speech text without an audio server.
 In the app, Firefox stalled after loading. Chrome emitted the Skills
@@ -615,7 +641,7 @@ synthetic Trash message wrapped from about nine lines to two at 390 px
 while keeping the actions visible. The typo and populated Trash board
 comparisons added evidence for the missing-skill recovery and Restore
 flows. Physical phones, the F2 and T1 speech checks, and the maintainer's
-review and walkthrough are still open. [Review and walkthrough](../ux-review.md)
+review and walkthrough are still open. [Review and walkthrough](redesign-build/ux-review.md)
 
 All 148 Chromium scenarios passed with CSS coverage against frozen
 production assets. Headed Chrome passed at actual 200% and 400% zoom.
@@ -643,7 +669,7 @@ check and found zero automated axe violations in 20 sampled states. The
 review records the reproducible New skill offline retry blocker and
 differences in Settings, What to track and global search. Physical phones,
 the F2 and T1 Orca walkthroughs, S9 and the maintainer's five-task trial
-remain open. [Review and walkthrough](../ux-review.md)
+remain open. [Review and walkthrough](redesign-build/ux-review.md)
 
 ## 2026-11-30 — Release brand checks
 
@@ -1077,7 +1103,7 @@ index update after a successful move returns the actual Trash path.
 
 **[NOTE]** The integration includes the four-artifact review corrections and
 the Skill page, Editor, New skill page and per-skill diagnosis completed so
-far. Saving an edited skill to a new location remains open in @build-progress.md.
+far. Saving an edited skill to a new location remains open in @docs/redesign-build/build-progress.md.
 
 ## 2026-11-27 — Exact Skill page documents and Details
 
@@ -1094,7 +1120,7 @@ and per-skill diagnosis. The reader reuses the Skills table’s checked changes.
 Editor writes and Undo verify an exact folder and document hash. The create
 preview uses the same serializer as the write, and the diagnosis distinguishes
 observed settings from unknown runtime behavior. The open acceptance items are
-recorded in @build-progress.md.
+recorded in @docs/redesign-build/build-progress.md.
 
 ## 2026-11-27 — Phase 3 status check
 
@@ -1128,7 +1154,7 @@ panel. The phone-width list shows one agent and opens a modal sheet. The
 artifact review checked the approved local v13 tokens and v58 boards against
 the implementation and consulted the corresponding Claude session records.
 It fixed wrapped agent-folder headers and keyboard focus after choosing a
-“Did you mean” search suggestion. See @build-progress.md.
+“Did you mean” search suggestion. See @docs/redesign-build/build-progress.md.
 
 **[NOTE]** The table uses existing checked batch operations and exact Trash
 entries for copy changes. Regression cases exercise a populated folder
@@ -1149,7 +1175,7 @@ redirects, shared dialog and Undo components, search and command palette, and
 Not found screen. Existing Agents overview and Sync map workflows are
 available from Skills views during the transition. Browser regression checks
 cover search and navigation, including clearing URL filters on return to
-plain Skills. See @build-progress.md for local and integration status.
+plain Skills. See @docs/redesign-build/build-progress.md for local and integration status.
 
 **[NOTE]** The Python 3.11–3.14 suites and 78 Chromium scenarios passed
 locally, along with smoke, static, HTTP and packaging checks. Search and Not
@@ -1174,7 +1200,7 @@ The app uses the approved Jackfield lockup and monochrome agent marks, and
 ships the IBM Plex subsets with their licence. The contrast and package checks
 cover the new assets. The Turned off filter now includes mixed-state copies,
 and Contradiction check recognises unqualified tabs versus spaces directives.
-See @build-progress.md for the remaining screen work.
+See @docs/redesign-build/build-progress.md for the remaining screen work.
 
 **[NOTE]** The browser fixture now runs from an empty project inside its
 temporary home. The existing checkout's installed project skills were changing

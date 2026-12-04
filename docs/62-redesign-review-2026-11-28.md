@@ -100,7 +100,7 @@ open. The checked-in boards were compared by markup, copy, and widths.
 **[NOTE]** Sources: the approved boards in `designs/final/`, @DESIGN.md,
 `design/tokens.json`, @docs/61-redesign-build-spec-2026-11-27.md and its
 `docs/redesign-build/` detail, @requirements.md, @ux-brief.md,
-@design-brief.md and @build-progress.md. The app ran from
+@design-brief.md and @docs/redesign-build/build-progress.md. The app ran from
 `tools/e2e_v2/run.py --pilot` against a sandboxed fixture home. It was
 checked at 390, 1280, 1440 and 1920 px in light and dark themes, using both
 the keyboard and the mouse.
@@ -263,7 +263,7 @@ the repository. The fidelity comparison therefore used the board source
     (Settings still shows "Connected" without a test, `ai-center.js:551`)
     and S14–S19 (What to track).
 - **Phase 5 landed before review.** It is on `main` while
-  @build-progress.md says "ready for the maintainer's review".
+  @docs/redesign-build/build-progress.md says "ready for the maintainer's review".
 - **The handoff package was committed in `3c67c42`**: 169 files and 27.6 MiB
   in a public repository, including a 13.7 MB zip that duplicates the
   folder.

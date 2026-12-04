@@ -33,7 +33,7 @@ Advanced area for everything else.
 | 2 | Approved boards, canvas **v58** | Layout, copy, states and behaviour of every screen | `designs/final/light/` and `designs/final/dark/` (25 + 25 `.dc.html`). The export README records four boards with normalized sample home paths. [Claude UI and UX canvas](https://claude.ai/artifact/2bRpEoQ192WY2Tp7dYsXdq#page-dcb81aee8d83) |
 | 3 | Briefs | Flows F1–F9, T1–T9, screen inventory S1–S19, the tracking backend contract | `ux-brief.md`, `design-brief.md`, `requirements.md`, `ui-progress.md` (repository root; the last two committed 2026-11-27, Q8) |
 | 4 | This spec | How to build it here: files, routes, data, phases, tests | `docs/redesign-build/` |
-| 5 | Handoff package 2026-11-26 | Decisions log and history | `handoff/` (untracked). **Stale where it disagrees with 1–2**: it describes DS v11, 14 screens and "Skills Manager" |
+| 5 | Handoff package 2026-11-26 | Decisions log and history | `handoff/` (tracked since 2026-11-28). It describes DS v11, 14 screens and "Skills Manager". See Q8 and Q9 in [Open questions and risks](redesign-build/09-open-questions-and-risks.md) for the current source and refresh decisions. |
 
 **[NOTE]** Where an Agent tracking board (`ATA-*`/`ATD-*`) changes a main screen
 (S1, S9, S10, S11), the Agent tracking board is the current one

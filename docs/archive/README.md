@@ -74,3 +74,10 @@ The source-entry comparison verified all 136 task sections and 99 progress
 sections survive byte-for-byte in either their original file or these new
 archives. The live task tracker retains the original 15 gated/deferred entries,
 including historical overlaps; archived checkboxes are historical copies.
+
+## Engineering reports
+
+- [Loop-engineering findings, 8–9 September 2026](loop-engineering-findings-2026-09-09.md)
+  preserves the original 429-line campaign report from `def659c`, including
+  the baseline, dispositions and regression evidence cited in the archived
+  task and progress logs. It retains its original report headers.
