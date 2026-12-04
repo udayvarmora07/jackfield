@@ -77,6 +77,11 @@ Jack.feature({
       this.showSkillView("edit");
       this.$nextTick(() => { this.growArea(); const d = document.getElementById("ed-desc"); if (d) d.focus(); });
     },
+    editLeaveGuard(next) {
+      if (!this.editDirty || (next.page === "skill" && next.name === this.edit.name && next.screen === "edit")) return null;
+      return { title: "Discard your changes?", lines: ["You have unsaved changes to “" + this.edit.name + "”."],
+        cancel: "Keep editing", confirm: "Discard changes", onConfirm: () => { this.edit = null; Router.go(next.href); } };
+    },
     openAiDiagnosis() {
       if (!this.refCopy) return;
       this.openDialog({ title: "Why didn’t this skill run?", diagnosis: this.refCopy });

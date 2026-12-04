@@ -40,18 +40,15 @@
       </template>
     </tool-center>
     <jf-skills-screen v-else-if="route.page === 'skills' && route.screen !== 'new'" :rows="tableRows" :agents="tableColumns"
-      :panel="tablePanel" :selected="tableSelection" :route="route" :loading="loading" :loaded="!!m" :error="loadError" :working="tableWorking"
+      :panel="tablePanel" :panel-listeners="tablePanelListeners" :selected="tableSelection" :route="route" :loading="loading" :loaded="!!m" :error="loadError" :working="tableWorking"
       :tracking-notices="tableNotices" :first-launch="m && tableColumns.length && !tableFirstSeen && !route.selected && !route.search && !route.agent && !route.only && !route.screen"
       :shared-readers="tracking?.shared?.read_by?.map(id => trackAgent(id)?.name || id)"
       :agents-found="!!tracking?.agents.some((agent) => agent.folder_status === 'ok')"
       :busy="busy" :projects="tracking?.projects || []" :showing="tracking?.showing || ''" :changed-rows="changedRows"
       :attention-count="tableProblemNames.size" :attention-detail="tableAttentionDetail" :sheet-viewport="tableNarrow"
-      @select="tableSelect($event)" @primary="tablePrimary()"
+      @select="tableSelect($event)"
       @open-skill="tableOpenNamed($event)" @close-panel="tableClose()" @view-change="tableView($event)"
       @tracking-action="tableTracking($event)" @manage-agents="goTo('#/settings/tracking')" @first-launch-done="showTableFirst()"
-      @choose-camp="tableChooseCamp($event)" @compare-split="tableCompareSplit()" @confirm="tableConfirm()"
-      @confirm-stop="tableConfirmStop()" @look-again="refresh({ showChanges: true })"
-      @open-folder="tableFolder()" @why="tableOpenSkill('why')" @cancel-preview="tableCancelPreview()"
       @batch="tableBatch($event)" @refresh="refresh({ showChanges: true })"></jf-skills-screen>
     <jf-attention v-else-if="route.page === 'inbox'" :groups="attentionGroups" :detail="attentionDetail"
       :count="attentionToFix.length" :busy="busy" :loading="loading" :error="loadError || attentionError" :checked="attentionChecked"
@@ -330,10 +327,7 @@
           <div class="jf-reader-side">
             <div v-if="tableSheetOpen" class="jf-panel-scrim" aria-hidden="true" @click="closeReaderSquare()"></div>
             <jf-side-panel v-if="tablePanel" :key="route.selected" :panel="tablePanel" :modal="tableSheetOpen" :focus-heading="true"
-              @close="closeReaderSquare()" @primary="tablePrimary()" @open-skill="tableOpenSkill()"
-              @choose-camp="tableChooseCamp($event)" @compare-split="tableCompareSplit()" @confirm="tableConfirm()"
-              @look-again="refresh({ showChanges: true })" @open-folder="tableFolder()" @why="tableOpenSkill('why')"
-              @cancel-preview="tableCancelPreview()"></jf-side-panel>
+              @close="closeReaderSquare()" @open-skill="tableOpenSkill()" v-on="tablePanelListeners"></jf-side-panel>
             <aside class="jf-reader-details" aria-label="Details" :inert="tableSheetOpen">
               <section v-if="refCopy">
                 <h2 class="sm-cap">Files</h2>

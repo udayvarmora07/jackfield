@@ -56,6 +56,23 @@ Jack.feature({
       const t = this.tracking; if (!t || !t.showing) return null;
       return t.projects.find((p) => p.path === t.showing) || { path: t.showing, status: "missing" };
     },
+    trackNotices() {
+      const result = [];
+      if (this.tracking?.file.state === "broken" && !this.trackBrokenSeen) result.push({
+        key: "broken", title: "Your tracking settings couldn’t be read.", text: "Everything found is shown.",
+        actions: [{ label: "Open What to track", action: "manage" }, { label: "Dismiss", action: "dismiss-broken" }],
+      });
+      if (this.trackShowing && this.trackShowing.status !== "ok") result.push({
+        key: "project", title: this.trackShowing.path + " can’t be found",
+        actions: [{ label: "Choose another", action: "manage" }, { label: "Remove", action: "remove-project", path: this.trackShowing.path }],
+      });
+      if (this.trackNewlyFound) result.push({
+        key: "found", title: "Found " + this.trackNewlyFound.name + (this.trackNewlyFound.skill_count != null
+          ? " (" + plural(this.trackNewlyFound.skill_count, "skill") + ")" : "") + ".", text: "Track it?",
+        actions: [{ label: "Track", action: "track-found" }, { label: "Not now", action: "found-later" }],
+      });
+      return result;
+    },
     trackFormAgent() { const f = this.trackForm; return f && f.kind === "agent" ? f : null; },
     trackFormProject() { const f = this.trackForm; return f && f.kind === "project" ? f : null; },
     trackNameError() {
@@ -373,6 +390,12 @@ Jack.feature({
     retryTrackCheck() {
       this.$refs.trackFolderInput?.focus();
       return this.trackCheck();
+    },
+    trackFormLeaveGuard(next) {
+      if (this.route.page !== "tracking" || !this.route.name || !this.trackFormDirty ||
+          (next.page === "tracking" && next.name === this.route.name)) return null;
+      return { title: "Discard what you typed?", lines: ["What you typed here won't be saved."],
+        cancel: "Keep editing", confirm: "Discard", onConfirm: () => { this.trackForm = null; Router.go(next.href); } };
     },
     trackFormCancel() {
       if (!this.trackFormDirty) { Router.go("#/settings/tracking"); return; }

@@ -79,6 +79,12 @@ Jack.feature({
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     },
 
+    newSkillLeaveGuard(next) {
+      const draft = this.$refs.newSkill;
+      if (!draft?.dirty) return null;
+      return { title: "Discard this skill draft?", lines: ["The draft is still open."],
+        cancel: "Keep editing", confirm: "Discard draft", onConfirm: () => { draft.finish(); Router.go(next.href); } };
+    },
     createDraftDirty() {
       const d = this.dialog;
       if (!d?.formBaseline) return false;

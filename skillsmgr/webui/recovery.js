@@ -290,6 +290,13 @@ Jack.feature({
       if (file && !/\.(tar\.gz|tgz|tar|zip)$/i.test(file.name)) { this.importFile = null; this.importReject = `${file.name} is not a backup file. Choose a .tar.gz, .tgz, .tar or .zip file.`; return; }
       this.importReject = ""; this.importFile = file;
     },
+    leaveRecovery() {
+      this.restoredTrash = null;
+      this.importFile = null;
+      this.importReject = "";
+      this.exportError = "";
+      this.clearImportReview();
+    },
     clearImportReview() {
       this.importPlan = null;
       this.importError = "";

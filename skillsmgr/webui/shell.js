@@ -158,23 +158,6 @@ Jack.feature({
       const missing = this.m && this.route.page === "skill" && !this.skill;
       document.title = (missing ? "Page not found" : Router.title(this.route)) + " · Jackfield";
     },
-    needsRouteConfirmation(next) {
-      const draft = this.$refs.newSkill;
-      if (draft?.dirty) {
-        return { title: "Discard this skill draft?", lines: ["The draft is still open."],
-          cancel: "Keep editing", confirm: "Discard draft", onConfirm: () => { draft.finish(); Router.go(next.href); } };
-      }
-      if (this.editDirty && !(next.page === "skill" && next.name === this.edit.name && next.screen === "edit")) {
-        return { title: "Discard your changes?", lines: ["You have unsaved changes to “" + this.edit.name + "”."],
-          cancel: "Keep editing", confirm: "Discard changes", onConfirm: () => { this.edit = null; Router.go(next.href); } };
-      }
-      if (this.route.page === "tracking" && this.route.name && this.trackFormDirty &&
-          !(next.page === "tracking" && next.name === this.route.name)) {
-        return { title: "Discard what you typed?", lines: ["What you typed here won't be saved."],
-          cancel: "Keep editing", confirm: "Discard", onConfirm: () => { this.trackForm = null; Router.go(next.href); } };
-      }
-      return null;
-    },
     changeRoute(next) {
       if (next.href === this.route.href) { Router.replace(next.href); return; }
       if (this.$refs.newSkill?.writing || (this.busy && this.edit)) { Router.replace(this.route.href); return; }
@@ -183,14 +166,13 @@ Jack.feature({
         if (!this.busy) this.reviewCreateDiscard(next.href);
         return;
       }
-      const guard = this.needsRouteConfirmation(next);
+      const guard = this.newSkillLeaveGuard(next) || this.editLeaveGuard(next) || this.trackFormLeaveGuard(next);
       if (guard) { Router.replace(this.route.href); this.openDialog(guard); return; }
       Router.replace(next.href);
       this.closeDialog(false);
       if (next.screen !== "edit" || next.name !== this.route.name) this.edit = null;
       this.resetScreenFeedback(next);
-      this.tableStopAgent = "";
-      this.tableMode = ""; this.tableVersion = ""; this.tableError = null;
+      this.tableResetReview();
       const previous = this.route;
       if (next.page === "tracking" && (previous.page !== next.page || previous.name !== next.name)) {
         this.openTrackForm(next.name);
@@ -211,13 +193,7 @@ Jack.feature({
         this.leaveScreen(next.href);
       }
       if (previous.page === "inbox" && next.page !== "inbox") this.clearAttentionReview();
-      if (previous.page === "recovery" && next.page !== "recovery") {
-        this.restoredTrash = null;
-        this.importFile = null;
-        this.importReject = "";
-        this.exportError = "";
-        this.clearImportReview();
-      }
+      if (previous.page === "recovery" && next.page !== "recovery") this.leaveRecovery();
     },
   },
   mounted() {
@@ -261,9 +237,6 @@ Jack.feature({
       lastLoad = Date.now(); this.refresh({ observe: this.route.page === "skills" });
     });
     if (window.matchMedia) {
-      const tablet = window.matchMedia("(width < 900px)");
-      const setTableWidth = () => { this.tableNarrow = tablet.matches; };
-      setTableWidth(); tablet.addEventListener("change", setTableWidth);
       const mq = window.matchMedia("(prefers-color-scheme: dark)");
       const on = () => { if (this.theme === "system") this.applyTheme(); };
       if (mq.addEventListener) mq.addEventListener("change", on); else if (mq.addListener) mq.addListener(on);

@@ -97,6 +97,13 @@ const statusIsSplit = (status) => status === "version-1" || status === "version-
 Jack.table = { TABLE_WORDS, tableKey, columnScopes, oneColumnCopy, tableWritable, tableSource, copyFileState, replacementEffect, tableChoice, statusIsSplit };
 
 Jack.feature({
+  mounted() {
+    if (!window.matchMedia) return;
+    // Below this width the side panel is a modal sheet (layout.css uses the same query).
+    const tablet = window.matchMedia("(width < 900px)");
+    const setTableWidth = () => { this.tableNarrow = tablet.matches; };
+    setTableWidth(); tablet.addEventListener("change", setTableWidth);
+  },
   data() {
     return { tableMode: "", tableVersion: "", tableNarrow: false, tableStopAgent: "", readerReviewOpener: null,
       tableFirstSeen: Prefs.read("firstTable") === "yes" };
@@ -199,27 +206,28 @@ Jack.feature({
       if (this.tableError?.key === key) return { ...panel, state: "failed", ...this.tableError };
       return this.tableReviewPanel(panel, s);
     },
+    /* What the side panel asks for wherever it is shown. Closing and opening the
+     * skill differ between the table and the reader, so each wires its own. */
+    tablePanelListeners() {
+      return {
+        primary: () => this.tablePrimary(), confirm: () => this.tableConfirm(), "confirm-stop": () => this.tableConfirmStop(),
+        "choose-camp": (id) => this.tableChooseCamp(id), "compare-split": () => this.tableCompareSplit(),
+        "look-again": () => this.refresh({ showChanges: true }), "open-folder": () => this.tableFolder(),
+        why: () => this.tableOpenSkill("why"), "cancel-preview": () => this.tableCancelPreview(),
+      };
+    },
     tableNotices() {
       const result = [];
       if (this.diskChanges.length) result.push({ key: "disk", title: this.plural(this.diskChanges.length, "skill changed") +
         " on disk since this page loaded.", actions: [{ label: "Refresh", action: "refresh" }] });
-      if (this.tracking?.file.state === "broken" && !this.trackBrokenSeen) result.push({
-        key: "broken", title: "Your tracking settings couldn’t be read.", text: "Everything found is shown.",
-        actions: [{ label: "Open What to track", action: "manage" }, { label: "Dismiss", action: "dismiss-broken" }],
-      });
-      if (this.trackShowing && this.trackShowing.status !== "ok") result.push({
-        key: "project", title: this.trackShowing.path + " can’t be found",
-        actions: [{ label: "Choose another", action: "manage" }, { label: "Remove", action: "remove-project", path: this.trackShowing.path }],
-      });
-      if (this.trackNewlyFound) result.push({
-        key: "found", title: "Found " + this.trackNewlyFound.name + (this.trackNewlyFound.skill_count != null
-          ? " (" + this.plural(this.trackNewlyFound.skill_count, "skill") + ")" : "") + ".", text: "Track it?",
-        actions: [{ label: "Track", action: "track-found" }, { label: "Not now", action: "found-later" }],
-      });
-      return result;
+      return result.concat(this.trackNotices);
     },
   },
   methods: {
+    tableResetReview() {
+      this.tableStopAgent = "";
+      this.tableMode = ""; this.tableVersion = ""; this.tableError = null;
+    },
     showTableFirst() {
       this.tableFirstSeen = true;
       Prefs.write("firstTable", "yes");
