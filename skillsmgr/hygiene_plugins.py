@@ -8,7 +8,7 @@ import stat
 from pathlib import Path
 
 from . import file_reads, paths
-from .lockfiles import bounded_text as _bounded
+from .report_text import bounded_text
 from .hygiene_base import make_finding, frontmatter_value, current_home_prefix, redacted_path
 
 
@@ -36,7 +36,7 @@ def _plugin_manifest(folder: Path) -> tuple[bool, str | None]:
     except (OSError, ValueError, RecursionError):
         return True, None
     name = parsed.get("name") if isinstance(parsed, dict) else None
-    return True, (_bounded(name, 128) if isinstance(name, str) and name.strip() else None)
+    return True, (bounded_text(name, 128) if isinstance(name, str) and name.strip() else None)
 
 
 def _plugin_member_finding(record: dict, cache: dict, home_prefix: str) -> dict | None:
@@ -119,7 +119,7 @@ def _skills_dir_plugin(entry) -> dict | None:
     if not present:
         return None
     return {
-        "dir": _bounded(entry.name, 128),
+        "dir": bounded_text(entry.name, 128),
         "manifest_name": name,
         "loads_as": f"{name}@skills-dir" if name else None,
         "root_document": os.path.lexists(folder / "SKILL.md"),
@@ -137,7 +137,7 @@ def skills_dir_plugins_section(scope: str, home, degraded: list[dict]) -> dict:
     try:
         base = Path(str(home)) if home is not None else paths.home_dir()
     except (OSError, RuntimeError) as exc:
-        section["state"], section["reason"] = "unavailable", _bounded(str(exc))
+        section["state"], section["reason"] = "unavailable", bounded_text(str(exc))
         return section
     plugins: list[dict] = []
     try:
@@ -153,7 +153,7 @@ def skills_dir_plugins_section(scope: str, home, degraded: list[dict]) -> dict:
         pass
     except OSError as exc:
         degraded.append({"instance": "~/.claude/skills", "section": "skills-dir-plugins",
-                         "reason": _bounded(str(exc))})
+                         "reason": bounded_text(str(exc))})
     plugins.sort(key=lambda item: item["dir"])
     section["state"] = "observed"
     section["plugins"] = plugins[:MAX_SKILLS_DIR_PLUGINS]

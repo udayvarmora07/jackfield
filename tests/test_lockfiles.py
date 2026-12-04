@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import hygiene, lockfiles
+from skillsmgr import hygiene, hygiene_locks, lockfiles
 
 
 def _write(path: Path, data: bytes | str) -> None:
@@ -560,9 +560,8 @@ class ReviewRegressionTests(unittest.TestCase):
             self.assertNotIn("tok3n", lockfiles.safe_source_url(raw))
 
     def test_hygiene_redacts_lockfile_paths_under_home(self):
-        from skillsmgr import hygiene
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"
             _write(home / ".agents" / ".skill-lock.json", json.dumps({"version": 3, "skills": {}}))
-            evidence = hygiene._lockfile_section([], project_root=None, home=home, xdg_state_home=None)
+            evidence = hygiene_locks.lockfile_section([], project_root=None, home=home, xdg_state_home=None)
             self.assertTrue(evidence["global"]["path"].startswith("~"), evidence["global"]["path"])

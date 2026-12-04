@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from . import native_state
-from .lockfiles import bounded_text as _bounded
+from .report_text import bounded_text
 from .tokens import WINDOWS
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, make_finding, current_home_prefix, record_scopes, redacted_path
 
@@ -76,7 +76,7 @@ def _codex_line_tokens(name: str, description: str, document: str) -> tuple[int,
 def _codex_entry(name: str, description: str, tokens: int, truncated: bool) -> dict:
     """What Codex delivers for one listed skill: kept and cut description characters."""
     kept = _CODEX_DESCRIPTION_CAP - 3 if truncated else len(description)
-    return {"name": _bounded(name, 128), "description_chars": len(description),
+    return {"name": bounded_text(name, 128), "description_chars": len(description),
             "delivered_description_chars": kept, "cut_chars": len(description) - kept,
             "tokens": tokens, "over_cap": truncated,
             "thin": len(description) < THIN_DESCRIPTION_CHARS}
@@ -171,7 +171,7 @@ def _codex_unknown_metadata_block(unknown: list[tuple], missing_metadata: int) -
     for record, reason in unknown:
         reason_counts[_codex_unknown_reason(reason)] += 1
         if len(unknown_names) < MAX_BRIDGE_NAMES:
-            unknown_names.append(_bounded(str(record.get("name", "")), 128))
+            unknown_names.append(bounded_text(str(record.get("name", "")), 128))
     return {
         "total": len(unknown), "names": sorted(unknown_names),
         "omitted": max(0, len(unknown) - len(unknown_names)),

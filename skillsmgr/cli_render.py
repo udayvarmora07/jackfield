@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from . import colors
 from .cli_output import home_display as _home_display, sanitize_text as _display
-from .hygiene import THIN_DESCRIPTION_CHARS
+from .hygiene_base import THIN_DESCRIPTION_CHARS
 
 
 def render_lockfile_text(lockfiles: dict | None) -> None:

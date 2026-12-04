@@ -60,7 +60,7 @@ def _executable_diagnostics(name: str) -> str:
     return "; ".join(lines)
 
 
-def _chrome() -> str:
+def chrome_executable() -> str:
     for name in ("google-chrome", "chromium", "chromium-browser"):
         path = trusted_executable(name, which=shutil.which)
         if path:
@@ -69,7 +69,7 @@ def _chrome() -> str:
     raise RuntimeError(f"Chrome/Chromium is required for browser_harness.py ({detail})")
 
 
-def _node() -> str:
+def node_executable() -> str:
     """Return a trusted Node executable for the small CDP client."""
     path = trusted_executable("node", which=shutil.which)
     if path:
@@ -304,7 +304,7 @@ function getJson(path) { return new Promise((resolve, reject) => { const req=htt
 })().catch(e=>{ console.error(e.stack||String(e)); process.exit(1); });
 """
     screenshot_arg = str(screenshot) if screenshot is not None else ""
-    result = subprocess.run([_node(), "-e", script, url, str(width), str(height), str(port), screenshot_arg, scenario], capture_output=True, text=True, timeout=20)
+    result = subprocess.run([node_executable(), "-e", script, url, str(width), str(height), str(port), screenshot_arg, scenario], capture_output=True, text=True, timeout=20)
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or result.stdout.strip())
     lines = [line for line in result.stdout.splitlines() if line.strip()]
@@ -358,7 +358,7 @@ def _launch_chrome(profile: Path, log, attempts: int = 3, timeout: float = 30.0)
     broken browser broken rather than papering over it.
     """
     command = [
-        _chrome(), "--headless=new", "--disable-gpu", "--disable-dev-shm-usage",
+        chrome_executable(), "--headless=new", "--disable-gpu", "--disable-dev-shm-usage",
         "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
         "--user-data-dir=" + str(profile), "about:blank",
     ]

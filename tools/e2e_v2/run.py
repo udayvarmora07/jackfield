@@ -13,7 +13,7 @@ import urllib.request
 REPO = Path(__file__).resolve().parents[2]
 SNAPSHOT_TIME = '2030-01-15T12:00:00Z'
 sys.path.insert(0, str(REPO))
-from browser_harness import _chrome, _node
+from browser_harness import chrome_executable, node_executable
 from skillsmgr.launcher_security import trusted_executable
 
 
@@ -41,7 +41,7 @@ def _browser_environment(root, home, engine):
                BROWSER_TEST_ENGINE=engine)
     if engine == 'chromium':
         requested = env.get('CHROME_BIN')
-        chrome = trusted_executable('chrome', which=lambda _: requested) if requested else _chrome()
+        chrome = trusted_executable('chrome', which=lambda _: requested) if requested else chrome_executable()
         if not chrome:
             raise RuntimeError('CHROME_BIN must identify a trusted Chrome executable')
         env['CHROME_BIN'] = chrome
@@ -164,7 +164,7 @@ def main():
             instrumented = browser_env.get('JF_STYLE_SNAPSHOT') or (
                 args.browser == 'chromium' and browser_env.get('JF_CSS_COVERAGE')
             )
-            result = subprocess.run([_node(), str(Path(__file__).with_name('browser.cjs'))],
+            result = subprocess.run([node_executable(), str(Path(__file__).with_name('browser.cjs'))],
                                     cwd=REPO, env=browser_env, timeout=540 if instrumented else 360)
             return result.returncode
         except KeyboardInterrupt:

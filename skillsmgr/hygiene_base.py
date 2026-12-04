@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from . import paths
-from .lockfiles import MAX_STRING, bounded_text as _bounded
+from .report_text import MAX_STRING, bounded_text
 
 
 MAX_GROUP_INSTANCES = 100
@@ -30,7 +30,7 @@ THIN_DESCRIPTION_CHARS = 20
 
 
 def json_default(value: object) -> str:
-    return _bounded(value)
+    return bounded_text(value)
 
 
 # Per-report memo of resolved instance paths.  ``_identity`` is the sort key
@@ -48,7 +48,7 @@ def _resolve_identity(value) -> str:
     try:
         return str(Path(str(value)).expanduser().resolve())
     except (OSError, RuntimeError, ValueError):
-        return _bounded(value)
+        return bounded_text(value)
 
 
 def memoized_identity(value) -> str:
@@ -61,14 +61,30 @@ def memoized_identity(value) -> str:
     return memo[key]
 
 
-def record_identity(record: dict) -> str:
+def record_path(record: dict):
+    """The recorded path of an instance, falling back to its provenance path."""
     value = record.get("physical_path") or record.get("path")
     if not value and isinstance(record.get("provenance"), dict):
         value = record["provenance"].get("path")
+    return value
+
+
+def record_fs_path(record: dict) -> Path | None:
+    value = record.get("physical_path") or record.get("path")
+    if not value:
+        return None
+    try:
+        return Path(str(value)).expanduser()
+    except (TypeError, ValueError):
+        return None
+
+
+def record_identity(record: dict) -> str:
+    value = record_path(record)
     if value:
         return memoized_identity(value)
-    scope = _bounded(record.get("scope", ""), 128)
-    name = _bounded(record.get("name", ""), 128)
+    scope = bounded_text(record.get("scope", ""), 128)
+    name = bounded_text(record.get("name", ""), 128)
     return f"<missing-path>/{scope}/{name}"
 
 
@@ -81,26 +97,29 @@ def record_sort_key(record: dict) -> tuple[str, str, str, str]:
     )
 
 
-def public_instance(record: dict) -> dict:
+def public_instance(record: dict, *, full: bool = True) -> dict:
+    """The bounded public shape of one instance; ``full`` adds hashes, tokens and aliases."""
     result = {
-        "name": _bounded(record.get("name", ""), 128),
-        "scope": _bounded(record.get("scope", ""), 128),
-        "scope_label": _bounded(record.get("scope_label", record.get("scope", "")), 128),
-        "consumer": _bounded(record.get("consumer", ""), 128),
+        "name": bounded_text(record.get("name", ""), 128),
+        "scope": bounded_text(record.get("scope", ""), 128),
+        "scope_label": bounded_text(record.get("scope_label", record.get("scope", "")), 128),
+        "consumer": bounded_text(record.get("consumer", ""), 128),
         "disabled": bool(record.get("disabled")),
         "addressable": record.get("addressable") is not False,
         "malformed": bool(record.get("malformed")),
-        "content_hash": _bounded(record.get("content_hash", ""), 128),
-        "metadata_hash": _bounded(record.get("metadata_hash", ""), 128),
-        "tokens": int(record.get("tokens", 0) or 0),
-        "tokens_method": _bounded(record.get("tokens_method", "unavailable"), 64),
     }
+    if full:
+        result["content_hash"] = bounded_text(record.get("content_hash", ""), 128)
+        result["metadata_hash"] = bounded_text(record.get("metadata_hash", ""), 128)
+        result["tokens"] = int(record.get("tokens", 0) or 0)
+        result["tokens_method"] = bounded_text(record.get("tokens_method", "unavailable"), 64)
     path = record.get("physical_path") or record.get("path")
     if path:
-        result["physical_path"] = _bounded(path, MAX_STRING)
+        result["physical_path"] = bounded_text(path, MAX_STRING)
     else:
         result["path"] = "path unavailable"
-    result.update(_public_aliases(record))
+    if full:
+        result.update(_public_aliases(record))
     return result
 
 
@@ -148,11 +167,11 @@ def make_finding(
         "category": category,
         "severity": severity,
         "confidence": confidence,
-        "title": _bounded(title),
-        "explanation": _bounded(explanation),
+        "title": bounded_text(title),
+        "explanation": bounded_text(explanation),
         "evidence": safe_evidence,
         "instances": [public_instance(record) for record in shown],
-        "recommendation": _bounded(recommendation),
+        "recommendation": bounded_text(recommendation),
         "automatic_action": False,
     }
 
@@ -175,7 +194,7 @@ def redacted_path(value, home_prefix: str) -> str:
     """A bounded path with the home directory shown as ``~``, in native separators."""
     if not value:
         return "path unavailable"
-    text = _bounded(value, MAX_STRING)
+    text = bounded_text(value, MAX_STRING)
     if home_prefix and (text == home_prefix or text.startswith(home_prefix + os.sep)):
         return "~" + text[len(home_prefix):]
     return text

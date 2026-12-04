@@ -912,19 +912,17 @@ def list_update_snapshots(
     return _snapshot_entries(data, target)
 
 
-# Aliases to drop once the ai_* modules use the public names.
-_data_path = data_path
-_load_record = load_record
-_resolve_target = resolve_target
-_same_target = same_target
-_review_candidate = review_candidate
-
 __all__ = [
     "SourceUpdateError",
     "cancel_update_review",
     "commit_update_review",
+    "data_path",
     "list_update_snapshots",
+    "load_record",
     "prepare_local_update",
     "prepare_snapshot_update",
     "read_update_review",
+    "resolve_target",
+    "review_candidate",
+    "same_target",
 ]

@@ -20,6 +20,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
+from .report_text import MAX_STRING, bounded_text
 from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file, read_regular_file_with_stat, unique_keys
 
 
@@ -28,7 +29,6 @@ MAX_LOCK_ENTRIES = 500
 MAX_UNDECLARED = 500
 MAX_HASH_FILES = 2_000
 MAX_HASH_BYTES = 64 * 1024 * 1024
-MAX_STRING = 512
 
 PROJECT_LOCK_VERSION = 2
 GLOBAL_LOCK_VERSION = 3
@@ -131,13 +131,6 @@ def _enforce_skill_budget(files: int, size: int) -> None:
         raise LockfileTooLarge(f"skill folder exceeds {MAX_HASH_FILES} files")
     if size > MAX_HASH_BYTES:
         raise LockfileTooLarge(f"skill folder exceeds {MAX_HASH_BYTES} bytes")
-
-
-def bounded_text(value: object, limit: int = MAX_STRING) -> str:
-    """Untrusted text as a bounded, NUL-free string for a JSON report."""
-    text = value if isinstance(value, str) else str(value)
-    text = text.replace("\x00", "\ufffd")
-    return text if len(text) <= limit else text[: max(0, limit - 1)] + "\u2026"
 
 
 def sanitize_name(name: object) -> str:

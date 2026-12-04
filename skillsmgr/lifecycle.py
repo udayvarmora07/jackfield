@@ -11,7 +11,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .atomic_io import atomic_write_text, mutation_lock, register_lock_root
-from .adapters import archive_readiness  # noqa: F401  alias to drop: used by cli_lifecycle
 from .diagnostics import diagnose
 from .errors import StoreError
 from .file_reads import read_regular_file, unique_keys

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import loader, native_state
-from .lockfiles import bounded_text as _bounded
+from .report_text import bounded_text
 from .tokens import DEFAULT_WINDOW, WINDOWS, count_tokens
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, make_finding, frontmatter_value, current_home_prefix, record_identity, memoized_identity, record_scopes, record_sort_key, redacted_path
 
@@ -56,7 +56,7 @@ def _scan_project_claude_listing(project_root, degraded: list[dict]) -> list[dic
             return []
         rows = loader.scan_dir(root)
     except (OSError, RuntimeError, ValueError) as exc:
-        degraded.append({"section": "claude-listing", "reason": _bounded(str(exc))})
+        degraded.append({"section": "claude-listing", "reason": bounded_text(str(exc))})
         return []
     for row in rows:
         row["scope"] = _CLAUDE_PROJECT_SCOPE
@@ -114,7 +114,7 @@ def _listing_entry(record: dict, cap: int, setting: dict | None,
         excluded[hidden] += 1
         return None
     state = (setting or {}).get("observed_setting")
-    name = _bounded(record.get("name", ""), 128)
+    name = bounded_text(record.get("name", ""), 128)
     combined = _listing_description(record)
     listing = "name-only" if state == "name-only" else "full"
     if listing == "name-only":
@@ -123,7 +123,7 @@ def _listing_entry(record: dict, cap: int, setting: dict | None,
     counted = min(len(combined), cap) if listing == "full" else 0
     entry = {
         "name": name,
-        "scope": _bounded(record.get("scope", ""), 128),
+        "scope": bounded_text(record.get("scope", ""), 128),
         "path": _listing_path(record, home_prefix),
         "listing": listing,
         "description_chars": len(combined),
@@ -489,7 +489,7 @@ def agents_bridge_section(prepared: list[dict], *, scope: str, home,
     missing = _bridge_missing(prepared)
     section["state"] = "observed"
     section["missing"] = [
-        {"name": _bounded(r.get("name", ""), 128), "path": _listing_path(r, home_prefix)}
+        {"name": bounded_text(r.get("name", ""), 128), "path": _listing_path(r, home_prefix)}
         for r in missing[:MAX_BRIDGE_NAMES]
     ]
     section["missing_total"] = len(missing)
