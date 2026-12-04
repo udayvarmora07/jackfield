@@ -106,20 +106,38 @@ Jack.feature({
       return { scope: form.scope, name: form.name.trim(), brief: author.brief.trim(),
         context: author.context, verify: false, estimate, plan: estimate ? undefined : author.estimate?.plan };
     },
+    /* Preview, then send the same inputs, for an AI request in a dialog. `state`
+     * holds that request's estimate, key, result, pending and error. An answer for
+     * changed inputs or a closed dialog is dropped, and `discard` retires whatever
+     * the server staged for a dropped or replaced one. */
+    async previewOrSend(state, estimate, { url, input, accept, discard }) {
+      const d = this.dialog;
+      const key = JSON.stringify(input(true));
+      const current = () => this.dialog === d && key === JSON.stringify(input(true));
+      state.pending = true; state.error = "";
+      try {
+        const previous = state.result;
+        state.result = null;
+        if (previous && discard) {
+          await discard(previous);
+          if (!current()) return;
+        }
+        const result = await post(url, input(estimate));
+        if (!current()) { await discard?.(result); return; }
+        if (estimate) { state.estimate = result; state.key = key; }
+        else accept(result);
+      } catch (error) { if (this.dialog === d) state.error = this.friendly(error.message); }
+      finally { state.pending = false; }
+    },
     async requestAuthorDraft(estimate) {
       const d = this.dialog, a = d.author;
       if (!a.brief.trim() || a.pending) return;
-      const key = JSON.stringify(this.authorInput(true));
+      if (!estimate && JSON.stringify(this.authorInput(true)) !== a.key) {
+        a.estimate = null; a.error = "Preview the request again after changing its inputs."; return;
+      }
       const revision = JSON.stringify(d.form);
-      if (!estimate && key !== a.key) { a.estimate = null; a.error = "Preview the request again after changing its inputs."; return; }
-      a.pending = true; a.error = ""; a.result = null;
-      try {
-        const result = await post("/api/ai/draft-skill", this.authorInput(estimate));
-        if (this.dialog !== d || key !== JSON.stringify(this.authorInput(true))) return;
-        if (estimate) { a.estimate = result; a.key = key; }
-        else { a.result = result; a.revision = revision; }
-      } catch (error) { if (this.dialog === d) a.error = this.friendly(error.message); }
-      finally { a.pending = false; }
+      await this.previewOrSend(a, estimate, { url: "/api/ai/draft-skill", input: (preview) => this.authorInput(preview),
+        accept: (result) => { a.result = result; a.revision = revision; } });
     },
     useAuthorDraft() {
       const { form, author } = this.dialog;

@@ -42,7 +42,7 @@ Jack.feature({
     themeIcon() { return Jack.icons[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
   },
   methods: {
-    egressLines: window.JackfieldAi.egressLines, enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
+    enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
     fmt(n) { return Domain.formatNumber(Number(n), this.formatLocale); },
     /* The informative end of a long folder path ("…/.claude/skills"); the full
      * path stays in the element's title. A leading ellipsis cut the useful part. */

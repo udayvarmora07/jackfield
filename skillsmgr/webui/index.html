@@ -486,12 +486,11 @@
           <div class="tp-acts"><button type="button" class="btn btn-line" :disabled="busy || dialog.aiEdit.pending || !dialog.aiEdit.instruction.trim()" @click="requestAiEdit(true)">Preview AI request</button></div>
           <p v-if="dialog.aiEdit.pending" role="status">Preparing edit…</p>
           <p v-if="dialog.aiEdit.error" class="state-note err" role="alert">{{ dialog.aiEdit.error }}</p>
-          <div v-if="dialog.aiEdit.estimate && dialog.aiEdit.key === JSON.stringify(aiEditInput(true))" class="ai-confirm">
-            <template v-if="!dialog.aiEdit.result">
-              <p v-for="(line,i) in egressLines(dialog.aiEdit.estimate.egress)" :key="i">{{ line }}</p><p>{{ dialog.aiEdit.estimate.run.model }} at <code>{{ dialog.aiEdit.estimate.destination }}</code> · estimated {{ fmt(dialog.aiEdit.estimate.run.estimated_input_tokens) }} input tokens.</p>
-              <button type="button" class="btn btn-ink" :disabled="dialog.aiEdit.pending" @click="requestAiEdit(false)">Generate edit</button>
-            </template>
-            <template v-else>
+          <template v-if="dialog.aiEdit.estimate && dialog.aiEdit.key === JSON.stringify(aiEditInput(true))">
+            <ai-confirm v-if="!dialog.aiEdit.result" :estimate="dialog.aiEdit.estimate" :busy="dialog.aiEdit.pending" label="" no-cancel send="Generate edit" @send="requestAiEdit(false)">
+              <p>{{ dialog.aiEdit.estimate.run.model }} at <code>{{ dialog.aiEdit.estimate.destination }}</code> · estimated {{ fmt(dialog.aiEdit.estimate.run.estimated_input_tokens) }} input tokens.</p>
+            </ai-confirm>
+            <div v-else class="ai-confirm">
               <h3>Review changes</h3>
               <pre v-for="file in dialog.aiEdit.result.review.comparison?.changed_files" :key="file.path" class="ai-run-text">{{ file.diff?.join('\n') }}</pre>
               <fieldset v-if="dialog.aiEdit.result.status === 'pending' && dialog.aiEdit.result.hunks?.length > 1" class="instance-metadata">
@@ -508,8 +507,8 @@
               <p v-for="(finding, i) in dialog.aiEdit.result.review.risk?.findings" :key="'risk'+i" class="tp-issue warn">{{ finding.message || finding }}</p>
               <ai-compare v-if="dialog.aiEdit.result.status === 'pending'" :key="dialog.aiEdit.result.review.review_id" :review-id="dialog.aiEdit.result.review.review_id" :example="dialog.aiEdit.example"></ai-compare>
               <button type="button" class="btn btn-ink" v-if="dialog.aiEdit.result.status === 'pending' && dialog.aiEdit.result.review.validation?.valid" :disabled="busy || dialog.aiEdit.pending || aiEditPartial(dialog.aiEdit)" @click="applyAiEdit()">Save reviewed edit</button>
-            </template>
-          </div>
+            </div>
+          </template>
         </template>
         <template v-if="dialog.recovery">
           <p>Restore keeps the supporting files and on/off state. It uses the original folder when Jackfield recorded it. Older copies return to the place’s usual skill folder. If the destination is occupied, both copies stay where they are.</p>
@@ -538,10 +537,9 @@
             <div class="tp-acts">
               <button type="button" class="btn btn-line" :disabled="dialog.author.pending || !dialog.author.brief.trim()" @click="requestAuthorDraft(true)">Preview AI request</button>
             </div>
-            <div v-if="dialog.author.estimate && dialog.author.key === JSON.stringify(authorInput(true)) && !dialog.author.result" class="ai-confirm">
-              <p v-for="(line,i) in egressLines(dialog.author.estimate.egress)" :key="i">{{ line }}</p><p>{{ dialog.author.estimate.run.model }} at <code>{{ dialog.author.estimate.destination }}</code> · estimated {{ fmt(dialog.author.estimate.run.estimated_input_tokens) }} input tokens.</p>
-              <button type="button" class="btn btn-ink" :disabled="dialog.author.pending" @click="requestAuthorDraft(false)">Generate draft</button>
-            </div>
+            <ai-confirm v-if="dialog.author.estimate && dialog.author.key === JSON.stringify(authorInput(true)) && !dialog.author.result" :estimate="dialog.author.estimate" :busy="dialog.author.pending" label="" no-cancel send="Generate draft" @send="requestAuthorDraft(false)">
+              <p>{{ dialog.author.estimate.run.model }} at <code>{{ dialog.author.estimate.destination }}</code> · estimated {{ fmt(dialog.author.estimate.run.estimated_input_tokens) }} input tokens.</p>
+            </ai-confirm>
             <p v-if="dialog.author.pending" role="status">Preparing draft…</p>
             <p class="state-note err" v-if="dialog.author.error" role="alert">{{ dialog.author.error }}</p>
             <div v-if="dialog.author.result" class="ai-confirm">

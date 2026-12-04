@@ -120,22 +120,12 @@ Jack.feature({
       catch (error) { this.toast(this.friendly(error.message), { err: true }); }
     },
     async requestAiEdit(estimate) {
-      const d = this.dialog, a = d.aiEdit;
+      const a = this.dialog.aiEdit;
       if (a.pending || !a.instruction.trim()) return;
-      const key = JSON.stringify(this.aiEditInput(true));
-      if (!estimate && key !== a.key) return;
-      a.pending = true; a.error = "";
-      try {
-        const previous = a.result;
-        a.result = null;
-        await this.retireAiEdit(previous);
-        if (this.dialog !== d || key !== JSON.stringify(this.aiEditInput(true))) return;
-        const result = await post("/api/ai/edit-skill", this.aiEditInput(estimate));
-        if (this.dialog !== d || key !== JSON.stringify(this.aiEditInput(true))) { await this.retireAiEdit(result); return; }
-        if (estimate) { a.estimate = result; a.key = key; }
-        else { a.result = result; a.keep = (result.hunks || []).map(h => h.id); }
-      } catch (error) { if (this.dialog === d) a.error = this.friendly(error.message); }
-      finally { a.pending = false; }
+      if (!estimate && JSON.stringify(this.aiEditInput(true)) !== a.key) return;
+      await this.previewOrSend(a, estimate, { url: "/api/ai/edit-skill", input: (preview) => this.aiEditInput(preview),
+        accept: (result) => { a.result = result; a.keep = (result.hunks || []).map(h => h.id); },
+        discard: (result) => this.retireAiEdit(result) });
     },
     aiEditPartial(a) { const hunks = a?.result?.hunks || []; return hunks.length > 1 && a.keep.length !== hunks.length; },
     hunkText(h) {

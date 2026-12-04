@@ -205,7 +205,6 @@
       /* The page's one-line purpose, from the shared tool catalog, so a page
        * reached with AI off still says what it is for. */
       toolItem(id) { return window.SkillsV2Model.toolItem(id); },
-      egressLines: window.JackfieldAi.egressLines,
       toolName(id) { return this.toolItem(id)?.name || ""; },
       toolLede(id) { return this.toolItem(id)?.text || ""; },
       pct,
@@ -753,8 +752,9 @@
           <template v-if="!explained.clean && !explained.opinions">
             <p v-if="!configured" class="tp-fine">For an optional second opinion, <a href="#/advanced/ai-settings">connect a model</a>.</p>
             <div v-else-if="!previewCurrent('explain')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('explain')">Preview AI request</button></div>
-            <template v-else><p v-for="(line,i) in (explainEstimate.egress||[])" :key="i" class="tp-fine">{{ line }} About {{ fmt(explainEstimate.run.estimated_input_tokens) }} tokens to {{ explainEstimate.run.model }} at <code>{{ explainEstimate.destination }}</code>.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('explain')">Send for a second opinion</button></div></template>
+            <ai-confirm v-else :estimate="explainEstimate" :busy="busy" label="" no-cancel send="Send for a second opinion" @send="send('explain')">
+              <p class="tp-fine">About {{ fmt(explainEstimate.run.estimated_input_tokens) }} tokens to {{ explainEstimate.run.model }} at <code>{{ explainEstimate.destination }}</code>.</p>
+            </ai-confirm>
           </template>
           <p v-if="explained.uncited_demoted" class="tp-fine">{{ explained.uncited_demoted }} false-positive claim(s) without a matching quote were shown as “no clear opinion”.</p>
           <p v-if="explained.dropped_opinions" class="tp-fine">{{ explained.dropped_opinions }} opinion(s) about findings that do not exist were dropped.</p>
@@ -781,8 +781,9 @@
           <template v-if="!ported.portable && !ported.notes">
             <p v-if="!configured" class="tp-fine">For optional explanations, <a href="#/advanced/ai-settings">connect a model</a>.</p>
             <div v-else-if="!previewCurrent('port')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('port')">Preview AI request</button></div>
-            <template v-else><p v-for="(line,i) in (portEstimate.egress||[])" :key="i" class="tp-fine">{{ line }} About {{ fmt(portEstimate.run.estimated_input_tokens) }} tokens to {{ portEstimate.run.model }} at <code>{{ portEstimate.destination }}</code>.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('port')">Send and explain</button></div></template>
+            <ai-confirm v-else :estimate="portEstimate" :busy="busy" label="" no-cancel send="Send and explain" @send="send('port')">
+              <p class="tp-fine">About {{ fmt(portEstimate.run.estimated_input_tokens) }} tokens to {{ portEstimate.run.model }} at <code>{{ portEstimate.destination }}</code>.</p>
+            </ai-confirm>
           </template>
           <p v-if="ported.summary" class="tp-fine">{{ ported.summary }}</p>
           <p v-if="ported.dropped_notes" class="tp-fine">{{ ported.dropped_notes }} note(s) about things not in the facts were dropped.</p>
@@ -801,11 +802,9 @@
             <p class="tp-fine">Sends your question with skill names and the first 300 characters of each description; never skill bodies. At most 300 skills, narrowed by matching words first.</p>
             <div class="tp-acts"><button class="btn btn-ink" type="submit" :disabled="busy || !question.trim()">Preview AI request</button></div>
           </form>
-          <div class="ai-confirm" v-if="previewCurrent('ask') && !asked">
-            <p v-for="(line,i) in egressLines(askEstimate.egress)" :key="i">{{ line }}</p>
+          <ai-confirm v-if="previewCurrent('ask') && !asked" :estimate="askEstimate" :busy="busy" label="" no-cancel send="Ask with this shortlist" @send="send('ask')">
             <details class="tp-more"><summary>Skill shortlist</summary><p>{{ askEstimate.shortlist.join(', ') }}</p></details>
-            <button type="button" class="btn btn-ink" :disabled="busy" @click="send('ask')">Ask with this shortlist</button>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="asked && previewCurrent('ask')" class="card tp-panel" aria-labelledby="ai-ans-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-ans-h">Answer</h2><p>Searched {{ asked.searched }} skills, sent {{ asked.sent }} · {{ asked.run.model }}</p></div></header>
@@ -986,17 +985,15 @@
             <div class="tp-set-row"><label for="ai-bmax"><b>Descriptions to shorten</b><small>Largest first.</small></label><select id="ai-bmax" class="field" v-model.number="budgetMax"><option v-for="n in 10" :key="n" :value="n">{{ n }}</option></select></div>
           </div>
           <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope" @click="preview('budget')">Measure and check what will be sent</button></div>
-          <div v-if="previewCurrent('budget')" class="ai-confirm" role="region" aria-label="Before sending">
-            <p class="tp-fine">Listing: {{ fmt(budgetEstimate.listing_chars) }} characters; budget: {{ fmt(budgetEstimate.budget_chars) }} ({{ budgetEstimate.source }}).</p>
-            <p v-if="budgetEstimate.status==='within-budget'" class="tp-fine">Already within budget. Nothing to do and nothing will be sent.</p>
-            <p v-else-if="budgetEstimate.status==='nothing-to-shorten'" class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over, but no description is long enough to shorten usefully. Consider turning some skills off or name-only instead.</p>
-            <template v-else>
-              <p class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over. Would shorten: <span class="tp-mono">{{ budgetEstimate.chosen.join(', ') }}</span>.</p>
-              <p v-for="(line,i) in budgetEstimate.egress" :key="i" class="tp-fine">{{ line }}</p>
-              <p class="tp-fine">At most about {{ fmt(budgetEstimate.run.estimated_input_tokens) }} tokens to {{ budgetEstimate.run.model }}.</p>
-              <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('budget')">Send, shorten and re-test</button><button class="btn btn-line" :disabled="busy" @click="cancel('budget')">Cancel</button></div>
+          <ai-confirm v-if="previewCurrent('budget')" :estimate="budgetEstimate" :busy="busy" :send="['within-budget', 'nothing-to-shorten'].includes(budgetEstimate.status) ? '' : 'Send, shorten and re-test'" @send="send('budget')" @cancel="cancel('budget')">
+            <template #intro>
+              <p class="tp-fine">Listing: {{ fmt(budgetEstimate.listing_chars) }} characters; budget: {{ fmt(budgetEstimate.budget_chars) }} ({{ budgetEstimate.source }}).</p>
+              <p v-if="budgetEstimate.status==='within-budget'" class="tp-fine">Already within budget. Nothing to do and nothing will be sent.</p>
+              <p v-else-if="budgetEstimate.status==='nothing-to-shorten'" class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over, but no description is long enough to shorten usefully. Consider turning some skills off or name-only instead.</p>
+              <p v-else class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over. Would shorten: <span class="tp-mono">{{ budgetEstimate.chosen.join(', ') }}</span>.</p>
             </template>
-          </div>
+            <p v-if="budgetEstimate.run" class="tp-fine">At most about {{ fmt(budgetEstimate.run.estimated_input_tokens) }} tokens to {{ budgetEstimate.run.model }}.</p>
+          </ai-confirm>
         </section>
         <section v-if="budget && budget.proposals" class="card tp-panel" aria-labelledby="ai-bur-h" aria-live="polite">
           <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
