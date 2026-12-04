@@ -7,7 +7,6 @@ software, never a public service.
 
 from __future__ import annotations
 
-import ipaddress
 import os
 import re
 import select
@@ -30,7 +29,9 @@ from .loader import scan_dir
 from .tokens import DEFAULT_WINDOW, aggregate, estimate, window_name
 from .diagnostics import diagnose as _diagnose
 from .launcher_security import trusted_executable
-from .web_security import RequestError, require_same_user, validate_request
+from .web_security import (
+    DEFAULT_PORT, RequestError, is_loopback_host, require_same_user, validate_request,
+)
 from .web_serialization import json_bytes, parse_json_object
 from .adapters import project_observation, workspaces_payload
 from .catalog import delete_profile, enrich_rows, load_catalog, profile_preview, save_profile, update_tags
@@ -1009,14 +1010,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
         else:
             if q:
                 rows = scopes.search_all(q, scope_id="global", store=self.store)
-                label = "global search"
             else:
                 rows = self.store.list()
-                label = "global list"
-            for r in rows:
-                r.setdefault("scope", "global")
-                r.setdefault("scope_label", "Global")
-            _enrich_rows_with_tokens(self.store, rows, label)
+                for r in rows:
+                    r.setdefault("scope", "global")
+                    r.setdefault("scope_label", "Global")
+            _enrich_rows_with_tokens(self.store, rows, "global list")
         enrich_rows(rows, data_dir=self.store.data_dir)
         self._send_page(rows, qs)
 
@@ -1675,12 +1674,7 @@ class WebAppServer:
     def __init__(self, store: Store, host: str = "127.0.0.1", port: int = 0,
                  extra_allowed_roots: list[str | Path] | None = None):
         normalized_host = host.strip().lower()
-        is_localhost_name = normalized_host == "localhost"
-        try:
-            is_loopback = ipaddress.ip_address(normalized_host).is_loopback
-        except ValueError:
-            is_loopback = False
-        if not (is_localhost_name or is_loopback):
+        if not is_loopback_host(normalized_host):
             raise StoreError("web UI host must be loopback (127.0.0.1, ::1, or localhost)")
         # Bind the *validated* host. Binding `host` while checking
         # `normalized_host` meant a trailing space or a bare IPv6 literal
@@ -1748,7 +1742,7 @@ def _launch_browser(executable: str | None, url: str) -> None:
 def run(
     store: Store | None = None,
     host: str = "127.0.0.1",
-    port: int = 8765,
+    port: int = DEFAULT_PORT,
     open_browser: bool = True,
 ) -> int:
     if store is None:

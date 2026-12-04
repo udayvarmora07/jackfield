@@ -14,6 +14,7 @@ from pathlib import Path
 from . import __version__
 from . import cli_lifecycle as lifecycle
 from .tokens import WINDOWS
+from .web_security import DEFAULT_PORT
 
 _WINDOW_HELP = "context window: " + ", ".join(f"{name} ({size:,})" for name, size in WINDOWS.items())
 
@@ -477,7 +478,7 @@ def build_parser(commands) -> argparse.ArgumentParser:
         help="launch the local web UI (opens in your browser)",
     )
     p.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
-    p.add_argument("--port", type=_port_number, default=8765, help="port (default: 8765)")
+    p.add_argument("--port", type=_port_number, default=DEFAULT_PORT, help=f"port (default: {DEFAULT_PORT})")
     p.add_argument("--no-browser", action="store_true", help="do not open the browser")
     p.set_defaults(func=commands["cmd_gui"])
 

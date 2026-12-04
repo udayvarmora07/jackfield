@@ -37,6 +37,7 @@ import webbrowser
 from pathlib import Path
 
 from skillsmgr.launcher_security import trusted_executable
+from skillsmgr.web_security import DEFAULT_PORT, is_loopback_host
 
 #: Chromium-family launchers, in preference order. ``--app=`` is what turns the
 #: page into a chromeless window; browsers without it fall back to a normal tab
@@ -52,10 +53,6 @@ CHROMIUM_CANDIDATES = (
     "vivaldi",
 )
 
-LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
-
-DEFAULT_PORT = 8765
-
 EXIT_OK = 0
 EXIT_USAGE = 2
 
@@ -66,12 +63,12 @@ class LauncherError(RuntimeError):
 
 def validate_host(host: str) -> str:
     """Return ``host`` when it is loopback, else raise :class:`LauncherError`."""
-    if host not in LOOPBACK_HOSTS:
+    if not is_loopback_host(host):
         raise LauncherError(
             f"refusing to bind {host!r}: the launcher is loopback-only "
-            f"(choose one of {', '.join(LOOPBACK_HOSTS)})"
+            "(choose one of 127.0.0.1, ::1, localhost)"
         )
-    return host
+    return host.strip().lower()
 
 
 def find_chromium(which=shutil.which) -> str | None:

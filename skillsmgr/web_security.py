@@ -7,12 +7,24 @@ owns the configured host/origin sets.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import socket
 from typing import Mapping
 from urllib.parse import urlparse
 
 from .errors import RequestError
+
+DEFAULT_PORT = 8765
+
+
+def is_loopback_host(host: str) -> bool:
+    """Whether ``host`` is ``localhost`` or a loopback address; the one policy both launchers use."""
+    name = host.strip().lower()
+    try:
+        return name == "localhost" or ipaddress.ip_address(name).is_loopback
+    except ValueError:
+        return False
 
 
 def validate_request(

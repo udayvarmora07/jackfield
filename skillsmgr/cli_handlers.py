@@ -24,7 +24,6 @@ from . import templates as templates_mod
 #: imported archives and from directories other tools wrote, so every printed
 #: field passes through ``sanitize_text`` (as ``_display``).
 from .cli_output import (
-    err as _err,
     print_json as _print_json,
     render_table as _render_table,
     sanitize_text as _display,
@@ -1133,11 +1132,8 @@ def cmd_install(args, store: Store) -> int:
 
 
 def cmd_gui(args, store: Store) -> int:
-    try:
-        from . import webapp
-    except (ImportError, ValueError, RuntimeError) as exc:
-        _err(str(exc))
-        return EXIT_ERROR
+    from . import webapp
+
     return webapp.run(
         store,
         host=args.host,
