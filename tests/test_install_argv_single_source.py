@@ -1,17 +1,4 @@
-"""R15: ``/api/install`` must render its argv through one shared renderer.
-
-``install.install_argv``/``install_command_line`` is the single renderer for
-the ``skills add`` command line.  The CLI already used it, but ``webapp.py``
-built the same argv itself in ``_install_command_parts`` and
-``_install_option_argv`` -- two copies of the runner allowlist, the scope flag,
-and the repeated ``-a``/``-s``/``--copy``/``-l`` options that can drift apart.
-
-The cases below are characterised against the *pre-refactor* route: each one
-records the exact status and payload the route returned before the change, so
-the refactor is proven byte-identical rather than asserted.  The final test is
-source-reading and fails on the unchanged code, because the duplicated
-construction still exists there.
-"""
+"""``/api/install`` returns and runs exactly the CLI's ``skills add`` command."""
 
 from __future__ import annotations
 
@@ -262,7 +249,7 @@ class InstallArgvSingleSourceTests(unittest.TestCase):
         self.assertIn("runner not found", body["error"])
         self.assertNotIn("executed", body)
 
-    def test_route_behaviour_is_unchanged_and_matches_the_shared_renderer(self):
+    def test_route_responses_match_the_cli_renderer(self):
         for payload, expected_status, expected, kwargs in CASES:
             with self.subTest(payload=payload):
                 status, body = self._post(payload)
@@ -309,9 +296,8 @@ class InstallArgvSingleSourceTests(unittest.TestCase):
         ) as run:
             status, body = self._post(payload)
         self.assertEqual(status, 200)
-        expected = install.install_argv(
-            "owner/repo", "pnpm", "project", ["a"], ["s"], True, True
-        )
+        expected = ["pnpm", "dlx", "skills", "add", "owner/repo",
+                    "-a", "a", "-s", "s", "--copy", "-l"]
         self.assertEqual(run.call_args.args[0], expected)
         self.assertFalse(run.call_args.kwargs.get("shell", False))
         self.assertEqual(body["command"], " ".join(expected))

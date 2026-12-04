@@ -1,4 +1,4 @@
-"""Red-first regressions for the remaining FM-13 and FM-15..FM-19 findings."""
+"""Frontmatter folding, name validation and link/layout reference contracts."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ import unittest
 from pathlib import Path
 
 from skillsmgr.frontmatter import MAX_NESTING_DEPTH, dump_frontmatter, parse_frontmatter
-from skillsmgr.templates import TEMPLATE_NAME_RE, template_path
+from skillsmgr.templates import template_path
 from skillsmgr.validator import validate_skill_name, validate_text
 
 
 class RemainingFrontmatterValidatorTests(unittest.TestCase):
-    def test_fm20_dump_rejects_deep_programmatic_mappings_and_lists_cleanly(self):
+    def test_dump_rejects_deep_programmatic_mappings_and_lists_cleanly(self):
         for container in (dict, list):
             value = "leaf"
             for _ in range(2000):
@@ -23,18 +23,20 @@ class RemainingFrontmatterValidatorTests(unittest.TestCase):
                 with self.assertRaisesRegex(TypeError, str(MAX_NESTING_DEPTH)):
                     dump_frontmatter({"value": value})
 
-    def test_fm21_template_path_uses_the_canonical_name_bounds_and_devices(self):
+    def test_template_path_uses_the_canonical_name_bounds_and_devices(self):
         templates_dir = Path("/tmp/templates")
 
         self.assertEqual(template_path(templates_dir, "review-code"), templates_dir / "review-code.md")
-        self.assertEqual(TEMPLATE_NAME_RE.pattern, r"^[a-z0-9]+(-[a-z0-9]+)*$")
+        for invalid in ("../escape", "Bad Name", "-dash", "a--b"):
+            with self.assertRaises(ValueError):
+                template_path(templates_dir, invalid)
 
         with self.assertRaises(ValueError):
             template_path(templates_dir, "a" * 65)
         with self.assertRaisesRegex(ValueError, "reserved Windows device"):
             template_path(templates_dir, "con")
 
-    def test_fm13_preserves_line_breaks_around_more_indented_folded_lines(self):
+    def test_preserves_line_breaks_around_more_indented_folded_lines(self):
         source = (
             "---\n"
             "description: >\n"
@@ -48,7 +50,7 @@ class RemainingFrontmatterValidatorTests(unittest.TestCase):
 
         self.assertEqual(parsed["description"], "a\n  indented\nb\n")
 
-    def test_fm15_rejects_windows_reserved_device_names(self):
+    def test_rejects_windows_reserved_device_names(self):
         for name in ("con", "nul", "aux", "prn", "com1", "com9", "lpt1", "lpt9"):
             with self.subTest(name=name):
                 with self.assertRaisesRegex(ValueError, "reserved Windows device"):
@@ -59,7 +61,7 @@ class RemainingFrontmatterValidatorTests(unittest.TestCase):
         "Python 3.14 on Windows resolves a path containing NUL without raising ValueError, "
         "which is the failure this test provokes",
     )
-    def test_fm16_nul_in_link_and_layout_mentions_is_a_validation_warning(self):
+    def test_nul_in_link_and_layout_mentions_is_a_validation_warning(self):
         text = (
             dump_frontmatter(
                 {
@@ -79,7 +81,7 @@ class RemainingFrontmatterValidatorTests(unittest.TestCase):
             messages,
         )
 
-    def test_fm17_validates_frontmatter_name_without_a_caller_name(self):
+    def test_validates_frontmatter_name_without_a_caller_name(self):
         text = dump_frontmatter(
             {
                 "name": "../evil",
@@ -98,7 +100,7 @@ class RemainingFrontmatterValidatorTests(unittest.TestCase):
             [issue.message for issue in result.issues],
         )
 
-    def test_fm18_accepts_should_be_used_when_use_context(self):
+    def test_accepts_should_be_used_when_use_context(self):
         text = dump_frontmatter(
             {
                 "name": "review-code",
@@ -113,7 +115,7 @@ class RemainingFrontmatterValidatorTests(unittest.TestCase):
             [issue.message for issue in result.issues],
         )
 
-    def test_fm19_existing_link_and_layout_targets_ignore_reference_suffixes(self):
+    def test_existing_link_and_layout_targets_ignore_reference_suffixes(self):
         frontmatter = dump_frontmatter(
             {
                 "name": "demo",
@@ -142,7 +144,7 @@ class RemainingFrontmatterValidatorTests(unittest.TestCase):
 
         self.assertEqual(result.warnings, [], [issue.message for issue in result.issues])
 
-    def test_fm19_decoding_preserves_relative_escape_detection(self):
+    def test_decoding_preserves_relative_escape_detection(self):
         text = dump_frontmatter(
             {
                 "name": "demo",
