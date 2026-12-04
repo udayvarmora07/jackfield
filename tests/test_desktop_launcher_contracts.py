@@ -12,13 +12,15 @@ from __future__ import annotations
 import ast
 import contextlib
 import io
-import tempfile
 import sys
+import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import desktop_launcher as launcher
+from skillsmgr import cli
 
 
 class PureHelperTests(unittest.TestCase):
@@ -47,14 +49,6 @@ class PureHelperTests(unittest.TestCase):
                 str(chrome.resolve()),
             )
 
-    def test_missing_browser_returns_none(self):
-        self.assertIsNone(launcher.find_chromium(lambda name: None))
-
-    def test_window_command_uses_app_mode(self):
-        command = launcher.window_command("/usr/bin/chromium", "http://127.0.0.1:8765/")
-        self.assertEqual(command[0], "/usr/bin/chromium")
-        self.assertIn("--app=http://127.0.0.1:8765/", command)
-
     def test_describe_is_honest_about_each_path(self):
         window = launcher.describe("/usr/bin/google-chrome", "http://127.0.0.1:8765/")
         self.assertIn("desktop window", window)
@@ -75,6 +69,9 @@ class PureHelperTests(unittest.TestCase):
         )
         self.assertEqual(mode, "window")
         popen.assert_called_once()
+        command = popen.call_args.args[0]
+        self.assertEqual(command[0], "/usr/bin/chromium")
+        self.assertIn("--app=http://127.0.0.1:8765/", command)
         opener.assert_not_called()
 
         # No browser: the canonical browser path must still run.
@@ -107,6 +104,7 @@ class PureHelperTests(unittest.TestCase):
         )
         self.assertEqual(mode, "browser")
         popen.assert_not_called()
+        opener.assert_called_once_with("http://127.0.0.1:8765/")
 
 
 class RunFlowTests(unittest.TestCase):
@@ -136,7 +134,7 @@ class RunFlowTests(unittest.TestCase):
         opener.assert_not_called()
 
     def test_bound_host_and_url_match_so_the_host_header_is_allowed(self):
-        """Issue #14 F-2: binding host X and linking host X keeps Host valid."""
+        """Binding host X and linking host X keeps the Host header valid."""
         lines: list[str] = []
         launcher.run(["--host", "localhost", "--print-only"],
                      which=lambda name: None, out=lines.append)
@@ -174,30 +172,9 @@ class UnbundledBoundaryTests(unittest.TestCase):
     """The launcher must stay optional: no dependency, no packaged entry point."""
 
     @staticmethod
-    def pyproject_text() -> str:
-        return (Path(launcher.__file__).parent / "pyproject.toml").read_text(
-            encoding="utf-8"
-        )
-
-    @classmethod
-    def section(cls, name: str) -> list[str]:
-        """Return the raw lines of one TOML section.
-
-        Read as text on purpose: ``tomllib`` is Python 3.11+, and the project
-        supports 3.10 (``requires-python >= 3.10``), so a parsed-TOML assertion
-        here would break the oldest supported interpreter.
-        """
-        lines = cls.pyproject_text().splitlines()
-        collected: list[str] = []
-        inside = False
-        for line in lines:
-            stripped = line.strip()
-            if stripped.startswith("[") and stripped.endswith("]"):
-                inside = stripped == f"[{name}]"
-                continue
-            if inside:
-                collected.append(stripped)
-        return collected
+    def pyproject() -> dict:
+        path = Path(launcher.__file__).parent / "pyproject.toml"
+        return tomllib.loads(path.read_text(encoding="utf-8"))
 
     def test_launcher_module_imports_only_the_standard_library(self):
         tree = ast.parse(Path(launcher.__file__).read_text(encoding="utf-8"))
@@ -212,30 +189,24 @@ class UnbundledBoundaryTests(unittest.TestCase):
         self.assertEqual(third_party, {"skillsmgr"}, sorted(third_party))
 
     def test_launcher_is_not_packaged(self):
-        packages = self.section("tool.setuptools.packages.find")
-        self.assertIn(
-            'include = ["skillsmgr*"]',
-            packages,
+        self.assertEqual(
+            self.pyproject()["tool"]["setuptools"]["packages"]["find"]["include"],
+            ["skillsmgr*"],
             "the launcher must stay outside the wheel (issue #9 verdict)",
         )
 
     def test_no_new_console_script_is_added(self):
-        scripts = [line for line in self.section("project.scripts") if "=" in line]
-        # `jackfield` is the renamed command (owner-approved, 2026-11-26) and
-        # `skills-mgr` its pre-rename alias; both are the same CLI entry point.
+        # `jackfield` and its pre-rename alias `skills-mgr` are one CLI entry point.
         self.assertEqual(
-            scripts,
-            ['jackfield = "skillsmgr.cli:main"', 'skills-mgr = "skillsmgr.cli:main"'],
+            self.pyproject()["project"]["scripts"],
+            {"jackfield": "skillsmgr.cli:main", "skills-mgr": "skillsmgr.cli:main"},
             "no new console entry point: `jackfield webui` remains canonical",
         )
 
     def test_project_declares_no_runtime_dependencies(self):
-        project = self.section("project")
-        for line in project:
-            self.assertFalse(
-                line.startswith(("dependencies", "optional-dependencies")),
-                f"the launcher must add no dependency, found: {line!r}",
-            )
+        project = self.pyproject()["project"]
+        self.assertFalse(project.get("dependencies"))
+        self.assertNotIn("optional-dependencies", project)
 
     def test_no_webview_dependency_or_import_exists(self):
         root = Path(launcher.__file__).parent
@@ -247,10 +218,9 @@ class UnbundledBoundaryTests(unittest.TestCase):
 
     def test_the_supported_entry_point_still_exists(self):
         """The browser path stays canonical: `webui` (alias `gui`) opens it."""
-        parser_source = (Path(launcher.__file__).parent / "skillsmgr"
-                         / "cli_parser.py").read_text(encoding="utf-8")
-        self.assertIn('"webui"', parser_source)
-        self.assertIn('aliases=["gui"]', parser_source)
+        parser = cli.build_parser()
+        webui, gui = parser.parse_args(["webui"]), parser.parse_args(["gui"])
+        self.assertIs(webui.func, gui.func)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Contracts for the Skills Manager -> Jackfield rename (2026-11-26).
+"""Contracts for the Skills Manager -> Jackfield rename.
 
 The public names changed; existing data and settings must keep working:
 
@@ -18,7 +18,8 @@ from pathlib import Path
 from unittest import mock
 
 from skillsmgr import ai_settings, cli, paths
-from skillsmgr.registry import RegistryClient
+from skillsmgr.ai_errors import AiError
+from skillsmgr.registry import RegistryClient, RegistryError
 
 
 class _Env(unittest.TestCase):
@@ -114,34 +115,50 @@ class CliDataDirScopeTests(_Env):
             cli.main(["--data-dir", str(self.base / "inner"), "list"])
         self.assertNotIn("JACKFIELD_DATA", os.environ)
 
-    def test_both_command_names_are_the_same_parser(self):
+    def test_help_names_the_jackfield_command(self):
         self.assertEqual(cli.build_parser().prog, "jackfield")
 
 
 class LegacyVariableTests(_Env):
-    DEFAULT = {"base_url": "https://api.openai.com/v1"}
-    CUSTOM = {"base_url": "https://models.example.test/v1"}
+    CUSTOM = "https://models.example.test/v1"
 
-    def _allowed(self) -> bool:
-        return ai_settings._env_key_allowed(self.DEFAULT, self.CUSTOM)
+    def _sent_key(self) -> str | None:
+        try:
+            return ai_settings.resolve_config(self.base)["key"]
+        except AiError:
+            return None
 
     def test_ai_endpoint_opt_in_reads_both_names_and_honours_an_explicit_blank(self):
-        self.assertFalse(self._allowed(), "no opt-in, no key to a custom endpoint")
-        os.environ[ai_settings.LEGACY_ENV_KEY_ENDPOINT_VAR] = self.CUSTOM["base_url"]
-        self.assertTrue(self._allowed(), "the pre-rename variable is still read")
-        os.environ[ai_settings.ENV_KEY_ENDPOINT_VAR] = ""
-        self.assertFalse(self._allowed(), "an explicitly blank new variable switches the opt-in off")
-        os.environ[ai_settings.ENV_KEY_ENDPOINT_VAR] = "https://other.example/v1"
-        self.assertFalse(self._allowed(), "the new variable wins over the old one")
+        os.environ["OPENAI_API_KEY"] = "sk-env"
+        os.environ.pop("JACKFIELD_AI_ENV_KEY_ENDPOINT", None)
+        os.environ.pop("SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT", None)
+        ai_settings.save_settings(self.base, {"provider": "openai", "model": "m", "base_url": self.CUSTOM})
+        self.assertIsNone(self._sent_key(), "no opt-in, no key to a custom endpoint")
+        os.environ["SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT"] = self.CUSTOM
+        self.assertEqual(self._sent_key(), "sk-env", "the pre-rename variable is still read")
+        os.environ["JACKFIELD_AI_ENV_KEY_ENDPOINT"] = ""
+        self.assertIsNone(self._sent_key(), "an explicitly blank new variable switches the opt-in off")
+        os.environ["JACKFIELD_AI_ENV_KEY_ENDPOINT"] = "https://other.example/v1"
+        self.assertIsNone(self._sent_key(), "the new variable wins over the old one")
+
+    def _sent_authorization(self) -> str | None:
+        seen = []
+
+        def opener(request, timeout):
+            seen.append(request.get_header("Authorization"))
+            raise OSError("offline")
+
+        with self.assertRaises(RegistryError):
+            RegistryClient(self.base, opener=opener).search("demo")
+        return seen[0]
 
     def test_registry_token_falls_back_to_the_pre_rename_name(self):
-        client = RegistryClient(self.base)
         os.environ.pop("VERCEL_OIDC_TOKEN", None)
         os.environ.pop("JACKFIELD_REGISTRY_TOKEN", None)
         os.environ["SKILLS_MANAGER_REGISTRY_TOKEN"] = "legacy-token"
-        self.assertEqual(client._credential(), "legacy-token")
+        self.assertEqual(self._sent_authorization(), "Bearer legacy-token")
         os.environ["JACKFIELD_REGISTRY_TOKEN"] = "new-token"
-        self.assertEqual(client._credential(), "new-token")
+        self.assertEqual(self._sent_authorization(), "Bearer new-token")
 
 
 if __name__ == "__main__":
