@@ -11,7 +11,7 @@ the repository's `docs/03-cli-surface.md` before using an unfamiliar command.
 
 ## Boundaries
 
-- Require Python 3.10 or newer and an installed `jackfield` command, or use
+- Require Python 3.11 or newer and an installed `jackfield` command, or use
   `python3 -m skillsmgr` from a checkout. If neither is available, stop and
   tell the user what is missing. Never install the package or this example on
   the user's behalf.
