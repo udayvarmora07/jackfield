@@ -34,6 +34,7 @@ from urllib.parse import unquote
 from . import frontmatter
 from .documents import document_path, read_skill_text
 from .names import MAX_NAME, NAME_RE, validate_skill_name
+from .observations import PORTABLE_FRONTMATTER_KEYS
 from .tokens import count_tokens
 
 __all__ = [
@@ -266,14 +267,18 @@ def validate_text(
     return result
 
 
+#: The portable keys the specification names.  ``version`` is portable for
+#: observation (the library writes it) but this advisory check has always
+#: reported it as non-spec, so it is the one key removed here.
+_SPEC_FRONTMATTER_KEYS = PORTABLE_FRONTMATTER_KEYS - {"version"}
+
+
 def _check_portability(result: ValidationResult, data: dict) -> None:
     if isinstance(data.get("compatibility"), dict):
         result.add("error", "'compatibility' is a mapping; the specification requires a string. Local consumers may ignore it, and uploads may reject it.", "compatibility")
     else:
         _check_scalar(result, data, "compatibility", required=False, max_len=MAX_COMPATIBILITY)
-    unknown = sorted(str(key) for key in data if key not in {
-        "name", "description", "license", "compatibility", "metadata", "allowed-tools"
-    })
+    unknown = sorted(str(key) for key in data if key not in _SPEC_FRONTMATTER_KEYS)
     if unknown:
         result.add("warning", "non-spec top-level frontmatter keys: " + ", ".join(ascii(key) for key in unknown), "frontmatter")
     description = data.get("description")
