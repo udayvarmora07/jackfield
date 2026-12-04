@@ -703,16 +703,6 @@ def unavailable_evidence(reason: str) -> dict:
     }
 
 
-def lockfile_evidence(
-    home: str | Path | None,
-    project_root: str | Path | None = None,
-    xdg_state_home: str | Path | None = None,
-) -> dict:
-    """Build the read-only lockfile evidence section for a hygiene report."""
-    with request_budget():
-        return _lockfile_evidence(home, project_root, xdg_state_home)
-
-
 def _apm_project_signals(project_path: Path) -> list[dict]:
     signals = []
     for filename, signal in _APM_PROJECT_FILES:
@@ -735,7 +725,13 @@ def _apm_project_signals(project_path: Path) -> list[dict]:
     return signals
 
 
-def _lockfile_evidence(home, project_root, xdg_state_home) -> dict:
+@request_budget()
+def lockfile_evidence(
+    home: str | Path | None,
+    project_root: str | Path | None = None,
+    xdg_state_home: str | Path | None = None,
+) -> dict:
+    """Build the read-only lockfile evidence section for a hygiene report."""
     if home is None:
         return unavailable_evidence("home directory is not resolvable")
     home_path = Path(home).expanduser()
