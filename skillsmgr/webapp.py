@@ -39,7 +39,7 @@ from .adapters import project_observation, workspaces_payload
 from .catalog import delete_profile, enrich_rows, load_catalog, profile_preview, save_profile, update_tags
 from .external_scan import scan_options
 from .path_safety import contained_path
-from .skill_create import new_skill_document, new_skill_fields
+from .skill_create import SKILL_FIELDS, new_skill_document, new_skill_fields
 from .skill_reader import read_skill_view
 from .source_update import cancel_update_review, commit_update_review, list_update_snapshots, prepare_local_update, prepare_snapshot_update, read_update_review
 from .templates import create_template, list_templates, read_template, template_path
@@ -71,9 +71,6 @@ def _client_disconnected(connection) -> bool:
         return False
     except OSError:
         return True
-
-
-_SKILL_FIELDS = ("description", "license", "category", "compatibility", "version", "allowed_tools", "body")
 
 
 def _install_preview_payload(store: Store, data: dict, source: str, cmd_str: str,
@@ -518,7 +515,7 @@ def _page_rows(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
 def _validated_skill_fields(data: dict, *, keep_empty: bool = False) -> dict:
     """Select string fields; PATCH may explicitly clear optional values/body."""
     fields = {}
-    for field in _SKILL_FIELDS:
+    for field in SKILL_FIELDS:
         if field not in data:
             continue
         value = data[field]

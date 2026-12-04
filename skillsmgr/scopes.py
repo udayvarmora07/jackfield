@@ -928,34 +928,14 @@ def scope_mutation_lock(skill_dir: Path):
     return skill_lock(skill_dir)
 
 
-def create_skill(
-    scope_id: str,
-    name: str,
-    description: str,
-    *,
-    license: str | None = None,
-    category: str | None = None,
-    compatibility: str | None = None,
-    version: str | None = None,
-    allowed_tools: str | None = None,
-    body: str | None = None,
-) -> dict:
-    """Create a skill in the given scope (scope-aware create)."""
+def create_skill(scope_id: str, name: str, description: str, **fields) -> dict:
+    """Create a skill in the given scope; *fields* are the ``SKILL_FIELDS`` other than ``description``."""
     if scope_id == "global":
-        return library_store().create(
-            name,
-            description,
-            license=license,
-            category=category,
-            compatibility=compatibility,
-            version=version,
-            allowed_tools=allowed_tools,
-            body=body,
-        )
+        return library_store().create(name, description, **fields)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
-    name, description = new_skill_fields(name, description, compatibility)
+    name, description = new_skill_fields(name, description, fields.get("compatibility"))
     # Create always targets the flat public install address.  A recursive
     # resolver may return an existing nested instance for reads, but that must
     # not make an unrelated category prevent creating the flat skill.
@@ -975,8 +955,7 @@ def create_skill(
         # fresh create look like a duplicate of an unrelated category.
         if skill_dir.exists():
             raise StoreError(f"skill '{name}' already exists in scope '{scope_id}'")
-        content = new_skill_document(name, description, license=license, category=category,
-                                     compatibility=compatibility, version=version, allowed_tools=allowed_tools, body=body)
+        content = new_skill_document(name, description, **fields)
         try:
             skill_dir.mkdir(parents=True, exist_ok=True)
             atomic_write_text(skill_dir / ACTIVE_DOCUMENT, content)
@@ -986,31 +965,10 @@ def create_skill(
     return {"name": name, "path": str(skill_dir), "scope": scope_id}
 
 
-def edit_skill(
-    scope_id: str,
-    name: str,
-    *,
-    description: str | None = None,
-    license: str | None = None,
-    category: str | None = None,
-    compatibility: str | None = None,
-    version: str | None = None,
-    allowed_tools: str | None = None,
-    body: str | None = None,
-    expected: tuple[str, str] | None = None,
-) -> dict:
+def edit_skill(scope_id: str, name: str, *, expected: tuple[str, str] | None = None, **fields) -> dict:
+    """Edit a skill in the given scope; *fields* are the ``SKILL_FIELDS`` to change."""
     if scope_id == "global":
-        return library_store().edit(
-            name,
-            description=description,
-            license=license,
-            category=category,
-            compatibility=compatibility,
-            version=version,
-            allowed_tools=allowed_tools,
-            body=body,
-            expected=expected,
-        )
+        return library_store().edit(name, expected=expected, **fields)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
@@ -1022,10 +980,7 @@ def edit_skill(
         md = require_enabled_document(skill_dir, name, scope_id=scope_id)
         text = read_skill_text_strict(md, subject=f"skill '{name}'")
         check_edit_target(md, text, expected)
-        content, changed = edited_skill_text(
-            text, name, scope_id, description=description, license=license, category=category,
-            compatibility=compatibility, version=version, allowed_tools=allowed_tools, body=body,
-        )
+        content, changed = edited_skill_text(text, name, scope_id, **fields)
         snapshot = None
         if changed:
             snapshot = write_snapshot(library_store().data_dir, scope_id, name, text)

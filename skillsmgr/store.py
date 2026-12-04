@@ -1461,21 +1461,9 @@ class Store:
             body=body,
         )
 
-    def _create_unlocked(
-        self,
-        name: str,
-        description: str,
-        *,
-        license: str | None = None,
-        category: str | None = None,
-        compatibility: str | None = None,
-        version: str | None = None,
-        allowed_tools: str | None = None,
-        metadata_extra: dict | None = None,
-        body: str | None = None,
-    ) -> dict:
-        """Create a new skill from validated inputs."""
-        name, description = new_skill_fields(name, description, compatibility)
+    def _create_unlocked(self, name: str, description: str, **fields) -> dict:
+        """Create a new skill from the :data:`~skillsmgr.skill_create.SKILL_FIELDS` and ``metadata_extra``."""
+        name, description = new_skill_fields(name, description, fields.get("compatibility"))
         skill_dir = _safe_skill_path(self.skills_dir, name)
         if skill_dir.exists():
             raise StoreError(f"skill '{name}' already exists")
@@ -1485,10 +1473,7 @@ class Store:
         # in the handler below failed the same way.
         self._init_db()
 
-        content = new_skill_document(
-            name, description, license=license, category=category, compatibility=compatibility,
-            version=version, allowed_tools=allowed_tools, metadata_extra=metadata_extra, body=body, normalize_tools=True,
-        )
+        content = new_skill_document(name, description, normalize_tools=True, **fields)
 
         history_id: int | None = None
         try:
@@ -1624,19 +1609,7 @@ class Store:
                 expected=expected,
             )
 
-    def _edit_unlocked(
-        self,
-        name: str,
-        description: str | None = None,
-        license: str | None = None,
-        category: str | None = None,
-        compatibility: str | None = None,
-        version: str | None = None,
-        allowed_tools: str | None = None,
-        metadata_extra: dict | None = None,
-        body: str | None = None,
-        *, expected: tuple[str, str] | None = None,
-    ) -> dict:
+    def _edit_unlocked(self, name: str, *, expected: tuple[str, str] | None = None, **fields) -> dict:
         """Apply partial updates to a skill, preserving unknown frontmatter keys."""
         skill_dir = _safe_skill_path(self.skills_dir, name)
         if not skill_dir.is_dir():
@@ -1644,11 +1617,7 @@ class Store:
         md_file = require_enabled_document(skill_dir, name)
         text = read_skill_text_strict(md_file, subject=f"skill '{name}'")
         check_edit_target(md_file, text, expected)
-        content, changed = edited_skill_text(
-            text, name, description=description, license=license, category=category,
-            compatibility=compatibility, version=version, allowed_tools=allowed_tools,
-            body=body, metadata_extra=metadata_extra, enforce_limits=True,
-        )
+        content, changed = edited_skill_text(text, name, enforce_limits=True, **fields)
 
         snapshot = None
         if changed:

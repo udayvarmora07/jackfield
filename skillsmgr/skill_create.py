@@ -6,6 +6,11 @@ from .names import require_skill_name
 from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 
 
+#: The text fields of a skill a caller may set.  Layers hand them to each other as
+#: ``**fields``; ``metadata_extra`` (a mapping) is the one other field the library takes.
+SKILL_FIELDS = ("description", "license", "category", "compatibility", "version", "allowed_tools", "body")
+
+
 def new_skill_fields(name: str, description: str, compatibility: str | None) -> tuple[str, str]:
     name = require_skill_name(name.strip())
     description = (description or "").strip()
