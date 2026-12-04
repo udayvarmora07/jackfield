@@ -1,4 +1,5 @@
-/* Shared structure for the existing shell and the approved Paper components. */
+/* Page shell and screen layouts: the structure around the .sm-* components in
+   system.css, plus the table, reader and panel screens. */
 #app.sm-root { font-size: inherit; }
 
 .brand svg { display: none; flex: none; }
@@ -21,9 +22,9 @@
 }
 
 .logo .agm { width: 56%; height: 56%; }
-.logo.xs .agm, .logo.sm .agm { width: 66%; height: 66%; }
+.logo.xs .agm { width: 66%; height: 66%; }
 
-/* Paper shell. The existing content remains the main outlet during migration. */
+/* Top bar and places navigation. */
 #app .jf-top {
   min-height: calc(var(--space-10) + var(--space-5));
   height: auto;
@@ -308,7 +309,6 @@
 .jf-grid-verdict { margin-top: var(--space-1); color: var(--mute); font-size: var(--type-caption-size); }
 .jf-grid-verdict.has-attention { color: var(--warn); }
 .jf-grid-agent { min-width: 120px; padding: var(--space-3) var(--space-4); border-left: 1px solid var(--line-subtle); }
-.jf-grid-menu { width: var(--touch); }
 .jf-skills-empty { padding: var(--space-6); color: var(--mute); overflow-wrap: anywhere; }
 .jf-skills-more { margin-top: var(--space-4); }
 .jf-skills-hint { margin-top: var(--space-3); font-size: var(--type-cell-size); }
@@ -435,12 +435,12 @@
 .jf-skills-notice button, .jf-attention-banner button, .jf-skills-empty button, .jf-skills-more, button.jf-skills-phone-agent { padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); cursor: pointer; }
 .jf-attention-banner { margin-bottom: var(--space-4); }
 .jf-attention-banner .jf-attention-phone { display: none; }
-.jf-skills-filter { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch); padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.jf-skills-filter { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control); max-width: 340px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .jf-skills-filter:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .jf-skills-filter input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; }
 .jf-skills-filter kbd { color: var(--mute); font: var(--type-keycap-weight) var(--type-keycap-size)/1 var(--font-mono); }
 .jf-grid thead th:first-child { padding: var(--space-3) var(--space-5); }
-.jf-grid-skill button { display: block; min-height: var(--touch); padding: 0; border: 0; background: transparent; color: var(--ink); font: 600 var(--type-body-size)/1.3 var(--font-sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.jf-grid-skill button { display: block; min-height: 1.6rem; padding: 0; border: 0; background: transparent; color: var(--ink); font: 600 var(--type-body-size)/1.3 var(--font-sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .jf-grid-description, .jf-grid-verdict { display: block; overflow-wrap: anywhere; }
 .jf-grid-agent { vertical-align: top; }
 .jf-grid-menu { display: inline-block; width: auto; vertical-align: middle; }
@@ -452,7 +452,6 @@
 .jf-mobile-create { display: none; }
 .jf-skills-screen { padding-top: var(--space-10); }
 #app .jf-skills-title-row > a { min-height: var(--control-page); border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
-.jf-skills-filter { max-width: 340px; min-height: var(--control); }
 .jf-grid { --jf-grid-places: 1; table-layout: fixed; min-width: calc(15rem + 6.25rem * var(--jf-grid-places)); }
 .jf-grid-skill-column { width: 16rem; }
 .jf-grid-agent { position: relative; }
@@ -466,7 +465,7 @@
 .jf-grid-skill { position: relative; }
 .jf-grid-skill input { position: absolute; inset: var(--space-3) auto auto var(--space-2); accent-color: var(--accent); }
 .jf-grid-skill button, .jf-grid-skill .jf-grid-description, .jf-grid-skill .jf-grid-verdict { margin-inline-start: var(--space-5); }
-.jf-grid-skill button { min-height: 1.6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - var(--space-5)); }
+.jf-grid-skill button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - var(--space-5)); }
 .jf-grid td > .jf-square { min-height: 5.15rem; }
 @media (max-width: 600px) {
   #app .jf-top.jf-top-hero .themebtn { display: none; }

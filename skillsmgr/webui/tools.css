@@ -8,32 +8,33 @@
 
 .v2-tool-layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 56px; }
 .v2-tool-layout-solo { display: block; }
-.v2-tool-layout-solo .v2-tool-content { max-width: 920px; }
+.v2-tool-layout-solo .v2-tool-content { max-width: none; }
 .v2-tools:not(.page) .v2-tool-content { max-width: none; }
 .v2-tool-content { min-width: 0; max-width: 960px; }
 
 /* Local navigation */
-.v2-tool-nav { display: flex; flex-direction: column; align-self: start; gap: 2px; position: sticky; top: 92px; max-height: calc(100dvh - 108px); overflow: auto; padding: 6px 4px; }
+.v2-tool-nav { display: flex; flex-direction: column; align-self: start; gap: 2px; position: sticky; top: 92px; overflow: visible; padding: 6px 4px; }
 .v2-tool-nav-group { display: grid; gap: 2px; }
-.v2-tool-nav a { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-ui); font-weight: 600; text-decoration: none; }
+.v2-tool-nav a { display: flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; text-decoration: none; }
 .v2-tool-nav a:hover { background: var(--raise); color: var(--ink); }
-.v2-tool-nav a[aria-current="page"] { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: inset 0 0 0 1px var(--line); }
+.v2-tool-nav a[aria-current="page"] { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: inset 2px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
 .v2-tool-nav .v2-tool-nav-home { flex: none; gap: 6px; color: var(--mute); font-size: var(--fs-small); margin-bottom: 4px; }
-.v2-tool-nav-label { padding: 18px 12px 6px; color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
+.v2-tool-nav-label { padding: 14px 12px 4px; color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
 
 /* Type */
 .v2-tools .lede { margin-bottom: 28px; }
 .v2-tools h2 { font: 650 var(--fs-title)/1.3 var(--font-sans); letter-spacing: -.005em; color: var(--ink); }
 .v2-tools h3 { font: 650 var(--fs-body)/1.35 var(--font-sans); color: var(--ink); margin-top: 8px; }
-.tp-eyebrow { font: 600 var(--fs-small)/1.3 var(--font-sans) !important; color: var(--mute) !important; margin: 0 0 8px; }
+.v2-tools .tp-eyebrow { font: 600 var(--fs-small)/1.3 var(--font-sans); color: var(--mute); margin: 0 0 8px; }
 .tp-fine { color: var(--mute); font-size: var(--fs-small); line-height: 1.5; }
 .tp-fine a, .tp-link { color: var(--ink-2); font-weight: 600; text-underline-offset: 3px; }
 .tp-count { color: var(--mute); font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; }
 .tp-mono { font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 500; }
+/* !important: must beat the solo-layout .tp-inline margin that sets the same property. */
 .tp-gap { margin-top: 44px !important; }
 .v2-tools code { font-family: var(--font-mono); font-size: .92em; overflow-wrap: anywhere; }
 .v2-tools pre { max-width: 100%; max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--raise); color: var(--ink); font: 12.5px/1.6 var(--font-mono); }
-.v2-tools :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.v2-tools :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .v2-tools h1[tabindex="-1"]:focus { outline: none; }
 
 /* Index */
@@ -52,7 +53,6 @@
 .tp-sec { margin: 36px 0; }
 .tp-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .tp-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tp-empty { padding: 18px 20px; border: 1px dashed var(--line); border-radius: var(--radius-lg); color: var(--mute); font-size: var(--fs-ui); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tp-more summary { display: flex; line-height: 1.5; padding-block: 6px; min-height: 32px; cursor: pointer; color: var(--ink-2); font-size: var(--fs-ui); font-weight: 600; }
 .tp-more summary:hover { color: var(--ink); }
 .tp-more[open] > summary { margin-bottom: 4px; }
@@ -88,8 +88,8 @@
 .tp-set-row:first-child { border-top: 0; padding-top: 4px; }
 .tp-set-row > :first-child { display: grid; gap: 2px; }
 .tp-set-row b { color: var(--ink); font-size: var(--fs-ui); font-weight: 650; }
-.tp-set-row small { color: var(--mute); font-size: var(--fs-small); font-weight: 500; }
-.tp-set-row > .btn { justify-self: end; }
+.tp-set-row small { color: var(--mute); font-size: var(--fs-small); font-weight: 400; }
+.tp-set-row > .btn { justify-self: end; min-width: 128px; }
 
 /* Install */
 .tp-tabs { width: fit-content; max-width: 100%; overflow-x: auto; margin-bottom: 24px; }
@@ -127,13 +127,12 @@
 .tp-pick-rows li button { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: none; text-align: left; font: 500 14px var(--font-sans); color: var(--ink-2); }
 .tp-pick-rows li button:hover { background: var(--raise); color: var(--ink); }
 .tp-pick-rows li button.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
-.tp-pick-rows li button.tp-builtin { font-family: var(--font-sans); font-style: italic; }
 .tp-pane-empty { min-height: 160px; justify-content: center; }
-.tp-doc { max-height: 480px !important; background: var(--surface) !important; }
+.v2-tools pre.tp-doc { max-height: 480px; background: var(--surface); }
 .tp-pick { display: grid; gap: 12px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); min-width: 0; }
 .tp-pick legend { display: flex; gap: 12px; align-items: baseline; padding: 0 6px; color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; }
-.tp-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 14px; max-height: 232px; overflow-y: auto; padding: 4px 2px; }
-.tp-pick-list .tp-check { min-height: 32px; }
+.tp-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 14px; max-height: 238px; overflow-y: auto; padding: 4px; border-block: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--text-faint) transparent; scrollbar-gutter: stable; }
+.tp-pick-list .tp-check { min-height: 34px; min-width: 0; }
 .tp-tag { display: inline-flex; align-items: center; gap: 4px; margin: 2px 6px 2px 0; padding: 1px 4px 1px 8px; border-radius: var(--radius-xs); background: var(--warn-soft); color: var(--warn); font: 600 12.5px var(--font-sans); }
 .tp-tag button { border: 0; background: none; color: inherit; min-width: 24px; min-height: 24px; font-size: var(--fs-body); line-height: 1; }
 
@@ -142,6 +141,7 @@
 .tp-toolbar .tp-filter { flex: 1 1 200px; }
 .tp-findings { list-style: none; margin: 10px 0 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
 .tp-findings > li + li { border-top: 1px solid var(--line); }
+.tp-findings > li > details > summary::before { content: none; }
 .tp-findings > li > details > summary { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 12px 18px; cursor: pointer; list-style: none; font-size: var(--fs-ui); font-weight: 650; }
 .tp-findings > li > details > summary:hover { background: var(--raise); }
 .tp-findings > li > details[open] > summary { background: var(--bg); }
@@ -191,7 +191,7 @@
 .v2-tool-status { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
 .v2-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn-mark); animation: tp-pulse 1.2s ease-in-out infinite; }
 @keyframes tp-pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .v2-dot { animation: none; } .v2-tool-links a, .v2-tool-links a .i, .tp-drop { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .v2-dot { animation: none; } .tp-drop { transition: none; } }
 .v2-tool-error { margin: 0 0 20px; padding: 12px 16px; border-left: 3px solid var(--bad); border-radius: var(--radius-xs); background: var(--bad-soft); color: var(--bad); font-size: var(--fs-ui); }
 .v2-tool-error p + p { margin-top: 8px; }
 
@@ -206,7 +206,7 @@
 }
 @media (max-width: 860px) {
   .v2-tool-layout { display: block; }
-  .v2-tool-nav { position: static; max-height: none; overflow: visible; margin-bottom: 12px; padding: 0; }
+  .v2-tool-nav { position: static; margin-bottom: 12px; padding: 0; }
   .v2-tool-nav .v2-tool-nav-home { align-self: start; min-height: 40px; margin: 0; padding: 0 8px; background: var(--raise); }
   .v2-tool-nav .v2-tool-nav-scroll { display: none; }
 }
@@ -226,7 +226,7 @@
 
 .tp-hist { display: inline-flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .tp-act { padding: 1px 8px; border-radius: var(--radius-xs); background: var(--raise); color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; }
-/* Native file pickers wear the v2 button instead of the OS default. */
+/* Native file pickers wear the app's button instead of the OS default. */
 #app input[type=file]::file-selector-button { margin-right: 12px; height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--raise); color: var(--ink); font: 600 13.5px var(--font-sans); cursor: pointer; }
 #app input[type=file]::file-selector-button:hover { background: var(--raise); }
 .tp-toolbar .seg { max-width: 100%; overflow-x: auto; }
@@ -254,14 +254,14 @@
 .claude-snippet code { font-family: var(--font-mono); font-size: var(--fs-small); color: var(--ink-2); background: var(--raise); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 8px; overflow-wrap: anywhere; }
 .claude-free b { color: var(--ink); }
 
-/* AI assist pages (docs/39). Only declared v2 tokens. */
+/* AI assist pages. */
 .ai-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .ai-pick { display: grid; gap: 8px; }
-.ai-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; max-height: 280px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.ai-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; max-height: 280px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .ai-checks label { display: flex; align-items: center; gap: 8px; min-height: 32px; overflow-wrap: anywhere; }
 .ai-text { width: 100%; font-family: inherit; resize: vertical; }
-.ai-run-text { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; }
-.ai-confirm { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); }
+.ai-run-text { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--raise); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.ai-confirm { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--raise); }
 .ai-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
 .ai-stats div { display: grid; gap: 2px; }
 .ai-stats b { font-size: var(--fs-h2); }
@@ -271,8 +271,8 @@
 .ai-table th, .ai-table td { text-align: left; padding: 8px; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
 .ai-cand { display: grid; gap: 8px; padding: 16px 0; border-top: 1px solid var(--line); }
 .ai-cand h3 { display: flex; gap: 12px; align-items: center; font-size: var(--fs-body); }
-.ai-conflict { display: grid; gap: 4px; padding: 12px; border-left: 3px solid var(--line); background: var(--raise); border-radius: 4px; }
-.ai-brief { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+.ai-conflict { display: grid; gap: 4px; padding: 12px; border-left: 3px solid var(--line); background: var(--raise); border-radius: var(--radius-md); }
+.ai-brief { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .ai-brief h3 { font-size: var(--fs-body); }
 .ai-brief h4 { font-size: var(--fs-ui); margin-top: 8px; }
 .ai-brief-body { display: grid; gap: 6px; }
@@ -280,41 +280,28 @@
 
 /* Collapsed history run: the summary is the row; names wrap below it. */
 .tp-hist-group { min-width: 0; flex: 1; }
-.tp-hist-group summary { cursor: pointer; list-style-position: outside; }
+.tp-hist-group summary { display: block; cursor: pointer; list-style-position: outside; }
 .tp-hist-group p { margin-top: 6px; overflow-wrap: anywhere; }
 .ai-conflicts { list-style: none; padding-left: 0; gap: 14px; }
 .ai-conflicts blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--text-faint); background: var(--raise); overflow-wrap: anywhere; }
 
-/* ---------- Desktop pass (audit 2026-11-23) ---------- */
+/* ---------- Page frame and sidebar groups ---------- */
 /* One frame for the index and every tool page: the same centred width and the
    same left edge, so moving from the index into a tool does not shift the page. */
 .v2-tools.page { max-width: 1260px; }
-.v2-tool-layout-solo .v2-tool-content { max-width: none; }
-/* The tool sidebar fits a 768px-tall laptop: denser rows, and a fade at the
-   bottom edge says the list continues when it scrolls. */
-.v2-tool-nav a { min-height: 32px; font-size: var(--fs-small); }
-.v2-tool-nav-label { padding: 14px 12px 4px; }
 /* The "All tools" link stays put; only the groups scroll, and the AI group
    folds away unless an AI tool is open, so the list fits a short screen. */
-.v2-tool-nav { overflow: visible; max-height: none; }
 .v2-tool-nav-scroll { display: grid; gap: 2px; max-height: calc(100dvh - 150px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.v2-tool-nav-group { display: grid; gap: 2px; }
 .v2-tool-nav-group > summary.v2-tool-nav-label { display: flex; align-items: center; cursor: pointer; border-radius: var(--radius-sm); }
 .v2-tool-nav-group > summary.v2-tool-nav-label:hover { color: var(--ink); }
 .v2-tool-nav-group > summary::before { margin-right: 8px; }
-.v2-tool-nav a[aria-current="page"] { box-shadow: inset 2px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
-/* Empty states are a sentence, not a dashed box. */
-.tp-empty { padding: 14px 16px; border: 0; border-radius: var(--radius-md); background: var(--raise); color: var(--ink-2); }
-/* Settings rows: the helper under a label is quieter than the label. */
-.tp-set-row small { font-weight: 400; }
-.tp-set-row > .btn { min-width: 128px; }
-/* Hard-coded radii in the AI blocks follow the radius tokens. */
-.ai-confirm, .ai-checks, .ai-brief, .ai-conflict, .ai-run-text { border-radius: var(--radius-md); }
+/* Empty states are a sentence, not a dashed box. After the phone rules so its
+   padding wins over .tp-panel's. */
+.tp-empty { padding: 14px 16px; border: 0; border-radius: var(--radius-md); background: var(--raise); color: var(--ink-2); font-size: var(--fs-ui); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ai-off { margin-top: 0; }
 .ai-off p { color: var(--ink-2); max-width: 64ch; }
 .ai-off p b { color: var(--ink); display: block; margin-bottom: 2px; }
 .ai-partial { height: 20px; margin-left: 8px; font-size: var(--fs-caption); vertical-align: 1px; }
-.v2-tools :focus-visible { outline-color: var(--accent); }
 /* Keep transient status text clear of long tool titles in narrow layouts. */
 @media (min-width: 1100px) {
   .v2-tool-content { position: relative; }
@@ -322,7 +309,6 @@
 }
 /* Prose inside tool cards keeps a readable measure and avoids one-word lines. */
 .tp-panel p, .tp-panel li, .tp-set-row small, .tp-fine { max-width: 76ch; }
-.v2-tools .lede, .v2-tool-links a small { text-wrap: pretty; }
 .v2-tools .pill .i { width: 14px; height: 14px; }
 .ai-cap { display: grid; gap: 4px; }
 .ai-cap .field { font-family: var(--font-mono); }
@@ -330,7 +316,6 @@
 .ai-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn); max-width: 76ch; }
 .ai-warn .i { color: var(--warn); margin-top: 2px; }
 .ai-warn b { color: var(--warn); }
-/* Index rows: titles start on the same edge as their group rule. */
 /* AI pages before a model is connected: the real three-step sequence, so the
    page says how the tool works instead of standing empty. */
 .ai-steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px 24px; margin: 0; padding: 0; }
@@ -338,11 +323,7 @@
 .ai-steps li::before { content: counter(step); grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--text-faint); font: 600 var(--fs-caption)/1 var(--font-sans); color: var(--ink-2); }
 .ai-steps b { font-size: var(--fs-ui); }
 .ai-steps span { color: var(--ink-2); font-size: var(--fs-small); }
-/* Keep the last option and its focus indicator visible at the scroll limit. */
-.tp-pick-list { max-height: 238px; scrollbar-width: thin; scrollbar-color: var(--text-faint) transparent; scrollbar-gutter: stable; padding: 4px; border-block: 1px solid var(--line); }
-.tp-pick-list .tp-check { min-height: 34px; min-width: 0; }
 .tp-pick-list .tp-check > span, .tp-pick-list .tp-check .tp-mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.tp-pick-rows li button.tp-builtin { font-style: normal; }
 .tp-partial { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--radius-md); background: var(--raise); border: 1px solid var(--line); color: var(--ink-2); font-size: var(--fs-small); }
 .tp-partial .i { color: var(--ink-2); width: 16px; height: 16px; }
 

@@ -8,6 +8,9 @@ import re
 
 UI = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
 SHEETS = ("styles.css", "tools.css", "layout.css")
+# system.css is the approved component bundle: its unused classes are reported
+# but never feed the coverage inventory (--rules).
+REPORT_ONLY = ("system.css",)
 # domain.js emits Markdown alignment classes. The other prefixes come from
 # Vue status and square templates in screen-why.js and ui-table.js.
 DYNAMIC_PREFIXES = ("md-align-", "is-", "jf-status--", "jf-square--")
@@ -62,6 +65,8 @@ def main():
     if args.rules:
         print(json.dumps(inventory))
         return
+    for name in REPORT_ONLY:
+        inventory[name] = list(rules((UI / name).read_bytes().decode("utf-8")))
     sources = [UI / "index.html", *sorted(UI.glob("*.js"))]
     references = set()
     for source in sources:
