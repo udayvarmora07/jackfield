@@ -26,7 +26,8 @@ from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
 from .store import Store, StoreError, SkillNotFound
 from .loader import scan_dir
-from .tokens import DEFAULT_WINDOW, aggregate, estimate, window_name
+from . import inventory
+from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .diagnostics import diagnose as _diagnose
 from .launcher_security import trusted_executable
 from .web_security import (
@@ -1003,10 +1004,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         _body_param(qs)  # reject a malformed ``body`` before scanning anything
         scope = (qs.get("scope", [""])[0] or "").strip()
         q = (qs.get("q", [""])[0] or "").strip()
-        if scope == "all":
-            rows = scopes.search_all(q, scope_id="all", store=self.store) if q else scopes.list_all()
-        elif scope and scope != "global":
-            rows = scopes.search_all(q, scope_id=scope) if q else scopes.scan_scope(scope)
+        if scope and scope != "global":
+            rows = scopes.search_all(q, scope_id=scope, store=self.store) if q else scopes.rows_for_scope(scope)
         else:
             if q:
                 rows = scopes.search_all(q, scope_id="global", store=self.store)
@@ -1096,18 +1095,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         st = self.store.stats()
         win_qs = _window_param(qs)
         try:
-            records = scopes.list_all()
-            summary = scopes.list_scopes(records=records)
-            st["scopes"] = summary
-            st["all_total"] = sum(s["count"] for s in summary)
-            totals = aggregate(records, win_qs)
-            st["all_tokens"] = sum(s.get("tokens", 0) for s in summary)
-            st["all_avg_tokens"] = (st["all_tokens"] // st["all_total"]) if st["all_total"] else 0
-            st["window"] = win_qs
-            st["window_tokens"] = totals["window_tokens"]
-            st["all_pct_window"] = round(st["all_tokens"] / totals["window_tokens"] * 100, 1)
-            st["largest"] = totals["largest"]
-            st["has_tiktoken"] = totals["has_tiktoken"]
+            st.update(inventory.stats_summary(win_qs))
         except Exception as exc:
             _diagnose("stats scope enrichment failed", exc)
             for key, fallback in (
@@ -1128,10 +1116,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if text:
             self._send_json(estimate(text, window=win))
         elif name:
-            self._send_json(estimate(scopes.record_text(scopes.find_skill(name, scope)), window=win))
+            self._send_json(inventory.skill_tokens(name, scope, win)[1])
         else:
-            records = scopes.list_all() if scope in ("all", "") else scopes.scan_scope(scope)
-            self._send_json(aggregate(records, win))
+            self._send_json(inventory.scope_tokens(scope, win))
 
     def _route_ai_get(self, parts: list[str]) -> bool:
         """Serve the read-only AI routes: settings (never the key) and saved runs."""

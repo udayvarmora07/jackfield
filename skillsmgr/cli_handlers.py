@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import path_safety
 from . import colors
-from . import doctor, effective, evals, install, paths, scopes, source_update
+from . import doctor, effective, evals, install, inventory, paths, scopes, source_update
 from .documents import document_path
 from . import templates as templates_mod
 #: CLI-3: untrusted skill fields (description, category, notes) come from
@@ -33,8 +33,8 @@ from .cli_output import (
 from .store import Store, StoreError
 from .validator import validate_skill, validate_skill_name
 from .external_scan import scan_options
-from .store import list_snapshots
-from .tokens import aggregate, estimate, format_tokens, window_name
+from .snapshots import list_snapshots
+from .tokens import estimate, format_tokens, window_name
 from . import cli_render
 from .cli_ai import cmd_ai
 
@@ -252,13 +252,7 @@ def cmd_init(args, store: Store) -> int:
 
 def cmd_list(args, store: Store) -> int:
     scope = scope_from_args(args)
-    if scope == "all":
-        rows = scopes.list_all()
-    elif scope != "global":
-        rows = scopes.scan_scope(scope)
-    else:
-        rows = store.list()
-    # Add scope label for all view.
+    rows = store.list() if scope == "global" else scopes.rows_for_scope(scope)
     show_scope = scope == "all"
     if args.disabled:
         rows = [row for row in rows if row["disabled"]]
@@ -798,12 +792,12 @@ def cmd_stats(args, store: Store) -> int:
         if scope == "all":
             summary = scopes.list_scopes()
             if args.json:
-                _print_json({"scopes": summary, "all_total": sum(s["count"] for s in summary)})
+                _print_json({"scopes": summary, "all_total": inventory.total_skills(summary)})
                 return EXIT_OK
             print(colors.COLORS.bold("scopes:"))
             for s in summary:
                 print(f"  {s['label']} ({s['id']}): {s['count']} skills")
-            print(f"{colors.COLORS.bold('all total:')} {sum(s['count'] for s in summary)}")
+            print(f"{colors.COLORS.bold('all total:')} {inventory.total_skills(summary)}")
             return EXIT_OK
         rows = scopes.scan_scope(scope)
         if args.json:
@@ -998,8 +992,7 @@ def cmd_tokens(args, store: Store) -> int:
         print(f"tokens: {est['tokens']} ({est['method']})  window {window} {est['window_tokens']}  {est['pct_window']}%")
         return EXIT_OK
     if args.name:
-        rec = scopes.find_skill(args.name, scope)
-        est = estimate(scopes.record_text(rec), window=window)
+        rec, est = inventory.skill_tokens(args.name, scope, window)
         est["name"] = args.name
         est["scope"] = rec.get("scope", scope)
         if args.json:
@@ -1009,7 +1002,7 @@ def cmd_tokens(args, store: Store) -> int:
         body_tokens = estimate(rec.get("body") or "", window=window)["tokens"]
         print(f"  chars: {est['chars']}  lines: {est['lines']}  frontmatter ~{max(0, est['tokens'] - body_tokens)} tok  body ~{body_tokens} tok")
         return EXIT_OK
-    agg = aggregate(scopes.list_all() if scope in ("all", None, "") else scopes.scan_scope(scope), window)
+    agg = inventory.scope_tokens(scope, window)
     wtok, pct = agg["window_tokens"], agg["pct_window"]
     if args.json:
         _print_json(agg)
