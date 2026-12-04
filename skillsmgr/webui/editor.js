@@ -5,7 +5,7 @@
 const Domain = window.SkillManagerDomain;
 const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
-const { api, post, enc } = Domain;
+const { api, post, enc, discardReview } = Domain;
 const Router = Jack.router;
 const { plural, join, stripFrontmatter, metadataOf } = Model;
 
@@ -122,7 +122,7 @@ Jack.feature({
     async retireAiEdit(result) {
       const review = result?.review;
       if (review?.review_state !== "pending") return;
-      try { await api(`/api/source-updates/reviews/${enc(review.review_id)}`, { method: "DELETE" }); }
+      try { await discardReview(review.review_id); }
       catch (error) { this.toast(this.friendly(error.message), { err: true }); }
     },
     async requestAiEdit(estimate) {

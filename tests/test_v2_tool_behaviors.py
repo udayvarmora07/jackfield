@@ -20,7 +20,11 @@ const ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)
  localStorage:{getItem:()=>null,setItem:()=>{}},matchMedia:()=>({matches:false}),
  URLSearchParams,FormData:Form,confirm:()=>true,navigator:{clipboard:{writeText:async()=>{}},locks:{request:async(name,options,fn)=>fn()}},location:{hash:''},
  Vue:{createApp(def){ctx.appDef=def;return {component(){return this},mount(){}}},markRaw:v=>v}};
-vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});}
+vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});
+ // the shipped batch and review helpers, over the recording api
+ const real={window:{},fetch:async(url,opts)=>{const data=await api(url,opts);return {ok:true,headers:{get:()=>'application/json'},json:async()=>data}}};
+ vm.runInNewContext(fs.readFileSync(V2+'/domain.js','utf8'),real);
+ for(const name of ['batchPlan','discardReview','formatNumber','formatDate'])d[name]=real.window.SkillManagerDomain[name];}
 vm.runInContext(fs.readFileSync(V2+'/preferences.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync(V2+'/model.js','utf8'),ctx);
 for(const name of ['library-tools.js','tool-center.js'])vm.runInContext(fs.readFileSync(V2+'/'+name,'utf8'),ctx);

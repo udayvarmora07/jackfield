@@ -1,15 +1,14 @@
 /* Exact-instance operations for the existing v2 library. No inferred targets. */
 (function () {
   "use strict";
-  const { post } = window.SkillManagerDomain;
-  const request = (url, payload) => post(url, payload);
+  const { post, batchPlan } = window.SkillManagerDomain;
   const key = (r) => JSON.stringify([r.name, r.scope, r.physical_path || r.path || ""]);
   const exact = (r) => ({ name: r.name, scope: r.scope, path: r.path || r.physical_path || "", physical_path: r.physical_path || r.path || "" });
 
   const LibraryTools = {
     props: { records: Array, scopes: Array, catalog: Object },
     emits: ["changed", "catalog-changed", "inspect", "source", "removed"],
-    data() { return { selected: [], cap: 200, busy: false, error: "", result: null, notice: "", operation: "", frozen: [], excluded: [], plan: null, planPayload: null, targets: [], force: false, tags: "", tagOperation: "add", profile: "", profileChoice: "", profileBase: null, opener: null, sequence: 0, query: "", scopeFilter: "all", tagFilter: "" }; },
+    data() { return { selected: [], cap: 200, busy: false, error: "", result: null, notice: "", operation: "", frozen: [], excluded: [], plan: null, reviewed: null, targets: [], force: false, tags: "", tagOperation: "add", profile: "", profileChoice: "", profileBase: null, opener: null, sequence: 0, query: "", scopeFilter: "all", tagFilter: "" }; },
     computed: {
       rows() {
         const seen = new Set(), query = this.query.trim().toLowerCase();
@@ -42,7 +41,7 @@
       },
       selectShown() { this.selected = [...new Set([...this.selected, ...this.shown.filter(r=>this.selectable(r)&&this.writable(r)).map(key)])]; },
       begin(operation) {
-        this.opener = document.activeElement; this.operation = operation; this.error = ""; this.plan = null; this.planPayload = null;
+        this.opener = document.activeElement; this.operation = operation; this.error = ""; this.plan = null; this.reviewed = null;
         if (operation === "profile") { this.profile = ""; this.profileChoice = ""; this.profileBase = null; }
         const metadata=["tags","profile"].includes(operation);
         this.frozen = this.selectedRows.filter(metadata?this.selectable:this.writable).map(exact);
@@ -52,30 +51,30 @@
       },
       close() { if (!this.busy) { ++this.sequence; this.$refs.review.close(); } },
       restoreFocus() { if (this.opener?.isConnected) this.opener.focus(); },
-      invalidate() { this.plan = null; this.planPayload = null; this.error = ""; },
+      invalidate() { this.plan = null; this.reviewed = null; this.error = ""; },
       async preview() {
         if (this.busy || !this.frozen.length || this.syncAmbiguous) return;
         const seq = ++this.sequence;
         this.busy = true; this.error = ""; this.plan = null;
         const payload = { operation: this.operation, targets: this.frozen.map(r => ({...r})), to_scopes: [...this.targets], force: this.force };
-        try { const plan = await request("/api/batch/preview", payload); if (seq === this.sequence) { this.plan = plan; this.planPayload = payload; } }
+        try { const reviewed = await batchPlan(payload); if (seq === this.sequence) { this.plan = reviewed.plan; this.reviewed = reviewed; } }
         catch (e) { if (seq === this.sequence) this.error = e.message; }
         finally { if (seq === this.sequence) this.busy = false; }
       },
       async execute() {
-        if (this.busy || !this.plan?.plan_id || !this.planPayload) return;
+        if (this.busy || !this.plan?.plan_id || !this.reviewed) return;
         this.busy = true; this.error = "";
         try {
-          this.result = await request("/api/batch/execute", { ...this.planPayload, plan_id: this.plan.plan_id });
+          this.result = await this.reviewed.execute();
           if (this.operation === "remove") this.$emit("removed", (this.result.results || []).filter(r => r.trash_path));
           this.selected = []; this.$refs.review.close(); this.$emit("changed");
-        } catch (e) { this.error = e.message; this.plan = null; this.planPayload = null; }
+        } catch (e) { this.error = e.message; this.plan = null; this.reviewed = null; }
         finally { this.busy = false; }
       },
       async updateTags() {
         if (this.busy || !this.tags.trim()) return;
         this.busy = true; this.error = "";
-        try { const catalog = await request("/api/catalog/tags", { names: [...new Set(this.frozen.map(r => r.name))], operation: this.tagOperation, tags: this.tags.split(",").map(t => t.trim()).filter(Boolean) }); this.notice=`Tags updated for ${this.plural(new Set(this.frozen.map(r=>r.name)).size, "skill")}.`;this.$refs.review.close(); this.$emit("catalog-changed", catalog); }
+        try { const catalog = await post("/api/catalog/tags", { names: [...new Set(this.frozen.map(r => r.name))], operation: this.tagOperation, tags: this.tags.split(",").map(t => t.trim()).filter(Boolean) }); this.notice=`Tags updated for ${this.plural(new Set(this.frozen.map(r=>r.name)).size, "skill")}.`;this.$refs.review.close(); this.$emit("catalog-changed", catalog); }
         catch (e) { this.error = e.message; } finally { this.busy = false; }
       },
       chooseProfile() {
@@ -93,7 +92,7 @@
         const payload = { ...(previous || {}), name, expected_profile: previous,
           skills: [...new Set([...(previous?.skills || []), ...this.frozen.map(r => r.name)])],
           targets: [...new Set([...(previous?.targets || []), ...this.frozen.map(r => r.scope)])] };
-        try { const catalog = await request("/api/catalog/profiles", payload); this.notice = `Selection saved to ${name}.`; this.$refs.review.close(); this.$emit("catalog-changed", catalog); }
+        try { const catalog = await post("/api/catalog/profiles", payload); this.notice = `Selection saved to ${name}.`; this.$refs.review.close(); this.$emit("catalog-changed", catalog); }
         catch (e) { this.error = e.message; } finally { this.busy = false; }
       },
     },

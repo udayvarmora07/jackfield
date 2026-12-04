@@ -1,6 +1,6 @@
 /* Production v2 tools. All server-provided content is rendered as text. */
 (function () {
-  const { api, post, enc, formatNumber, formatDate } = window.SkillManagerDomain;
+  const { api, post, enc, formatNumber, formatDate, discardReview, batchPlan } = window.SkillManagerDomain;
 
   const Prefs=window.JackfieldPrefs;
   const stored=(name,fallback)=>Prefs.read(name)||fallback;
@@ -53,7 +53,7 @@
     data() { return {
       busy:false,error:'',result:null,sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,registryGeneration:0,
       runnerPreview:'',runnerPlan:null,runnerPlanError:'',runnerGeneration:0,runner:'npx',runnerScope:'global',agents:'',filter:'',copy:false,listOnly:false,files:[],reviewedFiles:[],folderReviewed:false,folderTrust:false,folderDocuments:[],
-      catalog:null,profile:{name:'',description:'',skills:'',targets:'',nativeOff:''},profileBase:null,profilePreview:null,plan:null,planTargets:[],
+      catalog:null,profile:{name:'',description:'',skills:'',targets:'',nativeOff:''},profileBase:null,profilePreview:null,plan:null,reviewedPlan:null,planTargets:[],
       templates:null,templateName:'',templateBody:'',templatePreview:null,creating:false,skill:{name:'',description:'',category:'',version:'',license:'',compatibility:'',allowed_tools:'',body:'',scope:'global'},
       quality:null,severity:'all',search:'',report:null,reportKind:'',validateTarget:'',validationName:'',validationScope:'global',windowSize:'claude',project:'',projectRoots:[],projectCatalog:null,workspace:null,consumer:'',
       doctorReport:null,doctorDetailsOpen:false,
@@ -240,14 +240,14 @@
       this.sourceReview=null;
       this.sourceTarget=null;
       this.trust=false;
-      if(r&&r.review_state==='pending')api('/api/source-updates/reviews/'+enc(r.review_id),{method:'DELETE'}).catch(e=>{this.error='Could not cancel previous review: '+e.message})},
+      if(r&&r.review_state==='pending')discardReview(r.review_id).catch(e=>{this.error='Could not cancel previous review: '+e.message})},
       async loadSourceHandoff(handoff){const generation=this.sequence;const id=handoff&&handoff.reviewId;const target=handoff&&handoff.target;if(!id||!target)return;this.$emit('source-review-consumed',id);
         try{const review=await api('/api/source-updates/reviews/'+enc(id));
-          if(!this.alive||this.page!=='source-update'||generation!==this.sequence||this.target!==target){if(review.review_state==='pending')await api('/api/source-updates/reviews/'+enc(id),{method:'DELETE'});return;}
+          if(!this.alive||this.page!=='source-update'||generation!==this.sequence||this.target!==target){if(review.review_state==='pending')await discardReview(id);return;}
           const expectedPath=target.physical_path||target.path;const path=review.target&&review.target.physical_path;
-          if(review.review_id!==id||!expectedPath||path!==expectedPath||target.name!==review.target.name||target.scope!==review.target.scope){if(review.review_state==='pending')await api('/api/source-updates/reviews/'+enc(id),{method:'DELETE'});this.error='The prepared review does not match the selected skill copy.';return;}
+          if(review.review_id!==id||!expectedPath||path!==expectedPath||target.name!==review.target.name||target.scope!==review.target.scope){if(review.review_state==='pending')await discardReview(id);this.error='The prepared review does not match the selected skill copy.';return;}
           this.chosen='';this.sourceTarget={name:target.name,scope:target.scope,path};this.sourceReview=review;this.sourceSuccess=null;this.trust=false;
-        }catch(e){try{await api('/api/source-updates/reviews/'+enc(id),{method:'DELETE'});}catch(_e){}if(generation===this.sequence)this.error='Could not open the prepared source-update review: '+(e.message||String(e));}
+        }catch(e){try{await discardReview(id);}catch(_e){}if(generation===this.sequence)this.error='Could not open the prepared source-update review: '+(e.message||String(e));}
       },
       async task(fn){if(this.busy)return;
        this.busy=true;
@@ -353,10 +353,11 @@
       const k=JSON.stringify(t);
       if(t.name&&t.scope&&t.path&&!seen.has(k)){seen.add(k);
       targets.push(t)}}if(!targets.length){this.error='No observed instances are available to enable.';
-      return}this.planTargets=targets;
-      await this.task(async()=>{this.plan=await post('/api/batch/preview',{operation:'enable',targets,to_scopes:[],force:false})})},
+      return}this.plan=null;this.planTargets=targets;
+      await this.task(async()=>{this.reviewedPlan=await batchPlan({operation:'enable',targets,to_scopes:[],force:false});
+      this.plan=this.reviewedPlan.plan})},
       async executePlan(){if(!this.plan||!this.plan.plan_id)return;
-      await this.task(async()=>{this.result=await post('/api/batch/execute',{operation:'enable',plan_id:this.plan.plan_id,targets:this.planTargets,to_scopes:[],force:false});
+      await this.task(async()=>{this.result=await this.reviewedPlan.execute();
       this.plan=null;
       this.$emit('changed')})},
       loadTemplates(){this.read('/api/templates','templates')},
@@ -443,10 +444,14 @@
       if(this.scanOption())f.append('external_scan',this.scanOption());
       for(const file of this.files)f.append('files',file,file.webkitRelativePath||file.name);
       const r=await api('/api/source-updates/reviews',{method:'POST',body:f});
-      if(!this.alive||this.page!=='source-update'||this.selected!==t){if(r.review_id)await api('/api/source-updates/reviews/'+enc(r.review_id),{method:'DELETE'});
-      throw Error('Target changed while the review was prepared. Review again.')}this.sourceTarget={name:t.name,scope:t.scope,path:t.physical_path||t.path};
+      await this.keepPreparedReview(r,t)})},
+      /* A review prepared for a target that has since been left is discarded. */
+      async keepPreparedReview(r,t){
+      if(!this.alive||this.page!=='source-update'||this.selected!==t){if(r.review_id)await discardReview(r.review_id);
+      throw Error('Target changed while the review was prepared. Review again.')}
+      this.sourceTarget={name:t.name,scope:t.scope,path:t.physical_path||t.path};
       this.sourceReview=r;
-      this.sourceSuccess=null})},
+      this.sourceSuccess=null},
       async loadSnapshots(){const t=this.selected;
       if(!t)return;
       await this.read('/api/source-updates/snapshots?name='+enc(t.name)+'&scope='+enc(t.scope)+'&target_path='+enc(t.physical_path||t.path),'snapshots')},
@@ -457,12 +462,9 @@
       async snapshotReview(s){const t=this.selected;
       if(!t||!s.snapshot_id)return;
       await this.task(async()=>{const r=await post('/api/source-updates/reviews/from-snapshot',{name:t.name,scope:t.scope,target_path:t.physical_path||t.path,snapshot_id:s.snapshot_id,external_scan:this.scanOption()});
-      if(!this.alive||this.page!=='source-update'||this.selected!==t){if(r.review_id)await api('/api/source-updates/reviews/'+enc(r.review_id),{method:'DELETE'});
-      throw Error('Target changed while the review was prepared. Review again.')}this.sourceTarget={name:t.name,scope:t.scope,path:t.physical_path||t.path};
-      this.sourceReview=r;
-      this.sourceSuccess=null})},
+      await this.keepPreparedReview(r,t)})},
       async cancelSource(){if(!this.sourceReview)return;
-      await this.task(async()=>{await api('/api/source-updates/reviews/'+enc(this.sourceReview.review_id),{method:'DELETE'});
+      await this.task(async()=>{await discardReview(this.sourceReview.review_id);
       this.sourceReview=null;
       this.sourceTarget=null;
       this.trust=false})},
@@ -505,7 +507,7 @@
       window.removeEventListener('resize', this.revealActiveTool);
       this.darkMedia.removeEventListener('change',this.darkListener);
       this.motionMedia.removeEventListener('change',this.motionListener);
-      if(this.sourceReview && this.sourceReview.review_state==='pending'&&!this.sourceSuccess) api('/api/source-updates/reviews/'+enc(this.sourceReview.review_id),{method:'DELETE'}).catch(()=>{});
+      if(this.sourceReview && this.sourceReview.review_state==='pending'&&!this.sourceSuccess) discardReview(this.sourceReview.review_id).catch(()=>{});
       },
     template:`
     <section :class="['v2-tools', page==='recovery-extra'?'':'page']" :aria-busy="busy">

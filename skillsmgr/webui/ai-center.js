@@ -3,7 +3,7 @@
  * explicit "Use this description" action, which goes through the ordinary
  * PATCH edit route (snapshot + Undo in Recovery). */
 (function () {
-  const { api, enc, post } = window.SkillManagerDomain;
+  const { api, enc, post, discardReview } = window.SkillManagerDomain;
   const { savePromptSet, confirmedRequest } = window.JackfieldAi;
   const scopeChoice = (s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id });
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
@@ -315,7 +315,7 @@
       async cancelConciseReview(result) {
         const review = result && result.review;
         if (!review || !review.review_id || review.review_state !== "pending") return;
-        try { await api("/api/source-updates/reviews/" + enc(review.review_id), { method: "DELETE" }); }
+        try { await discardReview(review.review_id); }
         catch (e) { this.error = "Could not cancel an unused review: " + ((e && e.message) || String(e)); }
       },
       conciseBody(estimate) { const t = this.conciseTarget; return { scope: this.conciseScope, name: this.conciseName, target_path: t && t.path, estimate }; },
