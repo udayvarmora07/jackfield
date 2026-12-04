@@ -3,11 +3,13 @@
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from unittest.mock import patch
 
 from skillsmgr import lifecycle, lifecycle_archive as archive
@@ -143,8 +145,12 @@ class ArchiveTests(unittest.TestCase):
         self.assertTrue(self.document.is_file())
 
     def test_failed_index_update_reports_committed_filesystem_state(self):
-        with patch.object(self.store, "_drop_index_row", side_effect=StoreError("busy")):
-            moved = self.archive()
+        self.store.init_db()
+        self.store.resync()
+        with closing(sqlite3.connect(self.store.db_path)) as conn, conn:
+            conn.execute("CREATE TRIGGER refuse BEFORE DELETE ON skills "
+                         "BEGIN SELECT RAISE(ABORT, 'index refused'); END")
+        moved = self.archive()
         self.assertIn("db resync", moved["index_warning"])
         self.assertFalse(self.skill.exists())
         self.assertTrue(Path(moved["path"]).is_dir())

@@ -113,10 +113,6 @@ class TestGlobalAndFlatAgentContracts(IsolatedScopeTestCase):
                     restored = self.store.restore("contract")
                     self.assertEqual(restored["name"], "contract")
                     self.assertEqual(scopes.get_skill(scope_id, "contract")["description"], "Contract skill")
-                else:
-                    # Agent roots expose snapshot restore, but intentionally no
-                    # trash-restore API. Purge the already-trashed fixture.
-                    self.assertTrue(Path(result["trash_path"]).is_dir())
 
     def test_snapshot_restore_contract(self):
         for scope_id in ("global", "agents"):
@@ -126,7 +122,10 @@ class TestGlobalAndFlatAgentContracts(IsolatedScopeTestCase):
                 snapshots = scopes.list_snapshots_for(scope_id, "contract")
                 self.assertEqual(len(snapshots), 1)
                 restored = scopes.restore_snapshot(scope_id, "contract", snapshots[0])
-                self.assertEqual(restored["scope"], scope_id) if scope_id != "global" else self.assertEqual(restored["name"], "contract")
+                if scope_id == "global":
+                    self.assertEqual(restored["name"], "contract")
+                else:
+                    self.assertEqual(restored["scope"], scope_id)
                 self.assertEqual(scopes.get_skill(scope_id, "contract")["body"], "Original contract body\n")
 
     def test_purge_remove_contract(self):
@@ -181,11 +180,6 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         self.assertTrue(scopes.get_skill("agents", "broken")["malformed"])
 
     def test_the_loader_and_the_validator_agree_about_an_invalid_document(self):
-        # BUG-2: a document with no frontmatter at all (so both required fields
-        # are missing) was reported `loadable` by the loader while
-        # `validate_skill` reported two *errors*, so `doctor --explain`
-        # confidently called an invalid skill effective and shadowing a valid
-        # one.  The two halves of the tool must agree about the same file.
         from skillsmgr.loader import load_skill
         from skillsmgr.validator import validate_skill
 
@@ -202,8 +196,6 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         self.assertEqual(entry["malformed"], not verdict.valid)
 
     def test_effective_does_not_offer_an_invalid_document_as_a_candidate(self):
-        # The same BUG-2 defect one layer up: the diagnostic must skip a
-        # document the validator rejects instead of electing it.
         from skillsmgr import effective
 
         target = Path(self._tmp.name) / ".cursor" / "skills" / "broken"
@@ -279,9 +271,6 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         self.assertEqual(shared[0]["scope"], "cursor")
 
     def test_unreadable_document_is_reported_instead_of_aborting_the_scope(self):
-        # SCOPE-4: one unreadable SKILL.md used to abort *every* scope view
-        # with a raw PermissionError (-> /api/scopes, /api/skills?scope=all and
-        # /api/tokens all answered HTTP 500).
         import stat
 
         self._create("agents", "good", description="A readable skill")
@@ -308,10 +297,6 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         )
 
     def test_global_scope_has_one_identity_across_every_view(self):
-        # SCOPE-9: known_scopes() derived the global root from the environment
-        # while scan_scope("global") derived it from the injected Store, so a
-        # sync to "global" reported success while creating a destination that
-        # list()/scan_scope/get_skill could never see.
         other = Path(self._tmp.name) / "other-data"
         injected = scopes.Store(data_dir=other)
         injected.init_db()
@@ -337,9 +322,6 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         self.assertEqual(scopes.get_skill("global", "deploy")["name"], "deploy")
 
     def test_same_name_instances_in_one_recursive_scope_are_all_listed(self):
-        # SCOPE-11: list_all() collapsed them, re-annotated the survivor as
-        # ['active'] and made the All view disagree with scan_scope and with
-        # the summed /api/stats counts.
         root = Path(self._tmp.name) / ".cursor" / "skills"
         for sub, description in (
             ("apps/api/docs", "api docs skill"),
@@ -369,9 +351,6 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TestGetRawUsesTheBoundStore(IsolatedScopeTestCase):
     def test_global_fallback_never_reads_the_environment_data_root(self):
@@ -388,3 +367,7 @@ class TestGetRawUsesTheBoundStore(IsolatedScopeTestCase):
         context.set_active_store(bound)
         with self.assertRaises(SkillNotFound):
             scopes.get_raw("global", "ghost")
+
+
+if __name__ == "__main__":
+    unittest.main()

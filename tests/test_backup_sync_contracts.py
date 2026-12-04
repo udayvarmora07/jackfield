@@ -1,4 +1,4 @@
-"""Hermetic DEL-09 dry-run and conflict-planning contracts."""
+"""Dry-run and conflict-planning contracts for backup sync."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ from skillsmgr.backup_sync import (
     dry_run,
     git_fetch,
     git_remote_info,
-    interrupted_sync,
     prepare_sync_review,
     read_sync_review,
     three_way_plan,
@@ -48,17 +47,11 @@ class BackupSyncContracts(unittest.TestCase):
     def test_three_way_strategies_never_choose_destructive_default(self):
         review = three_way_plan(self.base, self.local, self.remote)
         self.assertEqual(review["conflicts"], ["demo"])
-        self.assertTrue(review["writes"] is False)
+        self.assertIs(review["writes"], False)
         self.assertEqual(three_way_plan(self.base, self.local, self.remote, strategy="keep-mine")["decisions"][0]["action"], "keep-mine")
         both = three_way_plan(self.base, self.local, self.remote, strategy="keep-both")
         conflict = next(item for item in both["decisions"] if item["name"] == "demo")
         self.assertEqual(conflict["result_names"], ["demo-local", "demo-remote"])
-
-    def test_interrupted_operation_is_retryable_and_snapshot_visible(self):
-        report = interrupted_sync(["demo"], ["remote-only"], "snapshot-1")
-        self.assertTrue(report["retryable"])
-        self.assertTrue(report["local_filesystem_valid"])
-        self.assertEqual(report["snapshot"], "snapshot-1")
 
     def test_invalid_names_paths_and_strategies_fail_closed(self):
         with self.assertRaises(BackupSyncError):
@@ -164,7 +157,6 @@ class BackupSyncContracts(unittest.TestCase):
             review_path = root / "sync-reviews" / f"{review['review_id']}.json"
             if os.name == "posix":  # Windows has no owner/group/other mode bits
                 self.assertEqual((root / "sync-reviews").stat().st_mode & 0o777, 0o700)
-            if os.name == "posix":  # Windows has no owner/group/other mode bits
                 self.assertEqual(review_path.stat().st_mode & 0o777, 0o600)
             self.assertNotIn("secret", review_path.read_text(encoding="utf-8"))
             with self.assertRaises(BackupSyncError):

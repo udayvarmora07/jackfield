@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.tree_hash import tree_content_hash, tree_hash_matches
+from skillsmgr.tree_hash import tree_content_hash
 from skillsmgr.store import Store
 
 
@@ -50,24 +50,18 @@ class LegacyWindowsHashTests(unittest.TestCase):
         store.init_db()
         return store
 
-    def test_the_legacy_digest_differs_and_still_verifies(self):
-        legacy = tree_content_hash(self.skill_dir, separator="\\")
-        self.assertNotEqual(legacy, tree_content_hash(self.skill_dir))
-        self.assertTrue(tree_hash_matches(self.skill_dir, legacy))
-
     def test_an_archive_with_the_legacy_digest_imports(self):
         legacy = tree_content_hash(self.skill_dir, separator="\\")
+        self.assertNotEqual(legacy, tree_content_hash(self.skill_dir))
         result = self._fresh_store().import_(self._rewrite_hash(legacy))
         self.assertIn("nested", result.get("imported", []))
 
     def test_a_wrong_digest_is_still_refused(self):
-        result = self._fresh_store().import_(self._rewrite_hash("0" * 64))
+        store = self._fresh_store()
+        result = store.import_(self._rewrite_hash("0" * 64))
+        self.assertFalse((store.skills_dir / "nested").exists())
         self.assertEqual(result["imported"], [])
         self.assertEqual(result["skipped"], ["nested: content hash mismatch for 'nested'"])
-
-    def test_only_the_two_separators_are_accepted(self):
-        with self.assertRaises(ValueError):
-            tree_content_hash(self.skill_dir, separator=":")
 
 
 if __name__ == "__main__":

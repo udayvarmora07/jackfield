@@ -1,4 +1,4 @@
-"""Focused regressions for FM-11 skill-directory name validation."""
+"""A skill's frontmatter name is checked against its directory name."""
 
 from __future__ import annotations
 
@@ -116,9 +116,7 @@ class ValidatorDirectoryNameTests(unittest.TestCase):
                 ValueError("symlink loop"),
             ):
                 with self.subTest(exception=type(exc).__name__):
-                    with mock.patch.object(
-                        Path, "resolve", side_effect=[skill_dir, exc]
-                    ):
+                    with mock.patch.object(Path, "resolve", side_effect=exc):
                         result = validate_skill("directory-name", skill_dir)
 
                     self.assertFalse(result.valid)

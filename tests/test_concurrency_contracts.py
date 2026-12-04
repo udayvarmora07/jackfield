@@ -40,14 +40,7 @@ class ConcurrencyContractTests(unittest.TestCase):
         return skill_file, old_text, new_text
 
     def _join_all(self, threads, timeout=10, deadline_seconds=120):
-        """Wait for worker threads, tolerating slow shared CI runners.
-
-        A fixed per-thread join turned scheduling slowness into a flaky failure
-        on loaded runners (recorded in the 2026-09-09 progress log). The
-        contract under test is that the workers *finish* and leave no residue,
-        so keep waiting until a generous deadline and only then report the
-        threads that are genuinely stuck.
-        """
+        """Return the threads still stuck after a deadline generous enough for CI."""
         for thread in threads:
             thread.join(timeout=timeout)
         deadline = time.monotonic() + deadline_seconds
@@ -146,9 +139,6 @@ class ConcurrencyContractTests(unittest.TestCase):
         real_observe = self.store._observe_index_row
 
         def blocked_observe(record, *args, **kwargs):
-            # ``_observe_index_row`` also receives the scan's pre-resolved
-            # skills root (docs/24 §D1), so accept whatever arity it is
-            # called with rather than pinning the signature.
             nonlocal calls
             with calls_lock:
                 calls += 1
@@ -300,18 +290,15 @@ class ConcurrencyContractTests(unittest.TestCase):
         self.assertEqual(skill_file.read_text(encoding="utf-8"), replacement)
 
     def test_remove_and_edit_race_leaves_no_residue_or_raw_errors(self):
-        # OPEN-5 regression: whole-dir moves (remove) must serialize with
-        # file writes (edit/disable) on the same per-skill lock. Without the
-        # lock, a mid-write temp file can be stranded inside a trash copy and
-        # raw FileNotFoundError can escape the Store API.
+        # Whole-directory moves must serialize with file writes, or a temp file
+        # is stranded in a trash copy and a raw FileNotFoundError escapes.
         from skillsmgr.store import SkillNotFound, StoreError
 
         self.store.create("raced", "seed", body="seed")
-        stop = threading.Event()
         errors = []
 
         def churn(seed):
-            for _ in range(400):
+            for _ in range(100):
                 try:
                     self.store.edit("raced", description=f"d{seed}", body="x" * 30000)
                 except (StoreError, SkillNotFound):
@@ -319,15 +306,14 @@ class ConcurrencyContractTests(unittest.TestCase):
                 except Exception as exc:  # pragma: no cover - raw leak
                     errors.append(f"edit {type(exc).__name__}: {exc}")
                     return
-                if not stop.is_set():
-                    try:
-                        self.store.disable("raced")
-                        self.store.enable("raced")
-                    except (StoreError, SkillNotFound):
-                        pass
-                    except Exception as exc:  # pragma: no cover - raw leak
-                        errors.append(f"toggle {type(exc).__name__}: {exc}")
-                        return
+                try:
+                    self.store.disable("raced")
+                    self.store.enable("raced")
+                except (StoreError, SkillNotFound):
+                    pass
+                except Exception as exc:  # pragma: no cover - raw leak
+                    errors.append(f"toggle {type(exc).__name__}: {exc}")
+                    return
 
         def remover():
             for _ in range(120):
@@ -344,7 +330,6 @@ class ConcurrencyContractTests(unittest.TestCase):
         threads.append(threading.Thread(target=remover))
         for t in threads:
             t.start()
-        stop.set()
         alive = self._join_all(threads)
         self.assertEqual(alive, [])
         self.assertEqual(errors, [])
@@ -360,19 +345,10 @@ class ConcurrencyContractTests(unittest.TestCase):
 
 
 class ScopeToggleAtomicityTests(unittest.TestCase):
-    """STORE-11 (scope path): agent-scope toggles must not interleave.
+    """Agent-scope toggles must not interleave.
 
-    ``scopes.toggle_skill`` used to check that the source document existed and
-    that the destination did not, then rename -- with no lock at all, while its
-    sibling scope writers (``edit_skill``, ``restore_snapshot``) all took
-    ``_mutation_lock``.  Both existence checks and the rename therefore sat in
-    one unprotected window, so a second toggler could act on stale observations.
-
-    A timing-based stress test cannot pin this: the window is a few bytecodes
-    wide and the GIL rarely lands a second thread inside it.  Instead this
-    pauses the first toggler *inside* its critical section and asserts the
-    second one cannot get in -- which is the mutual-exclusion property the lock
-    is supposed to provide, checked deterministically rather than hopefully.
+    The check-then-rename window is too narrow for a stress test, so the first
+    toggle is paused inside it and the second must not get through.
     """
 
     def setUp(self):

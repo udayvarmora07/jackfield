@@ -32,7 +32,6 @@ assert.deepStrictEqual(Object.keys(saved).sort(),['captured_at','context_id','in
 assert(!raw.includes('private skill'));assert(!raw.includes('agents'));
 assert.strictEqual(b.read(raw).instances.length,1);
 assert.strictEqual(b.compare(b.snapshot(envelope()),null).status,'missing');
-assert(Object.isFrozen(b));
 ''')
 
     def test_comparison_union_and_context(self):

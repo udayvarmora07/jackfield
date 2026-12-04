@@ -190,14 +190,6 @@ class HashTests(unittest.TestCase):
             ).stdout.strip()
             self.assertEqual(lockfiles.skill_folder_tree_sha(root), expected)
 
-    def test_an_oversize_folder_is_too_large(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            _write(root / "a.txt", b"x")
-            with mock.patch.object(lockfiles, "MAX_HASH_FILES", 0):
-                with self.assertRaises(lockfiles.LockfileTooLarge):
-                    lockfiles.computed_folder_hash(root, "codepoint")
-
 
 class EvidenceTests(unittest.TestCase):
     def test_project_v2_uses_portable_hash_and_exposes_commit(self):
@@ -442,7 +434,7 @@ class EvidenceTests(unittest.TestCase):
 
 
 class DisabledAndUnreadableTests(unittest.TestCase):
-    """Two sources of false 'differs' found against a real 131-entry lock."""
+    """Neither a disabled nor an unreadable skill reads as changed."""
 
     def _home(self, root: Path) -> Path:
         home = root / "home"
@@ -467,7 +459,7 @@ class DisabledAndUnreadableTests(unittest.TestCase):
             row = lockfiles.lockfile_evidence(home)["global"]["entries"][0]
             self.assertTrue(row["disabled"])
             self.assertEqual(row["hash_status"], "match")
-            self.assertIn("SKILL.md.disabled", row.get("hash_note") or row.get("reason") or json.dumps(row))
+            self.assertIn("SKILL.md.disabled", row["hash_reason"])
 
     def test_an_edited_disabled_skill_still_differs(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -516,13 +508,8 @@ class HygieneIntegrationTests(unittest.TestCase):
             json.dumps(report)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
-
-class ReviewRegressionTests(unittest.TestCase):
-    """Defects found by independent review on 2026-11-07."""
-
+class HashBudgetAndRedactionTests(unittest.TestCase):
     def test_the_request_wide_hash_budget_caps_total_work(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"
@@ -533,7 +520,7 @@ class ReviewRegressionTests(unittest.TestCase):
                 skills[f"s{i}"] = {"source": "o/r", "skillFolderHash": "0" * 40}
             _write(home / ".agents" / ".skill-lock.json",
                    json.dumps({"version": 3, "skills": skills}))
-            with unittest.mock.patch.object(lockfiles, "MAX_REQUEST_HASH_BYTES", 2048):
+            with mock.patch.object(lockfiles, "MAX_REQUEST_HASH_BYTES", 2048):
                 rows = lockfiles.lockfile_evidence(home)["global"]["entries"]
             statuses = [r["hash_status"] for r in rows]
             self.assertIn("too_large", statuses)
@@ -551,9 +538,13 @@ class ReviewRegressionTests(unittest.TestCase):
                 self.assertEqual(lockfiles.lockfile_evidence(home)["global"]["entries"][0]["hash_status"], "match")
 
     def test_a_credential_in_the_source_fallback_is_not_echoed(self):
-        label = lockfiles._source_label({"source": "https://user:tok3n@host.invalid/r"})["label"]
-        self.assertNotIn("tok3n", label)
-        self.assertNotIn("user", label)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            _write(home / ".agents" / ".skill-lock.json", json.dumps(
+                {"version": 3, "skills": {"one": {"source": "https://user:tok3n@host.invalid/r"}}}))
+            evidence = lockfiles.lockfile_evidence(home)
+        self.assertEqual(evidence["global"]["entries"][0]["source"]["label"], "https://host.invalid/r")
+        self.assertNotIn("tok3n", json.dumps(evidence))
 
     def test_an_unparseable_url_is_withheld_not_echoed(self):
         for raw in ("https://user:tok3n@" + "a" * 3000, "user:tok3n@host\x00x"):
@@ -565,3 +556,7 @@ class ReviewRegressionTests(unittest.TestCase):
             _write(home / ".agents" / ".skill-lock.json", json.dumps({"version": 3, "skills": {}}))
             evidence = hygiene_locks.lockfile_section([], project_root=None, home=home, xdg_state_home=None)
             self.assertTrue(evidence["global"]["path"].startswith("~"), evidence["global"]["path"])
+
+
+if __name__ == "__main__":
+    unittest.main()

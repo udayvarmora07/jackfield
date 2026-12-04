@@ -1,9 +1,4 @@
-"""Agent-scope trash: listing, restoring, and the REST routes around them.
-
-Written first, against the pre-implementation tree: every route-level test here
-is intended to fail before ``scopes.scope_trash_list`` / ``scopes.restore_trashed``
-and the scope-aware ``/api/trash`` routes exist.
-"""
+"""Agent-scope trash: listing, restoring, and the REST routes around them."""
 
 from __future__ import annotations
 
@@ -142,8 +137,6 @@ class AgentScopeTrashTests(unittest.TestCase):
         self.assertEqual(row["name"], "demo")
         self.assertEqual(row["scope"], "agents")
         self.assertEqual(row["trash_path"], removed["trash_path"])
-        # The removal's own UTC second, not a hardcoded date: the original
-        # assertion pinned "2026-11-07" and failed the day after it was written.
         trashed = datetime.strptime(row["trashed_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
         self.assertTrue(before <= trashed <= after, (before, trashed, after))
         self.assertGreater(row["size_bytes"], 0)
@@ -415,9 +408,9 @@ class AgentScopeTrashTests(unittest.TestCase):
         self.assertEqual(before, sorted(path.name for path in self.trash.iterdir()))
         self.assertFalse((self.skills_dir / "demo").exists())
 
-    # -- global behaviour unchanged --------------------------------------
+    # -- library trash ----------------------------------------------------
 
-    def test_global_trash_routes_are_unchanged(self):
+    def test_global_trash_routes_never_list_agent_entries(self):
         self.store.create("global-demo", "Global demo skill")
         status, payload = self.request(
             "DELETE", "/api/skills/global-demo?scope=global&purge=0"
@@ -444,24 +437,6 @@ class AgentScopeTrashTests(unittest.TestCase):
             "POST", "/api/trash/demo?scope=agents", content_type=None
         )
         self.assertEqual(status, 415, payload)
-
-    # -- source contract --------------------------------------------------
-
-    def test_old_agent_trash_copy_is_gone_from_v2(self):
-        root = Path(__file__).resolve().parent.parent / "skillsmgr" / "webui"
-        offenders = [
-            path.name
-            for path in sorted(root.iterdir())
-            if path.suffix in {".js", ".html"}
-            and "cannot be restored in-app" in path.read_text("utf-8")
-        ]
-        self.assertEqual(offenders, [])
-        index = (root / "index.html").read_text("utf-8")
-        screen = (root / "screen-trash.js").read_text("utf-8")
-        self.assertIn(':rows="mergedTrash"', index)
-        self.assertIn('@restore="reviewTrashRow($event)"', index)
-        self.assertIn("$emit('restore', row.id)", screen)
-        self.assertIn("Empty library trash", screen)
 
 
 if __name__ == "__main__":

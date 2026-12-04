@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from skillsmgr import doctor, hygiene
+from skillsmgr import doctor, hygiene, scopes
 
 
 class DocumentFingerprintsTests(unittest.TestCase):
@@ -68,8 +68,8 @@ class DocumentFingerprintsTests(unittest.TestCase):
         self.assertEqual(report['omitted'], 1)
         self.assertEqual(report['status'], 'partial')
         digest = hashlib.sha256(b'foo').hexdigest()
-        prepared = [dict(one, content_hash=digest, link_escape=True), {'name': 'none', 'content_hash': digest}]
-        report = hygiene._document_fingerprints(prepared, [])
+        report = self.report([dict(one, content_hash=digest, link_escape=True),
+                              {'name': 'none', 'content_hash': digest}])
         self.assertEqual(report['instances'], [])
         self.assertEqual(report['omitted'], 2)
 
@@ -79,14 +79,15 @@ class DocumentFingerprintsTests(unittest.TestCase):
         alias = self.root / 'data-alias'
         alias.symlink_to(data, target_is_directory=True)
         store = SimpleNamespace(data_dir=data)
-        with mock.patch.object(doctor, '_hygiene_records', return_value=([], [])):
+        with mock.patch.object(scopes, 'scan_global', return_value=[]), \
+             mock.patch.object(scopes, 'scan_scope', return_value=[]):
             first = doctor.hygiene_evidence(store, 'global', project_root=self.root)
             alias_report = doctor.hygiene_evidence(SimpleNamespace(data_dir=alias), 'global', project_root=self.root)
             other = doctor.hygiene_evidence(store, 'agents', project_root=self.root)
         a = first['document_fingerprints']
         self.assertEqual(a['context_id'], alias_report['document_fingerprints']['context_id'])
         self.assertNotEqual(a['context_id'], other['document_fingerprints']['context_id'])
-        with mock.patch.object(doctor, '_hygiene_records', return_value=([], [{'section': 'scope-scan'}])):
+        with mock.patch.object(scopes, 'scan_global', side_effect=OSError('unreadable')):
             report = doctor.hygiene_evidence(store, 'global')
         self.assertTrue(report['summary']['partial'])
         self.assertEqual(report['document_fingerprints']['status'], 'partial')
@@ -98,7 +99,7 @@ class DocumentFingerprintsTests(unittest.TestCase):
     )
     def test_context_resolution_error_does_not_crash(self):
         store = SimpleNamespace(data_dir='bad\x00path')
-        with mock.patch.object(doctor, '_hygiene_records', return_value=([], [])):
+        with mock.patch.object(scopes, 'scan_global', return_value=[]):
             report = doctor.hygiene_evidence(store, 'global')
         self.assertEqual(report['document_fingerprints']['status'], 'partial')
         self.assertNotIn('context_id', report['document_fingerprints'])

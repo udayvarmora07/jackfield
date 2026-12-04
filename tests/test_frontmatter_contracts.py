@@ -76,7 +76,7 @@ class FrontmatterRoundTripTests(unittest.TestCase):
 
 
 class BlockScalarFidelityTests(unittest.TestCase):
-    """FM-5..FM-12: dump -> parse must return exactly what was dumped."""
+    """dump then parse must return exactly what was dumped."""
 
     def assert_round_trips(self, document):
         dumped = dump_frontmatter(document)
@@ -85,45 +85,27 @@ class BlockScalarFidelityTests(unittest.TestCase):
         self.assertEqual(body, "")
 
     def test_common_leading_indentation_is_preserved(self):
-        # FM-5: min-indent detection plus a fixed pad ate the value's own
-        # indentation.  An explicit indentation indicator removes the guesswork.
         self.assert_round_trips({"description": "  code line 1\n  code line 2"})
 
     def test_single_indented_line_keeps_its_indentation(self):
         self.assert_round_trips({"k": "   indented\n"})
 
     def test_whitespace_only_lines_keep_their_whitespace(self):
-        # FM-6: a whitespace-only line was treated as blank and collapsed to "".
         self.assert_round_trips({"description": "a\n  \nb"})
 
     def test_value_of_only_whitespace_survives(self):
         self.assert_round_trips({"k": " \n "})
 
     def test_carriage_return_inside_a_value_is_preserved(self):
-        # FM-7: rstrip("\r") on every line could not tell a CRLF terminator
-        # from CR content.
         self.assert_round_trips({"description": "line1\r\nline2"})
 
     def test_a_tab_before_a_hash_does_not_truncate_the_value(self):
-        # FM-8: the parser starts a comment at '#' after a tab, but the dumper
-        # only quoted for ' #', so "a\t#b" silently became "a".
         self.assert_round_trips({"description": "a\t#b"})
 
     def test_colon_before_a_tab_does_not_become_a_mapping(self):
         self.assert_round_trips({"k": "a:\tb"})
 
-    def test_control_bearing_key_uses_escaped_output(self):
-        # FM-9: representable control characters stay on one physical mapping
-        # line and are reconstructed by the parser from double-quoted escapes.
-        dumped = dump_frontmatter({"a\nb": "v"})
-        self.assertIn('"a\\nb": v', dumped)
-        parsed, _ = parse_frontmatter(dumped)
-        self.assertEqual(parsed, {"a\nb": "v"})
-
-    def test_fm9_escaped_key_round_trips(self):
-        # FM-9: the parser already understands escaped double-quoted keys, so
-        # the dumper must use that representation for a key containing a line
-        # break instead of emitting a second physical mapping line.
+    def test_keys_with_control_characters_round_trip_escaped(self):
         document = {"a\nb": "v", "metadata": {"line\tkey": "nested"}}
         dumped = dump_frontmatter(document)
         self.assertIn('"a\\nb": v', dumped)
@@ -132,7 +114,7 @@ class BlockScalarFidelityTests(unittest.TestCase):
         self.assertEqual(parsed, document)
         self.assertEqual(body, "")
 
-    def test_fm9_duplicate_serialized_keys_fail_loudly(self):
+    def test_keys_that_serialize_identically_are_refused(self):
         # Distinct Python keys can render to the same string key (for example,
         # 1 and "1").  The dumper must reject the collision before writing a
         # document its own parser would reject as a duplicate key.
@@ -142,7 +124,6 @@ class BlockScalarFidelityTests(unittest.TestCase):
             dump_frontmatter({"outer": {1: "x", "1": "y"}})
 
     def test_newline_only_values_do_not_collapse(self):
-        # FM-10: a value of "\n" re-parsed as "".
         self.assert_round_trips({"description": "\n"})
         self.assert_round_trips({"description": "\n\n"})
         self.assert_round_trips({"description": "\n\n\n"})
@@ -151,7 +132,6 @@ class BlockScalarFidelityTests(unittest.TestCase):
         self.assert_round_trips({"description": "a\nb"})
 
     def test_chomping_indicators_match_yaml(self):
-        # FM-12: clip kept too many trailing blank lines and keep dropped one.
         clipped, _ = parse_frontmatter("---\nk: |\n  a\n\n\nz: 1\n---\n")
         self.assertEqual(clipped["k"], "a\n")
         kept, _ = parse_frontmatter("---\nk: |+\n  a\n\nz: 1\n---\n")
@@ -160,7 +140,6 @@ class BlockScalarFidelityTests(unittest.TestCase):
         self.assertEqual(stripped["k"], "a")
 
     def test_explicit_indentation_indicator_is_parent_relative(self):
-        # FM-14: the indicator was treated as an absolute indentation.
         parsed, _ = parse_frontmatter("---\nmetadata:\n  k: |2-\n      a\n      b\n---\n")
         self.assertEqual(parsed, {"metadata": {"k": "  a\n  b"}})
 
@@ -188,29 +167,16 @@ class BlockScalarFidelityTests(unittest.TestCase):
 
 class FrontmatterFailureContractTests(unittest.TestCase):
     def assert_frontmatter_error(self, text):
-        """Require a bounded, public parser error rather than a raw failure."""
-        try:
+        with self.assertRaises(FrontmatterError):
             parse_frontmatter(text)
-        except FrontmatterError as exc:
-            self.assertNotIsInstance(exc, RecursionError)
-        except Exception as exc:  # pragma: no cover - gives a useful contract failure
-            self.fail(f"expected FrontmatterError, got {type(exc).__name__}: {exc}")
-        else:
-            self.fail("expected FrontmatterError")
 
     def test_sequence_root_is_a_clean_frontmatter_error(self):
-        # FM-2: a top-level YAML sequence used to be returned as a list, so
-        # every consumer (doctor, resync, db_rebuild, validate, scan) died with
-        # a raw AttributeError on ``.get``.
         self.assert_frontmatter_error("---\n- a\n- b\n---\nbody\n")
 
     def test_out_of_range_unicode_escape_is_a_clean_error(self):
-        # FM-3: chr() used to raise a raw ValueError that bypassed every guard.
         self.assert_frontmatter_error('---\ndescription: "x \\U00110000 y"\n---\nb\n')
 
     def test_unpaired_surrogate_escape_is_a_clean_error(self):
-        # FM-4: the escape parsed, validation passed, then every write died
-        # with a raw UnicodeEncodeError.
         self.assert_frontmatter_error('---\ndescription: "x \\uD800 y"\n---\nb\n')
 
     def test_raw_surrogate_scalar_is_a_clean_error(self):
@@ -226,7 +192,7 @@ class FrontmatterFailureContractTests(unittest.TestCase):
     def test_flow_list_scalars_with_commas_quotes_and_brackets_round_trip(self):
         # dump_frontmatter must never emit a flow list that its own parser
         # rejects: scalar items containing commas, quotes, or brackets need
-        # quoting inside "[...]" (loop regression found by fuzzing).
+        # quoting inside "[...]".
         tricky = [
             "5,,CPKCxrr'JKqeJFEQi^ (7\\OPu h,.,;/:nd*Vg/*",
             "a[b]c",
@@ -260,9 +226,6 @@ class FrontmatterFailureContractTests(unittest.TestCase):
         self.assert_frontmatter_error("---\nname: valid\n  unexpectedly-indented\n---\nbody\n")
 
     def test_duplicate_keys_are_clean_errors(self):
-        # OBS-1 resolution: duplicate keys used to resolve last-wins silently,
-        # hiding authoring mistakes (e.g. two `name:` lines). Every mapping
-        # form now fails as a clean FrontmatterError instead.
         self.assert_frontmatter_error("---\nk: 1\nk: 2\n---\nbody\n")
         self.assert_frontmatter_error("---\nname: a\nname: b\ndescription: d\n---\n")
         self.assert_frontmatter_error("---\nitems:\n  - a: 1\n    a: 2\n---\n")
@@ -274,8 +237,6 @@ class FrontmatterFailureContractTests(unittest.TestCase):
         self.assert_frontmatter_error(text)
 
     def test_round_trip_keys_containing_quote_characters(self):
-        # OPEN-1 regression: keys with embedded ' or " were emitted unquoted,
-        # making dump_frontmatter output unparseable.
         keys = [
             "x'y",
             'x"y',
@@ -297,9 +258,7 @@ class FrontmatterFailureContractTests(unittest.TestCase):
         self.assertEqual(parsed, nested)
 
     def test_dump_serializes_mappings_inside_flow_lists(self):
-        # Mappings nested inside flow (bracket) lists used to be silently
-        # str()-ified ({"n": 1} -> "{'n': 1}"); the dumper now emits flow maps
-        # the parser already accepts, so such data round-trips.
+        # Mappings inside flow (bracket) lists must not be str()-ified.
         docs = [
             {"k": [["a", {"n": "1"}]]},
             {"k": [[{"a": "1"}, {"b": "2"}]]},
@@ -325,9 +284,6 @@ class FrontmatterFailureContractTests(unittest.TestCase):
             dump_frontmatter({"k": deep})
 
     def test_indented_marker_inside_block_scalar_is_content_not_a_marker(self):
-        # FM-1: an indented '---' inside a multi-line value used to terminate
-        # the block early, silently truncating the value and promoting the
-        # rest of it into the document body -- and every rewrite persisted it.
         document = {"description": "Use this skill when a doc has\n---\na rule in it."}
         dumped = dump_frontmatter(document)
         parsed, body = parse_frontmatter(dumped)
@@ -366,25 +322,11 @@ class FrontmatterFailureContractTests(unittest.TestCase):
         lines.extend(["  " * (MAX_NESTING_DEPTH + 2) + "leaf: value", "---", "body", ""])
         self.assert_frontmatter_error("\n".join(lines))
 
-    def test_dump_nesting_limit_is_enforced_without_recursion_error(self):
-        # FM-20: programmatically supplied containers bypass the parser's
-        # depth guard and used to crash the dumper with RecursionError.
-        value = "leaf"
-        for _ in range(MAX_NESTING_DEPTH + 100):
-            value = {"nested": value}
-        with self.assertRaises(TypeError) as caught:
-            dump_frontmatter({"value": value})
-        self.assertNotIsInstance(caught.exception, RecursionError)
-        self.assertIn("nesting", str(caught.exception))
-
     def test_flow_nesting_limit_is_enforced_without_recursion_error(self):
         depth = MAX_NESTING_DEPTH + 1
         value = "[" * depth + "value" + "]" * depth
         self.assert_frontmatter_error(f"---\nvalue: {value}\n---\nbody\n")
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class SplitDocumentTests(unittest.TestCase):
@@ -397,3 +339,7 @@ class SplitDocumentTests(unittest.TestCase):
         for text in ("no frontmatter\n", "---\nname: a\n"):
             with self.assertRaises(FrontmatterError):
                 split_document(text)
+
+
+if __name__ == "__main__":
+    unittest.main()

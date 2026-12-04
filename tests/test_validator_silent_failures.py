@@ -115,9 +115,6 @@ class SilentFrontmatterFailureTests(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 BOM_FRAGMENT = "starts with a UTF-8 byte-order mark"
 
@@ -157,3 +154,7 @@ class ByteOrderMarkTests(unittest.TestCase):
     def test_bom_without_a_frontmatter_block_adds_nothing_new(self):
         _result, warnings = self._warnings(b"\xef\xbb\xbf# Just a body\n")
         self.assertEqual(warnings, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

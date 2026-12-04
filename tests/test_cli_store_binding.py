@@ -1,11 +1,7 @@
-"""An in-process CLI invocation resolves ``global`` through its own Store.
+"""An in-process CLI call resolves ``global`` through its own ``--data-dir``.
 
-``WebAppServer`` binds its Store into the ``scopes`` ContextVar in the
-constructing thread and leaves it bound. A later in-process ``cli.main`` call
-on a different ``--data-dir`` used to resolve the ``global`` scope through that
-stale Store, so ``doctor --scope all`` listed no duplicates (the order-dependent
-failure recorded in task.md). The CLI now binds its requested Store for the
-duration of the command and restores the previous binding afterwards.
+``WebAppServer`` leaves its Store bound in the ``scopes`` ContextVar, so the CLI
+binds the requested one for the command and restores the previous one after.
 """
 
 import contextlib
