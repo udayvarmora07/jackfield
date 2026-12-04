@@ -610,7 +610,7 @@
     "skillsmgr/cli_handlers.py::cmd_trash_purge": 2,
     "skillsmgr/cli_handlers.py::cmd_update": 12,
     "skillsmgr/cli_handlers.py::cmd_validate": 27,
-    "skillsmgr/cli_handlers.py::cmd_view": 23,
+    "skillsmgr/cli_handlers.py::cmd_view": 18,
     "skillsmgr/cli_handlers.py::make_store": 4,
     "skillsmgr/cli_handlers.py::parse_metadata": 8,
     "skillsmgr/cli_handlers.py::read_body": 4,

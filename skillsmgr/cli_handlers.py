@@ -301,35 +301,24 @@ def cmd_view(args, store: Store) -> int:
     if args.raw and args.json:
         raise StoreError("cannot combine --raw and --json")
     scope = scope_from_args(args)
-    if scope != "global":
-        if args.raw:
-            print(scopes.get_raw(scope, args.name), end="")
-            return EXIT_OK
-        record = scopes.get_skill(scope, args.name)
-        if args.json:
-            _print_json(record)
-            return EXIT_OK
-        fields = [
-            ("scope", record.get("scope", scope)),
-            ("name", record["name"]),
-            ("status", "disabled" if record["disabled"] else "active"),
-            ("category", record["category"] or "-"),
-            ("license", record["license"] or "-"),
-            ("version", record["version"] or "-"),
-            ("description", record["description"] or "-"),
-            ("path", record["path"] or "-"),
-        ]
-        for key, value in fields:
-            print(f"{colors.COLORS.bold(key + ':')} {_display(str(value))}")
-        return EXIT_OK
-    record = store.get(args.name)
+    global_scope = scope == "global"
     if args.raw:
-        print(skill_md_path(store, args.name).read_text(encoding="utf-8"), end="")
+        if global_scope:
+            try:
+                text = skill_md_path(store, args.name).read_text(encoding="utf-8")
+            except UnicodeDecodeError as exc:
+                raise StoreError(f"cannot read skill '{args.name}' as UTF-8; re-save SKILL.md as UTF-8") from exc
+        else:
+            text = scopes.get_raw(scope, args.name)
+        print(text, end="")
         return EXIT_OK
+
+    record = store.get(args.name) if global_scope else scopes.get_skill(scope, args.name)
     if args.json:
         _print_json(record)
         return EXIT_OK
-    fields = [
+    fields = [] if global_scope else [("scope", record.get("scope", scope))]
+    fields.extend([
         ("name", record["name"]),
         ("status", "disabled" if record["disabled"] else "active"),
         ("category", record["category"] or "-"),
@@ -337,8 +326,9 @@ def cmd_view(args, store: Store) -> int:
         ("version", record["version"] or "-"),
         ("description", record["description"] or "-"),
         ("path", record["path"] or "-"),
-        ("updated", record["updated_at"] or "-"),
-    ]
+    ])
+    if global_scope:
+        fields.append(("updated", record["updated_at"] or "-"))
     for key, value in fields:
         print(f"{colors.COLORS.bold(key + ':')} {_display(str(value))}")
     return EXIT_OK

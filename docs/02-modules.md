@@ -197,6 +197,13 @@ Three measured facts shape the design:
   `reuse=False` — the caller keeps exactly its pre-reuse behaviour with none of
   its cost. Measured at 5,000 documents through a 1,000-entry bound, the second
   pass re-derived 5,001 documents: 0% reuse, strictly worse than no cache.
+  The bound counts what is already retained, because a merged view walks the
+  scopes in turn. A combined set above the bound still loses: 8 scopes x 700
+  documents, warm, took 821.4 ms with reuse off, 892.0 ms judging each scope
+  alone and 872.3 ms counting occupancy. `[?]` One decision made by
+  `scopes.list_all()` for the whole sweep would be needed to remove that loss.
+  The largest library measured on a real machine was about 1,965 documents.
+  Each entry holds about 3.5 KiB, so the full table is about 14 MiB.
 - **A hit re-stamps `observed_at` on the copy that leaves the cache.** A hit is
   still a real observation — the bytes were re-read and hashed to prove they are
   the same bytes — so `observed_at` must say when *this read* happened. The stored

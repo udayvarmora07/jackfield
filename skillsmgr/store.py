@@ -702,8 +702,6 @@ class Store:
         self._read_flights: dict = {}
         self._read_flights_lock = threading.Lock()
 
-    # ------------------------------------------------------------------ db
-
     def _connect(self) -> sqlite3.Connection:
         """Open the index database, translating driver failures (BUG-1).
 
@@ -991,8 +989,6 @@ class Store:
         except OSError:
             return set()
 
-    # ------------------------------------------------------------- public
-
     def init_db(self) -> None:
         """Create the data directories, tables and metadata if missing."""
         self._init_db()
@@ -1094,8 +1090,6 @@ class Store:
             self._observe_index_row(record, resolved_root, reuse=reuse)
         return result
 
-    # Observation keys copied from a loaded document onto a record.  One list,
-    # two readers, because the two were hand-copied and drifted.
     _OBSERVED_KEYS = (
         "content_hash",
         "metadata_hash",
@@ -1108,11 +1102,7 @@ class Store:
         "malformed",
         "decode_error",
     )
-    # ``list()`` additionally carries the token estimate the loader already
-    # produced from the same bytes: ``scopes.scan_scope("global")`` used to
-    # re-open and re-parse every SKILL.md to recompute exactly these four
-    # numbers, so the default Library view read each document twice (docs/24
-    # §D1).  ``get()`` keeps its documented record shape and does not add them.
+    # The library list reuses the loader's estimates. The get contract omits them.
     _TOKEN_KEYS = ("tokens", "tokens_method", "tokens_pct", "chars")
 
     @staticmethod
@@ -1746,8 +1736,6 @@ class Store:
             "categories": categories,
         }
 
-    # ------------------------------------------------------ export/import
-
     def export(self, dest: str | Path | None = None, full: bool = False) -> Path:
         """Package skills, optionally including trash and templates.
 
@@ -1897,8 +1885,6 @@ class Store:
             result["skipped_full"] = skipped_full
             result["restored_catalog"] = restored_catalog
         return result
-
-    # -------------------------------------------------------------- misc
 
     def history(self, name: str | None = None, limit: int = 50) -> list[dict]:
         """Return recent history rows, newest first."""

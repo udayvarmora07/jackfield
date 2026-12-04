@@ -31,6 +31,14 @@ class CliContractTests(unittest.TestCase):
             code = cli.main(["--data-dir", self.tmp.name, *argv])
         return code, out.getvalue(), err.getvalue()
 
+    def test_view_raw_on_non_utf8_skill_is_a_clean_error(self):
+        self.assertEqual(self.invoke(["create", "latin", "-d", "Use latin when testing."])[0], cli.EXIT_OK)
+        (Path(self.tmp.name) / "jackfield" / "skills" / "latin" / "SKILL.md").write_bytes(b"caf\xe9\n")
+        code, out, err = self.invoke(["view", "latin", "--raw"])
+        self.assertEqual((code, out), (cli.EXIT_ERROR, ""))
+        self.assertIn("re-save SKILL.md as UTF-8", err)
+        self.assertNotIn("unexpected error", err)
+
     def test_scopes_human_output_is_successful(self):
         code, out, err = self.invoke(["scopes"])
         self.assertEqual(code, cli.EXIT_OK)

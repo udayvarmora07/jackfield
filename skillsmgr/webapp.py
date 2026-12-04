@@ -390,8 +390,7 @@ def _scope_summary() -> list[dict]:
     try:
         records = scopes.list_all()
     except StoreError:
-        # Scope discovery previously needed no readable SQLite index. Keep
-        # that behavior, without rebuilding it as a side effect of this GET.
+        # Scope discovery stays available when the index is unreadable.
         return scopes.list_scopes()
     return scopes.list_scopes(records=records)
 

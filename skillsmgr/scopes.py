@@ -91,12 +91,8 @@ def safe_scope_skill_path(scope: "Scope", name: str) -> Path:
     """
     try:
         direct = path_safety.contained_entry(scope.base, name)
-        # SCOPE-18: the flat short-circuit used to accept *any* directory with
-        # the requested name, so `deploy/deploy/SKILL.md` resolved to the
-        # grouping directory `deploy`, which holds no document -- the two views
-        # then contradicted each other (scan listed the skill, get_skill
-        # reported SkillNotFound).  Only short-circuit when the flat path really
-        # is a skill; a non-recursive scope keeps the historical contract.
+        # A recursive scope can have a grouping folder with the same name as
+        # its nested skill (SCOPE-18).
         if not scope.recursive or has_document(direct):
             return direct
         # Recursive consumers may discover a skill below a project/category
@@ -650,10 +646,7 @@ def rows_for_scope(scope_id: str | None) -> list[dict]:
 
 def scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> list[dict]:
     """Scan an observed agent or project descriptor with its own discovery rules."""
-    # SEC-10/§D1: a flat record used to carry no path, so the loop below
-    # re-derived it for every row -- re-resolving the scope base and re-running
-    # the name/containment check the scan had already performed.  The scan can
-    # hand over the exact entry it validated instead.
+    # Reuse the entry the scan already validated to avoid resolving it per row.
     entries = scan_agent_root(
         scope,
         include_husks=include_husks,
@@ -666,14 +659,7 @@ def scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> li
 
 
 def _merged_scope_ids(*, include_missing: bool = False) -> list[str]:
-    """Scope ids a merged view must visit, without scanning any root.
-
-    SEC-10: ``list_all`` used ``list_scopes()`` only for the ids, but
-    ``list_scopes`` scans every root to compute its counts and token totals — so
-    one merged request scanned each scope twice, roughly halving its cost.  This
-    applies the same selection rules (deduplicated physical roots, missing roots
-    skipped, ``global`` always present) with no scan at all.
-    """
+    """Visit the same roots as ``list_scopes()`` without a preliminary scan."""
     ids: list[str] = []
     for scope in root_discovery.unique_physical_scopes(known_scopes()):
         if not scope.base.is_dir() and not include_missing and scope.id != "global":
@@ -1032,10 +1018,6 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     move_to_recovery(scope, name, skill_dir, target, skill_dir)
     return {"name": name, "action": "trashed", "scope": scope_id, "trash_path": str(target)}
 
-
-# ---------------------------------------------------------------------------
-# Agent-scope trash (the sibling ``trash`` folder ``remove_skill`` writes to)
-# ---------------------------------------------------------------------------
 
 MAX_SCOPE_TRASH_ROWS = 500
 
