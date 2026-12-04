@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 from secrets import randbelow
+from pathlib import Path
 from time import monotonic_ns
+
+from .names import validate_skill_name
 
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 #: The filename-safe form used in trash names, snapshot ids and backups.
@@ -21,6 +24,19 @@ TRASH_ORDER_RE = re.compile(rf"-(?P<stamp>{_STAMP_DIGITS})(?:-(?P<early>\d+))?Z?
 #: An agent-scope trash entry's name after its ``<scope>__`` prefix: ``<name>-<stamp>Z[-<copy>]``.
 _SCOPE_TRASH_TAIL_RE = re.compile(rf"^(?P<name>.+)-(?P<stamp>{_STAMP_DIGITS}Z)(?:-(?P<copy>\d+))?$")
 SNAPSHOT_ID_RE = re.compile(rf"^{_STAMP_DIGITS}Z?(?:-\d+)?$")
+
+
+def trash_entry_name(path: Path) -> str | None:
+    """The canonical skill name of a library trash directory (``<name>-<stamp>``), or ``None``."""
+    if path.is_symlink() or not path.is_dir():
+        return None
+    match = TRASH_SUFFIX_RE.search(path.name)
+    if match is None or match.end() != len(path.name):
+        return None
+    try:
+        return validate_skill_name(path.name[: match.start()])
+    except ValueError:
+        return None
 
 
 def scope_trash_base(scope_id: str, name: str) -> str:

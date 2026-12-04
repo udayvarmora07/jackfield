@@ -10,8 +10,6 @@ skills via :meth:`Store.resync` / :meth:`Store.db_rebuild`.
 from __future__ import annotations
 
 import json
-import hashlib
-import stat
 import os
 import shutil
 import sqlite3
@@ -33,6 +31,7 @@ from .atomic_io import atomic_write_text, fsync_directory, mutation_lock
 from .atomic_io import BACKUP_MARKER, is_temporary_file, is_transaction_artifact, move_trash_tree, stage_sibling
 from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
+from . import archive_plan
 from .path_safety import mkdir_private
 from .documents import ACTIVE_DOCUMENT, check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, skill_lock, toggle_document
 from .read_flights import coalesced_read
@@ -43,8 +42,8 @@ from .errors import (  # noqa: F401  (re-exported for compatibility)
     StoreLayoutError,
 )
 from .frontmatter import FrontmatterError, parse_frontmatter
-from .names import require_skill_name, validate_skill_name
-from .clock import TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
+from .names import require_skill_name
+from .clock import trash_entry_name as _trash_entry_name, TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
 from .snapshots import (
     SNAPSHOT_KEEP as SNAPSHOT_KEEP,  # re-exported: callers import the snapshot API from here
     begin_document_restore,
@@ -58,10 +57,8 @@ from .snapshots import (
 from .catalog import catalog_path, load_catalog
 from .observations import stamp_provenance
 from .loader import document_reuse_worthwhile, husk_record, load_skill, name_is_addressable, scan_dir
-from .file_reads import read_regular_file
 from .search import rank_results
 from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
-from .tree_hash import reviewed_tree_hash
 
 SCHEMA_VERSION = "1"
 
@@ -364,20 +361,6 @@ def _driver_errors(action: str):
         raise StoreError(f"skill index {action} failed: {exc}") from exc
 
 
-def _trash_entry_name(path: Path) -> str | None:
-    """Return a canonical skill name for a valid trash directory name."""
-    if path.is_symlink() or not path.is_dir():
-        return None
-    match = TRASH_SUFFIX_RE.search(path.name)
-    if match is None or match.end() != len(path.name):
-        return None
-    name = path.name[: match.start()]
-    try:
-        return validate_skill_name(name)
-    except ValueError:
-        return None
-
-
 def _trash_order_key(path: Path, mtime: float) -> tuple[str, int, float]:
     """Order trash entries by trashed time, then serial; mtime only breaks ties.
 
@@ -576,56 +559,6 @@ def _doctor_is_clean(
     )
 
 
-def _validate_full_payload(kind: str, source: Path) -> bool:
-    """Return whether one preflighted full-import payload is usable."""
-    if kind == "trash":
-        return source.is_dir() and _trash_entry_name(source) is not None
-    return source.is_file()
-
-
-def _full_catalog_entry(store: "Store", tmp: Path, *, replace: bool) -> tuple[str, str, Path, Path]:
-    source = catalog_path(tmp)
-    if not source.is_file():
-        raise StoreError("archive catalog metadata is missing or invalid")
-    try:
-        load_catalog(tmp)
-        catalog = catalog_path(store.data_dir)
-        if os.path.lexists(catalog.parent) and (catalog.parent.is_symlink() or not catalog.parent.is_dir()):
-            raise ValueError("catalog destination must be an unlinked directory")
-        dest = path_safety.contained_entry(store.data_dir, catalog.parent.name, catalog.name)
-    except (OSError, ValueError) as exc:
-        raise StoreError(f"could not prepare archive catalog: {exc}") from exc
-    _archive.check_full_destination(source, dest, replace=replace)
-    return "catalog", source.name, source, dest
-
-
-def _plan_full_restore(
-    store: "Store", tmp: Path, manifest: dict, *, replace: bool
-) -> list[tuple[str, str, Path, Path]]:
-    """Validate full-archive trash/templates payloads before any mutation.
-
-    Every manifest entry must resolve to a safe contained destination and to an
-    existing archive payload; otherwise the whole import fails before a single
-    live skill or metadata file is touched.
-    """
-    entries: list[tuple[str, str, Path, Path]] = []
-    for kind in ("trash", "templates"):
-        dest_root = (store.trash_dir if kind == "trash" else store.templates_dir).resolve()
-        for label in manifest.get(kind) or []:
-            source = tmp / kind / label
-            if not _validate_full_payload(kind, source):
-                raise StoreError(f"archive {kind} entry is missing or invalid: {label!r}")
-            try:
-                dest = path_safety.contained_entry_under(dest_root, label, check_name=False)
-            except ValueError as exc:
-                raise StoreError(f"archive {kind} entry escapes the data directory: {label!r}") from exc
-            _archive.check_full_destination(source, dest, replace=replace)
-            entries.append((kind, label, source, dest))
-    if manifest.get("catalog"):
-        entries.append(_full_catalog_entry(store, tmp, replace=replace))
-    return entries
-
-
 def _record_restored_trash(store: "Store", labels: list[str]) -> None:
     """Reconcile the index with trash entries installed by a full import."""
     if not labels:
@@ -634,7 +567,7 @@ def _record_restored_trash(store: "Store", labels: list[str]) -> None:
     try:
         for label in labels:
             name = _trash_entry_name(store.trash_dir / label)
-            if name is None or _safe_skill_path(store.skills_dir, name).is_dir():
+            if name is None or path_safety.require_safe_skill_path(store.skills_dir, name).is_dir():
                 continue
             conn.execute(
                 "INSERT OR IGNORE INTO skills (name, status, added_at, updated_at) "
@@ -653,7 +586,7 @@ def _record_restored_trash(store: "Store", labels: list[str]) -> None:
 def _record_imported_skill(store: "Store", name: str) -> None:
     """Commit the skill index row and its import history in one transaction."""
     with _driver_errors("recording imported skill"), closing(store._connect()) as conn:
-        store._upsert_row(conn, name, store._load_skill(_safe_skill_path(store.skills_dir, name)))
+        store._upsert_row(conn, name, store._load_skill(path_safety.require_safe_skill_path(store.skills_dir, name)))
         store._commit_history(conn, name, "import")
 
 
@@ -681,63 +614,6 @@ def _restore_full_entries(
         )
 
 
-def _plan_unlisted_skills(store: "Store", tmp: Path, planned: list, planned_names: set, skipped: list, checked: bool) -> None:
-    for source in sorted((tmp / "skills").iterdir()):
-        if not source.is_dir():
-            continue
-        try:
-            name = validate_skill_name(source.name)
-        except ValueError:
-            skipped.append(source.name)
-            continue
-        if name in planned_names:
-            raise StoreError(f"duplicate skill in archive: {name!r}")
-        planned_names.add(name)
-        if not _archive.has_unambiguous_skill_document(source):
-            skipped.append(source.name)
-            continue
-        _archive.validate_imported_skill(source, name)
-        if not checked:
-            _safe_skill_path(store.skills_dir, name)
-        planned.append((name, source, {"name": name})
-        )
-
-
-
-def _plan_import_skills(store: "Store", tmp: Path, skills: list[dict], skipped: list[str], checked: bool) -> list:
-    planned: list[tuple[str, Path, dict]] = []
-    planned_names: set[str] = set()
-    for entry in skills:
-        name = entry["name"]
-        if name in planned_names:
-            raise StoreError(f"duplicate skill in archive manifest: {name!r}")
-        planned_names.add(name)
-        source = tmp / "skills" / name
-        if not source.is_dir():
-            raise StoreError(f"archive manifest skill path is missing: {name!r}")
-        if not _archive.has_unambiguous_skill_document(source):
-            raise StoreError(f"archive manifest skill has no SKILL.md: {name!r}")
-        _archive.validate_imported_skill(source, name)
-        if not checked:
-            _safe_skill_path(store.skills_dir, name)
-        planned.append((name, source, entry))
-
-    if not skills and (tmp / "skills").is_dir():
-        _plan_unlisted_skills(store, tmp, planned, planned_names, skipped, checked)
-
-    if skills and (tmp / "skills").is_dir():
-        unexpected = sorted(
-            p.name for p in (tmp / "skills").iterdir()
-            if p.is_dir() and p.name not in planned_names
-        )
-        if unexpected:
-            raise StoreError(
-                f"archive contains skills missing from manifest: {unexpected[0]!r}"
-            )
-
-    return planned
-
-
 def _checked_archive_lock(func):
     """Hold every full-import mutation lock across review and checked apply."""
     @wraps(func)
@@ -749,62 +625,8 @@ def _checked_archive_lock(func):
     return run
 
 
-def _import_destination_evidence(path: Path, *, presence_only: bool = False) -> dict:
-    """Describe an exact target without following links; fail closed on unsafe trees."""
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return {"type": "missing"}
-    if presence_only:
-        return {"type": "occupied", "mode": stat.S_IFMT(info.st_mode)}
-    if stat.S_ISLNK(info.st_mode):
-        return {"type": "link", "target": os.readlink(path)}
-    if stat.S_ISDIR(info.st_mode):
-        return {"type": "directory", "hash": reviewed_tree_hash(path)}
-    if stat.S_ISREG(info.st_mode):
-        return {"type": "file", "mode": stat.S_IMODE(info.st_mode),
-                "hash": hashlib.sha256(read_regular_file(path, 16 * 1024 * 1024, follow_symlinks=False)).hexdigest()}
-    raise StoreError("cannot safely review a special-file import destination")
-
-
-def _import_review(skills_dir: Path, archive: Path, force: bool, full: bool, planned: list, full_entries: list, skipped: list, archive_hash: str) -> dict:
-    entries, evidence = [], []
-    for name, source, entry in planned:
-        dest = skills_dir.resolve() / name
-        state = _import_destination_evidence(dest, presence_only=not force)
-        exists = state["type"] != "missing"
-        compatible = not exists or _archive.compatible_destination(source, dest)
-        action = "add" if not exists else "replace" if force and compatible else "skip"
-        row = {"name": name, "place": "library", "action": action}
-        if action == "skip":
-            row["reason"] = "already exists" if not force else "destination is not an unlinked skill directory"
-        elif entry.get("content_hash") and not _archive.tree_hash_matches(source, entry["content_hash"]):
-            row.update(action="skip", reason="archive content hash mismatch")
-        entries.append(row)
-        evidence.append([str(dest), state])
-    for kind, label, source, dest in full_entries:
-        state = _import_destination_evidence(dest, presence_only=not force)
-        exists = state["type"] != "missing"
-        row = {"name": label, "place": kind, "action": "add" if not exists else "replace" if force else "skip"}
-        if row["action"] == "skip":
-            row["reason"] = "already exists"
-        entries.append(row)
-        evidence.append([str(dest), state])
-    entries.extend({"name": name, "place": "library", "action": "skip", "reason": "invalid or missing skill document"} for name in skipped)
-    payload = {"archive": archive_hash, "force": force, "full": full, "entries": entries, "evidence": evidence}
-    plan_id = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return {"plan_id": plan_id, "entries": entries, "source": archive.name, "force": force, "full": full,
-            "_evidence": dict(evidence)}
-
-
 def _named_skill_entry(root: Path, name: str) -> Path:
     return root.resolve() / require_skill_name(name)
-
-
-def _check_reviewed_destination(evidence: dict, dest: Path) -> None:
-    expected = evidence[str(dest)]
-    if _import_destination_evidence(dest, presence_only=expected.get("type") == "occupied") != expected:
-        raise StoreError("An import destination changed after review. Review the archive again.")
 
 
 def _apply_import_skills(store: "Store", planned: list, force: bool, checked, guard, imported: list, skipped: list) -> None:
@@ -830,48 +652,6 @@ def _apply_import_skills(store: "Store", planned: list, force: bool, checked, gu
             skipped.append(f"{name}: {reason}" if reason else name)
 
 
-def _snapshot_import_archive(source: Path, tmp: Path) -> tuple[Path, str]:
-    """Bind the plan to exactly the bounded bytes subsequently extracted."""
-    try:
-        payload = read_regular_file(source, _archive.MAX_ARCHIVE_COMPRESSED_BYTES)
-        snapshot = tmp / ".archive-input"
-        snapshot.write_bytes(payload)
-    except (OSError, ValueError) as exc:
-        raise StoreError(f"could not read the archive safely: {exc}") from exc
-    return snapshot, hashlib.sha256(payload).hexdigest()
-
-
-def _review_archive_input(archive: Path, tmp: Path, preview: bool, plan_id: str | None):
-    if preview or plan_id is not None:
-        return _snapshot_import_archive(archive, tmp)
-    return archive, ""
-
-
-def _extract_import_archive(archive: Path, dest: Path) -> None:
-    """Sniff and safely extract either supported archive format into staging."""
-    if zipfile.is_zipfile(archive):
-        with zipfile.ZipFile(archive, "r") as zipped:
-            members = _archive.validate_zip_members(zipped, archive.stat().st_size)
-            _archive.extract_zip_members(zipped, dest, members)
-    else:
-        _extract_tar_archive(archive, dest)
-
-
-def _extract_tar_archive(archive: Path, dest: Path) -> None:
-    """Walk a tar behind the streamed caps in ``archive.open_tar`` (R1/S1)."""
-    with _archive.open_tar(archive) as tar:
-        members = _archive.validate_members(tar, archive.stat().st_size)
-        _archive.extract_members(tar, dest, members)
-
-
-def _safe_skill_path(root: Path, name: str) -> Path:
-    """Return a validated, root-contained skill path as ``StoreError``."""
-    try:
-        return path_safety.safe_skill_path(root, name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
-
-
 def _safe_skill_path_under(resolved_root: Path, name: str) -> Path:
     """``_safe_skill_path`` for a caller that already resolved the root.
 
@@ -891,7 +671,7 @@ def _observed_skill_path(
 ) -> Path:
     """The contained path for one observed row, reusing a scan's resolved root."""
     if resolved_root is None:
-        return _safe_skill_path(skills_dir, name)
+        return path_safety.require_safe_skill_path(skills_dir, name)
     return _safe_skill_path_under(resolved_root, name)
 
 
@@ -1131,7 +911,7 @@ class Store:
             raise StoreError(f"could not record history for '{name}': {exc}") from exc
 
     def _upsert_entry(self, name: str) -> dict:
-        skill_dir = _safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed")
         entry = self._load_skill(skill_dir)
@@ -1394,7 +1174,7 @@ class Store:
         unhealthy.  ``path`` is ``None`` in that case, and callers that need an
         on-disk document must check ``installed``.
         """
-        skill_dir = _safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         rows = self._index_rows("SELECT * FROM skills WHERE name = ?", (name,))
         if not rows:
             raise SkillNotFound(f"skill '{name}' is not installed")
@@ -1464,7 +1244,7 @@ class Store:
     def _create_unlocked(self, name: str, description: str, **fields) -> dict:
         """Create a new skill from the :data:`~skillsmgr.skill_create.SKILL_FIELDS` and ``metadata_extra``."""
         name, description = new_skill_fields(name, description, fields.get("compatibility"))
-        skill_dir = _safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         if skill_dir.exists():
             raise StoreError(f"skill '{name}' already exists")
         # BUG-1: every other public entry point bootstraps the schema; without
@@ -1537,7 +1317,7 @@ class Store:
                 f"frontmatter name {data['name']!r} does not match target name "
                 f"{chosen!r}; rename the skill first"
             )
-        _safe_skill_path(self.skills_dir, chosen)
+        path_safety.require_safe_skill_path(self.skills_dir, chosen)
         # Never install a directory that already violates the one-document
         # invariant: the store would inherit a skill whose next toggle
         # destroys one of the two documents (STORE-3).  Checked before the
@@ -1560,7 +1340,7 @@ class Store:
 
     def _add_unlocked(self, source: Path, chosen: str) -> dict:
         """Copy a validated *source* skill directory into place."""
-        skill_dir = _safe_skill_path(self.skills_dir, chosen)
+        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, chosen)
         if skill_dir.exists():
             raise StoreError(f"skill '{chosen}' already exists")
         self._init_db()
@@ -1594,7 +1374,7 @@ class Store:
         body: str | None = None,
         *, expected: tuple[str, str] | None = None,
     ) -> dict:
-        skill_dir = _safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         with skill_and_index_locks(self.skills_dir, skill_dir):
             return self._edit_unlocked(
                 name,
@@ -1611,7 +1391,7 @@ class Store:
 
     def _edit_unlocked(self, name: str, *, expected: tuple[str, str] | None = None, **fields) -> dict:
         """Apply partial updates to a skill, preserving unknown frontmatter keys."""
-        skill_dir = _safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed")
         md_file = require_enabled_document(skill_dir, name)
@@ -1652,7 +1432,7 @@ class Store:
 
     def remove(self, name: str, purge: bool = False) -> dict:
         """Move a skill to the trash, or permanently delete it with ``purge``."""
-        _safe_skill_path(self.skills_dir, name)
+        path_safety.require_safe_skill_path(self.skills_dir, name)
         # Whole-directory moves must serialize with create/edit/restore which
         # lock the same per-skill path; otherwise a concurrent writer can
         # strand its temp file inside a trash copy (see atomic_io). A bare
@@ -1661,7 +1441,7 @@ class Store:
 
     def _remove_unlocked(self, name: str, purge: bool = False, *, report_index_failure: bool = False) -> dict:
         """Move a skill to the trash, or permanently delete it with ``purge``."""
-        skill_dir = _safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         if not skill_dir.is_dir():
             # A row may still record a trashed copy; removing it again would
             # be a silent no-op claiming success, so fail honestly.  Trash
@@ -1744,7 +1524,7 @@ class Store:
                 expected: tuple[str, str] | None = None) -> dict:
         """Restore the selected trash entry (newest by default), or roll back a snapshot."""
         if snapshot is not None:
-            skill_dir = _safe_skill_path(self.skills_dir, name)
+            skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
             content = read_snapshot(self.data_dir, "global", name, snapshot)
             md_file = require_enabled_document(skill_dir, name)
             with mutation_lock(index_lock_path(self.skills_dir)):
@@ -1804,12 +1584,12 @@ class Store:
         return self._toggle(name, enable=True)
 
     def _toggle(self, name: str, *, enable: bool) -> dict:
-        _safe_skill_path(self.skills_dir, name)
+        path_safety.require_safe_skill_path(self.skills_dir, name)
         _with_index_lock(self.skills_dir, self._toggle_unlocked, name, enable)
         return {"name": name, "disabled": not enable}
 
     def _toggle_unlocked(self, name: str, enable: bool) -> None:
-        toggle_document(_safe_skill_path(self.skills_dir, name), name, enable=enable)
+        toggle_document(path_safety.require_safe_skill_path(self.skills_dir, name), name, enable=enable)
         conn = self._connect()
         try:
             conn.execute(
@@ -2007,7 +1787,7 @@ class Store:
                 writer = _archive.ExportWriter(tar)
                 for entry in manifest["skills"]:
                     name = entry["name"]
-                    source = _safe_skill_path(self.skills_dir, name)
+                    source = path_safety.require_safe_skill_path(self.skills_dir, name)
                     entry["content_hash"] = writer.add_tree(f"skills/{name}", source, skill_name=name)
                 if full:
                     if self.trash_dir.is_dir():
@@ -2052,9 +1832,9 @@ class Store:
         imported: list[str] = []
         skipped: list[str] = []
         try:
-            archive_input, archive_hash = _review_archive_input(archive, tmp, preview, plan_id)
+            archive_input, archive_hash = archive_plan.review_archive_input(archive, tmp, preview, plan_id)
             try:
-                _extract_import_archive(archive_input, tmp)
+                archive_plan.extract_import_archive(archive_input, tmp)
             except (tarfile.TarError, zipfile.BadZipFile, EOFError, zlib.error, gzip.BadGzipFile, NotImplementedError, UnicodeError) as exc:
                 # Truncated gzip/tar streams surface as EOFError, zlib.error,
                 # or gzip.BadGzipFile rather than tarfile.TarError; every
@@ -2070,14 +1850,14 @@ class Store:
             if full and not manifest.get("full"):
                 raise StoreError("archive is not a full export; re-export with --full")
             _archive.sanitize_import_tree(tmp, skills)
-            full_entries = _plan_full_restore(self, tmp, manifest, replace=force) if full else []
-            planned = _plan_import_skills(self, tmp, skills, skipped, preview or plan_id is not None)
+            full_entries = archive_plan.plan_full_restore(self, tmp, manifest, replace=force) if full else []
+            planned = archive_plan.plan_import_skills(self, tmp, skills, skipped, preview or plan_id is not None)
 
             review = None
             if preview or plan_id is not None:
                 if full:
                     _archive.verify_full_skill_hashes(planned)
-                review = _import_review(self.skills_dir, archive, force, full, planned, full_entries, skipped, archive_hash)
+                review = archive_plan.import_review(self.skills_dir, archive, force, full, planned, full_entries, skipped, archive_hash)
                 if preview:
                     review.pop("_evidence")
                     return review
@@ -2089,7 +1869,7 @@ class Store:
             # destination deletion/copy, so force cannot partially apply an
             # archive that fails later preflight checks.
             checked = {(row["place"], row["name"]): row["action"] for row in review["entries"]} if review else None
-            guard = partial(_check_reviewed_destination, review["_evidence"]) if review else None
+            guard = partial(archive_plan.check_reviewed_destination, review["_evidence"]) if review else None
             restored_trash: list[str] = []
             restored_templates: list[str] = []
             skipped_full: list[str] = []

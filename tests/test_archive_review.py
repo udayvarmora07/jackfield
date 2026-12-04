@@ -178,14 +178,14 @@ class ArchiveReviewTests(unittest.TestCase):
 
     def test_review_uses_same_bytes_for_extraction_and_hash(self):
         from unittest import mock
-        from skillsmgr import store
-        extract = store._extract_import_archive
+        from skillsmgr import archive_plan
+        extract = archive_plan.extract_import_archive
         other = self.source.export(self.root / 'other.tar.gz')
         def change_original(snapshot, destination):
             self.archive.write_bytes(other.read_bytes())
             return extract(snapshot, destination)
         original = self.archive.read_bytes()
-        with mock.patch.object(store, '_extract_import_archive', side_effect=change_original):
+        with mock.patch.object(archive_plan, 'extract_import_archive', side_effect=change_original):
             plan = self.target.import_(self.archive, full=True, preview=True)
         with self.assertRaises(StoreError):
             self.target.import_(self.archive, full=True, plan_id=plan['plan_id'])
