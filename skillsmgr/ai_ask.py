@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import scopes
 from .ai import AiError, AiRun, untrusted_block
+from .ai_listing import unreadable
 from .ai_parse import answer_field, clip, estimate_flag, items
 
 MAX_QUESTION = 500
@@ -32,8 +33,8 @@ def _library(scope_id: str) -> dict[str, dict]:
     library: dict[str, dict] = {}
     for record in records:
         name = record.get("name")
-        if not isinstance(name, str) or any(record.get(key) for key in (
-                "disabled", "decode_error", "malformed", "document_missing", "link_escape")):
+        if (not isinstance(name, str) or record.get("disabled") or unreadable(record)
+                or record.get("link_escape")):
             continue
         entry = library.setdefault(name, {"description": "", "scopes": []})
         if not entry["description"] and isinstance(record.get("description"), str):

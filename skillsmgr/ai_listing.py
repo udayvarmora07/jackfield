@@ -17,10 +17,14 @@ DESCRIPTION_CAP = 1536          # Claude Code's per-entry listing cap (docs/34)
 MAX_LISTED = 600
 
 
+def unreadable(record: dict) -> bool:
+    """The loader could not read this skill, so there is no text to show a model."""
+    return any(record.get(flag) for flag in ("decode_error", "document_missing", "malformed"))
+
+
 def hidden(record: dict) -> bool:
-    if record.get("disabled") or record.get("decode_error") or record.get("document_missing"):
-        return True
-    if record.get("addressable") is False or record.get("malformed"):
+    """Not offered to the model by the agent: disabled, unreadable, unaddressable or opted out."""
+    if record.get("disabled") or unreadable(record) or record.get("addressable") is False:
         return True
     for part in ("portable_frontmatter", "frontmatter_extensions"):
         mapping = record.get(part)

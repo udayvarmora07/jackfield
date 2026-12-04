@@ -10,7 +10,7 @@ from pathlib import Path
 from . import adapters, catalog, scopes
 from .ai import AiError, AiRun, untrusted_block
 from .ai_concise import guard_available
-from .ai_listing import DESCRIPTION_CAP, listing_text
+from .ai_listing import DESCRIPTION_CAP, listing_text, unreadable
 from .ai_runs import save_run
 from .ai_parse import estimate_flag
 from .context import bound_store
@@ -132,9 +132,7 @@ def _redact_description(text: str) -> str:
 
 
 def _usable_record(record: dict) -> bool:
-    if record.get('decode_error') or record.get('document_missing') or record.get('malformed'):
-        return False
-    if record.get('addressable') is False:
+    if unreadable(record) or record.get('addressable') is False:
         return False
     try:
         validate_skill_name(record.get('name'))
