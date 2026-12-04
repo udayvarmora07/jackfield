@@ -69,7 +69,6 @@ def _check_revision(payload: dict, document: bytes, digest: str) -> bool:
 
 
 def propose_edit(data_dir: Path, payload: dict) -> dict:
-    """Preflight or stage a text proposal. The reviewed apply is a separate action."""
     target = _target(data_dir, payload)
     cap, current = ai_concise.capture_skill(target)
     estimate = _check_revision(payload, cap.files[cap.primary][0], cap.digest)
@@ -191,7 +190,6 @@ def _comparison_case(raw) -> dict:
 
 
 def _run_trials(run: AiRun, cases: list, documents: dict, trials: int) -> list:
-    """Every (trial, case, variant) answer, graded; one row each."""
     systems = {label: ai_trials.system_for(document, ai_trials.APPLICABLE)
                for label, document in documents.items()}
     rows = []
@@ -209,7 +207,6 @@ def _trials_on(run: AiRun, model: str, cases: list, documents: dict, trials: int
 
 
 def _compare_another_model(run: AiRun, model: str, cases: list, documents: dict, trials: int) -> tuple[list, str]:
-    """Run the same cases on a second model; a failure keeps the primary results."""
     try:
         return _trials_on(run, model, cases, documents, trials), ''
     except AiError as exc:
@@ -224,7 +221,6 @@ def _passed(row: dict):
 
 
 def _by_case(rows: list, count: int) -> list:
-    """Per case and variant: the first trial's output plus a summary of every trial."""
     grouped = [{} for _ in range(count)]
     for row in sorted(rows, key=lambda item: item['trial']):
         entry = grouped[row['case']].setdefault(row['variant'], {
@@ -249,7 +245,6 @@ def _evidence_cases(grouped: list) -> list:
 
 
 def compare_edit(data_dir: Path, payload: dict) -> dict:
-    """Compare reviewed documents using the same model and user-confirmed cases."""
     review = source_update.read_update_review(data_dir, payload.get('review_id'))
     if review['review_state'] != 'pending' or not review['validation'].get('valid'):
         raise AiError('a pending, valid review is required', 'ai-conflict', 409)

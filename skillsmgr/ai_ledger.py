@@ -56,7 +56,6 @@ def _old_usage_row(row: dict | None, cutoff: str) -> bool:
 
 
 def _compact_usage(path: Path, cutoff: str) -> None:
-    """Stream an oversized ledger to an atomic replacement under its lock."""
     fd, temporary = tempfile.mkstemp(prefix=".usage-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as out, path.open("rb") as src:
@@ -100,7 +99,6 @@ def _prune_usage(path: Path, cutoff: str) -> None:
 
 
 def usage_summary(data_dir: Path) -> dict:
-    """Today's recorded calls and tokens (UTC day), from the ledger."""
     today = _today()
     cutoff = _retention_cutoff(today)
     path = _usage_path(data_dir)
@@ -137,7 +135,6 @@ def _reservations_path(data_dir: Path) -> Path:
 
 
 def _load_reservations(data_dir: Path, now: float) -> dict:
-    """Live in-flight reservations; unreadable or expired entries are ignored."""
     try:
         data = json.loads(_reservations_path(data_dir).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -158,7 +155,6 @@ def _store_reservations(data_dir: Path, held: dict) -> None:
 
 
 def active_reservations(data_dir: Path) -> int:
-    """Tokens currently reserved by in-flight calls of any process."""
     return sum(e["tokens"] for e in _load_reservations(Path(data_dir), time.time()).values())
 
 
@@ -172,7 +168,6 @@ def _today_input_tokens(data_dir: Path) -> int:
 
 
 def committed_day_tokens(data_dir: Path) -> int:
-    """Today's recorded input tokens plus every live in-flight reservation."""
     with mutation_lock(_usage_path(data_dir)):
         return _today_input_tokens(Path(data_dir)) + active_reservations(Path(data_dir))
 
@@ -180,8 +175,7 @@ def committed_day_tokens(data_dir: Path) -> int:
 def reserve_day_tokens(data_dir: Path, estimate: int, cap: int) -> str:
     """Admit one call against today's cap, counting other runs' in-flight calls.
 
-    Recorded usage and live reservations are read under the ledger lock, so
-    two concurrent runs can no longer each spend up to the cap they observed.
+    Usage and live reservations are read under the ledger lock.
     """
     key = os.urandom(8).hex()
     with mutation_lock(_usage_path(data_dir)):

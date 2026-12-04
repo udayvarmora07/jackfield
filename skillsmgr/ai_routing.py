@@ -35,7 +35,6 @@ def _listed_name(value, names: set[str]) -> bool:
 
 
 def normalize_prompts(raw, names: set[str]) -> list[dict]:
-    """``[{text, expected}]`` → validated prompts with stable ids."""
     if not isinstance(raw, list) or not raw:
         raise AiError("give at least one test prompt", "ai-input")
     if len(raw) > MAX_PROMPTS:
@@ -99,7 +98,6 @@ def _parse_generated(answer, targets: list[str], names: set[str]) -> list[dict]:
 
 def generate_prompts(run: AiRun, listing: dict, targets: list[str], *, per_skill: int = 3,
                      near_misses: int = 0) -> list[dict]:
-    """Ask the model for prompts that should (and should not) select each target."""
     names = {e["name"] for e in listing["entries"]}
     targets = [t for t in targets if t in names][:MAX_TARGETS]
     if not targets:
@@ -165,7 +163,6 @@ def route(run: AiRun, listing: dict, prompts: list[dict], overrides: dict, seed:
 
 
 def _tally(prompt: dict, passes: list[dict], tally: dict) -> tuple[dict, int]:
-    """Count one prompt's choices across passes: the per-prompt row and how many answers hit."""
     counts: dict[str, int] = {}
     for answers in passes:
         if prompt["id"] not in answers:
@@ -223,7 +220,6 @@ def _skill_rows(per_skill: dict) -> list[dict]:
 
 
 def summarize(listing: dict, prompts: list[dict], passes: list[dict], focus: str | None = None) -> dict:
-    """Aggregate repeated passes into per-prompt and per-skill evidence."""
     tally = dict.fromkeys(("positives", "correct", "negatives", "false", "invalid", "missing"), 0)
     per_skill: dict = {}
     rows = []

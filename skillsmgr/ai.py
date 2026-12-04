@@ -1,11 +1,9 @@
 """Bring-your-own-key model access for the optional AI features: ``AiRun``.
 
 ``AiRun`` is one user-requested run: it preflights every call against the
-per-run and per-day caps and labels the result.  The pieces live in
-``ai_settings`` (providers, keys, base URLs), ``ai_ledger`` (usage ledger and
-day reservations) and ``ai_transport`` (the stdlib HTTP call to Anthropic
-Messages or an OpenAI-compatible endpoint).  The documented names of those
-modules stay importable from here.
+per-run and per-day caps and labels the result. Providers, keys and base URLs
+live in ``ai_settings``, the usage ledger in ``ai_ledger``, the HTTP call in
+``ai_transport``; their documented names stay importable from here.
 
 Rules every caller inherits (docs/39):
 
@@ -99,7 +97,6 @@ UNTRUSTED_RULE = (
 
 
 def extract_json(text: str):
-    """Parse the first JSON object or array in a model answer."""
     if not isinstance(text, str):
         raise AiError("the model returned no text", "ai-bad-output", 502)
     decoder = json.JSONDecoder()
@@ -117,8 +114,7 @@ def extract_json(text: str):
 class AiRun:
     """One user-requested run: shared budget, ledger rows and labels.
 
-    ``estimate_only=True`` performs every preflight and records the token
-    estimates but sends nothing, so a feature can show its cost first.
+    ``estimate_only=True`` preflights and records token estimates but sends nothing.
     """
 
     def __init__(self, data_dir: Path, feature: str, *, estimate_only: bool = False):
@@ -144,7 +140,6 @@ class AiRun:
 
     @contextmanager
     def using_model(self, model: str):
-        """Send to ``model`` inside the block; the run's counters and ledger carry on."""
         original = self.config
         self.config = {**original, "model": model}
         try:
@@ -159,14 +154,13 @@ class AiRun:
     def ask_json(self, system: str, user: str, *, max_output: int = 2_000, prefix: str = ""):
         """Send one request and return its parsed JSON (``None`` when estimating).
 
-        ``prefix`` is stable text sent before ``user`` (a skill listing reused
-        across batches); Anthropic requests mark it as a prompt-cache breakpoint.
+        ``prefix`` is stable text sent before ``user``; Anthropic requests mark it
+        as a prompt-cache breakpoint.
         """
         text = self.ask_text(system, user, max_output=max_output, json_output=True, prefix=prefix)
         return None if text is None else extract_json(text)
 
     def check_day_budget(self, plan) -> None:
-        """Run ``plan`` (a callable that asks) as an estimate and refuse if today's cap would be passed."""
         if self.estimate_only:
             return
         estimated_before = self.estimated_input
@@ -237,7 +231,6 @@ class AiRun:
         })
 
     def review_plan(self, payload: dict, inputs: object) -> dict:
-        """Bind an explicit send to the previewed inputs and model destination."""
         destination = {key: self.config[key] for key in ('provider', 'model', 'base_url')}
         encoded = json.dumps([self.feature, destination, inputs], ensure_ascii=True,
                              sort_keys=True, separators=(',', ':')).encode('utf-8')
@@ -247,19 +240,16 @@ class AiRun:
         return {'plan': digest, 'destination': destination['base_url']}
 
     def destination(self) -> str:
-        """Where requests go, in the words of every egress notice."""
         if self.config["local"]:
             return "a model running on this machine"
         return f"{self.config['label']} ({self.config['base_url']})"
 
     def provenance(self, request: str, section: str) -> dict:
-        """Who proposed a staged edit, for its review record."""
         return {"feature": self.feature, "model": self.config["model"],
                 "provider": self.config["label"], "local": bool(self.config["local"]),
                 "request": request[:200], "section": section}
 
     def label(self) -> dict:
-        """Provenance attached to every result: who answered, what it cost."""
         return {
             "provider": self.config["provider"], "provider_label": self.config["label"],
             "model": self.config["model"], "local": self.config["local"],
@@ -274,7 +264,6 @@ class AiRun:
 
 
 def test_connection(data_dir: Path) -> dict:
-    """One tiny call that proves the key, model and endpoint work together."""
     run = AiRun(data_dir, "test-connection")
     answer = run.ask_json("Reply with JSON only.", 'Return {"ok": true}.', max_output=64)
     return {"ok": isinstance(answer, dict) and answer.get("ok") is True,

@@ -67,7 +67,6 @@ def _retry_wait(retry_after: float | None, attempt: int) -> float:
 
 
 def _post(url: str, headers: dict, body: dict, timeout: float) -> dict:
-    """POST with bounded retries for transient failures (429/5xx/529, network)."""
     for attempt in range(MAX_RETRIES + 1):
         try:
             return _post_once(url, headers, body, timeout)
@@ -141,7 +140,6 @@ def _error_codes(err) -> set:
 
 
 def _error_info(raw: bytes) -> tuple[str, set]:
-    """A safe, short provider message plus the machine codes it carried."""
     try:
         data = json.loads(raw.decode("utf-8", "replace"))
     except ValueError:
@@ -169,7 +167,6 @@ def positive_int(value) -> int:
 
 
 def _anthropic_content(user: str, prefix: str):
-    """A stable ``prefix`` becomes its own cached block; the rest follows it."""
     if not prefix:
         return user
     return [{"type": "text", "text": prefix, "cache_control": {"type": "ephemeral"}},

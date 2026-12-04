@@ -20,7 +20,6 @@ _CODEX_CONFIG_EXPLANATION = (
 
 
 def codex_config_section(scope: str, home) -> tuple[dict, list[dict]]:
-    """Explain, read-only, Codex config entries that can never match a skill."""
     if scope not in _CODEX_CONFIG_SCOPES:
         return {"version": 1, "state": "unavailable", "reason": "needs the codex or all scope",
                 "entries": [], "total": 0, "omitted": 0, "writes_nothing": True}, []
@@ -64,7 +63,6 @@ _CODEX_LISTING_LIMITS = (
 
 
 def _codex_line_tokens(name: str, description: str, document: str) -> tuple[int, bool]:
-    """Tokens one listed line costs Codex, and whether its description was cut."""
     truncated = len(description) > _CODEX_DESCRIPTION_CAP
     if truncated:
         description = description[:_CODEX_DESCRIPTION_CAP - 3] + "..."
@@ -74,7 +72,6 @@ def _codex_line_tokens(name: str, description: str, document: str) -> tuple[int,
 
 
 def _codex_entry(name: str, description: str, tokens: int, truncated: bool) -> dict:
-    """What Codex delivers for one listed skill: kept and cut description characters."""
     kept = _CODEX_DESCRIPTION_CAP - 3 if truncated else len(description)
     return {"name": bounded_text(name, 128), "description_chars": len(description),
             "delivered_description_chars": kept, "cut_chars": len(description) - kept,
@@ -83,7 +80,6 @@ def _codex_entry(name: str, description: str, tokens: int, truncated: bool) -> d
 
 
 def _codex_budget(window: str, home=None) -> dict:
-    """The observed user cap, otherwise 2% of a stated Codex model window."""
     basis = f"2% of the {window} context window"
     if not window.startswith("gpt"):
         basis = (f"2% of an assumed {_CODEX_DEFAULT_WINDOW} context window "
@@ -112,7 +108,6 @@ def _codex_listing_status(listed: list, total: int, budget_tokens: int | None,
 
 
 def _codex_listing_candidates(prepared: list[dict]) -> tuple[list[tuple], dict]:
-    """Collect readable user-root documents and earlier exclusion counts."""
     excluded = {"disabled": 0, "unreadable": 0, "config_disabled": 0, "explicit_only": 0}
     candidates = []
     for record in prepared:
@@ -128,7 +123,6 @@ def _codex_listing_candidates(prepared: list[dict]) -> tuple[list[tuple], dict]:
 
 
 def _codex_partition_candidates(candidates: list[tuple], states: list[dict]) -> tuple:
-    """Separate definite listing, explicit-only and unread metadata states."""
     listed, explicit, unknown = [], [], []
     excluded_config, missing_metadata = 0, 0
     for (record, document), state in zip(candidates, states):
@@ -148,7 +142,6 @@ def _codex_partition_candidates(candidates: list[tuple], states: list[dict]) -> 
 
 
 def _codex_unknown_reason(reason: object) -> str:
-    """Map native metadata read failures to a bounded reason category."""
     reason_text = str(reason).lower()
     if "link" in reason_text or "symlink" in reason_text:
         return "linked"
@@ -164,7 +157,6 @@ def _codex_unknown_reason(reason: object) -> str:
 
 
 def _codex_unknown_metadata_block(unknown: list[tuple], missing_metadata: int) -> dict:
-    """Build bounded counts and identifiers without returning metadata text."""
     reason_counts = {"linked": 0, "non_regular": 0, "oversized": 0,
                      "undecodable": 0, "unrecognized_value": 0, "unreadable": 0}
     unknown_names = []
@@ -181,7 +173,6 @@ def _codex_unknown_metadata_block(unknown: list[tuple], missing_metadata: int) -
 
 
 def _codex_listing_rows(prepared: list[dict], home) -> tuple[list[tuple], dict, list[str], dict]:
-    """Known listing rows, exclusions, and bounded unread-metadata evidence."""
     candidates, excluded = _codex_listing_candidates(prepared)
     states = native_state.observe_codex_states(
         [(str(r.get("name", "")), doc) for r, doc in candidates], home=home)
@@ -202,14 +193,12 @@ _CODEX_EXPLICIT_EXPLANATION = (
 
 
 def _codex_explicit_block(names: list[str]) -> dict:
-    """Bounded names of explicit-only skills, with the reason they are not listed."""
     shown = names[:MAX_BRIDGE_NAMES]
     return {"names": shown, "total": len(names), "omitted": len(names) - len(shown),
             "explanation": _CODEX_EXPLICIT_EXPLANATION}
 
 
 def _codex_explicit_finding(block: dict) -> list[dict]:
-    """One info finding naming explicit-only skills, or none."""
     if not block["total"]:
         return []
     first = block["names"][0]
@@ -224,7 +213,6 @@ def _codex_explicit_finding(block: dict) -> list[dict]:
 
 
 def codex_listing_section(prepared: list[dict], *, home, window: str) -> tuple[dict, list[dict]]:
-    """Estimate Codex's user-root listing against its observed/default budget."""
     listed, excluded, explicit, unknown_metadata = _codex_listing_rows(prepared, home)
     explicit_block = _codex_explicit_block(explicit)
     total, cut, entries = 0, [], []
