@@ -34,5 +34,5 @@ class DisclosureCssContract(unittest.TestCase):
         self.assertRegex(tools, r"\.tp-more\s+summary[^{}]*\{[^{}]*display:\s*flex")
 
     def test_findings_exception_is_preserved(self):
-        css = (WEB / "styles.css").read_text(encoding="utf-8")
+        css = (WEB / "tools.css").read_text(encoding="utf-8")
         self.assertRegex(css, r"\.tp-findings\s*>\s*li\s*>\s*details\s*>\s*summary::before\s*\{\s*content:\s*none")
