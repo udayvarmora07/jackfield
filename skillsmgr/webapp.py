@@ -1,8 +1,6 @@
 """Local web UI backend for Jackfield (stdlib only).
 
-Serves a single-page frontend (``webui/``) plus a JSON REST API over the
-Store public API. Binds to 127.0.0.1 only — this is local desktop
-software, never a public service.
+Binds to 127.0.0.1 only: local desktop software, never a public service.
 """
 
 from __future__ import annotations
@@ -54,10 +52,7 @@ _STATIC_TYPES = {
     ".svg": "image/svg+xml",
     ".png": "image/png",
     ".ico": "image/x-icon",
-    # The vendored typeface (SEC: offline by design). Serving woff2 as
-    # application/octet-stream happens to work for a same-origin @font-face
-    # fetch, but it is wrong on the wire and any stricter consumer downstream
-    # would refuse it.
+    # Stricter consumers refuse a woff2 sent as application/octet-stream.
     ".woff2": "font/woff2",
     ".woff": "font/woff",
 }
@@ -77,10 +72,8 @@ def _install_preview_payload(data: dict, source: str, cmd_str: str,
                              runner: str) -> dict:
     """Build the non-executing ``/api/install`` payload.
 
-    Without ``preview`` this is the historical ``{command, runner, source,
-    executed}`` shape.  With ``preview: true`` it adds the offline registry
-    bridge plan (audit links, registry hash slot, blockers) and still performs
-    no registry request and no execution.
+    ``preview: true`` adds the offline registry bridge plan; no registry
+    request or execution happens.
     """
     payload = {"command": cmd_str, "runner": runner, "source": source, "executed": False}
     if not data.get("preview"):
@@ -98,8 +91,7 @@ def _install_preview_payload(data: dict, source: str, cmd_str: str,
         description=description if isinstance(description, str) else None,
         content_hash=data.get("registry_hash") if isinstance(data.get("registry_hash"), str) else None,
     )
-    # A registry skill id installs that skill from its source, so the previewed
-    # command is the bridge plan's mapping rather than the bare source command.
+    # A registry skill id installs that skill from its source.
     payload["command"] = payload["registry"]["install_command"]
     return payload
 
@@ -124,18 +116,13 @@ def _install_command(data: dict) -> tuple[str, str, list[str]]:
 
 
 def _option_list(value) -> list | None:
-    """Coerce one repeated install option into a list, or drop it.
-
-    A bare string is a one-element list (what the UI sends for one target);
-    any other non-list shape is dropped rather than guessed at.
-    """
+    """A bare string is a one-element list; other non-list shapes are dropped."""
     if isinstance(value, list):
         return value
     return [value] if isinstance(value, str) else None
 
 
 def _registry_install_result(store: Store, data: dict) -> dict | None:
-    """Handle registry operations carried by the existing install route."""
     operation = install.registry_operation(data)
     if operation is None:
         return None
@@ -159,10 +146,9 @@ def _registry_install_result(store: Store, data: dict) -> dict | None:
 
 def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
                       payload: dict) -> dict:
-    """Add the advisory eval harness block to ``/api/validate`` on request.
+    """Add the advisory eval harness block on request.
 
-    Recording is opt-in (``runs``) and only ever writes inside the store's
-    ``evals/`` workspace, so the default request keeps its read-only contract.
+    Recording is opt-in (``runs``) and writes only inside ``<data>/evals/``.
     """
     if not (data.get("evals") or data.get("runs")):
         return payload
@@ -200,9 +186,8 @@ def _doctor_explain(report: dict, qs: dict, consumer: str, diagnostics_roots) ->
 def _doctor_project(qs: dict, roots) -> dict | None:
     """Validate project context before any hygiene read; never expand HTTP roots.
 
-    Project settings and the two inspected skill roots must resolve inside the
-    selected project. Like other filesystem observations this is not an atomic
-    snapshot against an unrelated process changing links during the read.
+    Settings and both skill roots must resolve inside the project. Not atomic
+    against another process changing links during the read.
     """
     raw = _text_param(qs, "project")
     if not raw:
@@ -223,17 +208,11 @@ def _doctor_project(qs: dict, roots) -> dict | None:
 
 
 def _doctor_payload(store: Store, qs: dict, diagnostics_roots=None) -> dict:
-    """Build the ``/api/doctor`` payload, optionally with the #12 explain block.
+    """Build the ``/api/doctor`` payload.
 
-    ``explain=CONSUMER`` adds the read-only effective-resolution diagnostic; it
-    derives from the filesystem at read time and writes nothing.
-
-    SEC-2/SEC-3: the diagnostic is confined to the store's own data directory.
-    ``project`` comes straight from the query string, and without a boundary a
-    single unauthenticated GET walked a caller-chosen directory to completion
-    and then returned the user's real home directory, ``data_dir``, and the
-    complete inventory of skills installed for other agent tools.  The CLI
-    passes no boundary (it already runs as the user); HTTP always does.
+    SEC-2/SEC-3: ``explain`` is confined to ``diagnostics_roots`` because
+    ``project`` comes from the query string; an unbounded walk exposed the home
+    directory and other tools' skills. The CLI passes no boundary; HTTP must.
     """
     scope, hygiene_requested, consumer = _validated_doctor_query(qs)
     project = _doctor_project(qs, diagnostics_roots or [store.data_dir]) if hygiene_requested else None
@@ -248,13 +227,8 @@ def _doctor_payload(store: Store, qs: dict, diagnostics_roots=None) -> dict:
 def _raw_document_response(handler, name: str, skill_dir: Path) -> None:
     """Send one skill's document as text/plain, or a clean 404.
 
-    D3-1: this route used to call ``read_text(encoding="utf-8")`` directly.
-    ``UnicodeDecodeError`` subclasses ``ValueError``, so a non-UTF-8 ``SKILL.md``
-    produced a 400 carrying the interpreter's own ``"'utf-8' codec can't decode
-    byte ..."`` text, and an unreadable file produced an unhandled 500 --
-    while ``GET /api/skills/<name>`` on the same file correctly returned 200.
-    An undecodable or unreadable document is now a clean 404: raw bytes are
-    served only when they are the document's real text.
+    D3-1: undecodable or unreadable documents are a 404, never decoder text
+    or a 500.
     """
     raw = document_text(skill_dir, lossy=False)
     if not raw:
@@ -264,11 +238,7 @@ def _raw_document_response(handler, name: str, skill_dir: Path) -> None:
 
 
 def _enrich_rows_with_tokens(store: Store, rows: list[dict], label: str) -> None:
-    """Add physical-path fields and token estimates to global list rows.
-
-    A row that already carries an estimate is not read again (see
-    ``scopes.stamp_row_tokens``); a failure is diagnosed and marked on the row.
-    """
+    """Add physical-path fields and token estimates to global list rows."""
     physical_root = str(store.skills_dir.resolve())
     for row in rows:
         row.setdefault("physical_root", physical_root)
@@ -277,17 +247,12 @@ def _enrich_rows_with_tokens(store: Store, rows: list[dict], label: str) -> None
         scopes.stamp_row_tokens(store, row, label)
 
 
-# Stable machine codes for the one error shape, so a client can branch on
-# ``code`` for every route (docs/24 §D3-7).
+# Stable machine codes for the one error shape (docs/24 §D3-7).
 def _error_payload(status: int, message: object, code: str | None = None) -> dict:
     """The one error shape every route sends.
 
-    ``error`` is always the human message; ``code`` is a stable machine string
-    -- the exception's own when it has one, then a shape-specific slug, then the
-    status.  Two error families the audit found disagreeing (39 routes with
-    ``{"error"}``, the source-update family with ``{"code", "error"}``) are one
-    contract now, and a client can branch on ``code`` for every route
-    (docs/24 §D3-7).
+    ``code`` is the exception's own stable code when it has one, else a
+    status slug (docs/24 §D3-7).
     """
     payload = getattr(message, "as_dict", lambda: None)()
     if not isinstance(payload, dict):
@@ -321,11 +286,8 @@ _SHA256_HEX = re.compile(r"[a-f0-9]{64}")
 def _int_param(qs: dict[str, list[str]], name: str, default: int, *, maximum: int | None = None) -> int:
     """Return a bounded integer query parameter, or raise a clean 400.
 
-    A parameter that cannot be parsed used to be replaced by its default, so
-    ``?limit=abc`` answered 200 with 50 rows and a client could not tell its
-    request had been ignored (docs/24 §D3-8).  ``^[0-9]+$`` rather than
-    ``int()`` because ``int(" 5 ")``, ``int("1_0")`` and ``int("١٢٣")`` all
-    succeed -- silently accepting those is the same defect in smaller clothes.
+    ``^[0-9]+$`` because ``int()`` accepts ``" 5 "``, ``"1_0"`` and non-ASCII
+    digits (docs/24 §D3-8).
     """
     raw = qs.get(name, [None])[0]
     if raw is None:
@@ -340,14 +302,10 @@ def _int_param(qs: dict[str, list[str]], name: str, default: int, *, maximum: in
 
 
 def _body_param(qs: dict[str, list[str]]) -> bool:
-    """Return whether list rows keep their document ``body`` (default yes).
+    """Whether list rows keep their document ``body`` (``?body=``, default 1).
 
-    ``GET /api/skills?body=0`` is an opt-in for callers that render a list and
-    fetch the document separately -- the web UI's Library does exactly that.
-    On a 2,061-instance library the bodies were 18.9 MB of a 22.7 MB response,
-    every one of them discarded by the client.  The default stays ``body=1`` so
-    every existing client is unaffected.  Only ``0`` and ``1`` are accepted; any
-    other value is a clean 400 rather than a silent default (docs/24 §D3-8).
+    On a 2,061-instance library bodies were 18.9 MB of a 22.7 MB response.
+    Values other than 0 or 1 are a 400 (docs/24 §D3-8).
     """
     values = qs.get("body", [None])
     if len(values) != 1:
@@ -361,10 +319,9 @@ def _body_param(qs: dict[str, list[str]]) -> bool:
     return text == "1"
 
 
-# ``body=0`` is the list-view opt-in.  Besides the body it drops the two parsed
-# frontmatter maps: neither UI reads them from list rows (the detail request
-# still returns them), and on the maintainer's 2,082-row library they were 18%
-# of the body-less ``scope=all`` response (896 KB of 4.8 MB).
+# ``body=0`` also drops the two parsed frontmatter maps, which list views never
+# read: on a 2,082-row library they were 18% of the body-less ``scope=all``
+# response (896 KB of 4.8 MB).
 _LIST_VIEW_OMITTED = ("body", "portable_frontmatter", "frontmatter_extensions")
 
 
@@ -377,8 +334,7 @@ def _list_page(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
 
 
 def _omit_list_view_fields(page: list) -> None:
-    # Coalesced reads give every caller independent rows, so removing a
-    # response field cannot alter another request's document snapshot.
+    # Coalesced reads give each caller its own rows, so popping fields is safe.
     for row in page:
         if isinstance(row, dict):
             for key in _LIST_VIEW_OMITTED:
@@ -386,7 +342,6 @@ def _omit_list_view_fields(page: list) -> None:
 
 
 def _scope_summary() -> list[dict]:
-    """Reuse merged agent rows while keeping global counts filesystem-based."""
     try:
         records = scopes.list_all()
     except StoreError:
@@ -396,11 +351,7 @@ def _scope_summary() -> list[dict]:
 
 
 def _window_param(qs: dict[str, list[str]], name: str = "window") -> str:
-    """Return the requested context window, or raise a clean 400.
-
-    ``?window=bogus`` and an explicitly blank ``?window=`` used to answer 200
-    with Claude's window, so a typo looked like a successful budget report.
-    """
+    """Return the requested context window; unknown or blank raises a clean 400."""
     raw = qs.get(name, [DEFAULT_WINDOW])[0]
     if not raw.strip():
         raise StoreError(f"{name} must not be blank")
@@ -420,7 +371,6 @@ def _text_param(qs: dict[str, list[str]], name: str) -> str:
 
 
 def _flag(qs: dict[str, list[str]], name: str) -> bool:
-    """A boolean query flag: ``1``, ``true`` or ``yes`` (case-insensitive)."""
     return _text_param(qs, name).lower() in {"1", "true", "yes"}
 
 
@@ -467,12 +417,7 @@ def _skill_create_place(scope_id: str, name: str) -> dict:
 
 
 def _trash_rows(store, qs: dict[str, list[str]]) -> list[dict]:
-    """Trash rows for the requested scope, without changing global behaviour.
-
-    No scope and ``scope=global`` keep ``Store.trash_list()`` exactly.  Every
-    other scope reads that agent's sibling trash folder read-only; nothing is
-    created by a read.
-    """
+    """Trash rows for the requested scope; never creates anything."""
     scope = _scope_param(qs)
     if scope == "global":
         return store.trash_list()
@@ -480,24 +425,17 @@ def _trash_rows(store, qs: dict[str, list[str]]) -> list[dict]:
     return scopes.scope_trash_list(scope)
 
 
-# Paging parameters a client might reasonably send that this API does not
-# implement. They are refused rather than ignored: a caller that pages and
-# silently gets the whole set cannot tell its request was ignored (docs/24
-# §D3-9).
+# Paging parameters this API does not implement. Refused, or a caller would
+# silently get the whole set (docs/24 §D3-9).
 _UNIMPLEMENTED_PAGING_PARAMS = ("page", "per_page", "perpage", "cursor",
                                 "before", "after", "start", "skip", "first")
 MAX_PAGE_LIMIT = 500
 
 
 def _require_installed(record: dict, name: str) -> None:
-    """Refuse to serve an index row whose directory is gone.
+    """Refuse (404) a stale index row, so its stored body never leaves the API.
 
-    ``Store.get()`` deliberately reports ``installed: False`` and ``path:
-    None`` for a stale row (STORE-10), and ``doctor()`` still needs to see
-    it.  What it must not do is let that row's *stored body* out of the REST
-    API: ``list()`` already omits the skill, so answering ``200`` here made
-    this the one route serving content the filesystem does not have
-    (docs/24 §D3-6).
+    STORE-10, docs/24 §D3-6.
     """
     if record.get("installed"):
         return
@@ -510,10 +448,7 @@ def _require_installed(record: dict, name: str) -> None:
 def _page_rows(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
     """Apply opt-in ``limit``/``offset`` and return ``(page, total)``.
 
-    Paging is opt-in so the web UI, which asks for ``/api/skills?scope=all``
-    with no paging parameters and needs every row, is unaffected.  ``limit`` is
-    capped so one request cannot ask for an unbounded page, and an
-    out-of-range ``offset`` is an empty page rather than an error.
+    Opt-in because the web UI needs every row.
     """
     unsupported = [name for name in _UNIMPLEMENTED_PAGING_PARAMS if name in qs]
     if unsupported:
@@ -522,8 +457,7 @@ def _page_rows(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
             "use limit and offset"
         )
     total = len(rows)
-    # ``limit`` is only a limit when the client sent one; 0 is a bad value, not
-    # a synonym for "unpaged". ``offset`` applies on its own.
+    # ``limit=0`` is a bad value, not "unpaged". ``offset`` applies on its own.
     limit = _int_param(qs, "limit", None, maximum=MAX_PAGE_LIMIT) if "limit" in qs else None
     if limit is not None and limit < 1:
         raise StoreError("limit must be at least 1")
@@ -575,8 +509,7 @@ MAX_HISTORY_LIMIT = 200
 def _is_bare_purge(target: str, qs: dict[str, list[str]], body: dict) -> bool:
     """Emptying the trash is irreversible, so only the bare request purges.
 
-    A scope, a snapshot or any JSON body addresses one entry: that is a
-    restore, including for a skill named "purge".
+    Anything else is a restore, including for a skill named "purge".
     """
     return target == "purge" and not (qs.keys() & {"scope", "snapshot"}) and not body
 
@@ -592,20 +525,16 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def diagnostics_roots(self) -> list[Path]:
         return self.server.diagnostics_roots  # type: ignore[attr-defined]
 
-    # -- plumbing ---------------------------------------------------------
-
-    def log_message(self, fmt, *args):  # quiet by default
+    def log_message(self, fmt, *args):
         pass
 
     def _begin_response(self, status: int, ctype: str, length: int,
                         extra_headers: dict[str, str] | None = None) -> None:
-        """Send the status line and every header: the one place a response starts."""
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
-        # Added after the status line: a header set before ``send_response``
-        # lands in the buffer ahead of it and corrupts the response.
+        # A header set before ``send_response`` corrupts the response.
         for name, value in (extra_headers or {}).items():
             self.send_header(name, value)
         self._send_security_headers()
@@ -614,27 +543,18 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _send(self, status: int, body: bytes, ctype: str = "application/json; charset=utf-8",
               extra_headers: dict[str, str] | None = None):
         self._begin_response(status, ctype, len(body), extra_headers)
-        # A HEAD response carries the same headers as the equivalent GET but no
-        # body (BUG-9); Content-Length still describes the entity that a GET
-        # would have returned.
+        # BUG-9: HEAD keeps the GET headers and Content-Length, with no body.
         self._write_body(b"" if self.command == "HEAD" else body)
 
     def _write_body(self, body: bytes) -> None:
-        """Write a response without treating a disconnected client as a bug."""
         try:
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            # Browsers and smoke clients can leave while a response is being
-            # produced.  The request is already over from the client's point
-            # of view; there is no useful error response left to send.
+            # The client left; there is no one to send an error to.
             return
 
     def _stream_file(self, path: Path, chunk_size: int = 64 * 1024) -> None:
-        """Send a file in bounded chunks, tolerating a client that leaves.
-
-        An export is as large as the library, so buffering it whole held one
-        full copy in memory per concurrent download, on top of the file.
-        """
+        """Chunked: exports are library-sized and must not be buffered whole."""
         try:
             with path.open("rb") as handle:
                 while True:
@@ -643,21 +563,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            # Same contract as _write_body: the client is already gone and
-            # there is no useful error response left to send.
+            # The client is gone.
             return
 
     def _serve_export(self, qs: dict[str, list[str]]) -> None:
         """Stream an export download without leaving an archive behind.
 
-        A download is a read: the archive is built in a private temporary
-        directory and removed afterwards.  This used to call ``export()`` with
-        no destination, so every request created
-        ``<data>/backups/export-<timestamp>.tar.gz`` and never removed it --
-        and `backups/` has no retention, so a browser prefetch, a retry or a
-        double click grew it permanently with archives nobody asked to keep
-        (docs/24 §D3-3).  The CLI keeps its documented behaviour: it passes no
-        destination and still writes to `backups/`.
+        Built in a temporary directory because ``backups/`` has no retention
+        (docs/24 §D3-3). The CLI still writes there.
         """
         scope = _scope_param(qs)
         if scope != "global":
@@ -684,14 +597,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-        # `script-src 'unsafe-eval'` is required by the vendored runtime+compiler
-        # build, which compiles the in-DOM template of index.html with
-        # `Function(code)()`; removing it needs a build step, which locked
-        # constraint 4 forbids (SEC-4 — reasoned trade-off recorded in
-        # docs/08-web-ui.md).  `'unsafe-inline'` must never join script-src.
-        #
-        # `form-action` does not fall back to `default-src`, so an injected
-        # <form action="https://…"> would otherwise be allowed to submit (SEC-5).
+        # `script-src 'unsafe-eval'` is required by the vendored Vue build that
+        # compiles the in-DOM template; removing it needs a build step (SEC-4,
+        # docs/08-web-ui.md). `'unsafe-inline'` must never join script-src.
+        # `form-action` does not fall back to `default-src` (SEC-5).
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
@@ -704,24 +613,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send(status, json_bytes(obj), extra_headers=extra_headers)
 
     def _send_page(self, rows: list, qs: dict[str, list[str]]) -> None:
-        """Send one page of ``rows`` with an ``X-Total-Count`` header.
-
-        The header is set before the body so ``HEAD`` reports the size of the
-        page a ``GET`` would have returned.
-        """
+        """Send one page of ``rows`` with ``X-Total-Count``."""
         page, total = _list_page(rows, qs)
         self._send(200, json_bytes(page, compact=True),
                    extra_headers={"X-Total-Count": str(total)})
 
     def _send_error(self, status: int, message: str, code: str | None = None) -> None:
-        """Send the one error shape every route uses.
-
-        ``{"error": message, "code": <stable string>}``.  ``error`` is always
-        present so a client can always branch on it; ``code`` is the exception's
-        own stable code when it has one (``SourceUpdateError`` and friends) and
-        otherwise a fixed slug for the status, so the two families the audit
-        found disagreeing are one contract now (docs/24 §D3-7).
-        """
         self._send_json(_error_payload(status, message, code), status)
 
     def _read_body(self, limit: int = MAX_BODY_BYTES) -> bytes:
@@ -733,8 +630,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if length < 0:
             raise StoreError("invalid Content-Length")
         if length > limit:
-            # Do not wait for bytes the peer may never send. Closing also
-            # prevents unconsumed bytes becoming a request on this connection.
+            # Do not wait for bytes the peer may never send, and do not let
+            # unconsumed bytes become the next request.
             self.close_connection = True
             raise RequestError(413, "request body too large")
         return self.rfile.read(length) if length else b""
@@ -746,10 +643,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         return parse_json_object(raw, self.headers.get("Content-Type", ""))
 
 
-    # -- routing ----------------------------------------------------------
-
     def _serve(self, *steps) -> None:
-        """Validate the request, run each step, and map any failure to one response."""
         try:
             self._validate_request()
             for step in steps:
@@ -773,12 +667,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._serve(lambda: self._dispatch("PUT"))
 
     def do_HEAD(self):
-        """Answer HEAD like the equivalent GET, headers only (BUG-9).
-
-        The stdlib's default handler answered HEAD/OPTIONS/TRACE with a 501 HTML
-        page that carried **no** security headers at all, so those verbs
-        bypassed the whole response policy.  ``_send`` suppresses the body.
-        """
+        """BUG-9: the stdlib's 501 page for HEAD carried no security headers."""
         self._serve(self._get)
 
     def do_OPTIONS(self):
@@ -788,20 +677,13 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._serve(self._method_not_allowed)
 
     def _method_not_allowed(self) -> None:
-        """Refuse an unrouted verb with the standard policy and headers."""
         self._send(405, _METHOD_NOT_ALLOWED_BODY, extra_headers={"Allow": _ALLOWED_METHODS})
 
     def _require_post_media_type(self) -> None:
         """Every POST must declare ``application/json``, body or not (R9/S4).
 
-        Bodyless mutations (``/api/trash/purge``, ``/api/rebuild``,
-        ``/api/resync``, enable/disable, trash restore) skipped the check
-        because they never parsed a body, so a ``text/plain`` POST -- one a
-        cross-site form can send without a preflight -- emptied the trash.
-        Origin and Fetch-Metadata checks still apply first; this removes the
-        "simple request" shape altogether.  The multipart source-update upload
-        is the one POST that carries another media type, and its route
-        enforces ``multipart/form-data`` itself.
+        A cross-site form can send ``text/plain`` without a preflight. The
+        multipart upload route enforces its own media type.
         """
         if self._parts() == ["api", "source-updates", "reviews"]:
             return
@@ -822,8 +704,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
 
     def _require_same_user_once(self) -> None:
-        # One handler serves one connection (keep-alive included), and a
-        # socket's owner cannot change, so the /proc lookup runs once.
+        # A socket's owner cannot change, so check once per connection.
         if not getattr(self, "_peer_user_checked", False):
             require_same_user(self.client_address, self.connection.getsockname())
             self._peer_user_checked = True
@@ -838,29 +719,19 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _parts(self) -> list[str]:
         path = urlparse(self.path).path
-        # Decode each segment after splitting so an encoded slash remains part
-        # of the user-controlled name and reaches the canonical name guard.
+        # Decode after splitting so an encoded slash stays in the name and
+        # reaches the name guard.
         return [unquote(p) for p in path.split("/") if p]
-
-    # -- static -----------------------------------------------------------
 
     @staticmethod
     def _static_rel(parts: list[str]) -> str:
-        """Map URL segments to a path under the web UI directory.
-
-        There is one interface and it is served at ``/``. ``/v2/<asset>``
-        remains an alias for asset links saved before the interface moved
-        there; the entry pages themselves redirect (see ``_ENTRY_REDIRECTS``).
-        """
+        """Map URL segments to a path under the web UI directory."""
         if parts[:1] == ["v2"]:
             parts = parts[1:]
         return "/".join(parts) if parts else "index.html"
 
-    # Retired entry points: ``/v2/`` (the interface's address before it became
-    # the only one) and ``/classic/`` (the removed older interface) open ``/``.
-    # A 307 because Python 3.10's urllib follows 307 but not 308; browsers carry
-    # the ``#fragment`` route across it. Locations are fixed strings, never built
-    # from the request path, so no redirect can point off this host.
+    # ``/v2/`` and ``/classic/`` are retired entry points. Locations are fixed
+    # strings, so no redirect can leave this host.
     _ENTRY_REDIRECTS = {path: ("/", 307) for path in (
         "/index.html", "/v2", "/v2/", "/v2/index.html", "/classic", "/classic/", "/classic/index.html")}
 
@@ -894,13 +765,9 @@ class WebAppHandler(BaseHTTPRequestHandler):
         )
         return True
 
-    # -- routes -----------------------------------------------------------
-    #
-    # Every handler takes ``(self, parts, qs)`` and answers the request itself.
     # Which handler runs is decided only by ``_ROUTES`` at the end of the file.
 
     def _dispatch(self, method: str) -> None:
-        """Run the handler whose path pattern matches, else 404."""
         parts = self._parts()
         qs = parse_qs(urlparse(self.path).query, keep_blank_values=True)
         for pattern, handler in _ROUTES[method]:
@@ -932,7 +799,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(tracking.report(self.store.data_dir, self.store.skills_dir))
 
     def _workspaces_get(self, parts, qs):
-        """The adapter catalog plus a contained project, without untracked agents."""
         project = _text_param(qs, "project") or None
         payload = workspaces_payload(project, self.diagnostics_roots)
         keep = tracking.adapters_filter(self.server.tracking_overlay.view())  # type: ignore[attr-defined]
@@ -947,14 +813,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json({"name": profile_name, **profile_preview(profile, scopes.list_all())})
 
     def _skills_get(self, parts, qs):
-        """Serve ``GET /api/skills`` -- the list/search page for every scope.
-
-        Reads are per scope: ``all`` merges, a named agent scope reads that
-        root, and the default goes through the scope adapter so wildcard
-        validation and body-aware ranking share one ``StoreError`` seam.  Token
-        enrichment runs only for global rows; merged and agent rows already
-        carry their own token counts.
-        """
         _body_param(qs)  # reject a malformed ``body`` before scanning anything
         scope = _text_param(qs, "scope")
         q = _text_param(qs, "q")
@@ -972,31 +830,24 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_page(rows, qs)
 
     def _search_get(self, parts, qs):
-        """Serve ``GET /api/search`` -- ranked rows, no paging.
-
-        Distinct from ``GET /api/skills?q=`` because it is unpaged.  The query
-        bound is enforced by ``scopes.search_all`` before any work.
-        """
         scope = _scope_param(qs)
         rows = scopes.search_all(qs.get("q", [""])[0], scope_id=scope, store=self.store)
         enrich_rows(rows, data_dir=self.store.data_dir)
         self._send_json(rows)
 
     def _skill_raw_get(self, parts, qs):
-        """Serve ``GET /api/skills/<name>/raw`` -- the document as text/plain."""
         scope = _scope_param(qs)
         if scope != "global":
             raw = scopes.get_raw(scope, parts[2])
             self._send(200, raw.encode("utf-8"), "text/plain; charset=utf-8")
             return
-        # Resolve through Store.get() first so the decoded path segment is
-        # validated by the canonical name guard before it can reach a read.
+        # Store.get() runs the name guard before the segment can reach a read.
         record = self.store.get(parts[2])
         _require_installed(record, parts[2])
         _raw_document_response(self, parts[2], Path(record["path"]))
 
     def _skill_detail_get(self, parts, qs):
-        """One full record with counts; a row whose directory is gone answers 404."""
+        """A row whose directory is gone answers 404."""
         self._send_json(_skill_detail_payload(self.store, parts[2], qs))
 
     def _trash_get(self, parts, qs):
@@ -1027,7 +878,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._serve_export(qs)
 
     def _history_get(self, parts, qs):
-        """Serve ``GET /api/history``, plus its ``snapshots=1`` variant."""
         name = qs.get("name", [None])[0]
         limit = _history_limit(qs)
         if _flag(qs, "snapshots") and name:
@@ -1038,12 +888,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(self.store.history(name=name, limit=limit))
 
     def _stats_get(self, parts, qs):
-        """Serve ``GET /api/stats`` -- store counts plus scope/token budgets.
+        """Serve ``GET /api/stats``.
 
-        BUG-8/BUG-7: the enrichment below used to swallow every failure, so a
-        crash answered 200 with documented keys missing.  Each step now
-        reports itself through ``degraded`` and fills the keys the UI depends
-        on, so a client is never handed a half-record.
+        BUG-8/BUG-7: a failed enrichment step reports itself in ``degraded``
+        and still fills the keys the UI depends on.
         """
         st = self.store.stats()
         win_qs = _window_param(qs)
@@ -1061,7 +909,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(st)
 
     def _tokens_get(self, parts, qs):
-        """Serve ``GET /api/tokens`` -- raw ``text``, one named skill, or a scope aggregate."""
         win = _window_param(qs)
         name = _text_param(qs, "name")
         scope = (qs.get("scope", ["all"])[0] or "all").strip()
@@ -1087,7 +934,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(read_run(self.store.data_dir, parts[3]))
 
     def _get(self):
-        """Serve a static file, else the API route."""
         if not self._serve_static():
             self._dispatch("GET")
 
@@ -1160,11 +1006,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(result)
 
     def _sync_post(self, parts, qs):
-        """Serve ``POST /api/sync`` -- copy one skill between scopes.
-
-        Every field is validated before any copy runs, so a refused request
-        has not moved a skill (docs/24 §D3-8).
-        """
+        """Every field is validated before any copy runs (docs/24 §D3-8)."""
         self._send_json(self._sync_result(self._body_json()))
 
     @staticmethod
@@ -1198,13 +1040,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         return save_copies(name, from_scope, roots, fields=fields, **expected)
 
     def _install_post(self, parts, qs):
-        """Serve ``POST /api/install`` -- registry reads and runner install.
-
-        Three families share this path: the bounded skills.sh operations
-        (browse/search/curated/fetch), an offline preview of the command the
-        runner *would* run, and the execution itself.  Only the last one runs a
-        subprocess, and only for an explicit ``run``.
-        """
+        """Only an explicit ``run`` starts a subprocess."""
         data = self._body_json()
         result = _registry_install_result(self.store, data)
         if result is not None:
@@ -1226,13 +1062,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         })
 
     def _skill_create_post(self, parts, qs):
-        """Serve ``POST /api/skills`` -- create one skill, 201 on success.
-
-        Name and description are required before anything is written, and the
-        remaining metadata is validated by the shared field guard rather than
-        per-route, so a scalar where a list belongs is a clean 400 and not a
-        half-created skill.
-        """
         scope = _scope_param(qs)
         name, description, fields = self._skill_creation_input()
         if _preview_skill_create(qs):
@@ -1260,11 +1089,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json({"name": name, "content": content})
 
     def _skill_toggle_post(self, parts, qs):
-        """Serve ``POST /api/skills/<name>/disable`` and ``/enable``.
-
-        The response echoes the verb that was applied, so a client can confirm
-        which transition happened without spending a second read.
-        """
         name = parts[2]
         scope = _scope_param(qs)
         if scope != "global":
@@ -1275,7 +1099,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json({"name": name, parts[3]: True})
 
     def _trash_post(self, parts, qs):
-        """Serve ``POST /api/trash/<name|purge>`` -- purge, restore, or roll back a snapshot."""
         body = self._body_json()
         if _is_bare_purge(parts[2], qs, body):
             self._send_json(self.store.purge_trash())
@@ -1283,11 +1106,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._restore_trash_post(parts[2], qs, body)
 
     def _restore_trash_post(self, name: str, qs: dict[str, list[str]], body: dict) -> None:
-        """Restore one name from the global store or an agent's trash folder.
-
-        A ``snapshot`` query rolls back the document. Otherwise ``trash_path``
-        selects a listed trash entry, with newest-by-name as the default.
-        """
+        """``snapshot`` rolls back the document; ``trash_path`` picks an entry, else newest."""
         snapshot = qs.get("snapshot", [None])[0]
         scope = _scope_param(qs)
         if snapshot:
@@ -1301,12 +1120,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(result)
 
     def _template_create_post(self, parts, qs):
-        """Serve ``POST /api/templates`` -- create a template, 201 on success.
-
-        A duplicate name or an invalid one is reported as the same
-        ``StoreError`` shape as every other refusal, never as a raw
-        ``FileExistsError`` or ``ValueError``.
-        """
         data = self._body_json()
         name = data.get("name")
         if not isinstance(name, str) or not name.strip():
@@ -1321,12 +1134,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json({"name": name, "path": str(path)}, 201)
 
     def _validate_post(self, parts, qs):
-        """Serve ``POST /api/validate`` -- validate one skill, optionally evals.
-
-        The record is resolved through the store or the named agent scope
-        first, so a name that fails the canonical guard never reaches the
-        validator.
-        """
         data = self._body_json()
         raw_name = data.get("name")
         if not isinstance(raw_name, str) or not raw_name.strip():
@@ -1360,7 +1167,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         )
 
     def _rebuild_post(self, parts, qs):
-        """Re-derive the SQLite index from the filesystem; no skill document is touched."""
         self._send_json(self.store.db_rebuild())
 
     def _resync_post(self, parts, qs):
@@ -1369,9 +1175,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _ai_post(self, parts, qs):
         """Save AI settings or call the user's model.
 
-        The loopback binding is the only boundary for these routes, exactly as
-        for every other route: any process on this machine that can reach the
-        port can spend the configured key up to its token caps (docs/39 §4).
+        The loopback binding is the only boundary: any local process can spend
+        the configured key up to its token caps (docs/39 §4).
         """
         if parts[2] not in ai_features.FEATURES:
             self._unknown_endpoint()
@@ -1415,7 +1220,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(tracking.save(self.store.data_dir, self.store.skills_dir, self._body_json()))
 
     def _import_put(self, parts, qs):
-        """``PUT /api/import``: a multipart folder upload or one archive body."""
         ctype = self.headers.get("Content-Type", "")
         if ctype.lower().startswith("multipart/form-data"):
             if "preview" in qs or "plan_id" in qs:
@@ -1452,11 +1256,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(result)
 
 
-#: One ordered table per method: (path pattern, handler).  ``*`` matches exactly
-#: one path segment, so no pattern can shadow another of a different length and
-#: order only matters between patterns of the same length.  Adding a route is one
-#: line here plus its handler; ``check_docs.py`` reads these literals to compare
-#: against ``docs/08-web-ui.md``.
+#: (path pattern, handler) per method. ``*`` matches exactly one path segment.
+#: ``check_docs.py`` reads these literals to compare against ``docs/08-web-ui.md``.
 _H = WebAppHandler
 _ROUTES = {
     "GET": (
@@ -1519,17 +1320,14 @@ _ROUTES = {
     ),
 }
 del _H
-#: The verbs this server routes (HEAD answers like GET), advertised on a 405 (BUG-9).
+#: HEAD answers like GET; advertised on a 405 (BUG-9).
 _ALLOWED_METHODS = "GET, HEAD, " + ", ".join(method for method in _ROUTES if method != "GET")
 
 
 def _diagnostics_roots(store: Store, extra_allowed_roots) -> list[Path]:
-    """Return the confinement boundary for the read-only diagnostics.
+    """The confinement boundary for read-only diagnostics (SEC-2/SEC-3).
 
-    SEC-2/SEC-3: the store's own data directory is always included, and an
-    operator who wants the effective-resolution view of a real project tree
-    adds it explicitly (``extra_allowed_roots``), so no request can widen the
-    boundary on its own.
+    No request can widen it.
     """
     roots = [Path(store.data_dir)]
     for extra in extra_allowed_roots or ():
@@ -1538,33 +1336,21 @@ def _diagnostics_roots(store: Store, extra_allowed_roots) -> list[Path]:
 
 
 class _StoreBoundHTTPServer(ThreadingHTTPServer):
-    """A threading server that binds its own Store for each request thread.
+    """Binds its own Store for each request thread.
 
-    SCOPE-10: ``scopes`` resolves the ``global`` scope through an injectable
-    Store.  When that injection was a process-wide module global the last
-    ``WebAppServer`` constructed won for *every* path that went through it, so
-    one server's REST responses (and its agent-scope snapshots) were served from
-    another server's data dir.  Binding at the start of the request thread makes
-    the association per-server and per-request regardless of how many servers
-    share the process.
+    SCOPE-10: a process-wide injection let the last server constructed win, so
+    one server answered from another's data dir.
     """
 
     def process_request_thread(self, request, client_address):
         set_active_store(self.store)  # type: ignore[attr-defined]
-        # Agent tracking (B1): this server's view of which scopes exist.  Only
-        # request threads bind it, so the CLI and direct callers never see it.
+        # Request threads only, so the CLI and direct callers never see it.
         set_scope_overlay(self.tracking_overlay)  # type: ignore[attr-defined]
         super().process_request_thread(request, client_address)
 
 
 def _bind_server(normalized_host: str, port: int, requested_host: str):
-    """Bind the *validated* host, translating a socket failure cleanly.
-
-    Binding ``host`` while the policy checked ``normalized_host`` meant a
-    trailing space or a bare IPv6 literal passed the loopback check and then
-    raised the interpreter's own ``gaierror`` out of the constructor
-    (docs/24 §D3-12).
-    """
+    """Bind the *validated* host, translating a socket failure cleanly (docs/24 §D3-12)."""
     try:
         return _StoreBoundHTTPServer((normalized_host, port), WebAppHandler)
     except OSError as exc:
@@ -1579,10 +1365,6 @@ class WebAppServer:
         normalized_host = host.strip().lower()
         if not is_loopback_host(normalized_host):
             raise StoreError("web UI host must be loopback (127.0.0.1, ::1, or localhost)")
-        # Bind the *validated* host. Binding `host` while checking
-        # `normalized_host` meant a trailing space or a bare IPv6 literal
-        # passed the loopback policy and then raised the interpreter's own
-        # gaierror out of the constructor (docs/24 §D3-12).
         self.httpd = _bind_server(normalized_host, port, host)
         self.httpd.store = store  # type: ignore[attr-defined]
         self.httpd.tracking_overlay = tracking.Overlay(store.data_dir)  # type: ignore[attr-defined]
@@ -1593,10 +1375,8 @@ class WebAppServer:
         hostnames = {host, bound_host}
         if normalized_host == "localhost":
             hostnames.update({"127.0.0.1", "::1"})
-        # Issue #14 F-2: `localhost` names this machine's own loopback and is
-        # resolved locally, so accepting it for a loopback bind admits no
-        # rebinding page (those arrive under an attacker-controlled name,
-        # which stays rejected). Without it, http://localhost:<port> got 403.
+        # Issue #14 F-2: `localhost` resolves locally, so accepting it for a
+        # loopback bind admits no rebinding page.
         hostnames.add("localhost")
         self.httpd.allowed_hosts = {
             f"{name}:{self.port}" if ":" not in name else f"[{name}]:{self.port}"
@@ -1605,9 +1385,7 @@ class WebAppServer:
         self.httpd.allowed_origins = {
             f"http://{value}" for value in self.httpd.allowed_hosts
         }  # type: ignore[attr-defined]
-        # Also bind in the *constructing* thread so direct (non-HTTP) callers in
-        # that thread see this server's store; request threads rebind their own
-        # copy above, which is what stops two servers from crossing over.
+        # Also bind the constructing thread, for direct non-HTTP callers.
         set_active_store(store)
 
     @property
@@ -1627,7 +1405,6 @@ def _open_browser(url: str, *, which=shutil.which) -> None:
 
 
 def _launch_browser(executable: str | None, url: str) -> None:
-    """Launch an already trusted opener, or leave the URL for the operator."""
     if not executable:
         return
     try:

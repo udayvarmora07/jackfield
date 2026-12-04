@@ -55,7 +55,6 @@ def file_revision(info: os.stat_result | None) -> list[int] | None:
 
 
 def read_regular_file(path: Path, limit: int, *, follow_symlinks: bool = True) -> bytes:
-    """Read a bounded regular file and optionally refuse final symlinks."""
     data, _ = read_regular_file_with_stat(path, limit, follow_symlinks=follow_symlinks)
     return data
 
@@ -63,10 +62,9 @@ def read_regular_file(path: Path, limit: int, *, follow_symlinks: bool = True) -
 def read_regular_file_with_stat(
     path: Path, limit: int, *, follow_symlinks: bool = True,
 ) -> tuple[bytes, os.stat_result]:
-    """Read at most ``limit + 1`` bytes and reject non-regular or oversized files.
+    """Read at most ``limit + 1`` bytes; reject non-regular or oversized files.
 
-    Where O_NOFOLLOW is unavailable, no-follow opens compare path identity
-    before and after opening with the opened descriptor and reject any change.
+    Without O_NOFOLLOW, path identity is compared before and after opening.
     """
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     nofollow = getattr(os, "O_NOFOLLOW", 0)
@@ -99,10 +97,9 @@ def read_regular_file_with_stat(
 def read_child_file(
     directory_fd: int, name: str, limit: int, path: Path,
 ) -> tuple[bytes, os.stat_result]:
-    """Read one regular child of an open directory without following a link.
+    """Never follows a link; a missing child or final symlink raises ``OSError``.
 
-    ``path`` is only the name shown in a refusal.  A missing child or a final
-    symlink surfaces as the ``OSError`` that ``os.open`` raises.
+    ``path`` is only shown in refusals.
     """
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
     descriptor = os.open(name, flags, dir_fd=directory_fd)
@@ -131,7 +128,6 @@ def open_directory(path: Path) -> int:
 
 
 def unique_keys(fail: Callable[[], Exception]):
-    """Build a ``json`` object hook that raises ``fail()`` on a repeated key."""
     def collect(pairs: list) -> dict:
         result = dict(pairs)
         if len(result) != len(pairs):

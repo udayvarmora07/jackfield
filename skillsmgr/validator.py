@@ -1,17 +1,4 @@
-"""Validation of SKILL.md files against the agentskills.io specification.
-
-Issues are ``error`` (a hard spec violation) or ``warning`` (usable, but deviates
-from best practice).
-
-Hard rules from the spec:
-
-* ``name`` (required): 1-64 chars, ``^[a-z0-9]+(-[a-z0-9]+)*$``, and it
-  must match the directory that holds the skill.
-* ``description`` (required): non-empty, at most 1024 chars.
-* ``compatibility`` (optional): at most 500 chars.
-* ``metadata`` (optional): a mapping of string to string.
-* ``allowed-tools`` (optional): space-separated tool names.
-"""
+"""Validation of SKILL.md files against the agentskills.io specification."""
 
 from __future__ import annotations
 
@@ -121,10 +108,7 @@ class ValidationResult:
 def validate_text(
     text: str, name: str | None = None, skill_dir: Path | None = None
 ) -> ValidationResult:
-    """Validate frontmatter text *text* for a skill called *name*.
-
-    With *skill_dir*, relative links in the body are checked against the filesystem.
-    """
+    """With *skill_dir*, relative body links are checked on disk."""
     result = ValidationResult()
 
     try:
@@ -244,9 +228,8 @@ def validate_text(
     return result
 
 
-#: The portable keys the specification names.  ``version`` is portable for
-#: observation (the library writes it) but this advisory check has always
-#: reported it as non-spec, so it is the one key removed here.
+#: ``version`` is portable for observation, but this advisory check reports it
+#: as non-spec.
 _SPEC_FRONTMATTER_KEYS = PORTABLE_FRONTMATTER_KEYS - {"version"}
 
 
@@ -271,12 +254,7 @@ def _is_doc_marker(line: str) -> bool:
 
 
 def _frontmatter_block_lines(text: str) -> list[str] | None:
-    """Return the raw lines between the frontmatter delimiters.
-
-    ``None`` means no frontmatter block; an empty list means the delimiters hold
-    no lines. The first column-zero delimiter after the opening line closes the
-    block, as in ``frontmatter.parse_frontmatter``.
-    """
+    """``None``: no frontmatter block; ``[]``: an empty one."""
     if text.startswith("\ufeff"):
         text = text[1:]
     lines = text.split("\n")
@@ -334,9 +312,7 @@ def _check_silent_frontmatter_failures(
 ) -> None:
     """Warn about frontmatter an agent's strict YAML parser would drop.
 
-    These findings are advisory: they never change ``valid``, never echo the
-    offending value, and are skipped entirely when the document has no
-    frontmatter block (that case already produces name/description errors).
+    Advisory: never changes ``valid``, never echoes the offending value.
     """
     block = _frontmatter_block_lines(text)
     if block is None:
@@ -350,12 +326,7 @@ def _check_silent_frontmatter_failures(
 
 
 def description_score(description: str) -> dict:
-    """Score a skill description for trigger quality (agentskills.io guide).
-
-    Returns ``{"has_use_context": bool, "filler_hits": [...],
-    "word_count": int}``. ``has_use_context`` is True when the text names
-    when the agent should reach for the skill ("Use ... when ...").
-    """
+    """Score a description for trigger quality (agentskills.io guide)."""
     text = description or ""
     return {
         "has_use_context": bool(_USE_CONTEXT_RE.search(text)),
@@ -449,7 +420,7 @@ _MACHINE_LOCAL_LINK_RE = re.compile(
 
 
 def _link_verdict(target: str) -> str | None:
-    """``skip`` for links not checked on disk, ``machine-local``, or ``None`` to check."""
+    """``skip``, ``machine-local``, or ``None`` to check on disk."""
     if _MACHINE_LOCAL_LINK_RE.match(target):
         return "machine-local"
     if not target or target.startswith(("#", "mailto:")) or "://" in target:
@@ -525,13 +496,10 @@ def _check_links(result: ValidationResult, body: str, skill_dir: Path) -> None:
 
 
 def _reference_candidates(reference: str) -> tuple[str, ...]:
-    """Return filesystem candidates for a Markdown/layout reference.
+    """Filesystem candidates for a Markdown reference.
 
-    URL query and fragment components are not part of the target path. Decode
-    the remaining URL path before containment checks so encoded traversal is
-    still rejected. A second candidate without sentence punctuation handles
-    prose mentions such as ``scripts/run.py.`` without masking a real file
-    whose name includes that punctuation.
+    Decodes before containment checks, so encoded traversal is still rejected.
+    The second candidate drops sentence punctuation.
     """
     path = reference.split("#", 1)[0].split("?", 1)[0]
     if not path:
@@ -563,8 +531,7 @@ def validate_skill(name: str, skill_dir: Path) -> ValidationResult:
     result = validate_text(text, name=name, skill_dir=skill_dir)
 
     fm_name = result.data.get("name")
-    # Use the physical basename so symlinked scope roots do not create a false
-    # mismatch; a malformed symlink can make ``resolve()`` raise.
+    # The physical basename avoids false mismatches under symlinked roots.
     try:
         directory_name = skill_dir.resolve().name
     except (OSError, RuntimeError, ValueError) as exc:

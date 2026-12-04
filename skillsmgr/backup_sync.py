@@ -1,9 +1,7 @@
 """Review-first planning and apply seams for Git-oriented backup/sync.
 
-Manifest planning remains pure. The optional integration below delegates
-remote authentication to the user's Git configuration, stores only bounded
-credential-free review evidence, and requires an explicit review, target,
-snapshot, and approval before applying a candidate tree.
+Manifest planning is pure. Remote authentication is delegated to the user's Git
+configuration; review evidence is credential-free.
 """
 
 from __future__ import annotations
@@ -47,10 +45,8 @@ _GIT_REVISION = re.compile(r"^[0-9a-fA-F]{40,64}$")
 _REMOTE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _REFSPEC = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@:+*^~-]{0,255}$")
 # Repository-local configuration can name a program for Git to execute
-# (`core.sshCommand` during a fetch, `core.fsmonitor`, hooks, a pager, ...).
-# `-c` beats repository config, so these pins are applied to every invocation.
-# Authentication still delegates to the user's credential helper or SSH agent;
-# they are separate mechanisms from the program hooks disabled here.
+# (`core.sshCommand`, `core.fsmonitor`, hooks, a pager). `-c` beats it, so these
+# pins apply to every invocation. Credential helpers and the SSH agent still work.
 _GIT_CONFIG_OVERRIDES = (
     ("core.sshCommand", "ssh"),
     ("core.fsmonitor", "false"),
@@ -61,15 +57,12 @@ _GIT_CONFIG_OVERRIDES = (
     ("uploadpack.packObjectsHook", ""),
     ("core.gitProxy", ""),
     ("diff.external", ""),
-    # 2026-11-19 review: a repository's own config could name a pager to run.
     # `credential.helper` is deliberately NOT reset: `-c credential.helper=`
     # clears the user's global helper too and breaks private HTTPS remotes.
-    # A repository-scoped helper is refused instead, before any fetch
-    # (`_refuse_repository_credential_helpers`, 2026-11-20).
+    # See `_refuse_repository_credential_helpers`.
     ("core.pager", "cat"),
 )
-# Environment wins over `core.sshCommand`, so pinning the SSH command here
-# closes the same hole for a Git build that reads the variable first.
+# Environment wins over `core.sshCommand`, so pin it too.
 _GIT_ENV_OVERRIDES = {
     "GIT_TERMINAL_PROMPT": "0",
     "GIT_SSH_COMMAND": "ssh",
@@ -141,7 +134,6 @@ def _skill_entry(name: str, value: object) -> dict:
 
 
 def build_manifest(skills: dict, *, source: str) -> dict:
-    """Normalize an exact skill manifest for local or remote comparison."""
     if not isinstance(skills, dict) or len(skills) > MAX_MANIFEST_SKILLS:
         raise BackupSyncError(f"manifest must contain at most {MAX_MANIFEST_SKILLS} skills")
     normalized = {name: _skill_entry(name, value) for name, value in skills.items()}
@@ -313,7 +305,6 @@ def _trusted_git() -> str:
 
 
 def _git_config_arguments() -> list[str]:
-    """Render the `-c key=value` pins that keep repository config inert."""
     rendered: list[str] = []
     for key, value in _GIT_CONFIG_OVERRIDES:
         rendered.extend(("-c", f"{key}={value}"))
@@ -321,7 +312,6 @@ def _git_config_arguments() -> list[str]:
 
 
 def _git_environment() -> dict[str, str]:
-    """Copy the environment and remove inherited program-hook overrides."""
     environment = os.environ.copy()
     for name in _GIT_ENV_REMOVALS:
         environment.pop(name, None)
@@ -387,13 +377,9 @@ _LOCAL_CONFIG_SCOPES = frozenset({"local", "worktree"})
 
 
 def _refuse_repository_credential_helpers(repo: str | Path) -> None:
-    """Refuse a credential helper named by the repository's own config.
+    """Refuse a credential helper set by the repository's own config.
 
-    A helper is a program Git runs, so one set in ``.git/config`` (or a file it
-    includes) lets whoever wrote the repository run code during a fetch.  The
-    user's global and system helpers stay in use -- resetting the key with
-    ``-c credential.helper=`` would clear those too and break private HTTPS
-    remotes -- so only repository-scoped entries are refused.
+    It would run code during a fetch. User and global helpers stay in use.
     """
     listing = _run_git(
         repo, ["config", "--show-scope", "--get-regexp", r"^credential\..*helper$"],
@@ -413,8 +399,8 @@ def git_fetch(repo: str | Path, *, remote: str = "origin", refspec: str | None =
     """Fetch one configured Git remote without accepting a credential argument."""
     info = git_remote_info(repo, remote=remote)
     _refuse_repository_credential_helpers(repo)
-    # The command line beats `remote.<name>.uploadpack` in repository config,
-    # which would otherwise run an arbitrary program during the fetch.
+    # Beats `remote.<name>.uploadpack` in repository config, which could run
+    # any program during the fetch.
     arguments = ["fetch", "--no-tags", "--upload-pack=git-upload-pack", remote]
     if refspec is not None:
         if not isinstance(refspec, str) or not _REFSPEC.fullmatch(refspec) or ".." in refspec:
@@ -487,7 +473,6 @@ def _validate_review(value: object) -> dict:
 
 
 def write_sync_review(data_dir: str | Path, record: dict) -> dict:
-    """Persist a bounded, private review record for a later apply transaction."""
     normalized = _validate_review(record)
     encoded = encode_review(
         normalized,
@@ -549,7 +534,6 @@ def _mark_review_committed(data_dir: str | Path, review_id: str) -> dict:
 def prepare_sync_review(data_dir: str | Path, base: dict, local: dict, remote: dict, *,
                         target: dict, candidate_hash: str, strategy: str = "review",
                         git: dict | None = None) -> dict:
-    """Create a private review artifact for one explicit sync candidate."""
     if not is_sha256_hex(candidate_hash):
         raise BackupSyncError("candidate_hash must be a SHA-256 hex string")
     target_path = _target_path(target)
@@ -589,7 +573,6 @@ def prepare_sync_review(data_dir: str | Path, base: dict, local: dict, remote: d
 
 def commit_sync_review(data_dir: str | Path, review_id: str, candidate: str | Path, *,
                        approve: bool = False, snapshot_root: str | Path | None = None) -> dict:
-    """Apply one reviewed candidate tree through the source-lock recovery seam."""
     if approve is not True:
         raise BackupSyncError("sync apply requires explicit approve=True")
     if snapshot_root is None:

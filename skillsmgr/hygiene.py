@@ -128,11 +128,7 @@ def _alias_observation(alias: dict) -> dict:
 
 
 def _read_observation(record: dict, degraded: list[dict], *, reuse: bool = True) -> None:
-    """Fill missing live fields from one already-observed skill directory.
-
-    ``reuse`` is forwarded to :func:`loader.load_skill`; the caller measures it once
-    per batch (see :func:`document_cache.document_reuse_worthwhile`).
-    """
+    """Fill missing live fields from one already-observed skill directory."""
     path = record_fs_path(record)
     if path is None or ("body" in record and "content_hash" in record):
         return
@@ -260,9 +256,9 @@ def _prepare_records(records: list[dict], max_instances: int) -> tuple[list[dict
             "truncated": True,
             "omitted": len(omitted),
         })
-    # Measured after the truncation: a scan above the reuse cache's 4,096 entries
-    # evicts every entry before the next pass reaches it. At 5,000 documents through
-    # a 1,000-entry bound the second pass re-derived 5,001.
+    # Measured after truncation: a scan above the reuse cache's 4,096 entries
+    # evicts everything before reuse (5,000 documents through a 1,000 bound
+    # re-derived 5,001).
     reuse = document_cache.document_reuse_worthwhile(len(prepared))
     for record in prepared:
         _read_observation(record, degraded, reuse=reuse)
@@ -633,8 +629,7 @@ def _description_findings(records: list[dict]) -> list[dict]:
     return findings
 
 
-#: Scopes whose reading consumer(s) have a documented frontmatter key list in
-#: ``key_support``; ``agents`` is the shared ``~/.agents/skills`` root (docs/34).
+#: ``agents`` is the shared ``~/.agents/skills`` root (docs/34).
 _KEY_SCOPE_CONSUMERS = {
     "claude-code": ("claude-code",),
     "codex": ("codex",),
@@ -732,11 +727,7 @@ def _extend_key_support(findings: list[dict], unavailable: list[dict],
 def _key_support_findings(records: list[dict]) -> tuple[list[dict], set[str]]:
     """Report behavioural keys the reading consumer(s) do not document.
 
-    A key is only reported when it appears in an instance's top-level
-    frontmatter, has a documented behavioural effect in Claude Code, and at
-    least one consumer reading that scope does not document it.  Unknown keys
-    with no documented effect anywhere are not reported: there is no effect to
-    lose.
+    Only keys with a documented effect in Claude Code: otherwise nothing is lost.
     """
     grouped: dict[str, dict] = {}
     unsupported: set[str] = set()

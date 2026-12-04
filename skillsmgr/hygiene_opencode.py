@@ -18,10 +18,9 @@ _OPENCODE_READ_LIMIT = 8 * 1024 * 1024
 
 
 def _document_size(document: Path) -> tuple[int, int | None] | None:
-    """``(bytes, lines)`` of a regular document, or ``None`` when unreadable.
+    """``(bytes, lines)`` or ``None``; ``lines`` is unknown over the read bound.
 
-    A FIFO or device is never opened for a blocking read, and a document over
-    the read bound reports its size with ``lines`` unknown.
+    A FIFO or device is never opened for a blocking read.
     """
     try:
         data = file_reads.read_regular_file(document, _OPENCODE_READ_LIMIT)

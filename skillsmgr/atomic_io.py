@@ -12,11 +12,11 @@ import tempfile
 import threading
 import time
 
-try:  # POSIX: advisory locks survive process exit and cover CLI + Web UI.
+try:
     import fcntl as _fcntl
 except ImportError:  # pragma: no cover - Windows fallback below
     _fcntl = None
-try:  # Windows: keep the same cross-process contract where supported.
+try:
     import msvcrt as _msvcrt
 except ImportError:  # pragma: no cover - POSIX
     _msvcrt = None
@@ -32,23 +32,15 @@ from .path_safety import mkdir_private
 
 _MUTATION_LOCKS: "OrderedDict[str, _CrossProcessLock]" = OrderedDict()
 _MUTATION_LOCKS_GUARD = threading.Lock()
-#: BUG-12: one ``RLock`` used to be retained for every distinct resolved path
-#: ever touched, for the whole life of the process -- a long-lived Web UI that
-#: edits many transient paths (trash copies, staging siblings, snapshots) grew
-#: the table without bound.  A lock is only needed while it is held or awaited,
-#: so the table keeps at most this many entries and evicts the least recently
-#: used locks that are provably free.
+#: BUG-12: bounds the table; only idle locks are evicted.
 MAX_MUTATION_LOCKS = 512
 
 
 def _lock_is_free(lock: "_CrossProcessLock") -> bool:
     """True only when *lock* is provably held by no thread.
 
-    ``acquire(blocking=False)`` alone is not enough: an ``RLock`` is reentrant,
-    so it succeeds for the thread that already owns it -- which made a lock in
-    use look free and evictable mid-critical-section.  Current-thread ownership
-    is checked first, and the registry guard means no other thread can be
-    looking the same lock up while this runs.
+    ``acquire(blocking=False)`` succeeds for an ``RLock``'s owner, so ownership
+    is checked first.
     """
     if lock._thread_lock._is_owned():
         return False
@@ -57,39 +49,29 @@ def _lock_is_free(lock: "_CrossProcessLock") -> bool:
             lock.release()
             return True
     except (BlockingIOError, OSError):
-        # Another process may hold the advisory sidecar even though no local
-        # thread owns the wrapper; that lock is not evictable either.
+        # Another process may hold the advisory sidecar; not evictable either.
         return False
     return False
 
 
 def _evict_idle_locks() -> None:
-    """Drop least-recently-used locks that nobody holds.
-
-    Must be called with ``_MUTATION_LOCKS_GUARD`` held.
-    """
+    """Caller must hold ``_MUTATION_LOCKS_GUARD``."""
     while len(_MUTATION_LOCKS) >= MAX_MUTATION_LOCKS:
         for key, lock in list(_MUTATION_LOCKS.items()):
             if _lock_is_free(lock):
                 del _MUTATION_LOCKS[key]
                 break
         else:
-            # Every lock is currently held: the table is legitimately at its
-            # peak, so allow a temporary overshoot rather than break exclusion.
+            # All held: overshoot rather than break exclusion.
             return
 
 
-#: R5/S3: how long a blocking acquisition waits for *another process* before
-#: giving up with a clean ``LockTimeoutError``.  A lock file nobody releases --
-#: a wedged process, or another user holding it -- used to block forever.
-#: In-process contention is not bounded: those holders are this process's own
-#: threads and always release.
+#: R5/S3: how long to wait for *another process* before ``LockTimeoutError``.
+#: In-process contention is not bounded.
 MUTATION_LOCK_TIMEOUT = 60.0
 
-#: Markers in the names of this tool's transaction artifacts.  Producers
-#: (``stage_sibling``, ``atomic_write_text``, sync, import, eval installs) spell
-#: them through these constants and ``is_transaction_artifact`` /
-#: ``is_temporary_file`` are the one detector, so a name cannot drift from it.
+#: Markers in transaction artifact names. Producers must use these constants so
+#: the detectors below match.
 STAGE_MARKER = ".skillsmgr-stage"
 BACKUP_MARKER = ".skillsmgr-backup"
 TMP_MARKER = ".skillsmgr-tmp"
@@ -105,35 +87,22 @@ def is_transaction_artifact(name: str) -> bool:
 
 
 def is_temporary_file(name: str) -> bool:
-    """True only for *our* temporary files, never a user's own.
-
-    ``name.endswith((".tmp", ".temp"))`` once matched any file a user kept
-    inside a skill (``notes.tmp``) and turned ``doctor().ok`` False with no
-    fix.  Every artifact this tool writes carries one of its own markers.
-    """
+    """True only for *our* temporary files, never a user's ``notes.tmp``."""
     return TMP_MARKER in name or STAGE_MARKER in name or BACKUP_MARKER in name
 
 
-#: Directory, under a validated data root, that holds the advisory lock files.
-#: It is a sibling of ``skills/``, never inside any managed skill tree, so
-#: acquiring a lock for a path that does not exist yet cannot materialise a
-#: fake skill directory.
+#: A sibling of ``skills/``, so locking an absent path cannot create a fake
+#: skill directory.
 LOCK_DIRNAME = "locks"
 
-#: Data roots registered by ``Store`` construction, most recent last.  Bounded
-#: so a test process that builds thousands of stores cannot grow it forever.
+#: Data roots registered by ``Store``, most recent last. Bounded.
 _LOCK_ROOTS: "OrderedDict[str, Path]" = OrderedDict()
 _LOCK_ROOTS_GUARD = threading.Lock()
 MAX_LOCK_ROOTS = 64
 
 
 def register_lock_root(data_dir: Path) -> None:
-    """Record *data_dir* as a root whose lock files live in ``<data_dir>/locks``.
-
-    ``Store`` calls this on construction.  Nothing is created here: a read
-    must create nothing (docs/24 §D3-4); the directory appears on the first
-    acquisition.
-    """
+    """Record *data_dir* as a root for lock files. Creates nothing (docs/24 §D3-4)."""
     resolved = Path(os.path.realpath(Path(data_dir).expanduser()))
     with _LOCK_ROOTS_GUARD:
         _LOCK_ROOTS.pop(str(resolved), None)
@@ -153,11 +122,8 @@ def registered_root_containing(path: Path) -> Path | None:
 def _lock_root_for(identity: Path) -> Path:
     """Choose the data root whose ``locks/`` directory serialises *identity*.
 
-    A path inside a registered root uses that root (longest match).  Anything
-    else -- an agent-scope skill, a review artifact elsewhere -- uses the most
-    recently registered root, so a CLI and a Web UI on the same data directory
-    agree.  With no registered root the validated ``paths.data_dir()`` is used.
-    Unlike ``tempfile.gettempdir()``, none of these depend on ``TMPDIR`` (S3).
+    Longest containing root, else the most recently registered, else
+    ``paths.data_dir()``. Never depends on ``TMPDIR`` (S3).
     """
     containing = registered_root_containing(identity)
     if containing is not None:
@@ -185,11 +151,10 @@ def _private_lock_dir(root: Path) -> Path:
 
 
 def _lock_file_path(path: Path) -> Path:
-    """Return the lock file for *path* under a validated data root.
+    """The lock file for *path*.
 
-    The absolute path remains part of the digest, so independent keys never
-    contend.  The file is opened with ``O_NOFOLLOW`` by the caller, so a planted
-    symlink cannot redirect the create to an arbitrary path (S3).
+    The caller opens it with ``O_NOFOLLOW`` so a planted symlink cannot
+    redirect the create (S3).
     """
     identity = Path(os.path.realpath(Path(path).expanduser()))
     digest = hashlib.sha256(str(identity).encode("utf-8")).hexdigest()
@@ -210,14 +175,9 @@ def _lock_timeout_error(path: Path, waited: float):
 
 
 class _CrossProcessLock:
-    """Reentrant thread lock plus an advisory lock held by this process.
+    """Reentrant thread lock plus a cross-process advisory file lock.
 
-    The file descriptor is opened lazily for each outermost acquisition and
-    closed on the matching release.  ``flock`` is process-aware on POSIX, so a
-    CLI and a Web UI using the same data directory now exclude one another;
-    the in-process RLock still handles reentrancy and keeps the existing lock
-    table bounded.  Windows uses a one-byte ``msvcrt.locking`` region when that
-    module is available; unsupported platforms retain the thread-only behavior.
+    Platforms with neither ``fcntl`` nor ``msvcrt`` are thread-only.
     """
 
     def __init__(self, path: Path):
@@ -339,7 +299,6 @@ class _CrossProcessLock:
 
 
 def mutation_lock(path: Path) -> _CrossProcessLock:
-    """Return a bounded, reentrant cross-process lock for one path."""
     key = str(Path(path).expanduser().resolve())
     with _MUTATION_LOCKS_GUARD:
         lock = _MUTATION_LOCKS.get(key)
@@ -352,17 +311,13 @@ def mutation_lock(path: Path) -> _CrossProcessLock:
         return lock
 
 
-#: Windows only: how long ``os.replace`` keeps retrying a destination that
-#: another thread or process has open.  Python opens files without
-#: ``FILE_SHARE_DELETE``, so replacing a document a reader holds open fails with
-#: ``PermissionError`` (WinError 5/32) until that reader closes it -- normally
-#: well under a millisecond.  POSIX replaces an open file atomically and never
-#: takes this path.
+#: Windows only: ``os.replace`` fails with ``PermissionError`` (WinError 5/32)
+#: while a reader holds the destination open, because Python opens files without
+#: ``FILE_SHARE_DELETE``.
 _WINDOWS_REPLACE_ATTEMPTS = 100
 
 #: Windows briefly refuses a file another handle is replacing ("delete pending");
-#: the replace above and the document readers in ``documents`` and ``loader``
-#: each retry that one condition on this pause, and never on POSIX.
+#: ``_replace``, ``documents`` and ``loader`` retry that on this pause.
 IS_WINDOWS = os.name == "nt"
 WINDOWS_RETRY_DELAY = 0.01
 
@@ -402,7 +357,6 @@ def atomic_write_text(
     *,
     encoding: str = "utf-8",
 ) -> None:
-    """Write text through a sibling temp file, fsync, then atomically replace."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp_name = tempfile.mkstemp(
@@ -421,9 +375,7 @@ def atomic_write_text(
             temp_path.unlink(missing_ok=True)
         except OSError:
             pass
-        # A concurrent whole-directory move (cross-process trash/remove) may
-        # have carried the unique temp file away; find it by name under the
-        # surrounding tree so no .skillsmgr-tmp residue survives.
+        # A concurrent whole-directory move may have carried the temp file away.
         try:
             search_root = path.parent.parent
             if search_root.is_dir():
@@ -438,16 +390,14 @@ def atomic_write_text(
 
 
 def is_sha256_hex(value: object) -> bool:
-    """True for a 64-character hexadecimal string (either case)."""
     return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdefABCDEF" for c in value)
 
 
 def stage_sibling(dest: Path) -> Path:
-    """Return an unused staging path beside *dest* for an atomic install.
+    """Return an unused staging path beside *dest*.
 
-    The name is what ``is_transaction_artifact`` recognises, so a crash that
-    leaves the staging directory behind is reported by ``doctor()`` instead of
-    masquerading as a real skill directory.
+    The name matches ``is_transaction_artifact``, so ``doctor()`` reports a
+    leftover.
     """
     base = dest.parent / f"{dest.name}{STAGE_MARKER}"
     candidate = base
@@ -491,19 +441,16 @@ def move_trash_tree(source: Path, destination: Path, *, exclusive: bool = False)
     except OSError as exc:
         if exc.errno != errno.EXDEV:
             raise
-        # Copy beside the destination first. A failed copy cannot publish an
-        # incomplete directory or remove the original.
+        # Copy beside the destination first, so a failure publishes nothing.
         with tempfile.TemporaryDirectory(prefix=f".trash-transfer{STAGE_MARKER}.", dir=destination.parent) as stage:
             staged = Path(stage) / source.name
             shutil.copytree(source, staged, symlinks=True)
-            # Verify names and bytes before anything is published or retired.
+            # Verify before anything is published or retired.
             if tree_content_hash(staged) != tree_content_hash(source):
                 raise OSError(errno.EIO, f"the copy of {source} did not match the original")
             publish(staged, destination)
-        # The destination now holds the complete tree. Remove the old path
-        # atomically, then clean up the parked copy outside the live layout.
-        # If the original cannot be parked, withdraw the published copy so
-        # exactly one tree remains: the untouched original.
+        # Park the old path atomically; if that fails, withdraw the copy so
+        # exactly one tree remains.
         parked = stage_sibling(source)
         try:
             os.rename(source, parked)

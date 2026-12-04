@@ -1,8 +1,4 @@
-"""Shared SKILL.md loader and directory scanner.
-
-Single implementation used by Store (global DB) and scopes (external agent
-dirs). Keeps FS parsing consistent; FS stays source of truth.
-"""
+"""Shared SKILL.md loader and directory scanner. The filesystem is the source of truth."""
 
 from __future__ import annotations
 
@@ -43,13 +39,9 @@ def _coerce_str(value) -> str:
 
 
 def required_field_gaps(data: dict) -> list[str]:
-    """Return the required frontmatter fields a document is missing (BUG-2).
+    """Return the required frontmatter fields a document is missing.
 
-    ``validator.validate_text`` reports a document with no ``name`` or no
-    ``description`` as two ``error``-level issues, while the loader used to mark
-    it perfectly loadable -- so ``doctor --explain`` called a document the
-    validator rejects an effective, shadowing skill.  The same rule is applied
-    here so both halves of the tool agree about the same file.
+    BUG-2: must agree with ``validator.validate_text``.
     """
     gaps: list[str] = []
     for field in ("name", "description"):
@@ -59,13 +51,11 @@ def required_field_gaps(data: dict) -> list[str]:
     return gaps
 
 
-# Windows reader retry: see ``documents.WINDOWS_READ_ATTEMPTS``.  The probe
-# retries only ``PermissionError`` (the "delete pending" state); an *absent*
-# document is never retried, so a genuine husk in a scan costs nothing extra.
+# Windows reader retry: see ``documents.WINDOWS_READ_ATTEMPTS``. Only
+# ``PermissionError`` ("delete pending") is retried, never an absent document.
 
 
 def _probe_document(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
-    """:func:`_probe_once`, riding out a momentary replace on Windows."""
     attempts = documents.WINDOWS_READ_ATTEMPTS if IS_WINDOWS else 1
     for attempt in range(1, attempts + 1):
         try:
@@ -87,26 +77,13 @@ class _UnreadableDocument(Exception):
 
 
 def _probe_once(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
-    """Pick a skill's document, reporting unreadable files and the conflict state.
+    """Pick a skill's document: ``(text, disabled, read_error, conflict)``.
 
-    Returns ``(text, disabled, read_error, conflict)``.  One such entry used to
-    abort *every* scope view with a raw ``PermissionError`` (SCOPE-4), so an
-    unreadable document is reported as drift with the reason rather than being
-    allowed to take the whole scan down.
+    Unreadable files are reported, not raised (SCOPE-4).
 
-    **[SPEC]** Existence is decided with :func:`os.stat`, not ``is_file()``.
-    ``Path.is_file()`` *raised* ``PermissionError`` for a document inside an
-    unreadable directory up to Python 3.13 and **returns False** in 3.14, so
-    probing with it made the same store report drift on one version and raise
-    ``SkillNotFound`` on another -- issue #13's contract, silently split by
-    the interpreter.  Stat-ing directly tells "absent" apart from "cannot be
-    read" on every supported version (3.11-3.14).
-
-    ``conflict`` is the same answer :func:`conflicting_documents` gives, taken
-    from the probe this function has to make anyway instead of re-stat'ing
-    both names for every loaded document (docs/24 §D1): with an active
-    document the only remaining question is whether the disabled one is also
-    there, and with a disabled document the active one is already known absent.
+    **[SPEC]** Existence uses :func:`os.stat`: ``Path.is_file()`` raises
+    ``PermissionError`` in an unreadable directory up to Python 3.13 and returns
+    False in 3.14 (issue #13).
     """
     for filename, disabled in ((ACTIVE_DOCUMENT, 0), (DISABLED_DOCUMENT, 1)):
         candidate = skill_dir / filename
@@ -121,11 +98,8 @@ def _probe_once(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
         except OSError as exc:
             raise _UnreadableDocument(candidate, disabled, exc)
         other = DISABLED_DOCUMENT if not disabled else ACTIVE_DOCUMENT
-        # ``os.path.isfile`` answers the same "is the other document a regular
-        # file" with one ``stat``; ``Path.is_file`` built a second ``Path`` and
-        # paid pathlib's exception handling for the common *absent* case, once
-        # per loaded skill.  Unlike ``Path.is_file`` before 3.14 it never raises
-        # for an unreadable path -- consistent on every supported version.
+        # ``os.path.isfile`` never raises for an unreadable path, unlike
+        # ``Path.is_file`` before 3.14, and is cheaper.
         return text, disabled, decode_error, os.path.isfile(os.path.join(os.fspath(skill_dir), other))
     return None, 0, None, False
 
@@ -133,14 +107,8 @@ def _probe_once(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
 def name_is_addressable(name: str) -> bool:
     """True when *name* passes the canonical skill-name rule (BUG-10, SCOPE-14).
 
-    The loader reads whatever the filesystem holds, so it can emit a directory
-    name that every writer refuses: a dot-directory (``.hidden-skill``), an
-    ``Upper-Case`` or ``with_underscore`` name, or an NFC/NFD pair.  Those rows
-    used to be listed as ordinary skills and then raised
-    ``invalid skill name`` the moment the user clicked them, with no way to
-    clean them up through the tool.  They stay visible -- the filesystem is the
-    source of truth -- but they are marked so no caller presents them as
-    addressable.
+    The filesystem can hold names every writer refuses; those rows stay visible
+    but marked.
     """
     try:
         validate_skill_name(name)
@@ -154,12 +122,7 @@ def _degraded_record(
     document_missing: bool = False, missing_required: list[str] | None = None,
     link_escape: bool = False,
 ) -> dict:
-    """The one malformed-row shape for a directory whose document cannot be loaded.
-
-    Shaped like any other loaded entry so every consumer (list, get, scan,
-    doctor, scope views) keeps working; the empty body and the ``decode_error``
-    reason are what surface the drift.
-    """
+    """The one malformed-row shape for a document that cannot be loaded."""
     token = _estimate_tokens("")
     record = {
         "name": skill_dir.name,
@@ -187,30 +150,15 @@ def _degraded_record(
 
 
 def _link_escape_record(skill_dir: Path, reason: str) -> dict:
-    """The malformed row for a skill directory that links out of its root (SCOPE-2)."""
     return _degraded_record(skill_dir, reason, link_escape=True)
 
 
 def _peer_link_record(skill_dir: Path, link_roots: tuple[Path, ...]) -> dict | None:
     """Read a skill directory that links into another managed scope root.
 
-    SCOPE-2 refuses a link out of its own root so a write can never land
-    outside a managed root and the tool never reads an unmanaged location.
-    Both properties survive here: the resolved target must lie inside one of
-    ``link_roots`` -- the *already-resolved* bases of the other known scope
-    roots -- and it is re-checked with the same containment guard that peer
-    root's own scan uses.  Only then is the document loaded.
-
-    The returned row keeps the link's own on-disk ``path`` so a caller can
-    show the entry it found, while ``linked_to`` and ``link_target_root`` name
-    the resolved target and its peer root.  ``read_only``/``link_followed``
-    tell every writer and interface this copy must not be mutated through the
-    link.
-
-    ``None`` means "not followable": a link into anything that is not a peer
-    root, a dangling link, a target that fails the peer guard, or a peer target
-    holding no document.  The caller then builds today's escape record, byte
-    for byte.
+    SCOPE-2: followed only if the target is inside ``link_roots`` and passes
+    that root's containment guard; the row is marked read-only. ``None`` means
+    not followable.
     """
     if not link_roots:
         return None
@@ -237,20 +185,14 @@ def _peer_link_record(skill_dir: Path, link_roots: tuple[Path, ...]) -> dict | N
 
 
 def _unreadable_record(skill_dir: Path, read_error: str, disabled: int) -> dict:
-    """The malformed row for a document that could not be opened (SCOPE-4)."""
     return _degraded_record(skill_dir, read_error, disabled=disabled)
 
 
 def _registry_provenance_fields(skill_dir: Path) -> dict:
-    """The registry sidecar answer for one skill, read on *every* load.
+    """The registry sidecar answer for one skill.
 
-    Deliberately never reused.  A provenance sidecar is a filesystem fact
-    rather than a fact about ``SKILL.md``'s bytes -- writing one changes nothing
-    about the document -- and ``read_provenance`` additionally reconciles it
-    against the skill directory's *other* files, which the document hash does
-    not cover.  Reuse keyed on the document would therefore serve a stale
-    provenance answer, so this probe is the one thing a warm read keeps doing.
-    In a library that did not come from the registry it is one ``lexists``.
+    Never cached: the sidecar and the files it covers can change without
+    ``SKILL.md`` changing.
     """
     try:
         provenance = read_provenance(skill_dir)
@@ -260,7 +202,6 @@ def _registry_provenance_fields(skill_dir: Path) -> dict:
 
 
 def _apply_registry_provenance(record: dict, fields: dict) -> dict:
-    """Overlay a freshly probed sidecar answer onto *record*."""
     record.pop("registry_provenance", None)
     record.pop("registry_provenance_error", None)
     record.update(fields)
@@ -275,47 +216,27 @@ def load_skill(
 ) -> dict:
     """Load one skill directory (SKILL.md or SKILL.md.disabled).
 
-    An undecodable document never raises: it is reported as a ``malformed``
-    row carrying ``decode_error`` so callers can surface drift instead of
-    failing with a raw ``UnicodeDecodeError`` (issue #13).
-
-    With ``include_husks`` a directory holding *no* document is reported as a
-    ``malformed`` drift row instead of raising ``SkillNotFound`` (STORE-13);
-    the store's own scans opt in, agent-scope scans keep the old contract.
-
-    ``reuse=False`` skips the bounded derived-record reuse entirely, which is
-    how :func:`document_reuse_worthwhile` is acted on: a caller that knows it is
-    about to load more documents than the bound can hold passes ``False`` and
-    keeps exactly the pre-reuse cost instead of thrashing.
+    Undecodable or unreadable documents become ``malformed`` rows (issue #13,
+    SCOPE-4). A directory with no document raises ``SkillNotFound`` unless
+    ``include_husks`` (STORE-13). ``reuse=False`` skips the derived-record cache.
     """
     text, disabled, read_error, conflict = _probe_document(skill_dir)
     if text is None:
         if read_error is None:
             if include_husks:
-                # STORE-13: a directory with no document at all is drift the
-                # store has to see; other consumers keep the historical
-                # ``SkillNotFound`` contract.
                 husk = husk_record(skill_dir)
                 husk["path"] = str(skill_dir)
                 return husk
             raise SkillNotFound(
                 f"skill '{skill_dir.name}' has no SKILL.md (or SKILL.md.disabled)"
             )
-        # The document exists but could not be opened at all: still a skill on
-        # disk, so report the row as malformed rather than letting the raw
-        # PermissionError abort every scope view (SCOPE-4).
         return _unreadable_record(skill_dir, read_error, disabled)
     decode_error = read_error
     cache_key = None
     if reuse:
-        # The document was read, so its bytes are known: everything below is a
-        # pure function of those bytes plus the two filesystem facts the probe
-        # already returned (``disabled`` and ``conflict``).  A repeat request
-        # reuses the derived record instead of re-parsing, re-hashing,
-        # re-estimating and re-probing the provenance sidecar (docs/24 §D1,
-        # second half).  The probe still runs first, so a deleted document, a
-        # rename, a conflicting second document and a decoding failure are each
-        # still observed.
+        # Everything below depends only on these bytes plus ``disabled`` and
+        # ``conflict``, so it can be reused. The probe still runs first, so
+        # filesystem changes are observed (docs/24 §D1).
         cache_key = document_cache_key(
             skill_dir,
             DISABLED_DOCUMENT if disabled else ACTIVE_DOCUMENT,
@@ -329,19 +250,14 @@ def load_skill(
             return _apply_registry_provenance(
                 cached, _registry_provenance_fields(skill_dir)
             )
-    # A mixed state is drift the user has to settle by hand (see
-    # conflicting_documents, whose answer the probe already returned): the
-    # invisible second document would be destroyed by the next toggle, so it
-    # must never be reported as a healthy skill.
+    # The next toggle would destroy the second document, so never report a
+    # mixed state as healthy.
     malformed = decode_error is not None or conflict
     try:
         data, body = parse_frontmatter(text)
     except FrontmatterError:
         data, body = {}, text
         malformed = True
-    # BUG-2: a document the *validator* rejects as an error must not be
-    # reported as a loadable skill here, or doctor --explain confidently
-    # announces an invalid skill as effective and shadowing a valid one.
     gaps = required_field_gaps(data)
     if gaps:
         malformed = True
@@ -351,9 +267,7 @@ def load_skill(
         category = metadata["category"] or "uncategorized"
     raw_text = text or ""
     tok = _estimate_tokens(raw_text)
-    # BUG-10: a document that could only be read lossily must not put its
-    # replacement-character text in front of the user or into stats -- the
-    # decode_error is the signal, and mojibake is not a description.
+    # BUG-10: never show replacement-character text as a description.
     description = "" if decode_error is not None else _coerce_str(data.get("description"))
     record = {
         "name": skill_dir.name,
@@ -376,27 +290,15 @@ def load_skill(
         "chars": tok["chars"],
     }
     record.update(document_observations(skill_dir, raw_text, data))
-    # Publish a snapshot for the next read.  A copy, because callers annotate
-    # the record they were handed; ``document_cache_lookup`` copies again on
-    # the way out, so no caller and the cache never share an object.  The
-    # sidecar answer is deliberately not part of what is published.
+    # Store a copy because callers annotate the record. The sidecar answer is
+    # deliberately not cached.
     if cache_key is not None:
         document_cache_store(cache_key, isolated_record(record))
-    # Registry provenance is a filesystem sidecar, not an index column, and is
-    # probed on every load so a stale or malformed one is visible drift rather
-    # than silently being treated as trustworthy metadata.
     return _apply_registry_provenance(record, _registry_provenance_fields(skill_dir))
 
 
 def husk_record(skill_dir: Path) -> dict:
-    """Build the drift row for a directory that holds no skill document.
-
-    STORE-13: a directory whose document was destroyed (the husk an interrupted
-    remove or a failed purge leaves behind) has no ``SKILL.md`` at all, so
-    ``load_skill`` raises ``SkillNotFound`` and the directory was neither an
-    orphan dir nor drift -- ``doctor()`` called the tree healthy and no read
-    path could see it.  It is reported as drift instead of being skipped.
-    """
+    """Build the drift row for a directory that holds no skill document (STORE-13)."""
     return _degraded_record(
         skill_dir, f"{skill_dir} holds no SKILL.md (or SKILL.md.disabled)",
         document_missing=True, missing_required=["name", "description"],
@@ -406,10 +308,7 @@ def husk_record(skill_dir: Path) -> dict:
 def _document_dirs(entries) -> set[Path]:
     """Parent directories of every skill document among *entries*.
 
-    One walk collects both document names.  ``rglob("SKILL.md")`` and
-    ``rglob("SKILL.md.disabled")`` each traverse the whole tree, so every
-    recursive scope root was walked twice per request; ``rglob("*")`` visits
-    exactly the same entries and the name test below selects the same set.
+    One ``rglob("*")`` walk instead of one per document name.
     """
     return {path.parent for path in entries if path.name in DOCUMENT_NAMES}
 
@@ -440,7 +339,7 @@ def _diagnostic_document_dirs(
     for directory, dirs, files in os.walk(root, onerror=onerror, followlinks=False):
         folder = Path(directory)
         if stop_at_skill and folder == root:
-            # Retain the flat scan's handling of top-level skill aliases.
+            # Keep the flat scan's handling of top-level skill aliases.
             candidates.update(folder / name for name in dirs if (folder / name).is_symlink())
             continue
         has_file = any(name in DOCUMENT_NAMES for name in files)
@@ -451,8 +350,7 @@ def _diagnostic_document_dirs(
         elif include_husks and any(name in DOCUMENT_NAMES for name in dirs):
             needs_rescan = True
     if needs_rescan and collector is not None:
-        # Internal sentinel remains visible even if other collector events hit
-        # their cap, so callers cannot accidentally treat this scan as complete.
+        # Stays visible even when other collector events hit their cap.
         collector.append({'section': 'scope-scan', 'reason': DOCTOR_RESCAN_EVENT})
     return candidates
 
@@ -480,7 +378,7 @@ def _diagnostic_flat_candidates(root: Path, collector) -> list[Path]:
 
 
 def _diagnostic_has_document(child: Path, collector) -> bool | None:
-    """Observe names after containment validation; None means inspection failed."""
+    """None means inspection failed."""
     found = False
     try:
         for name in DOCUMENT_NAMES:
@@ -510,42 +408,11 @@ def scan_dir(
 ) -> list[dict]:
     """Scan a skill root, optionally walking nested skill directories.
 
-    Recursive discovery is opt-in because consumers differ: some treat a root
-    as a flat directory while Cursor/OpenCode-style project roots can organize
-    skills below category or nested project directories.
-    With `stop_at_skill`, a recursive scan finds grouped skills and skips the
-    children of each skill folder, including folders with a disabled document.
-
-    A directory whose document is unreadable is *kept* and marked ``malformed``
-    (issue #13): the filesystem is the source of truth, so a skill that exists
-    on disk must stay visible to ``doctor``/``resync`` as drift rather than
-    silently vanish from the scan.
-
-    ``include_husks`` additionally reports direct subdirectories that hold no
-    document at all (STORE-13); it is off by default so agent-scope scans keep
-    listing only real skills.
-
-    ``annotate_paths`` records the validated document directory as ``path`` on
-    every entry, including the flat ones that used to carry none.  The value is
-    the *contained named entry* under the resolved root, which is exactly the
-    path :func:`skillsmgr.scopes.scan_scope` otherwise re-derived per row --
-    re-deriving it re-resolved the scope base and re-ran the containment check
-    the scan had already performed, for every skill on every request (docs/24
-    §D1).  It is opt-in because a flat record without ``path`` is what the
-    other callers (``effective``, ``cli_handlers``, the web route) consume, and
-    the records they see are unchanged.
-
-    ``link_roots`` are the already-resolved bases of the *other* known managed
-    scope roots.  A directory that is a symlink out of ``root`` is normally
-    reported as drift (SCOPE-2); when its resolved target lies inside one of
-    these peer roots it is read read-only instead
-    (:func:`_peer_link_record`).  The default is empty, so every existing
-    caller -- the global store above all -- keeps refusing those links.
-
-    The scan also decides whether the derived-record reuse is worth running at
-    all: a scan holding more documents than the bounded cache can hold would
-    evict every entry before the next request reached it, so this one is
-    measured up front and turned off (:func:`document_reuse_worthwhile`).
+    ``stop_at_skill`` skips the children of each skill folder, disabled ones
+    included. Unreadable documents are kept as ``malformed`` (issue #13).
+    ``include_husks`` reports subdirectories with no document (STORE-13).
+    ``annotate_paths`` sets ``path`` on every entry. ``link_roots`` are resolved
+    peer roots whose links are followed read-only (SCOPE-2).
     """
     entries: list[dict] = []
     try:
@@ -558,8 +425,7 @@ def scan_dir(
     if not is_dir:
         _scan_degraded(collector, "scope root is not a directory")
         return entries
-    # SEC-10: resolve the root once for the whole scan.  Doing it per candidate
-    # re-resolved the same path for every skill on every request.
+    # SEC-10: resolve the root once per scan.
     try:
         resolved_root = Path(root).expanduser().resolve()
     except (OSError, RuntimeError):
@@ -590,11 +456,7 @@ def scan_dir(
     for child in candidates:
         if child == root:
             continue
-        # A candidate enumerated from ``root`` itself is a direct child, and
-        # its relative parts are its own name; only a deeper candidate (a
-        # recursive root) needs the general form.  pathlib's ``relative_to``
-        # reparses both operands and cost about as much as the containment
-        # check below (docs/24 §D1).
+        # Fast path for direct children: ``relative_to`` was costly (docs/24 §D1).
         if child.parent == root:
             relative_parts: tuple[str, ...] = (child.name,)
         else:
@@ -606,39 +468,26 @@ def scan_dir(
         if relative_parts[0].startswith(EDIT_STAGE_PREFIX):
             continue
         try:
-            # The scan enumerated this entry itself, so a non-canonical name is
-            # not an escape: load it and let the row be marked unaddressable
-            # (SCOPE-14) instead of blanking it as a link escape.
+            # A non-canonical name is not an escape (SCOPE-14).
             named = path_safety.contained_entry_under(
                 resolved_root, *relative_parts, check_name=False
             )
         except ValueError as exc:
-            # SCOPE-2: a skill directory that is a symlink out of the root is
-            # invisible to every read view, yet every name-addressed operation
-            # refuses it -- so the tool cannot list, view or repair skills its
-            # own documented install workflow creates (``jackfield install``
-            # symlinks unless ``--copy`` is given).  Report it as drift rather
-            # than dropping it silently: the filesystem is the source of truth.
-            #
-            # A link into another managed scope root is the one exception: the
-            # target is already in a managed root, so it is read read-only
-            # here instead of being shown empty (SCOPE-2).
+            # SCOPE-2: report an out-of-root link as drift rather than hiding it
+            # (``jackfield install`` symlinks unless ``--copy``). A link into a
+            # peer root is followed read-only.
             followed = _peer_link_record(child, link_roots)
             if followed is not None:
                 entries.append(followed)
                 continue
             entry = _link_escape_record(child, str(exc))
-            # Always carry the on-disk path: the record has no contained path
-            # to derive, and the caller still has to show the user where the
-            # offending entry lives.
+            # No contained path exists, but callers must show where it is.
             entry["path"] = str(child)
             entries.append(entry)
             continue
-        # A non-canonical directory with no document (Codex's `.system/`
-        # container, an empty `.git`) was historically visible as a row, and
-        # the v2 Inbox relies on that to say "Not a skill" (docs/08).  Keep it
-        # visible, but as what it is -- a document-less, unaddressable husk --
-        # rather than as a link escape.
+        # A non-canonical directory with no document (Codex's `.system/`, an
+        # empty `.git`) stays visible as a husk: the Inbox relies on it to say
+        # "Not a skill" (docs/08).
         keep_husk = include_husks or (
             len(relative_parts) == 1 and not name_is_addressable(relative_parts[0])
         )

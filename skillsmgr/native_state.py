@@ -261,7 +261,7 @@ def _gemini_system_entry(source: str, default: str, env_name: str) -> tuple:
 
 
 def _gemini_files(home: Path, project: Path | None) -> list[tuple]:
-    """Gemini CLI settings files, lowest to highest precedence."""
+    """Lowest to highest precedence."""
     return [
         _gemini_system_entry(*_GEMINI_SYSTEM_SOURCES[0]),
         ('user', home / '.gemini/settings.json', None),
@@ -282,7 +282,7 @@ def _gemini_names(value: object) -> frozenset | None:
 
 
 def _gemini_flags(config: dict) -> tuple:
-    """Typed ``skills``/``admin.skills`` declarations, without raising."""
+    """Never raises."""
     invalid: list = []
     disabled: frozenset = frozenset()
     skills_enabled = None
@@ -458,8 +458,8 @@ def _observation(consumer: str, name: str, reason: str, prepared: list) -> dict:
             else:
                 entry.update(_match_rules(consumer, rules, name))
         result['sources'].append(entry)
-    # ``unobserved`` (no project context) must not suppress an observed declaration; a project
-    # file we never looked at could still override it, so ``partial`` stays true.
+    # ``unobserved`` must not suppress an observed declaration; an unread project
+    # file could still override it, so ``partial`` stays true.
     if consumer == 'claude-code' and all(
         e['status'] in ('ok', 'missing', 'unobserved') for e in result['sources']
     ):
@@ -650,8 +650,8 @@ def _dead_entries(entries: list) -> list[dict]:
 
 
 def codex_config_dead_entries(*, home: Path | None = None) -> dict:
-    """Codex compares a ``path`` entry with the skill's ``SKILL.md`` file, so a folder, a
-    missing file or a non-``SKILL.md`` entry silently changes nothing (openai/codex#51044).
+    """Codex matches ``path`` only against a ``SKILL.md`` file; other entries
+    silently do nothing (openai/codex#51044).
     """
     path = _codex_config_path(home_dir() if home is None else Path(home))
     status, config = _load_toml(path)
@@ -723,10 +723,8 @@ def _policy_value(text: str) -> str | None:
 def codex_implicit_invocation(skill_dir: Path) -> dict:
     """Whether Codex offers this skill to the model, from ``agents/openai.yaml``.
 
-    ``state`` is ``allowed`` (no file, no policy, or ``true``), ``explicit_only``
-    (``false``) or ``unread`` with a reason: a linked, non-regular, oversized,
-    undecodable file or an unrecognised value, whose effect this tool cannot
-    know.  Read-only; the file is never followed through a link.
+    ``state``: ``allowed``, ``explicit_only`` or ``unread``. Never follows a
+    link.
     """
     folder = Path(skill_dir) / 'agents'
     path = folder / 'openai.yaml'
@@ -793,8 +791,7 @@ def observe_codex_states(entries: list[tuple[str, Path | None]], *,
 
 def observe_native_entries(consumer: str, entries: list[tuple[str, Path | None]], *,
                            home: Path | None = None, project: Path | None = None) -> list[dict]:
-    """Per-row observations aligned with *entries*; Codex matches by document path, so it is
-    read per row."""
+    """Rows align with *entries*."""
     if consumer == 'codex':
         return observe_codex_states(entries, home=home)
     states = observe_native_states(consumer, [name for name, _ in entries], home=home, project=project)

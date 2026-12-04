@@ -353,9 +353,7 @@ def _stage_candidate(source: Path, review_dir: Path, disabled: bool) -> dict:
     primary = _primary_document(source)
     candidate = review_dir / "candidate"
     try:
-        # Preserve links during the defensive copy so a link introduced after
-        # the pre-scan is rejected by the candidate manifest rather than
-        # followed into an arbitrary filesystem tree.
+        # A link added after the pre-scan must be rejected, not followed.
         shutil.copytree(source, candidate, symlinks=True)
     except (OSError, shutil.Error) as exc:
         raise SourceUpdateError("candidate-invalid", "candidate source could not be staged") from exc
@@ -524,10 +522,7 @@ def prepare_local_update(
     local_edit: bool = False,
     provenance: dict | None = None,
 ) -> dict:
-    """``provenance`` describes an AI-generated candidate (feature, model, request summary). It
-    is kept on the review record and shown beside the snapshot taken when the review is
-    applied, so Recovery can say which AI change a snapshot undoes.
-    """
+    """``provenance`` describes an AI-generated candidate, so Recovery can name the change."""
     data = data_path(data_dir)
     source = Path(source_dir).expanduser()
     try:
@@ -786,9 +781,7 @@ def _commit_response(record: dict, target: dict, result: dict, warning: str | No
 def _reconcile_after_commit(
     data: Path, scope: str, target: dict, warning: str | None
 ) -> str | None:
-    """Runs after the index lock is released (``resync()`` takes it). Best-effort: a failure is
-    reported as ``committed_with_warning``, not raised.
-    """
+    """Call after the index lock is released (``resync()`` takes it). Never raises."""
     if scope == "global":
         try:
             with _scope_store(data, scope):
@@ -816,10 +809,8 @@ def commit_update_review(
     data = data_path(data_dir)
     review_id = _valid_review_id(review_id)
     directory, _ = load_record(data, review_id)
-    # STORE-11: the review lock only excludes other reviews, while Store.edit/create/remove take
-    # the index lock plus the skill lock. Take the index lock outermost (index-first, as in
-    # store.skill_and_index_locks) and hold it across revalidate-then-swap so a concurrent edit
-    # cannot be silently overwritten.
+    # STORE-11: the review lock does not exclude Store writes. Take the index lock
+    # outermost (index-first, as in store.skill_and_index_locks).
     with mutation_lock(index_lock_path(Store(data_dir=data).skills_dir)):
         with mutation_lock(directory / ".review.lock"):
             _, record = load_record(data, review_id)
@@ -855,8 +846,7 @@ def commit_update_review(
                 )
             except SourceLockError as exc:
                 raise _commit_error(exc, Path(target["physical_path"]), candidate, record) from exc
-            # Mark the review committed while its lock is held: that makes it single-use, and a
-            # second applier would otherwise see "pending" against a replaced target.
+            # Mark committed under the lock: that makes the review single-use.
             warning = None
             record["status"] = "committed"
             record["committed_at"] = iso(_now())
@@ -865,7 +855,6 @@ def commit_update_review(
                 _write_record(directory, record)
             except (OSError, SourceUpdateError):
                 warning = "filesystem update committed; review status could not be persisted"
-    # The replacement succeeded; the index lock is released because resync() takes it.
     warning = _reconcile_after_commit(data, scope, target, warning)
     return _commit_response(record, target, result, warning)
 

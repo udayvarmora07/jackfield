@@ -92,7 +92,7 @@ def _finding(hint: str, records: list[dict]) -> dict:
 
 
 def authoring_hint_findings(records: list[dict]) -> list[dict]:
-    """Return at most three grouped informational findings, without filesystem access."""
+    """At most three grouped findings; no filesystem access."""
     grouped = {"missing-example": [], "missing-validation-step": [], "deep-reference-nesting": []}
     for record in records:
         if not isinstance(record, dict) or record.get("malformed"):

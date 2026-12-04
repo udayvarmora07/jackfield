@@ -6,7 +6,7 @@ MAX_STRING = 512
 
 
 def bounded_text(value: object, limit: int = MAX_STRING) -> str:
-    """Untrusted text as a bounded, NUL-free string for a JSON report."""
+    """Untrusted text as a bounded, NUL-free string."""
     text = value if isinstance(value, str) else str(value)
     text = text.replace("\x00", "�")
     return text if len(text) <= limit else text[: max(0, limit - 1)] + "…"

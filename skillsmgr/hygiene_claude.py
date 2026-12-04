@@ -10,8 +10,7 @@ from .tokens import DEFAULT_WINDOW, WINDOWS, count_tokens
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, make_finding, frontmatter_value, current_home_prefix, record_identity, memoized_identity, record_scopes, record_sort_key, redacted_path
 
 
-#: Claude Code scope ids.  ``claude-code`` is the personal ``~/.claude/skills``
-#: root; a project ``.claude/skills`` root is the ``project-claude`` facade id.
+#: A project ``.claude/skills`` root is the ``project-claude`` facade id.
 _CLAUDE_PERSONAL_SCOPE = "claude-code"
 _CLAUDE_PROJECT_SCOPE = "project-claude"
 _CLAUDE_LISTING_SOURCE = "https://code.claude.com/docs/en/skills"
@@ -35,12 +34,11 @@ LISTING_CANDIDATE_WORDING = (
 
 
 def _listing_path(record: dict, home_prefix: str) -> str:
-    """A bounded, home-redacted path for the listing evidence."""
     return redacted_path(record.get("physical_path") or record.get("path") or "", home_prefix)
 
 
 def _listing_description(record: dict) -> str:
-    """``description`` plus ``when_to_use``, the two fields the cap applies to."""
+    """The two fields the description cap applies to."""
     description = record.get("description")
     description = description if isinstance(description, str) else ""
     extensions = record.get("frontmatter_extensions")
@@ -85,9 +83,7 @@ def _claude_listing_records(prepared: list[dict], project_root,
 
 
 def _listing_hidden_reason(record: dict, state) -> str | None:
-    """Which documented rule keeps a skill out of Claude's listing, if any.
-
-    Per code.claude.com/docs/en/skills: skillOverrides "off" and
+    """Per code.claude.com/docs/en/skills: skillOverrides "off" and
     "user-invocable-only" are "Hidden" from the listing, and frontmatter
     ``disable-model-invocation: true`` keeps the description out of context.
     """
@@ -225,12 +221,9 @@ def _listing_status(listing_chars: int, budget_chars: int, partial: bool) -> str
 
 
 def _listing_partial_reasons(unreadable: bool, project_root) -> list[str]:
-    """Why the listing estimate is partial, in words.
+    """Project settings can override personal skills too, so no project root means partial.
 
-    Project settings can set ``skillOverrides`` for personal skills too, so a
-    report without a project root cannot have seen every override. That keeps
-    the estimate but marks it partial; only an unreadable settings file makes
-    the verdict itself ``unknown``.
+    Only an unreadable settings file makes the verdict ``unknown``.
     """
     reasons = []
     if unreadable:
@@ -243,11 +236,7 @@ def _listing_partial_reasons(unreadable: bool, project_root) -> list[str]:
 
 
 def _native_partial(observation: object) -> bool:
-    """True when a settings source exists but could not be parsed.
-
-    ``missing`` and ``unobserved`` cannot hide a declaration; only an unreadable
-    or invalid file can.
-    """
+    """``missing`` and ``unobserved`` cannot hide a declaration; unreadable or invalid can."""
     if not isinstance(observation, dict):
         return True
     return any(
@@ -444,8 +433,7 @@ def _bridge_unavailable_reason(scope: str, degraded: list[dict]) -> tuple[str, s
     if scope != "all":
         return "unavailable", "Comparing ~/.agents/skills with ~/.claude/skills needs --scope all."
     if any(item.get("truncated") for item in degraded):
-        # A copy past the instance limit could be the one that closes a gap,
-        # so a truncated scan must not name anything as missing.
+        # A truncated scan must not name anything as missing.
         return "partial", "The physical-instance limit was reached, so the comparison is incomplete."
     return None
 

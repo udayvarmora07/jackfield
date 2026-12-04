@@ -13,11 +13,9 @@ from .clock import now_iso
 
 
 def document_reuse_worthwhile(document_count: int) -> bool:
-    """Stable sequential scans can evict every entry before a second pass.
+    """Sequential scans larger than the bound evict every entry before reuse.
 
-    Merged views visit scopes in order, so account for entries retained by
-    earlier scopes. An oversized combined working set can still be slower
-    than disabling reuse. See the measurements in docs/02-modules.md.
+    Count entries retained by earlier scopes. See docs/02-modules.md.
     """
     return document_cache_size() + document_count <= MAX_DOCUMENT_CACHE
 
@@ -34,10 +32,7 @@ MUTABLE_RECORD_KEYS = (
     "registry_provenance",
 )
 
-#: Beyond this nesting depth the value is handed to ``copy.deepcopy``, which is
-#: both cycle-safe and exact.  Frontmatter cannot reach it; the constant exists
-#: so an unexpectedly deep or self-referential value is copied *correctly*
-#: rather than by a recursion this module would have to get right forever.
+#: Deeper (or cyclic) values go to ``copy.deepcopy``.
 _COPY_MAX_DEPTH = 12
 _COPY_SCALARS = (str, bytes, int, float, bool, type(None))
 
@@ -47,14 +42,7 @@ _document_cache_lock = threading.Lock()
 
 
 def copy_value(value, depth: int = 0):
-    """Return a copy of *value* sharing no mutable object with it.
-
-    Equivalent to ``copy.deepcopy`` for the values a loader record can hold --
-    JSON-shaped data from the frontmatter parser and from ``json.loads`` -- and
-    measured at roughly a third of its cost, which matters because this runs on
-    every load.  Anything it does not recognise, and anything deeper than
-    :data:`_COPY_MAX_DEPTH`, is handed straight to ``copy.deepcopy``.
-    """
+    """``copy.deepcopy`` for JSON-shaped records, at about a third of the cost."""
     if value.__class__ in _COPY_SCALARS:
         return value
     if depth >= _COPY_MAX_DEPTH:
@@ -69,12 +57,7 @@ def copy_value(value, depth: int = 0):
 
 
 def isolated_record(record: dict) -> dict:
-    """Return a copy of *record* sharing no mutable object with it.
-
-    Callers annotate what they are handed -- ``scopes.scan_scope`` writes
-    ``record["provenance"]["scope"]``, the store writes ``"global"`` -- so
-    neither the cache nor one caller may ever reach another's object.
-    """
+    """Callers annotate what they are handed, so nothing may be shared."""
     out = dict(record)
     for key in MUTABLE_RECORD_KEYS:
         value = out.get(key)
@@ -86,11 +69,10 @@ def isolated_record(record: dict) -> dict:
 def document_cache_key(
     skill_dir: Path, document: str, text: str, disabled: int, conflict: bool, decode_error
 ) -> tuple:
-    """Keep each caller's path spelling in the key for provenance.
+    """The key keeps the caller's path spelling for provenance.
 
-    Content hashing detects same-size edits within filesystem timestamp
-    granularity. Decode errors distinguish bytes that decode to the same
-    replacement text. Both document names can exist with identical bytes.
+    Content hashing catches same-size edits within timestamp granularity;
+    ``decode_error`` separates bytes that decode alike.
     """
     return (
         str(skill_dir) + os.sep + document,
@@ -102,7 +84,6 @@ def document_cache_key(
 
 
 def document_cache_lookup(key: tuple) -> dict | None:
-    """Return an independent record dated to the loader's latest observation."""
     with _document_cache_lock:
         record = _document_cache.get(key)
         if record is not None:
@@ -115,7 +96,7 @@ def document_cache_lookup(key: tuple) -> dict | None:
 
 
 def document_cache_store(key: tuple, record: dict) -> None:
-    """The caller hands off the derived record for the cache to own."""
+    """The cache takes ownership of *record*."""
     with _document_cache_lock:
         _document_cache[key] = record
         _document_cache.move_to_end(key)

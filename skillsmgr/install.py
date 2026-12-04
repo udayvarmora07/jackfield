@@ -147,9 +147,7 @@ def run_install(argv: list[str]) -> dict:
 
 
 def offline_registry_gate(trust_requested: object, content_hash: object) -> dict:
-    """``trust_confirmed`` and ``may_install`` never become true offline; caller intent and a
-    supplied hash stay observable as unverified.
-    """
+    """``trust_confirmed`` and ``may_install`` never become true offline."""
     requested = bool(trust_requested)
     supplied_hash = isinstance(content_hash, str) and bool(content_hash)
     blockers = []
@@ -182,7 +180,7 @@ def registry_bridge_plan(spec: str, runner: str = "npx", scope: str = "global",
                          list_only: bool = False, trust_confirmed: bool = False,
                          description: str | None = None,
                          content_hash: str | None = None) -> dict:
-    """Offline registry→install bridge plan (no network, no execution)."""
+    """No network, no execution."""
     reference = registry_reference(spec)
     scope = _optional_str(scope, "scope") or "global"
     content_hash = _optional_str(content_hash, "content_hash")
@@ -241,9 +239,7 @@ _REGISTRY_FLAGS = ("browse", "curated", "fetch")
 
 
 def registry_operation(params) -> str | None:
-    """``params`` is the parsed CLI namespace's ``vars`` or the HTTP JSON body, so both front
-    ends agree on what counts as a registry operation.
-    """
+    """``params``: the CLI namespace's ``vars`` or the HTTP JSON body."""
     for flag in _REGISTRY_FLAGS:
         if flag in params and not isinstance(params[flag], bool):
             raise StoreError(f"{flag} must be a boolean")
@@ -276,9 +272,8 @@ def registry_fetch(store, *, source: object = None, review_id: object = None,
                    external_scan: dict | None = None) -> dict:
     """Run one step of the two-step registry install.
 
-    Without ``review_id`` this fetches and inspects a snapshot (no Store
-    mutation) and returns a review id.  With it, and explicit trust, the
-    reviewed snapshot is committed with no further network request.
+    Without ``review_id``: fetch and inspect, no Store mutation. With it and
+    explicit trust: commit the reviewed snapshot without further network.
     """
     if not isinstance(scope, str) or (scope.strip() or "global") != "global":
         raise StoreError("registry fetch currently targets the global manager store only")
@@ -349,9 +344,7 @@ def _scan_externally(staged: Path, options: dict | None) -> dict | None:
 
 def prepare_registry_review(store, spec: str, *, expected_hash: str | None,
                             allow_stale: bool, external_scan: dict | None = None) -> dict:
-    """``external_scan`` (from ``external_scan.scan_options``) opts in to advisory SkillSpector
-    evidence on the staged copy; it never changes readiness.
-    """
+    """``external_scan`` evidence is advisory and never changes readiness."""
     snapshot = registry_client(store).fetch(spec, expected_hash=expected_hash, allow_stale=allow_stale)
     name = _snapshot_name(snapshot)
     local_snapshot, normalization = _normalized_snapshot(snapshot, name)
@@ -418,8 +411,7 @@ def _commit_registry_review(store, review_id: str) -> dict:
         staged = Path(temporary) / name
         materialize_snapshot(snapshot, staged)
         _, risk = _inspect_staged(name, staged, "registry review failed validation before install")
-        # Store.add strips manager sidecars from external intake (R2), so the
-        # provenance this review earned is written to the installed copy.
+        # Store.add strips manager sidecars (R2), so write provenance afterwards.
         installed = store.add(staged, name=name)
         _record_provenance(store, name, installed, provenance)
     committed = mark_registry_review_committed(store.data_dir, review_id)

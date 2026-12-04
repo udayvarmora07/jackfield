@@ -75,7 +75,7 @@ def _claude_candidate_advice(chars: int, budget: int, candidates: int) -> str:
     return f"; {candidates} name-only {noun} (by size only)"
 
 def render_agents_bridge_text(section: dict | None) -> None:
-    """One summary line for skills Claude Code cannot see (docs/29 H2)."""
+    """docs/29 H2."""
     if not section or section.get("state") != "observed":
         return
     total = int(section.get("missing_total", 0) or 0)
@@ -89,7 +89,7 @@ def render_agents_bridge_text(section: dict | None) -> None:
     )
 
 def render_codex_config_text(section: dict | None) -> None:
-    """Codex ``[[skills.config]]`` path entries that match no skill (codex#51044)."""
+    """codex#51044."""
     if not section or not section.get("total"):
         return
     total = int(section["total"])
@@ -123,7 +123,7 @@ def render_codex_explicit_only_text(section: dict) -> None:
               f"{names}{f' and {more} more' if more > 0 else ''}")
 
 def render_codex_listing_text(section: dict | None) -> None:
-    """One summary line for the Codex listing-budget estimate (codex#19679)."""
+    """codex#19679."""
     if not section:
         return
     if section.get("status") != "no_instances":
@@ -132,7 +132,7 @@ def render_codex_listing_text(section: dict | None) -> None:
     render_codex_explicit_only_text(section)
 
 def render_skills_dir_plugins_text(section: dict | None) -> None:
-    """One summary line for ~/.claude/skills folders loaded as plugins (skills#2609)."""
+    """skills#2609."""
     if not section or not section.get("total"):
         return
     total = int(section["total"])

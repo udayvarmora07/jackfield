@@ -1,9 +1,4 @@
-"""Filesystem-owned tags, profiles, and batch-plan helpers.
-
-Skill documents and the SQLite index remain authoritative for skill content and
-discovery.  This small sidecar stores only manager-owned organization metadata
-and is deliberately readable/rebuildable without SQLite.
-"""
+"""Filesystem-owned tags, profiles, and batch-plan helpers; readable without SQLite."""
 
 from __future__ import annotations
 
@@ -34,7 +29,6 @@ def catalog_path(data_dir: str | Path) -> Path:
 
 
 def row_physical_path(row: dict) -> str | None:
-    """Where a scope row's skill really lives: ``physical_path``, else its listed ``path``."""
     return row.get("physical_path") or row.get("path")
 
 
@@ -210,9 +204,7 @@ def plan_hash(operation: str, targets: list[dict], options: dict | None = None) 
                     "name": item.get("name"),
                     "scope": item.get("scope"),
                     "physical_path": row_physical_path(item),
-                    # Bind the reviewed bytes and state, not only the identity:
-                    # a rewrite, toggle or changed sync destination after the
-                    # preview makes the plan stale.
+                    # Bind content and state so any later change makes the plan stale.
                     "content_hash": item.get("content_hash"),
                     "tree_hash": item.get("tree_hash"),
                     "disabled": bool(item.get("disabled")),

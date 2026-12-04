@@ -112,9 +112,8 @@ _SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 def _did_you_mean(args, store) -> str:
     """Suggest close library skill names for a missing one, or return ``""``.
 
-    Only the manager's own library is consulted (agent scopes keep their own
-    error), and only folder names that pass the skill-name rule are printed,
-    so a hostile directory name can never reach the terminal.
+    Only canonical names are printed, so a hostile directory name never reaches
+    the terminal.
     """
     name = getattr(args, "name", None)
     if not isinstance(name, str) or getattr(args, "scope", None) not in (None, "global"):
@@ -149,9 +148,7 @@ def _run(args) -> int:
 
 @contextlib.contextmanager
 def _scoped_data_env():
-    """``--data-dir`` reaches the Store through ``JACKFIELD_DATA`` (see ``cli_handlers.make_store``);
-    an in-process caller's later commands must resolve their own root again.
-    """
+    """``--data-dir`` goes through ``JACKFIELD_DATA``; restore it for later in-process commands."""
     saved = os.environ.get("JACKFIELD_DATA")
     try:
         yield

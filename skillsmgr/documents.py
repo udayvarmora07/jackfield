@@ -1,9 +1,7 @@
-"""The on-disk shape of one skill: which document it holds and how it toggles.
+"""The on-disk shape of one skill.
 
-A skill directory holds exactly one of ``SKILL.md`` (enabled) or
-``SKILL.md.disabled`` (disabled).  Every module that reads, installs, toggles or
-hashes a skill asks this module rather than spelling the two names itself, so
-the layout and the one-document invariant have a single owner.
+A skill directory holds exactly one of ``SKILL.md`` or ``SKILL.md.disabled``;
+other modules ask here rather than spelling the names.
 """
 
 from __future__ import annotations
@@ -43,13 +41,10 @@ def skill_lock(skill_dir: Path):
 
 
 def read_skill_text(path: Path) -> tuple[str, str | None]:
-    """Read a skill document, tolerating invalid UTF-8 (issue #13).
+    """``(text, decode_error)``; invalid UTF-8 stays readable with U+FFFD (issue #13).
 
-    Returns ``(text, decode_error)``.  ``decode_error`` is ``None`` for a clean
-    UTF-8 document; otherwise ``text`` keeps the document readable with U+FFFD
-    replacement characters and the message names the file, the offending byte,
-    and the fix.  Write paths must call :func:`read_skill_text_strict` instead,
-    so lossy replacement characters can never be written back to disk.
+    Write paths must use :func:`read_skill_text_strict`, so replacement
+    characters are never written back.
     """
     raw = path.read_bytes()
     try:
@@ -92,23 +87,16 @@ def document_path(skill_dir: Path) -> Path | None:
     return None
 
 
-#: Windows only.  A document another thread is replacing is briefly in the
-#: "delete pending" state: ``stat``/``open`` raise ``PermissionError`` (so
-#: ``is_file()`` is False) until the replace lands.  A reader then answered a
-#: healthy skill with "no readable SKILL.md" -- a transient HTTP 404 under
-#: concurrent writes.  Readers retry for at most ~100 ms; the writer side is
-#: ``atomic_io._replace``.  POSIX never takes this path.
+#: Windows only. A document being replaced is briefly "delete pending", where
+#: ``stat``/``open`` raise ``PermissionError``; readers retry for about 100 ms.
+#: The writer side is ``atomic_io._replace``.
 WINDOWS_READ_ATTEMPTS = 10
 
 
 def document_text(skill_dir: Path, *, lossy: bool = True) -> str:
     """The document's text, or ``""`` when absent or unreadable.
 
-    Invalid UTF-8 is read with replacement characters, unless ``lossy`` is
-    false, in which case such a document also reads as ``""``.  On Windows an
-    absent or unreadable document is re-checked briefly (see
-    ``WINDOWS_READ_ATTEMPTS``): this reads one named skill, so a genuinely
-    missing document costs at most that bound.
+    ``lossy=False`` also returns ``""`` for invalid UTF-8.
     """
     attempts = WINDOWS_READ_ATTEMPTS if IS_WINDOWS else 1
     for attempt in range(1, attempts + 1):
@@ -121,7 +109,7 @@ def document_text(skill_dir: Path, *, lossy: bool = True) -> str:
 
 
 def _read_document_once(skill_dir: Path, lossy: bool) -> str | None:
-    """One read for :func:`document_text`; ``None`` when absent or unreadable."""
+    """``None`` when absent or unreadable."""
     document = document_path(skill_dir)
     if document is None:
         return None
@@ -133,17 +121,13 @@ def _read_document_once(skill_dir: Path, lossy: bool) -> str | None:
 
 
 def has_document(skill_dir: Path) -> bool:
-    """True when *skill_dir* holds either document."""
     return document_path(skill_dir) is not None
 
 
 def conflicting_documents(skill_dir: Path) -> bool:
     """True when a skill directory holds *both* documents.
 
-    With both present, exactly one is visible to reads while a toggle resolves
-    the other as its source and renames it over the first, silently destroying
-    one of the two -- with no snapshot taken.  Every entry point that toggles or
-    installs a skill has to refuse this state instead of guessing.
+    A toggle would silently destroy one, so every toggle or install must refuse.
     """
     return (skill_dir / ACTIVE_DOCUMENT).is_file() and (skill_dir / DISABLED_DOCUMENT).is_file()
 
@@ -153,11 +137,7 @@ def _where(scope_id: str | None) -> str:
 
 
 def reject_conflicting_documents(skill_dir: Path, name: str, *, scope_id: str | None = None) -> None:
-    """Raise :class:`StoreError` unless *skill_dir* holds at most one document.
-
-    ``scope_id`` names which agent root holds the ambiguous copy, since one
-    skill name can exist in several.
-    """
+    """Raise :class:`StoreError` unless *skill_dir* holds at most one document."""
     if conflicting_documents(skill_dir):
         raise StoreError(
             f"skill '{name}' has both SKILL.md and SKILL.md.disabled{_where(scope_id)}; "
@@ -166,7 +146,6 @@ def reject_conflicting_documents(skill_dir: Path, name: str, *, scope_id: str | 
 
 
 def require_enabled_document(skill_dir: Path, name: str, *, scope_id: str | None = None) -> Path:
-    """The enabled ``SKILL.md`` of *skill_dir*, or the error an edit should report."""
     document = skill_dir / ACTIVE_DOCUMENT
     if document.is_file():
         return document
@@ -177,10 +156,7 @@ def require_enabled_document(skill_dir: Path, name: str, *, scope_id: str | None
 
 
 def toggle_document(skill_dir: Path, name: str, *, enable: bool, scope_id: str | None = None) -> None:
-    """Rename the document between its enabled and disabled names.
-
-    The caller holds the lock that makes the checks and the rename one step.
-    """
+    """The caller holds the lock that makes the checks and the rename one step."""
     src = skill_dir / (DISABLED_DOCUMENT if enable else ACTIVE_DOCUMENT)
     dst = skill_dir / (ACTIVE_DOCUMENT if enable else DISABLED_DOCUMENT)
     where = _where(scope_id)
@@ -192,9 +168,7 @@ def toggle_document(skill_dir: Path, name: str, *, enable: bool, scope_id: str |
     try:
         src.rename(dst)
     except FileNotFoundError:
-        # STORE-11: the advisory lock excludes cooperating writers, but a change
-        # made outside the tool can still move the document between the checks
-        # and this rename.
+        # STORE-11: a change made outside the tool can still race the lock.
         raise StoreError(
             f"skill '{name}' changed concurrently{where} (another process moved "
             f"{src.name}); retry the {'enable' if enable else 'disable'}"

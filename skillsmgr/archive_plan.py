@@ -1,10 +1,4 @@
-"""Review and plan an archive import before anything is written.
-
-Reads the archive into staging, decides what each entry would do to the library
-(add, replace, skip), and fingerprints the destinations so ``Store.import_`` can
-refuse an apply whose targets changed after review.  Applying the plan stays in
-``store``: this module never writes to the library.
-"""
+"""Review and plan an archive import. Never writes to the library; ``store`` applies."""
 
 from __future__ import annotations
 
@@ -26,7 +20,6 @@ from .tree_hash import reviewed_tree_hash
 
 
 def _validate_full_payload(kind: str, source: Path) -> bool:
-    """Return whether one preflighted full-import payload is usable."""
     if kind == "trash":
         return source.is_dir() and trash_entry_name(source) is not None
     return source.is_file()
@@ -51,12 +44,7 @@ def _full_catalog_entry(store, tmp: Path, *, replace: bool) -> tuple[str, str, P
 def plan_full_restore(
     store, tmp: Path, manifest: dict, *, replace: bool
 ) -> list[tuple[str, str, Path, Path]]:
-    """Validate full-archive trash/templates payloads before any mutation.
-
-    Every manifest entry must resolve to a safe contained destination and to an
-    existing archive payload; otherwise the whole import fails before a single
-    live skill or metadata file is touched.
-    """
+    """Any invalid entry fails the whole import before anything is touched."""
     entries: list[tuple[str, str, Path, Path]] = []
     for kind in ("trash", "templates"):
         dest_root = (store.trash_dir if kind == "trash" else store.templates_dir).resolve()
@@ -132,7 +120,7 @@ def plan_import_skills(store, tmp: Path, skills: list[dict], skipped: list[str],
 
 
 def import_destination_evidence(path: Path, *, presence_only: bool = False) -> dict:
-    """Describe an exact target without following links; fail closed on unsafe trees."""
+    """Describe a target without following links; fail closed on unsafe trees."""
     try:
         info = path.lstat()
     except FileNotFoundError:
@@ -203,7 +191,6 @@ def review_archive_input(archive: Path, tmp: Path, preview: bool, plan_id: str |
 
 
 def extract_import_archive(archive: Path, dest: Path) -> None:
-    """Sniff and safely extract either supported archive format into staging."""
     if zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive, "r") as zipped:
             members = _archive.validate_zip_members(zipped, archive.stat().st_size)
@@ -213,7 +200,7 @@ def extract_import_archive(archive: Path, dest: Path) -> None:
 
 
 def _extract_tar_archive(archive: Path, dest: Path) -> None:
-    """Walk a tar behind the streamed caps in ``archive.open_tar`` (R1/S1)."""
+    """Streamed caps from ``archive.open_tar`` (R1/S1)."""
     with _archive.open_tar(archive) as tar:
         members = _archive.validate_members(tar, archive.stat().st_size)
         _archive.extract_members(tar, dest, members)

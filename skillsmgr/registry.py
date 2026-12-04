@@ -51,10 +51,10 @@ from .registry_provenance import (
 REGISTRY_BASE_URL = "https://skills.sh"
 # skills.sh answers 401 on /api/v1 without a Vercel project OIDC token, which a local
 # binary cannot mint. /api/search and /api/download are public.
-REGISTRY_SKILLS_PATH = "/api/v1/skills"          # authenticated: browse/detail
-REGISTRY_CURATED_PATH = "/api/v1/skills/curated"  # authenticated: curated feed
-REGISTRY_SEARCH_PATH = "/api/search"              # public: catalog search
-REGISTRY_DOWNLOAD_PATH = "/api/download"          # public: skill snapshot
+REGISTRY_SKILLS_PATH = "/api/v1/skills"
+REGISTRY_CURATED_PATH = "/api/v1/skills/curated"
+REGISTRY_SEARCH_PATH = "/api/search"
+REGISTRY_DOWNLOAD_PATH = "/api/download"
 REGISTRY_CACHE_DIRNAME = "registry-cache"
 REGISTRY_REVIEW_DIRNAME = "registry-reviews"
 
@@ -133,9 +133,8 @@ def registry_snapshot_hash(files: list[dict]) -> str:
 def validate_snapshot(payload: object, *, verify_upstream_hash: bool = True) -> dict:
     """Validate and normalize a registry snapshot response.
 
-    ``/api/download`` supplies a ``hash`` from an undocumented algorithm, so its callers pass
-    ``verify_upstream_hash=False``; the value is kept as ``upstream_hash`` with
-    ``upstream_hash_verified: false``.
+    ``/api/download``'s ``hash`` uses an undocumented algorithm, so with
+    ``verify_upstream_hash=False`` it is kept as unverified ``upstream_hash``.
     """
     if not isinstance(payload, dict):
         raise RegistryError("registry snapshot must be an object")
@@ -357,12 +356,7 @@ def _validate_listing(payload: object) -> dict:
 
 
 def _validate_public_search(payload: object) -> dict:
-    """Normalize the public ``/api/search`` envelope into the listing shape.
-
-    The route answers ``{"query", "searchType", "searchVersion", "skills": [{"id", "source",
-    "skillId", "name", "installs"}]}``; entries are copied into ``data`` with a page URL
-    built from the id, not a server field.
-    """
+    """Normalize the public ``/api/search`` envelope into the listing shape."""
     if not isinstance(payload, dict):
         raise RegistryError("registry search response has an invalid shape")
     raw = payload.get("skills")
@@ -704,10 +698,7 @@ class RegistryClient:
 
     def search(self, query: str, *, limit: int = 50, owner: str | None = None,
                allow_stale: bool = False) -> dict:
-        """Reads the public ``/api/search`` route (no token). It returns ``{"skills": [...]}``,
-        honours ``limit``, ignores paging and caps at ``MAX_PUBLIC_SEARCH_RESULTS``; the
-        response is normalized to the listing shape.
-        """
+        """The public route (no token) honours ``limit``, ignores paging and caps at ``MAX_PUBLIC_SEARCH_RESULTS``."""
         query = _bounded_text(query, "registry search query")
         if len(query) < 2:
             raise RegistryError("registry search query must contain at least 2 characters")
@@ -738,8 +729,7 @@ class RegistryClient:
         return self._with_meta(payload, meta)
 
     def detail(self, spec: str, *, allow_stale: bool = False) -> dict:
-        """Served from the public snapshot route, the only per-skill route skills.sh leaves
-        unauthenticated."""
+        """The only per-skill route skills.sh leaves unauthenticated."""
         reference = _reference(spec)
         if not reference.get("slug"):
             raise RegistryError("registry detail requires a skill id, not only a repository")
@@ -762,9 +752,7 @@ class RegistryClient:
 
     def fetch(self, spec: str, *, expected_hash: str | None = None,
               allow_stale: bool = False) -> dict:
-        """``/api/download``'s ``hash`` comes from an undocumented algorithm, so it is kept as
-        ``upstream_hash`` (unverified); ``--registry-hash`` compares the framed ``snapshot_hash``.
-        """
+        """``--registry-hash`` compares ``snapshot_hash``, not the unverified ``upstream_hash``."""
         reference = _reference(spec)
         if not reference.get("slug"):
             raise RegistryError("registry fetch requires a skill id, not only a repository")

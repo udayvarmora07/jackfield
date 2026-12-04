@@ -1,9 +1,6 @@
 """Offline shared-secret integrity evidence for a future team bundle flow.
 
-This module deliberately does not create or import archives, read keys from
-the environment, publish bundles, or mutate a Store.  It signs only a small,
-canonical manifest supplied by the caller and describes the narrow guarantee:
-shared-secret group integrity, not named-person identity or content safety.
+Group integrity only, not named-person identity or content safety.
 """
 
 from __future__ import annotations
@@ -86,7 +83,7 @@ def bundle_digest(manifest: object) -> str:
 
 
 def sign_manifest(manifest: object, key: object) -> dict:
-    """Create detached HMAC evidence without embedding the shared key."""
+    """Detached HMAC; the key is not embedded."""
     payload = canonical_manifest(manifest)
     key_bytes = _key_bytes(key)
     digest = hashlib.sha256(payload).hexdigest()

@@ -1,12 +1,4 @@
-"""Per-agent facts that several modules used to repeat beside ``effective.CONSUMERS``.
-
-One row per agent: the reload note, its project folder, the project settings
-file this tool reads or writes, the user instruction file, and the environment
-variable that moves its config root.  Capability tables that genuinely differ
-per agent (documented keys, transcript formats, settings semantics) stay with
-the module that owns them; ``tests/test_agent_tables.py`` checks that every
-consumer in ``effective.CONSUMERS`` is present in, or exempt from, each table.
-"""
+"""Per-agent facts. ``tests/test_agent_tables.py`` checks every ``effective.CONSUMERS`` entry against each table."""
 
 from __future__ import annotations
 
@@ -67,10 +59,7 @@ AGENTS: dict[str, Agent] = {
 
 
 def home_skill_folders() -> list[tuple[str, str, str, bool, str]]:
-    """``(scope id, label, folder under home, recursive, consumer)`` for every agent's own skills folder.
-
-    The shared folder comes last: it is the one every agent may read.
-    """
+    """``(scope id, label, folder under home, recursive, consumer)``; the shared folder is last."""
     keys = [key for key in AGENTS if key != "shared-agent-skills"] + ["shared-agent-skills"]
     return [(AGENTS[key].scope_id or key, AGENTS[key].label, AGENTS[key].home_skills,
              AGENTS[key].recursive, key) for key in keys]
@@ -83,10 +72,8 @@ def reload_note(agent: str) -> str:
 def config_root(agent: str, home: Path, *, blank_is_unset: bool = False) -> Path:
     """The agent's config folder: its environment variable, else ``home/<default>``.
 
-    ``blank_is_unset`` treats an empty or whitespace value as absent.  Usage
-    scanning has always taken the raw value (an empty one resolves to the
-    current directory) while settings observation ignores it, so each caller
-    keeps its own behaviour.
+    ``blank_is_unset``: usage scanning takes an empty value as the current
+    directory, settings observation ignores it.
     """
     variable, default = AGENTS[agent].config_root
     if blank_is_unset:

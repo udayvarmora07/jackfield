@@ -1,16 +1,11 @@
 """Token and context-size estimation for SKILL.md.
 
-Stdlib-only, with optional tiktoken for exact counts.
+Optional tiktoken gives exact counts. The fallback blends chars/4 and words*1.3
+(chars/4 alone: 27.8% avg error vs tiktoken 0.2%, Markaicode benchmark).
 
-Heuristic fallback blends chars/4 and words*1.3 (chars/4 alone: 27.8% avg error
-vs tiktoken 0.2%, Markaicode benchmark), so the CLI stays stdlib-only (locked
-constraint). When tiktoken is installed it gives exact BPE counts.
-
-Context windows (tokens) — updated 2026-08-15 from latest vendor docs:
-  Claude 1M (Opus 5 / Sonnet 5 / Fable 5; Haiku 200k), GPT-5.6 1.05M
-  (ChatGPT GPT-5 400k; GPT-4o 128k legacy), Gemini 1M / 2M.
-  Percentages are shown vs selected window; budget bar colors:
-  <50% green, 50-80% yellow, >80% red.
+Context windows updated 2026-08-15 from vendor docs: Claude 1M (Opus 5 /
+Sonnet 5 / Fable 5; Haiku 200k), GPT-5.6 1.05M (ChatGPT GPT-5 400k; GPT-4o 128k
+legacy), Gemini 1M / 2M.
 """
 
 from __future__ import annotations

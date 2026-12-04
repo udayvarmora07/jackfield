@@ -26,7 +26,6 @@ def _root_record(root: dict) -> dict:
 
 
 def catalog() -> list[dict]:
-    """Return adapter records derived from the primary-source inventory."""
     records: list[dict] = []
     for adapter_id, spec in effective.CONSUMERS.items():
         roots: list[dict] = []
@@ -99,7 +98,6 @@ def workspaces_payload(project: str | None = None, allowed_roots: list[Path] | N
 
 
 def archive_readiness(scope_ids, usage_coverage, *, project_paths=None, observed_roots=None):
-    """Report documented consumer hints and the outstanding archive prerequisites."""
     documented = {scope: [] for scope in scope_ids}
     project_paths = project_paths or {}
     observed_roots = observed_roots or {}

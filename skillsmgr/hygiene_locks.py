@@ -119,7 +119,7 @@ def lockfile_section(
             xdg_state_home=xdg_state_home,
         )
         return _redact_lockfile_paths(evidence, current_home_prefix(resolved_home))
-    except Exception as exc:  # bounded evidence, never a report failure
+    except Exception as exc:
         reason = bounded_text(str(exc))
         degraded.append({"section": "lockfiles", "reason": reason})
         return lockfiles.unavailable_evidence(f"lockfile evidence was unavailable: {reason}")

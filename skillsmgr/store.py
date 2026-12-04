@@ -1,10 +1,6 @@
 """Persistent store for skills.
 
-The filesystem is the source of truth: each installed skill lives in
-``<data>/skills/<name>/SKILL.md`` (or ``SKILL.md.disabled`` while disabled).
-SQLite is a rebuildable index over that tree, used for fast listing, search
-and history. The database can be regenerated at any time from the on-disk
-skills via :meth:`Store.resync` / :meth:`Store.db_rebuild`.
+The filesystem is the source of truth; SQLite is a rebuildable index over it.
 """
 
 from __future__ import annotations
@@ -90,11 +86,7 @@ CREATE INDEX IF NOT EXISTS idx_skills_status ON skills(status);
 
 
 def _with_index_lock(skills_dir: Path, func, *args, **kwargs):
-    """Run *func* under the shared library/index lock.
-
-    A call rather than a ``with`` block keeps the mutation methods inside their
-    complexity baselines.
-    """
+    # A call rather than a ``with`` block keeps callers inside their complexity baselines.
     lock = mutation_lock(index_lock_path(skills_dir))
     lock.acquire()
     try:
@@ -106,12 +98,8 @@ def _with_index_lock(skills_dir: Path, func, *args, **kwargs):
 def index_lock_path(skills_dir: Path) -> Path:
     """The lock key every library-wide mutation and index scan shares (STORE-12).
 
-    ``resync()``/``db_rebuild()`` read the whole skills tree and then delete
-    index rows for whatever they did not see, so a skill created between the
-    scan and the delete pass was reported as ``removed`` while its directory
-    was on disk.  Per-skill locks cannot exclude a whole-tree scan, so every
-    mutation takes this one key as well, and the scan takes it for the whole
-    pass.
+    resync() deletes rows for anything its whole-tree scan did not see, which
+    per-skill locks cannot exclude, so every mutation takes this key too.
     """
     return skills_dir / ".skillsmgr-index-lock"
 
@@ -134,11 +122,9 @@ def _record_trashed_skill(store: Store, conn: sqlite3.Connection, name: str, res
 
 @contextmanager
 def skill_and_index_locks(skills_dir: Path, skill_dir: Path):
-    """Hold the shared index lock and one skill's lock together.
+    """Hold the shared index lock (STORE-12) and one skill's lock (STORE-2).
 
-    A mutation must exclude both a whole-tree scan (STORE-12) and a concurrent
-    mutation of the same skill (STORE-2), and the two locks are always taken in
-    this order so they cannot deadlock against each other.
+    Always taken in this order so they cannot deadlock.
     """
     with mutation_lock(index_lock_path(skills_dir)):
         with skill_lock(skill_dir):
@@ -146,7 +132,6 @@ def skill_and_index_locks(skills_dir: Path, skill_dir: Path):
 
 
 def _open_index_db(db_path: Path) -> sqlite3.Connection:
-    """Open the index database, translating a driver failure (BUG-1)."""
     try:
         conn = sqlite3.connect(db_path)
     except sqlite3.Error as exc:
@@ -157,7 +142,6 @@ def _open_index_db(db_path: Path) -> sqlite3.Connection:
 
 
 def _db_file_identity(db_path: Path) -> tuple[int, int] | None:
-    """Return the device/inode pair for an index file, when it exists."""
     try:
         stat_result = db_path.stat()
     except OSError:
@@ -166,32 +150,22 @@ def _db_file_identity(db_path: Path) -> tuple[int, int] | None:
 
 
 def _trash_lock_dir(trash_dir: Path) -> Path:
-    """The lock key that serializes whole-trash operations.
+    """The lock key that serializes whole-trash operations (STORE-5).
 
-    ``restore()`` and ``purge_trash()`` both read and then destroy or consume
-    the *same* trash entries.  They lock per-skill paths, which cannot exclude
-    each other, so restore() could pick a candidate that purge_trash() deleted
-    a moment earlier (raw FileNotFoundError), or commit a row for a copy that
-    no longer exists.  One lock over the trash directory itself is the seam
-    they share.
+    ``restore()`` and ``purge_trash()`` consume and destroy the same entries,
+    which per-skill locks cannot exclude.
     """
     return trash_dir / ".trash-lock"
 
 
 def _has_trash_copy(trash_dir: Path, name: str) -> bool:
-    """True when the trash still holds at least one entry for *name*."""
     if not trash_dir.is_dir():
         return False
     return any(trash_entry_name(path) == name for path in trash_dir.iterdir())
 
 
 def _trash_prune_candidates(trash_dir: Path) -> list[tuple[Path, str]]:
-    """Return ``(path, name)`` for every validated trash entry, in scan order.
-
-    Purging two timestamped copies of one skill must report the name once, so
-    the caller dedupes ``name``; the *paths* stay distinct because both copies
-    have to be deleted.
-    """
+    """``(path, name)`` per validated trash entry; names repeat across timestamped copies."""
     candidates: list[tuple[Path, str]] = []
     for path in sorted(trash_dir.iterdir()):
         name = trash_entry_name(path)
@@ -201,7 +175,6 @@ def _trash_prune_candidates(trash_dir: Path) -> list[tuple[Path, str]]:
 
 
 def _publish_export(staged: Path, dest: Path, default_stem: str | None) -> Path:
-    """Choose the default name and publish the already-verified archive together."""
     lock = mutation_lock(dest.parent) if default_stem is not None else nullcontext()
     with lock:
         if default_stem is not None:
@@ -263,18 +236,16 @@ def _export_roots(store: "Store", full: bool) -> tuple[Path, ...]:
     return roots
 
 
-#: The skill-content columns of an index row; ``status`` and the timestamps are
-#: bookkeeping.  Resync, upsert and doctor all compare and write through these.
+#: Skill-content columns of an index row; ``status`` and the timestamps are
+#: bookkeeping.
 _INDEXED_COLUMNS = ("description", "body", "category", "license", "version", "disabled")
 
 
 def _row_outdated(entry: dict, row) -> bool:
-    """Whether a live skill's index row is trashed or holds older content."""
     return row["status"] != "active" or _content_differs(entry, row)
 
 
 def _content_differs(scanned: dict, indexed) -> bool:
-    """Whether a live filesystem record differs from its index row in any content column."""
     return any(scanned.get(column) != indexed[column] for column in _INDEXED_COLUMNS)
 
 
@@ -289,7 +260,7 @@ def _insert_row(conn, name: str, entry: dict) -> None:
 
 
 def _update_row(conn, name: str, entry: dict) -> None:
-    """Reconcile one index row to a live skill (a live directory is, by definition, active)."""
+    # A live directory is, by definition, active.
     conn.execute(
         "UPDATE skills SET description = ?, body = ?, category = ?, license = ?, "
         "version = ?, disabled = ?, status = 'active', updated_at = ? WHERE name = ?",
@@ -298,11 +269,7 @@ def _update_row(conn, name: str, entry: dict) -> None:
 
 
 def _live_index_totals(conn, live: list[str]) -> tuple[int, dict]:
-    """Return ``(disabled_count, category_counts)`` for skills that exist on disk.
-
-    Counted over *live* names only (STORE-10): an index row whose directory is
-    gone is residue, and must not be counted as an installed skill.
-    """
+    """``(disabled_count, category_counts)`` over skills that exist on disk (STORE-10)."""
     if not live:
         return 0, {}
     placeholders = ", ".join("?" for _ in live)
@@ -323,7 +290,6 @@ def _live_index_totals(conn, live: list[str]) -> tuple[int, dict]:
 
 
 def _skills_tree_size(skills_dir: Path) -> int:
-    """Total size in bytes of every file below the skills tree, or 0."""
     if not skills_dir.is_dir():
         return 0
     return sum(
@@ -332,11 +298,9 @@ def _skills_tree_size(skills_dir: Path) -> int:
 
 
 def _without_transaction_artifacts(entries: list[dict]) -> list[dict]:
-    """Drop scan rows that name a transaction artifact of this store.
+    """Drop scan rows naming this store's transaction artifacts (STORE-13).
 
-    A staging marker whose name does not pass the canonical-name guard comes
-    back from the loader as a link-escape row; it is a transaction artifact,
-    reported by ``doctor()`` under its own heading, not a skill (STORE-13).
+    ``doctor()`` reports those separately.
     """
     artifact_names = {
         entry["name"] for entry in entries if is_transaction_artifact(entry["name"])
@@ -348,12 +312,9 @@ def _without_transaction_artifacts(entries: list[dict]) -> list[dict]:
 
 @contextmanager
 def _driver_errors(action: str):
-    """Translate ``sqlite3.Error`` escaping a database block (BUG-1).
+    """Translate ``sqlite3.Error`` to the Store error contract (BUG-1).
 
-    ``cli.py`` handles ``(StoreError, ValueError, OSError)`` and everything
-    else becomes "unexpected error: <raw text>" with a traceback, and the Web
-    UI answers 500.  No driver exception should ever get that far, so the
-    handful of blocks that run raw SQL wrap themselves in this.
+    The CLI and Web UI treat anything else as an unexpected crash.
     """
     try:
         yield
@@ -364,10 +325,9 @@ def _driver_errors(action: str):
 def _trash_order_key(path: Path, mtime: float) -> tuple[str, int, float]:
     """Order trash entries by trashed time, then serial; mtime only breaks ties.
 
-    A rename keeps the directory's mtime, so mtime alone mis-orders entries once
-    anything touches an older one. The fixed-width stamp sorts chronologically
-    as text; the serial is the monotonic counter (or a legacy ``-N`` collision
-    counter before or after the ``Z``).
+    A rename keeps the directory's mtime. The fixed-width stamp sorts
+    chronologically as text; a legacy ``-N`` collision counter may sit before
+    or after the ``Z``.
     """
     match = TRASH_ORDER_RE.search(path.name)
     if match is None:
@@ -377,13 +337,13 @@ def _trash_order_key(path: Path, mtime: float) -> tuple[str, int, float]:
 
 
 def _trash_oldest_first(paths: list[Path], name: str) -> list[Path]:
-    """Order entries oldest to newest, skipping any another tool just removed."""
+    """Skips any entry another tool removed after the listing."""
     dated: list[tuple[tuple[str, int, float], Path]] = []
     for path in paths:
         try:
             mtime = path.stat().st_mtime
         except FileNotFoundError:
-            continue  # removed after the listing; nothing left to restore
+            continue
         except OSError as exc:
             raise StoreError(f"could not inspect the trashed copy of '{name}': {exc}") from exc
         dated.append((_trash_order_key(path, mtime), path))
@@ -395,8 +355,8 @@ def _trash_source(trash_dir: Path, name: str, trash_path: str | None) -> Path:
     if not trash_dir.is_dir():
         raise StoreError(f"no trashed copy of '{name}' found")
     actual_root = trash_dir.resolve()
-    # Match the listed path or the physical path returned by remove() when
-    # the trash root is linked. The incoming path is only a string comparison.
+    # Match the listed path or the physical path remove() returns when the
+    # trash root is linked. The incoming path is only a string comparison.
     matched = [
         path for path in trash_dir.iterdir()
         if trash_path in (None, str(path), str(actual_root / path.name)) and trash_entry_name(path) == name
@@ -428,17 +388,12 @@ def _restoring_trash_copy(name: str, source: Path, skill_dir: Path):
         raise
 
 
-#: STORE-11: a mutation that dies — or loses a cross-process race — between
-#: creating its staging file and renaming it leaves an artifact nothing else
-#: cleans.  ``doctor()`` reports it, so ``ok`` stays False, and before this
-#: sweep no supported repair path existed (the documented one is ``resync``).
-#: A live writer holds its staging file for the duration of a single write, so
-#: only artifacts older than this grace window are treated as abandoned.
+#: STORE-11: a live writer holds its staging file only for one write, so only
+#: artifacts older than this are abandoned.
 TRANSACTION_ARTIFACT_GRACE_SECONDS = 300
 
 
 def _under_trash_copy(parts: tuple[str, ...]) -> bool:
-    """Recovery payloads can contain files whose names resemble staging files."""
     return len(parts) > 2 and parts[0] == "trash" and TRASH_SUFFIX_RE.search(parts[1]) is not None
 
 
@@ -452,12 +407,7 @@ def _disposable_artifact(path: Path, data_dir: Path) -> bool:
 def _sweep_abandoned_artifacts(
     data_dir: Path, *, now: float | None = None
 ) -> tuple[list[str], list[str]]:
-    """Remove abandoned transaction artifacts under *data_dir*.
-
-    Returns ``(cleared, failed)`` as data-dir-relative names.  A directory is
-    removed before its children are visited, so a stage tree is cleared as one
-    unit; anything that cannot be removed is reported rather than retried.
-    """
+    """Remove abandoned transaction artifacts; return data-dir-relative ``(cleared, failed)``."""
     if not data_dir.is_dir():
         return [], []
     cutoff = (time.time() if now is None else now) - TRANSACTION_ARTIFACT_GRACE_SECONDS
@@ -493,7 +443,6 @@ def _sweep_abandoned_artifacts(
 
 
 def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> dict:
-    """Return leftover transaction/temp/snapshot artifacts and directory counts."""
     paths = _artifact_inventory(data_dir)
     trash_names = (
         {name for path in trash_dir.iterdir() if (name := trash_entry_name(path))}
@@ -525,7 +474,7 @@ def _artifact_inventory(data_dir: Path) -> list[Path]:
 
 
 def _doctor_health_integrity(integrity: str, scanned: dict, trash_count: int, db_path: Path) -> str:
-    """An empty tree without any index file needs no consistency repair."""
+    # An empty tree without any index file needs no consistency repair.
     if integrity == "unindexed" and not (scanned or trash_count or os.path.lexists(db_path)):
         return "ok"
     return integrity
@@ -544,7 +493,6 @@ def _doctor_is_clean(
     trashed_names: set[str],
     observed_trash_names: set[str],
 ) -> bool:
-    """Return whether every doctor consistency signal is clear."""
     return (
         integrity == "ok"
         and not orphan_dirs
@@ -560,7 +508,6 @@ def _doctor_is_clean(
 
 
 def _record_restored_trash(store: "Store", labels: list[str]) -> None:
-    """Reconcile the index with trash entries installed by a full import."""
     if not labels:
         return
     conn = store._connect()
@@ -584,7 +531,6 @@ def _record_restored_trash(store: "Store", labels: list[str]) -> None:
 
 
 def _record_imported_skill(store: "Store", name: str) -> None:
-    """Commit the skill index row and its import history in one transaction."""
     with _driver_errors("recording imported skill"), closing(store._connect()) as conn:
         store._upsert_row(conn, name, store._load_skill(path_safety.require_safe_skill_path(store.skills_dir, name)))
         store._commit_history(conn, name, "import")
@@ -592,7 +538,6 @@ def _record_imported_skill(store: "Store", name: str) -> None:
 
 @contextmanager
 def _full_import_locks(store: "Store"):
-    """The mutation locks a full import holds: library, trash, templates and catalog."""
     with (
         mutation_lock(index_lock_path(store.skills_dir)),
         mutation_lock(_trash_lock_dir(store.trash_dir)),
@@ -606,7 +551,6 @@ def _restore_full_entries(
     store: "Store", entries: list[tuple[str, str, Path, Path]], *, replace: bool,
     checked_entries=None, check_destination=None
 ) -> tuple[list[str], list[str], list[str], bool]:
-    """Serialize with library and trash mutations, template creation and catalog edits."""
     with _full_import_locks(store), _driver_errors("reconciling imported trash"):
         return _archive.restore_full_payload(
             entries, replace=replace, reconcile_trash=partial(_record_restored_trash, store),
@@ -615,7 +559,6 @@ def _restore_full_entries(
 
 
 def _checked_archive_lock(func):
-    """Hold every full-import mutation lock across review and checked apply."""
     @wraps(func)
     def run(store, archive, force=False, full=False, *, preview=False, plan_id=None):
         if preview or plan_id is None:
@@ -653,12 +596,10 @@ def _apply_import_skills(store: "Store", planned: list, force: bool, checked, gu
 
 
 def _safe_skill_path_under(resolved_root: Path, name: str) -> Path:
-    """``_safe_skill_path`` for a caller that already resolved the root.
+    """``_safe_skill_path`` with the root already resolved.
 
-    A scan resolves ``<data>/skills`` once and calls this per row.  Resolving
-    the same root again for every row cost a measurable share of the primary
-    read path (docs/24 §D1); the name rule and the containment check are the
-    ones ``_safe_skill_path`` applies, so nothing is skipped to buy the speed.
+    A scan resolves the root once: per-row resolving was a measurable share of
+    the read path (docs/24 §D1).
     """
     try:
         return path_safety.safe_skill_path_under(resolved_root, name)
@@ -669,7 +610,6 @@ def _safe_skill_path_under(resolved_root: Path, name: str) -> Path:
 def _observed_skill_path(
     skills_dir: Path, resolved_root: Path | None, name: str
 ) -> Path:
-    """The contained path for one observed row, reusing a scan's resolved root."""
     if resolved_root is None:
         return path_safety.require_safe_skill_path(skills_dir, name)
     return _safe_skill_path_under(resolved_root, name)
@@ -686,30 +626,20 @@ class Store:
         self.templates_dir = self.data_dir / path_safety.TEMPLATES_DIRNAME
         self.backups_dir = self.data_dir / path_safety.BACKUPS_DIRNAME
         self.db_path = self.data_dir / path_safety.DB_FILENAME
-        # Read endpoints call _init_db() defensively because a Store may be
-        # constructed against a fresh data directory.  Re-running the schema
-        # script for every request turns a read into a SQLite writer and lets
-        # concurrent web requests contend on the database.  Keep that
-        # bootstrap state local to this Store, while the file identity check
-        # still notices a db_rebuild (or an external replacement).
+        # Read endpoints call _init_db() per request. Re-running the schema
+        # script each time would make every read a SQLite writer and contend;
+        # the file identity check still notices a rebuilt or replaced DB.
         self._db_init_lock = threading.Lock()
         self._db_initialized = False
         self._db_identity: tuple[int, int] | None = None
-        # Identity of an index file already proved readable on the read path.
-        # Kept apart from ``_db_identity`` because that one means "schema
-        # bootstrapped", and a read never bootstraps one (docs/24 §D3-4).
+        # Index file already proved readable; not ``_db_identity``, which means
+        # "schema bootstrapped" and a read never bootstraps (docs/24 §D3-4).
         self._db_read_ok: tuple[int, int] | None = None
         self._read_flights: dict = {}
         self._read_flights_lock = threading.Lock()
 
     def _connect(self) -> sqlite3.Connection:
-        """Open the index database, translating driver failures (BUG-1).
-
-        Every database access goes through here, so this is the one seam that
-        guarantees no ``sqlite3.Error`` escapes the Store: ``cli.py`` catches
-        ``(StoreError, ValueError, OSError)`` and would otherwise print a raw
-        "unexpected error: no such table: skills" instead of a clean dialog.
-        """
+        """Open the index database. Every access goes through here (BUG-1)."""
         return _open_index_db(self.db_path)
 
     def _init_db(self) -> None:
@@ -721,22 +651,13 @@ class Store:
     def _check_store_layout(self) -> None:
         """Fail cleanly when the managed layout cannot be used.
 
-        The read path calls this instead of ``_ensure_store_dirs``.  Creating
-        the layout is a write, and a read that repairs the disk on its way to
-        answering is a read that writes (docs/24 §D3-4) -- but silently
-        *ignoring* a broken component is worse still, because the rest of the
-        API keeps answering 200 against a library that cannot be read.  The
-        message names the path and the repair so the condition is actionable
-        from whatever surface reported it.
+        For reads, which must not create or repair anything (docs/24 §D3-4).
         """
         for path in self._managed_layout_dirs():
-            # ``lexists``, not ``exists``: a *dangling* symlink is a broken
-            # layout, and ``exists`` follows the link and reports it absent --
-            # which turned a whole library behind a dangling link into an
-            # apparently empty one.
+            # ``lexists``: ``exists`` reports a dangling symlink as absent, which
+            # would make a library behind one look empty.
             if os.path.lexists(path) and not path.is_dir():
                 raise self._layout_error(path, "a directory")
-        # The index is the one component that must *not* be a directory.
         if self.db_path.is_dir():
             raise self._layout_error(self.db_path, "a file")
         if self.db_path.exists() and not self.db_path.is_file():
@@ -761,15 +682,8 @@ class Store:
     def _open_index_for_read(self) -> sqlite3.Connection | None:
         """Open the index for a read, or return ``None`` when nothing is indexed.
 
-        Deliberately creates nothing: not the data layout, not the database
-        file, and not the schema.  ``sqlite3.connect`` writes a file the moment
-        it is handed a path that does not exist, so the file is probed before
-        the connection is opened rather than after.
-
-        A missing or unusable index means "nothing is installed" to a reader,
-        which is exactly what the filesystem says too; the next write
-        bootstraps it as it always did.  ``doctor()`` is where a lost index is
-        *reported*, so this stays a read.
+        Creates nothing. The file is probed first because ``sqlite3.connect``
+        creates a missing one.
         """
         self._check_store_layout()
         identity = _db_file_identity(self.db_path)
@@ -784,25 +698,15 @@ class Store:
         return self._connect()
 
     def _index_rows(self, query: str, params: tuple = ()) -> list[dict]:
-        """Run one read query, returning ``[]`` when nothing is indexed.
-
-        The seam every read uses so the missing-index case is answered in one
-        place: a read creates nothing, and a store with no index reads exactly
-        like a store with no skills (docs/24 §D3-4).
-        """
+        """Run one read query, returning ``[]`` when nothing is indexed."""
         conn = self._open_index_for_read()
         if conn is None:
             return []
         try:
             return [dict(row) for row in conn.execute(query, params).fetchall()]
         except sqlite3.Error as exc:
-            # The read seam proved only that *a* skills table exists, not that
-            # this query's table or columns do.  A hand-truncated or partially
-            # created index would otherwise escape as a raw driver error --
-            # HTTP 500 with "no such table: history" in the server log, which is
-            # exactly what ``_connect`` promises cannot happen.  The driver's
-            # own wording stays on stderr: it is the useful part for a
-            # maintainer and must not reach the client (D3-1's lesson).
+            # A truncated or partial index passes the skills-table probe. The
+            # driver's wording goes to stderr, never to the client.
             _diagnose("skill index read failed", exc)
             raise StoreError(
                 f"the skill index {self.db_path} cannot answer this read; "
@@ -812,7 +716,6 @@ class Store:
             conn.close()
 
     def _index_has_skill_table(self) -> bool:
-        """Whether the existing index file carries the schema a read needs."""
         try:
             conn = self._connect()
         except StoreError:
@@ -828,12 +731,10 @@ class Store:
         return row is not None
 
     def _ensure_store_dirs(self) -> None:
-        """Create the private data directories needed by Store operations.
+        """Create the private data directories.
 
-        The layout is checked *before* anything is created, so a damaged
-        component is reported as :class:`StoreLayoutError` -- naming the path
-        and its repair -- instead of ``mkdir_private``'s own text, which names
-        an internal path and hands the user no way forward.
+        Layout is checked first so damage raises :class:`StoreLayoutError` with
+        the path and repair.
         """
         self._check_store_layout()
         for path in (
@@ -846,19 +747,14 @@ class Store:
             mkdir_private(path)
 
     def _db_is_current(self) -> bool:
-        """Return whether this Store has already bootstrapped this DB file."""
         return self._db_initialized and _db_file_identity(self.db_path) == self._db_identity
 
     def _initialize_db_if_needed(self) -> None:
-        """Bootstrap a missing or replaced DB under the shared index lock."""
         with self._db_init_lock:
             if self._db_is_current():
                 return
-            # Initialization is the only read-path operation that writes to
-            # SQLite.  Share the existing index lock with mutations and
-            # rebuilds so two Store instances/processes cannot bootstrap the
-            # same file at once.  The lock is re-entrant for callers already
-            # inside create/resync/db_rebuild critical sections.
+            # Same index lock as mutations and rebuilds, so two processes cannot
+            # bootstrap at once. It is re-entrant.
             with mutation_lock(index_lock_path(self.skills_dir)):
                 conn = self._connect()
                 try:
@@ -870,7 +766,6 @@ class Store:
 
     @staticmethod
     def _bootstrap_schema(conn: sqlite3.Connection) -> None:
-        """Create the tables and metadata a fresh data directory needs."""
         with _driver_errors("initialisation"):
             conn.executescript(_SCHEMA)
             conn.execute(
@@ -881,7 +776,7 @@ class Store:
 
     @staticmethod
     def _history(conn: sqlite3.Connection, name: str, action: str) -> int | None:
-        """Add one history row (the caller commits) and return its id."""
+        """The caller commits."""
         return conn.execute(
             "INSERT INTO history (name, action, at) VALUES (?, ?, ?)",
             (name, action, now_iso()),
@@ -892,15 +787,7 @@ class Store:
 
     @staticmethod
     def _commit_history(conn: sqlite3.Connection, name: str, action: str) -> int | None:
-        """Record one history row and commit, returning its row id.
-
-        The write happens here rather than at each call site so a driver
-        failure (BUG-1) is always translated before it can reach a caller that
-        only handles StoreError.  The id is returned so a rollback can remove
-        *this* row (STORE-14): the previous cleanup deleted every ``create``
-        row for the name, so a failed re-create of a once-removed skill erased
-        its original creation record.
-        """
+        """Record one history row, commit, and return its id (for STORE-14 rollback)."""
         try:
             history_id = Store._history(conn, name, action)
             conn.commit()
@@ -918,9 +805,6 @@ class Store:
             self._upsert_row(conn, name, entry)
             conn.commit()
         except sqlite3.Error as exc:
-            # The other half of the BUG-1 seam: a driver failure while writing
-            # the index must surface as the Store error contract, not as a raw
-            # sqlite3 exception on its way to a traceback.
             raise StoreError(f"could not update the skill index: {exc}") from exc
         finally:
             conn.close()
@@ -928,7 +812,6 @@ class Store:
 
     @staticmethod
     def _upsert_row(conn: sqlite3.Connection, name: str, entry: dict) -> None:
-        """Write one skill's index row (insert or reconcile)."""
         row = conn.execute(
             "SELECT status, description, body, category, license, version, disabled "
             "FROM skills WHERE name = ?",
@@ -940,12 +823,8 @@ class Store:
             _update_row(conn, name, entry)
 
     def _scan_dir(self, root: Path) -> list[dict]:
-        # STORE-13: document-less directories are drift the store must see, but
-        # the store's own staging markers are transaction artifacts, not skill
-        # husks -- they are reported by doctor() under their own heading.  The
-        # husks are collected here rather than inside loader.scan_dir because
-        # the store's own index-lock marker name is not a valid skill name, so
-        # the generic name guard would classify it as something else.
+        # STORE-13: husks are collected here, not in loader.scan_dir, whose name
+        # guard would misclassify the store's index-lock marker.
         entries = _without_transaction_artifacts(scan_dir(root))
         entries.extend(self._husk_entries(root))
         return sorted(
@@ -953,13 +832,7 @@ class Store:
         )
 
     def _husk_entries(self, root: Path) -> list[dict]:
-        """Return drift rows for subdirectories of *root* that hold no document.
-
-        A directory named like a skill but without a ``SKILL.md``/
-        ``SKILL.md.disabled`` never reaches the loader (its name may not even
-        pass the canonical-name guard), so it is reported here instead: doctor()
-        then sees the husk an interrupted remove/purge left behind.
-        """
+        """Drift rows for subdirectories that hold no skill document."""
         husks: list[dict] = []
         try:
             children = sorted(path for path in root.iterdir() if path.is_dir())
@@ -979,36 +852,23 @@ class Store:
         return husks
 
     def _skill_names_on_disk(self) -> set[str]:
-        """Names of skill directories that exist on disk right now (STORE-10).
-
-        The index is rebuildable, so every read path filters its rows through
-        the filesystem instead of trusting a row over the tree.
-        """
         try:
             return {path.name for path in self.skills_dir.iterdir() if path.is_dir()}
         except OSError:
             return set()
 
     def init_db(self) -> None:
-        """Create the data directories, tables and metadata if missing."""
         self._init_db()
 
     def resync(self) -> dict:
-        """Rebuild the index from the skills directory tree.
+        """Rebuild the index from the skills tree.
 
-        Holds the skills-directory lock (STORE-12) so a skill created between
-        the scan and the delete pass cannot be reported as ``removed`` while its
-        directory is on disk.  Existing rows keep their ``added_at``; rows whose
-        content changed get a new ``updated_at``; active rows with no directory
-        on disk are removed.  No history entries are written (this is an
-        indexing operation).
+        Existing rows keep ``added_at``. No history entries are written.
         """
         return _with_index_lock(self.skills_dir, self._resync_locked)
 
     def _resync_locked(self) -> dict:
         self._init_db()
-        # STORE-11: repair what a dead or cross-process-interleaved mutation left
-        # behind, so doctor().ok can return to True without hand-deleting files.
         cleared, _failed = _sweep_abandoned_artifacts(self.data_dir)
         if cleared:
             _diagnose(
@@ -1021,8 +881,6 @@ class Store:
         try:
             added, updated, removed = 0, 0, 0
             for name, entry in scanned.items():
-                # STORE-13: a directory with no document is drift, never an
-                # indexable skill.
                 if entry.get("document_missing"):
                     continue
                 row = conn.execute(
@@ -1040,10 +898,8 @@ class Store:
                 if row["name"] not in scanned:
                     conn.execute("DELETE FROM skills WHERE name = ?", (row["name"],))
                     removed += 1
-            # A 'trashed' row left behind by a lost restore/purge race has no
-            # trash directory and no live directory: nothing on the filesystem
-            # can ever reactivate it, so no other pass would repair it and
-            # doctor() would report drift forever.  Reconcile those rows here.
+            # A 'trashed' row left by a lost restore/purge race has no copy to
+            # reactivate it, so doctor() would report drift forever.
             for row in conn.execute("SELECT name FROM skills WHERE status = 'trashed'"):
                 if row["name"] in scanned or _has_trash_copy(self.trash_dir, row["name"]):
                     continue
@@ -1059,7 +915,6 @@ class Store:
         return {"added": added, "updated": updated, "removed": removed}
 
     def list(self) -> list[dict]:
-        """Return installed skills (active and disabled) sorted by name."""
         return coalesced_read(
             self._read_flights,
             self._read_flights_lock,
@@ -1074,17 +929,12 @@ class Store:
             "disabled, added_at, updated_at FROM skills "
             "WHERE status = 'active' ORDER BY name"
         )
-        # STORE-10: a row whose directory is gone (a crash between the
-        # filesystem move and the index commit) must not be advertised:
-        # the filesystem is the source of truth, so the index is filtered
-        # by it rather than trusted over it.
+        # STORE-10
         result = [r for r in rows if r["name"] in on_disk]
         resolved_root = self.skills_dir.expanduser().resolve()
-        # The derived-record reuse is bounded, and a scan larger than the bound
-        # evicts every entry before the next pass reaches it -- measured at
-        # 4,300 global skills: 0% reuse on a warm pass and +10.8% over running
-        # with reuse switched off.  So the batch decides once, here, rather than
-        # paying the bookkeeping for nothing (docs/24 §D1).
+        # A scan larger than the reuse bound evicts every entry before the next
+        # pass: measured at 4,300 global skills, 0% warm reuse and +10.8% over
+        # no reuse (docs/24 §D1).
         reuse = document_reuse_worthwhile(len(result))
         for record in result:
             self._observe_index_row(record, resolved_root, reuse=reuse)
@@ -1107,7 +957,6 @@ class Store:
 
     @staticmethod
     def _merge_observed(record: dict, observed: dict, keys: tuple[str, ...]) -> None:
-        """Copy *keys* from a freshly loaded document onto an index row."""
         for key in keys:
             if key in observed:
                 record[key] = observed[key]
@@ -1115,12 +964,7 @@ class Store:
 
     @staticmethod
     def _mark_unaddressable_row(record: dict) -> None:
-        """Mark one index row whose directory name fails the canonical rule.
-
-        Kept beside the read path it serves so a row the tool cannot address is
-        reported rather than silently dropped, and so the attention surfaces
-        that count it keep working (SCOPE-14).
-        """
+        """Reported rather than dropped, so attention counts still see it (SCOPE-14)."""
         record["malformed"] = True
         record["decode_error"] = (
             f"invalid skill name {record['name']!r}: it fails the "
@@ -1132,16 +976,8 @@ class Store:
     ) -> None:
         """Merge live filesystem observations into one ``list()`` row.
 
-        ``resolved_root`` is the already-resolved skills directory a scan
-        computed once; callers outside a scan may omit it.
-
-        SCOPE-15: a rogue index row whose name fails the canonical rule made
-        ``_safe_skill_path`` raise StoreError, and that single row took down
-        ``scan_scope("global")``, ``list_all()`` and ``search_all()`` together
-        while ``list_scopes()`` (filesystem-only) still rendered -- so the UI
-        showed healthy scope counts beside an erroring All list.  Such a row is
-        index residue, not an addressable skill: it is marked and left alone
-        instead of aborting every aggregate.
+        SCOPE-15: an index row whose name fails the canonical rule is marked and
+        left alone; letting it raise took down every aggregate listing.
         """
         record.setdefault("addressable", name_is_addressable(record["name"]))
         if not record["addressable"]:
@@ -1157,12 +993,8 @@ class Store:
     def get(self, name: str) -> dict:
         """Return the full record for a skill, including its body and path.
 
-        ``installed`` reports whether the skill directory exists on disk
-        (STORE-10): an ``active`` row left behind by a crash between the
-        filesystem move and the index commit used to be served as an installed
-        skill, with its stale stored body, while ``doctor()`` called the tree
-        unhealthy.  ``path`` is ``None`` in that case, and callers that need an
-        on-disk document must check ``installed``.
+        ``path`` is ``None`` when ``installed`` is false (an index row with no
+        directory, STORE-10).
         """
         skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         rows = self._index_rows("SELECT * FROM skills WHERE name = ?", (name,))
@@ -1177,7 +1009,6 @@ class Store:
         return result
 
     def search(self, term: str) -> list[dict]:
-        """Case-insensitive search over name, description and body."""
         return coalesced_read(
             self._read_flights,
             self._read_flights_lock,
@@ -1191,7 +1022,7 @@ class Store:
             "SELECT name, description, category, license, version, disabled, "
             "updated_at, body FROM skills WHERE status = 'active' ORDER BY name",
         )
-        # STORE-10: only search what the filesystem still holds.
+        # STORE-10
         records = [r for r in rows if r["name"] in on_disk]
         if not term:
             return [{k: v for k, v in record.items() if k != "body"} for record in records]
@@ -1214,9 +1045,7 @@ class Store:
         metadata_extra: dict | None = None,
         body: str | None = None,
     ) -> dict:
-        # The shared index lock serializes this mutation with resync()/
-        # db_rebuild(), which otherwise scanned before the change and deleted
-        # the new row after it (STORE-12).
+        # STORE-12
         return _with_index_lock(
             self.skills_dir,
             self._create_unlocked,
@@ -1232,15 +1061,11 @@ class Store:
         )
 
     def _create_unlocked(self, name: str, description: str, **fields) -> dict:
-        """Create a new skill from the :data:`~skillsmgr.skill_create.SKILL_FIELDS` and ``metadata_extra``."""
         name, description = new_skill_fields(name, description, fields.get("compatibility"))
         skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         if skill_dir.exists():
             raise StoreError(f"skill '{name}' already exists")
-        # BUG-1: every other public entry point bootstraps the schema; without
-        # this the first-ever mutation on a fresh data dir raised a raw
-        # sqlite3.OperationalError('no such table: skills'), and the rollback
-        # in the handler below failed the same way.
+        # BUG-1: a first-ever mutation on a fresh data dir has no schema.
         self._init_db()
 
         content = new_skill_document(name, description, normalize_tools=True, **fields)
@@ -1263,12 +1088,10 @@ class Store:
     def _rollback_failed_create(
         self, name: str, skill_dir: Path, history_id: int | None
     ) -> None:
-        """Undo a failed ``create``: its own history row, its index row, its tree.
+        """Undo a failed ``create``.
 
-        STORE-14: the history delete used to match every ``create`` row for the
-        name, so a failed re-create of a once-removed skill erased the original
-        creation record.  Only the row this attempt inserted (``history_id``) is
-        removed.
+        STORE-14: remove only the history row this attempt inserted, not earlier
+        ``create`` rows for the name.
         """
         try:
             conn = self._connect()
@@ -1308,19 +1131,12 @@ class Store:
                 f"{chosen!r}; rename the skill first"
             )
         path_safety.require_safe_skill_path(self.skills_dir, chosen)
-        # Never install a directory that already violates the one-document
-        # invariant: the store would inherit a skill whose next toggle
-        # destroys one of the two documents (STORE-3).  Checked before the
-        # lock so the cheap validation stays outside the critical section.
+        # Checked before the lock: a source with both documents would lose one
+        # at its next toggle (STORE-3).
         reject_conflicting_documents(source, chosen)
-        # The destination's per-skill lock covers the existence check *and* the
-        # copy: without it a concurrent remove() can move the partly-copied
-        # directory to the trash mid-copy, leaving a husk that doctor() still
-        # calls healthy (STORE-2).  The copy itself goes to a staging sibling
-        # and is renamed into place, so the destination never appears
-        # half-populated.  The lock key is derived from the same path create/
-        # edit/remove use; it is resolved before the directory exists, so it
-        # must be computed here rather than inside the helper.
+        # STORE-2: the destination's per-skill lock covers the existence check
+        # and the copy, or a concurrent remove() can trash a half-copied tree.
+        # The key must be computed before the directory exists.
         lock = mutation_lock(index_lock_path(self.skills_dir))
         lock.acquire()
         try:
@@ -1329,15 +1145,13 @@ class Store:
             lock.release()
 
     def _add_unlocked(self, source: Path, chosen: str) -> dict:
-        """Copy a validated *source* skill directory into place."""
         skill_dir = path_safety.require_safe_skill_path(self.skills_dir, chosen)
         if skill_dir.exists():
             raise StoreError(f"skill '{chosen}' already exists")
         self._init_db()
         stage = stage_sibling(skill_dir)
         try:
-            # An added folder is external intake: manager evidence describes a
-            # different install and is never carried in (R2/S2).
+            # External intake never carries manager sidecar evidence (R2/S2).
             shutil.copytree(source, stage, ignore=_archive.ignore_manager_sidecars)
             os.replace(stage, skill_dir)
         except OSError as exc:
@@ -1421,21 +1235,16 @@ class Store:
         return {"name": name, "changed": changed, **edit_receipt(expected, snapshot, content)}
 
     def remove(self, name: str, purge: bool = False) -> dict:
-        """Move a skill to the trash, or permanently delete it with ``purge``."""
         path_safety.require_safe_skill_path(self.skills_dir, name)
-        # Whole-directory moves must serialize with create/edit/restore which
-        # lock the same per-skill path; otherwise a concurrent writer can
-        # strand its temp file inside a trash copy (see atomic_io). A bare
-        # try/finally (no handlers) keeps the complexity ratchet flat.
+        # Whole-directory moves must hold the same per-skill lock as writers, or
+        # a writer can strand its temp file inside a trash copy (see atomic_io).
         return _with_index_lock(self.skills_dir, self._remove_unlocked, name, purge=purge)
 
     def _remove_unlocked(self, name: str, purge: bool = False, *, report_index_failure: bool = False) -> dict:
-        """Move a skill to the trash, or permanently delete it with ``purge``."""
         skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
         if not skill_dir.is_dir():
-            # A row may still record a trashed copy; removing it again would
-            # be a silent no-op claiming success, so fail honestly.  Trash
-            # copies are managed through restore()/purge_trash().
+            # A row may still record a trashed copy; removing it again would be
+            # a silent no-op claiming success.
             raise SkillNotFound(f"skill '{name}' is not installed")
         conn = self._connect()
         try:
@@ -1456,18 +1265,11 @@ class Store:
             conn.close()
 
     def _purge_skill(self, skill_dir: Path, name: str) -> None:
-        """Permanently delete one skill tree and report a clean failure.
+        """Permanently delete one skill tree and report a clean failure (STORE-7).
 
-        ``shutil.rmtree`` used to run in place (STORE-7): a part-way failure
-        (unwritable subdirectory, NFS, ENOTEMPTY) escaped as a raw
-        ``PermissionError`` *after* ``SKILL.md`` had already been unlinked, so
-        the skill stayed listed ``active``, was served by ``get()`` with its
-        stored body, and ``stats()`` counted it -- all while its document was
-        gone.  The tree is displaced first, so the two outcomes are honest:
-          * the whole tree is gone, or
-          * the skill is *not* advertised: either it is untouched (nothing was
-            deleted) or its destroyed husk is parked out of the skills tree and
-            its index row is dropped.
+        The tree is displaced first, so a partial failure never leaves a damaged
+        skill advertised: it is untouched, or parked out of the skills tree with
+        its index row dropped.
         """
         if not skill_dir.is_dir():
             return
@@ -1494,14 +1296,12 @@ class Store:
                     "by doctor()"
                 ) from rollback_exc
             raise StoreError(message)
-        # The document is already gone, so the skill cannot be installed
-        # any more: drop its index row instead of advertising a husk.  The
-        # remnant stays parked under the staging name doctor() reports.
+        # The document is already gone: drop the row. The remnant stays parked
+        # under the staging name doctor() reports.
         self._drop_index_row(name)
         raise StoreError(f"{message}; its remaining tree is parked at {stage}")
 
     def _drop_index_row(self, name: str) -> None:
-        """Delete one skill's index row and history entry after a damaged purge."""
         conn = self._connect()
         try:
             with _driver_errors("purge"):
@@ -1538,9 +1338,6 @@ class Store:
                     raise
             return {"name": name, "snapshot": snapshot}
         skill_dir = _named_skill_entry(self.skills_dir, name)
-        # The whole read-then-move sequence runs under the trash lock so a
-        # concurrent purge_trash() cannot delete the candidate we picked
-        # between listing it and moving it (STORE-5).
         with (
             mutation_lock(index_lock_path(self.skills_dir)),
             mutation_lock(_trash_lock_dir(self.trash_dir)),
@@ -1551,7 +1348,6 @@ class Store:
             return self._restore_unlocked(name, skill_dir, source)
 
     def _restore_unlocked(self, name: str, skill_dir: Path, source: Path) -> dict:
-        """Move a validated trash copy and commit its index row and history together."""
         if os.path.lexists(skill_dir):
             raise StoreError(
                 f"cannot restore '{name}': a skill with that name already exists"
@@ -1571,7 +1367,6 @@ class Store:
         return self._toggle(name, enable=False)
 
     def enable(self, name: str) -> dict:
-        """Rename SKILL.md.disabled back to SKILL.md."""
         return self._toggle(name, enable=True)
 
     def _toggle(self, name: str, *, enable: bool) -> dict:
@@ -1592,7 +1387,6 @@ class Store:
             conn.close()
 
     def trash_list(self) -> list[dict]:
-        """List soft-deleted skills in the trash directory."""
         self._check_store_layout()
         if not self.trash_dir.is_dir():
             return []
@@ -1617,11 +1411,8 @@ class Store:
     def purge_trash(self) -> dict:
         """Permanently delete everything in the trash.
 
-        Every ``rmtree`` runs *before* the index transaction opens (STORE-6):
-        holding one write transaction across the file deletions made every
-        concurrent writer wait out sqlite3's busy timeout and then fail with a
-        raw ``sqlite3.OperationalError``, because the transaction stayed open
-        for as long as the slowest directory removal took.
+        STORE-6: every delete runs before the index transaction opens, or other
+        writers wait out sqlite3's busy timeout.
         """
         if not self.trash_dir.is_dir():
             return {"purged": []}
@@ -1631,7 +1422,6 @@ class Store:
         return {"purged": purged}
 
     def _purge_trash_files(self) -> list[str]:
-        """Delete every validated trash entry, deduping repeated skill names."""
         purged: list[str] = []
         for path, name in _trash_prune_candidates(self.trash_dir):
             self._purge_entry(path)
@@ -1640,7 +1430,6 @@ class Store:
         return purged
 
     def _drop_trash_rows(self, purged: list[str]) -> None:
-        """Delete the index rows of the trash entries that were just removed."""
         if not purged:
             return
         conn = self._connect()
@@ -1652,20 +1441,13 @@ class Store:
             conn.close()
 
     def _purge_entry(self, path: Path) -> None:
-        """Remove one validated trash entry from the filesystem.
-
-        Raises a clean :class:`StoreError` instead of a raw ``OSError``, and
-        leaves the entry's index row untouched: rows are only deleted once the
-        whole trash has been removed, so a failed purge never leaves a skill
-        listed that has no copy anywhere.
-        """
+        """Raises StoreError; the index row is left for the caller to delete."""
         try:
             shutil.rmtree(path)
         except OSError as exc:
             raise StoreError(f"could not purge trash: {exc}") from exc
 
     def _trash_delete_rows(self, conn, names: list[str]) -> None:
-        """Delete the index rows and write the history for purged entries."""
         for name in names:
             conn.execute(
                 "DELETE FROM skills WHERE name = ? AND status = 'trashed'",
@@ -1674,7 +1456,6 @@ class Store:
             self._history(conn, name, "purge")
 
     def stats(self) -> dict:
-        """Return counts, sizes and a category breakdown."""
         return coalesced_read(
             self._read_flights,
             self._read_flights_lock,
@@ -1683,17 +1464,11 @@ class Store:
         )
 
     def _stats_uncached(self) -> dict:
-        """Return counts, sizes and a category breakdown.
-
-        Counts come from the filesystem (STORE-10): a row with no directory is
-        index residue, not an installed skill, and used to be counted ``active``
-        while ``list()`` advertised it and ``get()`` served its stored body.
-        """
+        """Counts come from the filesystem, not the index (STORE-10)."""
         self._check_store_layout()
         return self._stats_from_index(self._skill_names_on_disk())
 
     def _empty_stats(self) -> dict:
-        """The counts a store with nothing indexed reports."""
         return {
             "total": 0,
             "active": 0,
@@ -1739,24 +1514,19 @@ class Store:
     def export(self, dest: str | Path | None = None, full: bool = False) -> Path:
         """Package skills, optionally including trash and templates.
 
-        Atomicity and naming (STORE-8): the archive is streamed into a sibling
-        temp file and moved into place only once it is complete, so a failure
-        can never leave a truncated, manifest-less archive occupying the path
-        of a good one; and a default name is made unique with a ``-<n>``
-        counter, because ``export()`` and ``backup()`` share a one-second
-        timestamp and used to silently overwrite each other.
+        STORE-8: written to a sibling temp file and moved into place only when
+        complete; default names get a ``-<n>`` counter because export() and
+        backup() share a one-second timestamp.
         """
-        # Not ``_init_db()``: an export never reads the index (it scans the
-        # tree), so bootstrapping was pure side effect -- it created the whole
-        # layout and a 32 KB index just to serve a download (docs/24 §D3-3).
+        # Not ``_init_db()``: an export scans the tree and must not bootstrap
+        # the layout or index (docs/24 §D3-3).
         self._check_store_layout()
         default_stem = None
         if dest is None:
             stem = "full-export" if full else "export"
             default_stem = f"{stem}-{stamp()}"
             dest = self.backups_dir.resolve() / f"{default_stem}.tar.gz"
-        # An explicit destination creates only its parent. Web downloads use
-        # private staging and leave no files or directories in backups/.
+        # Web downloads use private staging and leave nothing in backups/.
         requested, dest = _prepare_export_destination(self, dest)
         source_revisions = _archive.export_root_revisions(_export_roots(self, full))
         entries = self._scan_dir(self.skills_dir)
@@ -1805,13 +1575,11 @@ class Store:
             raise
 
     def backup(self, dest: str | Path | None = None, full: bool = False) -> Path:
-        """Alias of :meth:`export` for backup semantics."""
         return self.export(dest=dest, full=full)
 
     @_checked_archive_lock
     def import_(self, archive: str | Path, force: bool = False, full: bool = False, *,
                 preview: bool = False, plan_id: str | None = None) -> dict:
-        """Install skills and optionally restore full-library data."""
         archive = Path(archive).expanduser()
         if not archive.is_file():
             raise StoreError(f"archive not found: {archive}")
@@ -1825,10 +1593,8 @@ class Store:
             try:
                 archive_plan.extract_import_archive(archive_input, tmp)
             except (tarfile.TarError, zipfile.BadZipFile, EOFError, zlib.error, gzip.BadGzipFile, NotImplementedError, UnicodeError) as exc:
-                # Truncated gzip/tar streams surface as EOFError, zlib.error,
-                # or gzip.BadGzipFile rather than tarfile.TarError; every
-                # malformed archive must fail as a clean StoreError, never as
-                # a raw decompressor exception.
+                # Truncated gzip/tar raises EOFError, zlib.error or BadGzipFile,
+                # not TarError.
                 raise StoreError(f"invalid archive: {exc}") from exc
             manifest_path = tmp / "manifest.json"
             try:
@@ -1854,9 +1620,8 @@ class Store:
                     raise StoreError("The archive preview is stale. Review it again before loading.")
                 self._init_db()
 
-            # All archive and content validation is complete before this first
-            # destination deletion/copy, so force cannot partially apply an
-            # archive that fails later preflight checks.
+            # All validation completes before this first destination change, so
+            # force cannot partially apply a bad archive.
             checked = {(row["place"], row["name"]): row["action"] for row in review["entries"]} if review else None
             guard = partial(archive_plan.check_reviewed_destination, review["_evidence"]) if review else None
             restored_trash: list[str] = []
@@ -1865,8 +1630,7 @@ class Store:
             restored_catalog = False
             if full:
                 _archive.verify_full_skill_hashes(planned)
-                # A full-payload failure raises without an import result. Finish
-                # that rollback group before independently committing any skills.
+                # Finish this rollback group before committing any skills.
                 restored_trash, restored_templates, skipped_full, restored_catalog = _restore_full_entries(
                     self, full_entries, replace=force, checked_entries=checked, check_destination=guard
                 )
@@ -1900,11 +1664,9 @@ class Store:
         )
 
     def _doctor_index_state(self) -> dict:
-        """Everything ``doctor()`` reads out of the index, in one pass.
+        """Everything ``doctor()`` reads from the index.
 
-        A store with no usable index is reported, not repaired: ``db_rows`` is
-        zero, nothing is active or trashed, and ``db_integrity`` says
-        ``unindexed`` so the caller can name the rebuild (docs/24 §D3-4).
+        A missing index is reported as ``unindexed``, not repaired (docs/24 §D3-4).
         """
         conn = self._open_index_for_read()
         if conn is None:
@@ -1936,7 +1698,6 @@ class Store:
             conn.close()
 
     def doctor(self) -> dict:
-        """Audit consistency between the filesystem tree and the database."""
         return coalesced_read(
             self._read_flights,
             self._read_flights_lock,
@@ -1945,14 +1706,9 @@ class Store:
         )
 
     def _doctor_uncached(self) -> dict:
-        """Audit consistency between the filesystem tree and the database.
+        """A read: reports a missing index as drift and never repairs it.
 
-        Doctor is a read, so it does not bootstrap the layout or the index
-        either.  A store with no index is precisely the drift a user runs
-        ``doctor`` to find: it is reported here (``db_rows == 0``, every scanned
-        directory an orphan) rather than quietly repaired behind their back.
-        An empty tree without an index is a healthy first run; an existing
-        unusable index or surviving skill/trash data still needs repair.
+        An empty tree without an index is a healthy first run.
         """
         self._check_store_layout()
         scanned = {e["name"]: e for e in self._scan_dir(self.skills_dir)}
@@ -2029,20 +1785,15 @@ class Store:
         active_names: set[str],
         active_rows: dict[str, dict],
     ) -> dict[str, list[str]]:
-        """Classify filesystem/index drift without reading the database."""
         orphan_dirs = sorted(set(scanned) - active_names)
         stale_rows = sorted(active_names - set(scanned))
-        # Documents that are not valid UTF-8 are reported as their own drift
-        # class (issue #13): the loader keeps the row readable with replacement
-        # characters, so it can match the index byte-for-replacement and would
-        # otherwise be invisible to the body comparison below.
+        # The loader keeps non-UTF-8 documents with replacement characters, so
+        # the body comparison below cannot see them (issue #13).
         undecodable_documents = sorted(
             name for name, entry in scanned.items() if entry.get("decode_error")
         )
-        # Directories holding both SKILL.md and SKILL.md.disabled are a real
-        # defect, not cosmetic drift: the next toggle destroys one document,
-        # and no automatic repair can choose which one the user meant.  Report
-        # them so ``ok`` is False and thereby observable.
+        # The next toggle would destroy one of two documents and no repair can
+        # choose which, so this makes ``ok`` False.
         conflicting_documents = sorted(
             name for name, entry in scanned.items() if entry.get("document_conflict")
         )
@@ -2060,11 +1811,9 @@ class Store:
         }
 
     def db_rebuild(self) -> dict:
-        """Delete the database and rebuild it entirely from the tree.
+        """Delete the database and rebuild it from the tree.
 
-        Runs under the skills-directory lock (STORE-12) so the index is never
-        unlinked while a mutation is mid-flight, and so the rebuild cannot
-        observe a half-applied skill.
+        Holds the index lock so no mutation is half-applied (STORE-12).
         """
         return _with_index_lock(self.skills_dir, self._rebuild_index_locked)
 

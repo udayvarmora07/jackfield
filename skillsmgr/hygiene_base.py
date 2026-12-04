@@ -18,14 +18,12 @@ MAX_GROUP_INSTANCES = 100
 
 MAX_LISTING_CANDIDATES = 25
 MAX_LISTING_OVER_CAP = 50
-#: docs/29 H2: at most this many agents-only names are listed in the bridge
-#: section; the rest are counted as ``omitted``.
+#: docs/29 H2
 MAX_BRIDGE_NAMES = 50
 
 
-# The validator's "very short description" bound; a listed entry below it gives
-# the model almost nothing to route on (SkillReducer, arXiv 2603.29919: 26.4% of
-# 55,315 skills had missing or thin descriptions).
+# The validator's "very short description" bound (SkillReducer, arXiv
+# 2603.29919: 26.4% of 55,315 skills had missing or thin descriptions).
 THIN_DESCRIPTION_CHARS = 20
 
 
@@ -33,12 +31,9 @@ def json_default(value: object) -> str:
     return bounded_text(value)
 
 
-# Per-report memo of resolved instance paths.  ``_identity`` is the sort key
-# of most orderings in this module, so one report resolved the same ~1,760
-# paths about 16,000 times (one ``realpath`` walk each, ~1.9 s of a 7 s
-# report).  The memo lives only for one ``hygiene_report`` call -- it is never
-# a cache across requests, so a symlink changed between two reports is seen by
-# the second one.  Outside a report (``None``) every call resolves afresh.
+# Per-report memo of resolved paths: one report resolved ~1,760 paths about
+# 16,000 times (~1.9 s of 7 s). Never cached across reports, so changed symlinks
+# are seen.
 RESOLVED_IDENTITIES: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
     "hygiene_resolved_identities", default=None
 )
@@ -97,7 +92,7 @@ def record_sort_key(record: dict) -> tuple[str, str, str, str]:
 
 
 def public_instance(record: dict, *, full: bool = True) -> dict:
-    """The bounded public shape of one instance; ``full`` adds hashes, tokens and aliases."""
+    """``full`` adds hashes, tokens and aliases."""
     result = {
         "name": bounded_text(record.get("name", ""), 128),
         "scope": bounded_text(record.get("scope", ""), 128),

@@ -1,15 +1,8 @@
 """Centralized path resolution for Jackfield.
 
-Resolution order for the data base directory:
-  1. $JACKFIELD_DATA       (explicit override, used by tests and power users)
-     $SKILLS_MANAGER_DATA  (the same override under its pre-rename name)
-  2. $XDG_DATA_HOME        (XDG convention)
-  3. ~/.local/share        (default on Linux)
-
-A manager subdirectory is always appended to the resolved base: ``jackfield``
-for new installs. A library created before the rename lives in
-``skills-manager`` and is kept where it is (never moved), so an existing
-``skills-manager`` directory is used whenever no ``jackfield`` one exists.
+Data base order: $JACKFIELD_DATA (or the pre-rename $SKILLS_MANAGER_DATA),
+$XDG_DATA_HOME, ~/.local/share. A pre-rename ``skills-manager`` library is used
+in place, never moved, when no ``jackfield`` one exists.
 """
 
 from __future__ import annotations
@@ -21,13 +14,9 @@ from .path_safety import SKILLS_DIRNAME, tighten_private_root, trusted_root
 
 
 def home_dir() -> Path:
-    """Return the user's home directory, treating an empty ``$HOME`` as unset.
+    """Return the home directory, treating an empty ``$HOME`` as unset.
 
-    SCOPE-17: ``HOME=""`` makes ``Path.home()`` return ``/``, so every agent
-    scope became ``/.claude/skills``, ``/.codex/skills``, … -- roots this tool
-    both reads *and writes*.  An empty or whitespace-only value is a broken
-    environment, not a request to use the filesystem root, so it falls back to
-    the passwd entry the same way an unset variable does.
+    SCOPE-17: ``HOME=""`` makes ``Path.home()`` return ``/``.
     """
     raw = os.environ.get("HOME")
     if raw is not None and raw.strip():
@@ -41,12 +30,7 @@ def home_dir() -> Path:
 
 
 def _absolute(base: Path) -> Path:
-    """Anchor a possibly-relative root so its meaning cannot drift with the CWD.
-
-    SCOPE-17: a relative ``JACKFIELD_DATA``/``XDG_DATA_HOME`` resolved
-    against whatever directory the process happened to start in, so the same
-    environment pointed at different data depending on where the tool was run.
-    """
+    """SCOPE-17: a relative override must not depend on the CWD."""
     return base if base.is_absolute() else (Path.cwd() / base)
 
 
@@ -66,13 +50,7 @@ def data_override() -> str | None:
 
 
 def _manager_dir(base: Path) -> Path:
-    """Pick the manager subdirectory under ``base`` without moving any data.
-
-    ``jackfield`` wins when it exists; otherwise a pre-rename ``skills-manager``
-    library is used in place; otherwise a new install gets ``jackfield``.
-    Whatever is chosen still goes through ``trusted_root``, which resolves a
-    symlink and validates its target exactly as it did before the rename.
-    """
+    """Pick the manager subdirectory under ``base`` without moving any data."""
     current, legacy = base / MANAGER_DIR, base / LEGACY_MANAGER_DIR
     if not os.path.lexists(current) and os.path.lexists(legacy):
         return legacy
@@ -90,18 +68,14 @@ def data_dir() -> Path:
             base = _absolute(Path(xdg).expanduser())
         else:
             base = home_dir() / ".local" / "share"
-    # Validate the selected base itself before appending the manager-owned
-    # subtree.  This rejects broad/shared overrides such as ``/`` or ``/tmp``
-    # even when the final manager directory does not exist yet.
+    # Validate the base before appending, so ``/`` or ``/tmp`` is rejected even
+    # when the manager directory does not exist yet.
     selected = trusted_root(base)
     manager = _manager_dir(selected)
     try:
         return trusted_root(manager)
     except ValueError as exc:
-        # A root created before the ownership control landed is group/world-
-        # writable, so every subcommand fails with no way back.  Tighten it when
-        # it is recognisably ours and owned by us; the repair only ever reduces
-        # access, and anything else falls through to the refusal below.
+        # Upgrade path for a group/world-writable root; only ever reduces access.
         repaired = tighten_private_root(manager)
         if repaired is not None:
             return trusted_root(repaired)

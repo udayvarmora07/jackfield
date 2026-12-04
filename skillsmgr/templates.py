@@ -55,8 +55,7 @@ def create_template(
     templates_dir: Path, name: str, body: str | None = None
 ) -> Path:
     path = template_path(templates_dir, name)
-    # BUG-11: the directory must exist before the lock is taken, or the lock file would be
-    # created inside a directory that does not exist yet.
+    # BUG-11: the directory must exist before the lock is taken.
     templates_dir.mkdir(parents=True, exist_ok=True)
     # Full imports share this directory lock so they can restore an entire
     # template set without keeping one advisory descriptor per file open.

@@ -10,8 +10,7 @@ import unicodedata
 from .colors import COLORS
 from .paths import home_dir
 
-#: C0 controls, DEL, and C1 controls -- the range a terminal interprets as commands. ``\t``
-#: and ``\n`` are replaced too: a table cell carrying one would break the column layout.
+#: C0, DEL and C1 are terminal commands; ``\t`` and ``\n`` would break columns.
 _CONTROL_RANGES = ((0x00, 0x1F), (0x7F, 0x9F))
 _LINE_SEPARATORS = "\u2028\u2029\u0085"
 _REPLACEMENT = "?"
@@ -26,11 +25,7 @@ def err(message: str, stream=None) -> None:
 
 
 def sanitize_text(text: str) -> str:
-    """Skill descriptions and categories come from imported archives and other tools' files,
-    so they are attacker-influenced (CLI-3). A raw ``ESC`` payload could spoof ``list``/``view``
-    output and corrupts column widths, since escapes count towards ``len()``; colors are added
-    separately by this tool.
-    """
+    """Skill fields are attacker-influenced (CLI-3): ``ESC`` could spoof output."""
     if not isinstance(text, str):
         text = str(text)
     out = []
@@ -41,8 +36,7 @@ def sanitize_text(text: str) -> str:
         elif char in _LINE_SEPARATORS:
             out.append(_REPLACEMENT)
         elif unicodedata.category(char) in ("Cf", "Cs"):
-            # Format characters (a bidi override can reorder a whole line) and
-            # lone surrogates have no business in terminal output.
+            # A bidi override can reorder a line; lone surrogates too have no place.
             out.append(_REPLACEMENT)
         else:
             out.append(char)

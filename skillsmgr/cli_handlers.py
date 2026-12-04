@@ -14,8 +14,7 @@ from . import colors
 from . import doctor, effective, evals, install, inventory, paths, scopes, source_update
 from .documents import document_path
 from . import templates as templates_mod
-#: CLI-3: untrusted skill fields come from imported archives, so every printed field passes
-#: through ``sanitize_text`` (as ``_display``).
+#: CLI-3: skill fields are untrusted, so every printed one is sanitized.
 from .cli_output import (
     print_json as _print_json,
     render_table as _render_table,
@@ -40,8 +39,7 @@ EXIT_USAGE = 2
 EXIT_INTERRUPT = 130
 
 
-#: A metadata key is emitted as a bare frontmatter key, so it may not carry a control
-#: character (CLI-2).
+#: CLI-2: a metadata key is emitted bare.
 def parse_metadata(pairs: list[str] | None) -> dict | None:
     if not pairs:
         return None
@@ -198,9 +196,7 @@ def _is_read_only(args) -> bool:
 
 
 def _ensure_index_for(store: Store, args) -> None:
-    """A read command must not bootstrap: recreating the index before ``doctor`` audits would
-    hide a lost index (docs/24 §D3-4). Reads handle an absent index themselves (docs/04).
-    """
+    """A read must not bootstrap the index, or ``doctor`` would not see it was lost (docs/24 §D3-4)."""
     if not _is_read_only(args):
         store.init_db()
 
@@ -271,7 +267,6 @@ def _empty_global_hint(args, scope: str) -> None:
 
 
 def _skill_fields(args) -> dict:
-    """The skill fields a ``create``/``edit`` command line sets."""
     fields = {field: getattr(args, field) for field in SKILL_FIELDS if field != "body"}
     return {**fields, "metadata_extra": parse_metadata(args.metadata), "body": read_body(args)}
 
