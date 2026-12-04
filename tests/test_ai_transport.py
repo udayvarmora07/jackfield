@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from skillsmgr import ai, ai_skills
+from skillsmgr import ai, ai_ledger, ai_skills, ai_transport
 from skillsmgr.atomic_io import register_lock_root
 
 SECRET = "sk-test-0123456789abcdefSECRET"
@@ -74,7 +74,7 @@ class TransportBase(unittest.TestCase):
         self.data.chmod(0o700)
         register_lock_root(self.data)
         self.sleeps = []
-        sleeper = patch.object(ai, "_sleep", side_effect=self.sleeps.append)
+        sleeper = patch.object(ai_transport, "_sleep", side_effect=self.sleeps.append)
         sleeper.start()
         self.addCleanup(sleeper.stop)
 
@@ -108,7 +108,7 @@ class RetryTests(TransportBase):
                           _ok_openai()]
         self.run_one()
         self.assertEqual(self.sleeps[0], 3.0)
-        self.assertLessEqual(self.sleeps[1], ai.MAX_RETRY_WAIT)
+        self.assertLessEqual(self.sleeps[1], ai_transport.MAX_RETRY_WAIT)
 
     def test_client_errors_are_not_retried(self):
         self.configure()
@@ -132,7 +132,7 @@ class RetryTests(TransportBase):
         Scripted.queue = [(500, {}, {"error": "x"})] * 10
         with self.assertRaises(ai.AiError) as caught:
             self.run_one()
-        self.assertEqual(len(Scripted.seen), ai.MAX_RETRIES + 1)
+        self.assertEqual(len(Scripted.seen), ai_transport.MAX_RETRIES + 1)
         self.assertIn("HTTP 500", str(caught.exception))
         self.assertEqual(ai.usage_summary(self.data)["calls"], 0)
 
@@ -155,14 +155,14 @@ class RetryTests(TransportBase):
 
 class ProviderResponseCleanupTests(unittest.TestCase):
     def test_closes_final_and_retryable_http_errors(self):
-        for status, error_type in ((401, ai.AiError), (503, ai._Transient)):
+        for status, error_type in ((401, ai.AiError), (503, ai_transport._Transient)):
             with self.subTest(status=status):
                 body = io.BytesIO(b'{"error":"provider detail"}')
                 url = "https://example.invalid/v1/chat/completions"
                 error = HTTPError(url, status, "provider failure", {"retry-after": "3"}, body)
-                with patch.object(ai._OPENER, "open", side_effect=error):
+                with patch.object(ai_transport._OPENER, "open", side_effect=error):
                     with self.assertRaisesRegex(error_type, "provider detail") as caught:
-                        ai._post_once(url, {}, {}, 1.0)
+                        ai_transport._post_once(url, {}, {}, 1.0)
                 self.assertTrue(body.closed)
                 if status == 503:
                     self.assertEqual(caught.exception.retry_after, 3.0)
@@ -259,16 +259,16 @@ class ThinkingHeadroomTests(TransportBase):
                 self.configure(provider="openai", model=model)
                 Scripted.queue, Scripted.seen = [_ok_openai()], []
                 run = ai.AiRun(self.data, "test")
-                with patch.object(ai, "_reserve_day_tokens", wraps=ai._reserve_day_tokens) as reserve:
+                with patch.object(ai_ledger, "reserve_day_tokens", wraps=ai_ledger.reserve_day_tokens) as reserve:
                     run.ask_json("s", "u", max_output=200)
-                estimate = ai.count_tokens("s")[0] + ai.count_tokens("u")[0] + 200 + ai.THINKING_HEADROOM
+                estimate = ai.count_tokens("s")[0] + ai.count_tokens("u")[0] + 200 + ai_transport.THINKING_HEADROOM
                 self.assertEqual(run.estimated_input, estimate)
                 self.assertEqual(reserve.call_args.args[1], estimate)
-                self.assertEqual(Scripted.seen[0]["body"]["max_completion_tokens"], 200 + ai.THINKING_HEADROOM)
+                self.assertEqual(Scripted.seen[0]["body"]["max_completion_tokens"], 200 + ai_transport.THINKING_HEADROOM)
                 self.assertNotIn("reasoning_effort", Scripted.seen[0]["body"])
 
     def test_existing_reasoning_headroom_is_admitted_and_estimated(self):
-        estimate = ai.count_tokens("s")[0] + ai.count_tokens("u")[0] + 200 + ai.THINKING_HEADROOM
+        estimate = ai.count_tokens("s")[0] + ai.count_tokens("u")[0] + 200 + ai_transport.THINKING_HEADROOM
         for provider, model in (("openai", "gpt-5-mini"), ("anthropic", "claude-haiku-5-5")):
             with self.subTest(provider=provider):
                 self.configure(provider=provider, model=model)
@@ -278,7 +278,7 @@ class ThinkingHeadroomTests(TransportBase):
                 for cap in ("max_run_tokens", "max_day_tokens"):
                     run = ai.AiRun(self.data, "test")
                     run.config[cap] = estimate - 1
-                    with patch.object(ai, "_call") as call:
+                    with patch.object(ai_transport, "call") as call:
                         with self.assertRaises(ai.AiError) as caught:
                             run.ask_json("s", "u", max_output=200)
                     self.assertEqual(caught.exception.code, "ai-budget")
@@ -290,7 +290,7 @@ class ThinkingHeadroomTests(TransportBase):
         self.run_one(max_output=200)
         body = Scripted.seen[0]["body"]
         self.assertEqual(body["output_config"], {"effort": "low"})
-        self.assertEqual(body["max_tokens"], 200 + ai.THINKING_HEADROOM)
+        self.assertEqual(body["max_tokens"], 200 + ai_transport.THINKING_HEADROOM)
 
     def test_older_or_unknown_models_are_sent_unchanged(self):
         for model in ("claude-haiku-4-5", "fake-model"):
@@ -308,7 +308,7 @@ class ThinkingHeadroomTests(TransportBase):
         self.run_one(max_output=200)
         body = Scripted.seen[0]["body"]
         self.assertEqual(body["reasoning_effort"], "low")
-        self.assertEqual(body["max_completion_tokens"], 200 + ai.THINKING_HEADROOM)
+        self.assertEqual(body["max_completion_tokens"], 200 + ai_transport.THINKING_HEADROOM)
 
     def test_thinking_only_cut_off_answer_says_what_happened(self):
         self.configure(provider="anthropic", model="claude-opus-5-5")
@@ -346,7 +346,7 @@ class ThinkingHeadroomTests(TransportBase):
                     ai.AiRun(self.data, "test").ask_text("s", "u", max_output=200)
                 self.assertEqual(caught.exception.code, "ai-budget")
                 self.assertEqual(len(Scripted.seen), 1)
-                self.assertEqual(ai._active_reservations(self.data), 0)
+                self.assertEqual(ai_ledger.active_reservations(self.data), 0)
 
 
 class DayCapReservationTests(TransportBase):
@@ -364,7 +364,7 @@ class DayCapReservationTests(TransportBase):
             run = ai.AiRun(self.data, "a")
             results["a"] = run.ask_json("s", "x " * 2500)
 
-        with patch.object(ai, "_call", side_effect=slow_call):
+        with patch.object(ai_transport, "call", side_effect=slow_call):
             worker = threading.Thread(target=first)
             worker.start()
             self.assertTrue(entered.wait(5))
@@ -375,15 +375,15 @@ class DayCapReservationTests(TransportBase):
             worker.join(5)
         self.assertEqual(caught.exception.code, "ai-budget")
         self.assertEqual(results["a"], {"ok": True})
-        self.assertEqual(ai._active_reservations(self.data), 0)
+        self.assertEqual(ai_ledger.active_reservations(self.data), 0)
         self.assertEqual(ai.usage_summary(self.data)["input_tokens"], 3000)
 
     def test_usage_recorded_by_another_run_is_seen_by_the_next_call(self):
         self.configure(max_day_tokens=5000)
-        with patch.object(ai, "_call", return_value=('{"ok": true}', {"input_tokens": 10, "output_tokens": 1})):
+        with patch.object(ai_transport, "call", return_value=('{"ok": true}', {"input_tokens": 10, "output_tokens": 1})):
             run = ai.AiRun(self.data, "a")
             run.ask_json("s", "short")
-            ai._record_usage(self.data, {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            ai_ledger.record_usage(self.data, {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                                          "input_tokens": 4990, "output_tokens": 0})
             with self.assertRaises(ai.AiError) as caught:
                 run.ask_json("s", "short")
@@ -391,25 +391,25 @@ class DayCapReservationTests(TransportBase):
 
     def test_failed_call_releases_its_reservation(self):
         self.configure()
-        with patch.object(ai, "_call", side_effect=ai.AiError("boom", "ai-provider", 502)):
+        with patch.object(ai_transport, "call", side_effect=ai.AiError("boom", "ai-provider", 502)):
             with self.assertRaises(ai.AiError):
                 ai.AiRun(self.data, "a").ask_json("s", "short")
-        self.assertEqual(ai._active_reservations(self.data), 0)
+        self.assertEqual(ai_ledger.active_reservations(self.data), 0)
 
     def test_stale_and_corrupt_reservations_are_ignored(self):
         self.configure(max_day_tokens=5000)
         path = self.data / "ai" / "reservations.json"
-        path.write_text(json.dumps({"dead": {"tokens": 4999, "at": time.time() - ai.RESERVATION_TTL - 1}}))
-        self.assertEqual(ai._active_reservations(self.data), 0)
+        path.write_text(json.dumps({"dead": {"tokens": 4999, "at": time.time() - ai_ledger.RESERVATION_TTL - 1}}))
+        self.assertEqual(ai_ledger.active_reservations(self.data), 0)
         path.write_text("{not json")
-        self.assertEqual(ai._active_reservations(self.data), 0)
-        with patch.object(ai, "_call", return_value=('{"ok": true}', {"input_tokens": 10, "output_tokens": 1})):
+        self.assertEqual(ai_ledger.active_reservations(self.data), 0)
+        with patch.object(ai_transport, "call", return_value=('{"ok": true}', {"input_tokens": 10, "output_tokens": 1})):
             self.assertEqual(ai.AiRun(self.data, "a").ask_json("s", "short"), {"ok": True})
 
     def test_unwritable_reservation_fails_closed_without_sending(self):
         self.configure()
-        with patch.object(ai, "_store_reservations", side_effect=OSError(28, "No space left on device")), \
-                patch.object(ai, "_call") as call:
+        with patch.object(ai_ledger, "_store_reservations", side_effect=OSError(28, "No space left on device")), \
+                patch.object(ai_transport, "call") as call:
             with self.assertRaises(ai.AiError) as caught:
                 ai.AiRun(self.data, "a").ask_json("s", "short")
         self.assertEqual(caught.exception.code, "ai-settings")

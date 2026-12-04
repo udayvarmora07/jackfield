@@ -17,7 +17,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import ai, cli, paths
+from skillsmgr import ai_settings, cli, paths
 from skillsmgr.registry import RegistryClient
 
 
@@ -123,15 +123,15 @@ class LegacyVariableTests(_Env):
     CUSTOM = {"base_url": "https://models.example.test/v1"}
 
     def _allowed(self) -> bool:
-        return ai._env_key_allowed(self.DEFAULT, self.CUSTOM)
+        return ai_settings._env_key_allowed(self.DEFAULT, self.CUSTOM)
 
     def test_ai_endpoint_opt_in_reads_both_names_and_honours_an_explicit_blank(self):
         self.assertFalse(self._allowed(), "no opt-in, no key to a custom endpoint")
-        os.environ[ai.LEGACY_ENV_KEY_ENDPOINT_VAR] = self.CUSTOM["base_url"]
+        os.environ[ai_settings.LEGACY_ENV_KEY_ENDPOINT_VAR] = self.CUSTOM["base_url"]
         self.assertTrue(self._allowed(), "the pre-rename variable is still read")
-        os.environ[ai.ENV_KEY_ENDPOINT_VAR] = ""
+        os.environ[ai_settings.ENV_KEY_ENDPOINT_VAR] = ""
         self.assertFalse(self._allowed(), "an explicitly blank new variable switches the opt-in off")
-        os.environ[ai.ENV_KEY_ENDPOINT_VAR] = "https://other.example/v1"
+        os.environ[ai_settings.ENV_KEY_ENDPOINT_VAR] = "https://other.example/v1"
         self.assertFalse(self._allowed(), "the new variable wins over the old one")
 
     def test_registry_token_falls_back_to_the_pre_rename_name(self):

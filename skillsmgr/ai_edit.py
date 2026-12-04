@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 
 from . import ai_concise, ai_trials, evals, source_update, trial_stats
-from .ai import AiError, AiRun, _validated_model, untrusted_block
+from .ai import AiError, AiRun, untrusted_block
+from .ai_settings import validated_model
 from .ai_runs import evidence, save_run
 from .ai_parse import answer_field, estimate_flag
 from .atomic_io import is_sha256_hex
@@ -338,7 +339,7 @@ def compare_edit(data_dir: Path, payload: dict) -> dict:
         documents['without_skill'] = ''
     estimate = estimate_flag(payload)
     trials = ai_trials.trial_count(payload.get('trials'))
-    alternate = _validated_model(payload['comparison_model']) if payload.get('comparison_model') else None
+    alternate = validated_model(payload['comparison_model']) if payload.get('comparison_model') else None
     run = AiRun(data_dir, 'compare-edit', estimate_only=estimate)
     if alternate and run.config['model'] == alternate:
         raise AiError('choose a different comparison model', 'ai-input')

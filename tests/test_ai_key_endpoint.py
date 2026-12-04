@@ -18,7 +18,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from skillsmgr import ai  # noqa: E402
+from skillsmgr import ai, ai_settings  # noqa: E402
 
 CUSTOM = "https://attacker.example/v1"
 
@@ -47,19 +47,19 @@ class EnvKeyEndpointTests(unittest.TestCase):
 
     def test_env_key_is_withheld_from_a_custom_endpoint(self):
         self._configure(base_url=CUSTOM)
-        env = {"OPENAI_API_KEY": "sk-env-secret", ai.ENV_KEY_ENDPOINT_VAR: ""}
+        env = {"OPENAI_API_KEY": "sk-env-secret", ai_settings.ENV_KEY_ENDPOINT_VAR: ""}
         with mock.patch.dict("os.environ", env, clear=False):
             with self.assertRaises(ai.AiError) as ctx:
                 ai.resolve_config(self.data)
             settings = ai.public_settings(self.data)
         message = str(ctx.exception)
         self.assertNotIn("sk-env-secret", message)
-        self.assertIn(ai.ENV_KEY_ENDPOINT_VAR, message)
+        self.assertIn(ai_settings.ENV_KEY_ENDPOINT_VAR, message)
         self.assertNotIn("env:", str(settings))
 
     def test_operator_opt_in_allows_exactly_that_endpoint(self):
         self._configure(base_url=CUSTOM)
-        env = {"OPENAI_API_KEY": "sk-env-secret", ai.ENV_KEY_ENDPOINT_VAR: CUSTOM + "/"}
+        env = {"OPENAI_API_KEY": "sk-env-secret", ai_settings.ENV_KEY_ENDPOINT_VAR: CUSTOM + "/"}
         with mock.patch.dict("os.environ", env, clear=False):
             self.assertEqual(ai.resolve_config(self.data)["key"], "sk-env-secret")
         self._configure(base_url="https://other.example/v1")
@@ -69,7 +69,7 @@ class EnvKeyEndpointTests(unittest.TestCase):
 
     def test_a_key_stored_for_the_custom_endpoint_still_works(self):
         self._configure(base_url=CUSTOM, api_key="sk-stored-for-custom-0001")
-        env = {"OPENAI_API_KEY": "sk-env-secret", ai.ENV_KEY_ENDPOINT_VAR: ""}
+        env = {"OPENAI_API_KEY": "sk-env-secret", ai_settings.ENV_KEY_ENDPOINT_VAR: ""}
         with mock.patch.dict("os.environ", env, clear=False):
             self.assertEqual(ai.resolve_config(self.data)["key"], "sk-stored-for-custom-0001")
 
