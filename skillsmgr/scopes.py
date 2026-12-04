@@ -24,6 +24,7 @@ from .diagnostics import diagnose as _diagnose
 from .frontmatter import parse_frontmatter
 from .file_reads import read_regular_file, unique_keys
 from .documents import (
+    ACTIVE_DOCUMENT,
     DOCUMENT_NAMES,
     check_edit_target,
     document_path,
@@ -42,17 +43,14 @@ from . import root_discovery
 from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree
 from .context import active_scope_overlay, active_store
 from .read_flights import coalesced_read
-from .store import (
-    SkillNotFound,
-    Store,
-    StoreError,
-)
+from .errors import SkillNotFound, StoreError
+from .store import Store
 from .native_state import observe_native_entries
 from .search import MAX_SEARCH_LENGTH, rank_results
 from .observations import stamp_provenance
 from .snapshots import begin_document_restore, list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
 from .tokens import aggregate, estimate
-from .names import validate_skill_name
+from .names import require_skill_name, validate_skill_name
 from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
 from .clock import STAMP_FORMAT, iso, parse_scope_trash_name, scope_trash_base
 
@@ -563,7 +561,7 @@ def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: st
 
 
 def _skill_document(entry: dict) -> Path | None:
-    return Path(entry["path"]) / "SKILL.md" if entry.get("path") else None
+    return Path(entry["path"]) / ACTIVE_DOCUMENT if entry.get("path") else None
 
 
 def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
@@ -981,7 +979,7 @@ def create_skill(
                                      compatibility=compatibility, version=version, allowed_tools=allowed_tools, body=body)
         try:
             skill_dir.mkdir(parents=True, exist_ok=True)
-            atomic_write_text(skill_dir / "SKILL.md", content)
+            atomic_write_text(skill_dir / ACTIVE_DOCUMENT, content)
         except OSError as exc:
             shutil.rmtree(skill_dir, ignore_errors=True)
             raise StoreError(f"could not create skill '{name}' safely: {exc}") from exc
@@ -1358,10 +1356,7 @@ def restore_trashed(scope_id: str, name: str, trash_path: str | None = None) -> 
     destination, verified byte for byte, published, and only then retired; a
     failure leaves just the untouched trashed original.
     """
-    try:
-        name = validate_skill_name(name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    name = require_skill_name(name)
     scope = _agent_scope(scope_id)
     candidates = [row for row in scope_trash_list(scope_id) if row["name"] == name]
     entry = _select_trash_entry(candidates, trash_path, scope_id, name)
@@ -1418,10 +1413,8 @@ def _snapshot_sync_target(dest: Path, data_dir: Path, scope_id: str, name: str, 
     if not force:
         return False
     try:
-        active = dest / "SKILL.md"
-        disabled = dest / "SKILL.md.disabled"
-        document = active if active.is_file() else disabled
-        content = document.read_bytes() if document.is_file() else b""
+        document = document_path(dest)
+        content = document.read_bytes() if document is not None else b""
         write_snapshot_bytes(data_dir, scope_id, name, content)
     except OSError as exc:
         raise StoreError(f"could not snapshot skill '{name}' in scope '{scope_id}' safely") from exc
@@ -1468,10 +1461,7 @@ def sync_skill(
     a clean ``StoreError`` (previously a raw ``OSError`` reached the CLI and the
     REST layer as a 500).
     """
-    try:
-        name = validate_skill_name(name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    name = require_skill_name(name)
     src = get_skill(from_scope, name)
     src_dir = Path(src["path"])
     if not src_dir.is_dir():

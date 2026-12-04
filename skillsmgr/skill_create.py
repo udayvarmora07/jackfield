@@ -2,15 +2,12 @@
 
 from .errors import StoreError
 from .frontmatter import FrontmatterError, dump_frontmatter, parse_frontmatter
-from .names import validate_skill_name
+from .names import require_skill_name
 from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 
 
 def new_skill_fields(name: str, description: str, compatibility: str | None) -> tuple[str, str]:
-    try:
-        name = validate_skill_name(name.strip())
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    name = require_skill_name(name.strip())
     description = (description or "").strip()
     if not description:
         raise StoreError("description is required")

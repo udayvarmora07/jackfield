@@ -14,7 +14,7 @@ from .atomic_io import atomic_write_text, mutation_lock
 from .clock import SNAPSHOT_ID_RE, stamp
 from .documents import check_edit_target, read_skill_text_strict
 from .errors import StoreError
-from .names import validate_skill_name
+from .names import require_skill_name
 
 __all__ = [
     "SNAPSHOT_KEEP",
@@ -56,10 +56,7 @@ def stale_snapshots(data_dir: Path) -> list[str]:
 def _check_snapshot_target(scope: str, name: str) -> None:
     if not _SCOPE_ID_RE.fullmatch(scope) or scope in (".", ".."):
         raise StoreError(f"invalid scope {scope!r}")
-    try:
-        validate_skill_name(name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    require_skill_name(name)
 
 
 def write_snapshot(data_dir: Path, scope: str, name: str, text: str) -> str:

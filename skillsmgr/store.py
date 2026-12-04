@@ -34,7 +34,7 @@ from .atomic_io import BACKUP_MARKER, is_temporary_file, is_transaction_artifact
 from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
 from .path_safety import mkdir_private
-from .documents import check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, skill_lock, toggle_document
+from .documents import ACTIVE_DOCUMENT, check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, skill_lock, toggle_document
 from .read_flights import coalesced_read
 from .errors import (  # noqa: F401  (re-exported for compatibility)
     LockTimeoutError,
@@ -43,7 +43,7 @@ from .errors import (  # noqa: F401  (re-exported for compatibility)
     StoreLayoutError,
 )
 from .frontmatter import FrontmatterError, parse_frontmatter
-from .names import validate_skill_name
+from .names import require_skill_name, validate_skill_name
 from .clock import TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
 from .snapshots import (
     SNAPSHOT_KEEP as SNAPSHOT_KEEP,  # re-exported: callers import the snapshot API from here
@@ -798,11 +798,7 @@ def _import_review(skills_dir: Path, archive: Path, force: bool, full: bool, pla
 
 
 def _named_skill_entry(root: Path, name: str) -> Path:
-    try:
-        name = validate_skill_name(name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
-    return root.resolve() / name
+    return root.resolve() / require_skill_name(name)
 
 
 def _check_reviewed_destination(evidence: dict, dest: Path) -> None:
@@ -1448,17 +1444,13 @@ class Store:
         metadata_extra: dict | None = None,
         body: str | None = None,
     ) -> dict:
-        try:
-            canonical_name = validate_skill_name(name.strip())
-        except ValueError as exc:
-            raise StoreError(str(exc)) from exc
         # The shared index lock serializes this mutation with resync()/
         # db_rebuild(), which otherwise scanned before the change and deleted
         # the new row after it (STORE-12).
         return _with_index_lock(
             self.skills_dir,
             self._create_unlocked,
-            canonical_name,
+            name,
             description,
             license=license,
             category=category,
@@ -1501,7 +1493,7 @@ class Store:
         history_id: int | None = None
         try:
             skill_dir.mkdir(parents=True, exist_ok=True)
-            atomic_write_text(skill_dir / "SKILL.md", content)
+            atomic_write_text(skill_dir / ACTIVE_DOCUMENT, content)
             self._upsert_entry(name)
             conn = self._connect()
             try:
@@ -1542,20 +1534,17 @@ class Store:
     def add(self, src: str | Path, name: str | None = None) -> dict:
         """Install an existing skill directory (or SKILL.md file) by copy."""
         source = Path(src).expanduser()
-        if source.is_file() and source.name == "SKILL.md":
+        if source.is_file() and source.name == ACTIVE_DOCUMENT:
             source = source.parent
         if not source.is_dir():
             raise StoreError(f"source is not a directory: {src}")
-        if not (source / "SKILL.md").is_file():
+        if not (source / ACTIVE_DOCUMENT).is_file():
             raise StoreError(
-                f"source must contain SKILL.md (got {source / 'SKILL.md'!s})"
+                f"source must contain {ACTIVE_DOCUMENT} (got {source / ACTIVE_DOCUMENT!s})"
             )
+        chosen = require_skill_name((name or source.name).strip())
         try:
-            chosen = validate_skill_name((name or source.name).strip())
-        except ValueError as exc:
-            raise StoreError(str(exc)) from exc
-        try:
-            data, _ = parse_frontmatter((source / "SKILL.md").read_text(encoding="utf-8"))
+            data, _ = parse_frontmatter((source / ACTIVE_DOCUMENT).read_text(encoding="utf-8"))
         except FrontmatterError:
             data = {}
         if isinstance(data.get("name"), str) and data["name"] != chosen:

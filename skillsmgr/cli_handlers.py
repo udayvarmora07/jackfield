@@ -30,8 +30,10 @@ from .cli_output import (
     home_display as _home_display,
     truncate as _truncate,
 )
-from .store import Store, StoreError
-from .validator import validate_skill, validate_skill_name
+from .errors import StoreError
+from .store import Store
+from .names import require_skill_name
+from .validator import validate_skill
 from .external_scan import scan_options
 from .snapshots import list_snapshots
 from .tokens import estimate, format_tokens, window_name
@@ -124,10 +126,7 @@ def validate_cli_names(args) -> None:
         names.append(getattr(args, "name", ""))
 
     for raw_name in names:
-        try:
-            validate_skill_name(str(raw_name).strip())
-        except ValueError as exc:
-            raise StoreError(str(exc)) from exc
+        require_skill_name(str(raw_name).strip())
 
 
 def validate_cli_combinations(args) -> None:

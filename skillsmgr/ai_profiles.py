@@ -16,7 +16,8 @@ from .ai_parse import estimate_flag
 from .context import bound_store
 from .file_reads import open_directory
 from .loader import scan_dir
-from .store import Store, StoreError
+from .errors import StoreError
+from .store import Store
 from .names import validate_skill_name
 
 MAX_ENTRIES = 10_000

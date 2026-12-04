@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from .errors import StoreError
+
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 MAX_NAME = 64
 #: Windows device names that are never valid skill names.  A module constant:
@@ -38,3 +40,11 @@ def validate_skill_name(name: str) -> str:
     if name.casefold() in _RESERVED_DEVICE_NAMES:
         raise ValueError(f"invalid skill name {name!r}: reserved Windows device name")
     return name
+
+
+def require_skill_name(name: str) -> str:
+    """:func:`validate_skill_name`, refusing with :class:`StoreError` for callers that answer a user."""
+    try:
+        return validate_skill_name(name)
+    except ValueError as exc:
+        raise StoreError(str(exc)) from exc

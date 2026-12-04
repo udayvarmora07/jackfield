@@ -24,7 +24,8 @@ from . import ai, ai_features, ai_skills, batch, doctor, effective, evals, insta
 from .documents import document_text
 from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
-from .store import Store, StoreError, SkillNotFound
+from .errors import SkillNotFound, StoreError
+from .store import Store
 from . import inventory
 from .ai_runs import list_runs, read_run
 from .tokens import DEFAULT_WINDOW, estimate, window_name

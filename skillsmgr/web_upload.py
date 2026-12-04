@@ -11,7 +11,7 @@ from email.utils import collapse_rfc2231_value, unquote
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from .documents import DOCUMENT_NAMES
+from .documents import ACTIVE_DOCUMENT, DOCUMENT_NAMES
 from .errors import StoreError
 from .path_safety import canonical_mkdtemp
 
@@ -230,7 +230,7 @@ def upload_folder(file_parts: list[dict], add_skill: Callable[[Path], dict]) -> 
     skill_files = [
         part
         for part in file_parts
-        if part["filename"] and part["filename"].endswith("SKILL.md")
+        if part["filename"] and part["filename"].endswith(ACTIVE_DOCUMENT)
     ]
     if not skill_files:
         raise StoreError("no SKILL.md files in upload")
@@ -242,7 +242,7 @@ def upload_folder(file_parts: list[dict], add_skill: Callable[[Path], dict]) -> 
     skipped: list[str] = []
     try:
         _write_staged(tmp_root, planned)
-        for skill_file in sorted(tmp_root.rglob("SKILL.md")):
+        for skill_file in sorted(tmp_root.rglob(ACTIVE_DOCUMENT)):
             source_dir = skill_file.parent
             try:
                 result = add_skill(source_dir)

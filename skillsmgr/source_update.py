@@ -42,7 +42,8 @@ from .source_lock import (
     review_local_update,
     source_identity,
 )
-from .store import Store, StoreError, index_lock_path
+from .errors import StoreError
+from .store import Store, index_lock_path
 from .names import validate_skill_name
 from .clock import iso
 from .external_scan import skillspector_evidence

@@ -11,6 +11,7 @@ import re
 import subprocess  # nosec B404 - allowlisted runners are executed with list argv, never a shell.
 from pathlib import Path
 
+from .documents import ACTIVE_DOCUMENT
 from .errors import StoreError
 from .path_safety import canonical_temporary_directory
 from .frontmatter import FrontmatterError, dump_frontmatter, parse_frontmatter
@@ -27,7 +28,8 @@ from .registry import (
     write_registry_review,
 )
 from .risk import risk_file_listing, risk_scan
-from .validator import validate_skill, validate_skill_name
+from .names import validate_skill_name
+from .validator import validate_skill
 from .external_scan import skillspector_evidence
 
 __all__ = [
@@ -344,7 +346,7 @@ def _inspect_staged(name: str, staged: Path, failure: str) -> tuple:
 def _normalized_snapshot(snapshot: dict, name: str) -> tuple[dict, str | None]:
     """Rename the document to the registry slug when the two disagree."""
     try:
-        root_text = next(entry["contents"] for entry in snapshot["files"] if entry["path"] == "SKILL.md")
+        root_text = next(entry["contents"] for entry in snapshot["files"] if entry["path"] == ACTIVE_DOCUMENT)
         frontmatter, body = parse_frontmatter(root_text)
     except (FrontmatterError, StopIteration):
         return snapshot, None
@@ -354,7 +356,7 @@ def _normalized_snapshot(snapshot: dict, name: str) -> tuple[dict, str | None]:
     frontmatter["name"] = name
     files = [dict(entry) for entry in snapshot["files"]]
     for entry in files:
-        if entry["path"] == "SKILL.md":
+        if entry["path"] == ACTIVE_DOCUMENT:
             entry["contents"] = dump_frontmatter(frontmatter, key_order=list(frontmatter)) + body
     normalization = f"frontmatter.name {remote_name!r} normalized to slug {name!r}"
     local = dict(snapshot, files=files, normalization=normalization)
