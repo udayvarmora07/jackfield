@@ -1,4 +1,4 @@
-"""Hermetic regression corpus for the tar import/export contract."""
+"""The tar and ZIP import/export contract."""
 
 import io
 import json
@@ -10,15 +10,16 @@ import tempfile
 import unittest
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
-from threading import Barrier
+from threading import Barrier, Event, Thread
 from types import SimpleNamespace
 from unittest import mock
 
 from skillsmgr import __version__
 from skillsmgr import archive as archive_mod
+from skillsmgr import store as store_mod
 from skillsmgr.archive import (
-    MAX_ARCHIVE_COMPRESSION_RATIO,
     MAX_ARCHIVE_MEMBER_BYTES,
     MAX_ARCHIVE_MEMBERS,
     MAX_ARCHIVE_NESTING,
@@ -81,6 +82,15 @@ def _write_zip(path: Path, members: list[tuple[str, bytes]], *, names=(), symlin
             if name in symlinks:
                 info.external_attr = (0o120777 << 16) | 0x10
             archive.writestr(info, payload)
+
+
+def _refuse_index_writes(store: Store, operation: str, name: str) -> None:
+    """Make the index reject *operation* on one skill's row."""
+    with closing(sqlite3.connect(store.db_path)) as conn, conn:
+        conn.execute(
+            f"CREATE TRIGGER refuse BEFORE {operation} ON skills WHEN NEW.name = '{name}' "
+            "BEGIN SELECT RAISE(ABORT, 'injected index failure'); END"
+        )
 
 
 class ArchiveContractTests(unittest.TestCase):
@@ -576,8 +586,6 @@ class ArchiveContractTests(unittest.TestCase):
                 self.assertEqual(list(self.root.glob("*.skillsmgr-export")), [])
 
     def test_simultaneous_default_backups_in_one_second_publish_distinct_files(self):
-        from skillsmgr import archive as archive_mod
-
         store = self._store()
         store.create("demo", "Concurrent default backup fixture")
         ready = Barrier(2)
@@ -714,7 +722,6 @@ class ArchiveContractTests(unittest.TestCase):
 
         with self.assertRaisesRegex(StoreError, "compression ratio"):
             self._store().import_(archive)
-        self.assertGreater(MAX_ARCHIVE_COMPRESSION_RATIO, 0)
 
     def test_strict_manifest_rejects_missing_and_undeclared_skills(self):
         missing = self.root / "missing.tar.gz"
@@ -837,13 +844,12 @@ class ArchiveContractTests(unittest.TestCase):
         with self.assertRaisesRegex(StoreError, "duplicate"):
             self._store().import_(archive)
 
-    def test_zip_content_is_rejected_even_with_tar_filename(self):
-        archive = self.root / "actually-a-tar.tar.gz"
-        with zipfile.ZipFile(archive, "w") as zipped:
-            zipped.writestr("manifest.json", _manifest().decode("utf-8"))
+    def test_zip_is_recognised_by_content_despite_a_tar_filename(self):
+        archive = self.root / "actually-a-zip.tar.gz"
+        _write_zip(archive, [("skills/demo/SKILL.md", _document("demo"))], names=("demo",))
 
         result = self._store().import_(archive)
-        self.assertEqual(result["imported"], [])
+        self.assertEqual(result["imported"], ["demo"])
 
     def test_malformed_zip_metadata_is_a_clean_store_error(self):
         archive = self.root / "bad-metadata.zip"
@@ -882,16 +888,14 @@ class ArchiveContractTests(unittest.TestCase):
         source.create("new-skill", "New skill", body="new body")
         archive = source.export(self.root / "new-failure.tar.gz")
         target = self._store("target-new")
-        with mock.patch.object(target, "_upsert_row", side_effect=StoreError("injected index failure")):
-            result = target.import_(archive, force=True)
+        _refuse_index_writes(target, "INSERT", "new-skill")
+        result = target.import_(archive, force=True)
         self.assertEqual(result["imported"], [])
-        self.assertTrue(result["skipped"])
+        self.assertIn("injected index failure", result["skipped"][0])
         self.assertFalse((target.skills_dir / "new-skill").exists())
         self.assertEqual(target.list(), [])
 
     def test_failed_stage_copy_preserves_existing_skill(self):
-        # Regression: staging runs before the original destination is moved
-        # aside, so a failed staging copy must never delete the user's skill.
         source = self._store("stage-fail-source")
         source.create("demo", "Replacement", body="new body")
         archive = source.export(self.root / "stage-fail.tar.gz")
@@ -983,8 +987,6 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertEqual(list(target.templates_dir.glob(".skillsmgr-backup.*")), [])
 
     def test_full_payload_interrupt_after_rename_restores_previous_directory(self):
-        from skillsmgr import archive as archive_mod
-
         source = self.root / "incoming"
         source.mkdir()
         (source / "new-file").write_bytes(b"new")
@@ -1012,10 +1014,6 @@ class ArchiveContractTests(unittest.TestCase):
                 self.assertEqual(list(self.root.glob(".skillsmgr-backup.*")), [])
 
     def test_full_payload_restore_failure_reports_original_error_and_keeps_backup(self):
-        # P0 trust gate: a rollback diagnostic must never raise the missing
-        # ``_diagnose`` NameError or erase the only recoverable old payload.
-        from skillsmgr import archive as archive_mod
-
         source_root = self.root / "payload-source"
         source_root.mkdir()
         first_source = source_root / "one.md"
@@ -1280,20 +1278,13 @@ class ArchiveContractTests(unittest.TestCase):
         target = self._store("target")
         target.create("first", "Old first", body="old first body")
         target.create("second", "Old second", body="old second body")
-        real_upsert = target._upsert_row
-
-        def fail_second(conn, name, entry):
-            if name == "second":
-                raise StoreError("injected per-skill commit failure")
-            return real_upsert(conn, name, entry)
-
-        with mock.patch.object(target, "_upsert_row", side_effect=fail_second):
-            result = target.import_(archive, force=True)
+        _refuse_index_writes(target, "UPDATE", "second")
+        result = target.import_(archive, force=True)
 
         self.assertEqual(result["imported"], ["first"])
         self.assertEqual(len(result["skipped"]), 1)
         self.assertIn("second", result["skipped"][0])
-        self.assertIn("injected per-skill commit failure", result["skipped"][0])
+        self.assertIn("injected index failure", result["skipped"][0])
         self.assertEqual(target.get("first")["description"], "New first")
         self.assertEqual(target.get("second")["description"], "Old second")
         self.assertIn("old second body", target.get("second")["body"])
@@ -1390,49 +1381,44 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertTrue(alias.is_symlink())
         self.assertEqual(target.get("owner")["description"], "Keep this skill")
 
-    def test_import_waits_for_the_destination_skill_lock(self):
-        # STORE-4: import_ must take the same per-skill lock as create/edit, or
-        # a force-import displaces and replaces a document while a concurrent
-        # edit() is mid-write -- silently discarding a committed edit while
-        # doctor() still reports healthy.
-        import threading
-
-        from skillsmgr.atomic_io import mutation_lock
-
+    def test_import_waits_for_an_edit_of_the_same_skill(self):
+        # Otherwise a force-import replaces the tree mid-write and the edit is
+        # silently lost.
         source = self._store("source")
         source.create("shared", "Archive version", body="archive body")
         archive = source.export(self.root / "lock.tar.gz")
-
         target = self._store("target")
-        target.create("shared", "Edited version", body="edited body")
+        target.create("shared", "Original version", body="original body")
+        writing, release, imported = Event(), Event(), Event()
+        real_write = store_mod.atomic_write_text
 
-        lock = mutation_lock(target.skills_dir / "shared" / "SKILL.md")
-        lock.acquire()
-        try:
-            done = threading.Event()
+        def paused_write(*args, **kwargs):
+            writing.set()
+            release.wait(timeout=10)
+            return real_write(*args, **kwargs)
 
-            def run_import():
-                target.import_(archive, force=True)
-                done.set()
+        def run_import():
+            target.import_(archive, force=True)
+            imported.set()
 
-            worker = threading.Thread(target=run_import)
-            worker.start()
-            # The importer must block on the lock we hold, not race past it.
-            self.assertFalse(done.wait(0.5), "import ignored the per-skill lock")
-        finally:
-            lock.release()
-        worker.join(timeout=10)
-        self.assertTrue(done.is_set(), "import never completed after the lock was released")
+        with mock.patch.object(store_mod, "atomic_write_text", side_effect=paused_write):
+            editor = Thread(target=target.edit, args=("shared",), kwargs={"description": "Edited version"})
+            editor.start()
+            self.assertTrue(writing.wait(timeout=10))
+            importer = Thread(target=run_import)
+            importer.start()
+            raced = imported.wait(timeout=0.5)
+            release.set()
+            editor.join(timeout=10)
+            importer.join(timeout=10)
+
+        self.assertFalse(raced, "import replaced a skill while it was being edited")
+        self.assertTrue(imported.is_set())
         self.assertEqual(target.get("shared")["description"], "Archive version")
 
     def test_interrupt_during_commit_move_keeps_the_displaced_original(self):
-        # STORE-1: the window in which the user's original lives in the
-        # staging ``.backup`` directory must survive an interrupt. The
-        # rollback used to be ``except Exception``, so a KeyboardInterrupt
-        # escaped it and the caller's staged-root cleanup deleted the only
-        # remaining copy of the skill.
-        from skillsmgr import archive as archive_mod
-
+        # While the original is moved aside it is the only copy; rollback must
+        # run for a KeyboardInterrupt too.
         source = self._store("source")
         source.create("keepme", "Archived copy", body="archived body")
         archive = source.export(self.root / "interrupt.tar.gz")
