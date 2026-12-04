@@ -17,8 +17,8 @@ from pathlib import Path
 from . import hygiene, scopes
 from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import save_run
-from .ai_skills import (_egress, _route, _summarize, build_listing,
-                        generate_prompts, normalize_prompts)
+from .ai_listing import build_listing, egress
+from .ai_routing import generate_prompts, normalize_prompts, route, summarize
 from .ai_parse import bounded_int, estimate_flag, items
 
 MAX_SKILLS = 10
@@ -121,11 +121,11 @@ def fit_budget(data_dir: Path, payload: dict) -> dict:
     short = _shorten(run, chosen)
     names = {e["name"] for e in listing["entries"]}
     prompts = normalize_prompts(generate_prompts(run, listing, list(short), per_skill=3), names)
-    before = _summarize(listing, prompts, [_route(run, listing, prompts, {}, 0)])
-    after = _summarize(listing, prompts, [_route(run, listing, prompts, short, 0)])
+    before = summarize(listing, prompts, [route(run, listing, prompts, {}, 0)])
+    after = summarize(listing, prompts, [route(run, listing, prompts, short, 0)])
     result.update({"status": "estimate" if run.estimate_only else "proposed",
                    "chosen": [c["name"] for c in chosen],
-                   "egress": _egress(listing, len(prompts), [
+                   "egress": egress(listing, len(prompts), [
                        f"The {len(chosen)} largest descriptions are sent to be shortened."], run)})
     if not run.estimate_only:
         proposals = _proposals(chosen, short, _recalls(before), _recalls(after))

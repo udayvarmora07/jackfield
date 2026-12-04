@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_edit, context, source_update
+from skillsmgr import ai, ai_edit, ai_hunks, context, source_update
 from skillsmgr.sidecar_binding import PROVENANCE_FILENAME
 from skillsmgr.store import Store
 
@@ -320,13 +320,13 @@ class HunkBoundTests(unittest.TestCase):
         before = 'x\n' * 2000
         after = ''.join('y\n' if i % 2 else 'x\n' for i in range(2000))
         started = time.monotonic()
-        hunks = ai_edit._hunks(before, after)
+        hunks = ai_hunks.hunks(before, after)
         self.assertLess(time.monotonic() - started, 2)
         self.assertEqual(len(hunks), 1)
-        self.assertEqual(ai_edit._merge(before, after, hunks, {hunks[0]['id']}), after)
-        self.assertEqual(ai_edit._merge(before, after, hunks, set()), before)
+        self.assertEqual(ai_hunks.merge(before, after, hunks, {hunks[0]['id']}), after)
+        self.assertEqual(ai_hunks.merge(before, after, hunks, set()), before)
 
     def test_common_ends_are_not_reported(self):
-        hunks = ai_edit._hunks('a\nb\nc\nd\n', 'a\nB\nc\nd\n')
+        hunks = ai_hunks.hunks('a\nb\nc\nd\n', 'a\nB\nc\nd\n')
         self.assertEqual([(h['line'], h['removed'], h['added']) for h in hunks], [(2, 'b\n', 'B\n')])
-        self.assertEqual(ai_edit._hunks('same\n', 'same\n'), [])
+        self.assertEqual(ai_hunks.hunks('same\n', 'same\n'), [])

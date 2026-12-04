@@ -5,7 +5,7 @@ This owns what a saved ``trigger-test`` result must look like (written by
 """
 from __future__ import annotations
 
-from . import ai_skills
+from . import ai_listing, ai_routing, ai_skills
 from .ai_errors import AiError
 
 
@@ -18,7 +18,7 @@ def _signature(result):
 
 def _listing_names(result):
     listing = result["listing_snapshot"]
-    if not isinstance(listing, list) or not listing or len(listing) > ai_skills.MAX_LISTED:
+    if not isinstance(listing, list) or not listing or len(listing) > ai_listing.MAX_LISTED:
         raise ValueError("invalid listing snapshot")
     names = set()
     for entry in listing:
@@ -42,11 +42,11 @@ def _prompt_counts(row, names, repeats):
     if type(row["answered"]) is not int or row["answered"] != repeats:
         raise ValueError("incomplete prompt")
     for choice, count in choices.items():
-        if choice not in names | {ai_skills.NONE} or type(count) is not int or count < 1:
+        if choice not in names | {ai_routing.NONE} or type(count) is not int or count < 1:
             raise ValueError("invalid choice count")
     if sum(choices.values()) != repeats:
         raise ValueError("inconsistent answer counts")
-    return expected, choices.get(expected or ai_skills.NONE, 0)
+    return expected, choices.get(expected or ai_routing.NONE, 0)
 
 
 def hit_counts(result):
@@ -62,7 +62,7 @@ def hit_counts(result):
     ai_skills._trigger_seed(result["seed"])
     names = _listing_names(result)
     rows = result["prompts"]
-    if not isinstance(rows, list) or not 1 <= len(rows) <= ai_skills.MAX_PROMPTS:
+    if not isinstance(rows, list) or not 1 <= len(rows) <= ai_routing.MAX_PROMPTS:
         raise ValueError("missing prompt observations")
     metrics = {}
     for row in rows:

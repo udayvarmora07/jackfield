@@ -17,7 +17,7 @@ from unittest import mock
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import ai, ai_settings, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
+from skillsmgr import ai, ai_listing, ai_settings, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
 from skillsmgr.store import Store
 from smoke_fixtures import start_server, stop_server
 
@@ -356,7 +356,7 @@ class AiFeatureTests(unittest.TestCase):
     def test_disabled_skills_are_not_listed(self):
         doc = self.home / ".claude/skills/sql-tuning/SKILL.md"
         doc.rename(doc.with_name("SKILL.md.disabled"))
-        listing = ai_skills.build_listing("claude-code")
+        listing = ai_listing.build_listing("claude-code")
         self.assertNotIn("sql-tuning", [e["name"] for e in listing["entries"]])
         self.assertEqual(listing["hidden"], 1)
 

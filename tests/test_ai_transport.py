@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from skillsmgr import ai, ai_ledger, ai_skills, ai_transport
+from skillsmgr import ai, ai_ledger, ai_routing, ai_transport
 from skillsmgr.atomic_io import register_lock_root
 
 SECRET = "sk-test-0123456789abcdefSECRET"
@@ -240,10 +240,10 @@ class CachingTests(TransportBase):
         listing = {"scope": "s", "entries": [{"name": "alpha", "description": "Alpha things."},
                                               {"name": "beta", "description": "Beta things."}]}
         answer = _ok_anthropic(text='{"answers": []}')
-        for count, cached in ((ai_skills.BATCH, False), (ai_skills.BATCH + 1, True)):
+        for count, cached in ((ai_routing.BATCH, False), (ai_routing.BATCH + 1, True)):
             Scripted.queue, Scripted.seen = [answer] * 3, []
             prompts = [{"id": f"p{i}", "text": f"request {i}", "expected": None} for i in range(count)]
-            ai_skills._route(ai.AiRun(self.data, "trigger-test"), listing, prompts, {}, 0)
+            ai_routing.route(ai.AiRun(self.data, "trigger-test"), listing, prompts, {}, 0)
             first = Scripted.seen[0]["body"]["messages"][0]["content"]
             self.assertEqual(isinstance(first, list), cached, count)
             if cached:

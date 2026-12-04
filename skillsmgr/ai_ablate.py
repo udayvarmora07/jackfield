@@ -26,7 +26,7 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
-from . import ai_concise, ai_evals, ai_runs, ai_trials, evals, source_update, trial_stats
+from . import ai_concise, ai_evals, ai_hunks, ai_runs, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun
 from .ai_runs import evidence, save_run
 from .ai_parse import bounded_int, estimate_flag
@@ -174,9 +174,8 @@ def _stage_removal(store, target, files, directories, digest, primary, prefix, b
     disk = proposed.replace('\n', '\r\n') if prefix.endswith('\r\n') else proposed
     review = ai_concise._stage(store.data_dir, target, files, directories, digest, primary, prefix,
                                {'body': disk, 'references': []}, local_edit=True, provenance=provenance)
-    from .ai_edit import _public_hunks
     return {'review': review, 'current': body, 'proposed': proposed, 'provenance': provenance,
-            'hunks': _public_hunks(body, proposed), 'tree_hash': digest, 'target': target}
+            'hunks': ai_hunks.public_hunks(body, proposed), 'tree_hash': digest, 'target': target}
 
 
 _FILLER = ('This paragraph is neutral filler of the same length as the removed text. '

@@ -10,7 +10,7 @@ from pathlib import Path
 from . import adapters, catalog, scopes
 from .ai import AiError, AiRun, untrusted_block
 from .ai_concise import _guard_available
-from .ai_skills import DESCRIPTION_CAP, _listing_text
+from .ai_listing import DESCRIPTION_CAP, listing_text
 from .ai_runs import save_run
 from .ai_parse import estimate_flag
 from .context import bound_store
@@ -171,7 +171,7 @@ def _skills(data_dir: Path, scope: str) -> list[dict]:
         if not _usable_record(record) or record['name'] in seen:
             continue
         seen.add(record['name'])
-        skills.append({'name': record['name'], 'description': _redact_description(_listing_text(record))})
+        skills.append({'name': record['name'], 'description': _redact_description(listing_text(record))})
         if len(skills) > MAX_SKILLS:
             raise AiError(f'this scope has more than {MAX_SKILLS} readable skills', 'ai-input')
     return skills

@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import hygiene, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_skills import build_listing
+from .ai_listing import build_listing
 from .ai_runs import save_run
 from .ai_parse import answer_field, bounded_int, clip, estimate_flag, items, quote_in, squash
 
