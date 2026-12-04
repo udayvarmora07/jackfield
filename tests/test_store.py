@@ -377,6 +377,20 @@ class TestSnapshots(IsolatedStoreTestCase):
             [f"body-{i}" for i in range(1, 6)],
         )
 
+    def test_snapshots_written_within_one_second_stay_in_write_order(self):
+        self.store.create("demo", "Original", body="body-0")
+        with mock.patch("skillsmgr.snapshots.stamp", return_value="2026-09-08_00-00-00Z"):
+            for i in range(1, 13):
+                self.store.edit("demo", body=f"body-{i}")
+                newest = list_snapshots(self.store.data_dir, "global", "demo")[0]
+                text = read_snapshot(self.store.data_dir, "global", "demo", newest)
+                self.assertEqual(text.rstrip().rsplit("\n", 1)[-1], f"body-{i - 1}")
+        kept = [
+            read_snapshot(self.store.data_dir, "global", "demo", snap).rstrip().rsplit("\n", 1)[-1]
+            for snap in list_snapshots(self.store.data_dir, "global", "demo")
+        ]
+        self.assertEqual(kept, [f"body-{i}" for i in range(11, 6, -1)])
+
 
 class TestValidatorLoaderScopes(unittest.TestCase):
     def test_validator_reads_disabled_file(self):

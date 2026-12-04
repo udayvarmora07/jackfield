@@ -4,6 +4,11 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- Several saves of one skill within a second kept the wrong undo snapshots:
+  the newest could be deleted and "restore the latest" could return an older one.
+
 ### Changed
 
 - Split archive review, derived document caching, registry provenance and

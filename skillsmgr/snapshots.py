@@ -59,6 +59,18 @@ def _check_snapshot_target(scope: str, name: str) -> None:
     require_skill_name(name)
 
 
+def _age(snapshot_id: str) -> tuple[str, int]:
+    """The second written in, then the ``-N`` collision number within it."""
+    return snapshot_id[:19], int(snapshot_id[19:].lstrip("Z-") or 0)
+
+
+def _oldest_first(snap_dir: Path) -> list[Path]:
+    return sorted(
+        (p for p in snap_dir.glob("*.md") if SNAPSHOT_ID_RE.fullmatch(p.stem)),
+        key=lambda p: _age(p.stem),
+    )
+
+
 def write_snapshot(data_dir: Path, scope: str, name: str, text: str) -> str:
     """Retains only the newest five."""
     return write_snapshot_bytes(data_dir, scope, name, text.encode("utf-8"))
@@ -69,10 +81,13 @@ def write_snapshot_bytes(data_dir: Path, scope: str, name: str, content: bytes) 
     snap_dir = path_safety.contained_path(snapshots_root(data_dir), scope, name)
     snap_dir.mkdir(parents=True, exist_ok=True)
     with mutation_lock(snap_dir):
-        snapshot_path = path_safety.unique_child(snap_dir, stamp(), ".md")
-        snap_id = snapshot_path.stem
+        now = stamp()
+        # Never reuse a number that pruning freed: it would sort as the oldest.
+        taken = [_age(p.stem)[1] for p in _oldest_first(snap_dir) if p.stem.startswith(now)]
+        snap_id = f"{now}-{max(taken) + 1}" if taken else now
+        snapshot_path = path_safety.contained_path(snap_dir, f"{snap_id}.md")
         atomic_write_text(snapshot_path, content.decode("latin-1"), encoding="latin-1")
-        files = sorted(snap_dir.glob("*.md"), key=lambda p: p.name)
+        files = _oldest_first(snap_dir)
         while len(files) > SNAPSHOT_KEEP:
             files.pop(0).unlink()
     return snap_id
@@ -84,10 +99,7 @@ def list_snapshots(data_dir: Path, scope: str, name: str) -> list[str]:
     snap_dir = path_safety.contained_path(snapshots_root(data_dir), scope, name)
     if not snap_dir.is_dir():
         return []
-    return sorted(
-        (p.stem for p in snap_dir.glob("*.md") if SNAPSHOT_ID_RE.fullmatch(p.stem)),
-        reverse=True,
-    )
+    return [p.stem for p in reversed(_oldest_first(snap_dir))]
 
 
 def read_snapshot(data_dir: Path, scope: str, name: str, snapshot: str) -> str:
