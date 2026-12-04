@@ -8,20 +8,20 @@ SCRIPT = r"""
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 let calls=[],resolve;
 const components={},ctx={components,sessionStorage:{getItem:()=>null,removeItem:()=>{}},window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:(url,opts)=>{calls.push(JSON.parse(opts.body));return new Promise(r=>resolve=r);}}},console};
-vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});}vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'preferences.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
+vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});}vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'preferences.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'ai-request.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
 const c=ctx.components['ai-center'],h=Object.assign(c.data(),{page:'ai-port',scope:'codex',portName:'example',portTarget:'codex',configured:false});
 for(const [n,f] of Object.entries(c.methods))h[n]=f.bind(h);
 (async()=>{
  let ticks=[]; h.$nextTick=fn=>ticks.push(fn); h.target={scope:'claude-code',name:'handoff'}; h.takeHandoff(); h.portName=''; ticks.shift()(); assert.strictEqual(h.portName,'handoff'); h.scope='codex'; h.portName='example'; h.target=null;
- let p=h.port('local'); assert.strictEqual(calls[0].local_only,true);
+ let p=h.preview('port',true); assert.strictEqual(calls[0].local_only,true);
  h.portTarget='gemini'; resolve({name:'example',target:'codex',facts:[{}]}); await p; assert.strictEqual(h.ported,null);
- p=h.port('local'); resolve({name:'example',target:'gemini',facts:[{}]}); await p; assert.ok(h.ported);
- await h.port('estimate'); assert.strictEqual(calls.length,2);
- h.configured=true; p=h.port('estimate'); assert.strictEqual(calls[2].estimate,true); assert.strictEqual(calls[2].reviewed,true);
+ p=h.preview('port',true); resolve({name:'example',target:'gemini',facts:[{}]}); await p; assert.ok(h.ported);
+ await h.preview('port'); assert.strictEqual(calls.length,2);
+ h.configured=true; p=h.preview('port'); assert.strictEqual(calls[2].estimate,true); assert.strictEqual(calls[2].reviewed,true);
  resolve({scope:'codex',name:'example',target:'gemini',run:{}}); await p; assert.ok(h.portEstimate);
- h.portTarget='codex'; await h.port('send'); assert.strictEqual(calls.length,3);
- h.page='ai-explain'; h.explainName='example'; p=h.explain('local'); assert.strictEqual(calls[3].local_only,true);
- h.page='ai-port'; h.clearExplain(); resolve({name:'example',findings:[]}); await p; assert.strictEqual(h.explained,null);
+ h.portTarget='codex'; await h.send('port'); assert.strictEqual(calls.length,3);
+ h.page='ai-explain'; h.explainName='example'; p=h.preview('explain',true); assert.strictEqual(calls[3].local_only,true);
+ h.page='ai-port'; h.clear('explain'); resolve({name:'example',findings:[]}); await p; assert.strictEqual(h.explained,null);
 })().catch(e=>{console.error(e);process.exitCode=1});
 """
 

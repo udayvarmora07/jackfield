@@ -1,7 +1,8 @@
 /* Discovery, simulation, and selected local trace evidence for one skill. */
 (function () {
   "use strict";
-  const { api, post, enc } = window.SkillManagerDomain;
+  const { api, enc } = window.SkillManagerDomain;
+  const { confirmedRequest, savePromptSet } = window.JackfieldAi;
   const TRACE_LIMIT = 512 * 1024;
   const OPEN_CODE_EVENTS = new Set(["step_start", "step_finish", "text", "tool_use", "reasoning"]);
 
@@ -27,15 +28,17 @@
   const AiDiagnostic = {
     props: { copy: Object, agentLabel: String, records: Array, editable: Boolean },
     emits: ["repair"],
+    mixins: [confirmedRequest("/api/ai/trigger-test")],
     data() { return { agents: [], consumer: this.copy.record.consumer || "", project: "", report: null,
-      prompt: "", wanted: true, estimate: null, result: null, key: "", busy: false, error: "",
-      trace: null, traceError: "", traceSequence: 0, saved: "" }; },
+      prompt: "", wanted: true, trace: null, traceError: "", traceSequence: 0, saved: "" }; },
     computed: {
       inputKey() { return JSON.stringify([this.prompt.trim(), this.wanted]); },
+      canRequest() { return !!this.prompt.trim(); },
       entry() { return this.report?.skills?.[this.copy.name]; },
       duplicates() { return this.records.filter(row => row.name === this.copy.name && row.scope === this.copy.scope).length; },
       choices() { return Object.entries(this.result?.prompts?.[0]?.choices || {}); },
     },
+    watch: { result() { this.saved = ""; } },
     async mounted() {
       try {
         const response = await api("/api/workspaces");
@@ -54,23 +57,12 @@
         finally { this.busy = false; }
       },
       promptRows() { return [{ text: this.prompt.trim(), expected: this.wanted ? this.copy.name : null }]; },
-      async simulate(estimate) {
-        if (this.busy || !this.prompt.trim() || (!estimate && this.key !== this.inputKey)) return;
-        this.busy = true; this.error = ""; this.result = null; this.saved = "";
-        const key = this.inputKey;
-        try {
-          const answer = await post("/api/ai/trigger-test", { scope: this.copy.scope, prompts: this.promptRows(), repeats: 3, estimate });
-          if (key !== this.inputKey) return;
-          if (estimate) { this.estimate = answer; this.key = key; }
-          else this.result = answer;
-        } catch (error) { this.error = error.message; }
-        finally { this.busy = false; }
-      },
+      requestBody(estimate) { return { scope: this.copy.scope, prompts: this.promptRows(), repeats: 3, estimate }; },
       async saveCase() {
         if (this.busy || !this.result || this.key !== this.inputKey) return;
         this.busy = true; this.error = "";
         try {
-          await post("/api/ai/prompt-sets", { scope: this.copy.scope, prompts: this.promptRows() });
+          await savePromptSet(this.copy.scope, this.promptRows());
           this.saved = "Saved to this scope’s regression prompts.";
         } catch (error) { this.error = error.message; }
         finally { this.busy = false; }
@@ -114,11 +106,11 @@
         <label class="tp-field">Request<textarea class="field instance-create-body" rows="3" maxlength="600" :disabled="busy" v-model="prompt"></textarea></label>
         <label class="tp-check"><input type="checkbox" :disabled="busy" v-model="wanted"> This request should select {{ copy.name }}</label>
         <div class="tp-acts">
-          <button type="button" class="btn btn-line btn-sm" :disabled="busy || !prompt.trim()" @click="simulate(true)">Preview simulation</button>
+          <button type="button" class="btn btn-line btn-sm" :disabled="busy || !prompt.trim()" @click="request(true)">Preview simulation</button>
           <button type="button" class="btn btn-line btn-sm" v-if="editable" :disabled="!prompt.trim() || busy" @click="$emit('repair', prompt.trim())">Edit skill using this request</button>
         </div>
         <div v-if="estimate && key === inputKey && !result" class="ai-confirm">
-          <p v-for="(line,i) in estimate.egress" :key="i">{{ line }}</p><button type="button" class="btn btn-ink btn-sm" :disabled="busy" @click="simulate(false)">Send and simulate</button>
+          <p v-for="(line,i) in estimate.egress" :key="i">{{ line }}</p><button type="button" class="btn btn-ink btn-sm" :disabled="busy" @click="request(false)">Send and simulate</button>
         </div>
         <div v-if="result && key === inputKey" class="ai-confirm">
           <p>Simulated {{ result.repeats }} times with {{ result.run.model }}. This scope supplied {{ result.listed }} skill descriptions.</p>
