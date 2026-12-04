@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .ai_errors import AiError
+from .ai_ledger import ai_dir
 from .atomic_io import atomic_write_text
 from .file_reads import read_regular_file
 from .path_safety import mkdir_private
@@ -40,7 +41,7 @@ def read_ai_json(path: Path) -> dict:
 
 
 def runs_dir(data_dir: Path) -> Path:
-    return Path(data_dir) / "ai" / "runs"
+    return ai_dir(data_dir) / "runs"
 
 
 def evidence(result: dict, *omit: str) -> dict:

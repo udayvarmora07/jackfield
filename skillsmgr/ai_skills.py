@@ -24,6 +24,7 @@ from pathlib import Path
 from . import scopes
 from .ai import AiRun, untrusted_block
 from .ai_errors import AiError
+from .ai_ledger import ai_dir
 from .ai_listing import build_listing, egress
 from .ai_parse import estimate_flag, items
 from .ai_routing import (MAX_PROMPTS, NONE, clean_text, generate_prompts,
@@ -131,7 +132,7 @@ MAX_SAVED = 500
 def _prompt_set_path(data_dir: Path, scope_id: str) -> Path:
     if not isinstance(scope_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9:._-]{0,127}", scope_id):
         raise AiError("invalid scope id", "ai-input")
-    return Path(data_dir) / "ai" / "prompt-sets" / f"{scope_id.replace(':', '_')}.json"
+    return ai_dir(data_dir) / "prompt-sets" / f"{scope_id.replace(':', '_')}.json"
 
 
 def read_prompt_set(data_dir: Path, scope_id: str) -> dict:
