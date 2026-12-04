@@ -27,14 +27,17 @@ _SYSTEM = (
 )
 
 
+def _offered(record: dict) -> bool:
+    return not (record.get("disabled") or unreadable(record) or record.get("link_escape"))
+
+
 def _library(scope_id: str) -> dict[str, dict]:
     """``name -> {description, scopes}`` for enabled, readable skills."""
     records = scopes.list_all() if scope_id == "all" else scopes.scan_scope(scope_id)
     library: dict[str, dict] = {}
     for record in records:
         name = record.get("name")
-        if (not isinstance(name, str) or record.get("disabled") or unreadable(record)
-                or record.get("link_escape")):
+        if not isinstance(name, str) or not _offered(record):
             continue
         entry = library.setdefault(name, {"description": "", "scopes": []})
         if not entry["description"] and isinstance(record.get("description"), str):
