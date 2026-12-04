@@ -794,8 +794,9 @@ class BodyLazyLoadTests(unittest.TestCase):
         center = (V2 / "ai-center.js").read_text(encoding="utf-8")
         ids = set(re.findall(r'id: "(ai-[a-z-]+)"', model)) - {"ai-settings"}
         self.assertTrue(ids)
-        heading_map = re.search(r"<h1[^>]*>\{\{ (\{[^}]*\})\[page\]", center).group(1)
-        self.assertEqual(ids - set(re.findall(r"'(ai-[a-z-]+)':", heading_map)), set())
+        self.assertRegex(center, r"<h1[^>]*>\{\{ toolName\(page\) \|\| 'AI assist' \}\}")
+        for tool in ids:
+            self.assertRegex(model, r'id: "' + tool + r'", name: "[^"]+"')
 
     def test_a_dropped_backup_must_look_like_an_archive(self):
         out = self._app_with_api("""

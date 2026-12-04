@@ -129,7 +129,9 @@
     methods: {
       /* The page's one-line purpose, from the shared tool catalog, so a page
        * reached with AI off still says what it is for. */
-      toolLede(id) { const item = (window.SkillsV2Model.toolItems || []).find((t) => t.id === id); return item ? item.text : ""; },
+      toolItem(id) { return (window.SkillsV2Model.toolItems || []).find((t) => t.id === id); },
+      toolName(id) { return this.toolItem(id)?.name || ""; },
+      toolLede(id) { return this.toolItem(id)?.text || ""; },
       pct,
       fmt(n) { return n == null ? "–" : window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
       relationTone(r) { return { "same-purpose": "bad", overlapping: "warn", uncertain: "note", distinct: "ok" }[r] || "off"; },
@@ -585,7 +587,7 @@
       </template>
 
       <template v-else-if="!configured && settings && page !== 'ai-conflicts' && page !== 'ai-port' && page !== 'ai-explain'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ {'ai-concise':'Shorten a skill','ai-explain':'Explain risk findings','ai-port':'Porting notes','ai-ask':'Ask your library','ai-draft':'Draft a skill','ai-profile':'Suggest a profile','ai-trigger':'Trigger test','ai-improve':'Improve a description','ai-overlap':'Overlap check','ai-budget':'Fit the listing budget','ai-evals':'Does it help?','ai-ablate':'Does it earn its place?','ai-conflicts':'Contradiction check'}[page] || 'AI assist' }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) || 'AI assist' }}</h1>
         <p class="lede">{{ toolLede(page) }}</p>
         <section class="card tp-panel ai-off" aria-labelledby="ai-off-h">
           <h2 id="ai-off-h">Connect a model to use this tool</h2>
