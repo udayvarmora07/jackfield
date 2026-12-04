@@ -71,8 +71,8 @@
 
   function copyOf(record) {
     /* observedStateFor() ranks `invalid` above `linked`, but a refused symlink
-     * is badged first (observedStateKeys): the agent reads it, this app will not
-     * follow it, so "Linked elsewhere" is the truer description. */
+     * is shown as linked: the agent reads it, this app will not follow it, so
+     * "Linked elsewhere" is the truer description. */
     const obs = D.observeRecord(record);
     const undecodable = /utf-?8|codec|decode/i.test(String(record.decode_error || ""));
     const state = obs.linkEscape ? "linked" : obs.notAddressable ? "unaddressable" : undecodable ? "undecodable" : D.observedStateFor(record);

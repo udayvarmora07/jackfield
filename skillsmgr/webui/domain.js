@@ -129,19 +129,6 @@ function formatDate(value, locale, options) {
   return dateFormatter(locale === "system" ? undefined : locale, options).format(value);
 }
 
-/* The API gives us observations, not a resolver. Keep the vocabulary here so
- * the Library can name the consumer/workspace and the state it actually saw
- * without implying precedence, deployment, or a desired state. */
-const OBSERVED_STATE_LABELS = Object.freeze({
-  active: "Active",
-  disabled: "Disabled",
-  invalid: "Invalid",
-  malformed: "Malformed",
-  linked: "Linked outside root",
-  unaddressable: "Unaddressable",
-  divergent: "Divergent",
-});
-
 /* One reader for the several shapes the API uses for the same observation:
  * a top-level flag (`malformed`, `decode_error`, `addressable`, `disabled`) and
  * the backend's `instance_states` vocabulary. Every surface that decides what
@@ -195,22 +182,6 @@ function observedStateFor(record) {
   if (observed.notAddressable) return "unaddressable";
   if (observed.isDisabled) return "disabled";
   return "active";
-}
-
-/* The badges a Library row shows. The backend's `invalid` and a malformed or
- * undecodable document are one observation to a reader, so both render as
- * "Malformed" here; Quality keeps the finer distinction via observedStateFor.
- * A refused symlink gets its own badge because it has a different remedy. */
-function observedStateKeys(record, options = {}) {
-  const observed = observeRecord(record);
-  const out = [];
-  if (observed.linkEscape) out.push("linked");
-  else if (observed.malformedDocument) out.push("malformed");
-  if (observed.notAddressable) out.push("unaddressable");
-  if (observed.isDisabled) out.push("disabled");
-  if (!out.length) out.push("active");
-  if (options.divergent && !out.includes("divergent")) out.push("divergent");
-  return out;
 }
 
 /* Skill documents are untrusted. Render Markdown tokens only, keep HTML as
@@ -340,16 +311,13 @@ function archiveImportSummary(result) {
 }
 
 window.SkillManagerDomain = Object.freeze({
-  withJsonType,
   esc,
   enc,
   api,
   post,
   apiBlob,
-  OBSERVED_STATE_LABELS,
   observeRecord,
   observedStateFor,
-  observedStateKeys,
   numberFormatter,
   dateFormatter,
   formatNumber,

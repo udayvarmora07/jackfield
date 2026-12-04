@@ -75,29 +75,6 @@ class ObservedStateVocabularyTests(unittest.TestCase):
     TRULY_MALFORMED = {"name": "broken", "malformed": True, "decode_error": "undecodable byte at 0x41"}
     FINE = {"name": "fine"}
 
-    def test_a_link_escape_is_named_as_a_link_not_as_malformed(self):
-        out = _domain_script(f"""
-console.log(JSON.stringify({{
-  state: D.observedStateFor({json.dumps(self.LINK)}),
-  keys: D.observedStateKeys({json.dumps(self.LINK)}),
-  labels: D.OBSERVED_STATE_LABELS,
-}}));
-""")
-        self.assertEqual(out["state"], "linked")
-        self.assertEqual(out["keys"], ["linked"])
-        self.assertEqual(out["labels"]["linked"], "Linked outside root")
-
-    def test_a_genuinely_malformed_document_still_says_malformed(self):
-        # The distinction must not swallow the state it replaced.
-        out = _domain_script(f"""
-console.log(JSON.stringify({{
-  state: D.observedStateFor({json.dumps(self.TRULY_MALFORMED)}),
-  keys: D.observedStateKeys({json.dumps(self.TRULY_MALFORMED)}),
-}}));
-""")
-        self.assertEqual(out["state"], "malformed")
-        self.assertEqual(out["keys"], ["malformed"])
-
     def test_a_link_escape_is_still_an_unreadable_document(self):
         # Every existing count and predicate keys off `malformedDocument`, so
         # that must stay true. This is a finer reading of one observation, not
@@ -108,25 +85,6 @@ console.log(JSON.stringify({{ malformed: o.malformedDocument, link: o.linkEscape
 """)
         self.assertTrue(out["malformed"])
         self.assertTrue(out["link"])
-
-    def test_a_clean_record_is_still_active(self):
-        out = _domain_script(f"""
-console.log(JSON.stringify({{
-  state: D.observedStateFor({json.dumps(self.FINE)}),
-  keys: D.observedStateKeys({json.dumps(self.FINE)}),
-}}));
-""")
-        self.assertEqual(out["state"], "active")
-        self.assertEqual(out["keys"], ["active"])
-
-    def test_every_state_the_seam_can_return_has_a_label(self):
-        # A key with no label renders as a bare identifier in the UI.
-        states = {"active", "disabled", "invalid", "malformed", "linked",
-                  "unaddressable", "divergent"}
-        labels = _domain_script("console.log(JSON.stringify(D.OBSERVED_STATE_LABELS));")
-        self.assertEqual(set(labels), states)
-        for key in states:
-            self.assertTrue(labels.get(key), f"{key} has no label")
 
 
 class ContextBudgetMeterTests(unittest.TestCase):
