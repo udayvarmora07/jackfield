@@ -14,10 +14,8 @@ def new_skill_fields(name: str, description: str, compatibility: str | None) -> 
     description = (description or "").strip()
     if not description:
         raise StoreError("description is required")
-    if len(description) > MAX_DESCRIPTION:
-        raise StoreError(f"description exceeds {MAX_DESCRIPTION} characters")
-    if compatibility and len(compatibility) > MAX_COMPATIBILITY:
-        raise StoreError(f"compatibility exceeds {MAX_COMPATIBILITY} characters")
+    _check_length("description", description, MAX_DESCRIPTION)
+    _check_length("compatibility", compatibility, MAX_COMPATIBILITY)
     return name, description
 
 
@@ -74,38 +72,39 @@ def edited_skill_text(
         description = description.strip()
         if not description:
             raise StoreError("description cannot be empty")
-        if enforce_limits and len(description) > MAX_DESCRIPTION:
-            raise StoreError(f"description exceeds {MAX_DESCRIPTION} characters")
-    if enforce_limits and compatibility is not None and len(compatibility) > MAX_COMPATIBILITY:
-        raise StoreError(f"compatibility exceeds {MAX_COMPATIBILITY} characters")
-    changed = False
-    updates = {
+    if enforce_limits:
+        _check_length("description", description, MAX_DESCRIPTION)
+        _check_length("compatibility", compatibility, MAX_COMPATIBILITY)
+    changed = _apply_values(data, {
         "description": description,
         "license": license,
         "compatibility": compatibility,
         "version": version,
         "allowed-tools": allowed_tools.strip() if allowed_tools is not None else None,
-    }
-    for key, value in updates.items():
-        if value is not None and data.get(key) != value:
-            data[key] = value
-            changed = True
-    metadata_updates = dict(metadata_extra or {})
-    if category is not None:
-        metadata_updates = {"category": category, **metadata_updates}
-    for key, value in metadata_updates.items():
+    })
+    metadata = {"category": category, **(metadata_extra or {})}
+    if any(value is not None for value in metadata.values()):
         if not isinstance(data.get("metadata"), dict):
             data["metadata"] = {}
-        if data["metadata"].get(key) != value:
-            data["metadata"][key] = value
-            changed = True
+        changed |= _apply_values(data["metadata"], metadata)
     if body is not None:
         if not body.endswith("\n"):
             body += "\n"
-        if body != original_body:
-            original_body = body
-            changed = True
+        changed |= body != original_body
+        original_body = body
     if not changed:
         return text, False
     order = original_keys + [key for key in data if key not in original_keys]
     return dump_frontmatter(data, key_order=order) + original_body, True
+
+
+def _check_length(field: str, value: str | None, limit: int) -> None:
+    if value is not None and len(value) > limit:
+        raise StoreError(f"{field} exceeds {limit} characters")
+
+
+def _apply_values(data: dict, updates: dict) -> bool:
+    """Set the supplied (non-``None``) values; True when any of them was different."""
+    changes = {key: value for key, value in updates.items() if value is not None and data.get(key) != value}
+    data.update(changes)
+    return bool(changes)

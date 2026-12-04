@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 import check_package_data
-from skillsmgr import __version__
+from skillsmgr import __version__, archive, path_safety, paths
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -533,11 +533,9 @@ class ReleaseClaimContractTests(unittest.TestCase):
         self.assertIn("udayvarmora07/jackfield", readme)
         self.assertIn("~/.local/share/skills-manager", readme)
         self.assertIn("skills-manager-threat-model.md", readme)
-        store = (ROOT / "skillsmgr" / "store.py").read_text(encoding="utf-8")
-        self.assertIn('"app": "skills-mgr"', store)
-        self.assertIn('"skills-manager.db"', store)
-        self.assertIn('LEGACY_MANAGER_DIR = "skills-manager"',
-                      (ROOT / "skillsmgr" / "paths.py").read_text(encoding="utf-8"))
+        self.assertEqual("skills-mgr", archive.new_manifest([], full=False)["app"])
+        self.assertEqual("skills-manager.db", path_safety.DB_FILENAME)
+        self.assertEqual("skills-manager", paths.LEGACY_MANAGER_DIR)
 
 
 if __name__ == "__main__":

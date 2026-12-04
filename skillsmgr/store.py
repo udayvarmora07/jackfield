@@ -90,7 +90,6 @@ CREATE INDEX IF NOT EXISTS idx_skills_status ON skills(status);
 """
 
 
-
 def _with_skill_lock(skill_dir: Path, func, *args, **kwargs):
     """Run *func* under the per-skill mutation lock shared with create/edit.
 
@@ -292,6 +291,11 @@ def _export_roots(store: "Store", full: bool) -> tuple[Path, ...]:
 #: The skill-content columns of an index row; ``status`` and the timestamps are
 #: bookkeeping.  Resync, upsert and doctor all compare and write through these.
 _INDEXED_COLUMNS = ("description", "body", "category", "license", "version", "disabled")
+
+
+def _row_outdated(entry: dict, row) -> bool:
+    """Whether a live skill's index row is trashed or holds older content."""
+    return row["status"] != "active" or _content_differs(entry, row)
 
 
 def _content_differs(scanned: dict, indexed) -> bool:
@@ -1196,7 +1200,7 @@ class Store:
         ).fetchone()
         if row is None:
             _insert_row(conn, name, entry)
-        elif row["status"] != "active" or _content_differs(entry, row):
+        elif _row_outdated(entry, row):
             _update_row(conn, name, entry)
 
     def _scan_dir(self, root: Path) -> list[dict]:
@@ -1295,7 +1299,7 @@ class Store:
                 if row is None:
                     _insert_row(conn, name, entry)
                     added += 1
-                elif row["status"] != "active" or _content_differs(entry, row):
+                elif _row_outdated(entry, row):
                     _update_row(conn, name, entry)
                     updated += 1
             for row in conn.execute("SELECT name FROM skills WHERE status = 'active'"):
