@@ -42,19 +42,19 @@ TRIGGER_ROUTER = "trigger-test-v1"
 TRIGGER_EVIDENCE_VERSION = 1
 
 
-def _repeats(value) -> int:
+def repeat_count(value) -> int:
     if value in (None, ""):
         return 1
     return bounded_int(value, 1, MAX_REPEATS, f"repeats must be 1 to {MAX_REPEATS}")
 
 
-def _fingerprint(value) -> str:
+def fingerprint(value) -> str:
     """Hash ordered JSON data independently of dictionary insertion order."""
     encoded = json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
-def _trigger_seed(value) -> int:
+def trigger_seed(value) -> int:
     if value is None:
         return 0
     return bounded_int(value, 0, 4_294_967_295, "seed must be an integer from 0 to 4294967295")
@@ -62,9 +62,9 @@ def _trigger_seed(value) -> int:
 
 def _trigger_provenance(listing: dict, prompts: list, run: AiRun) -> dict:
     return {"version": TRIGGER_EVIDENCE_VERSION, "router": TRIGGER_ROUTER,
-            "prompt_sha256": _fingerprint([[p["text"], p["expected"]] for p in prompts]),
-            "listing_sha256": _fingerprint(listing["entries"]),
-            "endpoint_sha256": _fingerprint(run.config["base_url"])}
+            "prompt_sha256": fingerprint([[p["text"], p["expected"]] for p in prompts]),
+            "listing_sha256": fingerprint(listing["entries"]),
+            "endpoint_sha256": fingerprint(run.config["base_url"])}
 
 
 def _compare_saved_result(payload: dict, source: str) -> bool:
@@ -83,8 +83,8 @@ def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
     names = {e["name"] for e in listing["entries"]}
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, "trigger-test", estimate_only=estimate)
-    repeats = _repeats(payload.get("repeats"))
-    seed = _trigger_seed(payload.get("seed"))
+    repeats = repeat_count(payload.get("repeats"))
+    seed = trigger_seed(payload.get("seed"))
     raw, source = _trigger_prompts(data_dir, run, listing, payload)
     prompts = normalize_prompts(raw, names)
     result = {
@@ -411,7 +411,7 @@ def improve_description(data_dir: Path, payload: dict) -> dict:
         raise AiError(f"{name!r} is not an enabled, readable skill in this scope", "ai-input")
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, "improve-description", estimate_only=estimate)
-    repeats = _repeats(payload.get("repeats"))
+    repeats = repeat_count(payload.get("repeats"))
     count = max(1, min(int(payload.get("candidates") or 2), MAX_CANDIDATES))
     prompts, body = _improve_inputs(run, listing, name, payload)
 

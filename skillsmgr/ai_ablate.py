@@ -70,7 +70,7 @@ def _chosen(listed: list, value):
 
 
 def _library_skill(store, name) -> tuple[dict, ai_concise.Capture, str]:
-    skill_dir = ai_evals._skill_dir(store, name)
+    skill_dir = ai_evals.eval_skill_dir(store, name)
     try:
         target = source_update.resolve_target(store.data_dir, name, 'global', skill_dir)
     except (source_update.SourceUpdateError, TypeError, ValueError) as exc:
@@ -270,7 +270,7 @@ def ablate(store, payload: dict) -> dict:
     skill_dir = Path(target['physical_path'])
     cases = ai_evals._cases(skill_dir, 10 if payload.get('max_cases') is None else payload['max_cases'])
     documents, remaining = _documents(prefix, body, section, _placebo(payload.get('placebo')))
-    prompts = {case['id']: ai_evals._case_prompt(skill_dir, case) for case in cases}
+    prompts = {case['id']: ai_evals.case_prompt(skill_dir, case) for case in cases}
     estimate = estimate_flag(payload)
     run = AiRun(store.data_dir, 'ablate', estimate_only=estimate)
     plan = run.review_plan(payload, [name, digest, None if section is None else

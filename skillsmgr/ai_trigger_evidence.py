@@ -26,7 +26,7 @@ def _listing_names(result):
         if not isinstance(name, str) or not isinstance(description, str) or name in names:
             raise ValueError("invalid listing entry")
         names.add(name)
-    if ai_skills._fingerprint(listing) != result["provenance"]["listing_sha256"]:
+    if ai_skills.fingerprint(listing) != result["provenance"]["listing_sha256"]:
         raise ValueError("listing fingerprint does not match evidence")
     return names
 
@@ -58,8 +58,8 @@ def hit_counts(result):
     for field in ("invalid_answers", "missing_answers"):
         if type(result[field]) is not int or result[field] != 0:
             raise ValueError("incomplete routing evidence")
-    repeats = ai_skills._repeats(result["repeats"])
-    ai_skills._trigger_seed(result["seed"])
+    repeats = ai_skills.repeat_count(result["repeats"])
+    ai_skills.trigger_seed(result["seed"])
     names = _listing_names(result)
     rows = result["prompts"]
     if not isinstance(rows, list) or not 1 <= len(rows) <= ai_routing.MAX_PROMPTS:
@@ -70,7 +70,7 @@ def hit_counts(result):
         metric = metrics.setdefault(expected, {"hits": 0, "answers": 0})
         metric["hits"] += hits
         metric["answers"] += repeats
-    fingerprint = ai_skills._fingerprint([[p["text"], p["expected"]] for p in rows])
+    fingerprint = ai_skills.fingerprint([[p["text"], p["expected"]] for p in rows])
     if fingerprint != result["provenance"]["prompt_sha256"]:
         raise ValueError("prompt fingerprint does not match evidence")
     return metrics

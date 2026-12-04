@@ -33,7 +33,7 @@ MAX_CASES_PER_RUN = 20
 MAX_INPUT_FILE_CHARS = 8_000
 
 
-def _skill_dir(store, name: str) -> Path:
+def eval_skill_dir(store, name: str) -> Path:
     validate_skill_name(name if isinstance(name, str) else "")
     directory = contained_path(store.skills_dir, name)
     if not directory.is_dir():
@@ -52,7 +52,7 @@ def _cases(skill_dir: Path, limit) -> list[dict]:
     return report["cases"][:limit]
 
 
-def _case_prompt(skill_dir: Path, case: dict) -> str:
+def case_prompt(skill_dir: Path, case: dict) -> str:
     parts = [case["prompt"]]
     for entry in case["files"]:
         try:
@@ -137,7 +137,7 @@ def run_evals(store, payload: dict) -> dict:
     payload = payload if isinstance(payload, dict) else {}
     name = payload.get("name")
     trials = trial_count(payload.get("trials"))
-    skill_dir = _skill_dir(store, name)
+    skill_dir = eval_skill_dir(store, name)
     cases = _cases(skill_dir, payload.get("max_cases") or 10)
     body = (skill_dir / "SKILL.md").read_text(encoding="utf-8", errors="replace") \
         if (skill_dir / "SKILL.md").is_file() else ""
@@ -145,7 +145,7 @@ def run_evals(store, payload: dict) -> dict:
         raise AiError("this skill's SKILL.md cannot be read (it may be turned off)", "ai-input")
     run = AiRun(store.data_dir, "eval-run", estimate_only=estimate_flag(payload))
     systems = {"with_skill": system_for(body), "without_skill": system_for("")}
-    prompts = [_case_prompt(skill_dir, case) for case in cases]
+    prompts = [case_prompt(skill_dir, case) for case in cases]
     runs = _by_trial(cases, run_trials(run, prompts, systems, trials), trials)
     result = {"kind": "eval-run", "scope": "global", "name": name, "cases": len(cases), "trials": trials,
               "calls_planned": len(cases) * 2 * trials, "egress": [_egress(run, name, len(cases), trials)]}
