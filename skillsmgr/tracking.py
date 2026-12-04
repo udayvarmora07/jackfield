@@ -506,7 +506,7 @@ def _scope_names(scope: scopes.Scope) -> tuple[str, list[str] | None, bool]:
         if not os.access(scope.base, os.R_OK | os.X_OK):
             return "unreadable", None, False
         problems: list[dict] = []
-        rows = scopes.scan_agent_root(scope, link_roots=scopes._peer_link_roots(scope), collector=problems)
+        rows = scopes.scan_agent_root(scope, link_roots=scopes.peer_link_roots(scope), collector=problems)
     except OSError:
         return "unreadable", None, False
     return "ok", [str(row.get("name")) for row in rows], not problems

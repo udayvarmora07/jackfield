@@ -42,7 +42,7 @@ def empty_catalog() -> dict:
     return {"version": _LEGACY_CATALOG_VERSION, "tags": {}, "profiles": {}}
 
 
-def _identifier(value: object, label: str) -> str:
+def valid_identifier(value: object, label: str) -> str:
     if not isinstance(value, str) or not _IDENTIFIER_RE.fullmatch(value):
         raise CatalogError(f"{label} must contain only letters, digits, '.', '_' or '-' (max 64 chars)")
     return value
@@ -98,7 +98,7 @@ def normalize_catalog(raw: object) -> dict:
         tags[name] = sorted({_tag(value) for value in values}, key=str.casefold)
     profiles: dict[str, dict] = {}
     for profile_name, profile in profiles_raw.items():
-        profile_name = _identifier(profile_name, "profile name")
+        profile_name = valid_identifier(profile_name, "profile name")
         if not isinstance(profile, dict):
             raise CatalogError(f"profile {profile_name!r} must be an object")
         description = profile.get("description", "")
@@ -180,7 +180,7 @@ def update_tags(data_dir: str | Path, names: list[str], operation: str, values: 
 
 
 def save_profile(data_dir: str | Path, name: str, profile: dict) -> dict:
-    name = _identifier(name, "profile name")
+    name = valid_identifier(name, "profile name")
     normalized = normalize_catalog({"version": CATALOG_VERSION, "profiles": {name: profile}})["profiles"][name]
     with mutation_lock(catalog_path(data_dir)):
         catalog = load_catalog(data_dir)
@@ -194,7 +194,7 @@ def save_profile(data_dir: str | Path, name: str, profile: dict) -> dict:
 
 
 def delete_profile(data_dir: str | Path, name: str) -> dict:
-    name = _identifier(name, "profile name")
+    name = valid_identifier(name, "profile name")
     with mutation_lock(catalog_path(data_dir)):
         catalog = load_catalog(data_dir)
         catalog["profiles"].pop(name, None)

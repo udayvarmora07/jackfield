@@ -18,8 +18,8 @@ from .agents import AGENTS
 from .atomic_io import mutation_lock
 from .diagnostics import diagnose
 from .file_reads import FileTooLarge, NotRegularFile, file_revision, read_child_file
-from .native_state import MAX_CONFIG_BYTES, _glob_match, _unique_object
-from .project_config import _open_project
+from .native_state import MAX_CONFIG_BYTES, glob_match, unique_object
+from .project_config import open_project
 from .names import validate_skill_name
 
 
@@ -52,7 +52,7 @@ def _parent(project: Path, agent: str) -> int:
         raise NativeProfileError('Native project writing is unsupported for this agent.')
     if not all(hasattr(os, name) for name in ('O_NOFOLLOW', 'O_DIRECTORY', 'fchmod')):
         raise NativeProfileError('Safe native writes are unavailable on this platform.')
-    fd = _open_project(project)
+    fd = open_project(project)
     folder = _TARGETS[agent][0]
     if folder is not None:
         try:
@@ -94,7 +94,7 @@ def _format(data: bytes | None) -> tuple[dict, tuple]:
         return {}, (2, False, False, True)
     try:
         text = data.decode('utf-8')
-        value = json.loads(text, object_pairs_hook=_unique_object, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+        value = json.loads(text, object_pairs_hook=unique_object, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
         if not isinstance(value, dict):
             raise ValueError()
         for indent in (None, 1, 2, 3, 4, 8, '\t'):
@@ -150,7 +150,7 @@ def _change(config: dict, agent: str, off: list[str]) -> None:
                 raise NativeProfileError('Unexpected permissions value.')
             for name in off:
                 rule = {'action': 'skill', 'resource': name, 'effect': 'deny'}
-                matching = [r for r in rules if r.get('action') == 'skill' and isinstance(r.get('resource'), str) and _glob_match(r['resource'], name)]
+                matching = [r for r in rules if r.get('action') == 'skill' and isinstance(r.get('resource'), str) and glob_match(r['resource'], name)]
                 if not matching or matching[-1].get('effect') != 'deny':
                     rules.append(rule)
             if len(rules) > 256:
@@ -260,7 +260,7 @@ def preview_native(project: Path, agent: str, off: list[str]) -> dict:
 
 
 def _backup_dir(data_dir: Path) -> int:
-    root = _open_project(_canonical_project(data_dir))
+    root = open_project(_canonical_project(data_dir))
     try:
         try:
             os.mkdir('native-backups', 0o700, dir_fd=root)
@@ -390,7 +390,7 @@ def undo_native(backup_id: str, data_dir: Path) -> dict:
         finally:
             os.close(backups)
         try:
-            record = json.loads(raw, object_pairs_hook=_unique_object)
+            record = json.loads(raw, object_pairs_hook=unique_object)
             if record['version'] != 1 or record['state'] not in ('applied', 'recorded') or record['agent'] not in _TARGETS:
                 raise ValueError()
             before = None if record['preimage'] is None else base64.b64decode(record['preimage'], validate=True)

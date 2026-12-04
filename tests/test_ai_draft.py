@@ -85,7 +85,7 @@ class DraftTests(unittest.TestCase):
         scope_patcher = patch.object(ai_draft.scopes, 'scope_by_id', return_value=scope)
         scope_patcher.start()
         self.addCleanup(scope_patcher.stop)
-        peer_patcher = patch.object(ai_draft.scopes, '_peer_link_roots', return_value=())
+        peer_patcher = patch.object(ai_draft.scopes, 'peer_link_roots', return_value=())
         peer_patcher.start()
         self.addCleanup(peer_patcher.stop)
         patcher = patch.object(ai_draft, 'scan_dir', side_effect=lambda *args, **kwargs: list(self.records))

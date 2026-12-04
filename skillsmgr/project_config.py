@@ -31,7 +31,7 @@ def _result(state: str, reason: str) -> dict:
             "rules": [], "total": 0, "omitted": 0, "schema_unknown": False}
 
 
-def _open_project(project: Path) -> int:
+def open_project(project: Path) -> int:
     """Anchor every directory component without following links."""
     if not all(hasattr(os, name) for name in ("O_NOFOLLOW", "O_DIRECTORY")):
         raise OSError("safe directory traversal unavailable")
@@ -45,7 +45,7 @@ def _open_project(project: Path) -> int:
 def _read_config(project: Path) -> bytes:
     """Open the config through pinned directories; reject final links too."""
     try:
-        project_fd = _open_project(project)
+        project_fd = open_project(project)
     except OSError as exc:
         raise ProjectUnavailable from exc
     try:

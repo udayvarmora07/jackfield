@@ -44,7 +44,7 @@ def _scope_listing(scope: str, *, routing: bool = True) -> tuple[dict, set, Path
         if info is None or not info.writable:
             raise ValueError('unknown or non-writable scope')
         records = scan_dir(info.base, recursive=info.recursive, include_husks=True,
-                           link_roots=scopes._peer_link_roots(info))
+                           link_roots=scopes.peer_link_roots(info))
     except Exception as exc:
         raise AiError(f'cannot read scope {scope!r}: {exc}', 'ai-input') from None
     names = {r.get('name') for r in records if isinstance(r.get('name'), str)}

@@ -32,6 +32,7 @@ from pathlib import Path
 from . import file_reads, frontmatter, paths, scopes
 from .agents import AGENTS
 from .errors import StoreError
+from .markdown_blocks import lines_with_code_state
 from .root_discovery import home_label
 
 MAX_FILE_BYTES = 256 * 1024
@@ -53,7 +54,6 @@ _LAYERS = {
 }
 
 _LINES = re.compile(r"\r\n|\n|\r")
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _DIRECTIVE = re.compile(
     r"\b(always|never|must|mustn't|should|shouldn't|do not|don't|avoid|prefer|only|required|"
@@ -108,18 +108,10 @@ def _is_rule(text: str) -> bool:
 
 def rules(text: str) -> list[dict]:
     """Directive lines outside code fences, with 1-based line numbers."""
-    found, fence = [], None
-    for number, line in enumerate(_LINES.split(text), 1):
-        opened = _FENCE.match(line)
-        if opened:
-            marker, tail = opened.groups()
-            if fence is None:
-                fence = marker
-            elif marker[0] == fence[0] and len(marker) >= len(fence) and not tail.strip(" \t"):
-                fence = None
-            continue
+    found = []
+    for number, (line, in_code) in enumerate(lines_with_code_state(_LINES.split(text)), 1):
         stripped = line.strip()
-        if (fence is not None or not stripped or stripped.startswith(("#", "|", ">", "<!--"))
+        if (in_code or not stripped or stripped.startswith(("#", "|", ">", "<!--"))
                 or not 8 <= len(stripped) <= MAX_QUOTE or not _is_rule(stripped)):
             continue
         found.append({"line": number, "quote": _quote(line), "text": _BULLET.sub("", stripped)})

@@ -100,8 +100,6 @@
   #app .jf-phone .sm-tab { gap: 0; position: relative; padding-inline: 2px; text-align: center; }
   #app .jf-phone .sm-nav__count { position: absolute; top: 4px; left: calc(50% + 9px); }
 }
-.jf-menu { margin: var(--space-2) 0; }
-.jf-menu-items { display: flex; gap: var(--space-4); padding: var(--space-2) 0; }
 .jf-placeholder { margin-top: var(--space-6); }
 .jf-file-text { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); }
 

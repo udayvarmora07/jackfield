@@ -149,7 +149,7 @@ def _skills(data_dir: Path, scope: str) -> list[dict]:
             target = scopes.scope_by_id(scope)
             if target is None:
                 raise ValueError('unknown scope')
-            roots = () if scope == 'global' else scopes._peer_link_roots(target)
+            roots = () if scope == 'global' else scopes.peer_link_roots(target)
             records = scan_dir(target.base, recursive=target.recursive, link_roots=roots)
     except (OSError, ValueError):
         raise AiError('the selected scope cannot be inspected', 'ai-input') from None
@@ -176,7 +176,7 @@ def _profile(answer, scope: str, skills: list[dict]) -> tuple[dict, int]:
     raw = {'name': answer.get('name'), 'description': answer.get('description'),
            'skills': selected_known, 'targets': [scope]}
     try:
-        name = catalog._identifier(raw['name'], 'profile name')
+        name = catalog.valid_identifier(raw['name'], 'profile name')
         normalized = catalog.normalize_catalog({'profiles': {name: raw}})['profiles'][name]
     except (catalog.CatalogError, TypeError, ValueError):
         raise AiError('the model returned an invalid profile name or description', 'ai-bad-output', 502) from None

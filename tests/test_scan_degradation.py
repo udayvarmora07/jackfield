@@ -130,7 +130,7 @@ class ScanDegradationTests(unittest.TestCase):
         scope = scopes.Scope('test', 'Test', self.root, 'agent', True)
         events = []
         with mock.patch.object(scopes, 'scope_by_id', return_value=scope), \
-             mock.patch.object(scopes, '_peer_link_roots', return_value=()):
+             mock.patch.object(scopes, 'peer_link_roots', return_value=()):
             self.assertEqual(scopes.scan_scope('test', collector=events), [])
             self.assertEqual(events, [])
             child = self.root / 'one'

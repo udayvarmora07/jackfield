@@ -27,7 +27,7 @@ class DoctorScanReuseTests(unittest.TestCase):
             patch = mock.patch.object(scopes, name, return_value=value)
             patch.start()
             self.addCleanup(patch.stop)
-        patch = mock.patch.object(scopes, '_peer_link_roots', return_value=())
+        patch = mock.patch.object(scopes, 'peer_link_roots', return_value=())
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -99,7 +99,7 @@ class DoctorScanReuseTests(unittest.TestCase):
             (self.scope_root / 'linked').symlink_to(target, target_is_directory=True)
         except (OSError, NotImplementedError):
             self.skipTest('directory symlink unavailable')
-        with mock.patch.object(scopes, '_peer_link_roots', return_value=(peer,)), \
+        with mock.patch.object(scopes, 'peer_link_roots', return_value=(peer,)), \
              mock.patch.object(doctor, 'hygiene_report', wraps=doctor.hygiene_report) as report:
             expected = doctor.scope_doctor_report('test')
             doctor.hygiene_evidence(self.store, 'test')
@@ -121,7 +121,7 @@ class DoctorScanReuseTests(unittest.TestCase):
             (self.scope_root / 'alias').symlink_to(target, target_is_directory=True)
         except (OSError, NotImplementedError):
             self.skipTest('directory symlink unavailable')
-        with mock.patch.object(scopes, '_peer_link_roots', return_value=(peer,)), \
+        with mock.patch.object(scopes, 'peer_link_roots', return_value=(peer,)), \
              mock.patch.object(doctor, 'hygiene_report', wraps=doctor.hygiene_report) as report:
             doctor.hygiene_evidence(self.store, 'test')
             expected = report.call_args.args[0][0]['instance_states'][:]

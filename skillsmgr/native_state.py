@@ -65,7 +65,7 @@ _CODEX_REASON = (
 )
 
 
-_unique_object = unique_keys(lambda: ValueError('duplicate key'))
+unique_object = unique_keys(lambda: ValueError('duplicate key'))
 
 
 def _load(path: Path | None) -> tuple[str, dict | None]:
@@ -73,7 +73,7 @@ def _load(path: Path | None) -> tuple[str, dict | None]:
         return 'unobserved', None
     try:
         data = read_regular_file(path, MAX_CONFIG_BYTES)
-        value = json.loads(data.decode('utf-8'), object_pairs_hook=_unique_object)
+        value = json.loads(data.decode('utf-8'), object_pairs_hook=unique_object)
         if not isinstance(value, dict):
             return 'unavailable', None
         return 'ok', value
@@ -149,7 +149,7 @@ def _load_jsonc(path: Path | None) -> tuple[str, dict | None]:
         return 'unobserved', None
     try:
         data = read_regular_file(path, MAX_CONFIG_BYTES)
-        value = json.loads(_jsonc_text(data.decode('utf-8')), object_pairs_hook=_unique_object)
+        value = json.loads(_jsonc_text(data.decode('utf-8')), object_pairs_hook=unique_object)
         return ('ok', value) if isinstance(value, dict) else ('unavailable', None)
     except FileNotFoundError:
         return 'missing', None
@@ -189,7 +189,7 @@ def _match_opencode(rules: tuple, name: str) -> dict:
     legacy, selected = value
     result = _match_rules('opencode', legacy, name)
     for pattern, effect in selected:
-        if _glob_match(pattern, name):
+        if glob_match(pattern, name):
             result = {'declared': effect, 'matched_pattern': json.dumps(pattern, ensure_ascii=True)[1:-1]}
     return result
 
@@ -201,7 +201,7 @@ def _prepare_commandcode(config: dict) -> tuple[str, object]:
     names = _gemini_names(names)
     return ('ok', names) if names is not None else ('invalid', None)
 
-def _glob_match(pattern: str, text: str) -> bool:
+def glob_match(pattern: str, text: str) -> bool:
     """Match only * and ?; bracket syntax is literal."""
     p = t = 0
     star = -1
@@ -256,7 +256,7 @@ def _match_rules(consumer: str, rules: object, name: str) -> dict:
         return {'declared': rules[name]} if name in rules else {}
     result = {}
     for pattern, value in rules.items():
-        if _glob_match(pattern, name):
+        if glob_match(pattern, name):
             result['declared'] = value
             result['matched_pattern'] = json.dumps(pattern, ensure_ascii=True)[1:-1]
     return result

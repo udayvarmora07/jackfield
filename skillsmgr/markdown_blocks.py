@@ -1,4 +1,4 @@
-"""Markdown line classification shared by the AI features: which lines are code.
+"""Markdown line classification shared by every Markdown reader: which lines are code.
 
 One scanner for fenced code blocks (open and close by marker character and
 length), so headings and links inside a fence are never mistaken for prose.

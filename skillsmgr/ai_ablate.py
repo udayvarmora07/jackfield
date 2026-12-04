@@ -268,7 +268,7 @@ def ablate(store, payload: dict) -> dict:
     section = _chosen(listed, payload.get('section'))
     trials = ai_trials.trial_count(payload.get('trials'))
     skill_dir = Path(target['physical_path'])
-    cases = ai_evals._cases(skill_dir, 10 if payload.get('max_cases') is None else payload['max_cases'])
+    cases = ai_evals.eval_cases(skill_dir, 10 if payload.get('max_cases') is None else payload['max_cases'])
     documents, remaining = _documents(prefix, body, section, _placebo(payload.get('placebo')))
     prompts = {case['id']: ai_evals.case_prompt(skill_dir, case) for case in cases}
     estimate = estimate_flag(payload)

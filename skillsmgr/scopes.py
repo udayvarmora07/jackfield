@@ -115,7 +115,7 @@ def safe_scope_skill_path(scope: "Scope", name: str) -> Path:
         raise _refused_path_error(scope, name, exc) from exc
 
 
-def _peer_link_roots(scope: "Scope") -> tuple[Path, ...]:
+def peer_link_roots(scope: "Scope") -> tuple[Path, ...]:
     """Resolved bases of the *other* managed agent roots (SCOPE-2).
 
     The global store is deliberately excluded to retain its containment policy;
@@ -169,7 +169,7 @@ def _peer_link_info(scope: "Scope", name: str) -> dict | None:
         return None
     if not target.is_dir():
         return None
-    peer = path_safety.peer_target(target, _peer_link_roots(scope))
+    peer = path_safety.peer_target(target, peer_link_roots(scope))
     if peer is None:
         return None
     peer_root, contained = peer
@@ -440,7 +440,7 @@ def list_scopes(
             by_scope.get(s.id, [])
             if by_scope is not None
             else (
-                scan_agent_root(s, link_roots=_peer_link_roots(s))
+                scan_agent_root(s, link_roots=peer_link_roots(s))
                 if exists
                 else []
             )
@@ -643,7 +643,7 @@ def scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> li
         scope,
         include_husks=include_husks,
         annotate_paths=True,
-        link_roots=_peer_link_roots(scope),
+        link_roots=peer_link_roots(scope),
         **({"collector": collector} if collector is not None else {}),
     )
     _annotate_scope_entries(entries, scope, str(root_discovery.resolved_root(scope)))

@@ -41,7 +41,7 @@ def eval_skill_dir(store, name: str) -> Path:
     return directory
 
 
-def _cases(skill_dir: Path, limit) -> list[dict]:
+def eval_cases(skill_dir: Path, limit) -> list[dict]:
     report = evals.load_cases(skill_dir)
     if not report["present"]:
         raise AiError("this skill has no evals/evals.json; add cases first", "ai-input")
@@ -138,7 +138,7 @@ def run_evals(store, payload: dict) -> dict:
     name = payload.get("name")
     trials = trial_count(payload.get("trials"))
     skill_dir = eval_skill_dir(store, name)
-    cases = _cases(skill_dir, payload.get("max_cases") or 10)
+    cases = eval_cases(skill_dir, payload.get("max_cases") or 10)
     body = (skill_dir / "SKILL.md").read_text(encoding="utf-8", errors="replace") \
         if (skill_dir / "SKILL.md").is_file() else ""
     if not body:
