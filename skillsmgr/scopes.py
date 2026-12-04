@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import paths
+from .agents import home_skill_folders
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
 from .frontmatter import parse_frontmatter
@@ -312,13 +313,8 @@ def builtin_agent_scopes() -> list[Scope]:
     """
     home = paths.home_dir()
     return [
-        Scope("claude-code", "Claude Code", home / ".claude/skills", "agent", True, consumer="claude-code"),
-        Scope("codex", "Codex", home / ".codex/skills", "agent", True, consumer="codex"),
-        Scope("cursor", "Cursor", home / ".cursor/skills", "agent", True, recursive=True, consumer="cursor"),
-        Scope("opencode", "OpenCode", home / ".config/opencode/skills", "agent", True, recursive=True, consumer="opencode"),
-        Scope("gemini", "Gemini", home / ".gemini/skills", "agent", True, consumer="gemini"),
-        Scope("commandcode", "Command Code", home / ".commandcode/skills", "agent", True, recursive=True, consumer="commandcode"),
-        Scope("agents", "Agents", home / ".agents/skills", "agent", True, recursive=True, consumer="shared-agent-skills"),
+        Scope(scope_id, label, home / folder, "agent", True, recursive=recursive, consumer=consumer)
+        for scope_id, label, folder, recursive, consumer in home_skill_folders()
     ]
 
 
