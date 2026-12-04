@@ -176,7 +176,7 @@ def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
 def _doctor_query(qs: dict) -> tuple[str, bool, str]:
     scope = _scope_param(qs)
     hygiene = _flag(qs, "hygiene")
-    consumer = (qs.get("explain", [""])[0] or "").strip()
+    consumer = _text_param(qs, "explain")
     return scope, hygiene, consumer
 
 
@@ -191,8 +191,8 @@ def _doctor_explain(report: dict, qs: dict, consumer: str, diagnostics_roots) ->
         return
     report["explain"] = effective.explain(
         consumer,
-        (qs.get("project", [""])[0] or "").strip() or None,
-        skill=(qs.get("skill", [""])[0] or "").strip() or None,
+        _text_param(qs, "project") or None,
+        skill=_text_param(qs, "skill") or None,
         allowed_root=diagnostics_roots,
     )
 
@@ -204,7 +204,7 @@ def _doctor_project(qs: dict, roots) -> dict | None:
     selected project. Like other filesystem observations this is not an atomic
     snapshot against an unrelated process changing links during the read.
     """
-    raw = (qs.get("project", [""])[0] or "").strip()
+    raw = _text_param(qs, "project")
     if not raw:
         return None
     observed = project_observation(raw, roots)
@@ -415,9 +415,14 @@ def _history_limit(qs: dict[str, list[str]]) -> int:
     return value
 
 
+def _text_param(qs: dict[str, list[str]], name: str) -> str:
+    """A query value, stripped; absent or blank is ``""``."""
+    return (qs.get(name, [""])[0] or "").strip()
+
+
 def _flag(qs: dict[str, list[str]], name: str) -> bool:
     """A boolean query flag: ``1``, ``true`` or ``yes`` (case-insensitive)."""
-    return (qs.get(name, [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+    return _text_param(qs, name).lower() in {"1", "true", "yes"}
 
 
 def _preview_skill_create(qs: dict[str, list[str]]) -> bool:
@@ -430,7 +435,7 @@ def _preview_skill_create(qs: dict[str, list[str]]) -> bool:
 
 def _scope_param(qs: dict[str, list[str]]) -> str:
     """The requested scope id; absent or blank means ``global``."""
-    return (qs.get("scope", [""])[0] or "").strip() or "global"
+    return _text_param(qs, "scope") or "global"
 
 
 def _skill_detail_payload(store: Store, name: str, qs: dict[str, list[str]]) -> dict:
@@ -895,7 +900,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json(read_update_review(self.store.data_dir, parts[3]))
 
     def _source_update_snapshots_get(self, parts, qs):
-        name = (qs.get("name", [""])[0] or "").strip()
+        name = _text_param(qs, "name")
         scope = _scope_param(qs)
         target_path = qs.get("target_path", [None])[0] or None
         snapshots = list_update_snapshots(self.store.data_dir, name, scope, target_path=target_path)
@@ -912,7 +917,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _workspaces_get(self, parts, qs):
         """The adapter catalog plus a contained project, without untracked agents."""
-        project = (qs.get("project", [""])[0] or "").strip() or None
+        project = _text_param(qs, "project") or None
         payload = workspaces_payload(project, self.diagnostics_roots)
         keep = tracking.adapters_filter(self.server.tracking_overlay.view())  # type: ignore[attr-defined]
         payload["adapters"] = [record for record in payload["adapters"] if keep(record)]
@@ -935,8 +940,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         carry their own token counts.
         """
         _body_param(qs)  # reject a malformed ``body`` before scanning anything
-        scope = (qs.get("scope", [""])[0] or "").strip()
-        q = (qs.get("q", [""])[0] or "").strip()
+        scope = _text_param(qs, "scope")
+        q = _text_param(qs, "q")
         if scope and scope != "global":
             rows = scopes.search_all(q, scope_id=scope, store=self.store) if q else scopes.rows_for_scope(scope)
         else:
@@ -1042,7 +1047,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _tokens_get(self, parts, qs):
         """Serve ``GET /api/tokens`` -- raw ``text``, one named skill, or a scope aggregate."""
         win = _window_param(qs)
-        name = (qs.get("name", [""])[0] or "").strip()
+        name = _text_param(qs, "name")
         scope = (qs.get("scope", ["all"])[0] or "all").strip()
         text = (qs.get("text", [""])[0] or "")
         if text:
