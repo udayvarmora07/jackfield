@@ -19,7 +19,10 @@ jackfield/
     errors.py        # leaf exception hierarchy; no package imports
     scopes.py        # agent-scope model + per-agent filesystem ops
     loader.py        # shared SKILL.md loader + dir scanner (Store + scopes)
+    document_cache.py # bounded reuse of derived document records
     documents.py     # document names, reads, conflicts and toggles
+    names.py         # canonical skill-name validation
+    snapshots.py     # versioned text snapshots and restore checks
     install.py       # ecosystem execution and reviewed registry installation
     risk.py          # advisory risk evidence
     doctor.py        # shared report composition
@@ -31,7 +34,9 @@ jackfield/
     insights.py      # documented advisory compatibility API
     tokens.py        # token/context estimation
     archive.py       # archive preflight, extraction, staged commit policy
-    atomic_io.py     # atomic text writes, mutation locks, tree hashes
+    archive_plan.py  # reviewed import plans and destination evidence
+    atomic_io.py     # atomic text writes, mutation locks and directory fsync
+    tree_hash.py     # reviewed and compatibility tree hashes
     observations.py  # non-persisted hashes, provenance, frontmatter partitions
     root_discovery.py# physical-root and observed-scope policy
     effective.py     # read-only effective-resolution diagnostic (doctor --explain)
@@ -54,9 +59,15 @@ jackfield/
     source_lock.py   # bounded source identity and whole-tree update previews
     backup_sync.py   # bounded backup/sync manifests and dry-run plans
     bundles.py       # offline HMAC manifest evidence; no archive integration
-    registry.py      # bounded skills.sh API, cache, snapshots, provenance
+    registry.py      # bounded skills.sh API, cache and snapshots
+    registry_provenance.py # sidecar validation and reconciliation
     external_scan.py # optional advisory SkillSpector hook (external program)
-    ai.py            # BYOK model client: settings, caps, usage ledger (stdlib)
+    ai.py            # BYOK request orchestration, caps and review
+    ai_features.py   # shared AI route dispatch
+    ai_settings.py   # provider configuration
+    ai_transport.py  # bounded provider requests
+    ai_ledger.py     # usage and in-flight reservations
+    ai_runs.py       # saved AI runs
     ai_skills.py     # AI trigger test + verified description rewrite
     ai_overlap.py    # AI overlap judge over bounded candidate pairs
     ai_budget.py     # AI listing-budget fitter, verified by re-testing
@@ -66,7 +77,7 @@ jackfield/
     ai_port.py       # AI porting notes over deterministic portability facts
     lockfiles.py     # read-only skills-CLI lockfile evidence (project/global)
     key_support.py   # documented per-consumer frontmatter keys (pure table)
-    webui/           # the interface: index.html, app.js, model.js, tool modules, styles.css, tools.css, domain.js, static/ (vendored Vue, markdown-it, Plex fonts)
+    webui/           # index.html, app.js bootstrap, feature scripts, styles and vendored libraries
     examples/       # the agent-facing management skill, shipped as package data
   install.sh         # one-command installer, Linux/macOS (uv > pipx > venv; not packaged)
   install.ps1        # one-command installer, Windows PowerShell

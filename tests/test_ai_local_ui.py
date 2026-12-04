@@ -22,11 +22,13 @@ for(const [n,f] of Object.entries(c.methods))h[n]=f.bind(h);
  h.portTarget='codex'; await h.send('port'); assert.strictEqual(calls.length,3);
  h.page='ai-explain'; h.explainName='example'; p=h.preview('explain',true); assert.strictEqual(calls[3].local_only,true);
  h.page='ai-port'; h.clear('explain'); resolve({name:'example',findings:[]}); await p; assert.strictEqual(h.explained,null);
-})().catch(e=>{console.error(e);process.exitCode=1});
+})().then(() => console.log('Assertions completed')).catch(e=>{console.error(e);process.exitCode=1});
 """
 
 @unittest.skipUnless(shutil.which("node"), "node is required")
 class LocalUiTests(unittest.TestCase):
     def test_local_and_stale_responses(self):
         path = Path(__file__).resolve().parent.parent / "skillsmgr/webui/ai-center.js"
-        subprocess.run(["node", "-e", SCRIPT, str(path)], check=True, capture_output=True, text=True)
+        result = subprocess.run(["node", "-e", SCRIPT, str(path)], check=True,
+                                capture_output=True, text=True, timeout=20)
+        self.assertIn("Assertions completed", result.stdout.splitlines())

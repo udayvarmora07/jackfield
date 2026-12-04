@@ -10,6 +10,7 @@
 |---|---|---|
 | @docs/62-redesign-review-2026-11-28.md | In-depth review of the Paper build at Phase 5: design fidelity, UX, frontend, backend data safety, process; ranked fix-now and before-launch findings | Before Phase 5–8 fix work or the acceptance `/ux-review` |
 | @docs/61-redesign-build-spec-2026-11-27.md | Build spec for the approved redesign (design system v13, one Skills table, four places): sources, tokens, components, architecture, screens, API mapping, phases 0–8, tests, open questions (detail in `docs/redesign-build/`) | Before any redesign build work in `skillsmgr/webui/` |
+| [Redesign build and acceptance records](redesign-build/README.md#build-and-acceptance-records) | Build progress by phase, verification receipts and the Paper UX walkthrough | Before resuming acceptance or reviewing build status |
 | [V2 parity design and migration](superpowers/specs/2026-11-06-v2-feature-parity-design.md) | Source inventory, visual contract, research and linked implementation/acceptance plan | Understanding the completed v2 migration and default switch |
 | @docs/38-worktree-cleanup-2026-11-09.md | Audited merged-only branch/worktree cleanup, preservation decisions and recovery records | Before deleting remaining branches or recovering archived checkouts |
 | @docs/37-codebase-untangling-2026-11-09.md | Structural refactor decisions, compatibility boundaries and current-tree evidence | Before changing shared workflows or continuing the untangle pass |
@@ -59,6 +60,7 @@
 | @docs/58-ai-authoring-and-skill-lifecycle-research-2026-11-22.md | User reports, comparable products, shipped AI inventory, and ranked authoring, evaluation and maintenance proposals | Before selecting the next AI feature or changing the skill authoring flow |
 | @docs/59-ai-everywhere-research-2026-11-22.md | Per-surface AI coverage map and ranked post-authoring proposals: library health, model-upgrade recheck, honest test statistics, per-hunk accept, grounded drafting | Before choosing AI work beyond the shipped authoring flow |
 | @docs/60-ai-features-research-loop-2026-11-22.md | Three-round multi-platform research loop (Reddit, X, YouTube, GitHub, HN, Bilibili, products, literature) with a fact-check, consolidated G1–G15 catalogue and proposed slice 2; raw reports in @docs/research/2026-11-22-ai-loop/README.md | Before choosing AI work after slice 1 |
+| @docs/63-codebase-untangling-2026-12-04.md | Refactor decisions, Claude continuation, behavior fixes and deferred decisions | Before extending the storage, AI or frontend refactor |
 | @docs/57-v2-mobbin-and-comparison-references-2026-11-21.md | Public Mobbin community references, narrow-screen diff walkthroughs and supporting-file evidence | Before revising selected-copy details, Sync map, Inbox or Recovery |
 | @docs/56-v2-reference-selection-loop-2026-11-21.md | Cross-product shortlist, exact workflow comparisons, and the GitHub source review | Before revising v2 Skills, Install, Quality, Sync map or Recovery |
 | @docs/55-v2-ui-reference-study-2026-11-21.md | Earlier reference selection and local v2 measurements | When comparing against the original discovery and recovery baseline |

@@ -782,10 +782,29 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertEqual(out["same"]["body"], "# Body\n")
         self.assertIsNone(out["other"]["name"])
 
-    def test_no_reactive_body_check_uses_an_untracked_own_property_test(self):
-        app = (V2 / "reader.js").read_text(encoding="utf-8")
-        self.assertNotIn("hasOwnProperty.call(this.bodies", app)
-        self.assertIn("in this.bodies", app)
+    def test_lazy_body_arrival_updates_reactive_reader_accessors(self):
+        out = _node(
+            "vm.runInContext(fs.readFileSync('skillsmgr/webui/static/vendor/vue.global.prod.js','utf8'),ctx);"
+            "ctx.Vue={...ctx.Vue,createApp(options){ctx.options=options;return {component(){},mount(){}};}};"
+            f"loadJackfield(ctx, {self.APP});" + BODY_CONTEXT_JS + """
+            const methods=ctx.options.methods;
+            const copy={name:'a',scope:'codex',hash:'h1',bodyLoaded:false};
+            const context=bodyContext(methods,{bodies:ctx.Vue.reactive({})});
+            const key=context.bodyKey(copy);
+            const route=ctx.Vue.reactive({name:'a'});
+            const ready=ctx.Vue.computed(()=>(route.name,context.bodyReady(copy)));
+            const body=ctx.Vue.computed(()=>(route.name,context.bodyOf(copy)));
+            const before={ready:ready.value,body:body.value};
+            context.bodies[key]='';
+            const empty={ready:ready.value,body:body.value};
+            context.bodies[key]='Loaded document';
+            return {before,empty,loaded:{ready:ready.value,body:body.value}};
+            """)
+        self.assertEqual(out, {
+            "before": {"ready": False, "body": ""},
+            "empty": {"ready": True, "body": ""},
+            "loaded": {"ready": True, "body": "Loaded document"},
+        })
 
     def test_every_ai_tool_has_its_own_heading_while_ai_is_off(self):
         # The unconfigured fallback heading map once lacked "ai-concise", so
@@ -816,8 +835,21 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertIn('@drop.prevent="dropFiles"', screen)
 
     def test_startup_list_request_omits_document_bodies(self):
-        state = (V2 / "state.js").read_text(encoding="utf-8")
-        self.assertRegex(state, r'api\("/api/skills\?scope=all&body=0"(?:,|\))')
+        out = self._app_with_stub("""
+          if (url.startsWith('/api/skills?')) return [];
+          if (url === '/api/scopes') return [];
+          if (url.startsWith('/api/history')) return [];
+          throw Error('Unexpected request: ' + url);
+        """, """
+          const m=ctx.options.methods;
+          const context={refreshGen:0,route:{page:'skills'},m:null,records:[],diskChanges:[],
+            friendly:m.friendly,loadTracking(){},loadTrash(){},loadCatalog(){},primeBodies(){},
+            loadSkillHistory(){},showRouteScreen(){}};
+          const success=await m.refresh.call(context,{});
+          return {calls,success,error:context.loadError};
+        """)
+        self.assertTrue(out['success'], out['error'])
+        self.assertIn('/api/skills?scope=all&body=0', out['calls'])
 
     def test_archive_receipt_keeps_server_details_and_blocks_file_changes_during_upload(self):
         out = self._app_with_stub("""
@@ -932,11 +964,7 @@ class InterfaceSourceTests(unittest.TestCase):
                 with self.subTest(theme=theme, foreground=foreground, background=background):
                     self.assertGreaterEqual(contrast(tokens[foreground], tokens[background]), minimum)
 
-    def test_phone_navigation_reaches_every_page(self):
-        nav = self.html[self.html.index('class="bottomnav sm-tabs jf-phone"'):]
-        nav = nav[: nav.index("</nav>")]
-        self.assertIn('v-for="place in places"', nav)
-        self.assertIn(':href="place.path"', nav)
+    def test_command_palette_lists_the_primary_places(self):
         palette = (V2 / "palette.js").read_text(encoding="utf-8")
         for page in ("skills", "attention", "trash", "advanced"):
             self.assertIn(f'path: "#/{page}"', palette)
@@ -944,9 +972,7 @@ class InterfaceSourceTests(unittest.TestCase):
     def test_reduced_motion_is_honoured(self):
         self.assertIn("prefers-reduced-motion", self.css)
 
-    def test_every_dialog_and_nav_target_is_reachable(self):
-        self.assertIn('v-for="place in places"', self.html)
-        self.assertIn(':href="place.path"', self.html)
+    def test_dialog_declares_modal_accessibility(self):
         self.assertIn('<jf-sheet labelled-by="dlg-t"', self.html)
         self.assertIn('role="dialog" aria-modal="true"', (V2 / "ui-core.js").read_text(encoding="utf-8"))
 
@@ -1103,22 +1129,3 @@ class ServedTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class LazyBodyReactivityContracts(unittest.TestCase):
-    """The reader/editor readiness checks must be reactive.
-
-    `Object.prototype.hasOwnProperty.call(reactiveObj, key)` is not tracked by
-    Vue's proxy (no getOwnPropertyDescriptor trap), so a computed that used it
-    never re-ran when a lazily fetched body arrived: the skill page's Edit
-    button stayed disabled in a real browser while every unit test passed.
-    """
-
-    def test_body_accessors_use_a_tracked_membership_test(self):
-        source = (ROOT / "skillsmgr" / "webui" / "reader.js").read_text(encoding="utf-8")
-        start = source.index("bodyReady(c)")
-        end = source.index("bodyErrorOf(c)")
-        accessors = source[start:end]
-        self.assertNotIn("hasOwnProperty.call(this.bodies", accessors)
-        self.assertIn("in this.bodies", accessors)
-

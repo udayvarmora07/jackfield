@@ -21,7 +21,7 @@ approved UX brief contains the journey maps for the redesign and Agent tracking.
   in `designs/final/`. Phase 0 imports the approved tokens and component
   stylesheet into the web UI.
 - Agent tracking shipped in the current UI (`78cc21b`). Paper implementation
-  is tracked in [the build record](build-progress.md).
+  is tracked in [the build record](docs/redesign-build/build-progress.md).
 - Q3 settled the token decision. The gate reads `design/tokens.json` and
   `DESIGN.md` explains how to use the system. Q5 records the browser-local
   backup date. Q2 approves the Advanced tool mapping for Phase 5.
@@ -47,7 +47,7 @@ into separate files is a later task. Phase 7 records this decision as Q14.
 
 Finish the [Phase 8 acceptance checks](docs/redesign-build/07-build-plan.md#phase-8--acceptance).
 The maintainer's review of Advanced and Doctor (S9) is still open.
-The [UX review](ux-review.md) contains the acceptance walkthrough and findings.
+The [UX review](docs/redesign-build/ux-review.md) contains the acceptance walkthrough and findings.
 Release review includes the [Jackfield name and agent marks](branding/jackfield/release-brand-check.md).
-[Build progress](build-progress.md) ·
+[Build progress](docs/redesign-build/build-progress.md) ·
 [Status board](project-status.html)

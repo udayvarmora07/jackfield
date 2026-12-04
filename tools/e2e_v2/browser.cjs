@@ -2464,7 +2464,7 @@ async function takeStyleSnapshot(page, label) {
   await test('Reader diagnosis and copy locations state what will be inspected', async () => {
     await go('skill/majority-minor');
     await page.getByText('Folder locations and source updates', {exact:true}).click();
-    const codex = page.locator('.folder-paths > div').filter({hasText:'Codex'});
+    const codex = page.locator('.folder-paths > div').filter({has:page.getByText('Codex', {exact:true})});
     assert.equal(await codex.locator('code').innerText(), path.dirname(file('.codex', 'majority-minor')));
     await page.getByText('AI maintenance', {exact:true}).click();
     const trigger = page.getByRole('button', {name:'Test a prompt or trace'});
@@ -3281,6 +3281,14 @@ async function takeStyleSnapshot(page, label) {
     await go('tools/workspaces');await page.getByLabel('Project path',{exact:true}).fill(root);await page.getByRole('button',{name:'Inspect project',exact:true}).click();
     await page.getByText(/Status: Outside managed roots/).waitFor();
     await go('tools/settings');await page.getByLabel('Theme',{exact:true}).selectOption('dark');
+    await page.locator('.themebtn:visible').first().click();
+    assert.equal(await page.getByLabel('Theme',{exact:true}).inputValue(), await page.locator('html').getAttribute('data-theme-preference'));
+    await page.getByLabel('Theme',{exact:true}).selectOption('dark');
+    await page.evaluate(() => {
+      localStorage.setItem('skillsmgr-text-size', 'large');
+      window.dispatchEvent(new StorageEvent('storage', {key:'skillsmgr-text-size', newValue:'large'}));
+    });
+    assert.equal(await page.getByLabel('Text size',{exact:true}).inputValue(),'large');
     await page.getByLabel('Text size',{exact:true}).selectOption('large');await page.getByLabel('Regional format',{exact:true}).selectOption('en-IN');
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');assert.match(await page.locator('main').innerText(),/12,34,567.89/);
     await go('tools/settings');assert.equal(await page.getByLabel('Regional format',{exact:true}).inputValue(),'en-IN');
@@ -3764,6 +3772,36 @@ async function takeStyleSnapshot(page, label) {
     } finally {
       await page.unroute(settings, configured);
       await page.unroute(concise, respond);
+    }
+  });
+  await test('Ask shows every disclosure before any send', async () => {
+    const settings = url => url.pathname === '/api/ai/settings';
+    const ask = url => url.pathname === '/api/ai/ask';
+    const calls = [];
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const preview = async route => {
+      calls.push(route.request().postDataJSON());
+      await route.fulfill({json:{
+        status:'estimate', plan:'1'.repeat(64), shortlist:['sole-copy'],
+        egress:['Your question will be sent.', 'Skill descriptions will also be sent.'],
+      }});
+    };
+    await page.route(settings, configured);
+    await page.route(ask, preview);
+    try {
+      await go('advanced/ai-ask');
+      await page.getByRole('textbox', {name:'Question', exact:true}).fill('Which skill helps me?');
+      await page.getByRole('button', {name:'Preview AI request', exact:true}).click();
+      await page.getByText('Your question will be sent.', {exact:true}).waitFor();
+      await page.getByText('Skill descriptions will also be sent.', {exact:true}).waitFor();
+      await page.getByRole('button', {name:'Ask with this shortlist', exact:true}).waitFor();
+      assert.deepEqual(calls, [{question:'Which skill helps me?', scope:'all', reviewed:true, estimate:true}]);
+    } finally {
+      await page.unroute(settings, configured);
+      await page.unroute(ask, preview);
     }
   });
   await test('Unconfigured Shorten connection link has readable text', async () => {

@@ -1,5 +1,12 @@
 # Jackfield — Build progress
 
+**Version 1.0.0**
+
+**AI manifest**: Phase-by-phase build status, verification receipts and
+remaining acceptance work for the Paper interface.
+
+**[NOTE]** Results apply to the recorded phase and revision.
+
 ## Setup
 
 The local Python server serves the existing Vue interface in
@@ -36,7 +43,7 @@ Jackfield name and mark. Their project sources are in `branding/jackfield/`.
 - [x] Phase 2 · Skills table and side panel integrated on `main` as `78cfedd`.
   All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46011057550)
   passed on that commit. The four-artifact review corrections are recorded
-  in [the progress log](docs/06-progress-log.md).
+  in [the progress log](../06-progress-log.md).
 - [x] Phase 3 · The Skill page, Editor, New skill and diagnosis landed on
   `main` as `614bc4b`. All 17
   [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46056334181) passed.
@@ -46,7 +53,7 @@ Jackfield name and mark. Their project sources are in `branding/jackfield/`.
   passed.
 - [x] Phase 6 · Phone layouts landed on `main` as `6e7412a`. Both local
   Chromium runs passed all 145 scenarios. See the
-  [phone audit](docs/62-redesign-review-2026-11-28.md#phase-6-audit)
+  [phone audit](../62-redesign-review-2026-11-28.md#phase-6-audit)
   and [GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46173130577).
   The docs follow-up `378997e` passed all 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46174098612).
 - [x] Phase 7 · Removal and docs landed on `main` through `140e988`.
@@ -67,7 +74,7 @@ filters. The Skill page handles same-name copy selection using folder paths.
 Doctor explains its count scope, Why leads with problems in existing copies,
 and route changes clear stale reviews and success feedback. The application
 still offers Undo after an automatic post-write redirect when the original
-view is no longer available. See [the review](docs/62-redesign-review-2026-11-28.md).
+view is no longer available. See [the review](../62-redesign-review-2026-11-28.md).
 
 The before-launch batch adds draft confirmation, larger phone hit areas,
 keyboard-safe Skills controls, explicit replacement sources and library Trash
@@ -82,7 +89,7 @@ permanent removal confirmations follow the actions that opened their
 destination. Returning to New skill or Needs attention checks the current
 folders again. The final screen fixes align the project name and mark,
 disclosures, phone targets and welcome rows, and simplify Quality copy.
-[Follow-up fixes](docs/62-redesign-review-2026-11-28.md#follow-up-fixes) ·
+[Follow-up fixes](../62-redesign-review-2026-11-28.md#follow-up-fixes) ·
 [Hosted browser smoke recovery](https://github.com/udayvarmora07/jackfield/actions/runs/46130850147)
 
 ## Phase 3 · Everyday jobs

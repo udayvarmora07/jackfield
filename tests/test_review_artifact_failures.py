@@ -1,4 +1,5 @@
 """Failure paths and path handling retained by the review extraction."""
+import json
 import os
 import tempfile
 import unittest
@@ -53,5 +54,8 @@ class ReviewArtifactFailures(unittest.TestCase):
 
     def test_source_writer_does_not_require_fchmod(self):
         with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
             with mock.patch('skillsmgr.review_artifacts.os.fchmod', side_effect=OSError('unsupported'), create=True):
-                source_update._write_record(Path(tmp), {'status': 'pending'})
+                source_update._write_record(root, {'status': 'pending'})
+            self.assertEqual(json.loads((root / 'review.json').read_text(encoding='utf-8')),
+                             {'status': 'pending'})

@@ -44,6 +44,21 @@ def run_node(body):
 
 @unittest.skipUnless(shutil.which("node"), "Node is required for frontend behavior checks")
 class ToolBehaviorTests(unittest.TestCase):
+    def test_settings_preference_writes_and_recovers_from_storage_failure(self):
+        out = run_node(r"""
+          const values={};ctx.window.localStorage={getItem:k=>values[k]??null,setItem:(k,v)=>values[k]=v};
+          const h=mount(ctx.components['tool-center'],{theme:'light',size:'standard',locale:'system'});
+          h.preference('theme',{target:{value:'dark'}});
+          const saved={value:values['skillsmgr-theme'],events:events.slice()};
+          ctx.window.localStorage.setItem=()=>{throw Error('blocked')};
+          const target={value:'large'};h.preference('textSize',{target});
+          return {saved,reset:target.value,error:h.error,events:events.length};
+        """)
+        self.assertEqual(out['saved'], {'value': 'dark', 'events': [['preference']]})
+        self.assertEqual(out['reset'], 'standard')
+        self.assertIn('could not be saved', out['error'])
+        self.assertEqual(out['events'], 1)
+
     def test_advanced_tools_name_each_project_folder(self):
         # A project can have several skill folders. Advanced lists each one on
         # its own, so the names must stay distinct (Location filter, Sync).

@@ -927,14 +927,27 @@ def scope_mutation_lock(skill_dir: Path):
     return skill_lock(skill_dir)
 
 
-def create_skill(scope_id: str, name: str, description: str, **fields) -> dict:
-    """Create a skill in the given scope; *fields* are the ``SKILL_FIELDS`` other than ``description``."""
+def create_skill(
+    scope_id: str,
+    name: str,
+    description: str,
+    *,
+    license: str | None = None,
+    category: str | None = None,
+    compatibility: str | None = None,
+    version: str | None = None,
+    allowed_tools: str | None = None,
+    body: str | None = None,
+) -> dict:
+    """Create a skill in the given scope."""
+    fields = dict(license=license, category=category, compatibility=compatibility,
+                  version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
         return library_store().create(name, description, **fields)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
-    name, description = new_skill_fields(name, description, fields.get("compatibility"))
+    name, description = new_skill_fields(name, description, compatibility)
     # Create always targets the flat public install address.  A recursive
     # resolver may return an existing nested instance for reads, but that must
     # not make an unrelated category prevent creating the flat skill.
@@ -964,8 +977,21 @@ def create_skill(scope_id: str, name: str, description: str, **fields) -> dict:
     return {"name": name, "path": str(skill_dir), "scope": scope_id}
 
 
-def edit_skill(scope_id: str, name: str, *, expected: tuple[str, str] | None = None, **fields) -> dict:
-    """Edit a skill in the given scope; *fields* are the ``SKILL_FIELDS`` to change."""
+def edit_skill(
+    scope_id: str,
+    name: str,
+    *,
+    description: str | None = None,
+    license: str | None = None,
+    category: str | None = None,
+    compatibility: str | None = None,
+    version: str | None = None,
+    allowed_tools: str | None = None,
+    body: str | None = None,
+    expected: tuple[str, str] | None = None,
+) -> dict:
+    fields = dict(description=description, license=license, category=category, compatibility=compatibility,
+                  version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
         return library_store().edit(name, expected=expected, **fields)
     scope = scope_by_id(scope_id)

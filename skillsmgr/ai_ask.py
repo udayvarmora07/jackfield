@@ -83,10 +83,6 @@ def _matches(answer, library: dict[str, dict], sent: list[str]) -> tuple[list[di
     return matches[:MAX_MATCHES], invented
 
 
-def _ask_plan(run: AiRun, payload: dict, scope: str, request: str) -> dict:
-    return run.review_plan(payload, [scope, request]) if payload.get('reviewed') is True else {}
-
-
 def ask_library(data_dir: Path, payload: dict) -> dict:
     question, scope_id = _question(payload if isinstance(payload, dict) else {})
     library = _library(scope_id)
@@ -100,7 +96,7 @@ def ask_library(data_dir: Path, payload: dict) -> dict:
                + "\n\nQuestion:\n" + untrusted_block("question", question)
                + '\n\nAnswer as JSON: {"answer":"<two sentences>",'
                  '"skills":[{"name":"<exact name>","why":"<one sentence>"}]}')
-    plan = _ask_plan(run, payload, scope_id, request)
+    plan = run.reviewed_plan(payload, [scope_id, request])
     answer = run.ask_json(_SYSTEM, request, max_output=700)
     where = run.destination()
     result = {**plan, "kind": "ask-library", "scope": scope_id, "question": question,

@@ -53,13 +53,17 @@ Stdlib web backend for the web UI: `WebAppHandler` (routes under `/api/`, static
 Needs attention, Trash & backups and Advanced.
 
 `index.html` hosts the shell, inline screens and dialogs. `app.js` mounts
-the app and owns skill workflows and the table, attention and tracking
-mixins. `state.js` provides shared state and actions. `router.js` owns hash
+the registered features. `state.js` composes shared state and actions.
+`table.js`, `attention.js`, `webui/tracking.js`, `reader.js`, `editor.js`,
+`recovery.js`, `dialog.js` and `shell.js` own their workflows.
+`router.js` owns hash
 routes and redirects. `model.js` provides derived state and the tool catalog.
 `screen-*.js` registers screens, `ui-*.js` registers shared components, and
 `palette.js` provides the command palette. `library-tools.js` handles exact
 selection and reviewed batches. `tool-center.js` provides the tool shell and
-tool workflows, with AI components in `ai-center.js` and `ai-diagnostic.js`.
+tool workflows. `preferences.js` provides preference storage and defaults.
+`ai-center.js`, `ai-diagnostic.js` and `ai-review-tools.js` provide AI tools,
+using the request confirmation in `ai-request.js`.
 `domain.js` provides transport, formatting and escaped Markdown. Vue and
 markdown-it are vendored in `static/vendor/` and need no build step.
 
@@ -78,7 +82,7 @@ keeps working and both paths name the same class (R15).
 
 ## `store.py`
 
-`Store` class (FS + SQLite index); the exception classes it uses are re-exported from `errors.py`. Public API and schema: @docs/04-store-api.md. **Return-type traps**: `export()`/`backup()` return a `Path`; `db_rebuild()` returns `{"added", "updated", "removed"}`. Filesystem paths derived from names go through the shared canonical-name and resolved-root guards. Live skill directories are always recorded `status='active'` (stale `'trashed'` rows are reactivated via `_upsert_entry`/`resync`, including a post-sync resync when sync commits into the global scope). Text mutations use atomic sibling-temp writes, fsync, replacement, and the same-process per-skill lock shared by `create`/`edit`/`remove`/`disable`/`enable`/`restore` (`_with_skill_lock`); every mutation also takes the library-wide index lock at `<data>/skills/.skillsmgr-index-lock` (`index_lock_path`) so a whole-tree scan cannot interleave, and `restore`/`purge_trash` additionally serialize on `<data>/trash/.trash-lock`; `doctor()` reports transaction artifacts, temporary files, stale snapshots, and FS/index drift. Archive imports preflight tar or ZIP members into a private temporary directory, enforce compressed/expanded/member/path/nesting/ratio budgets, reject duplicate/path/special members, validate the strict versioned manifest and extracted frontmatter names, fail malformed streams as clean `StoreError`, preserve the original destination when commit staging fails, verify optional content hashes, and use `tarfile.data_filter` when available with a guarded fallback otherwise. ZIP extraction uses explicit contained paths and rejects symlink-bit entries because ZIP has no equivalent safe extraction filter, and the compression-ratio budget is enforced per member as well as per archive. Per-skill commits run under the shared index and destination locks. They stage a complete replacement beside its target, verify content hashes when present and report failures in `skipped`. Full-archive trash, templates and catalog metadata use the same sibling staging and roll back as a group if installation or trash index reconciliation fails. A blocked rollback reports the private backup directory, which `resync` preserves. `purge_trash` wraps filesystem failures as `StoreError`. Internals: `_connect()` (sqlite3.Row, foreign_keys=ON), `_init_db()`, `loader.load_skill()`, `_upsert_entry()`, `_scan_dir()`.
+`Store` class (FS + SQLite index); the exception classes it uses are re-exported from `errors.py`. Public API and schema: @docs/04-store-api.md. **Return-type traps**: `export()`/`backup()` return a `Path`; `db_rebuild()` returns `{"added", "updated", "removed"}`. Filesystem paths derived from names go through the shared canonical-name and resolved-root guards. Live skill directories are always recorded `status='active'` (stale `'trashed'` rows are reactivated via `_upsert_entry`/`resync`, including a post-sync resync when sync commits into the global scope). Text mutations use atomic sibling-temp writes, fsync, replacement, and the same-process per-skill lock shared by `create`/`edit`/`remove`/`disable`/`enable`/`restore` (`documents.skill_lock`); every mutation also takes the library-wide index lock at `<data>/skills/.skillsmgr-index-lock` (`index_lock_path`) so a whole-tree scan cannot interleave, and `restore`/`purge_trash` additionally serialize on `<data>/trash/.trash-lock`; `doctor()` reports transaction artifacts, temporary files, stale snapshots, and FS/index drift. Archive imports preflight tar or ZIP members into a private temporary directory, enforce compressed/expanded/member/path/nesting/ratio budgets, reject duplicate/path/special members, validate the strict versioned manifest and extracted frontmatter names, fail malformed streams as clean `StoreError`, preserve the original destination when commit staging fails, verify optional content hashes, and use `tarfile.data_filter` when available with a guarded fallback otherwise. ZIP extraction uses explicit contained paths and rejects symlink-bit entries because ZIP has no equivalent safe extraction filter, and the compression-ratio budget is enforced per member as well as per archive. Per-skill commits run under the shared index and destination locks. They stage a complete replacement beside its target, verify content hashes when present and report failures in `skipped`. Full-archive trash, templates and catalog metadata use the same sibling staging and roll back as a group if installation or trash index reconciliation fails. A blocked rollback reports the private backup directory, which `resync` preserves. `purge_trash` wraps filesystem failures as `StoreError`. Internals: `_connect()` (sqlite3.Row, foreign_keys=ON), `_init_db()`, `loader.load_skill()`, `_upsert_entry()`, `_scan_dir()`.
 
 ## `catalog.py`
 
@@ -154,11 +158,12 @@ registry and install implementations remain in their owning modules; the
 compatibility facade preserves strict legacy input rejection and `ValueError`
 contracts. It does not import the CLI or HTTP adapter.
 
-## `loader.py`
+## `loader.py` and `document_cache.py`
 
 Shared SKILL.md loader + directory scanner (`load_skill`, `scan_dir`) used by both Store and scopes — keeps FS parsing consistent (frontmatter parse, token estimate, disabled detection, derived observations, and recursive discovery).
 
-**[SPEC] Bounded derived-record reuse.** `load_skill(..., reuse=True)` reuses a
+**[SPEC] Bounded derived-record reuse.** `document_cache.py` owns the cache.
+`load_skill(..., reuse=True)` reuses a
 previously derived record instead of re-parsing, re-hashing and re-estimating an
 unchanged document. The key is the **sha256 of the document bytes** plus the
 filesystem facts that are *not* facts about those bytes — `disabled`,
@@ -352,7 +357,7 @@ recorded evidence.
 Nothing here reads the filesystem, writes, caches, or makes a network request,
 and no `Store`/REST/CLI surface is added.
 
-## `registry.py`
+## `registry.py` and `registry_provenance.py`
 
 Stdlib-only skills.sh network boundary used by the existing install surfaces.
 `RegistryClient` implements bounded browse/search/curated reads and snapshot
@@ -361,8 +366,7 @@ entries, explicit stale-cache fallback, and clean response/redirect errors.
 `validate_snapshot()` checks canonical text-file paths, resource limits, the
 upstream-compatible registry hash, and the manager's framed local
 `snapshot_hash()`. `materialize_snapshot()` performs symlink-safe atomic
-staging. `provenance_for_snapshot()`, `write_provenance()`, and
-`read_provenance()` maintain and reconcile the credential-free
+staging. `registry_provenance.py` maintains and reconciles the credential-free
 `.skillsmgr-provenance.json` sidecar; loader observations expose valid
 provenance or a fail-closed error. No network request occurs at import time,
 SQLite is not used, and no `Store` method is added. Full decisions:
@@ -478,12 +482,14 @@ its ephemeral DevTools listener to `127.0.0.1`.
 
 Repository-only AST complexity ratchet over every package module. `complexity-baseline.json` records each function's complexity; the check fails on new over-budget functions or metric increases.
 
-## `atomic_io.py`, `archive.py`, `path_safety.py`, `root_discovery.py`
+## `atomic_io.py`, `tree_hash.py`, `archive.py`, `archive_plan.py`, `path_safety.py`, `root_discovery.py`
 
 Internal policy modules extracted from the former Store/scopes hotspots. They
 own atomic text writes and tree hashes, archive preflight/extraction/staged
 commit behavior, trusted data-root validation, resolved root-containment, and
-physical-root/capability/instance-state observations. `archive.open_tar()`
+physical-root/capability/instance-state observations. `archive_plan.py`
+builds import review evidence and leaves live application to Store.
+`archive.open_tar()`
 reads a tar through a position-capped decompressed view (`_BoundedReader`,
 `MAX_ARCHIVE_DECOMPRESSED_BYTES`) and validation walks members one header at a
 time, so no cap waits for a full `getmembers()` listing (R1). `paths.py` remains a

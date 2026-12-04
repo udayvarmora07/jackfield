@@ -20,7 +20,7 @@ function toolEnabled(groupsOn, id) {
 Jack.feature({
   data() {
     return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null,
-      commandQuery: "", commandActive: 0, advancedQuery: "", theme: Prefs.get("theme"), formatLocale: Prefs.get("locale") };
+      commandQuery: "", commandActive: 0, advancedQuery: "", theme: Prefs.get("theme"), textSize: Prefs.get("textSize"), formatLocale: Prefs.get("locale") };
   },
   computed: {
     activePlace() {
@@ -48,7 +48,7 @@ Jack.feature({
     themeIcon() { return Jack.icons[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
   },
   methods: {
-    enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
+    egressLines: window.JackfieldAi.egressLines, enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
     fmt(n) { return Domain.formatNumber(Number(n), this.formatLocale); },
     /* The informative end of a long folder path ("…/.claude/skills"); the full
      * path stays in the element's title. A leading ellipsis cut the useful part. */
@@ -56,7 +56,7 @@ Jack.feature({
     /* Sizes read in the unit a person would say: "12 KB", "3.9 MB". */
     fmtSize(bytes) {const n=Number(bytes)||0;if(n<1024*1024)return this.fmt(Math.max(1,Math.round(n/1024)))+" KB";return Domain.formatNumber(n/1048576, this.formatLocale, {maximumFractionDigits:1})+" MB";},
     fmtDate(value, timeStyle = "short") {const date=new Date(value);return Number.isNaN(date.getTime())?String(value||"Date unavailable"):Domain.formatDate(date, this.formatLocale, {dateStyle:"medium",timeStyle});},
-    preferencesChanged() { this.theme = Prefs.get("theme"); this.formatLocale = Prefs.get("locale"); this.applyTheme(); },
+    preferencesChanged() { this.theme = Prefs.get("theme"); this.textSize = Prefs.get("textSize"); this.formatLocale = Prefs.get("locale"); this.applyTheme(); },
     openSource(record) { this.toolTarget=markRaw(record);Router.go(Router.toolHref("source-update")); },
     openSkillTool(tool) { if (this.refCopy) { this.toolTarget = markRaw(this.refCopy.record); Router.go(Router.toolHref(tool)); } },
     openConciseReview(handoff) { if(!handoff||!handoff.target||!handoff.reviewId)return;this.toolTarget=markRaw(handoff.target);this.sourceReviewHandoff={...handoff,target:this.toolTarget};Router.go(Router.toolHref("source-update")); },

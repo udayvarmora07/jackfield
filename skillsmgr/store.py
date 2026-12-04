@@ -20,7 +20,7 @@ import time
 import zipfile
 import zlib
 import gzip
-from contextlib import closing, contextmanager, nullcontext
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 from functools import partial, wraps
 from pathlib import Path
 
@@ -1554,9 +1554,10 @@ class Store:
         with (
             mutation_lock(index_lock_path(self.skills_dir)),
             mutation_lock(_trash_lock_dir(self.trash_dir)),
-            skill_lock(skill_dir),
+            ExitStack() as destination_lock,
         ):
             source = _trash_source(self.trash_dir, name, trash_path)
+            destination_lock.enter_context(skill_lock(skill_dir))
             return self._restore_unlocked(name, skill_dir, source)
 
     def _restore_unlocked(self, name: str, skill_dir: Path, source: Path) -> dict:

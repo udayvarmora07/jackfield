@@ -23,3 +23,11 @@ question; load only the one your task needs.
 (A1…A21, B1…B11) are the ones in `ux-brief.md` and `requirements.md`. Board
 codes (A01…A16, ATA-01…09, and the dark D…/ATD… twins) are the files in
 `designs/final/`.
+
+## Build and acceptance records
+
+- [Build progress](build-progress.md) records implementation and verification
+  by phase.
+- [UX review](ux-review.md) records the Paper walkthrough, fixes and
+  remaining acceptance checks.
+- [Project status](../../project-status.md) shows the wider project timeline.

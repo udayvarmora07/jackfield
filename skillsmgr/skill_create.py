@@ -75,18 +75,15 @@ def edited_skill_text(
             raise StoreError("description cannot be empty")
     if enforce_limits:
         check_lengths(description, compatibility)
-    changed = _apply_values(data, {
+    updates = {
         "description": description,
         "license": license,
         "compatibility": compatibility,
         "version": version,
         "allowed-tools": allowed_tools.strip() if allowed_tools is not None else None,
-    })
-    metadata = {"category": category, **(metadata_extra or {})}
-    if any(value is not None for value in metadata.values()):
-        if not isinstance(data.get("metadata"), dict):
-            data["metadata"] = {}
-        changed |= _apply_values(data["metadata"], metadata)
+    }
+    changed = _apply_values(data, {key: value for key, value in updates.items() if value is not None})
+    changed |= _apply_metadata(data, category, metadata_extra)
     if body is not None:
         if not body.endswith("\n"):
             body += "\n"
@@ -113,6 +110,16 @@ def check_lengths(description: str | None, compatibility: str | None) -> None:
 
 
 def _apply_values(data: dict, updates: dict) -> bool:
-    changes = {key: value for key, value in updates.items() if value is not None and data.get(key) != value}
+    changes = {key: value for key, value in updates.items() if data.get(key) != value}
     data.update(changes)
     return bool(changes)
+
+
+def _apply_metadata(data: dict, category: str | None, extra: dict | None) -> bool:
+    if category is None and not extra:
+        return False
+    if not isinstance(data.get("metadata"), dict):
+        data["metadata"] = {}
+    metadata = data["metadata"]
+    category_changed = category is not None and _apply_values(metadata, {"category": category})
+    return _apply_values(metadata, extra or {}) or category_changed

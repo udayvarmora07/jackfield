@@ -10,6 +10,10 @@ let calls=[], pending=[];
 const components={},ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:(url,opts)=>{calls.push({url,method:opts.method,body:opts.body&&JSON.parse(opts.body)});return new Promise(r=>pending.push(r));}}},console};
 vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});}
 vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'preferences.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'ai-request.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
+const lines=ctx.window.JackfieldAi.egressLines;
+assert.deepStrictEqual(Array.from(lines(['first','second'])), ['first','second']);
+assert.deepStrictEqual(Array.from(lines('single')), ['single']);
+assert.deepStrictEqual(Array.from(lines(null)), []);
 const c=ctx.components['ai-center'];
 const h=Object.assign(c.data(),{settings:{provider:'stub',model:'m',base_url:'u'},configured:true,scope:'codex',question:'q',askScope:'all',conciseScope:'codex',conciseName:'one',conciseTargetKey:'k',conciseTarget:{path:'/p'},conflictsScope:'global'});
 for(const [n,f] of Object.entries(c.methods))h[n]=f.bind(h);

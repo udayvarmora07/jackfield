@@ -112,7 +112,7 @@ def explain_findings(data_dir: Path, payload: dict) -> dict:
     texts = _texts(record, files)
     run = AiRun(data_dir, "explain-findings", estimate_only=estimate_flag(payload))
     request = _prompt(record, findings, texts)
-    plan = run.review_plan(payload, [scope_id, name, _SYSTEM, request]) if payload.get("reviewed") is True else {}
+    plan = run.reviewed_plan(payload, [scope_id, name, _SYSTEM, request])
     answer = run.ask_json(_SYSTEM, request, max_output=2_000)
     result.update(plan)
     result.update({"clean": False, "files_sent": sorted(texts), "run": run.label(),

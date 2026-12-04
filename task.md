@@ -8,6 +8,32 @@ older duplicates of this queue, are archived at
 @docs/archive/task-history-through-2026-11-17.md. Archive checkboxes are dated
 records, not additional live work.
 
+## Codebase untangling (2026-12-04)
+
+- [x] Recover the paused Claude session and review all 26 saved subagent
+  transcripts. Record decisions in @docs/63-codebase-untangling-2026-12-04.md.
+- [x] Reconcile the storage merge with `main`, preserve the public edit
+  contracts and apply the reviewed AI and frontend fixes.
+- [x] Replace brittle reader source checks and verify that the original
+  reactivity regression fails the replacement test. Require async UI tests
+  to finish and verify that the review writer persists its record.
+- [x] Replay 238 CLI cases, 189 HTTP cases and the fixture path inventory
+  against `main`. Restore the original lock order for a missing Trash copy
+  and recheck the matching results.
+- [x] Verify the combined branch locally. Final Python discovery ran 2,683
+  tests with 13 skips. All 164 headless Chromium scenarios passed. See
+  @docs/06-progress-log.md for the matrix, packaging and smoke results.
+- [x] Put the build and UX review records alongside the redesign plan,
+  update their Markdown and HTML links, and document the handoff's tracked
+  status. See @docs/redesign-build/README.md.
+- [x] Restore the original loop-engineering findings in `docs/archive/` and
+  index them in @docs/archive/README.md.
+- [x] Audit tracked duplicates and remove the three verified local cache
+  directories. Record the retention decisions in @docs/06-progress-log.md.
+- [ ] Run hosted Windows and macOS checks on the integration candidate.
+- [ ] Ask the maintainer about tracked handoff and design evidence before
+  removing them.
+
 ## Wildcard search backtracking (2026-12-03)
 
 - [x] Make wildcard matching linear in text length (`skillsmgr/search.py`),
@@ -94,15 +120,15 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   agent marks, rewritten token gate, `var()` reference test, `DESIGN.md`; the
   whole app changes look in one commit.
 - [x] Integrate Phase 0 and verify CI before Phase 1. Commit `c3087ec` passed
-  all 17 GitHub CI jobs. See @build-progress.md.
+  all 17 GitHub CI jobs. See @docs/redesign-build/build-progress.md.
 - [x] Phase 1 implementation · Shell: router + legacy redirects, `state.js`, header and tab
   bar, Undo bar, notices, search and palette (S12), Not found (S13).
-- [x] Verify Phase 1 locally on Python 3.11–3.14 and Chromium. See @build-progress.md.
+- [x] Verify Phase 1 locally on Python 3.11–3.14 and Chromium. See @docs/redesign-build/build-progress.md.
 - [x] Integrate Phase 1 and verify CI before starting Phase 2. Commit
-  `72401c7` passed all 17 jobs. See @build-progress.md.
+  `72401c7` passed all 17 jobs. See @docs/redesign-build/build-progress.md.
 - [x] Phase 2 · Hero: Skills table S1 + side panel S2 with square states,
   first launch, tracking doorways and guarded Undo. Local review against the
-  Claude canvas and design-system exports is recorded in @build-progress.md.
+  Claude canvas and design-system exports is recorded in @docs/redesign-build/build-progress.md.
 - [x] Apply the four-artifact review corrections to shipped behavior, including
   status evidence, tracking revisions and recovery, copy previews, tablet
   focus, Undo timing, the small favicon and acceptance coverage.
@@ -111,7 +137,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   folder’s live document and shows file and listing estimates. The Editor
   now saves to empty writable places with guarded Undo. The maintainer
   approved the Editor, and commit `614bc4b` passed all 17 GitHub CI jobs.
-  See @build-progress.md.
+  See @docs/redesign-build/build-progress.md.
 - [x] Phase 4 · Upkeep: S7 Needs attention and S8 Trash & backups approved.
   Trash & backups uses a merged Trash list, library archives and checked
   archive previews. Commit `382364b` passed all 17 GitHub CI jobs.
@@ -143,7 +169,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   The docs describe the four shipped places, with three synthetic Skills table screenshots.
 - [/] Phase 8 · Acceptance: ladder, accessibility, visual check against the
   boards, maintainer's 20-minute test, `/ux-review`.
-  [Review and walkthrough](ux-review.md) records the keyboard Undo fix,
+  [Review and walkthrough](docs/redesign-build/ux-review.md) records the keyboard Undo fix,
   the New skill retry fix, design differences and open acceptance checks.
   New skill also rechecks a failed destination if its configured folder moves.
   The browser runner allows nine minutes for the complete suite.

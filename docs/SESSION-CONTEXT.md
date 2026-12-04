@@ -4,6 +4,10 @@
 
 **AI manifest**: On-demand routing and dated checkpoints. Start with the section relevant to the request. Verify current behavior in source and tests, and use `task.md` and the owning spec for intended work.
 
+**Refactor anchor — 2026-12-04.** The storage, AI and frontend continuation
+records module ownership, compatibility decisions and open items in
+@docs/63-codebase-untangling-2026-12-04.md. See @task.md for verification status.
+
 **Continuation anchor — 2026-11-07.** Python >=3.11 is required; Codex native
 skill declarations use stdlib `tomllib`. Open-decision dispositions live in
 @docs/35-open-decisions-resolved-2026-11-07.md. Agent trash restore is implemented

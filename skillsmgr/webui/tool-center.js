@@ -48,7 +48,7 @@
   const alwaysAvailable = (id) => id === 'settings' || id === 'recovery-extra';
 
   const ToolCenter = {
-    props: {page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
+    props: {theme:String, size:String, locale:String, page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
     emits:['tool-group','changed','inspect','preference','use-draft','open-source-review','source-review-consumed','open-record','retry-tracking'],
     data() { return {
       busy:false,error:'',result:null,sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,registryGeneration:0,
@@ -58,7 +58,7 @@
       quality:null,severity:'all',search:'',report:null,reportKind:'',validateTarget:'',validationName:'',validationScope:'global',windowSize:'claude',project:'',projectRoots:[],projectCatalog:null,workspace:null,consumer:'',
       doctorReport:null,doctorDetailsOpen:false,
       documentBaseline:null,baselineRaw:null,baselineError:'',baselineMessage:'',baselineSaving:false,discoveryName:'',
-      systemDark:matchMedia('(prefers-color-scheme: dark)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, theme:Prefs.get('theme'),size:Prefs.get('textSize'),locale:Prefs.get('locale'),prefs:Prefs.choices,preferenceLabels:PREFERENCE_LABELS,
+      systemDark:matchMedia('(prefers-color-scheme: dark)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, prefs:Prefs.choices,preferenceLabels:PREFERENCE_LABELS,
       profileFilter:'',profileExtra:'',chosen:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('historyName',''),externalScan:SCAN_MODES.includes(stored('externalScan','off'))?stored('externalScan','off'):'off',historyScope:stored('historyScope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
     };
        },
@@ -429,7 +429,7 @@
       scanStatus(e){return {completed:'Scanned',incomplete:'Partial scan',unavailable:'Not available',timeout:'Timed out',error:'Scan failed'}[e.status]||'Unknown'},
       scanTone(e){if(e.status==='completed')return (e.findings||[]).length?'warn':'ok';return e.status==='incomplete'?'warn':'off'},
       scanSeverity(s){return ['CRITICAL','HIGH'].includes(String(s).toUpperCase())?'bad':'warn'},
-      preference(name,value){if(!Prefs.write(name,value)){this.error='Browser storage is unavailable; preferences could not be saved.';return;}
+      preference(name,event){const value=event.target.value;if(!Prefs.set(name,value)){event.target.value=this[name==='textSize'?'size':name];this.error='Browser storage is unavailable; preferences could not be saved.';return;}
       this.$emit('preference')},
       async maintain(which){if(!confirm((which==='rebuild'?'Rebuild':'Resync')+' the index from the filesystem?'))return;
       await this.task(async()=>{this.result=await api('/api/'+which,{method:'POST'});
@@ -1022,9 +1022,9 @@ ${scanPanel('(review.inspection||{}).external_scan')}
         <section class="card tp-panel" aria-labelledby="tp-ap-h">
           <h2 id="tp-ap-h">Appearance</h2>
           <div class="tp-set">
-            <div class="tp-set-row"><label for="tp-theme"><b>Theme</b><small>System follows your OS (currently {{systemDark?'dark':'light'}}).</small></label><select id="tp-theme" class="field" aria-label="Theme" v-model="theme" @change="preference('theme',theme)"><option v-for="choice in prefs.theme" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
-            <div class="tp-set-row"><label for="tp-size"><b>Text size</b><small>Large raises every text size in the app by about 13%.</small></label><select id="tp-size" class="field" aria-label="Text size" v-model="size" @change="preference('textSize',size)"><option v-for="choice in prefs.textSize" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
-            <div class="tp-set-row"><label for="tp-loc"><b>Regional format</b><small>Numbers and dates: <span class="num">{{localePreview}}</span>. Does not translate the interface.</small></label><select id="tp-loc" class="field" aria-label="Regional format" v-model="locale" @change="preference('locale',locale)"><option v-for="choice in prefs.locale" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
+            <div class="tp-set-row"><label for="tp-theme"><b>Theme</b><small>System follows your OS (currently {{systemDark?'dark':'light'}}).</small></label><select id="tp-theme" class="field" aria-label="Theme" :value="theme" @change="preference('theme',$event)"><option v-for="choice in prefs.theme" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
+            <div class="tp-set-row"><label for="tp-size"><b>Text size</b><small>Large raises every text size in the app by about 13%.</small></label><select id="tp-size" class="field" aria-label="Text size" :value="size" @change="preference('textSize',$event)"><option v-for="choice in prefs.textSize" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
+            <div class="tp-set-row"><label for="tp-loc"><b>Regional format</b><small>Numbers and dates: <span class="num">{{localePreview}}</span>. Does not translate the interface.</small></label><select id="tp-loc" class="field" aria-label="Regional format" :value="locale" @change="preference('locale',$event)"><option v-for="choice in prefs.locale" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
           </div>
           <p class="tp-fine">Reduced motion is {{reducedMotion?'on':'off'}} in your OS; animations follow it automatically.</p>
         </section>

@@ -4,12 +4,15 @@
 (function () {
   const { post } = window.SkillManagerDomain;
 
+  const egressLines = (value) => Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
+
   const AiConfirm = {
+    computed: { egressLines() { return egressLines(this.estimate?.egress); } },
     props: { estimate: Object, busy: Boolean, disabled: Boolean, send: String, label: { type: String, default: "Before sending" }, small: Boolean },
     emits: ["send", "cancel"],
     template: `<div class="ai-confirm" :role="label ? 'region' : null" :aria-label="label || null">
       <slot name="intro"></slot>
-      <p v-for="(line,i) in estimate.egress || []" :key="i" class="tp-fine">{{ line }}</p>
+      <p v-for="(line,i) in egressLines" :key="i" class="tp-fine">{{ line }}</p>
       <slot></slot>
       <div class="tp-acts"><button :class="['btn', 'btn-ink', { 'btn-sm': small }]" :disabled="busy || disabled" @click="$emit('send')">{{ send }}</button><button :class="['btn', 'btn-line', { 'btn-sm': small }]" :disabled="busy" @click="$emit('cancel')">Cancel</button></div>
     </div>`,
@@ -23,6 +26,7 @@
     data() { return { estimate: null, result: null, key: "", busy: false, error: "" }; },
     computed: { canRequest() { return true; } },
     methods: {
+      egressLines,
       async request(estimate) {
         if (this.busy || !this.canRequest || (!estimate && this.key !== this.inputKey)) return;
         const key = this.inputKey;
@@ -40,7 +44,7 @@
 
   const savePromptSet = (scope, prompts, extra) => post("/api/ai/prompt-sets", { scope, prompts, ...extra });
 
-  window.JackfieldAi = { confirmedRequest, savePromptSet };
+  window.JackfieldAi = { confirmedRequest, savePromptSet, egressLines };
   window.Jackfield.register((app) => {
     app.component("ai-confirm", AiConfirm);
   });

@@ -217,7 +217,7 @@ def _passed(row: dict):
     grade = row.get('grade')
     if not row.get('complete') or not grade or not grade.get('graded'):
         return None
-    return grade['passed'] == grade['total']
+    return evals.all_assertions_passed(grade)
 
 
 def _by_case(rows: list, count: int) -> list:

@@ -104,7 +104,7 @@ def porting_notes(data_dir: Path, payload: dict) -> dict:
         return {**result, "portable": True, "notes": []}
     run = AiRun(data_dir, "porting-notes", estimate_only=estimate_flag(payload))
     request = _prompt(record, facts, result["target_label"])
-    plan = run.review_plan(payload, [scope_id, name, target, _SYSTEM, request]) if payload.get("reviewed") is True else {}
+    plan = run.reviewed_plan(payload, [scope_id, name, target, _SYSTEM, request])
     answer = run.ask_json(_SYSTEM, request, max_output=1_200)
     result.update(plan)
     result.update({"portable": False, "run": run.label(),

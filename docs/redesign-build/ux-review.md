@@ -1,5 +1,12 @@
 # Jackfield Paper UX review
 
+**Version 1.0.0**
+
+**AI manifest**: Paper interface walkthrough, fixes and remaining
+maintainer acceptance checks.
+
+**[NOTE]** Review evidence from the recorded working tree.
+
 2026-11-30. Reviewed the Paper interface at `5bb4c0c` and retested the
 keyboard and phone fixes in the working tree. The walkthrough used disposable files
 and no connected model. The reviewer played a developer managing copies

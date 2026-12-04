@@ -241,7 +241,7 @@ raw-document routes still return full content. Opening an editor fetches the
 detail when necessary and refuses a missing or superseded selection.
 
 **[SPEC] The interface requests `body=0` and reads documents lazily (2026-11-07).**
-`app.js` starts with `GET /api/skills?scope=all&body=0`; identity, size and
+The startup refresh in `state.js` requests `GET /api/skills?scope=all&body=0`. Identity, size and
 state fields (`content_hash`, `tokens`, `description`, `physical_path`, scope
 and observed state) keep the list usable, and `model.js` marks each copy with
 `bodyLoaded` so an empty document is distinguishable from one that has not
@@ -295,7 +295,7 @@ store.py ──> filesystem (source of truth) + SQLite index
 ```
 
 - **Backend**: `skillsmgr/webapp.py`. Stdlib only. Serves the static frontend from `skillsmgr/webui/` and a REST API under `/api/`. Request security, JSON serialization/body parsing, and multipart folder-upload staging live in private `web_security.py`, `web_serialization.py`, and `web_upload.py` modules; `webapp.py` keeps the route and compatibility interfaces. Safe local source updates delegate to the filesystem-owned `source_update.py` review/snapshot service; scope-aware endpoints delegate to the `scopes` layer (`skillsmgr/scopes.py`), which reads/writes agent skill dirs directly (no DB).
-- **Frontend**: `skillsmgr/webui/` contains the pages, styles and scripts. The interface loads the vendored Vue and Markdown parser from local static files. `domain.js` owns transport, formatting, frontmatter and Markdown rendering. `app.js` owns Vue state and workflows. Plain script loading keeps the UI offline and requires no build step.
+- **Frontend**: `skillsmgr/webui/` contains the pages, styles and scripts. The interface loads the vendored Vue and Markdown parser from local static files. `domain.js` owns transport, formatting, frontmatter and Markdown rendering. `app.js` mounts the composed Vue features. Plain script loading keeps the UI offline and requires no build step.
 - **No build step**: Vue global production build, plain CSS, plain JS. No npm, no bundler, no CDN at runtime.
 
 ### Architecture choice after the 2026-09-20 desktop comparison
@@ -402,8 +402,7 @@ protected only by the 127.0.0.1 binding.
 - `#/settings/tracking` is What to track (S14), with Add other agent / Edit
   (`#/settings/tracking/add-agent`, `#/settings/tracking/agent/<id>`, S16) and
   Add project folder (`#/settings/tracking/add-project`, S18). Markup is in
-  `index.html`; state and actions are `trackingMixin` in `app.js`, spread into
-  the root app (the node contract harnesses bind only the app's own members).
+  `index.html`. `webui/tracking.js` registers the state and actions on the root app.
 - Every change is one whole-document `PUT /api/tracking`; Undo puts the
   previous document back with the current revision. A failed save (including
   409) is shown beside the row that caused it; the row keeps its saved state.
@@ -954,20 +953,24 @@ store only. Eligible copies in agent trash can be reviewed and restored in
 Trash & backups. Full archives cover manager data.
 
 **[NOTE] Frontend file map.** `index.html` hosts the shell, remaining
-in-document screens and dialogs. `app.js` owns root state and workflows,
-including table, attention and tracking mixins. `state.js` provides shared
-state and actions, `router.js` owns routes and redirects, and `model.js`
+in-document screens and dialogs. `app.js` mounts the root app.
+`state.js` provides shared state and actions. `table.js`, `attention.js`,
+`webui/tracking.js`, `reader.js`, `editor.js`, `recovery.js`, `dialog.js` and
+`shell.js` register their workflows. `router.js` owns routes and redirects and `model.js`
 derives the UI model.
 `domain.js` owns transport and document formatting. `screen-skills.js`,
 `screen-new.js`, `screen-why.js`, `screen-attention.js`, `screen-trash.js`,
 `screen-advanced.js` and `screen-not-found.js` register screens. `ui-core.js`,
 `ui-table.js`, `ui-doc.js` and `palette.js` provide shared interface pieces.
 `tool-center.js` provides the shared tool shell, Settings and tool workflows.
-`library-tools.js`, `ai-center.js` and `ai-diagnostic.js` provide supporting
-workflows. Scripts use vendored Vue without a build step.
+`preferences.js` handles stored appearance and regional preferences.
+`library-tools.js`, `ai-center.js`, `ai-diagnostic.js` and
+`ai-review-tools.js` provide supporting workflows. `ai-request.js` owns the
+shared AI preview and confirmation component. Scripts use vendored Vue
+without a build step.
 The contained `GET /api/templates/<name>` read supports stored-template previews.
 
-Q14 defers extracting the remaining in-document screens and mixins into
+Q14 defers extracting the remaining in-document screens into
 `screen-*.js` modules until after acceptance. Phase 7 removes unused rules
 and migration aliases. Live rules remain in `styles.css` and `tools.css`.
 
