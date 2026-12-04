@@ -31,6 +31,7 @@ __all__ = [
     "read_skill_text",
     "read_skill_text_strict",
     "reject_conflicting_documents",
+    "require_enabled_document",
     "toggle_document",
 ]
 
@@ -158,6 +159,17 @@ def reject_conflicting_documents(skill_dir: Path, name: str, *, scope_id: str | 
             f"skill '{name}' has both SKILL.md and SKILL.md.disabled{_where(scope_id)}; "
             "remove one of the two documents first"
         )
+
+
+def require_enabled_document(skill_dir: Path, name: str, *, scope_id: str | None = None) -> Path:
+    """The enabled ``SKILL.md`` of *skill_dir*, or the error an edit should report."""
+    document = skill_dir / ACTIVE_DOCUMENT
+    if document.is_file():
+        return document
+    where = _where(scope_id)
+    if (skill_dir / DISABLED_DOCUMENT).is_file():
+        raise StoreError(f"skill '{name}' is disabled{where}; enable it first")
+    raise SkillNotFound(f"skill '{name}' has no SKILL.md{where}")
 
 
 def toggle_document(skill_dir: Path, name: str, *, enable: bool, scope_id: str | None = None) -> None:

@@ -11,6 +11,7 @@ from skillsmgr.frontmatter import (
     MAX_SCALAR_LENGTH,
     dump_frontmatter,
     parse_frontmatter,
+    split_document,
 )
 
 
@@ -384,3 +385,15 @@ class FrontmatterFailureContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SplitDocumentTests(unittest.TestCase):
+    def test_splits_the_block_from_the_body_and_keeps_the_block_bytes(self):
+        prefix, body = split_document("---\r\nname: a\r\n---\r\nbody\r\n")
+        self.assertEqual(prefix, "---\r\nname: a\r\n---\r\n")
+        self.assertEqual(body, parse_frontmatter("---\r\nname: a\r\n---\r\nbody\r\n")[1])
+
+    def test_a_document_without_a_closed_block_is_refused(self):
+        for text in ("no frontmatter\n", "---\nname: a\n"):
+            with self.assertRaises(FrontmatterError):
+                split_document(text)

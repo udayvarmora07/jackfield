@@ -13,7 +13,6 @@ import json
 import hashlib
 import stat
 import os
-import re
 import shutil
 import sqlite3
 import tarfile
@@ -29,14 +28,13 @@ from pathlib import Path
 
 from . import paths
 from . import path_safety
-from . import __version__
 from .diagnostics import diagnose as _diagnose
 from .atomic_io import atomic_write_text, mutation_lock
-from .atomic_io import move_trash_tree, stage_sibling
+from .atomic_io import BACKUP_MARKER, is_temporary_file, is_transaction_artifact, move_trash_tree, stage_sibling
 from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
 from .path_safety import mkdir_private
-from .documents import check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, toggle_document
+from .documents import check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, toggle_document
 from .read_flights import coalesced_read
 from .errors import (  # noqa: F401  (re-exported for compatibility)
     LockTimeoutError,
@@ -44,15 +42,23 @@ from .errors import (  # noqa: F401  (re-exported for compatibility)
     StoreError,
     StoreLayoutError,
 )
-from .frontmatter import dump_frontmatter, parse_frontmatter, FrontmatterError
+from .frontmatter import FrontmatterError, parse_frontmatter
 from .names import validate_skill_name
-from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
-from .clock import iso, now_iso, stamp
+from .clock import SNAPSHOT_ID_RE, TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
+from .snapshots import (
+    SNAPSHOT_KEEP as SNAPSHOT_KEEP,  # re-exported: callers import the snapshot API from here
+    begin_document_restore,
+    list_snapshots as list_snapshots,
+    read_snapshot as read_snapshot,
+    write_snapshot as write_snapshot,
+    write_snapshot_bytes as write_snapshot_bytes,
+)
 from .catalog import catalog_path, load_catalog
+from .observations import stamp_provenance
 from .loader import document_reuse_worthwhile, husk_record, load_skill, name_is_addressable, scan_dir
 from .file_reads import read_regular_file
 from .search import rank_results
-from .skill_create import new_skill_document, new_skill_fields
+from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
 from .tree_hash import reviewed_tree_hash
 
 SCHEMA_VERSION = "1"
@@ -82,18 +88,6 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 CREATE INDEX IF NOT EXISTS idx_skills_status ON skills(status);
 """
-
-# New removals add a numeric serial after ``Z``. Keep accepting bare stamps
-# and historical counters on either side of an optional ``Z``.
-_TRASH_TS_RE = re.compile(r"-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:-\d+)?Z?(?:-\d+)?$")
-# Same shape with the pieces captured, for ordering only (never for validity).
-_TRASH_ORDER_RE = re.compile(
-    r"-(?P<stamp>\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})(?:-(?P<early>\d+))?Z?(?:-(?P<late>\d+))?$"
-)
-
-SNAPSHOT_KEEP = 5
-_SNAPSHOT_ID_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}Z?(?:-\d+)?$")
-_SCOPE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 def _with_skill_lock(skill_dir: Path, func, *args, **kwargs):
@@ -195,10 +189,6 @@ def _trash_lock_dir(trash_dir: Path) -> Path:
     return trash_dir / ".trash-lock"
 
 
-_stage_sibling = stage_sibling
-_move_trash_tree = move_trash_tree
-
-
 def _has_trash_copy(trash_dir: Path, name: str) -> bool:
     """True when the trash still holds at least one entry for *name*."""
     if not trash_dir.is_dir():
@@ -253,7 +243,7 @@ def _export_location_allowed(destination: Path, data_root: Path) -> bool:
     """Allow backups and legacy root-level archive filenames within the data root."""
     return (
         not destination.is_relative_to(data_root)
-        or destination.is_relative_to(data_root / "backups")
+        or destination.is_relative_to(data_root / path_safety.BACKUPS_DIRNAME)
         or (destination.parent == data_root and destination.name.lower().endswith(".tar.gz"))
     )
 
@@ -298,35 +288,37 @@ def _export_roots(store: "Store", full: bool) -> tuple[Path, ...]:
     return roots
 
 
-def _resync_row_changed(row, entry: dict) -> bool:
-    """Compare one scanned filesystem skill against its index row."""
-    return (
-        row["status"] != "active"
-        or row["description"] != entry["description"]
-        or row["body"] != entry["body"]
-        or row["category"] != entry["category"]
-        or row["license"] != entry["license"]
-        or row["version"] != entry["version"]
-        or row["disabled"] != entry["disabled"]
+#: The skill-content columns of an index row; ``status`` and the timestamps are
+#: bookkeeping.  Resync, upsert and doctor all compare and write through these.
+_INDEXED_COLUMNS = ("description", "body", "category", "license", "version", "disabled")
+
+
+def _row_outdated(entry: dict, row) -> bool:
+    """Whether a live skill's index row is trashed or holds older content."""
+    return row["status"] != "active" or _content_differs(entry, row)
+
+
+def _content_differs(scanned: dict, indexed) -> bool:
+    """Whether a live filesystem record differs from its index row in any content column."""
+    return any(scanned.get(column) != indexed[column] for column in _INDEXED_COLUMNS)
+
+
+def _insert_row(conn, name: str, entry: dict) -> None:
+    now = now_iso()
+    conn.execute(
+        "INSERT INTO skills (name, status, description, body, category, "
+        "license, version, disabled, added_at, updated_at) "
+        "VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)",
+        (name, *(entry[column] for column in _INDEXED_COLUMNS), now, now),
     )
 
 
-def _resync_row_update(conn, entry: dict, name: str) -> None:
-    """Reconcile one index row to match the live filesystem skill."""
+def _update_row(conn, name: str, entry: dict) -> None:
+    """Reconcile one index row to a live skill (a live directory is, by definition, active)."""
     conn.execute(
-        "UPDATE skills SET status = 'active', description = ?, body = ?, "
-        "category = ?, license = ?, version = ?, disabled = ?, "
-        "updated_at = ? WHERE name = ?",
-        (
-            entry["description"],
-            entry["body"],
-            entry["category"],
-            entry["license"],
-            entry["version"],
-            entry["disabled"],
-            now_iso(),
-            name,
-        ),
+        "UPDATE skills SET description = ?, body = ?, category = ?, license = ?, "
+        "version = ?, disabled = ?, status = 'active', updated_at = ? WHERE name = ?",
+        (*(entry[column] for column in _INDEXED_COLUMNS), now_iso(), name),
     )
 
 
@@ -372,7 +364,7 @@ def _without_transaction_artifacts(entries: list[dict]) -> list[dict]:
     reported by ``doctor()`` under its own heading, not a skill (STORE-13).
     """
     artifact_names = {
-        entry["name"] for entry in entries if _is_transaction_artifact(entry["name"])
+        entry["name"] for entry in entries if is_transaction_artifact(entry["name"])
     }
     if not artifact_names:
         return entries
@@ -394,72 +386,11 @@ def _driver_errors(action: str):
         raise StoreError(f"skill index {action} failed: {exc}") from exc
 
 
-def _check_snapshot_target(scope: str, name: str) -> None:
-    if not _SCOPE_ID_RE.fullmatch(scope) or scope in (".", ".."):
-        raise StoreError(f"invalid scope {scope!r}")
-    try:
-        validate_skill_name(name)
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
-
-
-def write_snapshot(data_dir: Path, scope: str, name: str, text: str) -> str:
-    """Save pre-write skill content and retain only the newest five snapshots."""
-    return write_snapshot_bytes(data_dir, scope, name, text.encode("utf-8"))
-
-
-def write_snapshot_bytes(data_dir: Path, scope: str, name: str, content: bytes) -> str:
-    """Preserve exact bytes in the ordinary snapshot location."""
-    _check_snapshot_target(scope, name)
-    snap_dir = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name)
-    snap_dir.mkdir(parents=True, exist_ok=True)
-    with mutation_lock(snap_dir):
-        snapshot_path = path_safety.unique_child(snap_dir, stamp(), ".md")
-        snap_id = snapshot_path.stem
-        atomic_write_text(snapshot_path, content.decode("latin-1"), encoding="latin-1")
-        files = sorted(snap_dir.glob("*.md"), key=lambda p: p.name)
-        while len(files) > SNAPSHOT_KEEP:
-            files.pop(0).unlink()
-    return snap_id
-
-
-def list_snapshots(data_dir: Path, scope: str, name: str) -> list[str]:
-    """Return valid snapshot ids for a skill, newest first."""
-    _check_snapshot_target(scope, name)
-    snap_dir = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name)
-    if not snap_dir.is_dir():
-        return []
-    return sorted(
-        (p.stem for p in snap_dir.glob("*.md") if _SNAPSHOT_ID_RE.fullmatch(p.stem)),
-        reverse=True,
-    )
-
-
-def read_snapshot(data_dir: Path, scope: str, name: str, snapshot: str) -> str:
-    """Read a validated snapshot id for a skill."""
-    _check_snapshot_target(scope, name)
-    if not _SNAPSHOT_ID_RE.fullmatch(snapshot):
-        raise StoreError(f"invalid snapshot id {snapshot!r}")
-    path = path_safety.contained_path(Path(data_dir) / "snapshots", scope, name, f"{snapshot}.md")
-    if not path.is_file():
-        raise StoreError(f"no snapshot {snapshot!r} for '{name}' in scope '{scope}'")
-
-    return read_skill_text_strict(path, subject=f"snapshot {snapshot!r} for '{name}'")
-
-
-def _coerce_str(value) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, str):
-        return value
-    return str(value)
-
-
 def _trash_entry_name(path: Path) -> str | None:
     """Return a canonical skill name for a valid trash directory name."""
     if path.is_symlink() or not path.is_dir():
         return None
-    match = _TRASH_TS_RE.search(path.name)
+    match = TRASH_SUFFIX_RE.search(path.name)
     if match is None or match.end() != len(path.name):
         return None
     name = path.name[: match.start()]
@@ -477,7 +408,7 @@ def _trash_order_key(path: Path, mtime: float) -> tuple[str, int, float]:
     as text; the serial is the monotonic counter (or a legacy ``-N`` collision
     counter before or after the ``Z``).
     """
-    match = _TRASH_ORDER_RE.search(path.name)
+    match = TRASH_ORDER_RE.search(path.name)
     if match is None:
         return ("", 0, mtime)
     serial = match.group("late") or match.group("early") or "0"
@@ -519,14 +450,14 @@ def _trash_source(trash_dir: Path, name: str, trash_path: str | None) -> Path:
 def _restoring_trash_copy(name: str, source: Path, skill_dir: Path):
     """Return a moved tree to its exact trash path if indexing fails."""
     try:
-        _move_trash_tree(source, skill_dir, exclusive=True)
+        move_trash_tree(source, skill_dir, exclusive=True)
     except OSError as exc:
         raise StoreError(f"cannot restore '{name}' from {source}: {exc}") from exc
     try:
         yield
     except BaseException:
         try:
-            _move_trash_tree(skill_dir, source)
+            move_trash_tree(skill_dir, source)
         except OSError as exc:
             _diagnose(f"restore rollback failed for {name!r} from {skill_dir} to {source}", exc)
             raise StoreError(
@@ -534,30 +465,6 @@ def _restoring_trash_copy(name: str, source: Path, skill_dir: Path):
                 "Check the library and trash before retrying."
             ) from exc
         raise
-
-
-def _is_transaction_artifact(name: str) -> bool:
-    return (
-        name.endswith((".skillsmgr-stage", ".skillsmgr-backup"))
-        or ".skillsmgr-stage." in name
-        or ".skillsmgr-backup." in name
-    )
-
-
-def _is_temporary_file(name: str) -> bool:
-    """True only for *our* temporary files, never a user's own.
-
-    STORE-14: ``name.endswith((".tmp", ".temp"))`` matched any file a user
-    happened to keep inside a skill (``notes.tmp``), which turned
-    ``doctor().ok`` into ``False`` with no API-accessible fix.  Every artifact
-    this tool writes carries one of its own markers.
-    """
-    return (
-        ".skillsmgr-tmp" in name
-        or name in {".skillsmgr-stage", ".skillsmgr-backup"}
-        or ".skillsmgr-stage" in name
-        or ".skillsmgr-backup" in name
-    )
 
 
 def _stale_snapshots(data_dir: Path) -> list[str]:
@@ -570,7 +477,7 @@ def _stale_snapshots(data_dir: Path) -> list[str]:
         if path.is_file()
         and (
             path.suffix != ".md"
-            or not _SNAPSHOT_ID_RE.fullmatch(path.stem)
+            or not SNAPSHOT_ID_RE.fullmatch(path.stem)
             or len(path.relative_to(snapshots_root).parts) != 3
         )
     )
@@ -587,14 +494,14 @@ TRANSACTION_ARTIFACT_GRACE_SECONDS = 300
 
 def _under_trash_copy(parts: tuple[str, ...]) -> bool:
     """Recovery payloads can contain files whose names resemble staging files."""
-    return len(parts) > 2 and parts[0] == "trash" and _TRASH_TS_RE.search(parts[1]) is not None
+    return len(parts) > 2 and parts[0] == "trash" and TRASH_SUFFIX_RE.search(parts[1]) is not None
 
 
 def _disposable_artifact(path: Path, data_dir: Path) -> bool:
     parts = path.relative_to(data_dir).parts
-    if _under_trash_copy(parts) or any(".skillsmgr-backup" in part for part in parts):
+    if _under_trash_copy(parts) or any(BACKUP_MARKER in part for part in parts):
         return False  # A parked backup may hold the only copy of companion files.
-    return _is_transaction_artifact(path.name) or _is_temporary_file(path.name)
+    return is_transaction_artifact(path.name) or is_temporary_file(path.name)
 
 
 def _sweep_abandoned_artifacts(
@@ -652,12 +559,12 @@ def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> d
         "transaction_artifacts": sorted(
             str(path.relative_to(data_dir))
             for path in paths
-            if _is_transaction_artifact(path.name)
+            if is_transaction_artifact(path.name)
         ),
         "temporary_files": sorted(
             str(path.relative_to(data_dir))
             for path in paths
-            if _is_temporary_file(path.name)
+            if is_temporary_file(path.name)
         ),
         "stale_snapshots": _stale_snapshots(data_dir),
         "trash_names": trash_names,
@@ -670,14 +577,6 @@ def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> d
 
 def _artifact_inventory(data_dir: Path) -> list[Path]:
     return [path for path in data_dir.rglob("*") if not _under_trash_copy(path.relative_to(data_dir).parts)]
-
-
-def _doctor_record_differs(scanned: dict, indexed: dict) -> bool:
-    """Return whether a live filesystem record differs from its index row."""
-    return any(
-        scanned.get(key) != indexed.get(key)
-        for key in ("description", "body", "category", "license", "version", "disabled")
-    )
 
 
 def _doctor_health_integrity(integrity: str, scanned: dict, trash_count: int, db_path: Path) -> str:
@@ -796,18 +695,24 @@ def _record_imported_skill(store: "Store", name: str) -> None:
         store._commit_history(conn, name, "import")
 
 
-def _restore_full_entries(
-    store: "Store", entries: list[tuple[str, str, Path, Path]], *, replace: bool,
-    checked_entries=None, check_destination=None
-) -> tuple[list[str], list[str], list[str], bool]:
-    """Serialize with library and trash mutations, template creation and catalog edits."""
+@contextmanager
+def _full_import_locks(store: "Store"):
+    """The mutation locks a full import holds: library, trash, templates and catalog."""
     with (
         mutation_lock(index_lock_path(store.skills_dir)),
         mutation_lock(_trash_lock_dir(store.trash_dir)),
         mutation_lock(store.templates_dir),
         mutation_lock(catalog_path(store.data_dir)),
-        _driver_errors("reconciling imported trash"),
     ):
+        yield
+
+
+def _restore_full_entries(
+    store: "Store", entries: list[tuple[str, str, Path, Path]], *, replace: bool,
+    checked_entries=None, check_destination=None
+) -> tuple[list[str], list[str], list[str], bool]:
+    """Serialize with library and trash mutations, template creation and catalog edits."""
+    with _full_import_locks(store), _driver_errors("reconciling imported trash"):
         return _archive.restore_full_payload(
             entries, replace=replace, reconcile_trash=partial(_record_restored_trash, store),
             checked_entries=checked_entries, check_destination=check_destination
@@ -877,10 +782,7 @@ def _checked_archive_lock(func):
     def run(store, archive, force=False, full=False, *, preview=False, plan_id=None):
         if preview or plan_id is None:
             return func(store, archive, force=force, full=full, preview=preview)
-        with (mutation_lock(index_lock_path(store.skills_dir)),
-              mutation_lock(_trash_lock_dir(store.trash_dir)),
-              mutation_lock(store.templates_dir),
-              mutation_lock(catalog_path(store.data_dir))):
+        with _full_import_locks(store):
             return func(store, archive, force=force, full=full, preview=preview, plan_id=plan_id)
     return run
 
@@ -1041,11 +943,11 @@ class Store:
     def __init__(self, data_dir: Path | None = None):
         self.data_dir = Path(data_dir).expanduser() if data_dir else paths.data_dir()
         _register_lock_root(self.data_dir)
-        self.skills_dir = self.data_dir / "skills"
-        self.trash_dir = self.data_dir / "trash"
-        self.templates_dir = self.data_dir / "templates"
-        self.backups_dir = self.data_dir / "backups"
-        self.db_path = self.data_dir / "skills-manager.db"
+        self.skills_dir = self.data_dir / path_safety.SKILLS_DIRNAME
+        self.trash_dir = self.data_dir / path_safety.TRASH_DIRNAME
+        self.templates_dir = self.data_dir / path_safety.TEMPLATES_DIRNAME
+        self.backups_dir = self.data_dir / path_safety.BACKUPS_DIRNAME
+        self.db_path = self.data_dir / path_safety.DB_FILENAME
         # Read endpoints call _init_db() defensively because a Store may be
         # constructed against a fresh data directory.  Re-running the schema
         # script for every request turns a read into a SQLite writer and lets
@@ -1241,11 +1143,13 @@ class Store:
             )
             conn.commit()
 
-    def _history(self, conn: sqlite3.Connection, name: str, action: str) -> None:
-        conn.execute(
+    @staticmethod
+    def _history(conn: sqlite3.Connection, name: str, action: str) -> int | None:
+        """Add one history row (the caller commits) and return its id."""
+        return conn.execute(
             "INSERT INTO history (name, action, at) VALUES (?, ?, ?)",
             (name, action, now_iso()),
-        )
+        ).lastrowid
 
     def _load_skill(self, skill_dir: Path) -> dict:
         return load_skill(skill_dir)
@@ -1262,12 +1166,9 @@ class Store:
         its original creation record.
         """
         try:
-            cursor = conn.execute(
-                "INSERT INTO history (name, action, at) VALUES (?, ?, ?)",
-                (name, action, now_iso()),
-            )
+            history_id = Store._history(conn, name, action)
             conn.commit()
-            return cursor.lastrowid
+            return history_id
         except sqlite3.Error as exc:
             raise StoreError(f"could not record history for '{name}': {exc}") from exc
 
@@ -1293,64 +1194,14 @@ class Store:
     def _upsert_row(conn: sqlite3.Connection, name: str, entry: dict) -> None:
         """Write one skill's index row (insert or reconcile)."""
         row = conn.execute(
-            "SELECT status, disabled, added_at FROM skills WHERE name = ?", (name,)
+            "SELECT status, description, body, category, license, version, disabled "
+            "FROM skills WHERE name = ?",
+            (name,),
         ).fetchone()
-        if row is not None:
-            current = conn.execute(
-                "SELECT description, body, category, license, version "
-                "FROM skills WHERE name = ?",
-                (name,),
-            ).fetchone()
-            content_same = tuple(current) == (
-                entry["description"],
-                entry["body"],
-                entry["category"],
-                entry["license"],
-                entry["version"],
-            )
-            # A live skill directory on the filesystem is by definition an
-            # active skill: any existing row (e.g. left 'trashed' by an
-            # earlier remove of the same name) must become 'active' again
-            # so list()/stats/doctor stay consistent with the filesystem.
-            if (
-                row["status"] == "active"
-                and row["disabled"] == entry["disabled"]
-                and content_same
-            ):
-                return
-            conn.execute(
-                "UPDATE skills SET description = ?, body = ?, category = ?, "
-                "license = ?, version = ?, disabled = ?, status = 'active', "
-                "updated_at = ? WHERE name = ?",
-                (
-                    entry["description"],
-                    entry["body"],
-                    entry["category"],
-                    entry["license"],
-                    entry["version"],
-                    entry["disabled"],
-                    now_iso(),
-                    name,
-                ),
-            )
-            return
-        now = now_iso()
-        conn.execute(
-            "INSERT INTO skills (name, status, description, body, category, "
-            "license, version, disabled, added_at, updated_at) "
-            "VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                name,
-                entry["description"],
-                entry["body"],
-                entry["category"],
-                entry["license"],
-                entry["version"],
-                entry["disabled"],
-                now,
-                now,
-            ),
-        )
+        if row is None:
+            _insert_row(conn, name, entry)
+        elif _row_outdated(entry, row):
+            _update_row(conn, name, entry)
 
     def _scan_dir(self, root: Path) -> list[dict]:
         # STORE-13: document-less directories are drift the store must see, but
@@ -1379,7 +1230,7 @@ class Store:
         except OSError:
             return husks
         for child in children:
-            if _is_transaction_artifact(child.name):
+            if is_transaction_artifact(child.name):
                 continue
             try:
                 if has_document(child):
@@ -1446,31 +1297,10 @@ class Store:
                     (name,),
                 ).fetchone()
                 if row is None:
-                    now = now_iso()
-                    conn.execute(
-                        "INSERT INTO skills (name, status, description, body, category, "
-                        "license, version, disabled, added_at, updated_at) "
-                        "VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (
-                            name,
-                            entry["description"],
-                            entry["body"],
-                            entry["category"],
-                            entry["license"],
-                            entry["version"],
-                            entry["disabled"],
-                            now,
-                            now,
-                        ),
-                    )
+                    _insert_row(conn, name, entry)
                     added += 1
-                    continue
-                changed = _resync_row_changed(row, entry)
-                if changed:
-                    # A live directory is by definition an active skill; rows
-                    # left 'trashed' by an earlier remove whose directory has
-                    # returned (e.g. raw sync writes) must be reactivated.
-                    _resync_row_update(conn, entry, name)
+                elif _row_outdated(entry, row):
+                    _update_row(conn, name, entry)
                     updated += 1
             for row in conn.execute("SELECT name FROM skills WHERE status = 'active'"):
                 if row["name"] not in scanned:
@@ -1504,7 +1334,6 @@ class Store:
         )
 
     def _list_uncached(self) -> list[dict]:
-        """Return installed skills (active and disabled) sorted by name."""
         on_disk = self._skill_names_on_disk()
         rows = self._index_rows(
             "SELECT name, status, description, category, license, version, "
@@ -1549,6 +1378,14 @@ class Store:
     _TOKEN_KEYS = ("tokens", "tokens_method", "tokens_pct", "chars")
 
     @staticmethod
+    def _merge_observed(record: dict, observed: dict, keys: tuple[str, ...]) -> None:
+        """Copy *keys* from a freshly loaded document onto an index row."""
+        for key in keys:
+            if key in observed:
+                record[key] = observed[key]
+        stamp_provenance(record, "global", "skills-manager")
+
+    @staticmethod
     def _mark_unaddressable_row(record: dict) -> None:
         """Mark one index row whose directory name fails the canonical rule.
 
@@ -1587,12 +1424,7 @@ class Store:
             observed = load_skill(skill_dir, reuse=reuse)
         except (OSError, SkillNotFound, UnicodeError, StoreError):
             return
-        for key in self._OBSERVED_KEYS + self._TOKEN_KEYS:
-            if key in observed:
-                record[key] = observed[key]
-        if isinstance(record.get("provenance"), dict):
-            record["provenance"]["scope"] = "global"
-            record["provenance"]["consumer"] = "skills-manager"
+        self._merge_observed(record, observed, self._OBSERVED_KEYS + self._TOKEN_KEYS)
 
     def get(self, name: str) -> dict:
         """Return the full record for a skill, including its body and path.
@@ -1613,13 +1445,7 @@ class Store:
         result["installed"] = installed
         result["path"] = str(skill_dir) if installed else None
         if installed:
-            observed = self._load_skill(skill_dir)
-            for key in self._OBSERVED_KEYS:
-                if key in observed:
-                    result[key] = observed[key]
-            if isinstance(result.get("provenance"), dict):
-                result["provenance"]["scope"] = "global"
-                result["provenance"]["consumer"] = "skills-manager"
+            self._merge_observed(result, self._load_skill(skill_dir), self._OBSERVED_KEYS)
         return result
 
     def search(self, term: str) -> list[dict]:
@@ -1632,7 +1458,6 @@ class Store:
         )
 
     def _search_uncached(self, term: str) -> list[dict]:
-        """Case-insensitive search over name, description and body."""
         on_disk = self._skill_names_on_disk()
         rows = self._index_rows(
             "SELECT name, description, category, license, version, disabled, "
@@ -1803,7 +1628,7 @@ class Store:
         if skill_dir.exists():
             raise StoreError(f"skill '{chosen}' already exists")
         self._init_db()
-        stage = _stage_sibling(skill_dir)
+        stage = stage_sibling(skill_dir)
         try:
             # An added folder is external intake: manager evidence describes a
             # different install and is never carried in (R2/S2).
@@ -1865,80 +1690,17 @@ class Store:
         skill_dir = _safe_skill_path(self.skills_dir, name)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed")
-        md_file = skill_dir / "SKILL.md"
-        if not md_file.is_file():
-            if (skill_dir / "SKILL.md.disabled").is_file():
-                raise StoreError(f"skill '{name}' is disabled; enable it first")
-            raise SkillNotFound(f"skill '{name}' has no SKILL.md")
-
+        md_file = require_enabled_document(skill_dir, name)
         text = read_skill_text_strict(md_file, subject=f"skill '{name}'")
         check_edit_target(md_file, text, expected)
-        try:
-            data, original_body = parse_frontmatter(text)
-        except FrontmatterError as exc:
-            # CLI-2 / SCOPE-12: treating an unparseable document as "no
-            # frontmatter" made the rewrite re-emit the corrupt document as the
-            # *body* and dump a fresh frontmatter block above it -- four '---'
-            # fences and no 'name', with exit 0.  Fail closed, mirroring the
-            # undecodable-document policy.
-            raise StoreError(
-                f"cannot safely edit skill '{name}': its frontmatter is "
-                f"malformed ({exc}); repair it by hand first"
-            ) from exc
-        original_keys = list(data.keys())
-
-        changed = False
-        if description is not None:
-            description = description.strip()
-            if not description:
-                raise StoreError("description cannot be empty")
-            if len(description) > MAX_DESCRIPTION:
-                raise StoreError(f"description exceeds {MAX_DESCRIPTION} characters")
-            if data.get("description") != description:
-                data["description"] = description
-                changed = True
-        if license is not None and data.get("license") != license:
-            data["license"] = license
-            changed = True
-        if compatibility is not None:
-            if len(compatibility) > MAX_COMPATIBILITY:
-                raise StoreError(
-                    f"compatibility exceeds {MAX_COMPATIBILITY} characters"
-                )
-            if data.get("compatibility") != compatibility:
-                data["compatibility"] = compatibility
-                changed = True
-        if version is not None and data.get("version") != version:
-            data["version"] = version
-            changed = True
-        if allowed_tools is not None and data.get("allowed-tools") != allowed_tools.strip():
-            data["allowed-tools"] = allowed_tools.strip()
-            changed = True
-        if category is not None:
-            if not isinstance(data.get("metadata"), dict):
-                data["metadata"] = {}
-            if data["metadata"].get("category") != category:
-                data["metadata"]["category"] = category
-                changed = True
-        if metadata_extra:
-            if not isinstance(data.get("metadata"), dict):
-                data["metadata"] = {}
-            for key, value in metadata_extra.items():
-                if data["metadata"].get(key) != value:
-                    data["metadata"][key] = value
-                    changed = True
-        if body is not None:
-            if not body.endswith("\n"):
-                body += "\n"
-            if body != original_body:
-                original_body = body
-                changed = True
+        content, changed = edited_skill_text(
+            text, name, description=description, license=license, category=category,
+            compatibility=compatibility, version=version, allowed_tools=allowed_tools,
+            body=body, metadata_extra=metadata_extra, enforce_limits=True,
+        )
 
         snapshot = None
-        content = text
         if changed:
-            key_order = original_keys + [k for k in data if k not in original_keys]
-            content = dump_frontmatter(data, key_order=key_order) + original_body
             replaced = False
             try:
                 snapshot = write_snapshot(self.data_dir, "global", name, text)
@@ -2021,7 +1783,7 @@ class Store:
         """
         if not skill_dir.is_dir():
             return
-        stage = _stage_sibling(skill_dir)
+        stage = stage_sibling(skill_dir)
         try:
             os.replace(skill_dir, stage)
         except OSError as exc:
@@ -2066,16 +1828,11 @@ class Store:
         if snapshot is not None:
             skill_dir = _safe_skill_path(self.skills_dir, name)
             content = read_snapshot(self.data_dir, "global", name, snapshot)
-            md_file = skill_dir / "SKILL.md"
-            if not md_file.is_file():
-                if (skill_dir / "SKILL.md.disabled").is_file():
-                    raise StoreError(f"skill '{name}' is disabled; enable it first")
-                raise SkillNotFound(f"skill '{name}' has no SKILL.md")
+            md_file = require_enabled_document(skill_dir, name)
             with mutation_lock(index_lock_path(self.skills_dir)):
-
-                current = read_skill_text_strict(md_file, subject=f"skill '{name}'")
-                check_edit_target(md_file, current, expected)
-                write_snapshot(self.data_dir, "global", name, current)
+                current = begin_document_restore(
+                    md_file, self.data_dir, "global", name, subject=f"skill '{name}'", expected=expected,
+                )
                 try:
                     atomic_write_text(md_file, content)
                     self._upsert_entry(name)
@@ -2118,43 +1875,28 @@ class Store:
 
     def disable(self, name: str) -> dict:
         """Rename SKILL.md to SKILL.md.disabled so validators skip the skill."""
-        _safe_skill_path(self.skills_dir, name)
-        out = _with_index_lock(self.skills_dir, self._disable_unlocked, name)
-        return {"name": name, "disabled": out}
-
-    def _disable_unlocked(self, name: str) -> bool:
-        """Rename the enabled document to the disabled filename."""
-        toggle_document(_safe_skill_path(self.skills_dir, name), name, enable=False)
-        conn = self._connect()
-        try:
-            conn.execute(
-                "UPDATE skills SET disabled = 1, updated_at = ? WHERE name = ?",
-                (now_iso(), name),
-            )
-            self._commit_history(conn, name, "disable")
-        finally:
-            conn.close()
-        return True
+        return self._toggle(name, enable=False)
 
     def enable(self, name: str) -> dict:
         """Rename SKILL.md.disabled back to SKILL.md."""
-        _safe_skill_path(self.skills_dir, name)
-        out = _with_index_lock(self.skills_dir, self._enable_unlocked, name)
-        return {"name": name, "disabled": out}
+        return self._toggle(name, enable=True)
 
-    def _enable_unlocked(self, name: str) -> bool:
-        """Rename the disabled document back to SKILL.md."""
-        toggle_document(_safe_skill_path(self.skills_dir, name), name, enable=True)
+    def _toggle(self, name: str, *, enable: bool) -> dict:
+        _safe_skill_path(self.skills_dir, name)
+        _with_index_lock(self.skills_dir, self._toggle_unlocked, name, enable)
+        return {"name": name, "disabled": not enable}
+
+    def _toggle_unlocked(self, name: str, enable: bool) -> None:
+        toggle_document(_safe_skill_path(self.skills_dir, name), name, enable=enable)
         conn = self._connect()
         try:
             conn.execute(
-                "UPDATE skills SET disabled = 0, updated_at = ? WHERE name = ?",
-                (now_iso(), name),
+                "UPDATE skills SET disabled = ?, updated_at = ? WHERE name = ?",
+                (0 if enable else 1, now_iso(), name),
             )
-            self._commit_history(conn, name, "enable")
+            self._commit_history(conn, name, "enable" if enable else "disable")
         finally:
             conn.close()
-        return False
 
     def trash_list(self) -> list[dict]:
         """List soft-deleted skills in the trash directory."""
@@ -2327,22 +2069,7 @@ class Store:
         requested, dest = _prepare_export_destination(self, dest)
         source_revisions = _archive.export_root_revisions(_export_roots(self, full))
         entries = self._scan_dir(self.skills_dir)
-        manifest = {
-            "app": "skills-mgr",
-            "version": __version__,
-            "created": now_iso(),
-            "full": bool(full),
-            "skills": [
-                {
-                    "name": e["name"],
-                    "description": e["description"],
-                    "license": e["license"],
-                    "version": e["version"],
-                    "category": e["category"],
-                }
-                for e in entries
-            ],
-        }
+        manifest = _archive.new_manifest(entries, full=full)
         trash_names: list[str] = []
         template_names: list[str] = []
         catalog_payload = b""
@@ -2633,7 +2360,7 @@ class Store:
         filesystem_index_drift = sorted(
             name
             for name in set(scanned) & active_names
-            if _doctor_record_differs(scanned[name], active_rows[name])
+            if _content_differs(scanned[name], active_rows[name])
         )
         return {
             "orphan_dirs": orphan_dirs,

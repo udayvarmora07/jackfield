@@ -12,6 +12,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from .agents import AGENTS, config_root
 from .file_reads import read_regular_file, unique_keys
 from .paths import home_dir
 from .validator import MAX_COMBINED_DESCRIPTION
@@ -276,7 +277,7 @@ def _gemini_files(home: Path, project: Path | None) -> list[tuple]:
     return [
         _gemini_system_entry(*_GEMINI_SYSTEM_SOURCES[0]),
         ('user', home / '.gemini/settings.json', None),
-        ('project', project / '.gemini/settings.json' if project else None, None),
+        ('project', project / AGENTS['gemini'].settings if project else None, None),
         _gemini_system_entry(*_GEMINI_SYSTEM_SOURCES[1]),
     ]
 
@@ -427,11 +428,11 @@ def observe_native_states(consumer: str, names: list[str], *, home: Path | None 
     if consumer == 'claude-code':
         files = [('user', home / '.claude/settings.json'),
                  ('project', project / '.claude/settings.json' if project else None),
-                 ('project-local', project / '.claude/settings.local.json' if project else None)]
+                 ('project-local', project / AGENTS['claude-code'].settings if project else None)]
         reason = _CLAUDE_REASON
     elif consumer == 'opencode':
         files = [('user', home / '.config/opencode/opencode.json'),
-                 ('project', project / 'opencode.json' if project else None),
+                 ('project', project / AGENTS['opencode'].settings if project else None),
                  ('user-jsonc', home / '.config/opencode/opencode.jsonc'),
                  ('project-jsonc', project / 'opencode.jsonc' if project else None),
                  ('project-dotdir', project / '.opencode/opencode.json' if project else None),
@@ -440,7 +441,7 @@ def observe_native_states(consumer: str, names: list[str], *, home: Path | None 
     elif consumer == 'commandcode':
         files = [('user', home / '.commandcode/settings.json'),
                  ('project', project / '.commandcode/settings.json' if project else None),
-                 ('project-local', project / '.commandcode/settings.local.json' if project else None)]
+                 ('project-local', project / AGENTS['commandcode'].settings if project else None)]
         reason = 'Layer merging and other settings sources are not verified; declarations are not effective state.'
     elif consumer == 'codex':
         states = observe_codex_states([(name, None) for name in names], home=home)
@@ -574,7 +575,7 @@ def observe_claude_listing(*, home: Path | None = None,
     project = Path(project) if project is not None else None
     files = [('user', home / '.claude/settings.json'),
              ('project', project / '.claude/settings.json' if project else None),
-             ('project-local', project / '.claude/settings.local.json' if project else None)]
+             ('project-local', project / AGENTS['claude-code'].settings if project else None)]
     sources = [_listing_entry(source, path) for source, path in files]
     return {
         'consumer': 'claude-code',
@@ -603,8 +604,7 @@ def _load_toml(path: Path) -> tuple[str, dict | None]:
 
 
 def _codex_config_path(home: Path) -> Path:
-    root = os.environ.get('CODEX_HOME', '').strip()
-    return (Path(root).expanduser() if root else home / '.codex') / 'config.toml'
+    return config_root('codex', home, blank_is_unset=True) / 'config.toml'
 
 
 def observe_codex_listing(*, home: Path | None = None) -> dict:

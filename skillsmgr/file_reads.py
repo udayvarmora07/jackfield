@@ -96,6 +96,25 @@ def read_regular_file_with_stat(
         os.close(descriptor)
 
 
+def read_child_file(
+    directory_fd: int, name: str, limit: int, path: Path,
+) -> tuple[bytes, os.stat_result]:
+    """Read one regular child of an open directory without following a link.
+
+    ``path`` is only the name shown in a refusal.  A missing child or a final
+    symlink surfaces as the ``OSError`` that ``os.open`` raises.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(name, flags, dir_fd=directory_fd)
+    try:
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode):
+            raise NotRegularFile(str(path))
+        return read_bounded(descriptor, limit, path), opened
+    finally:
+        os.close(descriptor)
+
+
 def open_directory(path: Path) -> int:
     """Open an absolute directory, refusing a link at every component."""
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW

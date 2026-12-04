@@ -17,7 +17,6 @@ import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -28,7 +27,7 @@ from pathlib import Path
 from threading import Thread
 from contextlib import contextmanager
 
-from skillsmgr.launcher_security import trusted_executable
+from skillsmgr.launcher_security import trusted_executable, untrusted_reason
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
 
@@ -55,26 +54,9 @@ def _executable_diagnostics(name: str) -> str:
     except OSError as exc:
         lines.append(f"which({name}) -> {candidate} is not stat-able: {exc}")
         return "; ".join(lines)
-    if os.name != "nt":
-        if info.st_uid not in {os.getuid(), 0}:
-            lines.append(f"rejected: uid {info.st_uid} is not this user or root")
-        elif info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-            lines.append("rejected: the file is group/world writable")
-        for parent in candidate.resolve().parents:
-            try:
-                parent_info = parent.stat()
-            except OSError:
-                lines.append(f"rejected: {parent} is not stat-able")
-                break
-            if parent_info.st_uid not in {os.getuid(), 0}:
-                lines.append(f"rejected: {parent} is owned by uid {parent_info.st_uid}")
-                break
-            if parent_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not parent_info.st_mode & stat.S_ISVTX:
-                lines.append(
-                    f"rejected: {parent} is group/world writable "
-                    f"(mode {oct(parent_info.st_mode & 0o777)})"
-                )
-                break
+    reason = untrusted_reason(candidate)
+    if reason:
+        lines.append(reason)
     return "; ".join(lines)
 
 

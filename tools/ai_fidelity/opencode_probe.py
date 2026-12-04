@@ -179,12 +179,12 @@ def _run_cli(binary, args, project, env):
     with subprocess.Popen([str(binary), *args], cwd=project, env=env, start_new_session=True,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
         try:
-            raw, error = fidelity._drain(process, 30)
+            raw, error = fidelity.drain_process(process, 30)
             if error or process.returncode != 0:
                 raise fidelity.FidelityError("OpenCode failed or exceeded probe limits")
             return raw
         finally:
-            fidelity._stop(process)
+            fidelity.stop_process(process)
 
 
 def _completed_skill_count(raw, chosen=SKILL):
@@ -245,7 +245,7 @@ def probe(binary, root, case=_SIMPLE):
 
 def _fixture_skill(entry):
     row = Skill(**entry)
-    fidelity._key({"text": row.body, "expected": row.name})
+    fidelity.case_key({"text": row.body, "expected": row.name})
     if (not isinstance(row.name, str) or not isinstance(row.description, str)
             or not 1 <= len(row.description) <= 1024 or "<" in row.description):
         raise fidelity.FidelityError("saved fixture skill is invalid")
@@ -253,10 +253,10 @@ def _fixture_skill(entry):
 
 
 def _load_replay(root):
-    manifest, _ = fidelity._read_json(str(root / "sha256.json"))
+    manifest, _ = fidelity.read_json(str(root / "sha256.json"))
 
     def load(name):
-        document, digest = fidelity._read_json(str(root / name))
+        document, digest = fidelity.read_json(str(root / name))
         if manifest.get(name) != digest:
             raise fidelity.FidelityError("saved study checksum does not match")
         return document
@@ -264,7 +264,7 @@ def _load_replay(root):
     prompts = load("deepseek-prompts.json")
     simulation = load("deepseek-simulation.json")
     fixture = load("deepseek-fixture.json")
-    joined, meta = fidelity._joined(prompts, simulation)
+    joined, meta = fidelity.join_runs(prompts, simulation)
     if len(joined) > fidelity.MAX_CASES or fixture.get("model") != meta["model"]:
         raise fidelity.FidelityError("unexpected replay case count or model")
     skills = tuple(sorted((_fixture_skill(entry) for entry in fixture["entries"]), key=lambda row: row.name))

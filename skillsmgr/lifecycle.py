@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .atomic_io import atomic_write_text, mutation_lock, register_lock_root
+from .adapters import archive_readiness  # noqa: F401  alias to drop: used by cli_lifecycle
 from .diagnostics import diagnose
 from .errors import StoreError
 from .file_reads import read_regular_file, unique_keys
@@ -287,31 +288,3 @@ def candidate_report(skills, usage_report, *, data_dir, days=90, now=None, inven
                      "complete consumer, usage and edit coverage is not established"})
     return {"days": days, "cutoff": cutoff.isoformat(), "skills": rows,
             "truncated": len(selected) > MAX_SKILLS, "limit": MAX_SKILLS}
-
-
-def archive_readiness(scope_ids, usage_coverage, *, project_paths=None, observed_roots=None):
-    """Report documented consumer hints and the outstanding archive prerequisites."""
-    from .adapters import catalog
-
-    documented = {scope: [] for scope in scope_ids}
-    project_paths = project_paths or {}
-    observed_roots = observed_roots or {}
-    peers = {}
-    for scope, root in observed_roots.items():
-        peers.setdefault(root, set()).add(scope)
-    for adapter in sorted(catalog(), key=lambda adapter: adapter["id"]):
-        consumer = adapter["id"]
-        observed = usage_coverage.get(consumer)
-        status = observed.get("status") if isinstance(observed, dict) else None
-        direct = {root["scope"] for root in adapter["candidate_roots"]}
-        relative = {root["relative_path"] for root in adapter["candidate_roots"] if root["relative_path"]}
-        for scope, readers in documented.items():
-            aliases = peers.get(observed_roots.get(scope), (scope,))
-            if any(alias in direct or project_paths.get(alias) in relative for alias in aliases):
-                readers.append({"consumer": consumer, "transcript_scan": status or "no-reader"})
-    return {
-        "consumer_mapping": "partial",
-        "usage_continuity": "unverified",
-        "edit_install_continuity": "unverified",
-        "documented_scope_consumers": documented,
-    }

@@ -70,10 +70,18 @@ def mkdir_private(path: Path) -> Path:
     return target
 
 
+#: Names inside a data root.  The one place the layout is spelled; ``Store``,
+#: ``paths`` and the ownership test below all build from these.
+SKILLS_DIRNAME = "skills"
+TRASH_DIRNAME = "trash"
+TEMPLATES_DIRNAME = "templates"
+BACKUPS_DIRNAME = "backups"
+DB_FILENAME = "skills-manager.db"
+
 #: Entries that identify a directory as this tool's own data root.  Used only to
 #: decide whether a too-permissive existing directory may be tightened, never to
 #: grant access to anything.
-_OWNED_ROOT_ENTRIES = ("skills", "trash", "templates", "backups", "skills-manager.db")
+_OWNED_ROOT_ENTRIES = (SKILLS_DIRNAME, TRASH_DIRNAME, TEMPLATES_DIRNAME, BACKUPS_DIRNAME, DB_FILENAME)
 
 
 def tighten_private_root(root: Path, *, label: str = "data root") -> Path | None:
@@ -277,13 +285,7 @@ def contained_path_under(resolved_root: Path, *parts: str | Path) -> Path:
         # path is the joined path and cannot have left the root.
         return Path(below)
     candidate = Path(os.path.realpath(Path(resolved_root).joinpath(*path_parts)))
-    try:
-        inside = candidate == resolved_root or candidate.is_relative_to(resolved_root)
-    except AttributeError:  # pragma: no cover - Python 3.10 fallback
-        inside = str(candidate) == str(resolved_root) or str(candidate).startswith(
-            str(resolved_root) + os.sep
-        )
-    if not inside:
+    if not candidate.is_relative_to(resolved_root):
         raise ValueError(f"path escapes managed root: {candidate}")
     return candidate
 
@@ -347,13 +349,7 @@ def contained_entry_under(
         # below the resolved root: its target is itself, so it is contained.
         return candidate
     target = Path(os.path.realpath(candidate))
-    try:
-        inside = target == resolved_root or target.is_relative_to(resolved_root)
-    except AttributeError:  # pragma: no cover - Python 3.10 fallback
-        inside = str(target) == str(resolved_root) or str(target).startswith(
-            str(resolved_root) + os.sep
-        )
-    if not inside:
+    if not target.is_relative_to(resolved_root):
         raise ValueError(f"path escapes managed root: {target}")
     return candidate
 
@@ -377,3 +373,25 @@ def new_trash_path(directory: Path, name: str) -> Path:
         if not candidate.exists() and not candidate.is_symlink():
             return candidate
     raise ValueError("could not allocate a unique trash entry; retry the removal")
+
+
+def peer_target(target: Path, peer_roots: tuple[Path, ...]) -> tuple[Path, Path] | None:
+    """Where a resolved link *target* lands inside one of *peer_roots*.
+
+    Returns ``(peer_root, contained)`` -- *contained* being the entry under that
+    root after the same containment guard that root's own scan applies (which
+    also refuses a chain of links leaving it) -- or ``None`` when the target is
+    a peer root itself, lies in none of them, or fails the guard.  The roots
+    must already be resolved.
+    """
+    for peer_root in peer_roots:
+        if not target.is_relative_to(peer_root):
+            continue
+        relative = target.relative_to(peer_root)
+        if not relative.parts:
+            continue
+        try:
+            return peer_root, contained_entry_under(peer_root, *relative.parts)
+        except ValueError:
+            continue
+    return None

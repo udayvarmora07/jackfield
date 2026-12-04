@@ -10,6 +10,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.ruff]
 target-version = "py311"
+# One-off board generator built on star imports; its outputs are the committed
+# design boards, which are not edited by the lint gate.
+extend-exclude = ["designs/generator-round-7"]
 
 [tool.ruff.lint]
 # All of pyflakes: undefined names plus dead imports/variables, so the

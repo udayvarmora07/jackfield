@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 
 from .sidecar_binding import MANAGER_SIDECARS
 from .file_reads import (
-    FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_bounded,
+    FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_child_file,
     read_regular_file,
 )
 
@@ -932,15 +932,7 @@ def _attach_risk_text(entry: dict, raw: bytes) -> None:
 def _read_risk_child(directory_fd: int, name: str, limit: int,
                      diagnostic_path: Path) -> bytes:
     """Read one child through its pinned directory fd with no symlink following."""
-    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
-    descriptor = os.open(name, flags, dir_fd=directory_fd)
-    try:
-        metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode):
-            raise NotRegularFile(str(diagnostic_path))
-        return read_bounded(descriptor, limit, diagnostic_path)
-    finally:
-        os.close(descriptor)
+    return read_child_file(directory_fd, name, limit, diagnostic_path)[0]
 
 
 def _risk_read_limit(total_bytes: int) -> int:

@@ -23,11 +23,12 @@ from pathlib import Path
 
 from . import __version__
 from . import path_safety
+from .clock import now_iso
 from .errors import StoreError
 from .sidecar_binding import MANAGER_SIDECARS
-from .atomic_io import is_sha256_hex, strict_regular_tree_files, tree_content_hash, tree_hash_matches, rename_new_directory
+from .atomic_io import BACKUP_MARKER, is_sha256_hex, strict_regular_tree_files, tree_content_hash, tree_hash_matches, rename_new_directory
 from .diagnostics import diagnose as _diagnose
-from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT, DOCUMENT_NAMES
+from .documents import DISABLED_DOCUMENT, DOCUMENT_NAMES, conflicting_documents, document_path, has_document
 from .file_reads import read_regular_file_with_stat
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .names import validate_skill_name
@@ -85,15 +86,6 @@ _TAR_DECOMPRESSION_ERRORS = (
 def ignore_manager_sidecars(_directory: str, names: list[str]) -> set[str]:
     """``shutil.copytree`` ignore callable that drops manager sidecars at any depth."""
     return {name for name in names if name in MANAGER_SIDECARS}
-
-
-def strip_manager_sidecars(root: Path) -> list[str]:
-    """Remove every manager sidecar below *root*; return the relative paths removed.
-
-    Symlinks are unlinked, never followed.  A sidecar name used by a directory
-    is removed as a tree, because nothing legitimate is stored under it.
-    """
-    return _strip_sidecars(root, _sidecar_paths(root))
 
 
 def _sidecar_paths(root: Path) -> list[Path]:
@@ -595,10 +587,29 @@ def _validate_manifest_payload_labels(manifest: dict, field: str) -> None:
         seen.add(key)
 
 
+#: The ``app`` a manifest of this format carries; ``Store.export`` writes it and
+#: ``validate_manifest`` requires it.
+ARCHIVE_APP = "skills-mgr"
+
+
+def new_manifest(entries: list[dict], *, full: bool) -> dict:
+    """The manifest skeleton ``Store.export`` fills in as it writes the archive."""
+    return {
+        "app": ARCHIVE_APP,
+        "version": __version__,
+        "created": now_iso(),
+        "full": bool(full),
+        "skills": [
+            {key: e[key] for key in ("name", "description", "license", "version", "category")}
+            for e in entries
+        ],
+    }
+
+
 def validate_manifest(manifest: object) -> list[dict]:
     if not isinstance(manifest, dict):
         raise ArchiveError("invalid archive manifest: expected an object")
-    if manifest.get("app") != "skills-mgr":
+    if manifest.get("app") != ARCHIVE_APP:
         raise ArchiveError("invalid archive manifest: unsupported app")
     version = manifest.get("version")
     if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
@@ -742,15 +753,13 @@ def extract_members(tar: tarfile.TarFile, dest: Path, members: list[tuple[tarfil
 
 
 def has_skill_document(source: Path) -> bool:
-    enabled = (source / ACTIVE_DOCUMENT).is_file()
-    disabled = (source / DISABLED_DOCUMENT).is_file()
-    if enabled and disabled:
+    if conflicting_documents(source):
         raise ArchiveError(f"skill directory contains both enabled and disabled documents: {source.name!r}")
-    return enabled or disabled
+    return has_document(source)
 
 
 def validate_imported_skill(source: Path, name: str) -> None:
-    document = source / (ACTIVE_DOCUMENT if (source / ACTIVE_DOCUMENT).is_file() else DISABLED_DOCUMENT)
+    document = document_path(source) or source / DISABLED_DOCUMENT
     try:
         payload = document.read_bytes()
     except OSError as exc:
@@ -827,7 +836,7 @@ def commit_staged_skill(
 
 def _stage_replacement(source: Path, dest: Path, *, copytree, copyfile, rmtree) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    transaction = Path(tempfile.mkdtemp(prefix=".skillsmgr-backup.", dir=dest.parent))
+    transaction = Path(tempfile.mkdtemp(prefix=f"{BACKUP_MARKER}.", dir=dest.parent))
     try:
         if source.is_dir():
             copytree(source, transaction / "new")

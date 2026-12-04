@@ -16,8 +16,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import build_opener
 
-from check_package_data import _create_install_venv
-from .verify_published import PROJECT, VerificationError, _NoRedirect, _read
+from check_package_data import create_install_venv
+from .verify_published import PROJECT, VerificationError, NoRedirect, read_limited
 
 # Oldest tested upgrade baseline for the 1.1 series. PyPI 1.0.2, 2026-11-21.
 # It predates the Jackfield rename, so its library lives in ``<base>/skills-manager``.
@@ -38,10 +38,10 @@ TEMPLATE = "upgrade-fixture"
 
 
 def _download_baseline() -> bytes:
-    opener = build_opener(_NoRedirect())
+    opener = build_opener(NoRedirect())
     for attempt in range(DOWNLOAD_ATTEMPTS):
         try:
-            return _read(BASELINE_URL, BASELINE_SIZE, opener)
+            return read_limited(BASELINE_URL, BASELINE_SIZE, opener)
         except HTTPError as exc:
             exc.close()
             message = f"baseline download failed with HTTP {exc.code}"
@@ -150,7 +150,7 @@ def verify_upgrade(dist_dir: Path, local_wheel: Path | None = None) -> None:
         root = Path(temporary).resolve()
         old_wheel = root / BASELINE_NAME
         old_wheel.write_bytes(baseline)
-        python = _create_install_venv(root / "venv", env=env)
+        python = create_install_venv(root / "venv", env=env)
         data, restored, archive = root / "existing", root / "restored", root / "before.tar.gz"
         data.mkdir(mode=0o700)
         restored.mkdir(mode=0o700)

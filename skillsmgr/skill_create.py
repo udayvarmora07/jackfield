@@ -1,7 +1,7 @@
 """Canonical text for skill creation and its read-only form preview."""
 
 from .errors import StoreError
-from .frontmatter import dump_frontmatter
+from .frontmatter import FrontmatterError, dump_frontmatter, parse_frontmatter
 from .names import validate_skill_name
 from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 
@@ -14,10 +14,8 @@ def new_skill_fields(name: str, description: str, compatibility: str | None) -> 
     description = (description or "").strip()
     if not description:
         raise StoreError("description is required")
-    if len(description) > MAX_DESCRIPTION:
-        raise StoreError(f"description exceeds {MAX_DESCRIPTION} characters")
-    if compatibility and len(compatibility) > MAX_COMPATIBILITY:
-        raise StoreError(f"compatibility exceeds {MAX_COMPATIBILITY} characters")
+    _check_length("description", description, MAX_DESCRIPTION)
+    _check_length("compatibility", compatibility, MAX_COMPATIBILITY)
     return name, description
 
 
@@ -45,3 +43,68 @@ def new_skill_document(
     if not body.endswith("\n"):
         body += "\n"
     return dump_frontmatter(data) + body
+
+
+def edited_skill_text(
+    text: str, name: str, scope_id: str | None = None, *,
+    description: str | None = None, license: str | None = None, category: str | None = None,
+    compatibility: str | None = None, version: str | None = None, allowed_tools: str | None = None,
+    body: str | None = None, metadata_extra: dict | None = None, enforce_limits: bool = False,
+) -> tuple[str, bool]:
+    """Apply editor fields to a document, keeping unrelated frontmatter and key order.
+
+    Returns ``(content, changed)``.  The global Store passes ``enforce_limits``
+    (description/compatibility length) and ``metadata_extra``; agent scopes do
+    not.  ``scope_id`` only words the error messages.
+    """
+    where = f" in scope '{scope_id}'" if scope_id else ""
+    try:
+        data, original_body = parse_frontmatter(text)
+    except FrontmatterError as exc:
+        # An unparseable document treated as "no frontmatter" would be re-emitted
+        # as the *body* under a fresh block: four '---' fences, no 'name'.
+        raise StoreError(
+            f"cannot safely edit skill '{name}'{where}: its frontmatter is "
+            f"malformed ({exc}); repair it by hand first"
+        ) from exc
+    original_keys = list(data.keys())
+    if description is not None:
+        description = description.strip()
+        if not description:
+            raise StoreError("description cannot be empty")
+    if enforce_limits:
+        _check_length("description", description, MAX_DESCRIPTION)
+        _check_length("compatibility", compatibility, MAX_COMPATIBILITY)
+    changed = _apply_values(data, {
+        "description": description,
+        "license": license,
+        "compatibility": compatibility,
+        "version": version,
+        "allowed-tools": allowed_tools.strip() if allowed_tools is not None else None,
+    })
+    metadata = {"category": category, **(metadata_extra or {})}
+    if any(value is not None for value in metadata.values()):
+        if not isinstance(data.get("metadata"), dict):
+            data["metadata"] = {}
+        changed |= _apply_values(data["metadata"], metadata)
+    if body is not None:
+        if not body.endswith("\n"):
+            body += "\n"
+        changed |= body != original_body
+        original_body = body
+    if not changed:
+        return text, False
+    order = original_keys + [key for key in data if key not in original_keys]
+    return dump_frontmatter(data, key_order=order) + original_body, True
+
+
+def _check_length(field: str, value: str | None, limit: int) -> None:
+    if value is not None and len(value) > limit:
+        raise StoreError(f"{field} exceeds {limit} characters")
+
+
+def _apply_values(data: dict, updates: dict) -> bool:
+    """Set the supplied (non-``None``) values; True when any of them was different."""
+    changes = {key: value for key, value in updates.items() if value is not None and data.get(key) != value}
+    data.update(changes)
+    return bool(changes)

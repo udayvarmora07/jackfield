@@ -44,15 +44,13 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
-          import re
-          from pathlib import Path
+          import check_docs
           import skillsmgr
 
           tag = os.environ["RELEASE_TAG"]
-          match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', Path("pyproject.toml").read_text())
-          if not match:
+          version = check_docs.project_version()
+          if version is None:
               raise SystemExit("package version is missing from pyproject.toml")
-          version = match.group(1)
           if tag != "v" + version:
               raise SystemExit(f"release tag {tag!r} does not match package version {version!r}")
           if skillsmgr.__version__ != version:

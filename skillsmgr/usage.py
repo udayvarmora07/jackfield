@@ -11,7 +11,6 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import shutil
 import sqlite3
 import stat
@@ -20,9 +19,11 @@ from contextlib import closing
 from pathlib import Path
 from typing import Iterator, Sequence
 
+from .agents import config_root
 from .atomic_io import atomic_write_text, mutation_lock, register_lock_root
 from .file_reads import read_regular_file
 from .path_safety import mkdir_private
+from .usage_parsers import events as _events, utc_day as _utc_day, valid_name as _valid_name
 from .review_artifacts import reject_symlink_ancestors
 from . import paths as _paths
 
@@ -37,11 +38,7 @@ MAX_AGENT_WATERMARKS = 20_000
 MAX_SECONDS = 5.0
 MAX_EVENTS = 100_000
 MAX_CACHE_BYTES = 64 * 1024 * 1024
-MAX_NAME_LEN = 64
-_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*(?::[a-z0-9]+(?:-[a-z0-9]+)*)?$")
 _AGENTS = ("claude-code", "codex", "commandcode", "gemini", "opencode")
-_ISO = re.compile(r"^\d{4}-\d\d-\d\d(?:T|$)")
-_WINDOWS = os.name == "nt"
 # Windows text-mode descriptors would translate CRLF and invalidate byte offsets.
 _READ_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
 
@@ -56,23 +53,6 @@ def _data_dir(data_dir: Path | str | None) -> Path:
 
 def _utc_now() -> _dt.datetime:
     return _dt.datetime.now(_dt.timezone.utc)
-
-
-def _utc_day(value: object) -> str | None:
-    if not isinstance(value, (str, int, float)) or isinstance(value, bool):
-        return None
-    try:
-        if isinstance(value, str):
-            if not _ISO.match(value):
-                return None
-            parsed = _dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-            if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=_dt.timezone.utc)
-        else:
-            parsed = _dt.datetime.fromtimestamp(float(value) / (1000 if value > 10**11 else 1), _dt.timezone.utc)
-        return parsed.astimezone(_dt.timezone.utc).date().isoformat()
-    except (OverflowError, OSError, ValueError):
-        return None
 
 
 def _opencode_database(home: Path) -> Path | None:
@@ -93,8 +73,8 @@ def _opencode_database(home: Path) -> Path | None:
 def _roots(home: Path | None = None) -> dict[str, Path]:
     """Resolve roots from agent conventions without opening any of them."""
     base = home or _paths.home_dir()
-    claude = Path(os.environ.get("CLAUDE_CONFIG_DIR", str(base / ".claude"))).expanduser()
-    codex = Path(os.environ.get("CODEX_HOME", str(base / ".codex"))).expanduser()
+    claude = config_root("claude-code", base)
+    codex = config_root("codex", base)
     roots = {
         "claude-code": claude / "projects",
         "codex": codex / "sessions",
@@ -333,221 +313,6 @@ def _load_cache(directory: Path) -> dict:
         if agent in _AGENTS and type(offset) is int and 0 < offset <= MAX_WALK_ENTRIES
     } if isinstance(positions, dict) else {}
     return obj
-
-
-def _valid_name(value: object) -> str | None:
-    if not isinstance(value, str) or len(value) > MAX_NAME_LEN + 7 or not _NAME.fullmatch(value):
-        return None
-    return value
-
-
-def _known_skill_roots(home: Path | None = None) -> tuple[Path, ...]:
-    base = home or _paths.home_dir()
-    claude = Path(os.environ.get("CLAUDE_CONFIG_DIR", str(base / ".claude"))).expanduser()
-    codex = Path(os.environ.get("CODEX_HOME", str(base / ".codex"))).expanduser()
-    return (base / ".agents" / "skills", claude / "skills", codex / "skills",
-            base / ".gemini" / "skills", base / ".commandcode" / "skills",
-            base / ".cursor" / "skills", base / ".opencode" / "skills")
-
-
-def _event(agent: str, row: dict, *, home: Path | None = None) -> tuple[str, str, str, str] | None:
-    """Extract a single event from known structured record shapes."""
-    message = row.get("message")
-    timestamp = (row.get("timestamp") or row.get("created_at") or row.get("time")
-                 or (message.get("timestamp") if isinstance(message, dict) else None))
-    day = _utc_day(timestamp)
-    if day is None:
-        return None
-    if agent == "claude-code":
-        if not isinstance(message, dict) or message.get("role") != "assistant":
-            return None
-        content = message.get("content") if isinstance(message, dict) else None
-        if not isinstance(content, list):
-            return None
-        for part in content:
-            if not isinstance(part, dict) or part.get("type") != "tool_use" or part.get("name") != "Skill":
-                continue
-            inp = part.get("input")
-            name = _valid_name(inp.get("skill") if isinstance(inp, dict) else None)
-            ident = part.get("id")
-            if name and isinstance(ident, str) and ident:
-                return name, day, "explicit", ident[:256]
-    elif agent == "commandcode":
-        if not isinstance(message, dict) or message.get("role") != "assistant":
-            return None
-        content = message.get("content") if isinstance(message, dict) else None
-        if not isinstance(content, list):
-            return None
-        for part in content:
-            if not isinstance(part, dict) or part.get("type") != "tool_use" or part.get("name") != "activate_skill":
-                continue
-            inp = part.get("input")
-            name = _valid_name(inp.get("name") if isinstance(inp, dict) else None)
-            ident = part.get("id")
-            if name and isinstance(ident, str) and ident:
-                return name, day, "explicit", ident[:256]
-    elif agent == "codex":
-        items = message.get("content") if isinstance(message, dict) else row.get("content")
-        if isinstance(items, list):
-            for item in items:
-                if not isinstance(item, dict):
-                    continue
-                if item.get("type") in ("text", "input_text") and isinstance(message, dict) and message.get("role") == "user":
-                    fragment = item.get("text")
-                    if not isinstance(fragment, str):
-                        continue
-                    match = re.search(
-                        r"^\s*<skill>\s*<name>([a-z0-9]+(?:-[a-z0-9]+)*)</name>\s*<path>([^<\r\n]{1,2048})</path>",
-                        fragment,
-                    )
-                    if match:
-                        name = _valid_name(match.group(1))
-                        candidate = Path(match.group(2))
-                        known_roots = _known_skill_roots(home)
-                        ident = item.get("call_id") or item.get("id") or message.get("id") or row.get("id")
-                        if (name and candidate.is_absolute()
-                                and _known_skill_path(candidate, known_roots)
-                                and isinstance(ident, str) and ident):
-                            return name, day, "explicit", ident[:256]
-                if item.get("type") == "exec" or item.get("kind") == "exec_command":
-                    path = item.get("path")
-                    if isinstance(path, str) and path.endswith("/SKILL.md"):
-                        # Count only structured paths inside conventional skill roots.
-                        candidate = Path(path)
-                        known_roots = _known_skill_roots(home)
-                        if not _known_skill_path(candidate, known_roots):
-                            continue
-                        match = re.search(r"/([a-z0-9]+(?:-[a-z0-9]+)*)/SKILL\.md$", path)
-                        name = _valid_name(match.group(1)) if match else None
-                        ident = item.get("call_id") or item.get("id")
-                        if name and isinstance(ident, str) and ident:
-                            return name, day, "inferred", ident[:256]
-    elif agent == "gemini":
-        record = message if isinstance(message, dict) else row
-        if record.get("type") != "gemini":
-            return None
-        calls = record.get("toolCalls")
-        if isinstance(calls, list):
-            for call in calls:
-                if not isinstance(call, dict) or call.get("name") != "activate_skill":
-                    continue
-                args = call.get("args") or call.get("input")
-                name = _valid_name(args.get("name") if isinstance(args, dict) else None)
-                ident = call.get("id") or call.get("callId")
-                if name and isinstance(ident, str) and ident:
-                    return name, day, "explicit", ident[:256]
-    return None
-
-
-def _events(agent: str, row: dict, *, home: Path | None = None) -> list[tuple[str, str, str, str]]:
-    """Extract all known structured skill calls in a transcript record."""
-    if isinstance(row, list):
-        return [event for item in row if isinstance(item, dict) for event in _events(agent, item, home=home)]
-    if agent == "gemini" and isinstance(row, dict) and isinstance(row.get("messages"), list):
-        return [event for item in row["messages"] if isinstance(item, dict)
-                for event in _events(agent, item, home=home)]
-    if agent == "codex" and isinstance(row, dict) and row.get("type") == "response_item":
-        payload = row.get("payload")
-        if not isinstance(payload, dict):
-            return []
-        if payload.get("type") == "message":
-            normalized = dict(row, message=payload)
-            normalized.pop("type", None)
-            return _events(agent, normalized, home=home)
-        if payload.get("type") == "function_call" and payload.get("name") == "exec_command":
-            return _codex_exec_events(row, payload, home=home)
-        return []
-    message = row.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    if agent in ("claude-code", "commandcode") and isinstance(content, list):
-        events = []
-        for part in content:
-            if isinstance(part, dict):
-                reduced = dict(row)
-                reduced["message"] = dict(message, content=[part])
-                found = _event(agent, reduced, home=home)
-                if found:
-                    events.append(found)
-        return events
-    if agent == "codex" and isinstance(content, list):
-        events = []
-        for item in content:
-            if isinstance(item, dict):
-                reduced = dict(row)
-                reduced["message"] = dict(message, content=[item])
-                found = _event(agent, reduced, home=home)
-                if found:
-                    events.append(found)
-        return events
-    calls = message.get("toolCalls") if isinstance(message, dict) else row.get("toolCalls")
-    if agent == "gemini" and isinstance(calls, list):
-        events = []
-        for call in calls:
-            if isinstance(call, dict):
-                reduced = dict(row)
-                reduced["message"] = dict(message, toolCalls=[call]) if isinstance(message, dict) else dict(row, toolCalls=[call])
-                found = _event(agent, reduced, home=home)
-                if found:
-                    events.append(found)
-        return events
-    found = _event(agent, row, home=home)
-    return [found] if found else []
-
-
-def _codex_command_words(command, *, windows: bool) -> list[str]:
-    if isinstance(command, list):
-        return [word for word in command if isinstance(word, str)]
-    if not isinstance(command, str):
-        return []
-    try:
-        words = shlex.split(command, posix=not windows)
-    except ValueError:
-        return []
-    if windows:
-        # Keep path separators. shlex's non-POSIX mode leaves outer quotes intact.
-        return [word[1:-1] if word[:1] in {"'", '"'} and word[-1:] == word[:1] else word
-                for word in words]
-    return words
-
-
-def _known_skill_path(candidate, roots):
-    return (candidate.is_absolute() and candidate.name == "SKILL.md"
-            and ".." not in candidate.parts
-            and any(candidate.is_relative_to(root) for root in roots))
-
-
-def _codex_exec_events(row: dict, payload: dict, *, home: Path | None = None) -> list[tuple[str, str, str, str]]:
-    """Count only structured Codex exec calls that read a known skill file."""
-    raw_args = payload.get("arguments")
-    if not isinstance(raw_args, str):
-        return []
-    try:
-        args = json.loads(raw_args)
-    except (ValueError, RecursionError):
-        return []
-    command = (args.get("command") or args.get("cmd")) if isinstance(args, dict) else None
-    words = _codex_command_words(command, windows=_WINDOWS)
-    if not words or Path(words[0]).name not in {"cat", "head", "tail", "less", "more"}:
-        return []
-    call_id = payload.get("call_id")
-    day = _utc_day(row.get("timestamp"))
-    if not isinstance(call_id, str) or not call_id or day is None:
-        return []
-    roots = _known_skill_roots(home)
-    events = []
-    names = set()
-    for word in words[1:]:
-        candidate = Path(word)
-        if not _known_skill_path(candidate, roots):
-            continue
-        name = _valid_name(candidate.parent.name)
-        if name and name not in names:
-            # Keep the first call's existing cache identity when replaying
-            # older transcripts. Additional names share the call, not its ID.
-            identity = call_id[:256] if not names else f"{call_id[:256]}\0{name}"
-            events.append((name, day, "inferred", identity))
-            names.add(name)
-    return events
 
 
 class _WalkProgress:

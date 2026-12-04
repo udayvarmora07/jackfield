@@ -16,7 +16,6 @@ import shutil
 import subprocess  # nosec B404 - each subprocess call below uses trusted Git and bounded argv.
 import time
 from pathlib import Path
-from urllib.parse import urlparse
 
 from .atomic_io import atomic_write_text, mutation_lock
 from .review_artifacts import (
@@ -31,7 +30,7 @@ from .review_artifacts import (
     require_status,
     review_expiry,
 )
-from .source_lock import local_manifest, review_local_update, commit_local_update
+from .source_lock import local_manifest, review_local_update, commit_local_update, source_text_fault
 from .names import validate_skill_name
 from .clock import iso
 from .atomic_io import is_sha256_hex
@@ -93,10 +92,10 @@ def _source_label(value: object) -> str:
     if not isinstance(value, str) or not value.strip():
         raise BackupSyncError("source label must be a non-empty string")
     value = value.strip()
-    if len(value) > 256 or "\x00" in value:
+    fault = source_text_fault(value, 256)
+    if fault == "size":
         raise BackupSyncError("source label is too long or contains a NUL byte")
-    parsed = urlparse(value)
-    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+    if fault:
         raise BackupSyncError("source label cannot contain credentials, query, or fragment data")
     return value
 
