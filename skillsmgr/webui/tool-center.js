@@ -1,8 +1,6 @@
 /* Production v2 tools. All server-provided content is rendered as text. */
 (function () {
-  const { api, enc } = window.SkillManagerDomain;
-
-  const json = (body) => ({method:'POST', body:JSON.stringify(body)});
+  const { api, post, enc } = window.SkillManagerDomain;
 
   const Prefs=window.JackfieldPrefs;
   const stored=(name,fallback)=>Prefs.read(name)||fallback;
@@ -251,16 +249,16 @@
        this.busy=true;
       this.error='';
       try{return await fn()}catch(e){this.error=e.message||String(e)}finally{this.busy=false}},
-      async read(url,field,options){const generation=this.sequence;const token=(this.readTokens[field]||0)+1;this.readTokens[field]=token;this.loading[field]=true;this.error='';try{const data=await api(url,options);if(generation===this.sequence&&token===this.readTokens[field]){this[field]=data;return data;}}catch(e){if(generation===this.sequence&&token===this.readTokens[field])this.error=e.message;}finally{if(generation===this.sequence&&token===this.readTokens[field])this.loading[field]=false;}},
+      async read(url,field,body){const generation=this.sequence;const token=(this.readTokens[field]||0)+1;this.readTokens[field]=token;this.loading[field]=true;this.error='';try{const data=await (body?post(url,body):api(url));if(generation===this.sequence&&token===this.readTokens[field]){this[field]=data;return data;}}catch(e){if(generation===this.sequence&&token===this.readTokens[field])this.error=e.message;}finally{if(generation===this.sequence&&token===this.readTokens[field])this.loading[field]=false;}},
       async registry(){const operation=this.op;this.review=null;
       this.trust=false;
       this.result=null;
        await this.task(async()=>{const p={browse:this.op==='browse'||undefined,search:this.op==='search'?this.source.trim():undefined,curated:this.op==='curated'||undefined,fetch:this.op==='fetch'||undefined,source:this.op==='fetch'?this.source.trim():undefined,external_scan:this.op==='fetch'?this.scanOption():undefined,page:Number(this.pageNo)||0,per_page:25,view:this.view,allow_stale:this.stale};
-      const r=await api('/api/install',json(p));
+      const r=await post('/api/install',p);
       this.result=r;
       if(operation==='fetch'&&r.review_id)this.review=r})},
       async commitRegistry(){if(!this.review||!this.trust)return;
-      await this.task(async()=>{this.result=await api('/api/install',json({fetch:true,review_id:this.review.review_id,trust_confirmed:true}));
+      await this.task(async()=>{this.result=await post('/api/install',{fetch:true,review_id:this.review.review_id,trust_confirmed:true});
       this.review=null;
       this.trust=false;
       this.$emit('changed')})},
@@ -270,9 +268,9 @@
         const current=()=>generation===this.runnerGeneration&&page===this.page&&tab===this.tab&&signature===this.runnerSignature;
         const payload={source:this.source.trim(),runner:this.runner,scope:this.runnerScope,agents:this.agents.split(',').map(x=>x.trim()).filter(Boolean),skills:this.filter.trim()?[this.filter.trim()]:undefined,copy:this.copy,list_only:this.listOnly,run};
         this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';this.result=null;
-        await this.task(async()=>{let result;try{result=await api('/api/install',json(payload));}catch(e){if(current())throw e;return;}
+        await this.task(async()=>{let result;try{result=await post('/api/install',payload);}catch(e){if(current())throw e;return;}
           if(run){if(current())this.result=result;return;}
-          let plan=null, planError='';try{plan=await api('/api/install',json({...payload,preview:true}));}catch(e){planError=e.message||String(e);}
+          let plan=null, planError='';try{plan=await post('/api/install',{...payload,preview:true});}catch(e){planError=e.message||String(e);}
           if(current()){this.result=result;this.runnerPlan=plan&&plan.registry;this.runnerPlanError=planError;this.runnerPreview=signature;}
         });
         if(run){this.$emit('changed');if(this.error)this.error+=' The command may have changed files before stopping. An inventory refresh was requested; inspect resulting files before retrying.';}
@@ -309,7 +307,7 @@
           skills: split(form.skills), targets: split(form.targets), native: {off: split(form.nativeOff)},
         };
         await this.task(async () => {
-          this.catalog = await api('/api/catalog/profiles', json(data));
+          this.catalog = await post('/api/catalog/profiles', data);
           this.profileBase = {name, value: this.catalog.profiles[name]};
           this.result = {message:'Profile metadata saved.'};
           this.$emit('changed');
@@ -334,15 +332,15 @@
       if(t.name&&t.scope&&t.path&&!seen.has(k)){seen.add(k);
       targets.push(t)}}if(!targets.length){this.error='No observed instances are available to enable.';
       return}this.planTargets=targets;
-      await this.task(async()=>{this.plan=await api('/api/batch/preview',json({operation:'enable',targets,to_scopes:[],force:false}))})},
+      await this.task(async()=>{this.plan=await post('/api/batch/preview',{operation:'enable',targets,to_scopes:[],force:false})})},
       async executePlan(){if(!this.plan||!this.plan.plan_id)return;
-      await this.task(async()=>{this.result=await api('/api/batch/execute',json({operation:'enable',plan_id:this.plan.plan_id,targets:this.planTargets,to_scopes:[],force:false}));
+      await this.task(async()=>{this.result=await post('/api/batch/execute',{operation:'enable',plan_id:this.plan.plan_id,targets:this.planTargets,to_scopes:[],force:false});
       this.plan=null;
       this.$emit('changed')})},
       loadTemplates(){this.read('/api/templates','templates')},
       async readTemplate(name){this.templatePreview=null;
       await this.read('/api/templates/'+enc(name),'templatePreview')},
-      async saveTemplate(){await this.task(async()=>{this.result=await api('/api/templates',json({name:this.templateName.trim(),body:this.templateBody||null}));
+      async saveTemplate(){await this.task(async()=>{this.result=await post('/api/templates',{name:this.templateName.trim(),body:this.templateBody||null});
       this.loadTemplates()})},
       builtInTemplate(){this.templatePreview={name:'Built-in default',body:'---\nname: {name}\ndescription: A concise one-line summary of what this skill does.\nmetadata:\n  category: uncategorized\n---\n\n# {name}\n\nExplain what the skill does, when it should be invoked, and how it behaves.\n'}},
       useTemplate(){if(!this.templatePreview)return;
@@ -351,7 +349,7 @@
       async createSkill(){await this.task(async()=>{const p={...this.skill};
       delete p.scope;
       for(const k of Object.keys(p))if(!p[k])delete p[k];
-      this.result=await api('/api/skills?scope='+enc(this.skill.scope),json(p));
+      this.result=await post('/api/skills?scope='+enc(this.skill.scope),p);
       this.$emit('changed')})},
       projectQuery(){return this.project.trim()?'&project='+enc(this.project.trim()):'';},
       changeProject(value){this.project=value;this.sequence++;this.loading={};this.error='';this.quality=null;this.qualityEnvelope=null;this.workspace=null;this.report=null;this.baselineMessage='';},
@@ -399,8 +397,8 @@
       async validate(){const r=this.records[Number(this.validateTarget)];
       if(!r)return;
       await this.task(async()=>{this.reportKind='validate';this.report=null;
-      await this.read('/api/validate','report',json({name:r.name,scope:r.scope}))})},
-      async validateNamed(){if(!this.validationName.trim())return;await this.task(async()=>{this.reportKind='validate';this.report=null;await this.read('/api/validate','report',json({name:this.validationName.trim(),scope:this.validationScope}));});},
+      await this.read('/api/validate','report',{name:r.name,scope:r.scope})})},
+      async validateNamed(){if(!this.validationName.trim())return;await this.task(async()=>{this.reportKind='validate';this.report=null;await this.read('/api/validate','report',{name:this.validationName.trim(),scope:this.validationScope});});},
       async loadWorkspace(){if(this.loading.workspace)return;this.workspace=null;this.report=null;const workspace=await this.read('/api/workspaces'+(this.project.trim()?'?project='+enc(this.project.trim()):''),'workspace');if(workspace)this.projectRoots=workspace.managed_roots||[];},
       async explain(){this.reportKind='consumer';
       this.report=null;
@@ -436,7 +434,7 @@
       return 'Before '+what+(p.model?' by '+p.model+(p.local?' (local)':''):'')+(p.request?': “'+p.request+'”':'')+kept;},
       async snapshotReview(s){const t=this.selected;
       if(!t||!s.snapshot_id)return;
-      await this.task(async()=>{const r=await api('/api/source-updates/reviews/from-snapshot',json({name:t.name,scope:t.scope,target_path:t.physical_path||t.path,snapshot_id:s.snapshot_id,external_scan:this.scanOption()}));
+      await this.task(async()=>{const r=await post('/api/source-updates/reviews/from-snapshot',{name:t.name,scope:t.scope,target_path:t.physical_path||t.path,snapshot_id:s.snapshot_id,external_scan:this.scanOption()});
       if(!this.alive||this.page!=='source-update'||this.selected!==t){if(r.review_id)await api('/api/source-updates/reviews/'+enc(r.review_id),{method:'DELETE'});
       throw Error('Target changed while the review was prepared. Review again.')}this.sourceTarget={name:t.name,scope:t.scope,path:t.physical_path||t.path};
       this.sourceReview=r;
@@ -448,7 +446,7 @@
       this.trust=false})},
       async applySource(){const t=this.sourceTarget;
       if(!t||!this.sourceReview||this.sourceReview.review_state!=='pending'||!this.sourceReview.validation||this.sourceReview.validation.valid!==true||!((this.sourceReview.comparison||{}).changed_files||[]).length||!this.trust)return;
-      await this.task(async()=>{this.sourceSuccess=await api('/api/source-updates/reviews/'+enc(this.sourceReview.review_id)+'/commit',json({name:t.name,scope:t.scope,target_path:t.path,approve:true}));
+      await this.task(async()=>{this.sourceSuccess=await post('/api/source-updates/reviews/'+enc(this.sourceReview.review_id)+'/commit',{name:t.name,scope:t.scope,target_path:t.path,approve:true});
       this.sourceReview=null;
       this.trust=false;
       this.$emit('changed')})},
