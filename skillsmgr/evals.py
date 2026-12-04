@@ -523,13 +523,6 @@ def _pass_rate(graded: int, passed: int) -> float | None:
     return round(passed / graded, 4)
 
 
-def benchmark(cases: list[dict], runs: list[dict]) -> dict:
-    by_id = {case.get("id"): case for case in cases}
-    graded = [{**grade_output(by_id[run["case"]], run["output"], action_trace=run.get("action_trace")),
-               "variant": run["variant"]} for run in runs if run["case"] in by_id]
-    return _benchmark_grades(cases, graded)
-
-
 def _benchmark_grades(cases: list[dict], grades: list[dict]) -> dict:
     variants: dict[str, dict] = {}
     for graded in grades:

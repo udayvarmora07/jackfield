@@ -822,7 +822,6 @@
     "skillsmgr/evals.py::_write_grading": 2,
     "skillsmgr/evals.py::_write_json": 1,
     "skillsmgr/evals.py::all_assertions_passed": 1,
-    "skillsmgr/evals.py::benchmark": 3,
     "skillsmgr/evals.py::case_dir": 3,
     "skillsmgr/evals.py::case_slugs": 5,
     "skillsmgr/evals.py::ensure_workspace_outside": 2,

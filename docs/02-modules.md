@@ -860,7 +860,7 @@ name; `workspace_for()`/`workspace_beside()` resolve the run workspace
 `regex`, `is_json`) and a supplied tool trace (`first_tool_call`,
 `tool_called`, `tool_not_called`). A run with no assertions or unknown
 action evidence is `graded: false`. `normalize_runs()`/
-`score_runs()`/`benchmark()` grade caller-supplied runs and aggregate a
+`score_runs()` grade caller-supplied runs and aggregate a
 per-variant case pass rate plus the `with_skill` − `without_skill` delta;
 `record_runs()` normalizes and scores runs before writing; it rejects duplicate
 `(case, variant)` pairs, stages the complete iteration, and atomically replaces
