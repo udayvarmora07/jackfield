@@ -456,8 +456,8 @@ class UsageTests(unittest.TestCase):
         new_root.mkdir(parents=True)
         (new_root / "new.jsonl").write_bytes(_line(self._skill_record(skill="new-skill")))
         # Model a consent file restored separately from its aggregate cache.
-        usage._write_json(self.data / "usage" / "consent.json",
-                          {"version": 1, "roots": {"claude-code": str(new_root)}})
+        (self.data / "usage" / "consent.json").write_text(
+            json.dumps({"version": 1, "roots": {"claude-code": str(new_root)}}), encoding="utf-8")
         cached = usage.report(self.data, ["claude-code"], home=other_home)
         self.assertEqual(cached["coverage"]["claude-code"]["status"], "cache-root-mismatch")
         self.assertEqual(cached["counts"], [])
@@ -487,12 +487,10 @@ class UsageTests(unittest.TestCase):
         with patch.dict(os.environ, {"OPENCODE_DB": str(database), "XDG_DATA_HOME": "relative"}):
             result = usage.report(self.data, ["opencode"], home=self.home)
             self.assertEqual([row["name"] for row in result["counts"]], ["open-custom"])
-        with patch.dict(os.environ, {"OPENCODE_DB": ":memory:"}), \
-             patch.object(usage, "_scan_opencode") as scan:
+        with patch.dict(os.environ, {"OPENCODE_DB": ":memory:"}):
             result = usage.report(self.data, ["opencode"], home=self.home, refresh=True)
             self.assertEqual(result["coverage"]["opencode"]["status"], "source-unavailable")
             self.assertEqual(result["counts"], [])
-            scan.assert_not_called()
             with self.assertRaisesRegex(usage.UsageError, "on-disk database"):
                 usage.enable(self.data, ["opencode"], home=self.home)
 
@@ -504,14 +502,10 @@ class UsageTests(unittest.TestCase):
         previous = cache.read_bytes()
         with path.open("ab") as handle:
             handle.write(_line(self._skill_record("tool-2")))
-        original_limit = usage.MAX_CACHE_BYTES
-        usage.MAX_CACHE_BYTES = len(previous) + 10
-        try:
+        with patch.object(usage, "MAX_CACHE_BYTES", len(previous) + 10):
             with self.assertRaises(usage.UsageError):
                 usage.report(self.data, ["claude-code"], home=self.home, refresh=True)
             self.assertEqual(cache.read_bytes(), previous)
-        finally:
-            usage.MAX_CACHE_BYTES = original_limit
         result = usage.report(self.data, ["claude-code"], home=self.home, refresh=True)
         self.assertEqual(result["counts"][0]["explicit"], 2)
 
@@ -744,9 +738,16 @@ class UsageTests(unittest.TestCase):
         self.assertEqual(result["counts"][0]["inferred"], 1)
 
     def test_codex_windows_commands_keep_quoted_paths_and_backslashes(self):
-        pathname = r"C:\Test Home\.agents\skills\codex-skill\SKILL.md"
-        self.assertEqual(usage_parsers._codex_command_words(f'cat "{pathname}"', windows=True), ["cat", pathname])
-        self.assertEqual(usage_parsers._codex_command_words(["cat", pathname], windows=True), ["cat", pathname])
+        # POSIX splitting would collapse the doubled backslash and lose the path.
+        home = self.root / ("Test Home" if os.name == "nt" else "Test \\\\Home")
+        skill_path = str(home / ".agents" / "skills" / "codex-skill" / "SKILL.md")
+        for command in (f'cat "{skill_path}"', ["cat", skill_path]):
+            row = {"timestamp": "2026-11-19T12:31:00Z", "type": "response_item",
+                   "payload": {"type": "function_call", "name": "exec_command", "call_id": "exec-1",
+                               "arguments": json.dumps({"cmd": command})}}
+            with self.subTest(command=command), patch.object(usage_parsers, "_WINDOWS", True):
+                self.assertEqual(usage_parsers.events("codex", row, home=home),
+                                 [("codex-skill", "2026-11-19", "inferred", "exec-1")])
 
     def test_codex_reports_multiple_reads_in_one_call_and_tolerates_unknown_items(self):
         root = self.home / ".codex" / "sessions"

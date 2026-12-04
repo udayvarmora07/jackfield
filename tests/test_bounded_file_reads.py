@@ -11,6 +11,11 @@ from unittest import mock
 from skillsmgr import evals, file_reads, lockfiles, native_state
 
 
+def _claude_settings_status(home):
+    observed = native_state.observe_native_state("claude-code", "demo", home=home)
+    return observed["sources"][0]["status"]
+
+
 class BoundedReadTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -83,7 +88,9 @@ class BoundedReadTests(unittest.TestCase):
     @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NONBLOCK") and hasattr(os, "O_NOFOLLOW"), "FIFO/no-follow unavailable")
     def test_callers_report_fifo_without_waiting(self):
         os.mkfifo(self.path)
-        self.assertEqual(native_state._load(self.path), ("unavailable", None))
+        (self.root / ".claude").mkdir()
+        os.mkfifo(self.root / ".claude" / "settings.json")
+        self.assertEqual(_claude_settings_status(self.root), "unavailable")
         self.assertEqual(lockfiles.read_lock(self.path, kind="project")["reason"], "lock path is not a regular file")
         skill = self.root / "skill"
         (skill / "evals").mkdir(parents=True)
@@ -144,15 +151,20 @@ class BoundedReadTests(unittest.TestCase):
                     file_reads.read_regular_file(self.path, 8, follow_symlinks=False)
 
     def test_native_readers_keep_json_and_toml_policies(self):
-        self.path.write_text('{"a": 1, "a": 2}', encoding="utf-8")
-        self.assertEqual(native_state._load(self.path), ("unavailable", None))
-        self.path.write_text("key = 1\n", encoding="utf-8")
-        self.assertEqual(native_state._load_toml(self.path), ("ok", {"key": 1}))
-        link = self.root / "link"
-        link.symlink_to(self.path)
-        self.assertEqual(native_state._load_toml(link), ("ok", {"key": 1}))
-        with mock.patch.object(native_state, "MAX_CONFIG_BYTES", 3):
-            self.assertEqual(native_state._load_toml(link), ("unavailable", None))
+        (self.root / ".claude").mkdir()
+        settings = self.root / ".claude" / "settings.json"
+        settings.write_text('{"a": 1, "a": 2}', encoding="utf-8")
+        self.assertEqual(_claude_settings_status(self.root), "unavailable")
+        settings.write_text('{"a": 1}', encoding="utf-8")
+        self.assertEqual(_claude_settings_status(self.root), "ok")
+        self.path.write_text("[skills]\nmax_context_tokens = 7\n", encoding="utf-8")
+        (self.root / ".codex").mkdir()
+        (self.root / ".codex" / "config.toml").symlink_to(self.path)
+        with mock.patch.dict(os.environ, {"CODEX_HOME": ""}):
+            self.assertEqual(native_state.observe_codex_listing(home=self.root),
+                             {"status": "ok", "max_context_tokens": 7})
+            with mock.patch.object(native_state, "MAX_CONFIG_BYTES", 3):
+                self.assertEqual(native_state.observe_codex_listing(home=self.root)["status"], "unavailable")
 
     @unittest.skipUnless(hasattr(os, "O_NOFOLLOW"), "atomic no-follow is unavailable")
     def test_lockfile_policy_and_error_messages(self):

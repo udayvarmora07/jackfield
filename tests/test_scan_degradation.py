@@ -154,8 +154,8 @@ class ScanDegradationTests(unittest.TestCase):
             return []
         with mock.patch.object(scopes, 'known_scopes', return_value=descriptors), \
              mock.patch.object(scopes, 'scan_scope', side_effect=fail_scope):
-            _records, degraded = doctor._hygiene_records(store, 'all')
-        self.assertEqual([event['scope'] for event in degraded], ['other'])
+            degraded = doctor.hygiene_evidence(store, 'all')['degraded']
+        self.assertEqual([event['scope'] for event in degraded if event['section'] == 'scope-scan'], ['other'])
 
     def test_hygiene_scan_sets_baseline_partial_without_writes(self):
         store = SimpleNamespace(skills_dir=self.root, data_dir=Path(self.tmp.name))
