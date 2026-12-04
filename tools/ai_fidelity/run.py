@@ -253,7 +253,6 @@ def _model_label(event: dict) -> str | None:
 
 
 def parse_stream(raw: bytes) -> dict:
-    """Accept only completed successful Skill tool calls from the JSON event stream."""
     calls, results, terminal, observed_model, assistant = [], {}, False, None, False
     try:
         for line in raw.splitlines():
