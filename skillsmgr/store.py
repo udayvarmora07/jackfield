@@ -693,7 +693,7 @@ def _plan_unlisted_skills(store: "Store", tmp: Path, planned: list, planned_name
         if name in planned_names:
             raise StoreError(f"duplicate skill in archive: {name!r}")
         planned_names.add(name)
-        if not _archive.has_skill_document(source):
+        if not _archive.has_unambiguous_skill_document(source):
             skipped.append(source.name)
             continue
         _archive.validate_imported_skill(source, name)
@@ -715,7 +715,7 @@ def _plan_import_skills(store: "Store", tmp: Path, skills: list[dict], skipped: 
         source = tmp / "skills" / name
         if not source.is_dir():
             raise StoreError(f"archive manifest skill path is missing: {name!r}")
-        if not _archive.has_skill_document(source):
+        if not _archive.has_unambiguous_skill_document(source):
             raise StoreError(f"archive manifest skill has no SKILL.md: {name!r}")
         _archive.validate_imported_skill(source, name)
         if not checked:
@@ -1711,7 +1711,7 @@ class Store:
             return
         except OSError as exc:
             message = f"could not purge skill '{name}': {exc}"
-        if _archive.has_skill_document(stage):
+        if _archive.has_unambiguous_skill_document(stage):
             try:
                 os.replace(stage, skill_dir)
             except OSError as rollback_exc:
@@ -1863,7 +1863,7 @@ class Store:
         """Delete every validated trash entry, deduping repeated skill names."""
         purged: list[str] = []
         for path, name in _trash_prune_candidates(self.trash_dir):
-            self._purge_entry(path, name)
+            self._purge_entry(path)
             if name not in purged:
                 purged.append(name)
         return purged
@@ -1880,7 +1880,7 @@ class Store:
         finally:
             conn.close()
 
-    def _purge_entry(self, path: Path, name: str) -> None:
+    def _purge_entry(self, path: Path) -> None:
         """Remove one validated trash entry from the filesystem.
 
         Raises a clean :class:`StoreError` instead of a raw ``OSError``, and

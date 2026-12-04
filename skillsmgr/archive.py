@@ -753,7 +753,8 @@ def extract_members(tar: tarfile.TarFile, dest: Path, members: list[tuple[tarfil
             raise ArchiveError(f"invalid archive extraction: {exc}") from exc
 
 
-def has_skill_document(source: Path) -> bool:
+def has_unambiguous_skill_document(source: Path) -> bool:
+    """Whether *source* holds a document; raises ``ArchiveError`` when it holds both an enabled and a disabled one."""
     if conflicting_documents(source):
         raise ArchiveError(f"skill directory contains both enabled and disabled documents: {source.name!r}")
     return has_document(source)

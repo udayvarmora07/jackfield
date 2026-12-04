@@ -44,7 +44,7 @@ def scope_doctor_report(scope_id: str, *, _snapshot=None) -> dict:
     Malformed documents must stay visible here instead of being hidden behind
     ``store.doctor()``, which knows only the global tree.
     """
-    scope, entries, scan_issues = _scope_snapshot(scope_id, _snapshot)
+    scope, entries, scan_issues = _scope_doctor_scan(scope_id) if _snapshot is None else _snapshot
 
     def names(flag: str) -> list[str]:
         return sorted(str(entry["name"]) for entry in entries if entry.get(flag))
@@ -76,20 +76,10 @@ def _scope_doctor_scan(scope_id: str, *, collector=None):
         pass
     except OSError as exc:
         degraded.append({"section": "scope-scan", "reason": str(exc)[:_MAX_REASON]})
-    entries = [] if degraded else _scan_scope(scope_id, collector)
+    entries = [] if degraded else scopes.scan_scope(scope_id, include_husks=True, collector=collector)
 
     issues = {"ok": False, "degraded": degraded} if degraded else {}
     return scope, entries, issues
-
-
-def _scan_scope(scope_id, collector):
-    if collector is None:
-        return scopes.scan_scope(scope_id, include_husks=True)
-    return scopes.scan_scope(scope_id, include_husks=True, collector=collector)
-
-
-def _scope_snapshot(scope_id, snapshot):
-    return _scope_doctor_scan(scope_id) if snapshot is None else snapshot
 
 
 def _add_scope_summary(report: dict) -> None:
@@ -123,7 +113,8 @@ def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
             records.extend(scopes.scan_global(store, include_husks=True, collector=events)
                            if descriptor.id == "global"
                            else scopes.scan_scope(descriptor.id, collector=events))
-        except Exception:
+        except Exception as exc:
+            _diagnose(f"hygiene scan of scope {descriptor.id!r} failed", exc)
             events.append({"section": "scope-scan", "reason": "scope scan failed"})
         degraded.extend({**event, "scope": descriptor.id} for event in events)
     return records, degraded
@@ -131,7 +122,7 @@ def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
 
 def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) -> dict:
     """The read-only hygiene report for one scope (or ``all``)."""
-    records, degraded = _hygiene_snapshot(store, scope, _snapshot)
+    records, degraded = _hygiene_records(store, scope) if _snapshot is None else _snapshot
     try:
         result = hygiene_report(records, scope=scope, project_root=project_root)
     except Exception as exc:
@@ -157,10 +148,6 @@ def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) ->
         result["summary"]["partial"] = True
         fingerprints["status"] = "partial"
     return result
-
-
-def _hygiene_snapshot(store, scope, snapshot):
-    return _hygiene_records(store, scope) if snapshot is None else snapshot
 
 
 def _agent_report(store, scope, hygiene):

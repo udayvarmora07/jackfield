@@ -99,7 +99,11 @@ def edited_skill_text(
 
 
 def check_lengths(description: str | None, compatibility: str | None) -> None:
-    """The library's field limits; agent folders accept longer text."""
+    """Refuse a description or compatibility over the specification's length.
+
+    Creating a skill enforces this in every scope; the editors enforce it only for the
+    global library, so an agent folder's existing longer text can still be edited.
+    """
     for field, value, limit in (
         ("description", description, MAX_DESCRIPTION),
         ("compatibility", compatibility, MAX_COMPATIBILITY),

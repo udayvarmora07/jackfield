@@ -73,7 +73,7 @@ def _client_disconnected(connection) -> bool:
         return True
 
 
-def _install_preview_payload(store: Store, data: dict, source: str, cmd_str: str,
+def _install_preview_payload(data: dict, source: str, cmd_str: str,
                              runner: str) -> dict:
     """Build the non-executing ``/api/install`` payload.
 
@@ -1192,7 +1192,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         source, runner, cmd_parts = _install_command(data)
         cmd_str = " ".join(cmd_parts)
         if not data.get("run"):
-            self._send_json(_install_preview_payload(self.store, data, source, cmd_str, runner))
+            self._send_json(_install_preview_payload(data, source, cmd_str, runner))
             return
         try:
             result = install.run_install(cmd_parts)
