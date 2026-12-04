@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr.atomic_io import tree_content_hash
+from skillsmgr.tree_hash import tree_content_hash
 from skillsmgr.store import SkillNotFound, Store, StoreError
 from skillsmgr import store as store_mod
 

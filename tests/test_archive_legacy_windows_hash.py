@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.atomic_io import tree_content_hash, tree_hash_matches
+from skillsmgr.tree_hash import tree_content_hash, tree_hash_matches
 from skillsmgr.store import Store
 
 

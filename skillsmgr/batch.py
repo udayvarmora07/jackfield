@@ -70,7 +70,7 @@ def _batch_tree_evidence(row: dict) -> str:
     observed = row_physical_path(row)
     if named != safe.resolve() or named != _batch_rooted_path(observed, scope, base):
         raise StoreError("batch skill path does not match the named scope entry")
-    return reviewed_tree_hash(named)
+    return reviewed_tree_hash(named, subject="batch skill tree")
 
 def _batch_destination(row: dict) -> dict:
     return {"scope": row.get("scope"), "physical_path": row_physical_path(row),

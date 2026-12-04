@@ -26,7 +26,8 @@ from . import path_safety
 from .clock import now_iso
 from .errors import StoreError
 from .sidecar_binding import MANAGER_SIDECARS
-from .atomic_io import BACKUP_MARKER, is_sha256_hex, strict_regular_tree_files, tree_content_hash, tree_hash_matches, rename_new_directory
+from .atomic_io import BACKUP_MARKER, is_sha256_hex, rename_new_directory
+from .tree_hash import strict_regular_tree_files, tree_content_hash, tree_hash_matches
 from .diagnostics import diagnose as _diagnose
 from .documents import DISABLED_DOCUMENT, DOCUMENT_NAMES, conflicting_documents, document_path, has_document
 from .file_reads import read_regular_file_with_stat
