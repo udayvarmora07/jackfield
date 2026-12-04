@@ -1,25 +1,13 @@
 #!/usr/bin/env python3
 """Optional, unbundled desktop window for the existing local web UI (issue #9).
 
-The recorded verdict on issue #9 REJECTS wrapping the UI in ``pywebview`` (or any
-third-party webview): that needs a third-party install plus OS webview runtimes
-and would add native failure modes to a product whose reason for having a web UI
-is that it is dependency-free. The same verdict allows exactly one artefact — "an
-unbundled loopback-only launcher script is the most that should ever exist, never
-replacing the dependency-free browser path".
-
-This is that script, and nothing more:
-
-* it does **not** ship in the wheel (``pyproject.toml`` packages only
-  ``skillsmgr*``), so ``jackfield webui`` stays the only supported entry point;
-* it adds **no** runtime dependency: it drives a Chromium-family browser the user
-  already has via ``--app=<url>``, which renders the page in a chromeless window
-  that behaves like a desktop app;
-* it falls back to the plain default browser when no Chromium-family browser
-  exists, so the canonical path is never worse for having this script;
-* it refuses any non-loopback host, exactly like ``WebAppServer``, and it binds
-  and links the *same* host so the ``Host`` header always matches the server's
-  allowlist (see issue #14 F-2).
+The verdict on issue #9 rejects wrapping the UI in ``pywebview`` or any third-party webview
+(a third-party install plus OS webview runtimes, for a product whose web UI is
+dependency-free) and allows one artefact: an unbundled loopback-only launcher script that
+never replaces the browser path. This is that script: it is not in the wheel, it drives an
+existing Chromium-family browser via ``--app=<url>`` (else the default browser), and it
+refuses any non-loopback host like ``WebAppServer``, binding and linking the *same* host so
+the ``Host`` header matches the server's allowlist (issue #14 F-2).
 
 Usage::
 
@@ -39,9 +27,7 @@ from pathlib import Path
 from skillsmgr.launcher_security import trusted_executable
 from skillsmgr.web_security import DEFAULT_PORT, is_loopback_host
 
-#: Chromium-family launchers, in preference order. ``--app=`` is what turns the
-#: page into a chromeless window; browsers without it fall back to a normal tab
-#: through :mod:`webbrowser`.
+#: Chromium-family launchers in preference order; ``--app=`` gives a chromeless window.
 CHROMIUM_CANDIDATES = (
     "google-chrome",
     "google-chrome-stable",
@@ -62,7 +48,6 @@ class LauncherError(RuntimeError):
 
 
 def validate_host(host: str) -> str:
-    """Return ``host`` when it is loopback, else raise :class:`LauncherError`."""
     if not is_loopback_host(host):
         raise LauncherError(
             f"refusing to bind {host!r}: the launcher is loopback-only "
@@ -72,7 +57,6 @@ def validate_host(host: str) -> str:
 
 
 def find_chromium(which=shutil.which) -> str | None:
-    """Return the first trusted Chromium-family launcher, or ``None``."""
     for name in CHROMIUM_CANDIDATES:
         path = trusted_executable(name, which=which)
         if path:
@@ -81,12 +65,10 @@ def find_chromium(which=shutil.which) -> str | None:
 
 
 def window_command(browser: str, url: str) -> list[str]:
-    """The chromeless-window argv for a Chromium-family browser."""
     return [browser, f"--app={url}", "--new-window"]
 
 
 def describe(browser: str | None, url: str, *, plain: bool = False) -> str:
-    """One honest line about what will happen."""
     if browser and not plain:
         return f"desktop window: {Path(browser).name} --app={url}"
     if browser:
@@ -99,11 +81,8 @@ def describe(browser: str | None, url: str, *, plain: bool = False) -> str:
 
 def open_target(url: str, *, browser: str | None, plain: bool,
                 popen=subprocess.Popen, opener=webbrowser.open) -> str:
-    """Open ``url`` in a chromeless window when possible, else the default browser.
-
-    Returns ``"window"`` or ``"browser"`` so callers (and tests) can tell which
-    path ran. A browser that fails to start is not fatal: the server keeps
-    serving and the printed URL stays usable.
+    """Returns ``"window"`` or ``"browser"``. A browser that fails to start is not fatal: the
+    server keeps serving and the printed URL stays usable.
     """
     if browser and not plain:
         try:
@@ -141,7 +120,6 @@ def build_parser() -> argparse.ArgumentParser:
 def run(argv: list[str] | None = None, *, server_factory=None,
         which=shutil.which, popen=subprocess.Popen, opener=webbrowser.open,
         out=print) -> int:
-    """Serve the web UI on loopback and open it in a window (or the browser)."""
     args = build_parser().parse_args(argv)
     try:
         host = validate_host(args.host)
