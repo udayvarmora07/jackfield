@@ -1,20 +1,18 @@
-"""Red-first contracts for the next five low/info audit remediations.
-
-The tests are intentionally hermetic and repository-local.  They pin the
-workflow supply-chain boundary (SEC-14), the browser/launcher execution
-boundary (SEC-15/SEC-16), release governance (SEC-17), and preventive secret
-hygiene (SEC-18).
-"""
+"""Workflow pins, release governance, developer launcher boundaries and secret hygiene."""
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import stat
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import browser_harness
+import desktop_launcher
 from skillsmgr.launcher_security import trusted_executable
 
 
@@ -30,17 +28,7 @@ EXPECTED_FIRST_PARTY_SHAS = {
     "actions/attest-build-provenance": "4d101475d8b20a2381f78447822ac1eab6504dd8",
 }
 
-# A step may declare its action on the same line as the list dash
-# (``- uses: actions/x@sha``) or on the line after ``- name:``
-# (``        uses: actions/x@sha``).  Both are ordinary YAML and both are used
-# in this repository.  The leading ``-`` is therefore OPTIONAL here.
-#
-# It was not, and that made this gate report PASS about nine pin sites it never
-# read -- including the release attestation, all five artifact
-# download/upload sites, and setup-node.  Repinning
-# ``actions/attest-build-provenance`` to a floating ``@v2`` tag left this test
-# green.  This is the repository's own recorded failure mode: a gate that
-# reports PASS about a path it cannot see is not a gate.
+# The dash is optional: ``uses:`` may sit on the line after ``- name:``.
 _FIRST_PARTY_PIN_RE = re.compile(
     r"^\s*(?:-\s+)?uses:\s+(actions/[A-Za-z0-9_.-]+)@([^\s#]+)"
 )
@@ -62,73 +50,32 @@ def _unreviewed_first_party_pins(workflow: Path) -> list[tuple[str, str]]:
 
 
 class WorkflowHardeningTests(unittest.TestCase):
-    def test_sec14_every_first_party_action_is_pinned(self):
+    def test_every_first_party_action_is_pinned_to_its_reviewed_sha(self):
         for workflow in (WORKFLOWS / "ci.yml", WORKFLOWS / "release.yml"):
-            for action, ref in _first_party_pins(workflow.read_text(encoding="utf-8")):
-                self.assertEqual(
-                    ref,
-                    EXPECTED_FIRST_PARTY_SHAS.get(action),
-                    f"{workflow.name}: {action} must use its reviewed full SHA",
-                )
+            with self.subTest(workflow=workflow.name):
+                self.assertTrue(_first_party_pins(workflow.read_text(encoding="utf-8")))
+                self.assertEqual(_unreviewed_first_party_pins(workflow), [])
 
-    def test_sec14_reads_both_yaml_step_forms(self):
-        """A pin on the line after ``- name:`` is as pinned as one on the dash.
-
-        Red-first: with a mandatory leading ``-`` this fixture yields nothing,
-        so the gate covered only the sites it happened to be written against.
-        """
-        dash_form = "      - uses: actions/checkout@" + "a" * 40 + "\n"
-        name_form = (
-            "      - name: Attest\n"
-            "        uses: actions/attest-build-provenance@" + "b" * 40 + "\n"
-        )
-        pins = _first_party_pins(dash_form + name_form)
-        self.assertEqual(
-            [action for action, _ in pins],
-            ["actions/checkout", "actions/attest-build-provenance"],
-            "both YAML step forms must be read, or the gate has a blind spot",
-        )
-        self.assertEqual([ref for _, ref in pins], ["a" * 40, "b" * 40])
-
-    def test_sec14_rejects_an_unreviewed_attestation_sha(self):
-        """The blind spot was exploitable, not theoretical.
-
-        Repinning the release attestation to a floating ``@v2`` tag -- or to any
-        unreviewed SHA -- used to leave this gate **green**, because the line was
-        never read.  Red-first: with the old mandatory-dash parser this
-        fixture yields ``[]`` and the assertion fails, which is exactly the
-        silent pass being pinned shut.
-        """
-        reviewed = EXPECTED_FIRST_PARTY_SHAS["actions/attest-build-provenance"]
-        step = "      - name: Attest\n        uses: actions/attest-build-provenance@{}\n"
+    def test_the_pin_check_rejects_an_unreviewed_ref_on_a_named_step(self):
+        action = "actions/attest-build-provenance"
+        step = "      - name: Attest\n        uses: " + action + "@{}\n"
         with tempfile.TemporaryDirectory() as tmp:
             workflow = Path(tmp) / "release.yml"
-
-            workflow.write_text(step.format(reviewed), encoding="utf-8")
+            workflow.write_text(step.format(EXPECTED_FIRST_PARTY_SHAS[action]), encoding="utf-8")
             self.assertEqual(_unreviewed_first_party_pins(workflow), [])
+            for ref in ("v2", "0" * 39 + "1"):
+                with self.subTest(ref=ref):
+                    workflow.write_text(step.format(ref), encoding="utf-8")
+                    self.assertEqual(_unreviewed_first_party_pins(workflow), [(action, ref)])
 
-            workflow.write_text(step.format("v2"), encoding="utf-8")
-            self.assertEqual(
-                _unreviewed_first_party_pins(workflow),
-                [("actions/attest-build-provenance", "v2")],
-                "a floating tag on the attestation must be rejected",
-            )
-
-            workflow.write_text(step.format("0" * 39 + "1"), encoding="utf-8")
-            self.assertEqual(
-                _unreviewed_first_party_pins(workflow),
-                [("actions/attest-build-provenance", "0" * 39 + "1")],
-                "an unreviewed attestation SHA must be rejected",
-            )
-
-    def test_sec17_release_writer_has_a_protected_environment(self):
+    def test_release_writer_has_a_protected_environment(self):
         text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
         writer = text.split("\n  github-release:", 1)[1].split(
             "\n  postpublish-verify:", 1
         )[0]
         self.assertIn("environment: release", writer)
 
-    def test_sec17_codeowners_and_dependabot_cover_workflows(self):
+    def test_codeowners_and_dependabot_cover_workflows(self):
         codeowners = ROOT / ".github" / "CODEOWNERS"
         dependabot = ROOT / ".github" / "dependabot.yml"
         self.assertTrue(codeowners.is_file())
@@ -143,22 +90,34 @@ class WorkflowHardeningTests(unittest.TestCase):
 
 
 class LauncherHardeningTests(unittest.TestCase):
-    def test_sec15_keeps_the_chrome_sandbox_and_binds_cdp_to_loopback(self):
-        source = (ROOT / "browser_harness.py").read_text(encoding="utf-8")
-        self.assertNotIn("--no-sandbox", source)
-        self.assertIn("--remote-debugging-address=127.0.0.1", source)
-        self.assertIn("--remote-debugging-port=0", source)
+    def test_harness_chrome_keeps_its_sandbox_and_binds_cdp_to_loopback(self):
+        with mock.patch.object(browser_harness, "chrome_executable", return_value="chrome"), \
+             mock.patch.object(browser_harness.subprocess, "Popen", side_effect=OSError("stop")) as popen:
+            with self.assertRaises(OSError):
+                browser_harness._launch_chrome(Path("profile"), io.StringIO())
+        argv = popen.call_args.args[0]
+        self.assertNotIn("--no-sandbox", argv)
+        self.assertIn("--remote-debugging-address=127.0.0.1", argv)
+        self.assertIn("--remote-debugging-port=0", argv)
 
-    def test_sec16_browser_and_node_lookups_use_trusted_executables(self):
-        source = (ROOT / "browser_harness.py").read_text(encoding="utf-8")
-        self.assertIn("trusted_executable", source)
-        self.assertIn("node_executable()", source)
-        self.assertIn("subprocess.run([node_executable(),", source)
-        desktop_source = (ROOT / "desktop_launcher.py").read_text(encoding="utf-8")
-        self.assertIn("trusted_executable", desktop_source)
+    @unittest.skipUnless(os.name == "posix", "PATH permission checks are POSIX-specific")
+    def test_launchers_refuse_a_world_writable_browser_or_node(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ("node", "chromium", "google-chrome", "chromium-browser"):
+                planted = Path(directory) / name
+                planted.write_text("#!/bin/sh\n", encoding="utf-8")
+                planted.chmod(0o777)
+            with mock.patch.dict(os.environ, {"PATH": directory}):
+                for lookup in (browser_harness.node_executable, browser_harness.chrome_executable):
+                    with self.subTest(lookup=lookup.__name__):
+                        with self.assertRaises(RuntimeError):
+                            lookup()
+            self.assertIsNone(
+                desktop_launcher.find_chromium(which=lambda name: str(Path(directory) / name))
+            )
 
     @unittest.skipUnless(os.name == "posix", "ownership checks are POSIX-specific")
-    def test_sec16_rejects_a_world_writable_path_match(self):
+    def test_rejects_a_world_writable_path_match(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fake-browser"
             path.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -167,7 +126,7 @@ class LauncherHardeningTests(unittest.TestCase):
                 trusted_executable("fake-browser", which=lambda _name: str(path))
             )
 
-    def test_sec16_accepts_a_private_executable_path_match(self):
+    def test_accepts_a_private_executable_path_match(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fake-browser"
             path.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -178,7 +137,7 @@ class LauncherHardeningTests(unittest.TestCase):
             )
 
     @unittest.skipUnless(os.name == "posix", "PATH permission checks are POSIX-specific")
-    def test_sec16_skips_an_unsafe_earlier_path_match(self):
+    def test_skips_a_match_in_a_world_writable_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             unsafe_dir = root / "unsafe"
@@ -205,11 +164,11 @@ class LauncherHardeningTests(unittest.TestCase):
 
 
 class GitignoreHygieneTests(unittest.TestCase):
-    def test_sec18_ignores_local_configuration_databases_and_keys(self):
-        text = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    def test_gitignore_covers_local_configuration_databases_and_keys(self):
+        lines = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
         for pattern in (".env", ".env.*", "*.db", "*.sqlite*", "*.pem", "*.key", ".netrc"):
             with self.subTest(pattern=pattern):
-                self.assertIn(pattern, text)
+                self.assertIn(pattern, lines)
 
 
 if __name__ == "__main__":
