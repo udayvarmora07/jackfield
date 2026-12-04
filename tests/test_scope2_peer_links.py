@@ -1,13 +1,6 @@
-"""SCOPE-2: a scope link into another managed root is readable, never writable.
+"""A scope link into another managed root is readable, never writable.
 
-A skill directory inside an agent scope that is a symlink to a folder outside
-that scope used to be refused outright: the row carried an empty body and an
-"escapes managed root" reason.  That refusal protects two properties -- a write
-can never land outside a managed root, and the tool never reads bytes from an
-unmanaged location -- and both are kept.  What changes is that a link whose
-target sits inside *another* known managed scope root ("peer root") is read
-read-only, because the peer scope would load it anyway.  Every write through
-such a link stays refused, with a message naming the target.
+Links leading anywhere else are reported but never read.
 
 Stdlib ``unittest`` only; a private ``HOME`` and data root per test.
 """

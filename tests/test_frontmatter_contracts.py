@@ -192,7 +192,7 @@ class FrontmatterFailureContractTests(unittest.TestCase):
     def test_flow_list_scalars_with_commas_quotes_and_brackets_round_trip(self):
         # dump_frontmatter must never emit a flow list that its own parser
         # rejects: scalar items containing commas, quotes, or brackets need
-        # quoting inside "[...]" (loop regression found by fuzzing).
+        # quoting inside "[...]".
         tricky = [
             "5,,CPKCxrr'JKqeJFEQi^ (7\\OPu h,.,;/:nd*Vg/*",
             "a[b]c",
@@ -258,9 +258,7 @@ class FrontmatterFailureContractTests(unittest.TestCase):
         self.assertEqual(parsed, nested)
 
     def test_dump_serializes_mappings_inside_flow_lists(self):
-        # Mappings nested inside flow (bracket) lists used to be silently
-        # str()-ified ({"n": 1} -> "{'n': 1}"); the dumper now emits flow maps
-        # the parser already accepts, so such data round-trips.
+        # Mappings inside flow (bracket) lists must not be str()-ified.
         docs = [
             {"k": [["a", {"n": "1"}]]},
             {"k": [[{"a": "1"}, {"b": "2"}]]},
