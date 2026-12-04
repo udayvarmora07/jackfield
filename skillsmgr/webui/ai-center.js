@@ -3,11 +3,74 @@
  * explicit "Use this description" action, which goes through the ordinary
  * PATCH edit route (snapshot + Undo in Recovery). */
 (function () {
-  const { api, enc } = window.SkillManagerDomain;
-  const post = (url, body) => window.SkillManagerDomain.post(url, body || {});
+  const { api, enc, post } = window.SkillManagerDomain;
+  const { savePromptSet, confirmedRequest } = window.JackfieldAi;
+  const scopeChoice = (s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id });
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
   const HANDOFF = window.JackfieldPrefs.keys.aiTarget;
   const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
+
+  /* Every panel that can send a request to the model, in one table. body(v,
+   * estimate, local) is the request; `estimate`/`result` name the fields that
+   * hold the preview and the answer; ready() gates both steps. Flags: plan
+   * (the send carries the preview's plan), keepLate (the answer is kept even
+   * if inputs changed while it ran), keepResult (starting a preview keeps the
+   * current result), keepEstimate (the preview stays after the send). settle()
+   * says what a preview response is; accept() filters the send response;
+   * discard() undoes server-side work for an answer thrown away; reset() drops
+   * the panel's results; done() runs after a kept answer. */
+  const estimateOnly = (r) => r.status === "estimate" && "estimate";
+  const dropReview = (v, result, owned) => { if (owned && result) v.cancelConciseReview(result); };
+  const PANELS = {
+    trigger: { page: "ai-trigger", url: "/api/ai/trigger-test", estimate: "estimate", result: "result", keepLate: true,
+      body: (v, est) => v.triggerBody(est), extraKey: (v) => (v.mode === "saved" ? v.savedPrompts : null),
+      reset: (v) => { v.result = null; }, done: (v) => v.load() },
+    evals: { page: "ai-evals", url: "/api/ai/evals", estimate: "evalEstimate", result: "evalResult", keepLate: true,
+      body: (v, est) => v.evalBody(est), reset: (v) => { v.evalResult = null; }, done: (v) => v.load() },
+    budget: { page: "ai-budget", url: "/api/ai/fit-budget", estimate: "budgetEstimate", result: "budget", keepLate: true,
+      body: (v, est) => v.budgetBody(est), reset: (v) => { v.budget = null; v.appliedNames = []; }, done: (v) => v.load() },
+    overlap: { page: "ai-overlap", url: "/api/ai/overlap-judge", estimate: "overlapEstimate", result: "overlap", keepLate: true,
+      body: (v, est) => v.overlapBody(est), reset: (v) => { v.overlap = null; }, done: (v) => v.load() },
+    improve: { page: "ai-improve", url: "/api/ai/improve-description", estimate: "improveEstimate", result: "improve", keepLate: true,
+      body: (v, est) => v.improveBody(est), reset: (v) => { v.improve = null; v.applied = ""; }, done: (v) => v.load() },
+    conflicts: { page: "ai-conflicts", url: "/api/ai/conflicts", estimate: "conflictsEstimate", result: "conflictsReport", keepLate: true, keepResult: true, plan: true,
+      body: (v, est) => v.conflictJudgeBody(est), reset: (v) => { v.conflictsReport = null; }, done: (v) => v.loadRuns() },
+    draft: { page: "ai-draft", url: "/api/ai/draft-skill", estimate: "draftEstimate", result: "draftResult", keepLate: true,
+      ready: (v) => !!(v.draftBrief.trim() && v.draftScope), body: (v, est) => v.draftBody(est), settle: estimateOnly,
+      accept: (r) => ["verified", "invalid", "unverified"].includes(r.status), reset: (v) => { v.draftResult = null; }, done: (v) => v.loadRuns() },
+    concise: { page: "ai-concise", url: "/api/ai/concise", estimate: "conciseEstimate", result: "conciseResult",
+      ready: (v) => !!v.conciseTarget, body: (v, est) => v.conciseBody(est), settle: estimateOnly,
+      accept: (r) => ["review-required", "blocked", "no-change"].includes(r.status), discard: (v, r) => v.cancelConciseReview(r),
+      reset: (v) => { dropReview(v, v.conciseResult, v.conciseReviewOwned); v.conciseResult = null; v.conciseReviewOwned = true; }, done: (v) => v.loadRuns() },
+    profile: { page: "ai-profile", url: "/api/ai/suggest-profile", estimate: "profileEstimate", result: "profileResult",
+      ready: (v) => !!(v.profileProject.trim() && v.profileScope), body: (v, est) => v.profileBody(est),
+      settle: (r) => (r.status === "estimate" ? "estimate" : r.status === "empty" ? "result" : null),
+      accept: (r) => ["suggested", "empty"].includes(r.status),
+      reset: (v) => { v.profileResult = null; v.profileName = ""; v.profileDescription = ""; v.profileSkills = []; },
+      done: (v, r) => {
+        if (r.status === "suggested" && r.profile) {
+          const known = (name) => typeof name === "string" && v.records.some((x) => x.scope === v.profileScope && x.name === name);
+          v.profileName = typeof r.profile.name === "string" ? r.profile.name : "";
+          v.profileDescription = typeof r.profile.description === "string" ? r.profile.description : "";
+          v.profileSkills = [...new Set((Array.isArray(r.profile.skills) ? r.profile.skills : []).filter(known))];
+        }
+        v.loadRuns();
+      } },
+    ablate: { page: "ai-ablate", url: "/api/ai/ablate", estimate: "ablateEstimate", result: "ablateResult", plan: true,
+      body: (v, est) => v.ablateBody(est ? { estimate: true } : {}), discard: (v, r) => r.proposal && v.cancelConciseReview(r.proposal),
+      reset: (v) => { dropReview(v, v.ablateResult && v.ablateResult.proposal, v.ablateReviewOwned); v.ablateResult = null; v.ablateReviewOwned = true; }, done: (v) => v.loadRuns() },
+    ask: { page: "ai-ask", url: "/api/ai/ask", estimate: "askEstimate", result: "asked", plan: true, keepEstimate: true,
+      ready: (v) => !!v.question.trim(), body: (v, est) => ({ question: v.question, scope: v.askScope, reviewed: true, estimate: est }),
+      reset: (v) => { v.asked = null; } },
+    port: { page: "ai-port", url: "/api/ai/porting-notes", estimate: "portEstimate", result: "ported", plan: true, keepResult: true,
+      ready: (v, local) => !!(v.portName && (local || v.configured)),
+      body: (v, est, local) => ({ scope: v.scope, name: v.portName, target: v.portTarget, local_only: local, estimate: est, reviewed: true }),
+      settle: (r) => (r.run ? "estimate" : "result"), reset: (v) => { v.ported = null; }, done: (v) => v.load() },
+    explain: { page: "ai-explain", url: "/api/ai/explain-findings", estimate: "explainEstimate", result: "explained", plan: true, keepResult: true,
+      ready: (v, local) => !!(v.explainName && (local || v.configured)),
+      body: (v, est, local) => ({ scope: v.scope, name: v.explainName, local_only: local, estimate: est, reviewed: true }),
+      settle: (r) => (r.run ? "estimate" : "result"), reset: (v) => { v.explained = null; }, done: (v) => v.load() },
+  };
 
   const AiCenter = {
     props: { page: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object },
@@ -17,19 +80,19 @@
         settings: null, form: { provider: "", model: "", base_url: "", api_key: "", max_run_tokens: 300000, max_day_tokens: 2000000 },
         busy: false, inflight: 0, error: "", note: "", connection: null,
         scope: "", mode: "generate", chosen: [], filter: "", perSkill: 3, nearMisses: 2, promptText: "", repeats: 1,
-        estimate: null, result: null, previewKeys: {},
-        portName: "", portTarget: "codex", ported: null, portEstimate: null, portRequest: 0,
-        explainName: "", explained: null, explainEstimate: null, explainRequest: 0,
-        question: "", askScope: "all", asked: null, askEstimate: null, askKey: "",
+        estimate: null, result: null, previewKeys: {}, requests: {},
+        portName: "", portTarget: "codex", ported: null, portEstimate: null,
+        explainName: "", explained: null, explainEstimate: null,
+        question: "", askScope: "all", asked: null, askEstimate: null,
         evalName: "", evalMax: 10, evalTrials: 3, evalResult: null, evalEstimate: null,
-        ablateName: "", ablateSection: "", ablateTrials: 3, ablateMax: 10, ablatePlacebo: false, ablateSections: [], ablateEstimate: null, ablateEstimateKey: "",
-        ablateResult: null, ablateRequest: 0, ablateReviewOwned: true,
-        conflictsScope: "global", conflictsProject: "", conflictsMax: 20, conflictsVotes: 2, conflictsReport: null, conflictsEstimate: null, conflictsRequest: 0,
+        ablateName: "", ablateSection: "", ablateTrials: 3, ablateMax: 10, ablatePlacebo: false, ablateSections: [], ablateEstimate: null,
+        ablateResult: null, ablateReviewOwned: true,
+        conflictsScope: "global", conflictsProject: "", conflictsMax: 20, conflictsVotes: 2, conflictsReport: null, conflictsEstimate: null,
         savedCount: 0, savedPrompts: [], savedNote: "", savedError: "", savedBusy: false, savedRequest: 0,
         pastRuns: [], pastRun: null, historyError: "", historyBusy: false, historyRequest: 0,
-        draftScope: "", draftName: "", draftBrief: "", draftEstimate: null, draftEstimateKey: "", draftResult: null,
-        conciseScope: "", conciseName: "", conciseTargetKey: "", conciseEstimate: null, conciseEstimateKey: "", conciseResult: null, conciseRequest: 0, conciseReviewOwned: true, conciseOpening: false,
-        profileProject: "", profileScope: "", profileEstimate: null, profileEstimateKey: "", profileResult: null, profileRequest: 0,
+        draftScope: "", draftName: "", draftBrief: "", draftEstimate: null, draftResult: null,
+        conciseScope: "", conciseName: "", conciseTargetKey: "", conciseEstimate: null, conciseResult: null, conciseReviewOwned: true, conciseOpening: false,
+        profileProject: "", profileScope: "", profileEstimate: null, profileResult: null,
         profileName: "", profileDescription: "", profileSkills: [], profileSaving: false,
         budgetChars: "", budgetMax: 5, budget: null, budgetEstimate: null, appliedNames: [],
         overlapLimit: 6, pairA: "", pairB: "", pairs: [], overlap: null, overlapEstimate: null,
@@ -43,7 +106,7 @@
       agentScopes() {
         const counts = new Map();
         for (const r of this.records) if (!r.disabled) counts.set(r.scope, (counts.get(r.scope) || 0) + 1);
-        return this.scopes.filter((s) => s.id !== "all" && counts.get(s.id)).map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id, count: counts.get(s.id) }));
+        return this.scopes.filter((s) => s.id !== "all" && counts.get(s.id)).map((s) => ({ ...scopeChoice(s), count: counts.get(s.id) }));
       },
       scopeSkills() {
         const seen = new Set(); const out = [];
@@ -69,16 +132,15 @@
       usage() { return (this.settings && this.settings.usage) || null; },
       draftScopes() {
         return this.scopes.filter((s) => s.writable && s.availability !== "read-only")
-          .map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id, count: Number(s.count) || 0 }));
+          .map((s) => ({ ...scopeChoice(s), count: Number(s.count) || 0 }));
       },
-      draftEstimateCurrent() { return !!this.draftEstimate && this.draftEstimateKey === this.draftInputKey(); },
       canUseDraft() {
         const draft = this.draftResult && this.draftResult.draft;
         return !!(this.draftResult && this.draftResult.status === "verified" && this.draftResult.validation
           && this.draftResult.validation.valid === true && draft
           && ["name", "description", "body"].every((key) => typeof draft[key] === "string"));
       },
-      conciseScopes() { const ids = new Set(this.records.filter((r) => this.conciseWritable(r)).map((r) => r.scope)); return this.scopes.filter((s) => ids.has(s.id)).map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id })); },
+      conciseScopes() { const ids = new Set(this.records.filter((r) => this.conciseWritable(r)).map((r) => r.scope)); return this.scopes.filter((s) => ids.has(s.id)).map(scopeChoice); },
       conciseNames() { return [...new Set(this.records.filter((r) => r.scope === this.conciseScope && this.conciseWritable(r)).map((r) => r.name))].sort(); },
       conciseRecords() {
         const seen = new Set(); const out = [];
@@ -89,10 +151,8 @@
         return out;
       },
       conciseTarget() { return this.conciseRecords.find((x) => x.key === this.conciseTargetKey) || null; },
-      conciseEstimateCurrent() { return !!this.conciseEstimate && this.conciseEstimateKey === this.conciseInputKey(); },
       canOpenConciseReview() { return !!(!this.conciseOpening && this.conciseResult && this.conciseResult.status === "review-required" && this.conciseResult.review && this.conciseResult.review.review_id && this.conciseTarget); },
-      profileScopes() { return this.scopes.filter((s) => s.writable && s.availability !== "read-only").map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id })); },
-      profileEstimateCurrent() { return !!this.profileEstimate && this.profileEstimateKey === this.profileInputKey(); },
+      profileScopes() { return this.scopes.filter((s) => s.writable && s.availability !== "read-only").map(scopeChoice); },
       profileNameValid() { return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(this.profileName.trim()); },
       profileProposalValid() {
         const p = this.profileResult && this.profileResult.profile;
@@ -104,20 +164,20 @@
       profileDroppedCount() { const value = this.profileResult && this.profileResult.dropped_names; return Array.isArray(value) ? value.length : Number(value) || 0; },
     },
     watch: {
-      page: { immediate: true, handler(next, previous) { if (previous === "ai-port" || previous === "ai-explain") { this.clearPort(); this.clearExplain(); } if (previous === "ai-concise" && next !== "ai-concise") this.clearConciseProposal(); if (previous === "ai-profile" && next !== "ai-profile") this.clearProfileSuggestion(); if (previous === "ai-ablate" && next !== "ai-ablate") this.clearAblate(); this.error = ""; this.note = ""; this.load(); this.takeHandoff(); this.loadSaved(); } },
-      explainName() { this.clearExplain(); },
-      portName() { this.clearPort(); },
-      portTarget() { this.clearPort(); },
-      scope() { this.clearPort(); this.clearExplain(); this.portName = ""; this.explainName = ""; this.loadSaved(); this.budget = null; this.budgetEstimate = null; this.pairs = []; this.overlap = null; this.overlapEstimate = null; this.chosen = []; this.estimate = null; this.result = null; this.improve = null; this.improveEstimate = null; },
-      draftScope() { this.clearDraftProposal(); },
-      draftName() { this.clearDraftProposal(); },
-      draftBrief() { this.clearDraftProposal(); },
-      conciseScope() { this.conciseName = ""; this.conciseTargetKey = ""; this.clearConciseProposal(); },
-      conciseName() { this.conciseTargetKey = ""; this.clearConciseProposal(); },
-      conciseTargetKey() { this.clearConciseProposal(); },
-      records() { if (this.page === "ai-concise" && this.conciseTargetKey && !this.conciseTarget) this.clearConciseProposal(); },
-      profileProject() { this.clearProfileSuggestion(); },
-      profileScope() { this.clearProfileSuggestion(); },
+      page: { immediate: true, handler(next, previous) { if (previous === "ai-port" || previous === "ai-explain") { this.clear("port"); this.clear("explain"); } if (previous === "ai-concise" && next !== "ai-concise") this.clear("concise"); if (previous === "ai-profile" && next !== "ai-profile") this.clear("profile"); if (previous === "ai-ablate" && next !== "ai-ablate") this.clear("ablate"); this.error = ""; this.note = ""; this.load(); this.takeHandoff(); this.loadSaved(); } },
+      explainName() { this.clear("explain"); },
+      portName() { this.clear("port"); },
+      portTarget() { this.clear("port"); },
+      scope() { for (const id of ["port", "explain", "budget", "overlap", "trigger", "improve"]) this.clear(id); this.portName = ""; this.explainName = ""; this.loadSaved(); this.pairs = []; this.chosen = []; },
+      draftScope() { this.clear("draft"); },
+      draftName() { this.clear("draft"); },
+      draftBrief() { this.clear("draft"); },
+      conciseScope() { this.conciseName = ""; this.conciseTargetKey = ""; this.clear("concise"); },
+      conciseName() { this.conciseTargetKey = ""; this.clear("concise"); },
+      conciseTargetKey() { this.clear("concise"); },
+      records() { if (this.page === "ai-concise" && this.conciseTargetKey && !this.conciseTarget) this.clear("concise"); },
+      profileProject() { this.clear("profile"); },
+      profileScope() { this.clear("profile"); },
       profileScopes: { immediate: true, handler(list) { if (!list.some((s) => s.id === this.profileScope)) this.profileScope = (list[0] || {}).id || ""; } },
       conciseScopes: { immediate: true, handler(list) { if (!list.some((s) => s.id === this.conciseScope)) this.conciseScope = (list[0] || {}).id || ""; } },
       /* Default the agent pickers. "Your library" can be empty, which left the
@@ -129,7 +189,7 @@
     methods: {
       /* The page's one-line purpose, from the shared tool catalog, so a page
        * reached with AI off still says what it is for. */
-      toolItem(id) { return (window.SkillsV2Model.toolItems || []).find((t) => t.id === id); },
+      toolItem(id) { return window.SkillsV2Model.toolItem(id); },
       toolName(id) { return this.toolItem(id)?.name || ""; },
       toolLede(id) { return this.toolItem(id)?.text || ""; },
       pct,
@@ -137,102 +197,67 @@
       relationTone(r) { return { "same-purpose": "bad", overlapping: "warn", uncertain: "note", distinct: "ok" }[r] || "off"; },
       relationLabel(r) { return { "same-purpose": "Same purpose", overlapping: "Overlapping", uncertain: "Uncertain: depends on order", distinct: "Distinct", unknown: "No clear answer" }[r] || r; },
       actionLabel(a) { return { merge: "Merge them", "narrow-descriptions": "Sharpen both descriptions", "keep-both": "Keep both as they are", review: "Answers disagreed: review yourself" }[a] || a; },
-      previewKey(body) {
-        return JSON.stringify([this.page, this.settings && [this.settings.provider, this.settings.model, this.settings.base_url], body,
-          this.page === "ai-trigger" && this.mode === "saved" ? this.savedPrompts : null]);
+      previewKey(id) {
+        const p = PANELS[id], s = this.settings;
+        return JSON.stringify([this.page, s && [s.provider, s.model, s.base_url], p.body(this, true, false), p.extraKey ? p.extraKey(this) : null]);
       },
-      previewCurrent(field, body) { return !!this[field] && this.previewKeys[field] === this.previewKey(body); },
-      async requestPreview(field, endpoint, body, currentBody) {
-        if (this.busy) return;
-        const key = this.previewKey(body);
-        this[field] = null; this.previewKeys[field] = "";
-        const result = await this.guard(() => post(endpoint, body));
-        if (result && key === this.previewKey(currentBody())) { this[field] = result; this.previewKeys[field] = key; }
+      previewCurrent(id) { return !!this[PANELS[id].estimate] && this.previewKeys[id] === this.previewKey(id); },
+      bump(id) { return (this.requests[id] = (this.requests[id] || 0) + 1); },
+      cancel(id) { this.bump(id); this[PANELS[id].estimate] = null; this.previewKeys[id] = ""; },
+      clear(id) { this.cancel(id); PANELS[id].reset(this); },
+      stale(id, key, token, local) {
+        const p = PANELS[id];
+        return token !== this.requests[id] || key !== this.previewKey(id) || !!(p.ready && !p.ready(this, local));
+      },
+      /* The one path to a model call: preview what would be sent, then send
+       * exactly that. A response is kept only if the inputs, the model
+       * connection and the page are still the ones it was asked for. */
+      async preview(id, local) {
+        const p = PANELS[id];
+        if (this.busy || this.page !== p.page || (p.ready && !p.ready(this, local))) return;
+        const key = this.previewKey(id), token = this.bump(id);
+        this[p.estimate] = null; this.previewKeys[id] = "";
+        if (!p.keepResult) p.reset(this);
+        const r = await this.guard(() => post(p.url, p.body(this, !local, !!local)));
+        if (!r || this.stale(id, key, token, local)) return;
+        const kind = local ? "result" : p.settle ? p.settle(r) : "estimate";
+        if (kind === "estimate") { this[p.estimate] = r; this.previewKeys[id] = key; }
+        else if (kind === "result") this[p.result] = r;
+      },
+      async send(id) {
+        const p = PANELS[id], estimate = this[p.estimate];
+        if (this.busy || this.page !== p.page || (p.ready && !p.ready(this)) || !this.previewCurrent(id) || (p.plan && !estimate.plan)) return;
+        const key = this.previewKey(id), token = this.bump(id);
+        const r = await this.guard(() => post(p.url, { ...p.body(this, false, false), ...(p.plan ? { plan: estimate.plan } : {}) }));
+        if (!r) return;
+        if (!p.keepLate && this.stale(id, key, token)) { if (p.discard) await p.discard(this, r); return; }
+        if (p.accept && !p.accept(r)) return;
+        this[p.result] = r;
+        if (!p.keepEstimate) { this[p.estimate] = null; this.previewKeys[id] = ""; }
+        if (p.done) p.done(this, r);
       },
       budgetBody(estimate) { const b = { scope: this.scope, max_skills: Number(this.budgetMax), estimate }; if (String(this.budgetChars).trim()) b.budget_chars = Number(this.budgetChars); return b; },
-      async estimateBudget() { this.budget = null; this.appliedNames = []; await this.requestPreview("budgetEstimate", "/api/ai/fit-budget", this.budgetBody(true), () => this.budgetBody(true)); },
-      async runBudget() { if (this.busy || !this.previewCurrent("budgetEstimate", this.budgetBody(true))) return; const r = await this.guard(() => post("/api/ai/fit-budget", this.budgetBody(false))); if (r) { this.budget = r; this.budgetEstimate = null; this.load(); } },
       async applyShort(p) {
         if (!confirm("Replace the description of " + p.name + " in " + this.budget.scope + " with the shorter version? A snapshot of the current file is kept.")) return;
         const ok = await this.guard(() => api("/api/skills/" + enc(p.name) + "?scope=" + enc(this.budget.scope), { method: "PATCH", body: JSON.stringify({ description: p.proposed }) }));
         if (ok) { this.appliedNames.push(p.name); this.note = "Saved " + p.name + ". The previous version is in Recovery → history."; this.$emit("changed"); }
       },
-      async localToolRequest(fn, current) {
-        this.begin();
-        try { return await fn(); } catch (e) { if (current()) this.error = (e && e.message) || String(e); return null; } finally { this.end(); }
-      },
-      clearPort() { this.portRequest++; this.ported = null; this.portEstimate = null; },
-      clearExplain() { this.explainRequest++; this.explained = null; this.explainEstimate = null; },
-      async port(step) {
-        if (this.busy || this.page !== "ai-port" || !this.portName || (step !== "local" && !this.configured) || (step === "send" && (!this.portEstimate || this.portEstimate.scope !== this.scope || this.portEstimate.name !== this.portName || this.portEstimate.target !== this.portTarget))) return;
-        const request = ++this.portRequest, key = JSON.stringify([this.scope, this.portName, this.portTarget]);
-        const body = { scope: this.scope, name: this.portName, target: this.portTarget, local_only: step === "local", estimate: step === "estimate", reviewed: true, plan: step === "send" ? this.portEstimate.plan : undefined };
-        this.portEstimate = null;
-        const current = () => request === this.portRequest && this.page === "ai-port" && key === JSON.stringify([this.scope, this.portName, this.portTarget]);
-        const r = await this.localToolRequest(() => post("/api/ai/porting-notes", body), current);
-        if (!r || !current()) return;
-        if (step === "estimate" && r.run) this.portEstimate = r;
-        else { this.ported = r; if (step === "send") { this.portEstimate = null; this.load(); } }
-      },
-      async explain(step) {
-        if (this.busy || this.page !== "ai-explain" || !this.explainName || (step !== "local" && !this.configured) || (step === "send" && (!this.explainEstimate || this.explainEstimate.scope !== this.scope || this.explainEstimate.name !== this.explainName))) return;
-        const request = ++this.explainRequest, key = JSON.stringify([this.scope, this.explainName]);
-        const body = { scope: this.scope, name: this.explainName, local_only: step === "local", estimate: step === "estimate", reviewed: true, plan: step === "send" ? this.explainEstimate.plan : undefined };
-        this.explainEstimate = null;
-        const current = () => request === this.explainRequest && this.page === "ai-explain" && key === JSON.stringify([this.scope, this.explainName]);
-        const r = await this.localToolRequest(() => post("/api/ai/explain-findings", body), current);
-        if (!r || !current()) return;
-        if (step === "estimate" && r.run) this.explainEstimate = r;
-        else { this.explained = r; if (step === "send") { this.explainEstimate = null; this.load(); } }
-      },
       opinionFor(i) { return ((this.explained && this.explained.opinions) || []).find((o) => o.index === i) || null; },
       opinionLabel(o) { return { "likely-real": ["warn", "Likely a real concern"], "likely-false-positive": ["ok", "Likely a false positive"], unclear: ["off", "No clear opinion"] }[o] || ["off", o]; },
-      askInputKey() { return JSON.stringify([this.question.trim(), this.askScope]); },
-      async ask(estimate) {
-        const key = this.askInputKey();
-        if (this.busy || !this.question.trim() || (!estimate && this.askKey !== key)) return;
-        this.asked = null;
-        const result = await this.guard(() => post("/api/ai/ask", { question: this.question, scope: this.askScope,
-          reviewed: true, estimate, plan: estimate ? undefined : this.askEstimate?.plan }));
-        if (!result || key !== this.askInputKey() || this.page !== "ai-ask") return;
-        if (estimate) { this.askEstimate = result; this.askKey = key; }
-        else this.asked = result;
-      },
       matchingCopies(match) {
         return this.records.filter(r => r.name === match.name && match.scopes.includes(r.scope) && !r.disabled).slice(0, 12);
       },
-      skillHref(name) { return window.Jackfield.router.skillHref(name); },
       librarySkills() { return [...new Set(this.records.filter((r) => r.scope === "global").map((r) => r.name))].sort(); },
-      ablateInputKey() { return JSON.stringify([this.ablateName, this.ablateSection, this.ablateTrials, this.ablateMax, this.ablatePlacebo]); },
       ablateBody(extra) {
         return { name: this.ablateName, section: this.ablateSection === "" ? null : Number(this.ablateSection),
           trials: Number(this.ablateTrials), max_cases: Number(this.ablateMax), placebo: !!this.ablatePlacebo, ...extra };
       },
-      clearAblate() {
-        this.ablateRequest++;
-        const old = this.ablateResult;
-        if (old && old.proposal && this.ablateReviewOwned) this.cancelConciseReview(old.proposal);
-        this.ablateEstimate = null; this.ablateEstimateKey = ""; this.ablateResult = null; this.ablateReviewOwned = true;
-      },
       async chooseAblateSkill() {
-        this.clearAblate(); this.ablateSection = ""; this.ablateSections = [];
+        this.clear("ablate"); this.ablateSection = ""; this.ablateSections = [];
         if (!this.ablateName) return;
-        const req = this.ablateRequest; const name = this.ablateName;
+        const token = this.requests.ablate; const name = this.ablateName;
         const r = await this.guard(() => post("/api/ai/ablate", this.ablateBody({ section: null, estimate: true })));
-        if (r && req === this.ablateRequest && name === this.ablateName) this.ablateSections = r.sections || [];
-      },
-      async estimateAblate() {
-        this.clearAblate(); const req = this.ablateRequest; const key = this.ablateInputKey();
-        const r = await this.guard(() => post("/api/ai/ablate", this.ablateBody({ estimate: true })));
-        if (r && req === this.ablateRequest && key === this.ablateInputKey()) { this.ablateEstimate = r; this.ablateEstimateKey = key; }
-      },
-      async runAblate() {
-        if (!this.ablateEstimate || this.ablateEstimateKey !== this.ablateInputKey()) return;
-        const req = ++this.ablateRequest; const key = this.ablateInputKey();
-        const r = await this.guard(() => post("/api/ai/ablate", this.ablateBody({ plan: this.ablateEstimate.plan })));
-        if (!r) return;
-        if (req !== this.ablateRequest || key !== this.ablateInputKey() || this.page !== "ai-ablate") { if (r.proposal) await this.cancelConciseReview(r.proposal); return; }
-        this.ablateResult = r; this.ablateReviewOwned = true; this.ablateEstimate = null; this.ablateEstimateKey = ""; this.loadRuns();
+        if (r && token === this.requests.ablate && name === this.ablateName) this.ablateSections = r.sections || [];
       },
       openAblateReview() {
         const r = this.ablateResult; const review = r && r.proposal && r.proposal.review;
@@ -247,158 +272,68 @@
       },
       conflictsBody(extra) { return { scope: this.conflictsScope, project: this.conflictsProject.trim() || null, ...extra }; },
       async findConflicts() {
-        const req = ++this.conflictsRequest; this.conflictsEstimate = null; this.conflictsReport = null;
+        this.clear("conflicts"); const token = this.requests.conflicts;
         const r = await this.guard(() => post("/api/ai/conflicts", this.conflictsBody({})));
-        if (req === this.conflictsRequest) this.conflictsReport = r;
+        if (token === this.requests.conflicts) this.conflictsReport = r;
       },
-      conflictEstimateBody() { return this.conflictsBody({ judge: true, max_pairs: Number(this.conflictsMax), votes: Number(this.conflictsVotes), estimate: true }); },
-      async estimateConflictJudge() {
-        ++this.conflictsRequest;
-        await this.requestPreview("conflictsEstimate", "/api/ai/conflicts", this.conflictEstimateBody(), () => this.conflictEstimateBody());
-      },
-      async runConflictJudge() {
-        if (this.busy || !this.previewCurrent("conflictsEstimate", this.conflictEstimateBody()) || !this.conflictsEstimate.plan) return;
-        const req = ++this.conflictsRequest;
-        const r = await this.guard(() => post("/api/ai/conflicts", this.conflictsBody({ judge: true, max_pairs: Number(this.conflictsMax), votes: Number(this.conflictsVotes), plan: this.conflictsEstimate.plan })));
-        if (r && req === this.conflictsRequest) { this.conflictsReport = r; this.conflictsEstimate = null; this.loadRuns(); }
-      },
+      conflictJudgeBody(estimate) { return this.conflictsBody({ judge: true, max_pairs: Number(this.conflictsMax), votes: Number(this.conflictsVotes), ...(estimate ? { estimate: true } : {}) }); },
       conflictLabel(pair) {
         const j = pair.judge;
         if (!j) return ["off", pair.kind === "choice" ? "Possible clash (word pattern)" : "Possible clash (opposite wording)"];
         return { conflict: ["bad", "AI: conflict"], compatible: ["ok", "AI: compatible"], unclear: ["warn", "AI: unclear"] }[j.verdict] || ["off", j.verdict];
       },
       evalBody(estimate) { return { name: this.evalName, max_cases: Number(this.evalMax), trials: Number(this.evalTrials), estimate }; },
-      async estimateEvals() { this.evalResult = null; await this.requestPreview("evalEstimate", "/api/ai/evals", this.evalBody(true), () => this.evalBody(true)); },
-      async runEvals() { if (this.busy || !this.previewCurrent("evalEstimate", this.evalBody(true))) return; const r = await this.guard(() => post("/api/ai/evals", this.evalBody(false))); if (r) { this.evalResult = r; this.evalEstimate = null; this.load(); } },
       evalVerdict(v) { return { helps: ["ok", "The skill helps"], "not-needed": ["warn", "Passes without the skill: it may no longer be needed"], "no-gain": ["warn", "No difference with the skill"], hurts: ["bad", "Worse with the skill"], ungraded: ["off", "No assertions to grade"] }[v] || ["off", v]; },
       addPair() { if (this.pairA && this.pairB && this.pairA !== this.pairB && this.pairs.length < 12) { this.pairs.push([this.pairA, this.pairB]); this.pairA = this.pairB = ""; } },
       overlapBody(estimate) { return { scope: this.scope, max_pairs: Number(this.overlapLimit), pairs: this.pairs, estimate }; },
-      async estimateOverlap() { this.overlap = null; await this.requestPreview("overlapEstimate", "/api/ai/overlap-judge", this.overlapBody(true), () => this.overlapBody(true)); },
-      async runOverlap() { if (this.busy || !this.previewCurrent("overlapEstimate", this.overlapBody(true))) return; const r = await this.guard(() => post("/api/ai/overlap-judge", this.overlapBody(false))); if (r) { this.overlap = r; this.overlapEstimate = null; this.load(); } },
       verdictTone(v) { return v === "fires" ? "ok" : v === "never-fires" ? "bad" : "warn"; },
       verdictLabel(v) { return { fires: "Selected in simulation", "never-fires": "Not selected in simulation", unreliable: "Mixed simulation results", unknown: "Unknown" }[v] || v; },
       skillLabel(n) { return n === "(none)" ? "no skill" : n; },
       choiceList(choices) { return Object.entries(choices || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => this.skillLabel(k) + (n > 1 ? " ×" + n : "")).join(", "); },
-      draftInputKey() { return JSON.stringify([this.draftScope, this.draftName.trim(), this.draftBrief.trim()]); },
-      clearDraftProposal() { this.draftEstimate = null; this.draftEstimateKey = ""; this.draftResult = null; },
       conciseWritable(r) { return !!(r && r.addressable !== false && (r.physical_path || r.path) && this.scopes.some((s) => s.id === r.scope && s.writable)); },
-      conciseInputKey() { return JSON.stringify([this.conciseScope, this.conciseName, this.conciseTargetKey]); },
       async cancelConciseReview(result) {
         const review = result && result.review;
         if (!review || !review.review_id || review.review_state !== "pending") return;
         try { await api("/api/source-updates/reviews/" + enc(review.review_id), { method: "DELETE" }); }
         catch (e) { this.error = "Could not cancel an unused review: " + ((e && e.message) || String(e)); }
       },
-      clearConciseProposal() {
-        this.conciseRequest++;
-        const old = this.conciseResult;
-        if (old && this.conciseReviewOwned) this.cancelConciseReview(old);
-        this.conciseEstimate = null; this.conciseEstimateKey = ""; this.conciseResult = null; this.conciseReviewOwned = true;
-      },
       conciseBody(estimate) { const t = this.conciseTarget; return { scope: this.conciseScope, name: this.conciseName, target_path: t && t.path, estimate }; },
-      async estimateConcise() {
-        if (!this.conciseTarget) return;
-        this.clearConciseProposal(); const req = ++this.conciseRequest; const key = this.conciseInputKey();
-        const r = await this.guard(() => post("/api/ai/concise", this.conciseBody(true)));
-        if (req !== this.conciseRequest || key !== this.conciseInputKey() || this.page !== "ai-concise" || !this.conciseTarget) return;
-        if (r && r.status === "estimate") { this.conciseEstimate = r; this.conciseEstimateKey = key; }
-      },
-      async runConcise() {
-        if (!this.conciseEstimateCurrent || !this.conciseTarget) return;
-        const req = ++this.conciseRequest; const key = this.conciseInputKey(); this.conciseResult = null;
-        const r = await this.guard(() => post("/api/ai/concise", this.conciseBody(false)));
-        if (req !== this.conciseRequest || key !== this.conciseInputKey() || this.page !== "ai-concise" || !this.conciseTarget) { if (r) await this.cancelConciseReview(r); return; }
-        if (r && ["review-required", "blocked", "no-change"].includes(r.status)) { this.conciseResult = r; this.conciseReviewOwned = true; this.conciseEstimate = null; this.conciseEstimateKey = ""; this.loadRuns(); }
-      },
       openConciseReview() {
         if (!this.canOpenConciseReview) return;
         this.conciseOpening = true;
         this.conciseReviewOwned = false;
         this.$emit("open-source-review", { target: this.conciseTarget.record, reviewId: this.conciseResult.review.review_id });
       },
-      profileInputKey() { return JSON.stringify([this.profileProject.trim(), this.profileScope]); },
-      clearProfileSuggestion() {
-        this.profileRequest++;
-        this.profileEstimate = null; this.profileEstimateKey = ""; this.profileResult = null;
-        this.profileName = ""; this.profileDescription = ""; this.profileSkills = [];
-      },
       profileBody(estimate) { return { project: this.profileProject.trim(), scope: this.profileScope, estimate }; },
-      async estimateProfile() {
-        if (!this.profileProject.trim() || !this.profileScope) return;
-        this.clearProfileSuggestion(); const request = ++this.profileRequest; const key = this.profileInputKey();
-        this.begin();
-        let result = null;
-        try { result = await post("/api/ai/suggest-profile", this.profileBody(true)); }
-        catch (e) { if (request === this.profileRequest && key === this.profileInputKey() && this.page === "ai-profile") this.error = (e && e.message) || String(e); }
-        finally { this.end(); }
-        if (request !== this.profileRequest || key !== this.profileInputKey() || this.page !== "ai-profile") return;
-        if (result && result.status === "estimate") { this.profileEstimate = result; this.profileEstimateKey = key; }
-        else if (result && result.status === "empty") this.profileResult = result;
-      },
-      async runProfileSuggestion() {
-        if (!this.profileEstimateCurrent || !this.profileProject.trim() || !this.profileScope) return;
-        const request = ++this.profileRequest; const key = this.profileInputKey();
-        this.begin();
-        let result = null;
-        try { result = await post("/api/ai/suggest-profile", this.profileBody(false)); }
-        catch (e) { if (request === this.profileRequest && key === this.profileInputKey() && this.page === "ai-profile") this.error = (e && e.message) || String(e); }
-        finally { this.end(); }
-        if (request !== this.profileRequest || key !== this.profileInputKey() || this.page !== "ai-profile") return;
-        if (!result || !["suggested", "empty"].includes(result.status)) return;
-        this.profileResult = result; this.profileEstimate = null; this.profileEstimateKey = "";
-        if (result.status === "suggested" && result.profile) {
-          const verified = [...new Set((Array.isArray(result.profile.skills) ? result.profile.skills : []).filter((name) => typeof name === "string" && this.records.some((r) => r.scope === this.profileScope && r.name === name)))];
-          this.profileName = typeof result.profile.name === "string" ? result.profile.name : "";
-          this.profileDescription = typeof result.profile.description === "string" ? result.profile.description : "";
-          this.profileSkills = verified;
-        }
-        this.loadRuns();
-      },
       toggleProfileSuggestionSkill(name, checked) {
         if (!this.profileSkills.includes(name) && checked) this.profileSkills = [...this.profileSkills, name];
         else if (!checked) this.profileSkills = this.profileSkills.filter((item) => item !== name);
       },
       async saveSuggestedProfile() {
         if (!this.profileProposalValid || this.profileSaving) return;
-        const request = this.profileRequest; const key = this.profileInputKey(); const draftKey = JSON.stringify([this.profileName, this.profileDescription, this.profileSkills]); this.profileSaving = true; this.error = "";
+        const request = this.requests.profile; const key = this.previewKey("profile"); const draftKey = JSON.stringify([this.profileName, this.profileDescription, this.profileSkills]); this.profileSaving = true; this.error = "";
         const unchanged = () => draftKey === JSON.stringify([this.profileName, this.profileDescription, this.profileSkills]);
         try {
           const catalog = await api("/api/catalog");
-          if (request !== this.profileRequest || key !== this.profileInputKey() || this.page !== "ai-profile" || !unchanged() || !this.profileProposalValid) return;
+          if (request !== this.requests.profile || key !== this.previewKey("profile") || !unchanged() || !this.profileProposalValid) return;
           const name = this.profileName.trim(); const exists = Object.prototype.hasOwnProperty.call((catalog && catalog.profiles) || {}, name);
           const previous = exists ? catalog.profiles[name] : null;
           const clearing = previous?.native?.off?.length ? " This also clears its saved native off list." : "";
           const action = exists ? "Replace the saved profile named \"" + name + "\" with this suggestion?" + clearing : "Save the profile \"" + name + "\"?";
           if (!confirm(action)) return;
-          if (request !== this.profileRequest || key !== this.profileInputKey() || this.page !== "ai-profile" || !unchanged() || !this.profileProposalValid) return;
+          if (request !== this.requests.profile || key !== this.previewKey("profile") || !unchanged() || !this.profileProposalValid) return;
           const saved = await post("/api/catalog/profiles", {
             name, description: this.profileDescription.trim(), skills: [...this.profileSkills],
             targets: [this.profileScope], native: {off: []}, expected_profile: previous,
           });
-          if (request === this.profileRequest && key === this.profileInputKey() && this.page === "ai-profile") {
+          if (request === this.requests.profile && key === this.previewKey("profile")) {
             this.note = (exists ? "Updated" : "Saved") + " profile \"" + name + "\". The suggestion did not apply any settings or change skill files.";
             this.$emit("changed", saved);
           }
-        } catch (e) { if (request === this.profileRequest) this.error = (e && e.message) || String(e); }
+        } catch (e) { if (request === this.requests.profile) this.error = (e && e.message) || String(e); }
         finally { this.profileSaving = false; }
       },
       draftBody(estimate) { return { scope: this.draftScope, brief: this.draftBrief.trim(), name: this.draftName.trim() || undefined, estimate }; },
-      async estimateDraft() {
-        if (!this.draftBrief.trim() || !this.draftScope) return;
-        this.clearDraftProposal();
-        const key = this.draftInputKey();
-        const r = await this.guard(() => post("/api/ai/draft-skill", this.draftBody(true)));
-        if (r && key === this.draftInputKey() && r.status === "estimate") { this.draftEstimate = r; this.draftEstimateKey = key; }
-      },
-      async runDraft() {
-        if (!this.draftEstimateCurrent || !this.draftBrief.trim() || !this.draftScope) return;
-        const key = this.draftInputKey();
-        this.draftResult = null;
-        const r = await this.guard(() => post("/api/ai/draft-skill", this.draftBody(false)));
-        if (r && key === this.draftInputKey() && ["verified", "invalid", "unverified"].includes(r.status)) {
-          this.draftResult = r; this.draftEstimate = null; this.draftEstimateKey = ""; this.loadRuns();
-        }
-      },
       useDraft() {
         if (!this.canUseDraft) return;
         const draft = this.draftResult.draft || {};
@@ -504,7 +439,7 @@
         this.savedBusy = true; this.savedError = ""; this.savedNote = "";
         const prompts = previous.filter((p) => p.text !== prompt.text || p.expected !== prompt.expected);
         try {
-          const r = await post("/api/ai/prompt-sets", { scope, prompts, replace: true, expected_prompts: previous });
+          const r = await savePromptSet(scope, prompts, { replace: true, expected_prompts: previous });
           if (request === this.savedRequest) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; this.estimate = null; this.savedNote = "Prompt removed."; }
         } catch (e) {
           failure = e.message || String(e);
@@ -518,7 +453,7 @@
         if (this.savedBusy) return;
         ++this.savedRequest;
         const prompts = this.result.prompts.map((p) => ({ text: p.text, expected: p.expected }));
-        const r = await this.guard(() => post("/api/ai/prompt-sets", { scope: this.result.scope, prompts }));
+        const r = await this.guard(() => savePromptSet(this.result.scope, prompts));
         if (r && r.scope === this.scope) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; this.savedNote = "Saved. " + r.prompts.length + " regression prompts for this agent; re-run them after edits or a model change."; }
       },
       triggerBody(estimate) {
@@ -528,11 +463,7 @@
         else body.prompts = this.parsedPrompts;
         return body;
       },
-      async estimateTrigger() { this.result = null; await this.requestPreview("estimate", "/api/ai/trigger-test", this.triggerBody(true), () => this.triggerBody(true)); },
-      async runTrigger() { if (this.busy || !this.previewCurrent("estimate", this.triggerBody(true))) return; const r = await this.guard(() => post("/api/ai/trigger-test", this.triggerBody(false))); if (r) { this.result = r; this.estimate = null; this.load(); } },
       improveBody(estimate) { return { scope: this.scope, name: this.improveName, candidates: Number(this.candidates), repeats: Number(this.repeats), estimate }; },
-      async estimateImprove() { this.improve = null; this.applied = ""; await this.requestPreview("improveEstimate", "/api/ai/improve-description", this.improveBody(true), () => this.improveBody(true)); },
-      async runImprove() { if (this.busy || !this.previewCurrent("improveEstimate", this.improveBody(true))) return; const r = await this.guard(() => post("/api/ai/improve-description", this.improveBody(false))); if (r) { this.improve = r; this.improveEstimate = null; this.load(); } },
       async applyCandidate(c) {
         if (!confirm("Replace the description of " + this.improve.name + " in " + this.improve.scope + "? A snapshot of the current file is kept and you can restore it from Recovery.")) return;
         const ok = await this.guard(() => api("/api/skills/" + enc(this.improve.name) + "?scope=" + enc(this.improve.scope), { method: "PATCH", body: JSON.stringify({ description: c.description }) }));
@@ -546,7 +477,7 @@
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working… model calls can take a minute.</p>
 
       <template v-if="page==='ai-settings'">
-        <h1 class="h1" id="h1" tabindex="-1">Connection</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Connect your own model to test and improve how agents pick your skills. Off until you choose a provider.</p>
         <section class="card tp-panel" aria-labelledby="ai-conn-h">
           <header class="tp-panel-h"><h2 id="ai-conn-h">Model connection</h2>
@@ -586,7 +517,7 @@
         </section>
       </template>
 
-      <template v-else-if="!configured && settings && page !== 'ai-conflicts' && page !== 'ai-port' && page !== 'ai-explain'">
+      <template v-else-if="!configured && settings && !toolItem(page)?.localFirst">
         <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) || 'AI assist' }}</h1>
         <p class="lede">{{ toolLede(page) }}</p>
         <section class="card tp-panel ai-off" aria-labelledby="ai-off-h">
@@ -600,7 +531,7 @@
       </template>
 
       <template v-else-if="page==='ai-trigger'">
-        <h1 class="h1" id="h1" tabindex="-1">Trigger test</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Simulate which skill your configured model selects for a request, using an observed list of skill names and descriptions.</p>
         <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
         <section class="card tp-panel" aria-labelledby="ai-tt-h">
@@ -641,12 +572,10 @@
           <p v-if="savedBusy" class="tp-fine" role="status">Loading saved prompts…</p>
           <p v-if="savedError" class="v2-tool-error" role="alert">{{ savedError }}</p>
           <p v-if="savedNote" class="tp-fine" role="status">{{ savedNote }}</p>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope || (mode==='generate' ? !chosen.length : mode==='saved' ? !savedCount : !parsedPrompts.length)" @click="estimateTrigger()">Check what will be sent</button></div>
-          <div v-if="previewCurrent('estimate', triggerBody(true))" class="ai-confirm" role="region" aria-label="Before sending">
-            <p v-for="(line,i) in estimate.egress" :key="i" class="tp-fine">{{ line }}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope || (mode==='generate' ? !chosen.length : mode==='saved' ? !savedCount : !parsedPrompts.length)" @click="preview('trigger')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('trigger')" :estimate="estimate" :busy="busy" send="Send and run test" @send="send('trigger')" @cancel="cancel('trigger')">
             <p class="tp-fine">At most about {{ fmt(estimate.run.estimated_input_tokens) }} tokens to {{ estimate.run.model }}<span v-if="estimate.over_cap.length">; {{ estimate.over_cap.length }} descriptions are longer than the agent's cap and are cut, as the agent would.</span></p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="runTrigger()">Send and run test</button><button class="btn btn-line" :disabled="busy" @click="estimate=null">Cancel</button></div>
-          </div>
+          </ai-confirm>
         </section>
 
         <section v-if="result" class="card tp-panel" aria-labelledby="ai-res-h" aria-live="polite">
@@ -676,7 +605,7 @@
       </template>
 
       <template v-else-if="page==='ai-concise'">
-        <h1 class="h1" id="h1" tabindex="-1">Shorten a skill</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Ask for a shorter primary document. Any new reference files and the exact folder change go through the normal source-update review.</p>
         <section class="card tp-panel" aria-labelledby="ai-concise-form-h">
           <h2 id="ai-concise-form-h">Choose the exact skill copy</h2>
@@ -686,12 +615,10 @@
             <div class="tp-set-row"><label for="ai-concise-target"><b>Physical copy</b><small>Disabled copies are included. Choose a path when the same skill has multiple copies.</small></label><select id="ai-concise-target" class="field" v-model="conciseTargetKey" :disabled="busy||!conciseName"><option value="">Choose exact path…</option><option v-for="t in conciseRecords" :key="t.key" :value="t.key">{{t.path}}</option></select></div>
           </div>
           <p class="tp-fine">The selected skill document is sent to your configured model. The token comparison covers the primary document plus newly added references; it does not establish semantic equivalence.</p>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy||!conciseTarget" @click="estimateConcise()">Check what will be sent</button></div>
-          <div v-if="conciseEstimateCurrent" class="ai-confirm" role="region" aria-label="Before sending the concise request">
-            <p v-for="(line,i) in conciseEstimate.egress||[]" :key="i" class="tp-fine">{{line}}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy||!conciseTarget" @click="preview('concise')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('concise')" :estimate="conciseEstimate" :busy="busy" label="Before sending the concise request" send="Send and prepare proposal" @send="send('concise')" @cancel="cancel('concise')">
             <p class="tp-fine">About {{fmt(conciseEstimate.run&&conciseEstimate.run.estimated_input_tokens)}} input tokens to {{conciseEstimate.run&&conciseEstimate.run.model}}. No proposal has been generated yet.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy||!conciseEstimateCurrent" @click="runConcise()">Send and prepare proposal</button><button class="btn btn-line" :disabled="busy" @click="clearConciseProposal()">Cancel</button></div>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="conciseResult" class="card tp-panel" aria-live="polite" aria-labelledby="ai-concise-result-h">
           <header class="tp-panel-h"><div><h2 id="ai-concise-result-h">Conciseness proposal</h2><p>{{conciseResult.name}} · {{conciseResult.scope}} · {{conciseResult.run&&conciseResult.run.model}}</p></div><span :class="['pill',conciseResult.status==='review-required'?'warn':conciseResult.status==='no-change'?'off':'bad']">{{conciseResult.status==='review-required'?'Review required':conciseResult.status==='no-change'?'No change':'Blocked'}}</span></header>
@@ -710,7 +637,7 @@
       </template>
 
       <template v-else-if="page==='ai-draft'">
-        <h1 class="h1" id="h1" tabindex="-1">Draft a skill</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Describe a task or workflow. The draft is checked and tested against the selected scope before it can fill the New skill form.</p>
         <section class="card tp-panel" aria-labelledby="ai-draft-h">
           <h2 id="ai-draft-h">Describe the skill</h2>
@@ -722,12 +649,10 @@
           <label class="tp-field" for="ai-draft-brief">What should the skill help an agent do?</label>
           <textarea id="ai-draft-brief" class="field ai-text" v-model="draftBrief" rows="7" maxlength="10000" placeholder="Describe the task, when the agent should use this skill, and any steps or constraints to follow." :disabled="busy"></textarea>
           <p class="tp-fine">The brief goes to your configured model. The app then validates the draft and checks its trigger against generated requests and near-misses.</p>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !draftScope || !draftBrief.trim()" @click="estimateDraft()">Check what will be sent</button></div>
-          <div v-if="draftEstimateCurrent" class="ai-confirm" role="region" aria-label="Before sending the draft request">
-            <p v-for="(line,i) in draftEstimate.egress || []" :key="i" class="tp-fine">{{ line }}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !draftScope || !draftBrief.trim()" @click="preview('draft')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('draft')" :estimate="draftEstimate" :busy="busy" label="Before sending the draft request" send="Send and verify draft" @send="send('draft')" @cancel="cancel('draft')">
             <p class="tp-fine">About {{ fmt(draftEstimate.run && draftEstimate.run.estimated_input_tokens) }} input tokens to {{ draftEstimate.run && draftEstimate.run.model }}. No draft has been generated yet.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="runDraft()">Send and verify draft</button><button class="btn btn-line" :disabled="busy" @click="clearDraftProposal()">Cancel</button></div>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="draftResult" class="card tp-panel" aria-labelledby="ai-draft-result-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-draft-result-h">Draft result</h2><p>{{ draftResult.scope }} · {{ draftResult.run && draftResult.run.model }}</p></div>
@@ -760,7 +685,7 @@
       </template>
 
       <template v-else-if="page==='ai-explain'">
-        <h1 class="h1" id="h1" tabindex="-1">Explain risk findings</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">The pattern scanner runs first, without AI, over one installed skill. Your model then gives a second opinion on each finding. An opinion is shown beside its finding and never changes its severity; calling something a false positive needs a quote from the file.</p>
         <section class="card tp-panel" aria-labelledby="ai-ex-h">
           <h2 id="ai-ex-h">Choose a skill</h2>
@@ -768,7 +693,7 @@
             <div class="tp-set-row"><label for="ai-scope6"><b>Agent</b></label><select id="ai-scope6" class="field" v-model="scope"><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }})</option></select></div>
             <div class="tp-set-row"><label for="ai-exn"><b>Skill</b></label><select id="ai-exn" class="field" v-model="explainName"><option value="">Choose…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select></div>
           </div>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !explainName" @click="explain('local')">Scan</button></div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !explainName" @click="preview('explain', true)">Scan</button></div>
         </section>
         <section v-if="explained" class="card tp-panel" aria-labelledby="ai-exr-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-exr-h">{{ explained.name }}</h2><p>{{ explained.policy }}</p></div>
@@ -779,9 +704,9 @@
           <p v-if="explained.findings_total > explained.findings_shown" class="tp-fine">Showing the first {{ explained.findings_shown }} of {{ explained.findings_total }} findings.</p>
           <template v-if="!explained.clean && !explained.opinions">
             <p v-if="!configured" class="tp-fine">For an optional second opinion, <a href="#/advanced/ai-settings">connect a model</a>.</p>
-            <div v-else-if="!explainEstimate" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="explain('estimate')">Preview AI request</button></div>
+            <div v-else-if="!previewCurrent('explain')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('explain')">Preview AI request</button></div>
             <template v-else><p v-for="(line,i) in (explainEstimate.egress||[])" :key="i" class="tp-fine">{{ line }} About {{ fmt(explainEstimate.run.estimated_input_tokens) }} tokens to {{ explainEstimate.run.model }} at <code>{{ explainEstimate.destination }}</code>.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="explain('send')">Send for a second opinion</button></div></template>
+            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('explain')">Send for a second opinion</button></div></template>
           </template>
           <p v-if="explained.uncited_demoted" class="tp-fine">{{ explained.uncited_demoted }} false-positive claim(s) without a matching quote were shown as “no clear opinion”.</p>
           <p v-if="explained.dropped_opinions" class="tp-fine">{{ explained.dropped_opinions }} opinion(s) about findings that do not exist were dropped.</p>
@@ -789,7 +714,7 @@
       </template>
 
       <template v-else-if="page==='ai-port'">
-        <h1 class="h1" id="h1" tabindex="-1">Porting notes</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Before copying a skill to another agent: which of its settings that agent does not document, and which parts of its text assume a particular agent. The facts are found without AI; your model only explains them.</p>
         <section class="card tp-panel" aria-labelledby="ai-po-h">
           <h2 id="ai-po-h">Choose a skill and a target</h2>
@@ -798,7 +723,7 @@
             <div class="tp-set-row"><label for="ai-pon"><b>Skill</b></label><select id="ai-pon" class="field" v-model="portName"><option value="">Choose…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select></div>
             <div class="tp-set-row"><label for="ai-pot"><b>Target agent</b><small>Agents whose documented frontmatter keys are recorded.</small></label><select id="ai-pot" class="field" v-model="portTarget"><option v-for="c in (settings && settings.consumers) || []" :key="c.id" :value="c.id">{{ c.label }}</option></select></div>
           </div>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !portName" @click="port('local')">Find the facts</button></div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !portName" @click="preview('port', true)">Find the facts</button></div>
         </section>
         <section v-if="ported" class="card tp-panel" aria-labelledby="ai-por-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-por-h">{{ ported.name }} → {{ ported.target_label }}</h2><p v-if="ported.source">Key list from <span class="tp-mono">{{ ported.source }}</span></p></div>
@@ -807,9 +732,9 @@
             <small v-for="n in (ported.notes||[]).filter(n => n.fact===f.id)" :key="n.fact + n.suggestion">{{ n.explanation }} <b>Suggestion:</b> {{ n.suggestion }}</small></span></li></ul>
           <template v-if="!ported.portable && !ported.notes">
             <p v-if="!configured" class="tp-fine">For optional explanations, <a href="#/advanced/ai-settings">connect a model</a>.</p>
-            <div v-else-if="!portEstimate" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="port('estimate')">Preview AI request</button></div>
+            <div v-else-if="!previewCurrent('port')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('port')">Preview AI request</button></div>
             <template v-else><p v-for="(line,i) in (portEstimate.egress||[])" :key="i" class="tp-fine">{{ line }} About {{ fmt(portEstimate.run.estimated_input_tokens) }} tokens to {{ portEstimate.run.model }} at <code>{{ portEstimate.destination }}</code>.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="port('send')">Send and explain</button></div></template>
+            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('port')">Send and explain</button></div></template>
           </template>
           <p v-if="ported.summary" class="tp-fine">{{ ported.summary }}</p>
           <p v-if="ported.dropped_notes" class="tp-fine">{{ ported.dropped_notes }} note(s) about things not in the facts were dropped.</p>
@@ -817,24 +742,24 @@
       </template>
 
       <template v-else-if="page==='ai-ask'">
-        <h1 class="h1" id="h1" tabindex="-1">Ask your library</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Describe a task in your own words and get the skills that fit it. Every suggested skill is checked against your real library.</p>
         <section class="card tp-panel" aria-labelledby="ai-ask-h">
           <h2 id="ai-ask-h" class="sr-only">Question</h2>
-          <form class="tp-stack" @submit.prevent="ask(true)">
+          <form class="tp-stack" @submit.prevent="preview('ask')">
             <label for="ai-q" class="tp-fine">Question</label>
             <input id="ai-q" class="field" v-model="question" maxlength="500" placeholder="Which skill helps me write release notes?" autocomplete="off">
             <div class="tp-set"><div class="tp-set-row"><label for="ai-asks"><b>Search</b></label><select id="ai-asks" class="field" v-model="askScope"><option value="all">All agents</option><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }}</option></select></div></div>
             <p class="tp-fine">Sends your question with skill names and the first 300 characters of each description; never skill bodies. At most 300 skills, narrowed by matching words first.</p>
             <div class="tp-acts"><button class="btn btn-ink" type="submit" :disabled="busy || !question.trim()">Preview AI request</button></div>
           </form>
-          <div class="ai-confirm" v-if="askEstimate && askKey === askInputKey() && !asked">
+          <div class="ai-confirm" v-if="previewCurrent('ask') && !asked">
             <p>{{ askEstimate.egress[0] }}</p>
             <details class="tp-more"><summary>Skill shortlist</summary><p>{{ askEstimate.shortlist.join(', ') }}</p></details>
-            <button type="button" class="btn btn-ink" :disabled="busy" @click="ask(false)">Ask with this shortlist</button>
+            <button type="button" class="btn btn-ink" :disabled="busy" @click="send('ask')">Ask with this shortlist</button>
           </div>
         </section>
-        <section v-if="asked && askKey === askInputKey()" class="card tp-panel" aria-labelledby="ai-ans-h" aria-live="polite">
+        <section v-if="asked && previewCurrent('ask')" class="card tp-panel" aria-labelledby="ai-ans-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-ans-h">Answer</h2><p>Searched {{ asked.searched }} skills, sent {{ asked.sent }} · {{ asked.run.model }}</p></div></header>
           <p>{{ asked.answer }}</p>
           <p v-if="!asked.matches.length" class="tp-empty">No match suggested from the shortlist. <a class="tp-link" href="#/advanced/install">Browse the registry</a></p>
@@ -846,7 +771,7 @@
       </template>
 
       <template v-else-if="page==='ai-profile'">
-        <h1 class="h1" id="h1" tabindex="-1">Suggest a profile</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Use repository structure to suggest a named set of existing skills. You can edit it before saving; this does not apply settings or change any skills.</p>
         <section class="card tp-panel" aria-labelledby="ai-profile-setup-h">
           <h2 id="ai-profile-setup-h">Choose project and scope</h2>
@@ -854,13 +779,11 @@
             <div class="tp-set-row"><label for="ai-profile-project"><b>Project folder</b><small>Must be inside a managed project root. Only file extensions, known manifest names, and top-level directory names are summarized; project file contents and absolute paths are not sent to the model.</small></label><input id="ai-profile-project" class="field tp-mono" v-model.trim="profileProject" placeholder="/path/to/project" autocomplete="off" spellcheck="false" :disabled="busy||profileSaving"></div>
             <div class="tp-set-row"><label for="ai-profile-scope"><b>Skill scope</b><small>The proposed profile will target only this writable scope. Empty scopes are included.</small></label><select id="ai-profile-scope" class="field" v-model="profileScope" :disabled="busy||profileSaving"><option value="">Choose…</option><option v-for="s in profileScopes" :key="s.id" :value="s.id">{{s.label}}</option></select></div>
           </div>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy||profileSaving||!profileProject.trim()||!profileScope" @click="estimateProfile()">Check what will be sent</button></div>
-          <div v-if="profileEstimateCurrent" class="ai-confirm" role="region" aria-label="Before sending the profile request">
-            <p v-for="(line,i) in profileEstimate.egress||[]" :key="i" class="tp-fine">{{line}}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy||profileSaving||!profileProject.trim()||!profileScope" @click="preview('profile')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('profile')" :estimate="profileEstimate" :busy="busy" label="Before sending the profile request" send="Send and suggest profile" @send="send('profile')" @cancel="cancel('profile')">
             <p class="tp-fine">Project path is used locally for a contained metadata scan. The model receives project signal names and counts plus skill names and descriptions from the selected scope, not project file contents or absolute paths.</p>
             <p class="tp-fine">About {{fmt(profileEstimate.run&&profileEstimate.run.estimated_input_tokens)}} input tokens to {{profileEstimate.run&&profileEstimate.run.model}}. No profile has been suggested yet.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy||!profileEstimateCurrent" @click="runProfileSuggestion()">Send and suggest profile</button><button class="btn btn-line" :disabled="busy" @click="clearProfileSuggestion()">Cancel</button></div>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="profileResult" class="card tp-panel" aria-live="polite" aria-labelledby="ai-profile-result-h">
           <header class="tp-panel-h"><div><h2 id="ai-profile-result-h">Profile suggestion</h2><p>{{profileScope}}<span v-if="profileResult.run"> · {{profileResult.run.model}}</span></p></div><span :class="['pill',profileResult.status==='suggested'?'ok':profileResult.status==='empty'?'off':'warn']">{{profileResult.status==='suggested'?'Suggested':profileResult.status==='empty'?'No skills found':'Estimate'}}</span></header>
@@ -888,21 +811,19 @@
       </template>
 
       <template v-else-if="page==='ai-evals'">
-        <h1 class="h1" id="h1" tabindex="-1">Does it help?</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Runs a skill's own <code>evals/evals.json</code> cases through your model twice, with and without the skill, and grades both with the cases' own assertions. Results are saved in the skill's eval workspace.</p>
         <section class="card tp-panel" aria-labelledby="ai-ev-h">
           <h2 id="ai-ev-h">Choose a skill</h2>
           <div class="tp-set">
             <div class="tp-set-row"><label for="ai-evn"><b>Skill</b><small>Skills in your library. Add cases in <code>evals/evals.json</code> inside the skill's folder first.</small></label><select id="ai-evn" class="field" v-model="evalName"><option value="">Choose…</option><option v-for="n in librarySkills()" :key="n" :value="n">{{ n }}</option></select></div>
             <div class="tp-set-row"><label for="ai-evm"><b>Cases</b><small>At most this many, in file order.</small></label><select id="ai-evm" class="field" v-model.number="evalMax"><option v-for="n in [1,3,5,10,15,20]" :key="n" :value="n">{{ n }}</option></select></div>
-            <div class="tp-set-row"><label for="ai-evt"><b>Repeats</b><small>Model answers vary. Repeats show whether a difference holds up; each repeat is saved as its own iteration.</small></label><select id="ai-evt" class="field" v-model.number="evalTrials" @change="evalEstimate=null"><option :value="1">Once</option><option :value="3">3 times</option><option :value="5">5 times</option></select></div>
+            <div class="tp-set-row"><label for="ai-evt"><b>Repeats</b><small>Model answers vary. Repeats show whether a difference holds up; each repeat is saved as its own iteration.</small></label><select id="ai-evt" class="field" v-model.number="evalTrials" @change="cancel('evals')"><option :value="1">Once</option><option :value="3">3 times</option><option :value="5">5 times</option></select></div>
           </div>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !evalName" @click="estimateEvals()">Check what will be sent</button></div>
-          <div v-if="previewCurrent('evalEstimate', evalBody(true))" class="ai-confirm" role="region" aria-label="Before sending">
-            <p v-for="(line,i) in evalEstimate.egress" :key="i" class="tp-fine">{{ line }}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !evalName" @click="preview('evals')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('evals')" :estimate="evalEstimate" :busy="busy" send="Send and run" @send="send('evals')" @cancel="cancel('evals')">
             <p class="tp-fine">At most about {{ fmt(evalEstimate.run.estimated_input_tokens) }} tokens to {{ evalEstimate.run.model }}.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="runEvals()">Send and run</button><button class="btn btn-line" :disabled="busy" @click="evalEstimate=null">Cancel</button></div>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="evalResult" class="card tp-panel" aria-labelledby="ai-evr-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-evr-h">{{ evalResult.name }} · {{ (evalResult.iterations || [evalResult.iteration]).length > 1 ? 'iterations ' + evalResult.iterations[0] + '–' + evalResult.iterations[evalResult.iterations.length - 1] : 'iteration ' + evalResult.iteration }}</h2><p>{{ evalResult.cases }} cases · {{ evalResult.run.model }} · {{ fmt(evalResult.run.input_tokens) }} input tokens</p></div>
@@ -921,23 +842,21 @@
       </template>
 
       <template v-else-if="page==='ai-ablate'">
-        <h1 class="h1" id="h1" tabindex="-1">Does it earn its place?</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Runs a skill's own <code>evals/evals.json</code> cases with the whole skill and without one section, or without the skill at all. If results are not worse without it, removal is proposed: ties go to removal. Nothing changes until you review and save.</p>
         <section class="card tp-panel" aria-labelledby="ai-ab-h">
           <h2 id="ai-ab-h">Choose what to test</h2>
           <div class="tp-set">
             <div class="tp-set-row"><label for="ai-abn"><b>Skill</b><small>A turned-on skill in your library with cases in <code>evals/evals.json</code>.</small></label><select id="ai-abn" class="field" v-model="ablateName" @change="chooseAblateSkill()"><option value="">Choose…</option><option v-for="n in librarySkills()" :key="n" :value="n">{{ n }}</option></select></div>
-            <div class="tp-set-row"><label for="ai-abs"><b>Remove</b><small>A section includes its subsections.</small></label><select id="ai-abs" class="field" v-model="ablateSection" @change="clearAblate()" :disabled="!ablateName"><option value="">The whole skill</option><option v-for="sec in ablateSections" :key="sec.index" :value="String(sec.index)">{{ '#'.repeat(sec.level) }} {{ sec.heading }} (~{{ fmt(sec.tokens) }} tokens)</option></select></div>
-            <div class="tp-set-row"><label for="ai-abm"><b>Cases</b><small>At least 3 graded cases are needed for a decision.</small></label><select id="ai-abm" class="field" v-model.number="ablateMax" @change="clearAblate()"><option v-for="n in [3,5,10,15,20]" :key="n" :value="n">{{ n }}</option></select></div>
-            <div class="tp-set-row"><label for="ai-abp"><b>Same-length filler</b><small>Also run with neutral filler of the same length in its place, to tell "this text matters" from "any text this long matters". Adds a third of the calls.</small></label><input id="ai-abp" type="checkbox" v-model="ablatePlacebo" @change="clearAblate()"></div>
-            <div class="tp-set-row"><label for="ai-abt"><b>Repeats</b><small>Model answers vary; repeats narrow the range.</small></label><select id="ai-abt" class="field" v-model.number="ablateTrials" @change="clearAblate()"><option :value="1">Once</option><option :value="3">3 times</option><option :value="5">5 times</option></select></div>
+            <div class="tp-set-row"><label for="ai-abs"><b>Remove</b><small>A section includes its subsections.</small></label><select id="ai-abs" class="field" v-model="ablateSection" @change="clear('ablate')" :disabled="!ablateName"><option value="">The whole skill</option><option v-for="sec in ablateSections" :key="sec.index" :value="String(sec.index)">{{ '#'.repeat(sec.level) }} {{ sec.heading }} (~{{ fmt(sec.tokens) }} tokens)</option></select></div>
+            <div class="tp-set-row"><label for="ai-abm"><b>Cases</b><small>At least 3 graded cases are needed for a decision.</small></label><select id="ai-abm" class="field" v-model.number="ablateMax" @change="clear('ablate')"><option v-for="n in [3,5,10,15,20]" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-abp"><b>Same-length filler</b><small>Also run with neutral filler of the same length in its place, to tell "this text matters" from "any text this long matters". Adds a third of the calls.</small></label><input id="ai-abp" type="checkbox" v-model="ablatePlacebo" @change="clear('ablate')"></div>
+            <div class="tp-set-row"><label for="ai-abt"><b>Repeats</b><small>Model answers vary; repeats narrow the range.</small></label><select id="ai-abt" class="field" v-model.number="ablateTrials" @change="clear('ablate')"><option :value="1">Once</option><option :value="3">3 times</option><option :value="5">5 times</option></select></div>
           </div>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !ablateName" @click="estimateAblate()">Check what will be sent</button></div>
-          <div v-if="ablateEstimate" class="ai-confirm" role="region" aria-label="Before sending">
-            <p v-for="(line,i) in ablateEstimate.egress" :key="i" class="tp-fine">{{ line }}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !ablateName" @click="preview('ablate')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('ablate')" :estimate="ablateEstimate" :busy="busy" send="Send and run" @send="send('ablate')" @cancel="cancel('ablate')">
             <p class="tp-fine">{{ ablateEstimate.calls_planned }} model calls, at most about {{ fmt(ablateEstimate.run.estimated_input_tokens) }} tokens to {{ ablateEstimate.run.model }}. Removing it would save about {{ fmt(ablateEstimate.saves_tokens) }} tokens.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="runAblate()">Send and run</button><button class="btn btn-line" :disabled="busy" @click="clearAblate()">Cancel</button></div>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="ablateResult" class="card tp-panel" aria-labelledby="ai-abr-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-abr-h">{{ ablateResult.name }} · {{ ablateResult.section ? ablateResult.section.heading : 'whole skill' }}</h2><p>{{ ablateResult.cases_count }} cases × {{ ablateResult.trials }} · {{ ablateResult.run.model }}<template v-if="ablateResult.status==='partial'"> · some answers missing</template></p></div>
@@ -964,13 +883,13 @@
       </template>
 
       <template v-else-if="page==='ai-conflicts'">
-        <h1 class="h1" id="h1" tabindex="-1">Contradiction check</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Finds lines in CLAUDE.md, AGENTS.md and GEMINI.md that may disagree with each other or with your skills. Finding candidates uses word patterns only and sends nothing. Optionally, your model judges the top pairs.</p>
         <section class="card tp-panel" aria-labelledby="ai-cf-h">
           <h2 id="ai-cf-h">Set up</h2>
           <div class="tp-set">
-            <div class="tp-set-row"><label for="ai-cfs"><b>Skills from</b><small>Instruction files are compared with the skills in this agent folder.</small></label><select id="ai-cfs" class="field" v-model="conflictsScope" @change="conflictsReport=null; conflictsEstimate=null"><option v-for="sc in agentScopes" :key="sc.id" :value="sc.id">{{ sc.label }} ({{ sc.count }})</option></select></div>
-            <div class="tp-set-row"><label for="ai-cfp"><b>Project folder</b><small>Optional. Also reads that project's CLAUDE.md, AGENTS.md and GEMINI.md. It must be inside the folders this app may read.</small></label><input id="ai-cfp" class="field" type="text" v-model="conflictsProject" @change="conflictsReport=null; conflictsEstimate=null" placeholder="/path/to/project"></div>
+            <div class="tp-set-row"><label for="ai-cfs"><b>Skills from</b><small>Instruction files are compared with the skills in this agent folder.</small></label><select id="ai-cfs" class="field" v-model="conflictsScope" @change="conflictsReport=null; cancel('conflicts')"><option v-for="sc in agentScopes" :key="sc.id" :value="sc.id">{{ sc.label }} ({{ sc.count }})</option></select></div>
+            <div class="tp-set-row"><label for="ai-cfp"><b>Project folder</b><small>Optional. Also reads that project's CLAUDE.md, AGENTS.md and GEMINI.md. It must be inside the folders this app may read.</small></label><input id="ai-cfp" class="field" type="text" v-model="conflictsProject" @change="conflictsReport=null; cancel('conflicts')" placeholder="/path/to/project"></div>
           </div>
           <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !conflictsScope" @click="findConflicts()">Find possible contradictions</button></div>
         </section>
@@ -988,16 +907,14 @@
           </template>
           <p class="tp-fine">{{ conflictsReport.limits }}</p>
           <div v-if="configured && conflictsReport.candidates.length" class="tp-set">
-            <div class="tp-set-row"><label for="ai-cfn"><b>Pairs to judge</b><small>Only the two quoted lines of each pair are sent, never whole files.</small></label><select id="ai-cfn" class="field" v-model.number="conflictsMax" @change="conflictsEstimate=null"><option v-for="n in [5,10,20,40]" :key="n" :value="n">{{ n }}</option></select></div>
-            <div class="tp-set-row"><label for="ai-cfv"><b>Votes per pair</b><small>Each pair is always asked in both orders. A third vote catches answers that flip between runs; every vote must agree.</small></label><select id="ai-cfv" class="field" v-model.number="conflictsVotes" @change="conflictsEstimate=null"><option :value="2">2 (both orders)</option><option :value="3">3 (both orders and a repeat)</option></select></div>
+            <div class="tp-set-row"><label for="ai-cfn"><b>Pairs to judge</b><small>Only the two quoted lines of each pair are sent, never whole files.</small></label><select id="ai-cfn" class="field" v-model.number="conflictsMax" @change="cancel('conflicts')"><option v-for="n in [5,10,20,40]" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-cfv"><b>Votes per pair</b><small>Each pair is always asked in both orders. A third vote catches answers that flip between runs; every vote must agree.</small></label><select id="ai-cfv" class="field" v-model.number="conflictsVotes" @change="cancel('conflicts')"><option :value="2">2 (both orders)</option><option :value="3">3 (both orders and a repeat)</option></select></div>
           </div>
-          <div v-if="configured && conflictsReport.candidates.length && !previewCurrent('conflictsEstimate', conflictEstimateBody())" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="estimateConflictJudge()">Ask your model to judge…</button></div>
+          <div v-if="configured && conflictsReport.candidates.length && !previewCurrent('conflicts')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('conflicts')">Ask your model to judge…</button></div>
           <p v-else-if="!configured && conflictsReport.candidates.length" class="tp-fine">To have a model judge these pairs, <a href="#/advanced/ai-settings">choose one in Connection</a>.</p>
-          <div v-if="previewCurrent('conflictsEstimate', conflictEstimateBody()) && conflictsEstimate.status==='estimate'" class="ai-confirm" role="region" aria-label="Before sending">
-            <p v-for="(line,i) in conflictsEstimate.egress" :key="i" class="tp-fine">{{ line }}</p>
+          <ai-confirm v-if="previewCurrent('conflicts') && conflictsEstimate.status==='estimate'" :estimate="conflictsEstimate" :busy="busy" send="Send and judge" @send="send('conflicts')" @cancel="cancel('conflicts')">
             <p class="tp-fine">At most about {{ fmt(conflictsEstimate.run.estimated_input_tokens) }} tokens to {{ conflictsEstimate.run.model }}.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="runConflictJudge()">Send and judge</button><button class="btn btn-line" :disabled="busy" @click="conflictsEstimate=null">Cancel</button></div>
-          </div>
+          </ai-confirm>
           <p v-if="conflictsReport.judged != null" class="tp-fine">{{ conflictsReport.judged }} pair{{ conflictsReport.judged===1?'':'s' }} judged; {{ conflictsReport.conflicts.length }} judged a conflict. {{ conflictsReport.run.advisory }}</p>
           <ul class="ai-list ai-conflicts">
             <li v-for="pair in conflictsReport.candidates" :key="pair.id">
@@ -1010,7 +927,7 @@
       </template>
 
       <template v-else-if="page==='ai-budget'">
-        <h1 class="h1" id="h1" tabindex="-1">Fit the listing budget</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Propose shorter descriptions to fit an estimated listing budget, then compare their simulated selection rates with the original descriptions.</p>
         <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
         <section class="card tp-panel" aria-labelledby="ai-bu-h">
@@ -1020,8 +937,8 @@
             <div class="tp-set-row"><label for="ai-bch"><b>Budget in characters</b><small>Leave blank for Claude Code to use its measured estimate. Other agents need a number (Codex uses 2% of its context).</small></label><input id="ai-bch" class="field num" type="number" min="100" v-model="budgetChars" placeholder="Measured"></div>
             <div class="tp-set-row"><label for="ai-bmax"><b>Descriptions to shorten</b><small>Largest first.</small></label><select id="ai-bmax" class="field" v-model.number="budgetMax"><option v-for="n in 10" :key="n" :value="n">{{ n }}</option></select></div>
           </div>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope" @click="estimateBudget()">Measure and check what will be sent</button></div>
-          <div v-if="previewCurrent('budgetEstimate', budgetBody(true))" class="ai-confirm" role="region" aria-label="Before sending">
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope" @click="preview('budget')">Measure and check what will be sent</button></div>
+          <div v-if="previewCurrent('budget')" class="ai-confirm" role="region" aria-label="Before sending">
             <p class="tp-fine">Listing: {{ fmt(budgetEstimate.listing_chars) }} characters; budget: {{ fmt(budgetEstimate.budget_chars) }} ({{ budgetEstimate.source }}).</p>
             <p v-if="budgetEstimate.status==='within-budget'" class="tp-fine">Already within budget. Nothing to do and nothing will be sent.</p>
             <p v-else-if="budgetEstimate.status==='nothing-to-shorten'" class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over, but no description is long enough to shorten usefully. Consider turning some skills off or name-only instead.</p>
@@ -1029,7 +946,7 @@
               <p class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over. Would shorten: <span class="tp-mono">{{ budgetEstimate.chosen.join(', ') }}</span>.</p>
               <p v-for="(line,i) in budgetEstimate.egress" :key="i" class="tp-fine">{{ line }}</p>
               <p class="tp-fine">At most about {{ fmt(budgetEstimate.run.estimated_input_tokens) }} tokens to {{ budgetEstimate.run.model }}.</p>
-              <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="runBudget()">Send, shorten and re-test</button><button class="btn btn-line" :disabled="busy" @click="budgetEstimate=null">Cancel</button></div>
+              <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('budget')">Send, shorten and re-test</button><button class="btn btn-line" :disabled="busy" @click="cancel('budget')">Cancel</button></div>
             </template>
           </div>
         </section>
@@ -1050,7 +967,7 @@
       </template>
 
       <template v-else-if="page==='ai-overlap'">
-        <h1 class="h1" id="h1" tabindex="-1">Overlap check</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Pairs of skills an agent could confuse, or whose instructions contradict each other. Each pair is judged twice with the order swapped, and quoted conflicts must appear word for word in the files.</p>
         <section class="card tp-panel" aria-labelledby="ai-ov-h">
           <h2 id="ai-ov-h">Set up</h2>
@@ -1061,14 +978,14 @@
               <span class="ai-row-acts"><select class="field" v-model="pairA" aria-label="First skill"><option value="">Skill…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select><select class="field" v-model="pairB" aria-label="Second skill"><option value="">Skill…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select><button class="btn btn-line btn-sm" type="button" :disabled="!pairA||!pairB||pairA===pairB" @click="addPair()">Add</button></span></div>
           </div>
           <p v-if="pairs.length" class="tp-fine">Chosen: <span v-for="(p,i) in pairs" :key="i" class="tp-mono">{{ p[0] }} + {{ p[1] }}<button class="btn btn-line btn-sm" type="button" @click="pairs.splice(i,1)" :aria-label="'Remove ' + p.join(' and ')">×</button> </span></p>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope" @click="estimateOverlap()">Find pairs and check what will be sent</button></div>
-          <div v-if="previewCurrent('overlapEstimate', overlapBody(true))" class="ai-confirm" role="region" aria-label="Before sending">
-            <p class="tp-fine">{{ overlapEstimate.candidates_found }} candidate pair{{ overlapEstimate.candidates_found===1?'':'s' }} found; {{ overlapEstimate.pairs_judged===1 ? 'this one' : 'the top ' + overlapEstimate.pairs_judged }} would be judged:</p>
-            <ul class="tp-fine ai-list"><li v-for="p in overlapEstimate.pairs" :key="p.skills.join('+')"><span class="tp-mono">{{ p.skills.join(' + ') }}</span> ({{ p.sources.join(', ') }})</li></ul>
-            <p v-for="(line,i) in overlapEstimate.egress" :key="i" class="tp-fine">{{ line }}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope" @click="preview('overlap')">Find pairs and check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('overlap')" :estimate="overlapEstimate" :busy="busy" :disabled="!overlapEstimate.pairs_judged" send="Send and judge" @send="send('overlap')" @cancel="cancel('overlap')">
+            <template #intro>
+              <p class="tp-fine">{{ overlapEstimate.candidates_found }} candidate pair{{ overlapEstimate.candidates_found===1?'':'s' }} found; {{ overlapEstimate.pairs_judged===1 ? 'this one' : 'the top ' + overlapEstimate.pairs_judged }} would be judged:</p>
+              <ul class="tp-fine ai-list"><li v-for="p in overlapEstimate.pairs" :key="p.skills.join('+')"><span class="tp-mono">{{ p.skills.join(' + ') }}</span> ({{ p.sources.join(', ') }})</li></ul>
+            </template>
             <p class="tp-fine">At most about {{ fmt(overlapEstimate.run.estimated_input_tokens) }} tokens to {{ overlapEstimate.run.model }}.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !overlapEstimate.pairs_judged" @click="runOverlap()">Send and judge</button><button class="btn btn-line" :disabled="busy" @click="overlapEstimate=null">Cancel</button></div>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="overlap" class="card tp-panel" aria-labelledby="ai-ovr-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-ovr-h">Judged pairs</h2><p>{{ overlap.pairs_judged }} pair{{ overlap.pairs_judged===1?'':'s' }} · {{ overlap.run.model }} · {{ fmt(overlap.run.input_tokens) }} input tokens</p></div></header>
@@ -1087,7 +1004,7 @@
       </template>
 
       <template v-else-if="page==='ai-improve'">
-        <h1 class="h1" id="h1" tabindex="-1">Improve a description</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
         <p class="lede">Your model proposes new descriptions, then each one is re-tested against prompts it never saw. Only a measurable improvement is recommended.</p>
         <section class="card tp-panel" aria-labelledby="ai-im-h">
           <h2 id="ai-im-h">Choose a skill</h2>
@@ -1097,12 +1014,10 @@
             <div class="tp-set-row"><label for="ai-cand"><b>Proposals</b></label><select id="ai-cand" class="field" v-model.number="candidates"><option v-for="n in 3" :key="n" :value="n">{{ n }}</option></select></div>
             <div class="tp-set-row"><label for="ai-rep2"><b>Repeats</b></label><select id="ai-rep2" class="field" v-model.number="repeats"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select></div>
           </div>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !improveName" @click="estimateImprove()">Check what will be sent</button></div>
-          <div v-if="previewCurrent('improveEstimate', improveBody(true))" class="ai-confirm" role="region" aria-label="Before sending">
-            <p v-for="(line,i) in improveEstimate.egress" :key="i" class="tp-fine">{{ line }}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !improveName" @click="preview('improve')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('improve')" :estimate="improveEstimate" :busy="busy" send="Send and propose" @send="send('improve')" @cancel="cancel('improve')">
             <p class="tp-fine">About {{ fmt(improveEstimate.run.estimated_input_tokens) }} tokens to {{ improveEstimate.run.model }}.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="runImprove()">Send and propose</button><button class="btn btn-line" :disabled="busy" @click="improveEstimate=null">Cancel</button></div>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="improve" class="card tp-panel" aria-labelledby="ai-cands-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-cands-h">Proposals for {{ improve.name }}</h2><p>{{ improve.prompt_count }} test prompts, half held back from the model when it wrote these.</p></div>
@@ -1137,220 +1052,7 @@
       </section>
     </div>`,
   };
-  const AiCopyBrief = {
-    props: { rows: Array, fromLabel: String, toLabel: String },
-    data() { return { estimate: null, result: null, key: "", busy: false, error: "" }; },
-    computed: {
-      excerpts() {
-        const text = side => this.rows.map(row => row[side]?.text || "").join("\n").slice(0, 12000);
-        return { before: text("before"), after: text("after") };
-      },
-      inputKey() { return JSON.stringify(this.excerpts); },
-    },
-    methods: {
-      async brief(estimate) {
-        const key = this.inputKey;
-        if (this.busy || (!estimate && this.key !== key)) return;
-        this.busy = true; this.error = ""; this.result = null;
-        try {
-          const result = await post("/api/ai/copy-diff", { ...this.excerpts, estimate,
-            plan: estimate ? undefined : this.estimate?.plan });
-          if (key !== this.inputKey) return;
-          if (estimate) { this.estimate = result; this.key = key; }
-          else this.result = result;
-        } catch (error) { if (key === this.inputKey) this.error = error.message; }
-        finally { this.busy = false; }
-      },
-    },
-    template: `<details class="tp-more">
-      <summary>Explain changes with AI</summary>
-      <p class="tp-fine">Uses excerpts from the comparison above, up to 12,000 characters per copy.</p>
-      <button type="button" class="btn btn-line btn-sm" :disabled="busy" @click="brief(true)">Preview AI request</button>
-      <p v-if="busy" role="status">Preparing explanation…</p><p v-if="error" class="state-note err" role="alert">{{ error }}</p>
-      <div v-if="estimate && key === inputKey && !result" class="ai-confirm">
-        <p>{{ estimate.egress }} {{ estimate.run.model }} at <code>{{ estimate.destination }}</code>.</p>
-        <button type="button" class="btn btn-ink btn-sm" :disabled="busy" @click="brief(false)">Explain changes</button>
-      </div>
-      <div v-if="result && key === inputKey" class="ai-confirm">
-        <p v-if="!result.changes.length">The model returned no changes with a matching quote.</p>
-        <p v-for="(change, i) in result.changes" :key="i">{{ change.text }} <b>{{ change.file === 'before' ? fromLabel : toLabel }}</b> <q>{{ change.quote }}</q></p>
-        <p class="tp-fine">Review the underlying differences before syncing. {{ result.run.model }}</p>
-      </div>
-    </details>`,
-  };
-
-  /* Paired trial statistics (skillsmgr/trial_stats.py). "Inconclusive" is a
-   * real answer: the interval includes zero or there were too few trials. */
-  const TrialStats = {
-    props: { stats: Object, title: String, labels: Object, numbered: Boolean },
-    computed: {
-      verdict() { return { helps: ["ok", "Helps"], hurts: ["bad", "Worse"], inconclusive: ["warn", "Inconclusive"],
-        ungraded: ["off", "Not graded"] }[this.stats.verdict] || ["off", this.stats.verdict]; },
-    },
-    methods: {
-      signed(n) { const v = Math.round(n * 100); return (v > 0 ? "+" : "") + v + " pts"; },
-      name(key) { return (this.labels && this.labels[key]) || key; },
-      caseName(c) { return this.numbered ? "Request " + (c + 1) : "Case " + c; },
-      tokens(key) { const v = this.stats.tokens.mean_output_tokens[key]; return v === null ? "unknown" : Math.round(v); },
-    },
-    template: `<div class="ai-confirm" role="group" :aria-label="title">
-      <p><span :class="['pill', verdict[0]]">{{ verdict[1] }}</span> {{ title }}</p>
-      <p v-if="stats.lift !== null" class="tp-fine">{{ name(stats.treatment) }} passed {{ Math.round(stats.pass_rate[stats.treatment] * 100) }}% and {{ name(stats.baseline) }} {{ Math.round(stats.pass_rate[stats.baseline] * 100) }}% of graded outputs. Difference {{ signed(stats.lift) }}, {{ Math.round(stats.confidence * 100) }}% interval {{ signed(stats.interval[0]) }} to {{ signed(stats.interval[1]) }}, over {{ stats.paired_cases }} {{ stats.paired_cases === 1 ? 'case' : 'cases' }} × {{ stats.trials }} {{ stats.trials === 1 ? 'trial' : 'trials' }}: {{ stats.reason }}.</p>
-      <p v-else class="tp-fine">{{ stats.reason }}.</p>
-      <p v-if="stats.min_detectable != null" class="tp-fine">With {{ stats.paired_cases }} {{ stats.paired_cases === 1 ? 'case' : 'cases' }}, only a true difference of about {{ Math.round(stats.min_detectable * 100) }} points or more would reliably show. More cases narrow this; more repeats help less.</p>
-      <p v-if="stats.excluded" class="tp-fine">{{ stats.excluded }} incomplete or ungraded {{ stats.excluded === 1 ? 'output was' : 'outputs were' }} left out.</p>
-      <p v-if="stats.tokens.regression" class="tp-issue warn">{{ name(stats.treatment) }} uses more output tokens: about {{ tokens(stats.treatment) }} against {{ tokens(stats.baseline) }} per answer.</p>
-      <p v-for="f in stats.non_discriminating" :key="f.case + '-' + f.assertion" class="tp-issue warn">{{ caseName(f.case) }}, check {{ f.assertion + 1 }} always {{ f.always === 'passes' ? 'passes' : 'fails' }}, so it cannot tell the versions apart.</p>
-    </div>`,
-  };
-
-  const AiCompare = {
-    props: { reviewId: String, example: String },
-    data() { return { cases: [{ prompt: this.example || "", contains: "", not_contains: "" }], without: false, comparisonModel: "", trials: 3,
-      busy: false, error: "", estimate: null, result: null, key: "" }; },
-    computed: {
-      inputKey() { return JSON.stringify([this.reviewId, this.cases, this.without, this.comparisonModel.trim(), this.trials]); },
-      ready() { return this.cases.every(row => row.prompt.trim()); },
-      modelResults() { const r = this.result; return r ? [{ model: r.run.model, cases: r.cases, statistics: r.statistics },
-        ...(r.comparison_model && r.alternate_cases.length ? [{ model: r.comparison_model, cases: r.alternate_cases, statistics: r.alternate_statistics }] : [])] : []; },
-    },
-    methods: {
-      addCase() { if (this.cases.length < 6) this.cases.push({ prompt: "", contains: "", not_contains: "" }); },
-      async compare(estimate) {
-        if (this.busy || !this.ready || (!estimate && this.key !== this.inputKey)) return;
-        const key = this.inputKey;
-        this.busy = true; this.error = ""; this.result = null;
-        try {
-          const result = await post("/api/ai/compare-edit", { review_id: this.reviewId, cases: this.cases,
-            without_skill: this.without, comparison_model: this.comparisonModel.trim(), trials: this.trials,
-            estimate, plan: estimate ? undefined : this.estimate?.plan });
-          if (key !== this.inputKey) return;
-          if (estimate) { this.estimate = result; this.key = key; }
-          else this.result = result;
-        } catch (error) { if (key === this.inputKey) this.error = error.message; }
-        finally { this.busy = false; }
-      },
-      label(key) { return {current: "Current", candidate: "Proposed", without_skill: "Without skill"}[key] || key; },
-      outcome(variant) {
-        if (variant.trials.length > 1) {
-          const graded = variant.trials.filter(t => t.passed !== null);
-          return graded.length ? graded.filter(t => t.passed).length + "/" + graded.length + " trials passed" : "Review outputs";
-        }
-        return !variant.complete ? "Incomplete" : variant.grade.graded ? variant.grade.passed + "/" + variant.grade.total + " checks passed" : "Review output";
-      },
-      statRows(stats) { return Object.entries(stats || {}).map(([key, value]) => ({ key, value,
-        title: key === "candidate_vs_current" ? "Proposed compared with current" : "Proposed compared with no skill" })); },
-      async downloadEvidence() {
-        const id = this.result?.run_id;
-        if (!id || this.busy) return;
-        this.busy = true; this.error = "";
-        try {
-          const evidence = await api(`/api/ai/runs/${enc(id)}`);
-          const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2) + "\n"], {type: "application/json"}));
-          const link = document.createElement("a");
-          link.href = url; link.download = id + ".json"; link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        } catch (error) { this.error = error.message; }
-        finally { this.busy = false; }
-      },
-    },
-    template: `<details class="tp-more">
-      <summary>Compare outputs with AI</summary>
-      <p class="tp-fine">Compare the same requests with each version supplied as instructions. Use the trigger test to check skill selection.</p>
-      <fieldset class="instance-metadata" v-for="(row, i) in cases" :key="i" :disabled="busy">
-        <legend>Test request {{ i + 1 }}</legend>
-        <label class="tp-field">Request<textarea class="field instance-create-body" rows="2" maxlength="4000" v-model="row.prompt"></textarea></label>
-        <label class="tp-field">Output should contain (optional)<input class="field" maxlength="500" v-model="row.contains"></label>
-        <label class="tp-field">Output should exclude (optional)<input class="field" maxlength="500" v-model="row.not_contains"></label>
-        <button type="button" class="btn btn-soft btn-sm" v-if="cases.length > 1" @click="cases.splice(i, 1)">Remove request {{ i + 1 }}</button>
-      </fieldset>
-      <label class="tp-check"><input type="checkbox" :disabled="busy" v-model="without"> Include an output without skill instructions</label>
-      <label class="tp-field">Second model ID on the same provider (optional)<input class="field" maxlength="160" :disabled="busy" v-model="comparisonModel"></label>
-      <label class="tp-field">Repeat each request<select class="field" :disabled="busy" v-model.number="trials"><option :value="1">Once</option><option :value="3">3 times</option><option :value="5">5 times</option></select></label>
-      <p class="tp-fine">Model answers vary between runs. Repeats show whether a difference holds up; one run is reported as inconclusive.</p>
-      <div class="tp-acts">
-        <button type="button" class="btn btn-line btn-sm" :disabled="busy || cases.length >= 6" @click="addCase()">Add request</button>
-        <button type="button" class="btn btn-line btn-sm" :disabled="busy || !ready" @click="compare(true)">Preview comparison</button>
-      </div>
-      <p v-if="busy" role="status">Preparing comparison…</p>
-      <p v-if="error" class="state-note err" role="alert">{{ error }}</p>
-      <div v-if="estimate && key === inputKey && !result" class="ai-confirm">
-        <p>{{ estimate.egress[0] }} {{ estimate.calls_planned }} calls to {{ estimate.run.model }}<template v-if="estimate.comparison_model"> and {{ estimate.comparison_model }}</template> at <code>{{ estimate.destination }}</code>.</p>
-        <button type="button" class="btn btn-ink btn-sm" :disabled="busy" @click="compare(false)">Run comparison</button>
-      </div>
-      <template v-if="result && key === inputKey">
-        <p class="tp-fine">{{ result.run.model }} · evidence {{ result.run_id }}</p>
-        <p v-if="result.alternate_error" class="tp-fine" role="status">{{ result.comparison_model }} did not finish: {{ result.alternate_error }} Results from {{ result.run.model }} are kept.</p>
-        <button type="button" class="btn btn-line btn-sm" :disabled="busy" @click="downloadEvidence()">Download test evidence</button>
-        <section v-for="group in modelResults" :key="group.model" class="ai-confirm">
-          <h4>{{ group.model }}</h4>
-          <trial-stats v-for="row in statRows(group.statistics)" :key="row.key" :stats="row.value" :title="row.title" numbered
-            :labels="{ current: 'Current', candidate: 'Proposed', without_skill: 'Without skill' }"></trial-stats>
-          <div v-for="(pair, i) in group.cases" :key="i"><p>Request {{ i + 1 }}</p>
-            <details v-for="(variant, name) in pair" :key="name"><summary>{{ label(name) }} · {{ outcome(variant) }}</summary><pre class="ai-run-text">{{ variant.output }}</pre><p v-if="variant.trials.length > 1" class="tp-fine">Showing trial 1 of {{ variant.trials.length }}.</p></details>
-          </div>
-        </section>
-      </template>
-    </details>`,
-  };
   window.Jackfield.register((app) => {
     app.component("ai-center", AiCenter);
-    app.component("ai-copy-brief", AiCopyBrief);
-    app.component("trial-stats", TrialStats);
-    app.component("ai-compare", AiCompare);
-  });
-})();
-
-/* "Explain with AI" inside an install or update review (docs/39 A5). Every
- * claim shown quotes the file it names; risk opinions never change findings. */
-(function () {
-  const { api } = window.SkillManagerDomain;
-  const post = (url, body) => window.SkillManagerDomain.post(url, body || {});
-  const AiBriefing = {
-    props: { kind: String, reviewId: String },
-    data() { return { configured: null, busy: false, error: "", estimate: null, brief: null }; },
-    watch: { reviewId() { this.estimate = null; this.brief = null; this.error = ""; } },
-    async mounted() { try { this.configured = !!(await api("/api/ai/settings")).configured; } catch (e) { this.configured = false; } },
-    methods: {
-      fmt(n) { return window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
-      body(estimate) { return { kind: this.kind, review_id: this.reviewId, estimate }; },
-      async run(estimate) {
-        this.busy = true; this.error = "";
-        try { const r = await post("/api/ai/review-briefing", this.body(estimate)); if (estimate) { this.estimate = r; this.brief = null; } else { this.brief = r; this.estimate = null; } }
-        catch (e) { this.error = (e && e.message) || String(e); } finally { this.busy = false; }
-      },
-      matchLabel(m) { return { yes: "Description matches what it does", partly: "Description is partly accurate", no: "Description does not match what it does", unclear: "Could not tell" }[m] || m; },
-      matchTone(m) { return { yes: "ok", partly: "warn", no: "bad" }[m] || "off"; },
-      opinionLabel(o) { return { "likely-real": "Model thinks this is real", "likely-false-positive": "Model thinks this is a false alarm", unclear: "Model is unsure" }[o] || o; },
-    },
-    template: `
-    <section v-if="reviewId" class="ai-brief" aria-label="AI briefing">
-      <div class="tp-panel-h"><h3>Explain with AI <small class="tp-count">your own key · advisory</small></h3>
-        <a v-if="configured===false" class="btn btn-line btn-sm" href="#/advanced/ai-settings">Set up AI</a>
-        <button v-else-if="!estimate && !brief" class="btn btn-line btn-sm" :disabled="busy || configured===null" @click="run(true)">Explain this change</button></div>
-      <p v-if="error" class="v2-tool-error" role="alert">{{ error }}</p>
-      <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working…</p>
-      <div v-if="estimate" class="ai-confirm">
-        <p v-for="(line,i) in estimate.egress" :key="i" class="tp-fine">{{ line }}</p>
-        <p class="tp-fine">At most about {{ fmt(estimate.run.estimated_input_tokens) }} tokens to {{ estimate.run.model }}.</p>
-        <div class="tp-acts"><button class="btn btn-ink btn-sm" :disabled="busy" @click="run(false)">Send and explain</button><button class="btn btn-line btn-sm" :disabled="busy" @click="estimate=null">Cancel</button></div>
-      </div>
-      <div v-if="brief" aria-live="polite" class="ai-brief-body">
-        <p>{{ brief.summary }}</p>
-        <p><span :class="['pill', matchTone(brief.description_matches)]">{{ matchLabel(brief.description_matches) }}</span></p>
-        <template v-if="brief.capabilities.length"><h4>What it can do</h4>
-          <p v-for="(c,i) in brief.capabilities" :key="'c'+i" class="tp-fine"><b>{{ c.kind }}</b>: {{ c.text }} <span class="tp-mono">{{ c.file }}</span> <q class="tp-mono">{{ c.quote }}</q></p></template>
-        <template v-if="brief.claims.length"><h4>Changes</h4>
-          <p v-for="(c,i) in brief.claims" :key="'k'+i" class="tp-fine">{{ c.text }} <span class="tp-mono">{{ c.file }}</span> <q class="tp-mono">{{ c.quote }}</q></p></template>
-        <template v-if="brief.mismatches.length"><h4>Not in the description</h4>
-          <p v-for="(c,i) in brief.mismatches" :key="'m'+i" class="tp-fine">{{ c.text }} <span class="tp-mono">{{ c.file }}</span> <q class="tp-mono">{{ c.quote }}</q></p></template>
-        <template v-if="brief.finding_opinions.length"><h4>Second opinion on risk findings</h4>
-          <p v-for="o in brief.finding_opinions" :key="'o'+o.index" class="tp-fine">Finding {{ o.index + 1 }} ({{ o.finding_severity }} {{ o.finding_kind }}): {{ opinionLabel(o.opinion) }}. {{ o.why }}</p></template>
-        <p class="tp-fine"><span v-if="brief.dropped_unquoted">{{ brief.dropped_unquoted }} claim(s) dropped because their quote is not in the files. </span>{{ brief.notes[0] }} {{ brief.run.model }}.</p>
-      </div>
-    </section>`,
-  };
-  window.Jackfield.register((app) => {
-    app.component("ai-briefing", AiBriefing);
   });
 })();

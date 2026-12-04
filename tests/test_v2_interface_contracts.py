@@ -859,16 +859,18 @@ class TransportTests(unittest.TestCase):
 
     def test_content_type_is_added_only_where_it_belongs(self):
         out = _node("""
-        const D = ctx.window.SkillManagerDomain, ct = (o) => (o.headers || {})["Content-Type"] || null;
-        return {
-          get: ct(D.withJsonType({})),
-          bodylessPost: ct(D.withJsonType({ method: "POST" })),
-          del: ct(D.withJsonType({ method: "DELETE" })),
-          kept: ct(D.withJsonType({ method: "POST", headers: { "content-type": "text/x" } })) ,
-          keptLower: D.withJsonType({ method: "POST", headers: { "content-type": "text/x" } }).headers["content-type"],
-          blob: ct(D.withJsonType({ method: "PUT", body: new Blob(["x"]) })),
-          form: ct(D.withJsonType({ method: "POST", body: new FormData() })),
-        };""")
+        const D = ctx.window.SkillManagerDomain; let seen;
+        ctx.fetch = async (url, opts) => { seen = opts; return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({}) }; };
+        const ct = async (o) => { await D.api("/x", o); return (seen.headers || {})["Content-Type"] || null; };
+        return (async () => ({
+          get: await ct({}),
+          bodylessPost: await ct({ method: "POST" }),
+          del: await ct({ method: "DELETE" }),
+          kept: await ct({ method: "POST", headers: { "content-type": "text/x" } }),
+          keptLower: (await D.api("/x", { method: "POST", headers: { "content-type": "text/x" } }), seen.headers["content-type"]),
+          blob: await ct({ method: "PUT", body: new Blob(["x"]) }),
+          form: await ct({ method: "POST", body: new FormData() }),
+        }))();""")
         self.assertIsNone(out["get"])
         self.assertEqual(out["bodylessPost"], "application/json")
         self.assertEqual(out["del"], "application/json")

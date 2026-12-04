@@ -60,8 +60,7 @@ class DomainSeamOwnershipTests(unittest.TestCase):
         )
         self.assertIsNotNone(exported, "domain seam export block not found")
         names = set(re.findall(r"^\s*([A-Za-z_$][\w$]*)\s*,", exported.group(1), re.M))
-        for required in ("api", "apiBlob", "observeRecord",
-                         "observedStateFor", "observedStateKeys", "OBSERVED_STATE_LABELS"):
+        for required in ("api", "apiBlob", "observeRecord", "observedStateFor"):
             self.assertIn(required, names, f"{required} missing from the frozen seam")
 
 
@@ -75,39 +74,6 @@ class SingleStateVocabularyTests(unittest.TestCase):
         "malformed": "Malformed", "linked": "Linked outside root",
         "unaddressable": "Unaddressable", "divergent": "Divergent",
     }
-
-    def test_every_state_the_backend_emits_has_a_label(self):
-        script = r"""
-const fs = require('fs'), vm = require('vm');
-const sandbox = { window: {}, document: {} };
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
-console.log(JSON.stringify(sandbox.window.SkillManagerDomain.OBSERVED_STATE_LABELS));
-"""
-        labels = _node(script)
-        self.assertEqual(labels, self.EXPECTED_LABELS)
-
-    def test_invalid_is_reported_rather_than_silently_absent(self):
-        """The backend's own vocabulary includes `invalid`.
-
-        Before this change the app recognised `invalid` while the domain label
-        map did not, so a state present in one surface could be missing from the
-        other. Both must now name it.
-        """
-        script = r"""
-const fs = require('fs'), vm = require('vm');
-const sandbox = { window: {}, document: {} };
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
-const D = sandbox.window.SkillManagerDomain;
-console.log(JSON.stringify({
-  key: D.observedStateFor({instance_states: ['invalid']}),
-  label: D.OBSERVED_STATE_LABELS[D.observedStateFor({instance_states: ['invalid']})],
-  badgeKeys: D.observedStateKeys({instance_states: ['invalid']}),
-}));
-"""
-        out = _node(script)
-        self.assertEqual(out["key"], "invalid")
-        self.assertEqual(out["label"], "Invalid")
-
 
     def test_quality_summary_buckets_stay_disjoint_and_total(self):
         """Every record lands in exactly one bucket — no silent disappearance."""

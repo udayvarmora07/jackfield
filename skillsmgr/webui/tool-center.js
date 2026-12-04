@@ -1,8 +1,6 @@
 /* Production v2 tools. All server-provided content is rendered as text. */
 (function () {
-  const { api, enc } = window.SkillManagerDomain;
-
-  const json = (body) => ({method:'POST', body:JSON.stringify(body)});
+  const { api, post, enc } = window.SkillManagerDomain;
 
   const Prefs=window.JackfieldPrefs;
   const stored=(name,fallback)=>Prefs.read(name)||fallback;
@@ -44,7 +42,10 @@
               <p v-for="(n,i) in (${ev}.egress||[])" :key="'g'+i" class="tp-fine">Data sent: {{n}}.</p>
             </section>`;
 
-  const { toolGroups: TOOL_GROUPS, toolItems: TOOL_ITEMS } = window.SkillsV2Model;
+  const { toolGroups: TOOL_GROUPS, toolItem: toolById, advancedGroups: ADVANCED_GROUPS } = window.SkillsV2Model;
+  /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
+  const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
+  const alwaysAvailable = (id) => id === 'settings' || id === 'recovery-extra';
 
   const ToolCenter = {
     props: {page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
@@ -66,16 +67,16 @@
        * so a bulk import is one row, not a screen of identical lines. A single
        * event stays a plain row; the names stay reachable in a native <details>. */
       historyGroups(){const out=[];for(const row of (this.history||[])){const minute=String(row.at||'').slice(0,16);const last=out[out.length-1];if(last&&last.action===row.action&&last.minute===minute&&row.action){last.rows.push(row);}else{out.push({action:row.action,minute,at:row.at,rows:[row]});}}return out;},
-      /* Settings belongs to no switchable group, so it always stays in the nav. */
-      toolGroups(){return TOOL_GROUPS.map(g=>(this.groupsOn||{})[g.key]===false?{...g,items:g.items.filter(i=>i.id==='settings')}:g).filter(g=>g.items.length);},
-      offGroup(){if(this.page==='settings'||this.page==='recovery-extra')return null;const g=TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page));return g&&(this.groupsOn||{})[g.key]===false?g:null;},
-      offGroupName(){const g=this.offGroup;return g?{add:'Add skills',inspect:'Check my setup',ai:'AI assist'}[g.key]:'';},
+      toolGroups(){return TOOL_GROUPS.map(g=>(this.groupsOn||{})[g.key]===false?{...g,items:g.items.filter(i=>alwaysAvailable(i.id))}:g).filter(g=>g.items.length);},
+      offGroup(){if(alwaysAvailable(this.page))return null;const g=TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page));return g&&(this.groupsOn||{})[g.key]===false?g:null;},
+      offGroupName(){const g=this.offGroup;return g?ADVANCED_GROUPS.find(x=>x.key===g.key).label:'';},
       availableToolPage() {
-        if (this.page === 'settings' || this.page === 'recovery-extra') return this.page;
+        if (alwaysAvailable(this.page)) return this.page;
         return this.trackingReady !== false && !this.trackingError && !this.offGroup ? this.page : null;
       },
+      toolLede() { return toolById(this.page)?.text || ''; },
       toolName() {
-        return TOOL_ITEMS.find(item => item.id === this.page)?.name || 'Advanced';
+        return toolById(this.page)?.name || 'Advanced';
       },
       doctorSummary() {
         const r = this.doctorReport;
@@ -180,6 +181,7 @@
       this.snapshots=null;
       }, historyName(v){Prefs.write('historyName',v)}, historyScope(v){Prefs.write('historyScope',v)}},
     methods:{
+      ...window.SkillsV2Model.scopeMethods,
       loadPageEvidence(page) {
         if (page === 'source-update' && this.sourceReviewHandoff) {
           this.$nextTick(() => {
@@ -209,11 +211,9 @@
       safeAuditLink(link){return !!(link && typeof link.url==='string' && /^https:\/\/(?:www\.)?skills\.sh\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/security\/(?:agent-trust-hub|socket|snyk)$/.test(link.url));},
       human(v){const t=String(v==null?'':v).replace(/[-_]+/g,' ').trim();return t?t.charAt(0).toUpperCase()+t.slice(1):'Unknown';},
       when(iso){if(!iso)return 'Not returned';const d=new Date(iso);if(isNaN(d))return String(iso);try{return new Intl.DateTimeFormat(this.locale==='system'?undefined:this.locale,{dateStyle:'medium',timeStyle:'short'}).format(d)}catch(e){return String(iso)}},
-      pl(n,one,many){return window.SkillsV2Model.plural(n,one,many)},
       fmtN(n){if(n==null||n==='')return '—';try{return new Intl.NumberFormat(this.locale==='system'?undefined:this.locale).format(n)}catch(e){return String(n)}},
-      scopeLabel(id){if(!id)return '';const s=this.scopes.find(x=>x.id===id);return window.SkillsV2Model.placeName(id,s?.label,s?.kind);},
-      sevTone(s){return {error:'bad',warning:'warn',info:'info',unavailable:'off'}[s]||'off';},
-      sevIcon(s){return {error:'bad',warning:'warn',info:'info',unavailable:'off'}[s]||'info';},
+      sevTone(s){return SEVERITY[s]||'off';},
+      sevIcon(s){return SEVERITY[s]||'info';},
       memberTone(s){return /observed|active|enabled/.test(s||'')?'ok':/disabled|off/.test(s||'')?'off':/diverg|differ/.test(s||'')?'warn':'bad';},
       precedenceLabel(a){const s=String((a.precedence||{}).status||'');return !s||/unknown|undocumented/.test(s)?'Load order not documented':'Load order documented';},
       precedenceTone(a){const s=String((a.precedence||{}).status||'');return !s||/unknown|undocumented/.test(s)?'off':'ok';},
@@ -251,16 +251,16 @@
        this.busy=true;
       this.error='';
       try{return await fn()}catch(e){this.error=e.message||String(e)}finally{this.busy=false}},
-      async read(url,field,options){const generation=this.sequence;const token=(this.readTokens[field]||0)+1;this.readTokens[field]=token;this.loading[field]=true;this.error='';try{const data=await api(url,options);if(generation===this.sequence&&token===this.readTokens[field]){this[field]=data;return data;}}catch(e){if(generation===this.sequence&&token===this.readTokens[field])this.error=e.message;}finally{if(generation===this.sequence&&token===this.readTokens[field])this.loading[field]=false;}},
+      async read(url,field,body){const generation=this.sequence;const token=(this.readTokens[field]||0)+1;this.readTokens[field]=token;this.loading[field]=true;this.error='';try{const data=await (body?post(url,body):api(url));if(generation===this.sequence&&token===this.readTokens[field]){this[field]=data;return data;}}catch(e){if(generation===this.sequence&&token===this.readTokens[field])this.error=e.message;}finally{if(generation===this.sequence&&token===this.readTokens[field])this.loading[field]=false;}},
       async registry(){const operation=this.op;this.review=null;
       this.trust=false;
       this.result=null;
        await this.task(async()=>{const p={browse:this.op==='browse'||undefined,search:this.op==='search'?this.source.trim():undefined,curated:this.op==='curated'||undefined,fetch:this.op==='fetch'||undefined,source:this.op==='fetch'?this.source.trim():undefined,external_scan:this.op==='fetch'?this.scanOption():undefined,page:Number(this.pageNo)||0,per_page:25,view:this.view,allow_stale:this.stale};
-      const r=await api('/api/install',json(p));
+      const r=await post('/api/install',p);
       this.result=r;
       if(operation==='fetch'&&r.review_id)this.review=r})},
       async commitRegistry(){if(!this.review||!this.trust)return;
-      await this.task(async()=>{this.result=await api('/api/install',json({fetch:true,review_id:this.review.review_id,trust_confirmed:true}));
+      await this.task(async()=>{this.result=await post('/api/install',{fetch:true,review_id:this.review.review_id,trust_confirmed:true});
       this.review=null;
       this.trust=false;
       this.$emit('changed')})},
@@ -270,9 +270,9 @@
         const current=()=>generation===this.runnerGeneration&&page===this.page&&tab===this.tab&&signature===this.runnerSignature;
         const payload={source:this.source.trim(),runner:this.runner,scope:this.runnerScope,agents:this.agents.split(',').map(x=>x.trim()).filter(Boolean),skills:this.filter.trim()?[this.filter.trim()]:undefined,copy:this.copy,list_only:this.listOnly,run};
         this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';this.result=null;
-        await this.task(async()=>{let result;try{result=await api('/api/install',json(payload));}catch(e){if(current())throw e;return;}
+        await this.task(async()=>{let result;try{result=await post('/api/install',payload);}catch(e){if(current())throw e;return;}
           if(run){if(current())this.result=result;return;}
-          let plan=null, planError='';try{plan=await api('/api/install',json({...payload,preview:true}));}catch(e){planError=e.message||String(e);}
+          let plan=null, planError='';try{plan=await post('/api/install',{...payload,preview:true});}catch(e){planError=e.message||String(e);}
           if(current()){this.result=result;this.runnerPlan=plan&&plan.registry;this.runnerPlanError=planError;this.runnerPreview=signature;}
         });
         if(run){this.$emit('changed');if(this.error)this.error+=' The command may have changed files before stopping. An inventory refresh was requested; inspect resulting files before retrying.';}
@@ -309,7 +309,7 @@
           skills: split(form.skills), targets: split(form.targets), native: {off: split(form.nativeOff)},
         };
         await this.task(async () => {
-          this.catalog = await api('/api/catalog/profiles', json(data));
+          this.catalog = await post('/api/catalog/profiles', data);
           this.profileBase = {name, value: this.catalog.profiles[name]};
           this.result = {message:'Profile metadata saved.'};
           this.$emit('changed');
@@ -334,15 +334,15 @@
       if(t.name&&t.scope&&t.path&&!seen.has(k)){seen.add(k);
       targets.push(t)}}if(!targets.length){this.error='No observed instances are available to enable.';
       return}this.planTargets=targets;
-      await this.task(async()=>{this.plan=await api('/api/batch/preview',json({operation:'enable',targets,to_scopes:[],force:false}))})},
+      await this.task(async()=>{this.plan=await post('/api/batch/preview',{operation:'enable',targets,to_scopes:[],force:false})})},
       async executePlan(){if(!this.plan||!this.plan.plan_id)return;
-      await this.task(async()=>{this.result=await api('/api/batch/execute',json({operation:'enable',plan_id:this.plan.plan_id,targets:this.planTargets,to_scopes:[],force:false}));
+      await this.task(async()=>{this.result=await post('/api/batch/execute',{operation:'enable',plan_id:this.plan.plan_id,targets:this.planTargets,to_scopes:[],force:false});
       this.plan=null;
       this.$emit('changed')})},
       loadTemplates(){this.read('/api/templates','templates')},
       async readTemplate(name){this.templatePreview=null;
       await this.read('/api/templates/'+enc(name),'templatePreview')},
-      async saveTemplate(){await this.task(async()=>{this.result=await api('/api/templates',json({name:this.templateName.trim(),body:this.templateBody||null}));
+      async saveTemplate(){await this.task(async()=>{this.result=await post('/api/templates',{name:this.templateName.trim(),body:this.templateBody||null});
       this.loadTemplates()})},
       builtInTemplate(){this.templatePreview={name:'Built-in default',body:'---\nname: {name}\ndescription: A concise one-line summary of what this skill does.\nmetadata:\n  category: uncategorized\n---\n\n# {name}\n\nExplain what the skill does, when it should be invoked, and how it behaves.\n'}},
       useTemplate(){if(!this.templatePreview)return;
@@ -351,7 +351,7 @@
       async createSkill(){await this.task(async()=>{const p={...this.skill};
       delete p.scope;
       for(const k of Object.keys(p))if(!p[k])delete p[k];
-      this.result=await api('/api/skills?scope='+enc(this.skill.scope),json(p));
+      this.result=await post('/api/skills?scope='+enc(this.skill.scope),p);
       this.$emit('changed')})},
       projectQuery(){return this.project.trim()?'&project='+enc(this.project.trim()):'';},
       changeProject(value){this.project=value;this.sequence++;this.loading={};this.error='';this.quality=null;this.qualityEnvelope=null;this.workspace=null;this.report=null;this.baselineMessage='';},
@@ -399,8 +399,8 @@
       async validate(){const r=this.records[Number(this.validateTarget)];
       if(!r)return;
       await this.task(async()=>{this.reportKind='validate';this.report=null;
-      await this.read('/api/validate','report',json({name:r.name,scope:r.scope}))})},
-      async validateNamed(){if(!this.validationName.trim())return;await this.task(async()=>{this.reportKind='validate';this.report=null;await this.read('/api/validate','report',json({name:this.validationName.trim(),scope:this.validationScope}));});},
+      await this.read('/api/validate','report',{name:r.name,scope:r.scope})})},
+      async validateNamed(){if(!this.validationName.trim())return;await this.task(async()=>{this.reportKind='validate';this.report=null;await this.read('/api/validate','report',{name:this.validationName.trim(),scope:this.validationScope});});},
       async loadWorkspace(){if(this.loading.workspace)return;this.workspace=null;this.report=null;const workspace=await this.read('/api/workspaces'+(this.project.trim()?'?project='+enc(this.project.trim()):''),'workspace');if(workspace)this.projectRoots=workspace.managed_roots||[];},
       async explain(){this.reportKind='consumer';
       this.report=null;
@@ -436,7 +436,7 @@
       return 'Before '+what+(p.model?' by '+p.model+(p.local?' (local)':''):'')+(p.request?': “'+p.request+'”':'')+kept;},
       async snapshotReview(s){const t=this.selected;
       if(!t||!s.snapshot_id)return;
-      await this.task(async()=>{const r=await api('/api/source-updates/reviews/from-snapshot',json({name:t.name,scope:t.scope,target_path:t.physical_path||t.path,snapshot_id:s.snapshot_id,external_scan:this.scanOption()}));
+      await this.task(async()=>{const r=await post('/api/source-updates/reviews/from-snapshot',{name:t.name,scope:t.scope,target_path:t.physical_path||t.path,snapshot_id:s.snapshot_id,external_scan:this.scanOption()});
       if(!this.alive||this.page!=='source-update'||this.selected!==t){if(r.review_id)await api('/api/source-updates/reviews/'+enc(r.review_id),{method:'DELETE'});
       throw Error('Target changed while the review was prepared. Review again.')}this.sourceTarget={name:t.name,scope:t.scope,path:t.physical_path||t.path};
       this.sourceReview=r;
@@ -448,7 +448,7 @@
       this.trust=false})},
       async applySource(){const t=this.sourceTarget;
       if(!t||!this.sourceReview||this.sourceReview.review_state!=='pending'||!this.sourceReview.validation||this.sourceReview.validation.valid!==true||!((this.sourceReview.comparison||{}).changed_files||[]).length||!this.trust)return;
-      await this.task(async()=>{this.sourceSuccess=await api('/api/source-updates/reviews/'+enc(this.sourceReview.review_id)+'/commit',json({name:t.name,scope:t.scope,target_path:t.path,approve:true}));
+      await this.task(async()=>{this.sourceSuccess=await post('/api/source-updates/reviews/'+enc(this.sourceReview.review_id)+'/commit',{name:t.name,scope:t.scope,target_path:t.path,approve:true});
       this.sourceReview=null;
       this.trust=false;
       this.$emit('changed')})},
@@ -516,12 +516,12 @@
         <div v-else class="tp-acts"><p class="tp-fine" role="alert">Could not read tool group settings.</p><button type="button" class="btn btn-line" @click="$emit('retry-tracking')">Retry settings</button></div>
       </template>
       <template v-else-if="page==='instances'">
-        <h1 class="h1" id="h1" tabindex="-1">Skill copies</h1>
-        <p class="lede">Select exact copies to manage files, tags and profiles.</p>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
+        <p class="lede">{{toolLede}}</p>
         <slot name="instances"></slot>
       </template>
       <template v-else-if="page==='doctor'">
-        <h1 class="h1" id="h1" tabindex="-1">Doctor</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Compare your library index with the files on disk and check the skill documents and settings Jackfield can read.</p>
         <div class="tp-acts">
           <button type="button" class="btn btn-ink" :aria-disabled="loading.doctorReport || null" @click="loadDoctor">{{error ? 'Try again' : doctorReport ? 'Run again' : 'Run Doctor'}}</button>
@@ -537,13 +537,13 @@
           </header>
           <p v-if="doctorSummary.partial" class="tp-fine">Some checks could not be completed. The report shows the evidence that was available.</p>
           <dl class="tp-dl">
-            <template v-if="doctorSummary.librarySkills !== null"><dt>Library on disk</dt><dd>{{pl(doctorSummary.librarySkills, 'skill')}}</dd></template>
-            <template v-if="doctorSummary.locations !== null"><dt>Skill locations</dt><dd>{{pl(doctorSummary.locations, 'location')}} reported<span v-if="doctorSummary.duplicates !== null"> · {{pl(doctorSummary.duplicates, 'name')}} found in more than one location</span></dd></template>
+            <template v-if="doctorSummary.librarySkills !== null"><dt>Library on disk</dt><dd>{{plural(doctorSummary.librarySkills, 'skill')}}</dd></template>
+            <template v-if="doctorSummary.locations !== null"><dt>Skill locations</dt><dd>{{plural(doctorSummary.locations, 'location')}} reported<span v-if="doctorSummary.duplicates !== null"> · {{plural(doctorSummary.duplicates, 'name')}} found in more than one location</span></dd></template>
             <template v-if="doctorSummary.observed !== null"><dt>Skill copies observed</dt><dd>{{fmtN(doctorSummary.observed)}}</dd></template>
             <template v-if="doctorSummary.findings !== null">
-              <dt>Skill checks</dt><dd>{{doctorSummary.findings === 0 ? 'No findings in the evidence checked' : pl(doctorSummary.findings, 'finding')}}<span v-if="doctorSummary.errors"> · {{pl(doctorSummary.errors, 'error')}}</span><span v-if="doctorSummary.warnings"> · {{pl(doctorSummary.warnings, 'warning')}}</span></dd>
+              <dt>Skill checks</dt><dd>{{doctorSummary.findings === 0 ? 'No findings in the evidence checked' : plural(doctorSummary.findings, 'finding')}}<span v-if="doctorSummary.errors"> · {{plural(doctorSummary.errors, 'error')}}</span><span v-if="doctorSummary.warnings"> · {{plural(doctorSummary.warnings, 'warning')}}</span></dd>
             </template>
-            <template v-if="doctorSummary.unavailable"><dt>Information not available</dt><dd>{{pl(doctorSummary.unavailable, 'item')}} could not be checked, including information about usage and loading.</dd></template>
+            <template v-if="doctorSummary.unavailable"><dt>Information not available</dt><dd>{{plural(doctorSummary.unavailable, 'item')}} could not be checked, including information about usage and loading.</dd></template>
           </dl>
           <p class="tp-fine">The index result covers the library index only. Skill checks count findings across copies and settings; the Skills table counts affected skill names, while Needs attention counts specific copy problems and split versions.</p>
           <p v-if="attentionCount" class="tp-fine"><a href="#/attention">Review Needs attention</a></p>
@@ -563,7 +563,7 @@
       </template>
 
       <template v-else-if="page==='install'">
-        <h1 class="h1" id="h1" tabindex="-1">Install</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Bring a skill in from the skills.sh registry, a package command, or a folder on this computer. Review each source before installing.</p>
         <div class="seg tp-tabs" role="group" aria-label="Install source">
           <button v-for="t in [['registry','Registry'],['runner','Package command'],['folder','Local folder']]" :key="t[0]" type="button" :aria-pressed="tab===t[0]" @click="switchInstallTab(t[0])">{{t[1]}}</button>
@@ -691,7 +691,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='profiles'">
-        <h1 class="h1" id="h1" tabindex="-1">Profiles</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">A named set of skills you want switched on together, for example “frontend work”. Applying one only turns on copies that already exist — it never installs or turns anything off.</p>
         <div class="tp-split">
           <section class="tp-list" aria-labelledby="tp-prof-h">
@@ -699,7 +699,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
             <template v-if="catalog">
               <p v-if="!Object.keys(catalog.profiles||{}).length" class="tp-empty">No profiles yet. Fill in the profile details to create one.</p>
               <ul class="tp-rows"><li class="v2-tool-row tp-prof" :class="{on: profile.name===name}" v-for="(p,name) in catalog.profiles" :key="name">
-                <span class="tp-row-main"><strong>{{name}}</strong><small>{{pl((p.skills||[]).length,'skill')}}<template v-if="p.description"> · {{p.description}}</template></small></span>
+                <span class="tp-row-main"><strong>{{name}}</strong><small>{{plural((p.skills||[]).length,'skill')}}<template v-if="p.description"> · {{p.description}}</template></small></span>
                 <span class="tp-acts"><button class="btn btn-line btn-sm" @click="previewProfile(name)">Preview</button><button class="btn btn-soft btn-sm" :disabled="busy" @click="editProfile(name,p)">Edit</button><button class="btn btn-danger btn-sm" :disabled="busy" @click="deleteProfile(name)" :aria-label="'Delete '+name">Delete</button></span>
               </li></ul>
             </template>
@@ -755,7 +755,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='templates'">
-        <h1 class="h1" id="h1" tabindex="-1">Templates</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Starting documents for new skills. Saving a template does not create a skill.</p>
         <div class="tp-split">
           <section class="tp-list" aria-labelledby="tp-tl-h">
@@ -795,7 +795,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='quality'">
-        <h1 class="h1" id="h1" tabindex="-1">Quality</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">What the files say about your skills: broken documents, weak descriptions, copies that drifted apart. It does not certify safety or which copy an agent loads.</p>
         <section-jumps v-if="quality" :sections="qualitySections"></section-jumps>
         ${projectPicker('loadQuality')}
@@ -942,7 +942,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='workspaces'">
-        <h1 class="h1" id="h1" tabindex="-1">Where agents look</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Where each agent looks for skills, and what a given project folder adds. This is declared evidence — which copy an agent actually loads stays unknown.</p>
         ${projectPicker('loadWorkspace')}
         <template v-if="workspace">
@@ -991,7 +991,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='settings'">
-        <h1 class="h1" id="h1" tabindex="-1">Settings</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Appearance and scanning are stored in this browser only.</p>
         <section class="card tp-panel" aria-labelledby="tp-track-h">
           <h2 id="tp-track-h">What to track</h2>
@@ -1027,7 +1027,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       </template>
 
       <template v-else-if="page==='source-update'">
-        <h1 class="h1" id="h1" tabindex="-1">Update from folder</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Replace one exact copy of a skill with a newer folder, after reviewing every change. A snapshot of the whole folder is kept so you can roll back.</p>
         <ol class="tp-steps">
           <li :class="{done: !!selected}">
@@ -1052,7 +1052,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
             <h2>Review and apply</h2>
             <section class="card tp-panel" aria-label="Review candidate">
               <header class="tp-panel-h"><div><p>Review {{sourceReview.review_id||'not persisted'}} · expires {{when(sourceReview.review_expires_at)}}</p></div><span :class="['pill', sourceReview.validation && sourceReview.validation.valid ? 'ok':'bad']">{{sourceReview.validation && sourceReview.validation.valid ? 'Valid' : 'Blocked'}}</span></header>
-              <h3>Changes <span class="tp-count">{{pl(((sourceReview.comparison||{}).changed_files||[]).length,'file')}}</span></h3>
+              <h3>Changes <span class="tp-count">{{plural(((sourceReview.comparison||{}).changed_files||[]).length,'file')}}</span></h3>
               <p v-if="!((sourceReview.comparison||{}).changed_files||[]).length" class="tp-empty">No file changes — nothing to apply.</p>
               <details v-for="change in ((sourceReview.comparison||{}).changed_files||[])" :key="change.path" class="tp-more"><summary><span :class="['tp-chg', change.status]">{{human(change.status)}}</span> <span class="tp-mono">{{change.path}}</span><span v-if="change.diff_truncated" class="tp-count"> · diff truncated</span></summary><p class="tp-fine">{{change.explanation}}</p><pre v-if="change.diff">{{change.diff}}</pre></details>
               <ai-briefing v-if="((sourceReview.comparison||{}).changed_files||[]).length" kind="update" :review-id="sourceReview.review_id"></ai-briefing>

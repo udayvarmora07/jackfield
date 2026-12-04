@@ -6,7 +6,7 @@
   const Domain = window.SkillManagerDomain;
   const consumers = new Set(["claude-code", "codex", "cursor", "opencode", "gemini", "commandcode"]);
   const sourceStatuses = new Set(["ok", "missing", "unobserved"]);
-  const blocks = new Set(["off", "disabled", "deny"]);
+  const blocks = window.SkillsV2Model.settingBlocks;
   const permits = new Set(["on", "enabled", "allow", "ask"]);
   const rows = [
     { id: "found", label: "Found", help: "There is a skill folder with a skill file." },

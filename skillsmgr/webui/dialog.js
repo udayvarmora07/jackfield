@@ -136,7 +136,7 @@ Jack.feature({
         text: row.text, expected: row.should_trigger ? name : null,
       }));
       if (prompts.length) {
-        try { await post("/api/ai/prompt-sets", { scope: d.form.scope, prompts }); }
+        try { await window.JackfieldAi.savePromptSet(d.form.scope, prompts); }
         catch (error) { return "Skill created. Test cases could not be saved. " + this.friendly(error.message); }
       }
     },
