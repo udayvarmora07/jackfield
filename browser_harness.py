@@ -36,12 +36,7 @@ VIEWPORTS = ((320, 700), (400, 800), (640, 900), (900, 800), (1280, 900), (1440,
 
 
 def _executable_diagnostics(name: str) -> str:
-    """Explain why no trusted PATH match exists for *name*.
-
-    ``trusted_executable`` fails closed and returns ``None`` without saying
-    which check rejected the candidate, so a CI runner that fails this way
-    looks identical to a machine with nothing installed.
-    """
+    """Explain why no trusted PATH match exists for *name*; ``trusted_executable`` does not say."""
     lines: list[str] = []
     resolved_which = shutil.which(name)
     if not resolved_which:
@@ -70,7 +65,6 @@ def chrome_executable() -> str:
 
 
 def node_executable() -> str:
-    """Return a trusted Node executable for the small CDP client."""
     path = trusted_executable("node", which=shutil.which)
     if path:
         return path
@@ -81,11 +75,8 @@ def node_executable() -> str:
 
 
 def _chrome_stderr(log) -> str:
-    """Return Chrome's own explanation of a startup failure.
-
-    A crash dump is thousands of lines long and buries the one line that says
-    why, so prefer the diagnostic lines (CHECK failures, fatal messages, and
-    zygote/sandbox/namespace complaints) and fall back to the tail of the log.
+    """A crash dump buries the cause: prefer CHECK failures, fatal messages and
+    zygote/sandbox/namespace complaints, else the tail of the log.
     """
     try:
         log.flush()
@@ -106,7 +97,6 @@ def _chrome_stderr(log) -> str:
             line,
         )
     ]
-    # Drop the stack frames that follow the message so the cause is readable.
     trimmed: list[str] = []
     for line in interesting:
         if line.startswith("#"):
@@ -118,12 +108,8 @@ def _chrome_stderr(log) -> str:
 
 def _devtools_port(process: subprocess.Popen[str], profile: Path, timeout: float = 30.0,
                    log=None) -> int:
-    """Return the DevTools port Chrome actually bound.
-
-    Chrome writes the port it bound to ``DevToolsActivePort`` inside its
-    profile directory. Letting the OS choose the port (``--remote-debugging-
-    port=0``) and reading that file keeps the probe working when 9222 is taken
-    and gives a cold runner more than a few seconds to start Chrome.
+    """Chrome writes the port it bound to ``DevToolsActivePort`` in its profile directory;
+    ``--remote-debugging-port=0`` lets the OS choose it.
     """
     port_file = profile / "DevToolsActivePort"
     deadline = time.monotonic() + timeout
@@ -157,7 +143,6 @@ def _run_probe(
     url: str, width: int, height: int, port: int,
     screenshot: Path | None = None, scenario: str = "populated",
 ) -> dict:
-    """Use Chrome's remote debugging endpoint through a tiny Node CDP client."""
     script = r"""
 const http = require('http');
 if (typeof globalThis.WebSocket !== 'function') {
@@ -312,19 +297,8 @@ function getJson(path) { return new Promise((resolve, reject) => { const req=htt
 
 
 def _stop_process(process: subprocess.Popen[str], label: str, timeout: float = 20.0) -> None:
-    """Terminate a child and reap it, without ever raising from cleanup.
-
-    The harness used to do `chrome.terminate(); chrome.wait(timeout=5)` in its
-    `finally` block. On a busy shared runner Chrome routinely needs longer than
-    five seconds to exit after SIGTERM, and `Popen.wait` raises
-    `TimeoutExpired` when it does — from a cleanup path, which then *replaced
-    the real result*. A run that had passed every probe was reported as a
-    failure on 2026-10-06 for exactly this reason, and the traceback pointed
-    at the harness rather than at the product.
-
-    Cleanup must not be able to fail a run. Escalate TERM -> KILL, wait
-    generously, and swallow anything that is still wrong, because a browser
-    that will not die is worth a warning and not worth a red build.
+    """Cleanup must not fail a run: ``Popen.wait`` raises ``TimeoutExpired`` when Chrome is
+    slow to exit after SIGTERM. Escalate TERM -> KILL and swallow whatever is left.
     """
     if process.poll() is not None:
         return
@@ -344,19 +318,8 @@ def _stop_process(process: subprocess.Popen[str], label: str, timeout: float = 2
 
 
 def _launch_chrome(profile: Path, log, attempts: int = 3, timeout: float = 30.0):
-    """Start Chrome and wait for its DevTools endpoint, retrying on failure.
-
-    Chrome intermittently fails to bring the endpoint up on a shared CI
-    runner — the observed symptom is a dbus parse error followed by
-    "Chrome DevTools endpoint did not start" 30 seconds later. The job passed
-    on the next run with byte-identical code, which makes it an environment
-    flake rather than a product fault.
-
-    A gate that fails at random is not a gate; it is a coin flip that people
-    learn to re-run. One retry costs a few seconds and turns a known flake
-    into a non-event, and the escalation to three attempts keeps a genuinely
-    broken browser broken rather than papering over it.
-    """
+    """Chrome intermittently fails to bring the endpoint up on shared CI (a dbus parse error,
+    then a 30 second timeout), so a failed start is retried."""
     command = [
         chrome_executable(), "--headless=new", "--disable-gpu", "--disable-dev-shm-usage",
         "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
@@ -427,8 +390,6 @@ def run() -> int:
         store.create("recoverable-probe", "A recoverable fixture skill")
         store.remove("recoverable-probe")
         store.create("long-context-skill-name-for-responsive-proof", "A deliberately long description that checks wrapping and reflow without hiding the action text on narrow screens.", body="# Long context\n\nThis fixture keeps the overview and Library honest at narrow widths.\n")
-        # Scope fixtures use the existing filesystem adapter so aggregate
-        # observations exercise the same path as a real installation.
         from skillsmgr import scopes
 
         from skillsmgr.context import bound_store
@@ -446,11 +407,8 @@ def run() -> int:
         server = WebAppServer(store, port=0)
         server_thread = start_server_thread(server)
         profile = Path(directory) / "chrome"
-        # Chrome's stderr is captured rather than discarded.  When the browser
-        # cannot start, "Chrome exited before DevTools became available" on its
-        # own does not say why -- and this job had been skipped long enough that
-        # its first real execution failed without a diagnosable cause.  The
-        # sandbox stays enabled (SEC-15); only the reporting changes.
+        # Chrome's stderr is captured: "exited before DevTools became available" alone does
+        # not say why. The sandbox stays enabled (SEC-15).
         chrome_log = open(Path(directory) / "chrome.stderr.log", "w+", encoding="utf-8")
         chrome, port = _launch_chrome(profile, chrome_log)
         try:
@@ -469,8 +427,6 @@ def run() -> int:
                 for scenario in ("scope-failure", "inventory-failure", "unavailable-root")
             }
 
-            # Repoint HOME and the manager data directory to a separate empty
-            # fixture so the empty-state browser path is observed end to end.
             empty_home = root / "empty-home"
             empty_data = root / "empty-data"
             empty_home.mkdir(parents=True, exist_ok=True)
