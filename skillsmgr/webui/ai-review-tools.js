@@ -23,10 +23,9 @@
       <p class="tp-fine">Uses excerpts from the comparison above, up to 12,000 characters per copy.</p>
       <button type="button" class="btn btn-line btn-sm" :disabled="busy" @click="request(true)">Preview AI request</button>
       <p v-if="busy" role="status">Preparing explanation…</p><p v-if="error" class="state-note err" role="alert">{{ error }}</p>
-      <div v-if="estimate && key === inputKey && !result" class="ai-confirm">
-        <p v-for="(line,i) in egressLines(estimate.egress)" :key="i">{{ line }}</p><p>{{ estimate.run.model }} at <code>{{ estimate.destination }}</code>.</p>
-        <button type="button" class="btn btn-ink btn-sm" :disabled="busy" @click="request(false)">Explain changes</button>
-      </div>
+      <ai-confirm v-if="estimate && key === inputKey && !result" :estimate="estimate" :busy="busy" label="" small no-cancel send="Explain changes" @send="request(false)">
+        <p>{{ estimate.run.model }} at <code>{{ estimate.destination }}</code>.</p>
+      </ai-confirm>
       <div v-if="result && key === inputKey" class="ai-confirm">
         <p v-if="!result.changes.length">The model returned no changes with a matching quote.</p>
         <p v-for="(change, i) in result.changes" :key="i">{{ change.text }} <b>{{ change.file === 'before' ? fromLabel : toLabel }}</b> <q>{{ change.quote }}</q></p>
@@ -120,10 +119,9 @@
       </div>
       <p v-if="busy" role="status">Preparing comparison…</p>
       <p v-if="error" class="state-note err" role="alert">{{ error }}</p>
-      <div v-if="estimate && key === inputKey && !result" class="ai-confirm">
-        <p v-for="(line,i) in egressLines(estimate.egress)" :key="i">{{ line }}</p><p>{{ estimate.calls_planned }} calls to {{ estimate.run.model }}<template v-if="estimate.comparison_model"> and {{ estimate.comparison_model }}</template> at <code>{{ estimate.destination }}</code>.</p>
-        <button type="button" class="btn btn-ink btn-sm" :disabled="busy" @click="request(false)">Run comparison</button>
-      </div>
+      <ai-confirm v-if="estimate && key === inputKey && !result" :estimate="estimate" :busy="busy" label="" small no-cancel send="Run comparison" @send="request(false)">
+        <p>{{ estimate.calls_planned }} calls to {{ estimate.run.model }}<template v-if="estimate.comparison_model"> and {{ estimate.comparison_model }}</template> at <code>{{ estimate.destination }}</code>.</p>
+      </ai-confirm>
       <template v-if="result && key === inputKey">
         <p class="tp-fine">{{ result.run.model }} · evidence {{ result.run_id }}</p>
         <p v-if="result.alternate_error" class="tp-fine" role="status">{{ result.comparison_model }} did not finish: {{ result.alternate_error }} Results from {{ result.run.model }} are kept.</p>

@@ -7,7 +7,7 @@ const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const { api, post, enc } = Domain;
 const Router = Jack.router;
-const { plural, stripFrontmatter, validName } = Model;
+const { plural, stripFrontmatter, validName, metadataOf } = Model;
 
 Jack.feature({
   data() {
@@ -79,6 +79,12 @@ Jack.feature({
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     },
 
+    newSkillLeaveGuard(next) {
+      const draft = this.$refs.newSkill;
+      if (!draft?.dirty) return null;
+      return { title: "Discard this skill draft?", lines: ["The draft is still open."],
+        cancel: "Keep editing", confirm: "Discard draft", onConfirm: () => { draft.finish(); Router.go(next.href); } };
+    },
     createDraftDirty() {
       const d = this.dialog;
       if (!d?.formBaseline) return false;
@@ -106,20 +112,38 @@ Jack.feature({
       return { scope: form.scope, name: form.name.trim(), brief: author.brief.trim(),
         context: author.context, verify: false, estimate, plan: estimate ? undefined : author.estimate?.plan };
     },
+    /* Preview, then send the same inputs, for an AI request in a dialog. `state`
+     * holds that request's estimate, key, result, pending and error. An answer for
+     * changed inputs or a closed dialog is dropped, and `discard` retires whatever
+     * the server staged for a dropped or replaced one. */
+    async previewOrSend(state, estimate, { url, input, accept, discard }) {
+      const d = this.dialog;
+      const key = JSON.stringify(input(true));
+      const current = () => this.dialog === d && key === JSON.stringify(input(true));
+      state.pending = true; state.error = "";
+      try {
+        const previous = state.result;
+        state.result = null;
+        if (previous && discard) {
+          await discard(previous);
+          if (!current()) return;
+        }
+        const result = await post(url, input(estimate));
+        if (!current()) { await discard?.(result); return; }
+        if (estimate) { state.estimate = result; state.key = key; }
+        else accept(result);
+      } catch (error) { if (this.dialog === d) state.error = this.friendly(error.message); }
+      finally { state.pending = false; }
+    },
     async requestAuthorDraft(estimate) {
       const d = this.dialog, a = d.author;
       if (!a.brief.trim() || a.pending) return;
-      const key = JSON.stringify(this.authorInput(true));
+      if (!estimate && JSON.stringify(this.authorInput(true)) !== a.key) {
+        a.estimate = null; a.error = "Preview the request again after changing its inputs."; return;
+      }
       const revision = JSON.stringify(d.form);
-      if (!estimate && key !== a.key) { a.estimate = null; a.error = "Preview the request again after changing its inputs."; return; }
-      a.pending = true; a.error = ""; a.result = null;
-      try {
-        const result = await post("/api/ai/draft-skill", this.authorInput(estimate));
-        if (this.dialog !== d || key !== JSON.stringify(this.authorInput(true))) return;
-        if (estimate) { a.estimate = result; a.key = key; }
-        else { a.result = result; a.revision = revision; }
-      } catch (error) { if (this.dialog === d) a.error = this.friendly(error.message); }
-      finally { a.pending = false; }
+      await this.previewOrSend(a, estimate, { url: "/api/ai/draft-skill", input: (preview) => this.authorInput(preview),
+        accept: (result) => { a.result = result; a.revision = revision; } });
     },
     useAuthorDraft() {
       const { form, author } = this.dialog;
@@ -153,12 +177,12 @@ Jack.feature({
       const first = this.createTargets.find((x) => !x.library) || this.createTargets[0];
       const target = this.createTargets.find((x) => x.id === prefill.scope);
       this.openDialog({
-        title: "New skill", form: { name: prefill.name || "", desc: prefill.description || "", scope: target ? target.id : first ? first.id : "global", category:prefill.category || "",version:prefill.version || "",license:prefill.license || "",compatibility:prefill.compatibility || "",allowed_tools:prefill.allowed_tools || "",body:typeof prefill.body === "string" ? prefill.body : "## When to use\n\nDescribe the situations where an agent should use this skill.\n\n## Steps\n\n1. \n",template:"" }, confirm: "Create skill",
+        title: "New skill", form: { name: prefill.name || "", desc: prefill.description || "", scope: target ? target.id : first ? first.id : "global", ...metadataOf(prefill),body:typeof prefill.body === "string" ? prefill.body : "## When to use\n\nDescribe the situations where an agent should use this skill.\n\n## Steps\n\n1. \n",template:"" }, confirm: "Create skill",
         author: { brief: "", context: "", estimate: null, key: "", result: null, revision: "", cases: [], pending: false, error: "" },
         onConfirm: async (d) => {
           const f = d.form, visit = this.screenVisit; this.busy = true;
           try {
-            await post("/api/skills?scope=" + enc(f.scope), { name: f.name.trim(), description: f.desc.trim(), category:f.category,version:f.version,license:f.license,compatibility:f.compatibility,allowed_tools:f.allowed_tools,body:f.body.replaceAll("{name}",f.name.trim()) });
+            await post("/api/skills?scope=" + enc(f.scope), { name: f.name.trim(), description: f.desc.trim(), ...metadataOf(f), body:f.body.replaceAll("{name}",f.name.trim()) });
             this.dialog=null;
             this.$refs.newSkill?.finish();
             const warning = await this.saveAuthorCases(d, f.name.trim());
@@ -189,9 +213,7 @@ Jack.feature({
     useDraft(draft) {
       if (!draft || typeof draft !== "object") return;
       this.openCreate({
-        scope: draft.scope, name: draft.name, description: draft.description, body: draft.body,
-        category: draft.category, version: draft.version, license: draft.license,
-        compatibility: draft.compatibility, allowed_tools: draft.allowed_tools,
+        scope: draft.scope, name: draft.name, description: draft.description, body: draft.body, ...metadataOf(draft),
       });
     },
     async loadCreateTemplate(initial = false) {

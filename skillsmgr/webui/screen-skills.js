@@ -9,6 +9,7 @@ window.Jackfield.register((app) => {
       rows: { type: Array, default: () => [] },
       agents: { type: Array, default: () => [] },
       panel: { default: null },
+      panelListeners: { type: Object, default: () => ({}) },
       selected: { default: null },
       loading: Boolean,
       trackingNotices: { type: Array, default: () => [] },
@@ -27,9 +28,8 @@ window.Jackfield.register((app) => {
       attentionDetail: String,
       sheetViewport: Boolean,
     },
-    emits: ["select", "primary", "open-skill", "close-panel", "manage-agents", "first-launch-done",
-      "refresh", "view-change", "tracking-action", "choose-camp", "confirm", "look-again",
-      "open-folder", "why", "cancel-preview", "batch", "compare-split", "confirm-stop"],
+    emits: ["select", "open-skill", "close-panel", "manage-agents", "first-launch-done",
+      "refresh", "view-change", "tracking-action", "batch"],
     data() {
       return { query: "", onlyAttention: false, limit: 50, place: "", sort: "name",
         focusRow: 0, focusCol: 0, menu: null, panelFocus: false, narrow: false,
@@ -436,11 +436,8 @@ window.Jackfield.register((app) => {
         </div>
         <div v-if="sheet" class="jf-panel-scrim" aria-hidden="true" @click.self="closePanel"></div>
         <jf-side-panel v-if="panel" :panel="panel" :modal="sheet" :focus-heading="panelFocus" @close="closePanel"
-          @primary="$emit('primary')" @open-skill="$emit('open-skill', panel.skill)" @choose-camp="$emit('choose-camp', $event)"
-          @confirm="$emit('confirm')" @look-again="$emit('look-again')" @open-folder="$emit('open-folder')"
-          @compare-split="$emit('compare-split')" @confirm-stop="$emit('confirm-stop')"
-          @camp-hover="campHover = $event" @camp-focus="campFocus = $event"
-          @why="$emit('why')" @cancel-preview="$emit('cancel-preview')"></jf-side-panel>
+          @open-skill="$emit('open-skill', panel.skill)" @camp-hover="campHover = $event" @camp-focus="campFocus = $event"
+          v-on="panelListeners"></jf-side-panel>
       </div>
     </section>`,
   });

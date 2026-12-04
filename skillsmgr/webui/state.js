@@ -2,11 +2,10 @@
 "use strict";
 
 (function () {
-  const { api, post } = window.SkillManagerDomain;
+  const { api, post, batchPlan } = window.SkillManagerDomain;
   const Model = window.SkillsV2Model;
   const { markRaw } = Vue;
   const registrations = [];
-  const postPlan = (path, body) => post("/api/batch/" + path, body);
   const targetOf = (copy) => ({ name: copy.name, scope: copy.scope, physical_path: copy.path });
   const keyOf = (name, scope) => JSON.stringify([name, scope]);
   const recordPath = (row) => row.physical_path || row.path;
@@ -32,13 +31,13 @@
   }
 
   async function makePlan(operation, copies, toScopes = [], force = false) {
-    const input = { operation, targets: copies.map(targetOf), to_scopes: toScopes, force };
-    const plan = await postPlan("preview", input);
+    const batch = await batchPlan({ operation, targets: copies.map(targetOf), to_scopes: toScopes, force });
+    const { plan } = batch;
     if (!plan.plan_id || plan.targets.length !== copies.length ||
         !copies.every((copy, index) => matchesEvidence(plan.targets[index], copy))) {
       throw new Error("A copy changed since the table loaded. Refresh and review it again.");
     }
-    return { input, plan, execute: () => postPlan("execute", { ...input, plan_id: plan.plan_id }) };
+    return batch;
   }
 
   const planResult = (result) => result.results || [];

@@ -454,12 +454,6 @@
     while (j < m) out.push({ t: "add", x: b[j++] });
     return includeEmpty ? out : out.filter((l) => l.x.trim());
   }
-  /* Only changed lines, plus one line of context before each change. */
-  function changes(fromBody, toBody) {
-    const d = diffLines(String(fromBody).split("\n"), String(toBody).split("\n"));
-    return d.filter((l, i) => l.t !== "same" || (d[i + 1] && d[i + 1].t !== "same" && (!d[i - 1] || d[i - 1].t === "same")));
-  }
-
   /* Preserve Markdown, whitespace and document line numbers. A replacement
    * occupies one row in split view, with its deletion first in unified view. */
   function documentPreview(before, after, limit = 48) {
@@ -507,7 +501,6 @@
     return D.renderMarkdown(src, { liveLinks: false, marks });
   }
 
-  const ACRONYMS = { sql: "SQL", api: "API", pr: "PR", k8s: "K8s", a11y: "Accessibility", ui: "UI", ux: "UX", css: "CSS", ci: "CI", cd: "CD", aws: "AWS" };
   /* The canonical skill-name rule, as the backend enforces it. */
   const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
   const validName = (n) => typeof n === "string" && n.length <= 64 && NAME_RE.test(n);
@@ -639,8 +632,6 @@
     ]),
   ]);
 
-  const titleCase = (n) => String(n).split("-").map((w, i) => ACRONYMS[w.toLowerCase()] || (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(" ");
-
   /* Saved browser baselines compare observed primary documents only. Absence
    * from either scan is not proof of deletion, health, or package contents. */
   const documentBaseline = (() => {
@@ -750,10 +741,16 @@
     return { id, name, initials: initialsOf(name), mark: markFor(id) };
   }
 
+  /* The optional frontmatter fields a SKILL.md form edits, with their labels. */
+  const metadataFields = Object.freeze({ category: "Category", version: "Version", license: "License",
+    compatibility: "Compatibility", allowed_tools: "Allowed tools" });
+  const metadataOf = (source) => Object.fromEntries(Object.keys(metadataFields).map((key) => [key, source[key] || ""]));
+
   window.SkillsV2Model = Object.freeze({
-    agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, titleCase, homePath, BATCH_LIMIT, build, STATUS, BROKEN_WHY, validName,
+    metadataFields, metadataOf,
+    agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, homePath, BATCH_LIMIT, build, BROKEN_WHY, validName,
     tableAgents, squareCamps, squareStatus, squareStatuses, squareLabels, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolAvailable, toolAlwaysAvailable, toolGroupAvailable, toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
-    diffLines, changes, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
+    diffLines, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
   });
 })();

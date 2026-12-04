@@ -20,6 +20,8 @@ Jack.feature({
       readerResult: null, readerGeneration: 0, readerSnapshots: [], readerSnapshotsError: "", readerSnapshotsGeneration: 0 };
   },
   computed: {
+    /* A description longer than about four reader lines is folded so the
+     * document itself starts above the fold on a 768px-tall laptop. */
     leadLong() { return (this.refCopy?.description || this.skill?.description || "").length > 360; },
     skill() { return this.m && this.route.page === "skill" ? this.m.byName.get(this.route.name) || null : null; },
     readerCompareCopies() {
@@ -237,6 +239,12 @@ Jack.feature({
         if (gen === this.historyGen) this.skillHistory = (Array.isArray(rows) ? rows : []).slice(0, 3);
       } catch (e) { if (gen === this.historyGen) this.skillHistoryError=this.friendly(e.message); }
     },
+    /* ----- documents (fetched only where a view needs one) -----
+     * The list request omits document bodies; this fetches one lazily. The
+     * cache key includes the observed content hash, so a changed document
+     * always refetches, and two callers asking for the same copy share one
+     * request. A body is never assumed loaded: `bodyLoaded` tells an empty
+     * document from one that has not been read yet. */
     bodyKey(c) { return JSON.stringify([c?.scope, c?.name, c?.path, c?.hash]); },
     /* `key in` goes through the reactive proxy's tracked `has` trap;
      * Object.prototype.hasOwnProperty.call does not, so a computed that read

@@ -3,7 +3,7 @@
  * explicit "Use this description" action, which goes through the ordinary
  * PATCH edit route (snapshot + Undo in Recovery). */
 (function () {
-  const { api, enc, post } = window.SkillManagerDomain;
+  const { api, enc, post, discardReview } = window.SkillManagerDomain;
   const { savePromptSet, confirmedRequest } = window.JackfieldAi;
   const scopeChoice = (s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id });
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
@@ -73,7 +73,7 @@
   };
 
   const AiCenter = {
-    props: { page: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object },
+    props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object },
     emits: ["changed", "use-draft", "open-source-review", "open-record"],
     data() {
       return {
@@ -205,9 +205,6 @@
       /* The page's one-line purpose, from the shared tool catalog, so a page
        * reached with AI off still says what it is for. */
       toolItem(id) { return window.SkillsV2Model.toolItem(id); },
-      egressLines: window.JackfieldAi.egressLines,
-      toolName(id) { return this.toolItem(id)?.name || ""; },
-      toolLede(id) { return this.toolItem(id)?.text || ""; },
       pct,
       fmt(n) { return n == null ? "–" : window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
       relationTone(r) { return { "same-purpose": "bad", overlapping: "warn", uncertain: "note", distinct: "ok" }[r] || "off"; },
@@ -316,7 +313,7 @@
       async cancelConciseReview(result) {
         const review = result && result.review;
         if (!review || !review.review_id || review.review_state !== "pending") return;
-        try { await api("/api/source-updates/reviews/" + enc(review.review_id), { method: "DELETE" }); }
+        try { await discardReview(review.review_id); }
         catch (e) { this.error = "Could not cancel an unused review: " + ((e && e.message) || String(e)); }
       },
       conciseBody(estimate) { const t = this.conciseTarget; return { scope: this.conciseScope, name: this.conciseName, target_path: t && t.path, estimate }; },
@@ -360,11 +357,8 @@
         if (!this.canUseDraft) return;
         const draft = this.draftResult.draft || {};
         if (!["name", "description", "body"].every((key) => typeof draft[key] === "string")) return;
-        this.$emit("use-draft", {
-          scope: this.draftResult.scope, name: draft.name, description: draft.description, body: draft.body,
-          category: draft.category, version: draft.version, license: draft.license,
-          compatibility: draft.compatibility, allowed_tools: draft.allowed_tools,
-        });
+        // The receiver takes the fields the New skill form has and ignores the rest.
+        this.$emit("use-draft", { ...draft, scope: this.draftResult.scope });
       },
       stolenPromptText(prompt) {
         if (typeof prompt === "string") return prompt;
@@ -518,7 +512,7 @@
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working… model calls can take a minute.</p>
 
       <template v-if="page==='ai-settings'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Connect your own model to test and improve how agents pick your skills. Off until you choose a provider.</p>
         <section class="card tp-panel" aria-labelledby="ai-conn-h">
           <header class="tp-panel-h"><h2 id="ai-conn-h">Model connection</h2>
@@ -560,8 +554,8 @@
       </template>
 
       <template v-else-if="!configured && settings && !toolItem(page)?.localFirst">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) || 'AI assist' }}</h1>
-        <p class="lede">{{ toolLede(page) }}</p>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName || 'AI assist' }}</h1>
+        <p class="lede">{{ toolLede }}</p>
         <section class="card tp-panel ai-off" aria-labelledby="ai-off-h">
           <h2 id="ai-off-h">Connect a model to use this tool</h2>
           <ol class="ai-steps">
@@ -573,7 +567,7 @@
       </template>
 
       <template v-else-if="page==='ai-trigger'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Simulate which skill your configured model selects for a request, using an observed list of skill names and descriptions.</p>
         <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
         <section class="card tp-panel" aria-labelledby="ai-tt-h">
@@ -647,7 +641,7 @@
       </template>
 
       <template v-else-if="page==='ai-concise'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Ask for a shorter primary document. Any new reference files and the exact folder change go through the normal source-update review.</p>
         <section class="card tp-panel" aria-labelledby="ai-concise-form-h">
           <h2 id="ai-concise-form-h">Choose the exact skill copy</h2>
@@ -685,7 +679,7 @@
       </template>
 
       <template v-else-if="page==='ai-draft'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Describe a task or workflow. The draft is checked and tested against the selected scope before it can fill the New skill form.</p>
         <section class="card tp-panel" aria-labelledby="ai-draft-h">
           <h2 id="ai-draft-h">Describe the skill</h2>
@@ -733,7 +727,7 @@
       </template>
 
       <template v-else-if="page==='ai-explain'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">The pattern scanner runs first, without AI, over one installed skill. Your model then gives a second opinion on each finding. An opinion is shown beside its finding and never changes its severity; calling something a false positive needs a quote from the file.</p>
         <section class="card tp-panel" aria-labelledby="ai-ex-h">
           <h2 id="ai-ex-h">Choose a skill</h2>
@@ -753,8 +747,9 @@
           <template v-if="!explained.clean && !explained.opinions">
             <p v-if="!configured" class="tp-fine">For an optional second opinion, <a href="#/advanced/ai-settings">connect a model</a>.</p>
             <div v-else-if="!previewCurrent('explain')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('explain')">Preview AI request</button></div>
-            <template v-else><p v-for="(line,i) in (explainEstimate.egress||[])" :key="i" class="tp-fine">{{ line }} About {{ fmt(explainEstimate.run.estimated_input_tokens) }} tokens to {{ explainEstimate.run.model }} at <code>{{ explainEstimate.destination }}</code>.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('explain')">Send for a second opinion</button></div></template>
+            <ai-confirm v-else :estimate="explainEstimate" :busy="busy" label="" no-cancel send="Send for a second opinion" @send="send('explain')">
+              <p class="tp-fine">About {{ fmt(explainEstimate.run.estimated_input_tokens) }} tokens to {{ explainEstimate.run.model }} at <code>{{ explainEstimate.destination }}</code>.</p>
+            </ai-confirm>
           </template>
           <p v-if="explained.uncited_demoted" class="tp-fine">{{ explained.uncited_demoted }} false-positive claim(s) without a matching quote were shown as “no clear opinion”.</p>
           <p v-if="explained.dropped_opinions" class="tp-fine">{{ explained.dropped_opinions }} opinion(s) about findings that do not exist were dropped.</p>
@@ -762,7 +757,7 @@
       </template>
 
       <template v-else-if="page==='ai-port'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Before copying a skill to another agent: which of its settings that agent does not document, and which parts of its text assume a particular agent. The facts are found without AI; your model only explains them.</p>
         <section class="card tp-panel" aria-labelledby="ai-po-h">
           <h2 id="ai-po-h">Choose a skill and a target</h2>
@@ -781,8 +776,9 @@
           <template v-if="!ported.portable && !ported.notes">
             <p v-if="!configured" class="tp-fine">For optional explanations, <a href="#/advanced/ai-settings">connect a model</a>.</p>
             <div v-else-if="!previewCurrent('port')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('port')">Preview AI request</button></div>
-            <template v-else><p v-for="(line,i) in (portEstimate.egress||[])" :key="i" class="tp-fine">{{ line }} About {{ fmt(portEstimate.run.estimated_input_tokens) }} tokens to {{ portEstimate.run.model }} at <code>{{ portEstimate.destination }}</code>.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('port')">Send and explain</button></div></template>
+            <ai-confirm v-else :estimate="portEstimate" :busy="busy" label="" no-cancel send="Send and explain" @send="send('port')">
+              <p class="tp-fine">About {{ fmt(portEstimate.run.estimated_input_tokens) }} tokens to {{ portEstimate.run.model }} at <code>{{ portEstimate.destination }}</code>.</p>
+            </ai-confirm>
           </template>
           <p v-if="ported.summary" class="tp-fine">{{ ported.summary }}</p>
           <p v-if="ported.dropped_notes" class="tp-fine">{{ ported.dropped_notes }} note(s) about things not in the facts were dropped.</p>
@@ -790,7 +786,7 @@
       </template>
 
       <template v-else-if="page==='ai-ask'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Describe a task in your own words and get the skills that fit it. Every suggested skill is checked against your real library.</p>
         <section class="card tp-panel" aria-labelledby="ai-ask-h">
           <h2 id="ai-ask-h" class="sr-only">Question</h2>
@@ -801,11 +797,9 @@
             <p class="tp-fine">Sends your question with skill names and the first 300 characters of each description; never skill bodies. At most 300 skills, narrowed by matching words first.</p>
             <div class="tp-acts"><button class="btn btn-ink" type="submit" :disabled="busy || !question.trim()">Preview AI request</button></div>
           </form>
-          <div class="ai-confirm" v-if="previewCurrent('ask') && !asked">
-            <p v-for="(line,i) in egressLines(askEstimate.egress)" :key="i">{{ line }}</p>
+          <ai-confirm v-if="previewCurrent('ask') && !asked" :estimate="askEstimate" :busy="busy" label="" no-cancel send="Ask with this shortlist" @send="send('ask')">
             <details class="tp-more"><summary>Skill shortlist</summary><p>{{ askEstimate.shortlist.join(', ') }}</p></details>
-            <button type="button" class="btn btn-ink" :disabled="busy" @click="send('ask')">Ask with this shortlist</button>
-          </div>
+          </ai-confirm>
         </section>
         <section v-if="asked && previewCurrent('ask')" class="card tp-panel" aria-labelledby="ai-ans-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-ans-h">Answer</h2><p>Searched {{ asked.searched }} skills, sent {{ asked.sent }} · {{ asked.run.model }}</p></div></header>
@@ -819,7 +813,7 @@
       </template>
 
       <template v-else-if="page==='ai-profile'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Use repository structure to suggest a named set of existing skills. You can edit it before saving; this does not apply settings or change any skills.</p>
         <section class="card tp-panel" aria-labelledby="ai-profile-setup-h">
           <h2 id="ai-profile-setup-h">Choose project and scope</h2>
@@ -859,7 +853,7 @@
       </template>
 
       <template v-else-if="page==='ai-evals'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Runs a skill's own <code>evals/evals.json</code> cases through your model twice, with and without the skill, and grades both with the cases' own assertions. Results are saved in the skill's eval workspace.</p>
         <section class="card tp-panel" aria-labelledby="ai-ev-h">
           <h2 id="ai-ev-h">Choose a skill</h2>
@@ -890,7 +884,7 @@
       </template>
 
       <template v-else-if="page==='ai-ablate'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Runs a skill's own <code>evals/evals.json</code> cases with the whole skill and without one section, or without the skill at all. If results are not worse without it, removal is proposed: ties go to removal. Nothing changes until you review and save.</p>
         <section class="card tp-panel" aria-labelledby="ai-ab-h">
           <h2 id="ai-ab-h">Choose what to test</h2>
@@ -931,7 +925,7 @@
       </template>
 
       <template v-else-if="page==='ai-conflicts'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Finds lines in CLAUDE.md, AGENTS.md and GEMINI.md that may disagree with each other or with your skills. Finding candidates uses word patterns only and sends nothing. Optionally, your model judges the top pairs.</p>
         <section class="card tp-panel" aria-labelledby="ai-cf-h">
           <h2 id="ai-cf-h">Set up</h2>
@@ -975,7 +969,7 @@
       </template>
 
       <template v-else-if="page==='ai-budget'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Propose shorter descriptions to fit an estimated listing budget, then compare their simulated selection rates with the original descriptions.</p>
         <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
         <section class="card tp-panel" aria-labelledby="ai-bu-h">
@@ -986,17 +980,15 @@
             <div class="tp-set-row"><label for="ai-bmax"><b>Descriptions to shorten</b><small>Largest first.</small></label><select id="ai-bmax" class="field" v-model.number="budgetMax"><option v-for="n in 10" :key="n" :value="n">{{ n }}</option></select></div>
           </div>
           <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope" @click="preview('budget')">Measure and check what will be sent</button></div>
-          <div v-if="previewCurrent('budget')" class="ai-confirm" role="region" aria-label="Before sending">
-            <p class="tp-fine">Listing: {{ fmt(budgetEstimate.listing_chars) }} characters; budget: {{ fmt(budgetEstimate.budget_chars) }} ({{ budgetEstimate.source }}).</p>
-            <p v-if="budgetEstimate.status==='within-budget'" class="tp-fine">Already within budget. Nothing to do and nothing will be sent.</p>
-            <p v-else-if="budgetEstimate.status==='nothing-to-shorten'" class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over, but no description is long enough to shorten usefully. Consider turning some skills off or name-only instead.</p>
-            <template v-else>
-              <p class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over. Would shorten: <span class="tp-mono">{{ budgetEstimate.chosen.join(', ') }}</span>.</p>
-              <p v-for="(line,i) in budgetEstimate.egress" :key="i" class="tp-fine">{{ line }}</p>
-              <p class="tp-fine">At most about {{ fmt(budgetEstimate.run.estimated_input_tokens) }} tokens to {{ budgetEstimate.run.model }}.</p>
-              <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="send('budget')">Send, shorten and re-test</button><button class="btn btn-line" :disabled="busy" @click="cancel('budget')">Cancel</button></div>
+          <ai-confirm v-if="previewCurrent('budget')" :estimate="budgetEstimate" :busy="busy" :send="['within-budget', 'nothing-to-shorten'].includes(budgetEstimate.status) ? '' : 'Send, shorten and re-test'" @send="send('budget')" @cancel="cancel('budget')">
+            <template #intro>
+              <p class="tp-fine">Listing: {{ fmt(budgetEstimate.listing_chars) }} characters; budget: {{ fmt(budgetEstimate.budget_chars) }} ({{ budgetEstimate.source }}).</p>
+              <p v-if="budgetEstimate.status==='within-budget'" class="tp-fine">Already within budget. Nothing to do and nothing will be sent.</p>
+              <p v-else-if="budgetEstimate.status==='nothing-to-shorten'" class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over, but no description is long enough to shorten usefully. Consider turning some skills off or name-only instead.</p>
+              <p v-else class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over. Would shorten: <span class="tp-mono">{{ budgetEstimate.chosen.join(', ') }}</span>.</p>
             </template>
-          </div>
+            <p v-if="budgetEstimate.run" class="tp-fine">At most about {{ fmt(budgetEstimate.run.estimated_input_tokens) }} tokens to {{ budgetEstimate.run.model }}.</p>
+          </ai-confirm>
         </section>
         <section v-if="budget && budget.proposals" class="card tp-panel" aria-labelledby="ai-bur-h" aria-live="polite">
           <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
@@ -1015,7 +1007,7 @@
       </template>
 
       <template v-else-if="page==='ai-overlap'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Pairs of skills an agent could confuse, or whose instructions contradict each other. Each pair is judged twice with the order swapped, and quoted conflicts must appear word for word in the files.</p>
         <section class="card tp-panel" aria-labelledby="ai-ov-h">
           <h2 id="ai-ov-h">Set up</h2>
@@ -1052,7 +1044,7 @@
       </template>
 
       <template v-else-if="page==='ai-improve'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Your model proposes new descriptions, then each one is re-tested against prompts it never saw. Only a measurable improvement is recommended.</p>
         <section class="card tp-panel" aria-labelledby="ai-im-h">
           <h2 id="ai-im-h">Choose a skill</h2>

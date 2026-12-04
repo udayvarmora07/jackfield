@@ -9,7 +9,7 @@ const Prefs = window.JackfieldPrefs;
 const { api } = Domain;
 const { markRaw } = Vue;
 const Router = Jack.router;
-const { plural, join, words, titleCase, renderDoc, toolItems } = Model;
+const { plural, join, words, renderDoc, toolItems } = Model;
 
 Jack.feature({
   data() {
@@ -27,6 +27,7 @@ Jack.feature({
     paletteSuggestion() {
       return this.commandGroups.length ? null : Jack.palette.closeName(this.commandQuery, this.shelfSkills);
     },
+    metadataFields() { return Model.metadataFields; },
     agentInfos() { return this.m ? this.m.infos.filter((i) => !i.agent.library) : []; },
     shelfSkills() { return this.m?.skills.filter((s) => s.status.key !== "note") || []; },
     shelfTotal() { return this.shelfSkills.length; },
@@ -36,13 +37,11 @@ Jack.feature({
         (scope) => this.agentOf(scope).name, toolItems, (id) => Model.toolAvailable(this.toolGroupsOn, id));
     },
     commandChoices() { return this.commandGroups.flatMap((group) => group.items); },
-    /* A description longer than about four reader lines is folded so the
-     * document itself starts above the fold on a 768px-tall laptop. */
     themeLabel() { return { system: "follows your computer", light: "light", dark: "dark" }[this.theme]; },
     themeIcon() { return Jack.icons[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
   },
   methods: {
-    egressLines: window.JackfieldAi.egressLines, enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
+    enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, renderDoc,
     fmt(n) { return Domain.formatNumber(Number(n), this.formatLocale); },
     /* The informative end of a long folder path ("…/.claude/skills"); the full
      * path stays in the element's title. A leading ellipsis cut the useful part. */
@@ -55,7 +54,6 @@ Jack.feature({
     openSkillTool(tool) { if (this.refCopy) { this.toolTarget = markRaw(this.refCopy.record); Router.go(Router.toolHref(tool)); } },
     openConciseReview(handoff) { if(!handoff||!handoff.target||!handoff.reviewId)return;this.toolTarget=markRaw(handoff.target);this.sourceReviewHandoff={...handoff,target:this.toolTarget};Router.go(Router.toolHref("source-update")); },
     sourceReviewConsumed(reviewId) { if(this.sourceReviewHandoff&&this.sourceReviewHandoff.reviewId===reviewId)this.sourceReviewHandoff=null; },
-    inspectRecord(record) { this.openRecord(record); },
     openRecord(record) {
       this.toolTarget = markRaw(record);
       const path = record.physical_path || record.path;
@@ -102,16 +100,9 @@ Jack.feature({
       } catch (e) { if (gen === this.catalogGen) this.catalogError = this.friendly(e.message); }
     },
 
-    /* ----- documents (fetched only where a view needs one) -----
-     * The list request omits document bodies; this fetches one lazily. The
-     * cache key includes the observed content hash, so a changed document
-     * always refetches, and two callers asking for the same copy share one
-     * request. A body is never assumed loaded: `bodyLoaded` tells an empty
-     * document from one that has not been read yet. */
     skipToContent() { const h = document.getElementById("h1") || this.$refs.main; if (h) h.focus(); },
     focusH1() { this.$nextTick(() => { const h = document.getElementById("h1"); if (h) h.focus({ preventScroll: true }); }); },
 
-    /* ----- toasts & dialogs ----- */
     friendly(msg) {
       let s = String(msg || "Something went wrong.");
       if (/invalid archive|not a gzip|ReadError|zipfile/i.test(s)) return "That file is not a backup archive. Choose a .tar.gz, .tar or .zip file made by Jackfield.";
@@ -158,23 +149,6 @@ Jack.feature({
       const missing = this.m && this.route.page === "skill" && !this.skill;
       document.title = (missing ? "Page not found" : Router.title(this.route)) + " · Jackfield";
     },
-    needsRouteConfirmation(next) {
-      const draft = this.$refs.newSkill;
-      if (draft?.dirty) {
-        return { title: "Discard this skill draft?", lines: ["The draft is still open."],
-          cancel: "Keep editing", confirm: "Discard draft", onConfirm: () => { draft.finish(); Router.go(next.href); } };
-      }
-      if (this.editDirty && !(next.page === "skill" && next.name === this.edit.name && next.screen === "edit")) {
-        return { title: "Discard your changes?", lines: ["You have unsaved changes to “" + this.edit.name + "”."],
-          cancel: "Keep editing", confirm: "Discard changes", onConfirm: () => { this.edit = null; Router.go(next.href); } };
-      }
-      if (this.route.page === "tracking" && this.route.name && this.trackFormDirty &&
-          !(next.page === "tracking" && next.name === this.route.name)) {
-        return { title: "Discard what you typed?", lines: ["What you typed here won't be saved."],
-          cancel: "Keep editing", confirm: "Discard", onConfirm: () => { this.trackForm = null; Router.go(next.href); } };
-      }
-      return null;
-    },
     changeRoute(next) {
       if (next.href === this.route.href) { Router.replace(next.href); return; }
       if (this.$refs.newSkill?.writing || (this.busy && this.edit)) { Router.replace(this.route.href); return; }
@@ -183,14 +157,13 @@ Jack.feature({
         if (!this.busy) this.reviewCreateDiscard(next.href);
         return;
       }
-      const guard = this.needsRouteConfirmation(next);
+      const guard = this.newSkillLeaveGuard(next) || this.editLeaveGuard(next) || this.trackFormLeaveGuard(next);
       if (guard) { Router.replace(this.route.href); this.openDialog(guard); return; }
       Router.replace(next.href);
       this.closeDialog(false);
       if (next.screen !== "edit" || next.name !== this.route.name) this.edit = null;
       this.resetScreenFeedback(next);
-      this.tableStopAgent = "";
-      this.tableMode = ""; this.tableVersion = ""; this.tableError = null;
+      this.tableResetReview();
       const previous = this.route;
       if (next.page === "tracking" && (previous.page !== next.page || previous.name !== next.name)) {
         this.openTrackForm(next.name);
@@ -211,13 +184,7 @@ Jack.feature({
         this.leaveScreen(next.href);
       }
       if (previous.page === "inbox" && next.page !== "inbox") this.clearAttentionReview();
-      if (previous.page === "recovery" && next.page !== "recovery") {
-        this.restoredTrash = null;
-        this.importFile = null;
-        this.importReject = "";
-        this.exportError = "";
-        this.clearImportReview();
-      }
+      if (previous.page === "recovery" && next.page !== "recovery") this.leaveRecovery();
     },
   },
   mounted() {
@@ -261,9 +228,6 @@ Jack.feature({
       lastLoad = Date.now(); this.refresh({ observe: this.route.page === "skills" });
     });
     if (window.matchMedia) {
-      const tablet = window.matchMedia("(width < 900px)");
-      const setTableWidth = () => { this.tableNarrow = tablet.matches; };
-      setTableWidth(); tablet.addEventListener("change", setTableWidth);
       const mq = window.matchMedia("(prefers-color-scheme: dark)");
       const on = () => { if (this.theme === "system") this.applyTheme(); };
       if (mq.addEventListener) mq.addEventListener("change", on); else if (mq.addListener) mq.addListener(on);

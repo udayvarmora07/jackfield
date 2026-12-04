@@ -30,7 +30,7 @@
     <tool-center v-else-if="route.page === 'tools'" :groups-on="toolGroupsOn" :tracking-line="trackSettingsLine"
       :tracking-ready="!!tracking" :tracking-error="trackingError" @retry-tracking="loadTracking()" @tool-group="trackGroupByKey"
       :theme="theme" :size="textSize" :locale="formatLocale" :page="route.tool" :records="records" :scopes="scopes" :target="toolTarget" :source-review-handoff="sourceReviewHandoff" :attention-count="tableProblems.length"
-      @changed="refresh()" @inspect="inspectRecord($event)" @open-record="openRecord($event)" @preference="preferencesChanged()"
+      @changed="refresh()" @inspect="openRecord($event)" @open-record="openRecord($event)" @preference="preferencesChanged()"
       @use-draft="useDraft($event)" @open-source-review="openConciseReview($event)" @source-review-consumed="sourceReviewConsumed($event)">
       <template #instances>
         <p class="state-note err" role="alert" v-if="catalogError">Tags and profiles are unavailable: {{catalogError}} <button class="btn btn-line btn-sm" @click="loadCatalog()">Retry</button></p>
@@ -40,18 +40,15 @@
       </template>
     </tool-center>
     <jf-skills-screen v-else-if="route.page === 'skills' && route.screen !== 'new'" :rows="tableRows" :agents="tableColumns"
-      :panel="tablePanel" :selected="tableSelection" :route="route" :loading="loading" :loaded="!!m" :error="loadError" :working="tableWorking"
+      :panel="tablePanel" :panel-listeners="tablePanelListeners" :selected="tableSelection" :route="route" :loading="loading" :loaded="!!m" :error="loadError" :working="tableWorking"
       :tracking-notices="tableNotices" :first-launch="m && tableColumns.length && !tableFirstSeen && !route.selected && !route.search && !route.agent && !route.only && !route.screen"
       :shared-readers="tracking?.shared?.read_by?.map(id => trackAgent(id)?.name || id)"
       :agents-found="!!tracking?.agents.some((agent) => agent.folder_status === 'ok')"
       :busy="busy" :projects="tracking?.projects || []" :showing="tracking?.showing || ''" :changed-rows="changedRows"
       :attention-count="tableProblemNames.size" :attention-detail="tableAttentionDetail" :sheet-viewport="tableNarrow"
-      @select="tableSelect($event)" @primary="tablePrimary()"
+      @select="tableSelect($event)"
       @open-skill="tableOpenNamed($event)" @close-panel="tableClose()" @view-change="tableView($event)"
       @tracking-action="tableTracking($event)" @manage-agents="goTo('#/settings/tracking')" @first-launch-done="showTableFirst()"
-      @choose-camp="tableChooseCamp($event)" @compare-split="tableCompareSplit()" @confirm="tableConfirm()"
-      @confirm-stop="tableConfirmStop()" @look-again="refresh({ showChanges: true })"
-      @open-folder="tableFolder()" @why="tableOpenSkill('why')" @cancel-preview="tableCancelPreview()"
       @batch="tableBatch($event)" @refresh="refresh({ showChanges: true })"></jf-skills-screen>
     <jf-attention v-else-if="route.page === 'inbox'" :groups="attentionGroups" :detail="attentionDetail"
       :count="attentionToFix.length" :busy="busy" :loading="loading" :error="loadError || attentionError" :checked="attentionChecked"
@@ -72,7 +69,7 @@
       <details class="jf-trash-card jf-trash-more">
         <summary>History and text snapshots</summary>
         <tool-center page="recovery-extra" :theme="theme" :size="textSize" :locale="formatLocale" :records="records" :scopes="scopes" :target="toolTarget"
-          @changed="refresh()" @inspect="inspectRecord($event)"></tool-center>
+          @changed="refresh()" @inspect="openRecord($event)"></tool-center>
       </details>
     </jf-trash-screen>
     <div class="page" v-else-if="loading && !m">
@@ -330,10 +327,7 @@
           <div class="jf-reader-side">
             <div v-if="tableSheetOpen" class="jf-panel-scrim" aria-hidden="true" @click="closeReaderSquare()"></div>
             <jf-side-panel v-if="tablePanel" :key="route.selected" :panel="tablePanel" :modal="tableSheetOpen" :focus-heading="true"
-              @close="closeReaderSquare()" @primary="tablePrimary()" @open-skill="tableOpenSkill()"
-              @choose-camp="tableChooseCamp($event)" @compare-split="tableCompareSplit()" @confirm="tableConfirm()"
-              @look-again="refresh({ showChanges: true })" @open-folder="tableFolder()" @why="tableOpenSkill('why')"
-              @cancel-preview="tableCancelPreview()"></jf-side-panel>
+              @close="closeReaderSquare()" @open-skill="tableOpenSkill()" v-on="tablePanelListeners"></jf-side-panel>
             <aside class="jf-reader-details" aria-label="Details" :inert="tableSheetOpen">
               <section v-if="refCopy">
                 <h2 class="sm-cap">Files</h2>
@@ -414,7 +408,7 @@
                 <textarea class="ed-input ed-desc" id="ed-desc" rows="3" :value="edit.desc" @input="edit.desc = $event.target.value.replace(/\s*\n\s*/g, ' ')" @keydown.enter.prevent :aria-invalid="editError ? 'true' : null" :aria-describedby="editError ? 'edit-desc-hint ed-err' : 'edit-desc-hint'" :disabled="busy"></textarea>
                 <p class="ed-err" id="ed-err" v-if="editError"><ic name="bad" cls="i-s"></ic>{{ editError }}</p>
                 <p class="ed-hint num" v-else>{{ edit.desc.length }} / 1024</p>
-                <details class="instance-metadata"><summary>Additional metadata</summary><div class="instance-fields"><label v-for="field in ['category','version','license','compatibility','allowed_tools']" :key="field">{{field==='allowed_tools'?'Allowed tools':titleCase(field)}}<input class="field" v-model="edit.metadata[field]" :disabled="busy"></label></div></details>
+                <details class="instance-metadata"><summary>Additional metadata</summary><div class="instance-fields"><label v-for="(label, field) in metadataFields" :key="field">{{ label }}<input class="field" v-model="edit.metadata[field]" :disabled="busy"></label></div></details>
                 <h2 class="ed-label">Content</h2>
                 <div class="ed-toolbar">
                   <div class="ed-tabs seg" role="group" aria-label="Editor view">
@@ -486,12 +480,11 @@
           <div class="tp-acts"><button type="button" class="btn btn-line" :disabled="busy || dialog.aiEdit.pending || !dialog.aiEdit.instruction.trim()" @click="requestAiEdit(true)">Preview AI request</button></div>
           <p v-if="dialog.aiEdit.pending" role="status">Preparing edit…</p>
           <p v-if="dialog.aiEdit.error" class="state-note err" role="alert">{{ dialog.aiEdit.error }}</p>
-          <div v-if="dialog.aiEdit.estimate && dialog.aiEdit.key === JSON.stringify(aiEditInput(true))" class="ai-confirm">
-            <template v-if="!dialog.aiEdit.result">
-              <p v-for="(line,i) in egressLines(dialog.aiEdit.estimate.egress)" :key="i">{{ line }}</p><p>{{ dialog.aiEdit.estimate.run.model }} at <code>{{ dialog.aiEdit.estimate.destination }}</code> · estimated {{ fmt(dialog.aiEdit.estimate.run.estimated_input_tokens) }} input tokens.</p>
-              <button type="button" class="btn btn-ink" :disabled="dialog.aiEdit.pending" @click="requestAiEdit(false)">Generate edit</button>
-            </template>
-            <template v-else>
+          <template v-if="dialog.aiEdit.estimate && dialog.aiEdit.key === JSON.stringify(aiEditInput(true))">
+            <ai-confirm v-if="!dialog.aiEdit.result" :estimate="dialog.aiEdit.estimate" :busy="dialog.aiEdit.pending" label="" no-cancel send="Generate edit" @send="requestAiEdit(false)">
+              <p>{{ dialog.aiEdit.estimate.run.model }} at <code>{{ dialog.aiEdit.estimate.destination }}</code> · estimated {{ fmt(dialog.aiEdit.estimate.run.estimated_input_tokens) }} input tokens.</p>
+            </ai-confirm>
+            <div v-else class="ai-confirm">
               <h3>Review changes</h3>
               <pre v-for="file in dialog.aiEdit.result.review.comparison?.changed_files" :key="file.path" class="ai-run-text">{{ file.diff?.join('\n') }}</pre>
               <fieldset v-if="dialog.aiEdit.result.status === 'pending' && dialog.aiEdit.result.hunks?.length > 1" class="instance-metadata">
@@ -508,8 +501,8 @@
               <p v-for="(finding, i) in dialog.aiEdit.result.review.risk?.findings" :key="'risk'+i" class="tp-issue warn">{{ finding.message || finding }}</p>
               <ai-compare v-if="dialog.aiEdit.result.status === 'pending'" :key="dialog.aiEdit.result.review.review_id" :review-id="dialog.aiEdit.result.review.review_id" :example="dialog.aiEdit.example"></ai-compare>
               <button type="button" class="btn btn-ink" v-if="dialog.aiEdit.result.status === 'pending' && dialog.aiEdit.result.review.validation?.valid" :disabled="busy || dialog.aiEdit.pending || aiEditPartial(dialog.aiEdit)" @click="applyAiEdit()">Save reviewed edit</button>
-            </template>
-          </div>
+            </div>
+          </template>
         </template>
         <template v-if="dialog.recovery">
           <p>Restore keeps the supporting files and on/off state. It uses the original folder when Jackfield recorded it. Older copies return to the place’s usual skill folder. If the destination is occupied, both copies stay where they are.</p>
@@ -538,10 +531,9 @@
             <div class="tp-acts">
               <button type="button" class="btn btn-line" :disabled="dialog.author.pending || !dialog.author.brief.trim()" @click="requestAuthorDraft(true)">Preview AI request</button>
             </div>
-            <div v-if="dialog.author.estimate && dialog.author.key === JSON.stringify(authorInput(true)) && !dialog.author.result" class="ai-confirm">
-              <p v-for="(line,i) in egressLines(dialog.author.estimate.egress)" :key="i">{{ line }}</p><p>{{ dialog.author.estimate.run.model }} at <code>{{ dialog.author.estimate.destination }}</code> · estimated {{ fmt(dialog.author.estimate.run.estimated_input_tokens) }} input tokens.</p>
-              <button type="button" class="btn btn-ink" :disabled="dialog.author.pending" @click="requestAuthorDraft(false)">Generate draft</button>
-            </div>
+            <ai-confirm v-if="dialog.author.estimate && dialog.author.key === JSON.stringify(authorInput(true)) && !dialog.author.result" :estimate="dialog.author.estimate" :busy="dialog.author.pending" label="" no-cancel send="Generate draft" @send="requestAuthorDraft(false)">
+              <p>{{ dialog.author.estimate.run.model }} at <code>{{ dialog.author.estimate.destination }}</code> · estimated {{ fmt(dialog.author.estimate.run.estimated_input_tokens) }} input tokens.</p>
+            </ai-confirm>
             <p v-if="dialog.author.pending" role="status">Preparing draft…</p>
             <p class="state-note err" v-if="dialog.author.error" role="alert">{{ dialog.author.error }}</p>
             <div v-if="dialog.author.result" class="ai-confirm">
@@ -561,7 +553,7 @@
             </fieldset>
           </details>
           <label class="ed-label" for="legacy-nf-template">Start from a stored template</label><select class="field" id="legacy-nf-template" v-model="dialog.form.template" @change="loadCreateTemplate()"><option value="">Default structure</option><option v-for="name in createTemplates" :key="name" :value="name">{{name}}</option></select>
-          <details class="instance-metadata"><summary>Additional metadata</summary><div class="instance-fields"><label v-for="field in ['category','version','license','compatibility','allowed_tools']" :key="field">{{field==='allowed_tools'?'Allowed tools':titleCase(field)}}<input class="field" v-model="dialog.form[field]"></label></div></details>
+          <details class="instance-metadata"><summary>Additional metadata</summary><div class="instance-fields"><label v-for="(label, field) in metadataFields" :key="field">{{ label }}<input class="field" v-model="dialog.form[field]"></label></div></details>
           <label class="ed-label" for="legacy-nf-body">Instructions</label><textarea class="field instance-create-body" id="legacy-nf-body" rows="8" v-model="dialog.form.body" :disabled="dialog.templateLoading"></textarea>
           <p class="state-note err" v-if="dialog.error" role="alert">{{dialog.error}}</p>
           <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Create</button>

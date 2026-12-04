@@ -46,6 +46,16 @@ function post(url, body) {
   return api(url, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
+/* Cancels a staged source-update review. */
+const discardReview = (id) => api("/api/source-updates/reviews/" + enc(id), { method: "DELETE" });
+
+/* A previewed batch change: `execute` sends exactly the previewed input with
+ * that preview's plan id. */
+async function batchPlan(input) {
+  const plan = await post("/api/batch/preview", input);
+  return { input, plan, execute: () => post("/api/batch/execute", { ...input, plan_id: plan.plan_id }) };
+}
+
 async function requestJson(url, opts = {}) {
   const res = await fetch(url, withJsonType(opts));
   let data = null;
@@ -328,11 +338,12 @@ function archiveImportSummary(result) {
 }
 
 window.SkillManagerDomain = Object.freeze({
-  esc,
   enc,
   api,
   post,
   apiBlob,
+  discardReview,
+  batchPlan,
   observeRecord,
   observedStateFor,
   numberFormatter,

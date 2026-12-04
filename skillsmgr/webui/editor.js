@@ -5,9 +5,9 @@
 const Domain = window.SkillManagerDomain;
 const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
-const { api, post, enc } = Domain;
+const { api, post, enc, discardReview } = Domain;
 const Router = Jack.router;
-const { plural, join, stripFrontmatter } = Model;
+const { plural, join, stripFrontmatter, metadataOf } = Model;
 
 Jack.feature({
   data() {
@@ -66,7 +66,8 @@ Jack.feature({
           !this.refCopy || this.refCopy.scope !== c.scope || this.refCopy.path !== c.path || this.refCopy.hash !== c.hash) return;
       if (!this.bodyReady(c)) { this.toast(this.bodyErrorOf(c) || "The document could not be read. Try again.", { err: true }); return; }
       const body = stripFrontmatter(this.bodyOf(c).replace(/^\uFEFF/, ""));
-      const metadata={category:c.record.category||"",version:c.record.version||"",license:c.record.license||"",compatibility:Domain.formatCompat(c.record.compatibility),allowed_tools:Domain.formatTools(c.record.allowed_tools)};
+      const metadata = metadataOf({ ...c.record, compatibility: Domain.formatCompat(c.record.compatibility),
+        allowed_tools: Domain.formatTools(c.record.allowed_tools) });
       const exact = this.route.copyPath || (this.readCopyName === s.name && this.readCopyPath);
       const places = [...this.editPlaces.values()];
       this.edit = { name: s.name, desc: c.description, baseDesc: c.description, body, baseBody: body,
@@ -76,6 +77,11 @@ Jack.feature({
         copy: { path: c.path, scope: c.scope, hash: c.hash } };
       this.showSkillView("edit");
       this.$nextTick(() => { this.growArea(); const d = document.getElementById("ed-desc"); if (d) d.focus(); });
+    },
+    editLeaveGuard(next) {
+      if (!this.editDirty || (next.page === "skill" && next.name === this.edit.name && next.screen === "edit")) return null;
+      return { title: "Discard your changes?", lines: ["You have unsaved changes to “" + this.edit.name + "”."],
+        cancel: "Keep editing", confirm: "Discard changes", onConfirm: () => { this.edit = null; Router.go(next.href); } };
     },
     openAiDiagnosis() {
       if (!this.refCopy) return;
@@ -116,26 +122,16 @@ Jack.feature({
     async retireAiEdit(result) {
       const review = result?.review;
       if (review?.review_state !== "pending") return;
-      try { await api(`/api/source-updates/reviews/${enc(review.review_id)}`, { method: "DELETE" }); }
+      try { await discardReview(review.review_id); }
       catch (error) { this.toast(this.friendly(error.message), { err: true }); }
     },
     async requestAiEdit(estimate) {
-      const d = this.dialog, a = d.aiEdit;
+      const a = this.dialog.aiEdit;
       if (a.pending || !a.instruction.trim()) return;
-      const key = JSON.stringify(this.aiEditInput(true));
-      if (!estimate && key !== a.key) return;
-      a.pending = true; a.error = "";
-      try {
-        const previous = a.result;
-        a.result = null;
-        await this.retireAiEdit(previous);
-        if (this.dialog !== d || key !== JSON.stringify(this.aiEditInput(true))) return;
-        const result = await post("/api/ai/edit-skill", this.aiEditInput(estimate));
-        if (this.dialog !== d || key !== JSON.stringify(this.aiEditInput(true))) { await this.retireAiEdit(result); return; }
-        if (estimate) { a.estimate = result; a.key = key; }
-        else { a.result = result; a.keep = (result.hunks || []).map(h => h.id); }
-      } catch (error) { if (this.dialog === d) a.error = this.friendly(error.message); }
-      finally { a.pending = false; }
+      if (!estimate && JSON.stringify(this.aiEditInput(true)) !== a.key) return;
+      await this.previewOrSend(a, estimate, { url: "/api/ai/edit-skill", input: (preview) => this.aiEditInput(preview),
+        accept: (result) => { a.result = result; a.keep = (result.hunks || []).map(h => h.id); },
+        discard: (result) => this.retireAiEdit(result) });
     },
     aiEditPartial(a) { const hunks = a?.result?.hunks || []; return hunks.length > 1 && a.keep.length !== hunks.length; },
     hunkText(h) {

@@ -109,9 +109,7 @@
           <button type="button" class="btn btn-line btn-sm" :disabled="busy || !prompt.trim()" @click="request(true)">Preview simulation</button>
           <button type="button" class="btn btn-line btn-sm" v-if="editable" :disabled="!prompt.trim() || busy" @click="$emit('repair', prompt.trim())">Edit skill using this request</button>
         </div>
-        <div v-if="estimate && key === inputKey && !result" class="ai-confirm">
-          <p v-for="(line,i) in estimate.egress" :key="i">{{ line }}</p><button type="button" class="btn btn-ink btn-sm" :disabled="busy" @click="request(false)">Send and simulate</button>
-        </div>
+        <ai-confirm v-if="estimate && key === inputKey && !result" :estimate="estimate" :busy="busy" label="" small no-cancel send="Send and simulate" @send="request(false)"></ai-confirm>
         <div v-if="result && key === inputKey" class="ai-confirm">
           <p>Simulated {{ result.repeats }} times with {{ result.run.model }}. This scope supplied {{ result.listed }} skill descriptions.</p>
           <ul v-if="choices.length"><li v-for="[name, count] in choices" :key="name">{{ name === '(none)' ? 'No skill' : name }} · {{ count }}</li></ul>
