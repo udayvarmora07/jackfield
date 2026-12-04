@@ -38,13 +38,7 @@ from .documents import (
     toggle_document,
 )
 from .loader import load_skill, scan_dir
-from . import root_discovery as _root_discovery
-from .root_discovery import (
-    annotate_instance_states as _annotate_instance_states,
-    availability as _availability,
-    resolved_root as _resolved_scope_root,
-    unique_physical_scopes as _unique_physical_scopes,
-)
+from . import root_discovery
 from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree, mutation_lock
 from .context import active_scope_overlay, active_store
 from .read_flights import coalesced_read
@@ -108,7 +102,7 @@ def safe_scope_skill_path(scope: "Scope", name: str) -> Path:
         # Recursive consumers may discover a skill below a project/category
         # directory. Preserve the existing name-based public API by resolving
         # the first deterministic observed instance when the flat path is absent.
-        resolved_base = _resolved_scope_root(scope)
+        resolved_base = root_discovery.resolved_root(scope)
         for record in _scan_agent_root(scope):
             if record.get("name") == name and record.get("path"):
                 try:
@@ -343,7 +337,7 @@ def project_scope_id(label: str) -> str:
 
 def _overlaid_scopes(base: list[Scope], view) -> tuple[list[Scope], list, Path | None]:
     """Apply a tracking view: tracked roots, custom agents, the shown project."""
-    specs = list(_root_discovery.project_scope_specs())
+    specs = list(root_discovery.project_scope_specs())
     if view is None:
         return list(base), specs, _cwd()
     kept = [s for s in base if s.id == "global" or view.shows(s.id)]
@@ -437,9 +431,9 @@ def list_scopes(
         for record in records:
             by_scope.setdefault(str(record.get("scope", "")), []).append(record)
     out: list[dict] = []
-    for s in _unique_physical_scopes(known_scopes()):
+    for s in root_discovery.unique_physical_scopes(known_scopes()):
         exists = s.base.is_dir()
-        availability = _availability(s)
+        availability = root_discovery.availability(s)
         if not exists and not include_missing and s.id != "global":
             continue
         entries = (
@@ -457,7 +451,7 @@ def list_scopes(
                 "id": s.id,
                 "label": s.label,
                 "path": str(s.base),
-                "physical_root": str(_resolved_scope_root(s)),
+                "physical_root": str(root_discovery.resolved_root(s)),
                 "kind": s.kind,
                 "writable": s.writable,
                 "availability": availability,
@@ -539,11 +533,11 @@ def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: st
     """Stamp the per-scope fields on every entry a scan of *scope* produced.
 
     Split out of :func:`scan_scope` because two of the answers are functions of
-    the scope, not of the row: ``_availability`` costs an ``is_dir`` and an
+    the scope, not of the row: ``root_discovery.availability`` costs an ``is_dir`` and an
     ``os.access`` per call and used to be asked once per skill, and the
     physical root is resolved once for the whole scan.
     """
-    availability = _availability(scope)
+    availability = root_discovery.availability(scope)
     parents: dict[str, str] = {}
     for e in entries:
         e["scope"] = scope.id
@@ -625,7 +619,7 @@ def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[di
         parents: dict[str, str] = {}
         for r in rows:
             stamp_global_row(r, store, physical_root, parents)
-        return _annotate_instance_states(rows)
+        return root_discovery.annotate_instance_states(rows)
     scope = scope_by_id(scope_id)
     if scope is None:
         raise unknown_scope_error(scope_id)
@@ -652,8 +646,8 @@ def _scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> l
         link_roots=_peer_link_roots(scope),
         **({"collector": collector} if collector is not None else {}),
     )
-    _annotate_scope_entries(entries, scope, str(_resolved_scope_root(scope)))
-    return _annotate_instance_states(sorted(entries, key=lambda r: (r["name"].lower(), r.get("path", ""))))
+    _annotate_scope_entries(entries, scope, str(root_discovery.resolved_root(scope)))
+    return root_discovery.annotate_instance_states(sorted(entries, key=lambda r: (r["name"].lower(), r.get("path", ""))))
 
 
 def _merged_scope_ids(*, include_missing: bool = False) -> list[str]:
@@ -666,7 +660,7 @@ def _merged_scope_ids(*, include_missing: bool = False) -> list[str]:
     skipped, ``global`` always present) with no scan at all.
     """
     ids: list[str] = []
-    for scope in _unique_physical_scopes(known_scopes()):
+    for scope in root_discovery.unique_physical_scopes(known_scopes()):
         if not scope.base.is_dir() and not include_missing and scope.id != "global":
             continue
         ids.append(scope.id)
@@ -706,7 +700,7 @@ def _list_all_uncached(*, include_missing: bool = False) -> list[dict]:
             seen.add(key)
             merged.append(rec)
     merged.sort(key=lambda r: (r["name"].lower(), r["scope"]))
-    return _annotate_instance_states(merged)
+    return root_discovery.annotate_instance_states(merged)
 
 
 def _merged_records(records: list[dict] | None) -> list[dict]:
@@ -826,7 +820,7 @@ def reader_directory(scope_id: str, name: str, target_path: str) -> Path:
 
 
 def _reader_directory(scope: Scope, name: str, target: Path) -> Path:
-    root = _resolved_scope_root(scope)
+    root = root_discovery.resolved_root(scope)
     base = scope.base.absolute()
     if scope.id == "global":
         folder = path_safety.safe_skill_path_under(root, name)
@@ -1503,12 +1497,12 @@ def sync_skill(
         if scope is None:
             skipped.append({"scope": sid, "reason": _unknown_skip_reason(sid)})
             continue
-        root_key = _resolved_scope_root(scope)
+        root_key = root_discovery.resolved_root(scope)
         if root_key in target_roots:
             skipped.append({"scope": sid, "reason": "same physical root as another target"})
             continue
         target_roots.add(root_key)
-        if _availability(scope) == "read-only":
+        if root_discovery.availability(scope) == "read-only":
             # The declared ``writable`` flag is always True; the computed
             # availability is what the filesystem actually allows (SCOPE-8).
             skipped.append({"scope": sid, "reason": "read-only root (cannot be written)"})

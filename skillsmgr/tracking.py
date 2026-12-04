@@ -39,7 +39,7 @@ from .context import active_store, bound_scope_overlay
 from .documents import DOCUMENT_NAMES
 from .errors import StoreError
 from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
-from .root_discovery import home_label, project_scope_specs
+from .root_discovery import home_label, project_scope_specs, unique_physical_scopes
 
 FILE_NAME = "tracking.json"
 VERSION = 1
@@ -667,7 +667,7 @@ def _view_scopes(view: TrackingView) -> list[scopes.Scope]:
             return view
 
     with bound_scope_overlay(_Fixed()):
-        return [s for s in scopes._unique_physical_scopes(scopes.known_scopes()) if s.id != "global"]
+        return [s for s in unique_physical_scopes(scopes.known_scopes()) if s.id != "global"]
 
 
 # -- live folder check (POST /api/tracking/check-folder) --------------------

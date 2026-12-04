@@ -14,8 +14,7 @@ def new_skill_fields(name: str, description: str, compatibility: str | None) -> 
     description = (description or "").strip()
     if not description:
         raise StoreError("description is required")
-    _check_length("description", description, MAX_DESCRIPTION)
-    _check_length("compatibility", compatibility, MAX_COMPATIBILITY)
+    check_lengths(description, compatibility)
     return name, description
 
 
@@ -73,8 +72,7 @@ def edited_skill_text(
         if not description:
             raise StoreError("description cannot be empty")
     if enforce_limits:
-        _check_length("description", description, MAX_DESCRIPTION)
-        _check_length("compatibility", compatibility, MAX_COMPATIBILITY)
+        check_lengths(description, compatibility)
     changed = _apply_values(data, {
         "description": description,
         "license": license,
@@ -98,9 +96,14 @@ def edited_skill_text(
     return dump_frontmatter(data, key_order=order) + original_body, True
 
 
-def _check_length(field: str, value: str | None, limit: int) -> None:
-    if value is not None and len(value) > limit:
-        raise StoreError(f"{field} exceeds {limit} characters")
+def check_lengths(description: str | None, compatibility: str | None) -> None:
+    """The library's field limits; agent folders accept longer text."""
+    for field, value, limit in (
+        ("description", description, MAX_DESCRIPTION),
+        ("compatibility", compatibility, MAX_COMPATIBILITY),
+    ):
+        if value is not None and len(value) > limit:
+            raise StoreError(f"{field} exceeds {limit} characters")
 
 
 def _apply_values(data: dict, updates: dict) -> bool:

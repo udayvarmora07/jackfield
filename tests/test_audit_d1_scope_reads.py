@@ -43,7 +43,7 @@ from unittest import mock
 
 from skillsmgr import context
 import skillsmgr.path_safety as path_safety_module
-from skillsmgr import clock, documents, loader, scopes
+from skillsmgr import clock, documents, loader, root_discovery, scopes
 from skillsmgr.store import Store
 
 _DOCUMENT_NAMES = {"SKILL.md", "SKILL.md.disabled"}
@@ -187,7 +187,7 @@ class ScanScopePathValueTests(ScopeReadCase):
     def test_a_flat_row_reports_the_contained_entry_under_the_resolved_root(self):
         self._seed_flat(3)
         scope = scopes.scope_by_id("gemini")
-        resolved = scopes._resolved_scope_root(scope)
+        resolved = root_discovery.resolved_root(scope)
         for row in scopes.scan_scope("gemini"):
             self.assertEqual(str(resolved / row["name"]), row["path"])
             self.assertEqual(str(Path(row["path"]).resolve()), row["physical_path"])
@@ -214,7 +214,7 @@ class ScanScopePathValueTests(ScopeReadCase):
         scope = scopes.scope_by_id("gemini")
         rows = scopes.scan_scope("gemini")
         self.assertEqual(1, len(rows))
-        resolved = scopes._resolved_scope_root(scope)
+        resolved = root_discovery.resolved_root(scope)
         self.assertNotEqual(str(scope.base / "linked"), rows[0]["path"])
         self.assertEqual(str(resolved / "linked"), rows[0]["path"])
         self.assertEqual(str(resolved / "linked"), rows[0]["physical_path"])
@@ -1290,11 +1290,11 @@ class ScanScopeAnnotationLoopTests(ScopeReadCase):
             self.assertEqual(str(Path(row["path"]).resolve()), row["physical_path"])
 
     def test_scope_availability_is_classified_once_not_once_per_row(self):
-        """``_availability`` is a function of the scope, not of the row."""
+        """``availability`` is a function of the scope, not of the row."""
         self._seed_flat(4)
         scopes.scope_by_id("gemini")  # fail fast if the scope id is unknown
         patcher, seen = self._counting(
-            scopes, "_availability", lambda self, *a, **k: True
+            root_discovery, "availability", lambda self, *a, **k: True
         )
         with patcher:
             rows = scopes.scan_scope("gemini")

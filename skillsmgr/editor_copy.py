@@ -7,16 +7,15 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import scopes
+from . import root_discovery, scopes
 from .atomic_io import EDIT_STAGE_PREFIX, STAGE_MARKER, atomic_write_text, rename_new_directory
 from .diagnostics import diagnose
-from .skill_create import edited_skill_text
+from .skill_create import check_lengths, edited_skill_text
 from .documents import ACTIVE_DOCUMENT, check_edit_target, reject_conflicting_documents
 from .errors import StoreError
 from .file_reads import read_regular_file
 from .path_safety import mkdir_private
 from .store import _skill_and_index_locks
-from .validator import MAX_COMPATIBILITY, MAX_DESCRIPTION
 from .tree_hash import reviewed_tree_hash
 from .names import validate_skill_name
 
@@ -76,17 +75,10 @@ def _prepare_source(scope: scopes.Scope, name: str, expected: tuple[str, str],
 
 def _missing_destination(scope: scopes.Scope, dest: Path) -> None:
     current_scope = _scope(scope.id)
-    if dest.parent != current_scope.base.resolve() or scopes._availability(current_scope) != "writable":
+    if dest.parent != current_scope.base.resolve() or root_discovery.availability(current_scope) != "writable":
         raise StoreError("The destination folder changed or is unavailable. Refresh files before saving.")
     if os.path.lexists(dest) or scopes.safe_scope_skill_path(current_scope, dest.name) != dest:
         raise StoreError("A copy or folder already exists here. Refresh files before saving.")
-
-
-def _validate_library_fields(fields: dict[str, str]) -> None:
-    if len(fields.get("description", "").strip()) > MAX_DESCRIPTION:
-        raise StoreError(f"description exceeds {MAX_DESCRIPTION} characters")
-    if len(fields.get("compatibility", "")) > MAX_COMPATIBILITY:
-        raise StoreError(f"compatibility exceeds {MAX_COMPATIBILITY} characters")
 
 
 def _install(scope: scopes.Scope, name: str, root: Path, prepared: Path, tree_hash: str) -> dict:
@@ -131,7 +123,7 @@ def save_copies(name: str, from_scope: str, destinations: dict[str, Path], *,
             for target_id, root in destinations.items():
                 try:
                     if target_id == "global":
-                        _validate_library_fields(fields)
+                        check_lengths(fields.get("description", "").strip(), fields.get("compatibility"))
                     installed[target_id] = _install(_scope(target_id), name, root, prepared, tree_hash)
                 except (OSError, ValueError, StoreError) as exc:
                     skipped.append({"scope": target_id, "reason": str(exc)})
