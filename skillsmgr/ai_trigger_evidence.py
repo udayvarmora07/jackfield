@@ -5,8 +5,47 @@ This owns what a saved ``trigger-test`` result must look like (written by
 """
 from __future__ import annotations
 
-from . import ai_listing, ai_routing, ai_skills
+import hashlib
+import json
+
+from . import ai_listing, ai_routing
 from .ai_errors import AiError
+from .ai_parse import bounded_int
+from .ai_limits import MAX_REPEATS, MAX_SEED
+
+TRIGGER_ROUTER = "trigger-test-v1"
+TRIGGER_EVIDENCE_VERSION = 1
+
+
+def fingerprint(value) -> str:
+    encoded = json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def repeat_count(value) -> int:
+    if value in (None, ""):
+        return 1
+    return bounded_int(value, 1, MAX_REPEATS, f"repeats must be 1 to {MAX_REPEATS}")
+
+
+def trigger_seed(value) -> int:
+    if value is None:
+        return 0
+    return bounded_int(value, 0, MAX_SEED, "seed must be an integer from 0 to 4294967295")
+
+
+def prompt_fingerprint(prompts: list) -> str:
+    return fingerprint([[p["text"], p["expected"]] for p in prompts])
+
+
+def trigger_provenance(listing: dict, prompts: list, endpoint: str, study_route) -> dict:
+    result = {"version": TRIGGER_EVIDENCE_VERSION, "router": TRIGGER_ROUTER,
+              "prompt_sha256": prompt_fingerprint(prompts),
+              "listing_sha256": fingerprint(listing["entries"]),
+              "endpoint_sha256": fingerprint(endpoint)}
+    if study_route is not None:
+        result["openrouter_route"] = study_route.provenance()
+    return result
 
 
 def _signature(result):
@@ -26,7 +65,7 @@ def _listing_names(result):
         if not isinstance(name, str) or not isinstance(description, str) or name in names:
             raise ValueError("invalid listing entry")
         names.add(name)
-    if ai_skills.fingerprint(listing) != result["provenance"]["listing_sha256"]:
+    if fingerprint(listing) != result["provenance"]["listing_sha256"]:
         raise ValueError("listing fingerprint does not match evidence")
     return names
 
@@ -57,8 +96,8 @@ def hit_counts(result):
     for field in ("invalid_answers", "missing_answers"):
         if type(result[field]) is not int or result[field] != 0:
             raise ValueError("incomplete routing evidence")
-    repeats = ai_skills.repeat_count(result["repeats"])
-    ai_skills.trigger_seed(result["seed"])
+    repeats = repeat_count(result["repeats"])
+    trigger_seed(result["seed"])
     names = _listing_names(result)
     rows = result["prompts"]
     if not isinstance(rows, list) or not 1 <= len(rows) <= ai_routing.MAX_PROMPTS:
@@ -69,8 +108,8 @@ def hit_counts(result):
         metric = metrics.setdefault(expected, {"hits": 0, "answers": 0})
         metric["hits"] += hits
         metric["answers"] += repeats
-    fingerprint = ai_skills.fingerprint([[p["text"], p["expected"]] for p in rows])
-    if fingerprint != result["provenance"]["prompt_sha256"]:
+    prompt_hash = prompt_fingerprint(rows)
+    if prompt_hash != result["provenance"]["prompt_sha256"]:
         raise ValueError("prompt fingerprint does not match evidence")
     return metrics
 
@@ -79,8 +118,8 @@ def validate_baseline(previous, current):
     try:
         if _signature(previous) != _signature(current):
             raise ValueError("prompts, scope, model, endpoint, seed or repeats differ")
-        if previous["provenance"]["version"] != ai_skills.TRIGGER_EVIDENCE_VERSION \
-                or previous["provenance"]["router"] != ai_skills.TRIGGER_ROUTER:
+        if previous["provenance"]["version"] != TRIGGER_EVIDENCE_VERSION \
+                or previous["provenance"]["router"] != TRIGGER_ROUTER:
             raise ValueError("unsupported routing evidence version")
         return hit_counts(previous)
     except (KeyError, TypeError, ValueError, AiError) as exc:

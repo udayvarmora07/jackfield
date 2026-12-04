@@ -17,7 +17,6 @@ reviewed edit path (snapshot + Undo); nothing here writes a skill.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -26,49 +25,19 @@ from . import scopes
 from .ai import AiRun, untrusted_block
 from .ai_errors import AiError
 from .ai_listing import build_listing, egress
-from .ai_parse import bounded_int, estimate_flag, items
+from .ai_parse import estimate_flag, items
 from .ai_routing import (MAX_PROMPTS, NONE, clean_text, generate_prompts,
                          normalize_prompts, route, summarize)
 from .ai_runs import KEEP_RUNS, list_runs, read_ai_json, read_run, save_run
 from .ai_study import active_study_route
+from .ai_trigger_evidence import repeat_count, trigger_provenance, trigger_seed
 from .atomic_io import atomic_write_text, mutation_lock
 from .names import validate_skill_name
 from .path_safety import mkdir_private
 
-MAX_REPEATS = 5
 MAX_BODY_CHARS = 4_000
 MAX_CANDIDATES = 3
 MAX_DESCRIPTION = 1024
-TRIGGER_ROUTER = "trigger-test-v1"
-TRIGGER_EVIDENCE_VERSION = 1
-
-
-def repeat_count(value) -> int:
-    if value in (None, ""):
-        return 1
-    return bounded_int(value, 1, MAX_REPEATS, f"repeats must be 1 to {MAX_REPEATS}")
-
-
-def fingerprint(value) -> str:
-    encoded = json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
-    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-
-
-def trigger_seed(value) -> int:
-    if value is None:
-        return 0
-    return bounded_int(value, 0, 4_294_967_295, "seed must be an integer from 0 to 4294967295")
-
-
-def _trigger_provenance(listing: dict, prompts: list, run: AiRun) -> dict:
-    result = {"version": TRIGGER_EVIDENCE_VERSION, "router": TRIGGER_ROUTER,
-            "prompt_sha256": fingerprint([[p["text"], p["expected"]] for p in prompts]),
-            "listing_sha256": fingerprint(listing["entries"]),
-            "endpoint_sha256": fingerprint(run.config["base_url"])}
-    route = active_study_route()
-    if route is not None:
-        result["openrouter_route"] = route.provenance()
-    return result
 
 
 def _compare_saved_result(payload: dict, source: str) -> bool:
@@ -105,7 +74,7 @@ def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
         "listed": len(listing["entries"]), "hidden": listing["hidden"],
         "over_cap": listing["over_cap"], "repeats": repeats,
         "seed": seed, "listing_snapshot": listing["entries"],
-        "provenance": _trigger_provenance(listing, prompts, run),
+        "provenance": trigger_provenance(listing, prompts, run.config["base_url"], active_study_route()),
         "generated_prompts": source == "generated", "prompt_source": source,
         "egress": egress(listing, len(prompts), [], run),
         "run": run.label(),

@@ -24,7 +24,7 @@ class NativeCaptureTests(unittest.TestCase):
         simulation = {'status': 'complete', 'listing_snapshot': listing,
                       'provenance': {'endpoint_sha256': OPENROUTER_ENDPOINT_SHA256,
                                      'openrouter_route': route.provenance(),
-                                     'prompt_sha256': opencode_route.ai_skills.fingerprint(cases)}}
+                                     'prompt_sha256': opencode_route.ai_trigger_evidence.fingerprint(cases)}}
         meta = {'provider': 'openrouter', 'model': route.model, 'listing_sha256': 'a' * 64}
         budget = OpenRouterStudyBudget(route, estimate_input=lambda _: 1, prior_day_tokens=0)
         budget.start_simulation()

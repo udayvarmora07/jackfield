@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 
-from .ai import AiRun, untrusted_block
+from .ai import MAX_OUTPUT_TOKENS, AiRun, untrusted_block
 from .ai_errors import AiError
 from .ai_listing import render_listing
 from .ai_parse import items
@@ -82,6 +82,12 @@ def generation_request(listing: dict, targets: list[str], per_skill: int, near_m
               '"near_misses":[{"text":"<request>","better":"<name or null>"}]}')
 
 
+def ask_prompts(run: AiRun, listing: dict, targets: list[str], per_skill: int, near_misses: int):
+    user = generation_request(listing, targets, per_skill, near_misses)
+    return run.ask_json(GEN_SYSTEM, user,
+                        max_output=min(MAX_OUTPUT_TOKENS, 120 * (per_skill * len(targets) + near_misses) + 200))
+
+
 def _parse_generated(answer, targets: list[str], names: set[str]) -> list[dict]:
     prompts = [{"text": item["text"][:MAX_PROMPT_CHARS], "expected": item["skill"]}
                for item in items(answer, "prompts")
@@ -108,8 +114,7 @@ def generate_prompts(run: AiRun, listing: dict, targets: list[str], *, per_skill
         filler = "x" * 120
         out = [{"text": filler, "expected": t} for t in targets for _ in range(per_skill)]
         return out + [{"text": filler, "expected": None} for _ in range(near_misses)]
-    answer = run.ask_json(GEN_SYSTEM, generation_request(listing, targets, per_skill, near_misses),
-                          max_output=min(4000, 120 * (per_skill * len(targets) + near_misses) + 200))
+    answer = ask_prompts(run, listing, targets, per_skill, near_misses)
     return _parse_generated(answer, targets, names)
 
 

@@ -16,6 +16,7 @@ from .adapters import project_observation
 from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import evidence, save_run
 from .ai_parse import answer_field, bounded_int, estimate_flag
+from .ai_limits import DEFAULT_MAX_PAIRS, DEFAULT_VOTES
 from .errors import StoreError
 
 MAX_JUDGED = 40
@@ -45,7 +46,7 @@ def _project(raw, allowed_roots) -> Path | None:
 
 def _limit(value) -> int:
     if value is None:
-        return 20
+        return DEFAULT_MAX_PAIRS
     return bounded_int(value, 1, MAX_JUDGED, f"max_pairs must be a whole number from 1 to {MAX_JUDGED}")
 
 
@@ -84,7 +85,7 @@ def _agree(answers: list) -> dict:
 
 def _votes(value) -> int:
     if value is None:
-        return 2
+        return DEFAULT_VOTES
     return bounded_int(value, 2, 3, "votes must be 2 (both orders) or 3 (both orders and a repeat)")
 
 

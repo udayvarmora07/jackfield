@@ -26,6 +26,7 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
+from .ai_limits import DEFAULT_MAX_CASES
 from . import ai_concise, ai_evals, ai_hunks, ai_runs, ai_trials, evals, source_update, trial_stats
 from .ai import AiError, AiRun
 from .ai_runs import evidence, save_run
@@ -263,7 +264,7 @@ def ablate(store, payload: dict) -> dict:
     section = _chosen(listed, payload.get('section'))
     trials = ai_trials.trial_count(payload.get('trials'))
     skill_dir = Path(target['physical_path'])
-    cases = ai_evals.eval_cases(skill_dir, 10 if payload.get('max_cases') is None else payload['max_cases'])
+    cases = ai_evals.eval_cases(skill_dir, DEFAULT_MAX_CASES if payload.get('max_cases') is None else payload['max_cases'])
     documents, remaining = _documents(prefix, body, section, _placebo(payload.get('placebo')))
     prompts = {case['id']: ai_evals.case_prompt(skill_dir, case) for case in cases}
     estimate = estimate_flag(payload)

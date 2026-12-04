@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from . import cli_lifecycle as lifecycle
+from .ai_limits import DEFAULT_MAX_CASES, DEFAULT_MAX_PAIRS, DEFAULT_VOTES, MAX_REPEATS, MAX_SEED, MAX_TRIALS
 from .tokens import WINDOWS
 from .web_security import DEFAULT_PORT
 
@@ -38,7 +39,7 @@ def _seed_number(value: str) -> int:
         seed = int(value)
     except ValueError:
         raise argparse.ArgumentTypeError("seed must be a whole number from 0 to 4294967295") from None
-    if not 0 <= seed <= 4_294_967_295:
+    if not 0 <= seed <= MAX_SEED:
         raise argparse.ArgumentTypeError("seed must be from 0 to 4294967295")
     return seed
 
@@ -49,7 +50,7 @@ def _add_ai_parser(sub, commands) -> None:
     p = ai_sub.add_parser("trigger-test", help="test saved routing prompts (no send without --run)")
     add_scope_arg(p)
     p.add_argument("--saved", action="store_true", required=True, help="use this scope's saved regression prompts")
-    p.add_argument("--repeats", type=int, choices=range(1, 6), default=1)
+    p.add_argument("--repeats", type=int, choices=range(1, MAX_REPEATS + 1), default=1)
     p.add_argument("--seed", type=_seed_number, default=0, help="listing-order seed; provider output can vary")
     p.add_argument("--run", action="store_true", help="send prompts and listing to the configured provider")
     p.add_argument("--baseline", metavar="RUN_ID", help="compare this saved run; default: latest saved-prompt run")
@@ -59,8 +60,8 @@ def _add_ai_parser(sub, commands) -> None:
     p = ai_sub.add_parser("ablate", help="test whether a library skill or one section earns its place (no send without --run)")
     p.add_argument("name", help="library skill with evals/evals.json cases")
     p.add_argument("--section", type=int, metavar="N", help="section number from the estimate; default: the whole skill")
-    p.add_argument("--trials", type=int, choices=range(1, 6), default=3)
-    p.add_argument("--max-cases", type=int, default=10, metavar="N")
+    p.add_argument("--trials", type=int, choices=range(1, MAX_TRIALS + 1), default=3)
+    p.add_argument("--max-cases", type=int, default=DEFAULT_MAX_CASES, metavar="N")
     p.add_argument("--placebo", action="store_true", help="also run with same-length neutral filler in its place")
     p.add_argument("--run", action="store_true", help="send the skill and eval prompts to the configured provider")
     p.add_argument("--json", action="store_true")
@@ -69,8 +70,8 @@ def _add_ai_parser(sub, commands) -> None:
     add_scope_arg(p)
     p.add_argument("--project", metavar="PATH", help="also read this project's CLAUDE.md, AGENTS.md and GEMINI.md")
     p.add_argument("--judge", action="store_true", help="ask the configured model about the top candidates (estimate without --run)")
-    p.add_argument("--max-pairs", type=int, default=20, metavar="N")
-    p.add_argument("--votes", type=int, choices=(2, 3), default=2, help="2: both orders; 3: both orders and a repeat")
+    p.add_argument("--max-pairs", type=int, default=DEFAULT_MAX_PAIRS, metavar="N")
+    p.add_argument("--votes", type=int, choices=(2, 3), default=DEFAULT_VOTES, help="2: both orders; 3: both orders and a repeat")
     p.add_argument("--run", action="store_true", help="with --judge: send the quoted lines to the configured provider")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=commands["cmd_ai"])

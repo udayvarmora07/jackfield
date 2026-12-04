@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 from . import hygiene, scopes
-from .ai import AiError, AiRun, untrusted_block
+from .ai import MAX_OUTPUT_TOKENS, AiError, AiRun, untrusted_block
 from .ai_runs import save_run
 from .ai_listing import build_listing, egress
 from .ai_routing import generate_prompts, normalize_prompts, route, summarize
@@ -71,7 +71,7 @@ def _shorten(run: AiRun, chosen: list[dict]) -> dict:
     answer = run.ask_json(_SHORTEN_SYSTEM, "Descriptions to shorten:\n"
                           + untrusted_block("descriptions", lines)
                           + '\n\nAnswer as JSON: {"shortened":[{"name":"<name>","description":"<shorter>"}]}',
-                          max_output=min(4000, sum(c["target"] for c in chosen) // 2 + 300))
+                          max_output=min(MAX_OUTPUT_TOKENS, sum(c["target"] for c in chosen) // 2 + 300))
     limits = {c["name"]: c for c in chosen}
     out = {}
     for item in items(answer, "shortened"):

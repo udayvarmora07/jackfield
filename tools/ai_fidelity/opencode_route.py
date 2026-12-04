@@ -2,7 +2,7 @@
 
 import hashlib
 
-from skillsmgr import ai_runs, ai_skills
+from skillsmgr import ai_runs, ai_skills, ai_trigger_evidence
 from skillsmgr.ai_study import (OPENROUTER_ENDPOINT_SHA256, OpenRouterStudyBudget,
                                StudyBudgetError, route_from_provenance, study_route)
 
@@ -29,7 +29,7 @@ def route_simulation(data_dir, route, *, estimate=True, maintainer_present=False
     def preflight(plan):
         provenance = plan['provenance']
         if (plan['listing_snapshot'] != listing
-                or provenance['prompt_sha256'] != ai_skills.fingerprint(cases)
+                or provenance['prompt_sha256'] != ai_trigger_evidence.fingerprint(cases)
                 or provenance['endpoint_sha256'] != OPENROUTER_ENDPOINT_SHA256
                 or provenance['openrouter_route'] != route.provenance()):
             raise fidelity.FidelityError('simulation inputs differ from the checked study fixture')
@@ -83,7 +83,7 @@ class RoutedCapture:
                 or provenance.get('endpoint_sha256') != OPENROUTER_ENDPOINT_SHA256
                 or simulation.get('listing_snapshot') != listing
                 or [(row['text'], row['expected']) for row in rows] != cases
-                or provenance.get('prompt_sha256') != ai_skills.fingerprint(cases)):
+                or provenance.get('prompt_sha256') != ai_trigger_evidence.fingerprint(cases)):
             raise fidelity.FidelityError('capture needs a complete route-bound simulation of the checked fixture')
         try:
             self.route = route_from_provenance(meta['model'], provenance.get('openrouter_route'))

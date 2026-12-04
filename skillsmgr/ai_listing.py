@@ -39,13 +39,8 @@ def listing_text(record: dict) -> str:
     return re.sub(r"\s+", " ", combined).strip()
 
 
-def build_listing(scope_id: str) -> dict:
-    if not isinstance(scope_id, str) or not scope_id or scope_id == "all":
-        raise AiError("choose one agent scope to test", "ai-input")
-    try:
-        records = scopes.scan_scope(scope_id)
-    except Exception as exc:  # noqa: BLE001 - surfaced as a clean input error
-        raise AiError(f"cannot read scope {scope_id!r}: {exc}", "ai-input") from None
+def listing_from_records(records: list[dict]) -> tuple[list[dict], int, list[str]]:
+    """Return visible entries, hidden-record count and names above the description cap."""
     entries, seen, skipped, over_cap = [], set(), 0, []
     for record in records:
         name = record.get("name")
@@ -59,6 +54,17 @@ def build_listing(scope_id: str) -> dict:
         if len(text) > DESCRIPTION_CAP:
             over_cap.append(name)
         entries.append({"name": name, "description": text[:DESCRIPTION_CAP]})
+    return entries, skipped, over_cap
+
+
+def build_listing(scope_id: str) -> dict:
+    if not isinstance(scope_id, str) or not scope_id or scope_id == "all":
+        raise AiError("choose one agent scope to test", "ai-input")
+    try:
+        records = scopes.scan_scope(scope_id)
+    except Exception as exc:  # noqa: BLE001 - surfaced as a clean input error
+        raise AiError(f"cannot read scope {scope_id!r}: {exc}", "ai-input") from None
+    entries, skipped, over_cap = listing_from_records(records)
     if not entries:
         raise AiError("this scope has no enabled, readable skills to test", "ai-input")
     if len(entries) > MAX_LISTED:

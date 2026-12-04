@@ -7,10 +7,10 @@ from pathlib import Path
 
 from . import scopes, validator
 from .loader import scan_dir
-from .ai import AiError, AiRun, untrusted_block
+from .ai import MAX_OUTPUT_TOKENS, AiError, AiRun, untrusted_block
 from .ai_runs import save_run
-from .ai_listing import DESCRIPTION_CAP, MAX_LISTED, egress, hidden, listing_text
-from .ai_routing import GEN_SYSTEM, generation_request, normalize_prompts, route
+from .ai_listing import MAX_LISTED, egress, listing_from_records
+from .ai_routing import ask_prompts, normalize_prompts, route
 from .ai_parse import answer_field, estimate_flag, items
 
 MAX_BRIEF = 10_000
@@ -50,13 +50,7 @@ def _scope_listing(scope: str, *, routing: bool = True) -> tuple[dict, set, Path
     names = {r.get('name') for r in records if isinstance(r.get('name'), str)}
     if not routing:
         return {}, names, info.base
-    entries, seen = [], set()
-    for record in records:
-        name = record.get('name')
-        if not isinstance(name, str) or name in seen or hidden(record):
-            continue
-        seen.add(name)
-        entries.append({'name': name, 'description': listing_text(record)[:DESCRIPTION_CAP]})
+    entries, _, _ = listing_from_records(records)
     if len(entries) >= MAX_LISTED:
         raise AiError('scope has no room for a draft in the routing test', 'ai-input')
     listing = {'scope': scope, 'entries': entries, 'hidden': len(records) - len(entries),
@@ -166,8 +160,7 @@ def _validate_draft(answer, requested: str | None, names: set, root: Path) -> tu
 def _generate(run: AiRun, listing: dict, targets: list[str], near: int) -> list[dict]:
     if not targets:
         return []
-    user = generation_request(listing, targets, 3, near)
-    answer = run.ask_json(GEN_SYSTEM, user, max_output=min(4000, 120 * (3 * len(targets) + near) + 200))
+    answer = ask_prompts(run, listing, targets, 3, near)
     if run.estimate_only:
         return ([{'text': 'x ' * 300, 'expected': n} for n in targets for _ in range(3)]
                 + [{'text': 'x ' * 300, 'expected': None} for _ in range(near)])
@@ -249,7 +242,7 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
         raise AiError('a skill with this name already exists in this scope', 'ai-input', 409)
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)
-    answer = run.ask_json(_DRAFT_SYSTEM, _draft_request(brief, requested), max_output=4000)
+    answer = run.ask_json(_DRAFT_SYSTEM, _draft_request(brief, requested), max_output=MAX_OUTPUT_TOKENS)
     sampled = _sample(listing, brief)
     result = {'kind': 'draft-skill', 'scope': scope, 'status': 'estimate', 'draft': None,
               'validation': None, 'verification': None,

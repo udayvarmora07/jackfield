@@ -25,6 +25,7 @@ from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import save_run
 from .ai_trials import run_trials, system_for, trial_count
 from .ai_parse import bounded_int, estimate_flag
+from .ai_limits import DEFAULT_MAX_CASES
 from .errors import StoreError
 from .path_safety import contained_path
 from .names import validate_skill_name
@@ -72,21 +73,10 @@ def case_prompt(skill_dir: Path, case: dict) -> str:
     return "".join(parts)
 
 
-def _next_iteration(workspace: Path) -> int:
-    numbers = []
-    try:
-        for child in workspace.iterdir():
-            if child.name.startswith("iteration-") and child.name[10:].isdigit():
-                numbers.append(int(child.name[10:]))
-    except OSError:
-        pass
-    return max(numbers, default=0) + 1
-
-
 def _verdict(bench: dict) -> str:
     variants = bench.get("variants") or {}
-    with_rate = (variants.get("with_skill") or {}).get("pass_rate")
-    without = (variants.get("without_skill") or {}).get("pass_rate")
+    with_rate = (variants.get(evals.DEFAULT_VARIANT) or {}).get("pass_rate")
+    without = (variants.get(evals.BASELINE_VARIANT) or {}).get("pass_rate")
     if with_rate is None or without is None:
         return "ungraded"
     if without >= 1.0 and with_rate >= 1.0:
@@ -112,7 +102,7 @@ def _by_trial(cases: list, answers: list, trials: int) -> list:
 
 def _record_trials(store, name: str, cases: list, runs: list) -> dict:
     workspace = evals.ensure_workspace_outside(evals.workspace_for(store.data_dir, name), store.data_dir)
-    numbered = [(trial, evals.record_runs(workspace, _next_iteration(workspace), cases, trial_runs))
+    numbered = [(trial, evals.record_runs(workspace, evals.next_iteration(workspace), cases, trial_runs))
                  for trial, trial_runs in enumerate(runs, start=1) if trial_runs]
     if not numbered:
         raise AiError("the model returned no eval outputs", "ai-bad-output", 502)
@@ -123,7 +113,7 @@ def _record_trials(store, name: str, cases: list, runs: list) -> dict:
             "results": [{k: r.get(k) for k in ("case", "variant", "graded", "passed", "total",
                                                "duration_ms", "tokens")} for r in first["runs"]],
             "verdict": _verdict(first["benchmark"]),
-            "statistics": trial_stats.summarize(_observations(numbered), "with_skill", "without_skill")}
+            "statistics": trial_stats.summarize(_observations(numbered), evals.DEFAULT_VARIANT, evals.BASELINE_VARIANT)}
 
 
 def _egress(run: AiRun, name: str, count: int, trials: int) -> str:
@@ -144,13 +134,13 @@ def run_evals(store, payload: dict) -> dict:
     name = payload.get("name")
     trials = trial_count(payload.get("trials"))
     skill_dir = eval_skill_dir(store, name)
-    cases = eval_cases(skill_dir, payload.get("max_cases") or 10)
+    cases = eval_cases(skill_dir, payload.get("max_cases") or DEFAULT_MAX_CASES)
     body = (skill_dir / "SKILL.md").read_text(encoding="utf-8", errors="replace") \
         if (skill_dir / "SKILL.md").is_file() else ""
     if not body:
         raise AiError("this skill's SKILL.md cannot be read (it may be turned off)", "ai-input")
     run = AiRun(store.data_dir, "eval-run", estimate_only=estimate_flag(payload))
-    systems = {"with_skill": system_for(body), "without_skill": system_for("")}
+    systems = {evals.DEFAULT_VARIANT: system_for(body), evals.BASELINE_VARIANT: system_for("")}
     prompts = [case_prompt(skill_dir, case) for case in cases]
     runs = _by_trial(cases, run_trials(run, prompts, systems, trials), trials)
     result = {"kind": "eval-run", "scope": "global", "name": name, "cases": len(cases), "trials": trials,

@@ -22,6 +22,7 @@ from .path_safety import contained_path
 from .names import validate_skill_name
 from .clock import now_iso
 
+ITERATION_PREFIX = "iteration-"
 EVALS_DIRNAME = "evals"
 EVALS_FILENAME = "evals.json"
 WORKSPACE_SUFFIX = "-workspace"
@@ -122,7 +123,18 @@ def ensure_workspace_outside(workspace: Path, data_dir: Path) -> Path:
 def iteration_dir(workspace: Path, iteration: int = 1) -> Path:
     if isinstance(iteration, bool) or not isinstance(iteration, int) or iteration < 1:
         raise ValueError("iteration must be a positive integer")
-    return Path(workspace) / f"iteration-{iteration}"
+    return Path(workspace) / f"{ITERATION_PREFIX}{iteration}"
+
+
+def next_iteration(workspace: Path) -> int:
+    numbers = []
+    try:
+        for child in workspace.iterdir():
+            if child.name.startswith(ITERATION_PREFIX) and child.name[len(ITERATION_PREFIX):].isdigit():
+                numbers.append(int(child.name[len(ITERATION_PREFIX):]))
+    except OSError:
+        pass
+    return max(numbers, default=0) + 1
 
 
 def _case_text(value: object, label: str, limit: int = MAX_CASE_TEXT) -> str:
