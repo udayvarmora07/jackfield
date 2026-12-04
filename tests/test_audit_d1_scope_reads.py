@@ -188,7 +188,10 @@ class ScanScopePathValueTests(ScopeReadCase):
         self._seed_flat(3)
         scope = scopes.scope_by_id("gemini")
         resolved = root_discovery.resolved_root(scope)
-        for row in scopes.scan_scope("gemini"):
+        rows = scopes.scan_scope("gemini")
+        self.assertEqual({row["name"] for row in rows}, {"flat-0", "flat-1", "flat-2"})
+        self.assertEqual(len(rows), 3)
+        for row in rows:
             self.assertEqual(str(resolved / row["name"]), row["path"])
             self.assertEqual(str(Path(row["path"]).resolve()), row["physical_path"])
             # And the pre-fix expression the annotation loop used to evaluate.

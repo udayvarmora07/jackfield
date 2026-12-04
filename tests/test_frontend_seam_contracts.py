@@ -310,6 +310,7 @@ console.log(JSON.stringify(JSON.parse(process.argv[1]).map(payload => render(pay
             ["node", "-e", script, json.dumps(payloads)],
             capture_output=True, encoding="utf-8", check=True, cwd=str(ROOT),
         ).stdout)
+        self.assertEqual(len(rendered), len(payloads))
         for payload, html in zip(payloads, rendered):
             with self.subTest(payload=payload):
                 tags = set(re.findall(r"<\s*/?\s*([a-zA-Z][a-zA-Z0-9]*)", html))

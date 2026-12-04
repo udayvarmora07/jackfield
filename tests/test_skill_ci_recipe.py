@@ -134,11 +134,29 @@ class SkillCiRecipeTests(unittest.TestCase):
         self.assertNotEqual(process.returncode, 0)
         self.assertEqual({p.name for p in self.base.iterdir()}, before)
 
+    def assert_recipe_pins_match(self, text: str, ci: str) -> None:
+        # Capture refs before validating them so an unpinned ref cannot vanish.
+        refs = re.findall(r"(?m)^\s*-?\s*uses:\s*(actions/[\w-]+@[^\s#]+)", text)
+        self.assertEqual({ref.split("@", 1)[0] for ref in refs},
+                         {"actions/checkout", "actions/setup-python"})
+        for ref in refs:
+            self.assertRegex(ref, r"^actions/[\w-]+@[0-9a-f]{40}$")
+            self.assertIn(ref, ci, f"{ref} is not a SHA this repository reviewed")
+
     def test_workflow_pins_match_this_repository(self):
         text = DOC.read_text(encoding="utf-8")
         ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        for pin in re.findall(r"uses: (actions/[\w-]+@[0-9a-f]{40})", text):
-            self.assertIn(pin, ci, f"{pin} is not a SHA this repository reviewed")
+        self.assert_recipe_pins_match(text, ci)
+
+    def test_workflow_pin_check_rejects_missing_and_unpinned_actions(self):
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        text = DOC.read_text(encoding="utf-8")
+        with self.assertRaises(AssertionError):
+            self.assert_recipe_pins_match("no action references", ci)
+        unpinned = re.sub(r"(actions/checkout@)[0-9a-f]{40}", r"\g<1>v7", text)
+        self.assertNotEqual(unpinned, text)
+        with self.assertRaises(AssertionError):
+            self.assert_recipe_pins_match(unpinned, ci)
 
 
 if __name__ == "__main__":
