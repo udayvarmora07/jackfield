@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from skillsmgr import ai_skills  # noqa: E402
+from skillsmgr import ai_routing, ai_skills  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run as fidelity  # noqa: E402
 
@@ -108,7 +108,7 @@ def execute_study(root):
     entries = [{k: e[k] for k in ('name', 'description')} for e in ENTRIES]
     prompts = ai_skills.normalize_prompts(PROMPTS, {e['name'] for e in ENTRIES})
     router = CliRouter(root)
-    answers = ai_skills._route(router, {'entries': entries}, prompts, {}, 0)
+    answers = ai_routing.route(router, {'entries': entries}, prompts, {}, 0)
     if len(answers) != len(prompts) or any(choice == '?invalid' for choice, _ in answers.values()):
         raise ValueError('simulator returned incomplete or invalid choices')
     rows = [{'text': p['text'], 'expected': p['expected'], 'answered': 1,

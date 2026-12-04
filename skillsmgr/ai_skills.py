@@ -40,7 +40,6 @@ MAX_CANDIDATES = 3
 MAX_DESCRIPTION = 1024
 TRIGGER_ROUTER = "trigger-test-v1"
 TRIGGER_EVIDENCE_VERSION = 1
-_route = route  # alias to drop: tools/ai_fidelity/study_fixture.py uses it
 
 
 def _repeats(value) -> int:

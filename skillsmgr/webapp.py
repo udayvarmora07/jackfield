@@ -20,13 +20,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import ai, ai_ablate, ai_ask, ai_budget, ai_concise, ai_conflicts, ai_draft, ai_edit, ai_evals, ai_explain, ai_overlap, ai_port, ai_profiles, ai_review, ai_skills, batch, doctor, effective, evals, install, scopes, tracking
+from . import ai, ai_features, ai_skills, batch, doctor, effective, evals, install, scopes, tracking
 from .documents import document_text
 from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
 from .store import Store, StoreError, SkillNotFound
 from .loader import scan_dir
 from . import inventory
+from .ai_runs import list_runs, read_run
 from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .diagnostics import diagnose as _diagnose
 from .launcher_security import trusted_executable
@@ -806,10 +807,10 @@ class WebAppHandler(BaseHTTPRequestHandler):
             self._handle_exception(exc)
 
     def do_GET(self):
-        self._serve(self._route_get)
+        self._serve(self._get)
 
     def do_POST(self):
-        self._serve(self._require_post_media_type, self._route_post)
+        self._serve(self._require_post_media_type, lambda: self._dispatch("POST"))
 
     def do_PATCH(self):
         self._serve(lambda: self._dispatch("PATCH"))
@@ -827,7 +828,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         page that carried **no** security headers at all, so those verbs
         bypassed the whole response policy.  ``_send`` suppresses the body.
         """
-        self._serve(self._route_get)
+        self._serve(self._get)
 
     def do_OPTIONS(self):
         self._serve(self._method_not_allowed)
@@ -947,16 +948,18 @@ class WebAppHandler(BaseHTTPRequestHandler):
     # Every handler takes ``(self, parts, qs)`` and answers the request itself.
     # Which handler runs is decided only by ``_ROUTES`` at the end of the file.
 
-    def _dispatch(self, method: str, ai_route=None) -> None:
-        """Run the handler whose path pattern matches, else the AI routes, else 404."""
+    def _dispatch(self, method: str) -> None:
+        """Run the handler whose path pattern matches, else 404."""
         parts = self._parts()
         qs = parse_qs(urlparse(self.path).query, keep_blank_values=True)
         for pattern, handler in _ROUTES[method]:
             if len(pattern) == len(parts) and all(want in ("*", got) for want, got in zip(pattern, parts)):
                 handler(self, parts, qs)
                 return
-        if ai_route is None or not ai_route(parts):
-            self._send_error(404, "unknown endpoint", code="unknown_endpoint")
+        self._unknown_endpoint()
+
+    def _unknown_endpoint(self) -> None:
+        self._send_error(404, "unknown endpoint", code="unknown_endpoint")
 
     def _source_update_review_get(self, parts, qs):
         self._send_json(read_update_review(self.store.data_dir, parts[3]))
@@ -1120,27 +1123,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(inventory.scope_tokens(scope, win))
 
-    def _route_ai_get(self, parts: list[str]) -> bool:
-        """Serve the read-only AI routes: settings (never the key) and saved runs."""
-        if parts[:2] != ["api", "ai"]:
-            return False
-        data_dir = self.store.data_dir
-        if parts == ["api", "ai", "settings"]:
-            self._send_json(ai.public_settings(data_dir))
-        elif len(parts) == 4 and parts[2] == "prompt-sets":
-            self._send_json(ai_skills.read_prompt_set(data_dir, parts[3]))
-        elif parts == ["api", "ai", "runs"]:
-            self._send_json({"runs": ai_skills.list_runs(data_dir)})
-        elif len(parts) == 4 and parts[2] == "runs":
-            self._send_json(ai_skills.read_run(data_dir, parts[3]))
-        else:
-            return False
-        return True
+    def _ai_settings_get(self, parts, qs):
+        """AI settings, never the key itself."""
+        self._send_json(ai.public_settings(self.store.data_dir))
 
-    def _route_get(self):
-        """Serve a static file, else ``GET /api/...`` by ``_ROUTES``."""
+    def _ai_prompt_set_get(self, parts, qs):
+        self._send_json(ai_skills.read_prompt_set(self.store.data_dir, parts[3]))
+
+    def _ai_runs_get(self, parts, qs):
+        self._send_json({"runs": list_runs(self.store.data_dir)})
+
+    def _ai_run_get(self, parts, qs):
+        self._send_json(read_run(self.store.data_dir, parts[3]))
+
+    def _get(self):
+        """Serve a static file, else the API route."""
         if not self._serve_static():
-            self._dispatch("GET", self._route_ai_get)
+            self._dispatch("GET")
 
     def _batch_preview_post(self, parts, qs):
         self._send_json(batch.preview(self._body_json()))
@@ -1417,61 +1416,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _resync_post(self, parts, qs):
         self._send_json(self.store.resync())
 
-    def _route_ai_post(self, parts: list[str]) -> bool:
-        """Serve the AI routes that save settings or call the user's model.
+    def _ai_post(self, parts, qs):
+        """Save AI settings or call the user's model.
 
         The loopback binding is the only boundary for these routes, exactly as
         for every other route: any process on this machine that can reach the
         port can spend the configured key up to its token caps (docs/39 §4).
         """
-        if parts[:2] != ["api", "ai"] or len(parts) != 3:
-            return False
-        data_dir = self.store.data_dir
-        handlers = {
-            "settings": lambda body: ai.save_settings(data_dir, body),
-            "test-connection": lambda body: ai.test_connection(data_dir),
-            "suggest-profile": lambda body: ai_profiles.suggest_profile(
-                data_dir, body, allowed_roots=getattr(self.server, "diagnostics_roots", None) or [data_dir]),
-            "concise": lambda body: ai_concise.concise_skill(data_dir, body),
-            "draft-skill": lambda body: ai_draft.draft_skill(data_dir, body),
-            "edit-skill": lambda body: ai_edit.propose_edit(data_dir, body),
-            "compare-edit": lambda body: ai_edit.compare_edit(data_dir, body),
-            "edit-select": lambda body: ai_edit.select_hunks(data_dir, body),
-            "copy-diff": lambda body: ai_review.explain_copy_diff(data_dir, body),
-            "trigger-test": lambda body: ai_skills.trigger_test(data_dir, body),
-            "improve-description": lambda body: ai_skills.improve_description(data_dir, body),
-            "overlap-judge": lambda body: ai_overlap.overlap_judge(data_dir, body),
-            "fit-budget": lambda body: ai_budget.fit_budget(data_dir, body),
-            "review-briefing": lambda body: ai_review.review_briefing(data_dir, body),
-            "prompt-sets": lambda body: ai_skills.save_prompt_set(data_dir, body),
-            "evals": lambda body: ai_evals.run_evals(self.store, body),
-            "ablate": lambda body: ai_ablate.ablate(self.store, body),
-            "conflicts": lambda body: ai_conflicts.check(
-                data_dir, body, allowed_roots=getattr(self.server, "diagnostics_roots", None) or [data_dir]),
-            "ask": lambda body: ai_ask.ask_library(data_dir, body),
-            "porting-notes": lambda body: ai_port.porting_notes(data_dir, body),
-            "explain-findings": lambda body: ai_explain.explain_findings(data_dir, body),
-        }
-        handler = handlers.get(parts[2])
-        if handler is None:
-            return False
-        return self._run_ai_handler(handler)
-
-    def _run_ai_handler(self, handler) -> bool:
+        if parts[2] not in ai_features.FEATURES:
+            self._unknown_endpoint()
+            return
+        context = ai_features.Context(self.store.data_dir, self.store, self.diagnostics_roots)
         body = self._body_json()
         try:
-            with ai.client_disconnect_check(lambda: _client_disconnected(self.connection),
-                                            {k: body[k][:128] for k in ("scope", "name")
-                                             if isinstance(body.get(k), str)}):
-                result = handler(body)
+            result = ai_features.run(parts[2], context, body, lambda: _client_disconnected(self.connection))
         except ai.ClientDisconnected:
-            return True
+            return
         self._send_json(result)
-        return True
-
-    def _route_post(self):
-        """``POST /api/...`` by ``_ROUTES``; the AI routes answer what the table leaves."""
-        self._dispatch("POST", self._route_ai_post)
 
     def _skill_patch(self, parts, qs):
         scope = _scope_param(qs)
@@ -1568,6 +1529,10 @@ _ROUTES = {
         (["api", "history"], _H._history_get),
         (["api", "stats"], _H._stats_get),
         (["api", "tokens"], _H._tokens_get),
+        (["api", "ai", "settings"], _H._ai_settings_get),
+        (["api", "ai", "prompt-sets", "*"], _H._ai_prompt_set_get),
+        (["api", "ai", "runs"], _H._ai_runs_get),
+        (["api", "ai", "runs", "*"], _H._ai_run_get),
     ),
     "POST": (
         (["api", "source-updates", "reviews"], _H._source_update_upload_post),
@@ -1588,6 +1553,7 @@ _ROUTES = {
         (["api", "validate"], _H._validate_post),
         (["api", "rebuild"], _H._rebuild_post),
         (["api", "resync"], _H._resync_post),
+        (["api", "ai", "*"], _H._ai_post),
     ),
     "PATCH": (
         (["api", "skills", "*"], _H._skill_patch),
