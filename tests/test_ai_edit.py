@@ -273,14 +273,14 @@ class HunkSelectionTests(EditFixture):
         review_id = result['review']['review_id']
         first = result['hunks'][0]['id']
         created = []
-        real_stage = ai_edit.ai_concise._stage
+        real_stage = ai_edit.ai_concise.stage
 
         def stage(*args, **kwargs):
             staged = real_stage(*args, **kwargs)
             created.append(staged['review_id'])
             return staged
 
-        with patch.object(ai_edit.ai_concise, '_stage', side_effect=stage), \
+        with patch.object(ai_edit.ai_concise, 'stage', side_effect=stage), \
                 patch.object(ai_edit.source_update, 'cancel_update_review',
                              wraps=source_update.cancel_update_review) as cancel:
             cancel.side_effect = [source_update.SourceUpdateError('review-not-pending', 'gone'), None]
@@ -292,7 +292,7 @@ class HunkSelectionTests(EditFixture):
     def test_unreviewable_selection_keeps_the_full_proposal(self):
         result = self.propose()
         review_id = result['review']['review_id']
-        with patch.object(ai_edit.ai_concise, '_stage', return_value={'review_state': 'blocked', 'review_id': None}):
+        with patch.object(ai_edit.ai_concise, 'stage', return_value={'review_state': 'blocked', 'review_id': None}):
             with self.assertRaises(ai.AiError):
                 ai_edit.select_hunks(self.data, {'review_id': review_id, 'body': self.body,
                                                  'accepted': [result['hunks'][0]['id']]})

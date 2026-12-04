@@ -173,14 +173,14 @@ class ConciseTests(unittest.TestCase):
         self.assertEqual([s['heading'] for s in sections], ['Preamble', 'Real', 'Next'])
 
     def test_cancel_review_if_recapture_fails(self):
-        capture = ai_concise._capture
+        capture = ai_concise.capture
         calls = []
         def fail_second(path):
             calls.append(path)
             if len(calls) == 2:
                 raise ai.AiError('changed', 'ai-input')
             return capture(path)
-        with patch.object(ai_concise, '_capture', side_effect=fail_second), self.assertRaises(ai.AiError):
+        with patch.object(ai_concise, 'capture', side_effect=fail_second), self.assertRaises(ai.AiError):
             self.concise()
         reviews = list((self.data / 'source-update-reviews').iterdir())
         self.assertEqual(len(reviews), 1)

@@ -12,8 +12,6 @@ from .ai_parse import answer_field, estimate_flag
 from .atomic_io import is_sha256_hex
 
 
-_REQUEST_SUMMARY = 200
-
 _SYSTEM = (
     'You edit instructions for an AI coding-agent skill. Follow the edit request using the '
     'skill text as reference data. Preserve details, required steps, approvals, tool '
@@ -26,7 +24,7 @@ _SYSTEM = (
 def _text(value, limit: int, label: str, *, allow_empty: bool = False) -> str:
     if not isinstance(value, str) or len(value) > limit or '\x00' in value or (not allow_empty and not value.strip()):
         raise AiError(f'{label} must be valid text up to {limit} characters', 'ai-input')
-    ai_concise._utf8_size(value)
+    ai_concise.utf8_size(value)
     return value.replace('\r\n', '\n').replace('\r', '\n')
 
 
@@ -73,33 +71,26 @@ def _check_revision(payload: dict, document: bytes, digest: str) -> bool:
 def propose_edit(data_dir: Path, payload: dict) -> dict:
     """Preflight or stage a text proposal. The reviewed apply is a separate action."""
     target = _target(data_dir, payload)
-    files, directories, digest = ai_concise._capture(Path(target['physical_path']))
-    primary, prefix, current = ai_concise._document(files, target['disabled'], target['name'])
-    original = files[primary][0]
-    estimate = _check_revision(payload, original, digest)
+    cap, current = ai_concise.capture_skill(target)
+    estimate = _check_revision(payload, cap.files[cap.primary][0], cap.digest)
     body = _text(payload.get('body'), ai_concise.MAX_BODY, 'editor instructions', allow_empty=True)
     instruction = _text(payload.get('instruction'), 4000, 'edit request')
     context = _text(payload.get('example') or '', 8000, 'failed example', allow_empty=True)
     start, end = _section(payload.get('selection'), body)
     run = AiRun(data_dir, 'edit-skill', estimate_only=estimate)
     request = _request(instruction, context, body, start, end)
-    plan = run.review_plan(payload, [target['scope'], target['physical_path'], digest, request, [start, end]])
+    plan = run.review_plan(payload, [target['scope'], target['physical_path'], cap.digest, request, [start, end]])
     answer = run.ask_json(_SYSTEM, request, max_output=5000)
-    result = {**plan, 'status': 'estimate', 'tree_hash': digest, 'run': run.label(), 'target': target,
+    result = {**plan, 'status': 'estimate', 'tree_hash': cap.digest, 'run': run.label(), 'target': target,
               'egress': ['Your edit request, current editor instructions, and optional example go to the configured model.']}
     if estimate:
         return result
-    provenance = run.provenance(instruction[:_REQUEST_SUMMARY],
+    provenance = run.provenance(instruction,
                                 'selection' if payload.get('selection') is not None else 'whole body')
-    return _review_edit(data_dir, target, files, directories, primary, prefix, current, body,
-                        (start, end), answer, {**result, 'provenance': provenance})
+    return _review_edit(data_dir, target, cap, current, body, (start, end), answer, {**result, 'provenance': provenance})
 
 
-def _disk_body(body: str, prefix: str) -> str:
-    return body.replace('\n', '\r\n') if prefix.endswith('\r\n') else body
-
-
-def _review_edit(data_dir, target, files, directories, primary, prefix, current, body, selection, answer, result):
+def _review_edit(data_dir, target, cap, current, body, selection, answer, result):
     replacement = answer_field(answer, 'replacement')
     if not isinstance(replacement, str) or '\x00' in replacement or len(replacement) > ai_concise.MAX_BODY:
         raise AiError('model returned an invalid replacement', 'ai-bad-output', 502)
@@ -108,10 +99,10 @@ def _review_edit(data_dir, target, files, directories, primary, prefix, current,
     proposed = body[:start] + replacement + body[end:]
     if not proposed.strip() or len(proposed) > ai_concise.MAX_BODY:
         raise AiError('proposed instructions are empty or oversized', 'ai-bad-output', 502)
-    ai_concise._utf8_size(proposed)
-    review = ai_concise._stage(data_dir, target, files, directories, result['tree_hash'], primary, prefix,
-                               {'body': _disk_body(proposed, prefix), 'references': []}, local_edit=True,
-                               provenance=result['provenance'])
+    ai_concise.utf8_size(proposed)
+    review = ai_concise.stage(data_dir, target, cap,
+                              {'body': ai_concise.disk_body(proposed, cap.prefix), 'references': []},
+                              local_edit=True, provenance=result['provenance'])
     return {**result, 'status': review['review_state'], 'review': review,
             'current': current, 'proposed': proposed, 'hunks': ai_hunks.public_hunks(body, proposed)}
 
@@ -130,23 +121,25 @@ def select_hunks(data_dir: Path, payload: dict) -> dict:
     before = _text(payload.get('body'), ai_concise.MAX_BODY, 'editor instructions', allow_empty=True)
     documents = _review_documents(data_dir, review)
     target = review['target']
-    candidate_files, _, _ = ai_concise._capture(source_update.review_candidate(data_dir, review['review_id']))
-    _, _, proposed = ai_concise._document(candidate_files, target['disabled'], target['name'])
+    candidate_files, _, _ = ai_concise.capture(source_update.review_candidate(data_dir, review['review_id']))
+    _, _, proposed = ai_concise.document(candidate_files, target['disabled'], target['name'])
     proposed = proposed.replace('\r\n', '\n')
     hunks = ai_hunks.hunks(before, proposed)
     accepted = ai_hunks.accepted_ids(payload.get('accepted'), hunks)
     selected = ai_hunks.merge(before, proposed, hunks, accepted)
     if not selected.strip():
         raise AiError('the selected changes leave the instructions empty', 'ai-input')
-    files, directories, digest = ai_concise._capture(Path(target['physical_path']))
-    if digest != review['current_hash'] or files[_primary_name(target)][0].decode('utf-8') != documents['current']:
+    files, directories, digest = ai_concise.capture(Path(target['physical_path']))
+    if (digest != review['current_hash']
+            or files[ai_concise.primary_name(target['disabled'])][0].decode('utf-8') != documents['current']):
         raise AiError('the skill changed on disk. Generate the edit again', 'ai-conflict', 409)
-    primary, prefix, current = ai_concise._document(files, target['disabled'], target['name'])
+    primary, prefix, current = ai_concise.document(files, target['disabled'], target['name'])
+    cap = ai_concise.Capture(files, directories, digest, primary, prefix)
     provenance = {**(review.get('provenance') or {'feature': 'edit-skill'}),
                   'accepted_hunks': len(accepted), 'total_hunks': len(hunks)}
-    staged = ai_concise._stage(data_dir, target, files, directories, digest, primary, prefix,
-                               {'body': _disk_body(selected, prefix), 'references': []}, local_edit=True,
-                               provenance=provenance)
+    staged = ai_concise.stage(data_dir, target, cap,
+                              {'body': ai_concise.disk_body(selected, prefix), 'references': []},
+                              local_edit=True, provenance=provenance)
     _replace_review(data_dir, review['review_id'], staged)
     return {'status': staged['review_state'], 'review': staged, 'current': current, 'proposed': selected,
             'hunks': ai_hunks.public_hunks(before, selected), 'provenance': provenance, 'tree_hash': digest,
@@ -169,10 +162,6 @@ def _replace_review(data_dir: Path, old_id: str, staged: dict) -> None:
         raise AiError('this proposal was already replaced. Generate the edit again', 'ai-conflict', 409) from None
 
 
-def _primary_name(target: dict) -> str:
-    return 'SKILL.md.disabled' if target['disabled'] else 'SKILL.md'
-
-
 def _review_documents(data_dir: Path, review: dict) -> dict:
     target = review['target']
     resolved = _target(data_dir, {**target, 'target_path': target['physical_path']})
@@ -182,10 +171,10 @@ def _review_documents(data_dir: Path, review: dict) -> dict:
                'candidate': source_update.review_candidate(data_dir, review['review_id'])}
     documents = {}
     for key, folder in folders.items():
-        files, _, digest = ai_concise._capture(folder)
+        files, _, digest = ai_concise.capture(folder)
         if digest != review[key + '_hash']:
             raise AiError('the reviewed revision changed', 'ai-conflict', 409)
-        primary, _, _ = ai_concise._document(files, target['disabled'], target['name'])
+        primary, _, _ = ai_concise.document(files, target['disabled'], target['name'])
         documents[key] = files[primary][0].decode('utf-8')
     return documents
 

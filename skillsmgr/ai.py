@@ -244,7 +244,7 @@ class AiRun:
         """Who proposed a staged edit, for its review record."""
         return {"feature": self.feature, "model": self.config["model"],
                 "provider": self.config["label"], "local": bool(self.config["local"]),
-                "request": request, "section": section}
+                "request": request[:200], "section": section}
 
     def label(self) -> dict:
         """Provenance attached to every result: who answered, what it cost."""

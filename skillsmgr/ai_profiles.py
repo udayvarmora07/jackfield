@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import adapters, catalog, scopes
 from .ai import AiError, AiRun, untrusted_block
-from .ai_concise import _guard_available
+from .ai_concise import guard_available
 from .ai_listing import DESCRIPTION_CAP, listing_text
 from .ai_runs import save_run
 from .ai_parse import estimate_flag
@@ -49,22 +49,11 @@ def _project(project, roots: list[Path]) -> Path:
 
 
 def _open_project(project: Path, roots: list[Path]) -> int:
-    _guard_available()
-    candidates = [root for root in roots if project == root or root in project.parents]
-    if not candidates:
+    guard_available()
+    if not any(project == root or root in project.parents for root in roots):
         raise AiError('the project is unavailable or outside managed roots', 'ai-input', 403)
-    root = max(candidates, key=lambda p: len(p.parts))
     try:
-        fd = open_directory(root)
-        try:
-            for component in project.relative_to(root).parts:
-                child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-                os.close(fd)
-                fd = child
-            return fd
-        except BaseException:
-            os.close(fd)
-            raise
+        return open_directory(project)
     except OSError:
         raise AiError('the project changed or cannot be accessed safely', 'ai-input') from None
 
