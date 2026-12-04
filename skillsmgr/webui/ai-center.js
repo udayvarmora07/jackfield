@@ -6,7 +6,7 @@
   const api = window.SkillManagerDomain.api;
   const post = (url, body) => api(url, { method: "POST", body: JSON.stringify(body || {}) });
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
-  const HANDOFF = "skillsmgr-ai-target";
+  const HANDOFF = window.JackfieldPrefs.keys.aiTarget;
   const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
 
   const AiCenter = {
@@ -131,7 +131,7 @@
        * reached with AI off still says what it is for. */
       toolLede(id) { const item = (window.SkillsV2Model.toolItems || []).find((t) => t.id === id); return item ? item.text : ""; },
       pct,
-      fmt(n) { return n == null ? "–" : Number(n).toLocaleString(); },
+      fmt(n) { return n == null ? "–" : window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
       relationTone(r) { return { "same-purpose": "bad", overlapping: "warn", uncertain: "note", distinct: "ok" }[r] || "off"; },
       relationLabel(r) { return { "same-purpose": "Same purpose", overlapping: "Overlapping", uncertain: "Uncertain: depends on order", distinct: "Distinct", unknown: "No clear answer" }[r] || r; },
       actionLabel(a) { return { merge: "Merge them", "narrow-descriptions": "Sharpen both descriptions", "keep-both": "Keep both as they are", review: "Answers disagreed: review yourself" }[a] || a; },
@@ -1310,6 +1310,7 @@
     watch: { reviewId() { this.estimate = null; this.brief = null; this.error = ""; } },
     async mounted() { try { this.configured = !!(await api("/api/ai/settings")).configured; } catch (e) { this.configured = false; } },
     methods: {
+      fmt(n) { return window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
       body(estimate) { return { kind: this.kind, review_id: this.reviewId, estimate }; },
       async run(estimate) {
         this.busy = true; this.error = "";
@@ -1329,7 +1330,7 @@
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working…</p>
       <div v-if="estimate" class="ai-confirm">
         <p v-for="(line,i) in estimate.egress" :key="i" class="tp-fine">{{ line }}</p>
-        <p class="tp-fine">At most about {{ estimate.run.estimated_input_tokens.toLocaleString() }} tokens to {{ estimate.run.model }}.</p>
+        <p class="tp-fine">At most about {{ fmt(estimate.run.estimated_input_tokens) }} tokens to {{ estimate.run.model }}.</p>
         <div class="tp-acts"><button class="btn btn-ink btn-sm" :disabled="busy" @click="run(false)">Send and explain</button><button class="btn btn-line btn-sm" :disabled="busy" @click="estimate=null">Cancel</button></div>
       </div>
       <div v-if="brief" aria-live="polite" class="ai-brief-body">

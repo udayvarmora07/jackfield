@@ -23,8 +23,7 @@ const Router = Jack.router;
 const SUPERSEDED_READS = new WeakSet();
 const { plural, join, words, titleCase, homePath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter, validName, toolItems } = Model;
 
-const THEMES = ["system", "light", "dark"];
-function savedPreference(key, choices, fallback) {try{const value=localStorage.getItem(key);return choices.includes(value)?value:fallback;}catch(e){return fallback;}}
+const Prefs = window.JackfieldPrefs;
 
 
 /* ---------- What to track (agent tracking) ----------
@@ -423,7 +422,7 @@ function panelWords(selection) {
 const tableMixin = {
   data() {
     return { tableMode: "", tableVersion: "", tableNarrow: false, tableStopAgent: "",
-      tableFirstSeen: savedPreference("jackfield-first-table", ["yes", "no"], "no") === "yes" };
+      tableFirstSeen: Prefs.read("firstTable") === "yes" };
   },
   computed: {
     tableColumns() {
@@ -545,7 +544,7 @@ const tableMixin = {
   methods: {
     showTableFirst() {
       this.tableFirstSeen = true;
-      try { localStorage.setItem("jackfield-first-table", "yes"); } catch { /* storage can be disabled */ }
+      Prefs.write("firstTable", "yes");
     },
     tableView(options) {
       const route = this.route;
@@ -724,11 +723,10 @@ const tableMixin = {
   },
 };
 const statusIsSplit = (status) => status === "version-1" || status === "version-2";
-const LAST_LIBRARY_DOWNLOAD = "jackfield-last-library-backup";
 
 function savedLibraryDownload() {
   try {
-    const record = JSON.parse(localStorage.getItem(LAST_LIBRARY_DOWNLOAD));
+    const record = JSON.parse(Prefs.read("lastLibraryBackup"));
     if (Number.isFinite(record?.at) && record.at > 0 && Number.isFinite(new Date(record.at).getTime()) &&
         Number.isFinite(record.size) && record.size > 0) return record;
   } catch { /* Storage can be blocked or contain an obsolete value. */ }
@@ -972,7 +970,7 @@ const app = createApp({
       edit: null, highlight: true, compareWith: "", leadOpen: false,
       trash: [], agentTrash: [], agentTrashErrors: [], agentTrashLoading: false, restoredTrash: null,
       importFile: null, importReject: "", importError: "", importForce: false, importPlan: null, importPending: false,
-      theme: savedPreference("skillsmgr-theme",THEMES,"system"),formatLocale:savedPreference("skillsmgr-locale",["system","en-US","en-GB","en-IN"],"system"),
+      theme: Prefs.get("theme"), formatLocale: Prefs.get("locale"),
       dialog: null, skillHistory: [], opener: null,
       readerResult: null, readerGeneration: 0,
       readerSnapshots: [], readerSnapshotsError: "", readerSnapshotsGeneration: 0,
@@ -1227,15 +1225,15 @@ const app = createApp({
     ...trackingMixin.methods,
     ...tableMixin.methods,
     ...attentionMixin.methods,
-    enc: encodeURIComponent, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
-    fmt(n) {return Domain.numberFormatter(this.formatLocale==="system"?undefined:this.formatLocale).format(Number(n));},
+    enc: Domain.enc, agentMark: Model.agentMark, plural, join, words, titleCase, renderDoc,
+    fmt(n) { return Domain.formatNumber(Number(n), this.formatLocale); },
     /* The informative end of a long folder path ("…/.claude/skills"); the full
      * path stays in the element's title. A leading ellipsis cut the useful part. */
     homeTail(path) {const text=String(path||"");const parts=text.split(/[\\/]/).filter(Boolean);return text.length<=28||parts.length<=2?text:"…/"+parts.slice(-2).join("/");},
     /* Sizes read in the unit a person would say: "12 KB", "3.9 MB". */
-    fmtSize(bytes) {const n=Number(bytes)||0;if(n<1024*1024)return this.fmt(Math.max(1,Math.round(n/1024)))+" KB";return Domain.numberFormatter(this.formatLocale==="system"?undefined:this.formatLocale,{maximumFractionDigits:1}).format(n/1048576)+" MB";},
-    fmtDate(value, timeStyle = "short") {const date=new Date(value);return Number.isNaN(date.getTime())?String(value||"Date unavailable"):Domain.dateFormatter(this.formatLocale==="system"?undefined:this.formatLocale,{dateStyle:"medium",timeStyle}).format(date);},
-    preferencesChanged() {this.theme=savedPreference("skillsmgr-theme",THEMES,"system");this.formatLocale=savedPreference("skillsmgr-locale",["system","en-US","en-GB","en-IN"],"system");document.documentElement.dataset.textSize=savedPreference("skillsmgr-text-size",["standard","large"],"standard");this.applyTheme(); },
+    fmtSize(bytes) {const n=Number(bytes)||0;if(n<1024*1024)return this.fmt(Math.max(1,Math.round(n/1024)))+" KB";return Domain.formatNumber(n/1048576, this.formatLocale, {maximumFractionDigits:1})+" MB";},
+    fmtDate(value, timeStyle = "short") {const date=new Date(value);return Number.isNaN(date.getTime())?String(value||"Date unavailable"):Domain.formatDate(date, this.formatLocale, {dateStyle:"medium",timeStyle});},
+    preferencesChanged() { this.theme = Prefs.get("theme"); this.formatLocale = Prefs.get("locale"); this.applyTheme(); },
     openSource(record) { this.toolTarget=markRaw(record);Router.go(Router.toolHref("source-update")); },
     openSkillTool(tool) { if (this.refCopy) { this.toolTarget = markRaw(this.refCopy.record); Router.go(Router.toolHref(tool)); } },
     openConciseReview(handoff) { if(!handoff||!handoff.target||!handoff.reviewId)return;this.toolTarget=markRaw(handoff.target);this.sourceReviewHandoff={...handoff,target:this.toolTarget};Router.go(Router.toolHref("source-update")); },
@@ -2020,8 +2018,8 @@ const app = createApp({
         }
         if (blob.size > 0) {
           this.libraryDownload = { at: Date.now(), size: blob.size };
-          try { localStorage.setItem(LAST_LIBRARY_DOWNLOAD, JSON.stringify(this.libraryDownload)); }
-          catch { /* The current page can still show the observed download. */ }
+          // When storage is blocked the current page can still show the observed download.
+          Prefs.write("lastLibraryBackup", JSON.stringify(this.libraryDownload));
         }
         if (visit === this.screenVisit) this.toast("Backup download started.");
       } catch (e) {
@@ -2089,15 +2087,11 @@ const app = createApp({
       }
       finally { this.busy = false; this.importPending = false; }
     },
-    applyTheme() {
-      const root = document.documentElement;
-      const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      root.dataset.themePreference = this.theme;
-      root.dataset.theme = this.theme === "system" ? (dark ? "dark" : "light") : this.theme;
-    },
+    applyTheme() { Prefs.apply(this.theme); },
     cycleTheme() {
-      this.theme = THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length];
-      try { localStorage.setItem("skillsmgr-theme", this.theme); } catch (e) { /* storage may be blocked */ }
+      const themes = Prefs.choices.theme;
+      this.theme = themes[(themes.indexOf(this.theme) + 1) % themes.length];
+      Prefs.set("theme", this.theme); // when storage is blocked the theme still applies for this page
       this.applyTheme(); this.live = "Theme: " + this.themeLabel;
     },
     openHelp() {
@@ -2471,7 +2465,7 @@ const app = createApp({
       }
     });
     this.updatePageTitle();
-    window.addEventListener("storage",event=>{if(["skillsmgr-theme","skillsmgr-text-size","skillsmgr-locale"].includes(event.key))this.preferencesChanged();});
+    window.addEventListener("storage", (event) => { if (Prefs.isPreferenceKey(event.key)) this.preferencesChanged(); });
     this.loadSkillHistory();
     this.applyTheme();
     /* The filesystem is the source of truth and other tools edit it, so re-read

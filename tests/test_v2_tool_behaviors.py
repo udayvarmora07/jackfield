@@ -16,11 +16,12 @@ let calls=[],events=[],handler=async()=>({});
 const api=async(url,opts={})=>{calls.push({url,opts});return handler(url,opts)};
 class Form { constructor(){this.parts=[]} append(...part){this.parts.push(part)} }
 const components={};
-const ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api,esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),observeRecord:()=>({linkEscape:false})}},console,
+const ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api,enc:encodeURIComponent,esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),observeRecord:()=>({linkEscape:false})}},console,
  localStorage:{getItem:()=>null,setItem:()=>{}},matchMedia:()=>({matches:false}),
  URLSearchParams,FormData:Form,confirm:()=>true,navigator:{clipboard:{writeText:async()=>{}},locks:{request:async(name,options,fn)=>fn()}},location:{hash:''},
  Vue:{createApp(def){ctx.appDef=def;return {component(){return this},mount(){}}},markRaw:v=>v}};
 vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(V2+'/preferences.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync(V2+'/model.js','utf8'),ctx);
 for(const name of ['library-tools.js','tool-center.js'])vm.runInContext(fs.readFileSync(V2+'/'+name,'utf8'),ctx);
 function mount(component,props={}){

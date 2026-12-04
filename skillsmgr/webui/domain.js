@@ -39,6 +39,13 @@ function withJsonType(opts) {
   return { ...opts, headers };
 }
 
+const enc = encodeURIComponent;
+
+/* A state-changing call with an optional JSON body. */
+function post(url, body) {
+  return api(url, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
 async function requestJson(url, opts = {}) {
   const res = await fetch(url, withJsonType(opts));
   let data = null;
@@ -111,6 +118,15 @@ function numberFormatter(locale, options = {}) {
 
 function dateFormatter(locale, options = {}) {
   return cachedFormatter(dateFormatters, Intl.DateTimeFormat, locale, options);
+}
+
+/* The "Regional format" preference arrives as "system" or a locale tag. */
+function formatNumber(value, locale, options) {
+  return numberFormatter(locale === "system" ? undefined : locale, options).format(value);
+}
+
+function formatDate(value, locale, options) {
+  return dateFormatter(locale === "system" ? undefined : locale, options).format(value);
 }
 
 /* The API gives us observations, not a resolver. Keep the vocabulary here so
@@ -326,7 +342,9 @@ function archiveImportSummary(result) {
 window.SkillManagerDomain = Object.freeze({
   withJsonType,
   esc,
+  enc,
   api,
+  post,
   apiBlob,
   OBSERVED_STATE_LABELS,
   observeRecord,
@@ -334,6 +352,8 @@ window.SkillManagerDomain = Object.freeze({
   observedStateKeys,
   numberFormatter,
   dateFormatter,
+  formatNumber,
+  formatDate,
   renderMarkdown,
   formatCompat,
   formatTools,
