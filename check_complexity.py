@@ -36,7 +36,6 @@ BASELINE_VERSION = 2
 
 @dataclass(frozen=True)
 class FunctionMetric:
-    """Measurable complexity facts for one function or method."""
 
     path: str
     name: str
@@ -50,7 +49,6 @@ class FunctionMetric:
 
     @property
     def loc(self) -> int:
-        """Return the inclusive source span, for reporting and tie-breaking."""
         return max(1, self.end_lineno - self.lineno + 1)
 
 
@@ -77,12 +75,9 @@ class ComplexityViolation:
 
 
 class _ComplexityVisitor(ast.NodeVisitor):
-    """Count control-flow decisions inside one function body.
-
-    The score starts at one.  ``if``/loops/``with``/``try`` handlers, ternary
-    expressions, match cases, comprehension generators, and each additional
-    operand in a boolean expression add one.  Nested functions, lambdas, and
-    classes are separate scopes and are intentionally not included.
+    """The score starts at one. ``if``/loops/``with``/``try`` handlers, ternary expressions,
+    match cases, comprehension generators, and each additional boolean operand add one.
+    Nested functions, lambdas, and classes are separate scopes and are not included.
     """
 
     def __init__(self) -> None:
@@ -106,9 +101,7 @@ class _ComplexityVisitor(ast.NodeVisitor):
         self.complexity += len(node.handlers)
         self.generic_visit(node)
 
-    # ``TryStar`` was added after the oldest supported Python version.  The
-    # method is harmless on versions where the AST node is unavailable and
-    # keeps the checker correct on newer interpreters.
+    # ``TryStar`` needs Python 3.11; the method is harmless where the node is unavailable.
     visit_TryStar = visit_Try
 
     def visit_With(self, node: ast.With) -> None:
@@ -134,7 +127,6 @@ class _ComplexityVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        # A nested function has its own metric.
         return
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
@@ -144,12 +136,10 @@ class _ComplexityVisitor(ast.NodeVisitor):
         return
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        # A nested class and its methods have their own scopes.
         return
 
 
 def function_complexity(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
-    """Return the McCabe-like score for ``node`` without nested scopes."""
 
     visitor = _ComplexityVisitor()
     for statement in node.body:
@@ -158,7 +148,6 @@ def function_complexity(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
 
 
 class _FunctionCollector(ast.NodeVisitor):
-    """Collect qualified function names while preserving lexical scopes."""
 
     def __init__(self, path: str) -> None:
         self.path = path
@@ -198,7 +187,6 @@ class _FunctionCollector(ast.NodeVisitor):
 
 
 def collect_metrics(source: str, path: str = "<source>") -> list[FunctionMetric]:
-    """Parse *source* and return sorted function metrics."""
 
     tree = ast.parse(source, filename=path)
     collector = _FunctionCollector(Path(path).as_posix())
@@ -210,7 +198,6 @@ def collect_metrics(source: str, path: str = "<source>") -> list[FunctionMetric]
 
 
 def scan_repository(root: Path = ROOT) -> tuple[list[FunctionMetric], list[str]]:
-    """Collect target metrics and parse/missing-file errors for *root*."""
 
     metrics: list[FunctionMetric] = []
     errors: list[str] = []
@@ -232,11 +219,7 @@ def scan_repository(root: Path = ROOT) -> tuple[list[FunctionMetric], list[str]]
 def largest_metrics(
     metrics: Iterable[FunctionMetric], limit: int = DEFAULT_TOP_N
 ) -> dict[str, list[FunctionMetric]]:
-    """Return the largest functions per target file for human-readable output.
-
-    The guard evaluates every function.  This view is intentionally limited so
-    CI logs focus on the hotspots that motivate the budget check.
-    """
+    """Limited to the hotspots; the guard itself evaluates every function."""
 
     if limit < 1:
         raise ValueError("limit must be positive")
@@ -260,7 +243,6 @@ def largest_metrics(
 def build_baseline(
     metrics: Iterable[FunctionMetric], threshold: int = DEFAULT_THRESHOLD
 ) -> dict[str, object]:
-    """Build the checked-in JSON representation for *metrics*."""
 
     if threshold < 1:
         raise ValueError("threshold must be positive")
@@ -276,7 +258,6 @@ def build_baseline(
 
 
 def load_baseline(path: Path = BASELINE_PATH) -> dict[str, object]:
-    """Load and validate the baseline file."""
 
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("version") != BASELINE_VERSION:
@@ -296,14 +277,9 @@ def load_baseline(path: Path = BASELINE_PATH) -> dict[str, object]:
 def unresolved_baseline_keys(
     metrics: Iterable[FunctionMetric], baseline: Mapping[str, object]
 ) -> list[str]:
-    """Return baseline entries that no longer match any measured function.
-
-    A renamed or deleted function leaves its baseline entry behind, and
-    :func:`evaluate_metrics` iterates over *measured* metrics, so such an entry
-    is never consulted -- the guard silently stops guarding anything.  That is
-    the same defect class as a gate that reports PASS about a path it cannot
-    see, so it is reported loudly instead.  Regenerate with ``--write-baseline``
-    after an intentional move.
+    """A renamed or deleted function leaves its entry behind, and :func:`evaluate_metrics`
+    iterates *measured* metrics, so the entry guards nothing. Regenerate with
+    ``--write-baseline`` after an intentional move.
     """
     functions = baseline.get("functions")
     if not isinstance(functions, Mapping):
@@ -315,19 +291,9 @@ def unresolved_baseline_keys(
 def slack_baseline_keys(
     metrics: Iterable[FunctionMetric], baseline: Mapping[str, object]
 ) -> list[str]:
-    """Return baseline entries sitting *above* their measured complexity.
-
-    ``unresolved_baseline_keys`` catches the opposite failure -- an entry that
-    guards nothing.  This catches the other one: an entry whose recorded number
-    is higher than the function actually measures, because a refactor made it
-    simpler and the baseline was never regenerated.  The ratchet only fails on
-    *increase*, so a stale-high entry is silent headroom nobody is tracking:
-    ``_route_get`` sat recorded at 96 while the code measured 13, which would
-    have let complexity grow back sevenfold without a word (docs/24 A4).
-
-    Regenerate with ``--write-baseline``.  This is why refreshing a baseline
-    *downward* is required and refreshing it *upward* to silence an increase is
-    forbidden: this function is what makes the difference detectable.
+    """The ratchet only fails on *increase*, so an entry above its measured complexity is silent
+    headroom. Refreshing a baseline downward is required, upward forbidden (docs/24 A4);
+    regenerate with ``--write-baseline``.
     """
     functions = baseline.get("functions")
     if not isinstance(functions, Mapping):
@@ -343,7 +309,6 @@ def slack_baseline_keys(
 def evaluate_metrics(
     metrics: Iterable[FunctionMetric], baseline: Mapping[str, object]
 ) -> list[ComplexityViolation]:
-    """Return new budget violations and metric increases against *baseline*."""
 
     threshold = baseline.get("threshold")
     functions = baseline.get("functions")
@@ -363,14 +328,12 @@ def evaluate_metrics(
 
 
 def write_baseline(path: Path, metrics: Iterable[FunctionMetric], threshold: int) -> None:
-    """Write a deterministic baseline for a deliberate maintainer update."""
 
     payload = json.dumps(build_baseline(metrics, threshold), indent=2, sort_keys=True)
     path.write_text(payload + "\n", encoding="utf-8")
 
 
 def _existing_threshold() -> int:
-    """Read a previous threshold without requiring an otherwise valid baseline."""
 
     try:
         raw = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
