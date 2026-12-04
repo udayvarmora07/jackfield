@@ -1,10 +1,9 @@
 /* Production v2 tools. All server-provided content is rendered as text. */
 (function () {
-  const api = window.SkillManagerDomain.api;
+  const { api, enc } = window.SkillManagerDomain;
 
   const json = (body) => ({method:'POST', body:JSON.stringify(body)});
 
-  const enc = encodeURIComponent;
   const Prefs=window.JackfieldPrefs;
   const stored=(name,fallback)=>Prefs.read(name)||fallback;
   const PREFERENCE_LABELS={system:'System',light:'Light',dark:'Dark',standard:'Standard',large:'Large','en-US':'English (US)','en-GB':'English (UK)','en-IN':'English (India)'};

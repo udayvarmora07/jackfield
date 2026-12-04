@@ -2,11 +2,11 @@
 "use strict";
 
 (function () {
-  const { api } = window.SkillManagerDomain;
+  const { api, post } = window.SkillManagerDomain;
   const Model = window.SkillsV2Model;
   const { markRaw } = Vue;
   const registrations = [];
-  const postPlan = (path, body) => api("/api/batch/" + path, { method: "POST", body: JSON.stringify(body) });
+  const postPlan = (path, body) => post("/api/batch/" + path, body);
   const targetOf = (copy) => ({ name: copy.name, scope: copy.scope, physical_path: copy.path });
   const keyOf = (name, scope) => JSON.stringify([name, scope]);
   const recordPath = (row) => row.physical_path || row.path;

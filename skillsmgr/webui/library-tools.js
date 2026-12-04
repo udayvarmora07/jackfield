@@ -1,8 +1,8 @@
 /* Exact-instance operations for the existing v2 library. No inferred targets. */
 (function () {
   "use strict";
-  const { api } = window.SkillManagerDomain;
-  const request = (url, payload) => api(url, { method: "POST", body: JSON.stringify(payload) });
+  const { post } = window.SkillManagerDomain;
+  const request = (url, payload) => post(url, payload);
   const key = (r) => JSON.stringify([r.name, r.scope, r.physical_path || r.path || ""]);
   const exact = (r) => ({ name: r.name, scope: r.scope, path: r.path || r.physical_path || "", physical_path: r.physical_path || r.path || "" });
 

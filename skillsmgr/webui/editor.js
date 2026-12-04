@@ -5,7 +5,7 @@
 const Domain = window.SkillManagerDomain;
 const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
-const { api } = Domain;
+const { api, post, enc } = Domain;
 const Router = Jack.router;
 const { plural, join, stripFrontmatter } = Model;
 
@@ -116,7 +116,7 @@ Jack.feature({
     async retireAiEdit(result) {
       const review = result?.review;
       if (review?.review_state !== "pending") return;
-      try { await api(`/api/source-updates/reviews/${encodeURIComponent(review.review_id)}`, { method: "DELETE" }); }
+      try { await api(`/api/source-updates/reviews/${enc(review.review_id)}`, { method: "DELETE" }); }
       catch (error) { this.toast(this.friendly(error.message), { err: true }); }
     },
     async requestAiEdit(estimate) {
@@ -130,7 +130,7 @@ Jack.feature({
         a.result = null;
         await this.retireAiEdit(previous);
         if (this.dialog !== d || key !== JSON.stringify(this.aiEditInput(true))) return;
-        const result = await api("/api/ai/edit-skill", { method: "POST", body: JSON.stringify(this.aiEditInput(estimate)) });
+        const result = await post("/api/ai/edit-skill", this.aiEditInput(estimate));
         if (this.dialog !== d || key !== JSON.stringify(this.aiEditInput(true))) { await this.retireAiEdit(result); return; }
         if (estimate) { a.estimate = result; a.key = key; }
         else { a.result = result; a.keep = (result.hunks || []).map(h => h.id); }
@@ -150,8 +150,7 @@ Jack.feature({
       if (!a || a.pending || this.busy || !this.aiEditPartial(a) || !a.keep.length || review?.review_state !== "pending") return;
       a.pending = true; a.error = "";
       try {
-        const result = await api("/api/ai/edit-select", { method: "POST",
-          body: JSON.stringify({ review_id: review.review_id, body: a.body, accepted: [...a.keep] }) });
+        const result = await post("/api/ai/edit-select", { review_id: review.review_id, body: a.body, accepted: [...a.keep] });
         if (this.dialog !== d) { await this.retireAiEdit(result); return; }
         a.result = { ...a.result, ...result };
         a.keep = (result.hunks || []).map(h => h.id);
@@ -165,9 +164,8 @@ Jack.feature({
       if (e.copy !== a.target || a.key !== JSON.stringify(this.aiEditInput(true))) return;
       this.busy = true; a.error = "";
       try {
-        const committed = await api(`/api/source-updates/reviews/${encodeURIComponent(review.review_id)}/commit`, {
-          method: "POST", body: JSON.stringify({ name: a.name, scope: a.target.scope, target_path: a.target.path, approve: true }),
-        });
+        const committed = await post(`/api/source-updates/reviews/${enc(review.review_id)}/commit`,
+          { name: a.name, scope: a.target.scope, target_path: a.target.path, approve: true });
         this.dialog = null;
         e.body = e.baseBody = a.result.proposed;
         e.targets = [a.target.scope];
@@ -189,7 +187,7 @@ Jack.feature({
       return !place || place.evidence !== this.edit.initialTargets[scope];
     },
     async checkEditTarget(draft, scope) {
-      const record = await api(`/api/skills/${encodeURIComponent(draft.name)}?scope=${encodeURIComponent(scope)}`);
+      const record = await api(`/api/skills/${enc(draft.name)}?scope=${enc(scope)}`);
       const path = record?.physical_path || record?.path;
       const key = this.bodyKey({ name: draft.name, scope, path, hash: record?.content_hash });
       if (key !== draft.initialTargets[scope] || record.disabled || record.read_only || record.malformed) {
@@ -209,9 +207,9 @@ Jack.feature({
       const { path, hash } = draft.copy;
       const destinations = Object.fromEntries(places.map(({ scope, root }) => [scope, root]));
       const edit = { ...this.editFields(draft, false), expected: { path, content_hash: hash }, destinations };
-      const result = await api("/api/sync", { method: "POST", body: JSON.stringify({
+      const result = await post("/api/sync", {
         name: draft.name, from_scope: draft.copy.scope, to_scopes: places.map(({ scope }) => scope), edit,
-      }) });
+      });
       const synced = new Set(result.synced);
       const failed = [];
       for (const { scope, agent } of places) {
@@ -242,7 +240,7 @@ Jack.feature({
         // Keep the original source available for retry if an addition fails.
         if (additions.length) await this.saveNewEditCopies(e, additions, outcome);
         for (const { scope, path, hash, fields } of writes) {
-          const url = `/api/skills/${encodeURIComponent(e.name)}?scope=${encodeURIComponent(scope)}`;
+          const url = `/api/skills/${enc(e.name)}?scope=${enc(scope)}`;
           const result = await api(url, { method: "PATCH", body: JSON.stringify({ ...fields, expected: { path, content_hash: hash } }) });
           if (result?.changed === false) continue;
           changed.push(scope);
@@ -267,15 +265,15 @@ Jack.feature({
       const initialTargets = Object.fromEntries(saved.map(({ scope, evidence }) => [scope, evidence]));
       const undo = saved.length ? async () => {
         const outcomes = await Promise.allSettled(saved.map(async ({ scope, snapshot, path, hash, treeHash }) => {
-          const name = encodeURIComponent(draft.name), destination = encodeURIComponent(scope);
+          const name = enc(draft.name), destination = enc(scope);
           if (treeHash) {
             const result = await api(`/api/skills/${name}?scope=${destination}`,
               { method: "DELETE", body: JSON.stringify({ expected: { path, tree_hash: treeHash } }) });
             return result?.warning;
           } else {
             await this.checkEditTarget({ name: draft.name, initialTargets }, scope);
-            await api(`/api/trash/${name}?snapshot=${encodeURIComponent(snapshot)}&scope=${destination}`,
-              { method: "POST", body: JSON.stringify({ expected: { path, content_hash: hash } }) });
+            await post(`/api/trash/${name}?snapshot=${enc(snapshot)}&scope=${destination}`,
+              { expected: { path, content_hash: hash } });
           }
         }));
         const failed = saved.filter((_, index) => outcomes[index].status === "rejected");

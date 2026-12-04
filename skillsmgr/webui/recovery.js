@@ -6,7 +6,7 @@ const Domain = window.SkillManagerDomain;
 const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const Prefs = window.JackfieldPrefs;
-const { api } = Domain;
+const { api, post, enc } = Domain;
 const Router = Jack.router;
 const { plural, join, homePath } = Model;
 const { tableKey, columnScopes } = Jack.table;
@@ -102,7 +102,7 @@ Jack.feature({
           let failure = "";
           try {
             for (const sc of d.chosen) {
-              const r = await api(`/api/skills/${encodeURIComponent(s.name)}?scope=${encodeURIComponent(sc)}&purge=0`, { method: "DELETE" });
+              const r = await api(`/api/skills/${enc(s.name)}?scope=${enc(sc)}&purge=0`, { method: "DELETE" });
               if (!r?.trash_path) throw new Error("The trash entry could not be confirmed. Check Trash before retrying.");
               trashed.push({ scope: sc, trash_path: r.trash_path });
             }
@@ -135,7 +135,7 @@ Jack.feature({
           const visit = this.screenVisit;
           this.busy = true;
           try {
-            for (const scope of d.chosen) await api(`/api/skills/${encodeURIComponent(skill.name)}?scope=${encodeURIComponent(scope)}&purge=1`, { method: "DELETE" });
+            for (const scope of d.chosen) await api(`/api/skills/${enc(skill.name)}?scope=${enc(scope)}&purge=1`, { method: "DELETE" });
             await this.refresh();
             if (visit !== this.screenVisit) return;
             const destination = !this.m.byName.get(skill.name) ? "#/skills" : null;
@@ -162,8 +162,8 @@ Jack.feature({
     },
     /* Both Recovery rows and Undo address the listed trash entry. */
     restoreTrashed(name, scope, trashPath) {
-      const url = `/api/trash/${encodeURIComponent(name)}?scope=${encodeURIComponent(scope || "global")}`;
-      return api(url, { method: "POST", body: trashPath ? JSON.stringify({ trash_path: trashPath }) : undefined });
+      const url = `/api/trash/${enc(name)}?scope=${enc(scope || "global")}`;
+      return post(url, trashPath ? { trash_path: trashPath } : undefined);
     },
     async loadAgentTrash() {
       const gen = ++this.agentTrashGen;
@@ -172,7 +172,7 @@ Jack.feature({
       const rows = [], errors = [];
       await Promise.all(agents.map(async (a) => {
         try {
-          const list = await api("/api/trash?scope=" + encodeURIComponent(a.id));
+          const list = await api("/api/trash?scope=" + enc(a.id));
           if (!Array.isArray(list)) throw new Error("This trash list could not be read.");
           for (const row of list) rows.push({ ...row, scope: a.id, scopeLabel: a.name, canRestore: a.writable });
         } catch (e) { errors.push({ scope: a.id, message: this.friendly(e.message) }); }
@@ -249,7 +249,7 @@ Jack.feature({
         onConfirm: async () => {
           this.busy = true;
           try {
-            await api("/api/trash/purge", { method: "POST" });
+            await post("/api/trash/purge");
             await this.refresh();
             this.toast("Library trash emptied.");
           } catch (e) { this.toast(e.message, { err: true }); }

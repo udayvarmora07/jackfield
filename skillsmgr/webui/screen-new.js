@@ -2,9 +2,8 @@
 "use strict";
 
 window.Jackfield.register((app) => {
-  const { api } = window.SkillManagerDomain;
+  const { api, enc } = window.SkillManagerDomain;
   const { validName, homePath, stripFrontmatter } = window.SkillsV2Model;
-  const enc = encodeURIComponent;
   const layouts = [
     { title: "Blank", body: "# {name}\n" },
     { title: "Step by step", body: "# {name}\n\n## Steps\n\n1. \n" },

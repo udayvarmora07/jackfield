@@ -8,7 +8,7 @@ SCRIPT = r"""
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 let calls=[],resolve;
 const components={},ctx={components,sessionStorage:{getItem:()=>null,removeItem:()=>{}},window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:(url,opts)=>{calls.push(JSON.parse(opts.body));return new Promise(r=>resolve=r);}}},console};
-vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'preferences.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
+vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});}vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'preferences.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
 const c=ctx.components['ai-center'],h=Object.assign(c.data(),{page:'ai-port',scope:'codex',portName:'example',portTarget:'codex',configured:false});
 for(const [n,f] of Object.entries(c.methods))h[n]=f.bind(h);
 (async()=>{

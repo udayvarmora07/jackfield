@@ -5,7 +5,7 @@
 const Domain = window.SkillManagerDomain;
 const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
-const { api } = Domain;
+const { api, post, enc } = Domain;
 const Router = Jack.router;
 const { plural, stripFrontmatter, validName } = Model;
 
@@ -114,7 +114,7 @@ Jack.feature({
       if (!estimate && key !== a.key) { a.estimate = null; a.error = "Preview the request again after changing its inputs."; return; }
       a.pending = true; a.error = ""; a.result = null;
       try {
-        const result = await api("/api/ai/draft-skill", { method: "POST", body: JSON.stringify(this.authorInput(estimate)) });
+        const result = await post("/api/ai/draft-skill", this.authorInput(estimate));
         if (this.dialog !== d || key !== JSON.stringify(this.authorInput(true))) return;
         if (estimate) { a.estimate = result; a.key = key; }
         else { a.result = result; a.revision = revision; }
@@ -136,7 +136,7 @@ Jack.feature({
         text: row.text, expected: row.should_trigger ? name : null,
       }));
       if (prompts.length) {
-        try { await api("/api/ai/prompt-sets", { method: "POST", body: JSON.stringify({ scope: d.form.scope, prompts }) }); }
+        try { await post("/api/ai/prompt-sets", { scope: d.form.scope, prompts }); }
         catch (error) { return "Skill created. Test cases could not be saved. " + this.friendly(error.message); }
       }
     },
@@ -158,8 +158,7 @@ Jack.feature({
         onConfirm: async (d) => {
           const f = d.form, visit = this.screenVisit; this.busy = true;
           try {
-            await api("/api/skills?scope=" + encodeURIComponent(f.scope), { method: "POST",
-              body: JSON.stringify({ name: f.name.trim(), description: f.desc.trim(), category:f.category,version:f.version,license:f.license,compatibility:f.compatibility,allowed_tools:f.allowed_tools,body:f.body.replaceAll("{name}",f.name.trim()) }) });
+            await post("/api/skills?scope=" + enc(f.scope), { name: f.name.trim(), description: f.desc.trim(), category:f.category,version:f.version,license:f.license,compatibility:f.compatibility,allowed_tools:f.allowed_tools,body:f.body.replaceAll("{name}",f.name.trim()) });
             this.dialog=null;
             this.$refs.newSkill?.finish();
             const warning = await this.saveAuthorCases(d, f.name.trim());
@@ -204,7 +203,7 @@ Jack.feature({
       if (!name) return;
       const current = () => this.dialog === d && d.templateRead === request;
       try {
-        const template = await api("/api/templates/" + encodeURIComponent(name));
+        const template = await api("/api/templates/" + enc(name));
         if (current() && d.form.body === body) {
           d.form.body = stripFrontmatter(template.body || "");
           if (initial) d.formBaseline.body = d.form.body;

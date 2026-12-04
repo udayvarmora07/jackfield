@@ -5,7 +5,7 @@
 const Domain = window.SkillManagerDomain;
 const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
-const { api } = Domain;
+const { api, post } = Domain;
 const { markRaw } = Vue;
 const Router = Jack.router;
 const { plural } = Model;
@@ -261,8 +261,8 @@ Jack.feature({
       if (!path.trim()) { f.check = null; f.checking = false; return; }
       f.checking = true;
       try {
-        const res = await api("/api/tracking/check-folder", { method: "POST",
-          body: JSON.stringify({ path, purpose: f.kind, ignore_id: f.kind === "agent" ? (f.id || null) : null }) });
+        const res = await post("/api/tracking/check-folder",
+          { path, purpose: f.kind, ignore_id: f.kind === "agent" ? (f.id || null) : null });
         if (seq !== this.trackCheckSeq || this.trackForm !== f) return;
         f.check = res;
         if (f.kind === "agent" && !f.nameTouched && res.preview?.suggested_name) f.name = res.preview.suggested_name;

@@ -33,6 +33,9 @@ def _node(body: str):
         "const vm=require('vm'),fs=require('fs');"
         "const loadJackfield=require('./tests/fixtures/load_jackfield.cjs');"
         "const ctx={window:{},console,Blob,FormData,URLSearchParams,location:{hash:''},localStorage:{getItem(){return null;}}};ctx.window.window=ctx.window;vm.createContext(ctx);"
+        # A test that replaces Domain.api gets a Domain.post that goes through the replacement.
+        "{let d;Object.defineProperty(ctx.window,'SkillManagerDomain',{configurable:true,get:()=>d,"
+        "set:v=>{d=v&&v.api?{...v,post:(u,b)=>v.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)})}:v;}});}"
         "vm.runInContext(fs.readFileSync('skillsmgr/webui/static/vendor/markdown-it.umd.min.js','utf8'),ctx);"
         f"vm.runInContext(fs.readFileSync({json.dumps(str(DOMAIN_JS))},'utf8'),ctx);"
         f"vm.runInContext(fs.readFileSync({json.dumps(str(V2 / 'model.js'))},'utf8'),ctx);"

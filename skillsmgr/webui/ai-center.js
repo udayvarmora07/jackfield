@@ -3,8 +3,8 @@
  * explicit "Use this description" action, which goes through the ordinary
  * PATCH edit route (snapshot + Undo in Recovery). */
 (function () {
-  const api = window.SkillManagerDomain.api;
-  const post = (url, body) => api(url, { method: "POST", body: JSON.stringify(body || {}) });
+  const { api, enc } = window.SkillManagerDomain;
+  const post = (url, body) => window.SkillManagerDomain.post(url, body || {});
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
   const HANDOFF = window.JackfieldPrefs.keys.aiTarget;
   const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
@@ -152,7 +152,7 @@
       async runBudget() { if (this.busy || !this.previewCurrent("budgetEstimate", this.budgetBody(true))) return; const r = await this.guard(() => post("/api/ai/fit-budget", this.budgetBody(false))); if (r) { this.budget = r; this.budgetEstimate = null; this.load(); } },
       async applyShort(p) {
         if (!confirm("Replace the description of " + p.name + " in " + this.budget.scope + " with the shorter version? A snapshot of the current file is kept.")) return;
-        const ok = await this.guard(() => api("/api/skills/" + encodeURIComponent(p.name) + "?scope=" + encodeURIComponent(this.budget.scope), { method: "PATCH", body: JSON.stringify({ description: p.proposed }) }));
+        const ok = await this.guard(() => api("/api/skills/" + enc(p.name) + "?scope=" + enc(this.budget.scope), { method: "PATCH", body: JSON.stringify({ description: p.proposed }) }));
         if (ok) { this.appliedNames.push(p.name); this.note = "Saved " + p.name + ". The previous version is in Recovery → history."; this.$emit("changed"); }
       },
       async localToolRequest(fn, current) {
@@ -284,7 +284,7 @@
       async cancelConciseReview(result) {
         const review = result && result.review;
         if (!review || !review.review_id || review.review_state !== "pending") return;
-        try { await api("/api/source-updates/reviews/" + encodeURIComponent(review.review_id), { method: "DELETE" }); }
+        try { await api("/api/source-updates/reviews/" + enc(review.review_id), { method: "DELETE" }); }
         catch (e) { this.error = "Could not cancel an unused review: " + ((e && e.message) || String(e)); }
       },
       clearConciseProposal() {
@@ -479,7 +479,7 @@
       async openRun(id) {
         const request = ++this.historyRequest;
         this.historyBusy = true; this.historyError = ""; this.pastRun = null;
-        try { const r = await api("/api/ai/runs/" + encodeURIComponent(id)); if (request === this.historyRequest) this.pastRun = r; }
+        try { const r = await api("/api/ai/runs/" + enc(id)); if (request === this.historyRequest) this.pastRun = r; }
         catch (e) { if (request === this.historyRequest) this.historyError = e.message || String(e); }
         finally { if (request === this.historyRequest) this.historyBusy = false; }
       },
@@ -490,7 +490,7 @@
         this.savedBusy = false;
         if (!scope) return;
         this.savedBusy = true;
-        try { const r = await api("/api/ai/prompt-sets/" + encodeURIComponent(scope)); if (request === this.savedRequest) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; } }
+        try { const r = await api("/api/ai/prompt-sets/" + enc(scope)); if (request === this.savedRequest) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; } }
         catch (e) { if (request === this.savedRequest) this.savedError = e.message || String(e); }
         finally { if (request === this.savedRequest) this.savedBusy = false; }
       },
@@ -533,7 +533,7 @@
       async runImprove() { if (this.busy || !this.previewCurrent("improveEstimate", this.improveBody(true))) return; const r = await this.guard(() => post("/api/ai/improve-description", this.improveBody(false))); if (r) { this.improve = r; this.improveEstimate = null; this.load(); } },
       async applyCandidate(c) {
         if (!confirm("Replace the description of " + this.improve.name + " in " + this.improve.scope + "? A snapshot of the current file is kept and you can restore it from Recovery.")) return;
-        const ok = await this.guard(() => api("/api/skills/" + encodeURIComponent(this.improve.name) + "?scope=" + encodeURIComponent(this.improve.scope), { method: "PATCH", body: JSON.stringify({ description: c.description }) }));
+        const ok = await this.guard(() => api("/api/skills/" + enc(this.improve.name) + "?scope=" + enc(this.improve.scope), { method: "PATCH", body: JSON.stringify({ description: c.description }) }));
         if (ok) { this.applied = c.description; this.note = "Description saved. The previous version is in Recovery → history."; this.$emit("changed"); }
       },
     },
@@ -1243,7 +1243,7 @@
         if (!id || this.busy) return;
         this.busy = true; this.error = "";
         try {
-          const evidence = await api(`/api/ai/runs/${encodeURIComponent(id)}`);
+          const evidence = await api(`/api/ai/runs/${enc(id)}`);
           const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2) + "\n"], {type: "application/json"}));
           const link = document.createElement("a");
           link.href = url; link.download = id + ".json"; link.click();
@@ -1302,8 +1302,8 @@
 /* "Explain with AI" inside an install or update review (docs/39 A5). Every
  * claim shown quotes the file it names; risk opinions never change findings. */
 (function () {
-  const api = window.SkillManagerDomain.api;
-  const post = (url, body) => api(url, { method: "POST", body: JSON.stringify(body || {}) });
+  const { api } = window.SkillManagerDomain;
+  const post = (url, body) => window.SkillManagerDomain.post(url, body || {});
   const AiBriefing = {
     props: { kind: String, reviewId: String },
     data() { return { configured: null, busy: false, error: "", estimate: null, brief: null }; },

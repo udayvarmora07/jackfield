@@ -20,7 +20,7 @@ const ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)
  localStorage:{getItem:()=>null,setItem:()=>{}},matchMedia:()=>({matches:false}),
  URLSearchParams,FormData:Form,confirm:()=>true,navigator:{clipboard:{writeText:async()=>{}},locks:{request:async(name,options,fn)=>fn()}},location:{hash:''},
  Vue:{createApp(def){ctx.appDef=def;return {component(){return this},mount(){}}},markRaw:v=>v}};
-vm.createContext(ctx);
+vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});}
 vm.runInContext(fs.readFileSync(V2+'/preferences.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync(V2+'/model.js','utf8'),ctx);
 for(const name of ['library-tools.js','tool-center.js'])vm.runInContext(fs.readFileSync(V2+'/'+name,'utf8'),ctx);

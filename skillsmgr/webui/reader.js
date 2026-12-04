@@ -5,7 +5,7 @@
 const Domain = window.SkillManagerDomain;
 const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
-const { api } = Domain;
+const { api, post, enc } = Domain;
 const Router = Jack.router;
 const { join, homePath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter } = Model;
 const { TABLE_WORDS, tableKey, columnScopes, tableWritable, tableSource } = Jack.table;
@@ -165,7 +165,7 @@ Jack.feature({
       const { name, scope, hash, path, record } = this.refCopy;
       const query = new URLSearchParams({ scope, view: "reader", target_path: record.path || path });
       try {
-        const document = await api(`/api/skills/${encodeURIComponent(name)}?${query}`);
+        const document = await api(`/api/skills/${enc(name)}?${query}`);
         if (document.path !== path || document.content_hash !== hash) {
           throw new Error("The file changed since it was checked. Refresh files and try again.");
         }
@@ -206,7 +206,7 @@ Jack.feature({
       if (this.route.page !== "skill" || this.route.screen) return;
       const name = this.route.name;
       try {
-        const rows = await api("/api/history?limit=20&name=" + encodeURIComponent(name));
+        const rows = await api("/api/history?limit=20&name=" + enc(name));
         if (gen === this.historyGen) this.skillHistory = (Array.isArray(rows) ? rows : []).slice(0, 3);
       } catch (e) { if (gen === this.historyGen) this.skillHistoryError=this.friendly(e.message); }
     },
@@ -279,7 +279,7 @@ Jack.feature({
       const flightKey = "list\u0000" + this.bodyPairKey(c);
       let request = this.replaceBodyRead(flightKey, fresh);
       if (!request) {
-        request = api(`/api/skills?scope=${encodeURIComponent(c.scope)}&q=${encodeURIComponent(c.name)}`, { fresh })
+        request = api(`/api/skills?scope=${enc(c.scope)}&q=${enc(c.name)}`, { fresh })
           .then((rows) => this.bodiesByPath(c, Array.isArray(rows) ? rows : []));
         this.bodyInflight[flightKey] = request;
         request.then((byPath) => {
@@ -297,7 +297,7 @@ Jack.feature({
       const key = this.bodyKey(c);
       let request = this.replaceBodyRead(key, fresh);
       if (!request) {
-        request = api(`/api/skills/${encodeURIComponent(c.name)}?scope=${encodeURIComponent(c.scope)}`, { fresh })
+        request = api(`/api/skills/${enc(c.name)}?scope=${enc(c.scope)}`, { fresh })
           .then((record) => {
             const path = record?.link_followed ? record.linked_to : record?.physical_path || record?.path;
             if (path && c.path && path !== c.path) throw new Error("The copy moved. Refresh files to find its current folder.");
@@ -389,7 +389,7 @@ Jack.feature({
 
     /* ----- writes (every one goes through the existing REST routes) ----- */
     async snapshotIds(name, scope) {
-      const r = await api(`/api/history?name=${encodeURIComponent(name)}&scope=${encodeURIComponent(scope)}&snapshots=1`);
+      const r = await api(`/api/history?name=${enc(name)}&scope=${enc(scope)}&snapshots=1`);
       if (!r || !Array.isArray(r.snapshots)) throw new Error("Recovery snapshots could not be read. Refresh and try again.");
       return r.snapshots;
     },
@@ -399,9 +399,9 @@ Jack.feature({
       const before = {}, prior = {};
       for (const t of tos) {
         before[t] = new Set(await this.snapshotIds(name, t));
-        prior[t] = await api(`/api/skills/${encodeURIComponent(name)}?scope=${encodeURIComponent(t)}`).catch(() => null);
+        prior[t] = await api(`/api/skills/${enc(name)}?scope=${enc(t)}`).catch(() => null);
       }
-      const res = await api("/api/sync", { method: "POST", body: JSON.stringify({ name, from_scope: from, to_scopes: tos, force: true }) });
+      const res = await post("/api/sync", { name, from_scope: from, to_scopes: tos, force: true });
       const synced = res.synced || [];
       const undo = []; let manualRecovery = false;
       for (const t of synced) {
@@ -415,18 +415,18 @@ Jack.feature({
         replaced_to_trash: res.replaced_to_trash, retained_backup: res.retained_backup };
     },
     async restoreSyncText(name, scope, snapshot, wasDisabled) {
-      const target = `/api/skills/${encodeURIComponent(name)}`;
-      const query = `?scope=${encodeURIComponent(scope)}`;
+      const target = `/api/skills/${enc(name)}`;
+      const query = `?scope=${enc(scope)}`;
       const current = await api(target + query), initiallyDisabled = !!current.disabled;
       let restored = false;
       try {
-        if (initiallyDisabled) await api(target + "/enable" + query, { method: "POST" });
-        await api(`/api/trash/${encodeURIComponent(name)}?snapshot=${encodeURIComponent(snapshot)}&scope=${encodeURIComponent(scope)}`, { method: "POST" });
+        if (initiallyDisabled) await post(target + "/enable" + query);
+        await post(`/api/trash/${enc(name)}?snapshot=${enc(snapshot)}&scope=${enc(scope)}`);
         restored = true;
       } finally {
         const disabled = restored ? wasDisabled : initiallyDisabled;
         const latest = await api(target + query);
-        if (!!latest.disabled !== disabled) await api(target + (disabled ? "/disable" : "/enable") + query, { method: "POST" });
+        if (!!latest.disabled !== disabled) await post(target + (disabled ? "/disable" : "/enable") + query);
       }
     },
     undoFor(name, entries) {
