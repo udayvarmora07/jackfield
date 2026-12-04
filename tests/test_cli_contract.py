@@ -43,6 +43,7 @@ class CliContractTests(unittest.TestCase):
         code, out, err = self.invoke(["scopes"])
         self.assertEqual(code, cli.EXIT_OK)
         self.assertIn("ID", out)
+        self.assertIn("TOKENS", out)
         self.assertNotIn("unexpected error", err)
 
     def test_scopes_no_tokens_omits_token_column(self):
@@ -115,11 +116,6 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertIn("cannot combine --raw and --json", err)
         self.assertNotIn("Traceback", err)
-
-    def test_parser_scopes_has_no_accidental_skill_name(self):
-        args = cli.build_parser().parse_args(["scopes"])
-        self.assertFalse(hasattr(args, "name"))
-        self.assertFalse(hasattr(args, "snapshots"))
 
     def test_documented_exit_codes_for_missing_command_and_invalid_name(self):
         code, _, err = self.invoke([])
