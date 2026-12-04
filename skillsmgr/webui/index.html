@@ -42,6 +42,7 @@
     <jf-skills-screen v-else-if="route.page === 'skills' && route.screen !== 'new'" :rows="tableRows" :agents="tableColumns"
       :panel="tablePanel" :selected="tableSelection" :route="route" :loading="loading" :loaded="!!m" :error="loadError" :working="tableWorking"
       :tracking-notices="tableNotices" :first-launch="m && tableColumns.length && !tableFirstSeen && !route.selected && !route.search && !route.agent && !route.only && !route.screen"
+      :shared-readers="tracking?.shared?.read_by?.map(id => trackAgent(id)?.name || id)"
       :agents-found="!!tracking?.agents.some((agent) => agent.folder_status === 'ok')"
       :busy="busy" :projects="tracking?.projects || []" :showing="tracking?.showing || ''" :changed-rows="changedRows"
       :attention-count="tableProblemNames.size" :attention-detail="tableAttentionDetail" :sheet-viewport="tableNarrow"

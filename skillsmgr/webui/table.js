@@ -8,11 +8,7 @@ const Prefs = window.JackfieldPrefs;
 const Router = Jack.router;
 const { join, validName } = Model;
 
-const TABLE_WORDS = {
-  on: "On", off: "Off", settings: "Off in settings", missing: "Not here", different: "Different",
-  unreadable: "Can't read", "version-1": "Version 1", "version-2": "Version 2",
-  unknown: "Unknown", working: "Working…",
-};
+const TABLE_WORDS = Model.squareLabels;
 const tableKey = (name, id) => name + ":" + id;
 const columnScopes = (column) => column.scopes || [column.id];
 const oneColumnCopy = (row, column) => {

@@ -59,6 +59,32 @@ class ToolBehaviorTests(unittest.TestCase):
         self.assertIn('could not be saved', out['error'])
         self.assertEqual(out['events'], 1)
 
+    def test_tool_group_availability_preserves_settings_and_recovery(self):
+        out = run_node(r"""
+          const m=ctx.window.SkillsV2Model, off={add:false,inspect:false,ai:false};
+          return {ids:m.toolGroups.map(g=>g.trackingId),
+            disabled:['install','quality','ai-ask'].map(id=>m.toolAvailable(off,id)),
+            accessible:['settings','recovery-extra','unknown'].map(id=>m.toolAvailable(off,id)),
+            enabled:m.toolAvailable({...off,ai:true},'ai-ask')};
+        """)
+        self.assertEqual(out['ids'], ['add-skills', 'check-setup', 'ai-assist'])
+        self.assertEqual(out['disabled'], [False, False, False])
+        self.assertEqual(out['accessible'], [True, True, True])
+        self.assertTrue(out['enabled'])
+
+    def test_shared_folder_labels_follow_the_tracking_report(self):
+        out = run_node(r"""
+          vm.runInContext(fs.readFileSync(V2+'/screen-skills.js','utf8'),ctx);
+          const text=ctx.components['jf-skills-screen'].computed.sharedReaderText;
+          return [null,[],['Gemini'],['Codex','Claude Code']].map(sharedReaders=>text.call({sharedReaders}));
+        """)
+        self.assertEqual(out, [
+            'Reader information is unavailable. It has no switch of its own.',
+            'No tracked agent currently reads it. It has no switch of its own.',
+            'Shown while Gemini reads it. It has no switch of its own.',
+            'Shown while Codex and Claude Code read it. It has no switch of its own.',
+        ])
+
     def test_advanced_tools_name_each_project_folder(self):
         # A project can have several skill folders. Advanced lists each one on
         # its own, so the names must stay distinct (Location filter, Sync).
@@ -499,7 +525,7 @@ class ToolBehaviorTests(unittest.TestCase):
         out = run_node(r"""
           let component;
           ctx.location={hash:''};ctx.Vue={createApp:c=>{component=c;return {component(){},mount(){}}},markRaw:v=>v};
-          ctx.window.SkillsV2Model={plural:(n,s)=>s};
+          ctx.window.SkillsV2Model={...ctx.window.SkillsV2Model,plural:(n,s)=>s};
           loadJackfield(ctx, V2+'/app.js');
           const metadata={category:'',version:'',license:'',compatibility:'',allowed_tools:''};
           const copy={scope:'global',name:'one',path:'/skills/one',hash:'a'.repeat(64)};

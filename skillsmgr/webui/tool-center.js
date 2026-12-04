@@ -45,7 +45,7 @@
   const { toolGroups: TOOL_GROUPS, toolItem: toolById, advancedGroups: ADVANCED_GROUPS } = window.SkillsV2Model;
   /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
   const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
-  const alwaysAvailable = (id) => id === 'settings' || id === 'recovery-extra';
+  const alwaysAvailable = window.SkillsV2Model.toolAlwaysAvailable;
 
   const ToolCenter = {
     props: {theme:String, size:String, locale:String, page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
@@ -67,8 +67,8 @@
        * so a bulk import is one row, not a screen of identical lines. A single
        * event stays a plain row; the names stay reachable in a native <details>. */
       historyGroups(){const out=[];for(const row of (this.history||[])){const minute=String(row.at||'').slice(0,16);const last=out[out.length-1];if(last&&last.action===row.action&&last.minute===minute&&row.action){last.rows.push(row);}else{out.push({action:row.action,minute,at:row.at,rows:[row]});}}return out;},
-      toolGroups(){return TOOL_GROUPS.map(g=>(this.groupsOn||{})[g.key]===false?{...g,items:g.items.filter(i=>alwaysAvailable(i.id))}:g).filter(g=>g.items.length);},
-      offGroup(){if(alwaysAvailable(this.page))return null;const g=TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page));return g&&(this.groupsOn||{})[g.key]===false?g:null;},
+      toolGroups(){return TOOL_GROUPS.map(g=>!window.SkillsV2Model.toolGroupAvailable(this.groupsOn,g.key)?{...g,items:g.items.filter(i=>window.SkillsV2Model.toolAvailable(this.groupsOn,i.id))}:g).filter(g=>g.items.length);},
+      offGroup(){if(window.SkillsV2Model.toolAvailable(this.groupsOn,this.page))return null;return TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page))||null;},
       offGroupName(){const g=this.offGroup;return g?ADVANCED_GROUPS.find(x=>x.key===g.key).label:'';},
       availableToolPage() {
         if (alwaysAvailable(this.page)) return this.page;

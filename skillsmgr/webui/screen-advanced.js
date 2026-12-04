@@ -11,11 +11,11 @@ window.Jackfield.register((app) => {
     },
     emits: ["update:query", "retry-tracking"],
     computed: {
-      allGroupsOff() { return this.trackingReady && !this.trackingError && ["add", "inspect", "ai"].every((key) => this.groupsOn[key] === false); },
+      allGroupsOff() { return this.trackingReady && !this.trackingError && window.SkillsV2Model.toolGroups.every((group) => !window.SkillsV2Model.toolGroupAvailable(this.groupsOn, group.key)); },
       matchingGroups() {
         const terms = this.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
         return window.SkillsV2Model.advancedGroups
-          .filter((group) => group.key === "settings" || (this.trackingReady && !this.trackingError && this.groupsOn[group.key] !== false))
+          .filter((group) => group.key === "settings" || (this.trackingReady && !this.trackingError && window.SkillsV2Model.toolGroupAvailable(this.groupsOn, group.key)))
           .map((group) => ({
             ...group,
             sections: group.sections.map((section) => ({
@@ -27,6 +27,7 @@ window.Jackfield.register((app) => {
             })).filter((section) => section.items.length),
           })).filter((group) => group.sections.length);
       },
+      groupCount() { return window.SkillsV2Model.advancedGroups.length; },
       matchingCount() {
         return this.matchingGroups.reduce((total, group) => total + group.sections.reduce((n, section) => n + section.items.length, 0), 0);
       },
@@ -50,7 +51,7 @@ window.Jackfield.register((app) => {
         <div class="jf-advanced-search-field"><ic name="search"></ic><label class="sr-only" for="tp-dir-query">Find a tool</label><input id="tp-dir-query" class="field" type="search" :value="query" @input="$emit('update:query', $event.target.value)" placeholder="Find a tool…" autocomplete="off"></div>
         <p role="status">{{ query.trim() ? matchingCount + (matchingCount === 1 ? ' matching tool' : ' matching tools') : '' }}</p>
       </div>
-      <div class="jf-advanced-grid" :class="{ 'jf-advanced-grid-expanded': matchingGroups.length === 4 }">
+      <div class="jf-advanced-grid" :class="{ 'jf-advanced-grid-expanded': matchingGroups.length === groupCount }">
         <section v-for="group in matchingGroups" :key="group.key" class="jf-advanced-group" :aria-labelledby="'advanced-group-' + group.key">
           <h2 :id="'advanced-group-' + group.key">{{ group.label }}</h2>
           <p class="jf-advanced-group-description">{{ group.text }}</p>

@@ -566,21 +566,27 @@
     return { rows, partial: partial || rows.some((row) => row.partial), instances_observed: copies.length };
   }
 
+  const squareLabels = Object.freeze({
+    on: "On", off: "Off", settings: "Off in settings", missing: "Not here", different: "Different",
+    unreadable: "Can't read", "version-1": "Version 1", "version-2": "Version 2",
+    unknown: "Unknown", working: "Working…",
+  });
+
   const toolGroups = [
-    { key: "add", label: "Add and organize", items: [
+    { key: "add", trackingId: "add-skills", trackingName: "Add skills", trackingText: "Install skills, make profiles and templates, or update a copy from a folder.", label: "Add and organize", items: [
       { id: "install", name: "Install", text: "Bring skills in from the skills.sh registry, a package command or a local folder.", commandLabel: "Install" },
       { id: "instances", name: "Skill copies", text: "Select exact copies to manage files, tags and profiles." },
       { id: "profiles", name: "Profiles", text: "Save named sets of skills and switch them on together.", commandLabel: "Profiles" },
       { id: "templates", name: "Templates", text: "Keep starting documents for new skills.", commandLabel: "Templates" },
       { id: "source-update", name: "Update from folder", text: "Replace one exact copy with a newer folder, after a full review." },
     ] },
-    { key: "inspect", label: "Inspect and maintain", items: [
+    { key: "inspect", trackingId: "check-setup", trackingName: "Check my setup", trackingText: "Run quality checks, see where agents look, and diagnose library problems.", label: "Inspect and maintain", items: [
       { id: "quality", name: "Quality", text: "Find broken documents, weak descriptions and copies that drifted apart.", commandLabel: "Quality and validation" },
       { id: "workspaces", name: "Where agents look", text: "See where each agent looks for skills and which folders exist.", commandLabel: "Where agents look" },
       { id: "doctor", name: "Doctor", text: "Check the library index and skill folders for problems." },
       { id: "settings", name: "Settings", text: "Theme, text size, number format and index maintenance.", commandLabel: "Settings and index maintenance" },
     ] },
-    { key: "ai", label: "AI assist (your own key)", items: [
+    { key: "ai", trackingId: "ai-assist", trackingName: "AI assist", trackingText: "Write, test, shorten and check skills with your AI service.", label: "AI assist (your own key)", items: [
       { id: "ai-settings", name: "Connection", text: "Choose an AI service, set spending caps, and test that it answers.", commandLabel: "AI connection" },
       { id: "ai-ask", name: "Ask your library", text: "Ask which of your skills fits a task, in plain words. Only names and descriptions are sent.", commandLabel: "AI ask your library" },
       { id: "ai-draft", name: "Draft a skill", text: "Turn a brief into a skill, then validate and test it against the skills already in a scope.", commandLabel: "Draft a skill" },
@@ -597,6 +603,13 @@
       { id: "ai-port", name: "Porting notes", text: "See what changes when another agent reads a skill, from documented facts.", commandLabel: "AI porting notes", localFirst: true },
     ] },
   ].map((group) => Object.freeze({ ...group, items: Object.freeze(group.items.map((item) => Object.freeze(item))) }));
+  const toolGroupAvailable = (groupsOn, key) => !groupsOn || groupsOn[key] !== false;
+  const toolAlwaysAvailable = (id) => id === "settings" || id === "recovery-extra";
+  const toolAvailable = (groupsOn, id) => {
+    if (toolAlwaysAvailable(id)) return true;
+    const group = toolGroups.find((item) => item.items.some((tool) => tool.id === id));
+    return !group || toolGroupAvailable(groupsOn, group.key);
+  };
   const toolItems = Object.freeze(toolGroups.flatMap((group) => group.items));
   const toolIds = Object.freeze(toolItems.map((item) => item.id));
   const toolById = new Map(toolItems.map((item) => [item.id, item]));
@@ -739,8 +752,8 @@
 
   window.SkillsV2Model = Object.freeze({
     agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, titleCase, homePath, BATCH_LIMIT, build, STATUS, BROKEN_WHY, validName,
-    tableAgents, squareCamps, squareStatus, squareStatuses, rowVerdict, attentionItems,
-    toolGroups: Object.freeze(toolGroups), toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
+    tableAgents, squareCamps, squareStatus, squareStatuses, squareLabels, rowVerdict, attentionItems,
+    toolGroups: Object.freeze(toolGroups), toolAvailable, toolAlwaysAvailable, toolGroupAvailable, toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
     diffLines, changes, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
   });
 })();

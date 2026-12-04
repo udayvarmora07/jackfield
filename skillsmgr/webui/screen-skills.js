@@ -18,6 +18,7 @@ window.Jackfield.register((app) => {
       error: { default: null },
       loaded: Boolean,
       agentsFound: Boolean,
+      sharedReaders: { type: Array, default: null },
       projects: { type: Array, default: () => [] },
       showing: { default: null },
       changedRows: { type: Array, default: () => [] },
@@ -42,6 +43,11 @@ window.Jackfield.register((app) => {
           return matches([row.name, row.description, row.category, row.presentIn].join(" "), words);
         });
         return result.sort((a, b) => this.compareRows(a, b));
+      },
+      sharedReaderText() {
+        if (!Array.isArray(this.sharedReaders)) return "Reader information is unavailable. It has no switch of its own.";
+        if (!this.sharedReaders.length) return "No tracked agent currently reads it. It has no switch of its own.";
+        return "Shown while " + window.SkillsV2Model.join(this.sharedReaders) + (this.sharedReaders.length === 1 ? " reads" : " read") + " it. It has no switch of its own.";
       },
       batchLimit() { return window.SkillsV2Model.BATCH_LIMIT; },
       visibleRows() { return this.filtered.slice(0, this.limit); },
@@ -392,7 +398,7 @@ window.Jackfield.register((app) => {
                     @focus="focusRow = -1; focusCol = ai + 1" @keydown="keyGrid($event, null, agent, -1, ai + 1)"
                     @click="menu = menu === agent.id ? null : agent.id"><svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                   <div v-if="menu === agent.id">
-                    <p v-if="agent.kind === 'shared'">Shown while Claude Code and Codex read it. It has no switch of its own.</p>
+                    <p v-if="agent.kind === 'shared'">{{ sharedReaderText }}</p>
                     <template v-else-if="agent.kind !== 'project'">
                       <button type="button" :disabled="busy || !agent.canStop" @click="trackingAction('stop', agent.id)">Stop tracking {{ agent.name }}…</button>
                       <span v-if="!agent.canStop">At least one agent stays tracked.</span>

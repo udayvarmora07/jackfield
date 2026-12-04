@@ -313,16 +313,16 @@
 .jf-status { display: inline-flex; align-items: center; gap: 9px; font: 500 var(--type-cell-size)/var(--type-cell-line) var(--font-sans); }
 .jf-status-mark { position: relative; flex: none; width: 9px; height: 9px; box-sizing: border-box; }
 .jf-status--on .jf-status-mark { border-radius: 50%; background: var(--accent); }
-.jf-status--off, .jf-status--settings, .jf-status--set, .jf-status--unknown { color: var(--mute); }
+.jf-status--off, .jf-status--settings, .jf-status--unknown { color: var(--mute); }
 .jf-status--off .jf-status-mark { border: 1.5px solid var(--mark-faint); border-radius: 50%; }
-.jf-status--settings .jf-status-mark, .jf-status--set .jf-status-mark, .jf-status--unknown .jf-status-mark { border: 1.5px dashed var(--mute); border-radius: 50%; }
-.jf-status--different, .jf-status--diff, .jf-status--version-1, .jf-status--version-2 { color: var(--warn); }
-.jf-status--different .jf-status-mark, .jf-status--diff .jf-status-mark, .jf-status--version-1 .jf-status-mark, .jf-status--version-2 .jf-status-mark { width: 8px; height: 8px; background: var(--warn-mark); transform: rotate(45deg); border-radius: 1.5px; }
-.jf-status--unreadable, .jf-status--bad { color: var(--bad); }
-.jf-status--unreadable .jf-status-mark::before, .jf-status--unreadable .jf-status-mark::after, .jf-status--bad .jf-status-mark::before, .jf-status--bad .jf-status-mark::after { content: ''; position: absolute; left: 3.5px; top: -1px; width: 2px; height: 11px; background: var(--bad); border-radius: 1px; transform: rotate(45deg); }
-.jf-status--unreadable .jf-status-mark::after, .jf-status--bad .jf-status-mark::after { transform: rotate(-45deg); }
-.jf-status--missing, .jf-status--none { color: var(--text-faint); }
-.jf-status--missing .jf-status-mark, .jf-status--none .jf-status-mark { height: 2px; background: var(--mark-faint); border-radius: 1px; }
+.jf-status--settings .jf-status-mark, .jf-status--unknown .jf-status-mark { border: 1.5px dashed var(--mute); border-radius: 50%; }
+.jf-status--different, .jf-status--version-1, .jf-status--version-2 { color: var(--warn); }
+.jf-status--different .jf-status-mark, .jf-status--version-1 .jf-status-mark, .jf-status--version-2 .jf-status-mark { width: 8px; height: 8px; background: var(--warn-mark); transform: rotate(45deg); border-radius: 1.5px; }
+.jf-status--unreadable { color: var(--bad); }
+.jf-status--unreadable .jf-status-mark::before, .jf-status--unreadable .jf-status-mark::after { content: ''; position: absolute; left: 3.5px; top: -1px; width: 2px; height: 11px; background: var(--bad); border-radius: 1px; transform: rotate(45deg); }
+.jf-status--unreadable .jf-status-mark::after { transform: rotate(-45deg); }
+.jf-status--missing { color: var(--text-faint); }
+.jf-status--missing .jf-status-mark { height: 2px; background: var(--mark-faint); border-radius: 1px; }
 .jf-status--working .jf-status-mark { border: 1.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; }
 .jf-square { display: flex; align-items: center; width: 100%; min-height: var(--square); padding: 0 var(--space-4); border: 0; border-left: 1px solid var(--line-subtle); background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
 .jf-square:hover { background: var(--raise); }

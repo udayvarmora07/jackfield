@@ -2,12 +2,7 @@
 "use strict";
 
 window.Jackfield.register((app) => {
-  const labels = {
-    on: "On", off: "Off", settings: "Off in settings", set: "Off in settings",
-    missing: "Not here", none: "Not here", different: "Different", diff: "Different",
-    unreadable: "Can't read", bad: "Can't read", unknown: "Unknown", working: "Working…",
-    "version-1": "Version 1", "version-2": "Version 2",
-  };
+  const labels = window.SkillsV2Model.squareLabels;
   app.component("jf-status", {
     props: ["status", "label"],
     computed: { text() { return this.label || labels[this.status] || this.status || "Unknown"; } },

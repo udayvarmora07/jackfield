@@ -11,12 +11,6 @@ const { markRaw } = Vue;
 const Router = Jack.router;
 const { plural, join, words, titleCase, renderDoc, toolItems } = Model;
 
-/* Settings belongs to no tool group, so it can never be switched off. */
-function toolEnabled(groupsOn, id) {
-  if (id === "settings" || !groupsOn) return true;
-  const group = Model.toolGroups.find((g) => g.items.some((item) => item.id === id));
-  return !group || groupsOn[group.key] !== false;
-}
 Jack.feature({
   data() {
     return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null,
@@ -39,7 +33,7 @@ Jack.feature({
     commandGroups() {
       if (!this.dialog?.commands) return [];
       return Jack.palette.search(this.commandQuery, this.shelfSkills,
-        (scope) => this.agentOf(scope).name, toolItems, (id) => toolEnabled(this.toolGroupsOn, id));
+        (scope) => this.agentOf(scope).name, toolItems, (id) => Model.toolAvailable(this.toolGroupsOn, id));
     },
     commandChoices() { return this.commandGroups.flatMap((group) => group.items); },
     /* A description longer than about four reader lines is folded so the

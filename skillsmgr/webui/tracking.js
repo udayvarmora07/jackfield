@@ -15,11 +15,8 @@ const { plural } = Model;
  * report, writes the whole document back (PUT /api/tracking, revision-checked)
  * and offers Undo by putting the previous document back. Nothing on disk
  * outside tracking.json ever changes from here. */
-const TRACK_GROUPS = [
-  { id: "add-skills", key: "add", name: "Add skills", text: "Install skills, make profiles and templates, or update a copy from a folder." },
-  { id: "check-setup", key: "inspect", name: "Check my setup", text: "Run quality checks, see where agents look, and diagnose library problems." },
-  { id: "ai-assist", key: "ai", name: "AI assist", text: "Write, test, shorten and check skills with your AI service." },
-];
+const TRACK_GROUPS = Model.toolGroups.map((group) => ({ id: group.trackingId, key: group.key,
+  name: group.trackingName, text: group.trackingText }));
 const TRACK_RESERVED = ["shared folder", "global", "your library"];
 const trackClone = (value) => JSON.parse(JSON.stringify(value));
 function trackingReport(report) {
@@ -43,12 +40,12 @@ Jack.feature({
     trackSummary() {
       const t = this.tracking; if (!t) return "";
       const s = t.summary;
-      return `Tracking ${s.agents_tracked} of ${plural(s.agents_total, "agent")} · ${plural(s.project_folders, "project folder")} · ${s.tool_groups_on} of 3 tool groups on`;
+      return `Tracking ${s.agents_tracked} of ${plural(s.agents_total, "agent")} · ${plural(s.project_folders, "project folder")} · ${s.tool_groups_on} of ${TRACK_GROUPS.length} tool groups on`;
     },
     trackSettingsLine() {
       const t = this.tracking; if (!t) return "";
       const s = t.summary;
-      return `${plural(s.agents_tracked, "agent")}, ${plural(s.project_folders, "project folder")}, ${s.tool_groups_on === 3 ? "3 tool groups" : s.tool_groups_on + " of 3 tool groups"}`;
+      return `${plural(s.agents_tracked, "agent")}, ${plural(s.project_folders, "project folder")}, ${s.tool_groups_on === TRACK_GROUPS.length ? `${TRACK_GROUPS.length} tool groups` : `${s.tool_groups_on} of ${TRACK_GROUPS.length} tool groups`}`;
     },
     toolGroupsOn() {
       const on = this.tracking ? this.tracking.tool_groups : {};
@@ -330,7 +327,7 @@ Jack.feature({
       const t = this.tracking;
       return this.saveTracking((doc) => {
         doc.agents = { chosen: false, tracked: [], seen: [], count_projects: {} };
-        doc.custom_agents = []; doc.tool_groups = { "add-skills": true, "check-setup": true, "ai-assist": true };
+        doc.custom_agents = []; doc.tool_groups = Object.fromEntries(TRACK_GROUPS.map((group) => [group.id, true]));
         doc.projects = { folders: t.projects.map((p) => p.path), showing: t.showing };
       }, { message: "Tracking everything found. The unreadable file was kept as a copy beside it.", undo: false });
     },
