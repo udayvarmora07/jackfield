@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import hygiene, loader, native_state
+from skillsmgr import hygiene, hygiene_claude, loader, native_state
 from skillsmgr.frontmatter import dump_frontmatter
 
 
@@ -84,7 +84,7 @@ class ClaudeListingContracts(unittest.TestCase):
     # -- per-entry evidence -------------------------------------------------
     def test_single_skill_estimate_uses_existing_cap_and_budget(self):
         self.write_settings({"skillListingMaxDescChars": 4, "skillListingBudgetFraction": 0.02})
-        result = hygiene.claude_skill_listing(
+        result = hygiene_claude.claude_skill_listing(
             "alpha", {"description": "abc", "when_to_use": "def"},
             disabled=False, home=self.home,
         )
@@ -102,12 +102,12 @@ class ClaudeListingContracts(unittest.TestCase):
             ("delta", {}, True, "hidden", 0),
         ):
             with self.subTest(name=name):
-                result = hygiene.claude_skill_listing(name, frontmatter, disabled=disabled, home=self.home)
+                result = hygiene_claude.claude_skill_listing(name, frontmatter, disabled=disabled, home=self.home)
                 self.assertEqual((result["listing"], result["entry_chars"]), (listing, chars))
 
     def test_single_skill_estimate_does_not_guess_from_unreadable_settings(self):
         (self.home / ".claude" / "settings.json").write_text("{", encoding="utf-8")
-        result = hygiene.claude_skill_listing("alpha", {}, disabled=False, home=self.home)
+        result = hygiene_claude.claude_skill_listing("alpha", {}, disabled=False, home=self.home)
         self.assertEqual((result["listing"], result["entry_chars"], result["budget_chars"]),
                          ("unknown", None, None))
 

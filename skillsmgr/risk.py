@@ -929,12 +929,6 @@ def _attach_risk_text(entry: dict, raw: bytes) -> None:
         entry["binary"] = True
 
 
-def _read_risk_child(directory_fd: int, name: str, limit: int,
-                     diagnostic_path: Path) -> bytes:
-    """Read one child through its pinned directory fd with no symlink following."""
-    return read_child_file(directory_fd, name, limit, diagnostic_path)[0]
-
-
 def _risk_read_limit(total_bytes: int) -> int:
     """Reserve the bounded reader's one-byte oversize probe inside the budget."""
     remaining = _RISK_MAX_TOTAL_BYTES - total_bytes
@@ -946,7 +940,7 @@ def _read_risk_text(path: Path, directory_fd: int | None, name: str,
     """Read eligible text and account for every bounded read, including rejects."""
     try:
         if directory_fd is not None and os.open in os.supports_dir_fd:
-            raw = _read_risk_child(directory_fd, name, limit, path)
+            raw = read_child_file(directory_fd, name, limit, path)[0]
         else:
             raw = read_regular_file(path, limit, follow_symlinks=False)
         return raw, len(raw)

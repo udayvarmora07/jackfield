@@ -113,12 +113,7 @@ def _is_within(path: Path, root: Path) -> bool:
     lexical_root = Path(os.path.abspath(os.fspath(root)))
     resolved = Path(path).resolve()
     resolved_root = Path(root).resolve()
-    return _path_is_within(lexical, lexical_root) or _path_is_within(resolved, resolved_root)
-
-
-def _path_is_within(path: Path, root: Path) -> bool:
-    """Return whether already-normalized paths have a parent/root relation."""
-    return path == root or root in path.parents
+    return lexical.is_relative_to(lexical_root) or resolved.is_relative_to(resolved_root)
 
 
 def workspace_for_dir(skill_dir: Path, data_dir: Path, name: str) -> Path:
@@ -136,14 +131,9 @@ def workspace_for_dir(skill_dir: Path, data_dir: Path, name: str) -> Path:
     return ensure_workspace_outside(workspace_beside(skill_dir), data_dir)
 
 
-def _workspace_is_managed(workspace: Path, data_dir: Path) -> bool:
-    """Return whether a workspace is lexically or resolved inside skills."""
-    return _is_within(Path(workspace), Path(data_dir) / "skills")
-
-
 def ensure_workspace_outside(workspace: Path, data_dir: Path) -> Path:
     """Reject a workspace alias that could place eval output in managed skills."""
-    if _workspace_is_managed(workspace, data_dir):
+    if _is_within(Path(workspace), Path(data_dir) / "skills"):
         raise ValueError("eval workspace must not be inside the managed skills tree")
     return Path(workspace)
 

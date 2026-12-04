@@ -111,7 +111,7 @@ class HostileManifestTests(_Fixture):
         self.assertEqual(self.report(root, "claude-code")["skills_dir_plugins"]["total"], 0)
 
     def test_an_unresolvable_home_degrades_instead_of_raising(self):
-        with patch("skillsmgr.hygiene.paths.home_dir", side_effect=RuntimeError("no home")):
+        with patch("skillsmgr.paths.home_dir", side_effect=RuntimeError("no home")):
             section = hygiene_plugins.skills_dir_plugins_section("claude-code", None, [])
         self.assertEqual(section["state"], "unavailable")
 

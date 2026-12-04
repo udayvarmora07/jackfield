@@ -144,7 +144,7 @@ def _native_off(args, store):
 
 
 def archive_candidates_command(args, store):
-    from . import lifecycle, scopes, usage
+    from . import adapters, lifecycle, scopes, usage
     from .lifecycle_inventory import candidate_inventory, scan_candidate_scope
 
     usage_report = usage.report(store.data_dir, days=args.days)
@@ -161,8 +161,8 @@ def archive_candidates_command(args, store):
         candidate_inventory(descriptors, inventory, observed_roots, scan_candidate_scope), usage_report,
         data_dir=store.data_dir, days=args.days, inventory=inventory,
     )
-    readiness = lifecycle.archive_readiness(inventory, usage_report["coverage"],
-                                            project_paths=project_paths, observed_roots=observed_roots)
+    readiness = adapters.archive_readiness(inventory, usage_report["coverage"],
+                                           project_paths=project_paths, observed_roots=observed_roots)
     if args.json:
         result["archive_readiness"] = readiness
         result["inventory"] = inventory

@@ -438,14 +438,5 @@ def main() -> int:
     return 0
 
 
-# Aliases for tools/verify_ai.py, which still imports the underscore names.
-# alias to drop: _read_json, _joined, _agreement, _drain, _stop used by tools/verify_ai.py
-_read_json = read_json
-_joined = join_runs
-_agreement = case_agreement
-_drain = drain_process
-_stop = stop_process
-
-
 if __name__ == '__main__':
     raise SystemExit(main())

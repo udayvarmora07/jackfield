@@ -39,7 +39,7 @@ from .context import active_store, bound_scope_overlay
 from .documents import DOCUMENT_NAMES
 from .errors import StoreError
 from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
-from .root_discovery import home_label, project_scope_specs, unique_physical_scopes
+from .root_discovery import ProjectScope, home_label, project_scope_specs, unique_physical_scopes
 
 FILE_NAME = "tracking.json"
 VERSION = 1
@@ -375,7 +375,7 @@ class TrackingView:
         return [(c["id"], c["name"], expand_path(c["folder"])) for c in self.customs
                 if c["id"] in self.tracked and custom_folder_safe(expand_path(c["folder"]))]
 
-    def custom_project_specs(self) -> list[tuple[str, str, bool, str]]:
+    def custom_project_specs(self) -> list[ProjectScope]:
         return _project_specs([c for c in self.customs if c["id"] in self.tracked])
 
     def project(self) -> Path | None:
@@ -633,8 +633,8 @@ def _newly_found(agents_doc: dict, rows: list[dict]) -> list[dict]:
             if row["kind"] == "known" and not row["tracked"] and row["found"] and row["id"] not in seen]
 
 
-def _project_specs(customs: list[dict]) -> list[tuple[str, str, bool, str]]:
-    return [(f"Project {c['id']}", c["project_folder"], False, c["id"])
+def _project_specs(customs: list[dict]) -> list[ProjectScope]:
+    return [ProjectScope(f"Project {c['id']}", c["project_folder"], False, c["id"])
             for c in customs if c.get("project_folder")]
 
 

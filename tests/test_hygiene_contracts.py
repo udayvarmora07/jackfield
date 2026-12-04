@@ -128,7 +128,7 @@ class HygieneContracts(unittest.TestCase):
                 encoding="utf-8",
             )
             rows = [one, two, three]
-            with mock.patch("skillsmgr.hygiene.source_lock.source_lock_status", return_value={"state": "missing"}):
+            with mock.patch("skillsmgr.hygiene_locks.source_lock.source_lock_status", return_value={"state": "missing"}):
                 left = hygiene.hygiene_report(rows, scope="global")
                 random.Random(4).shuffle(rows)
                 right = hygiene.hygiene_report(rows, scope="global")
@@ -171,7 +171,7 @@ class HygieneContracts(unittest.TestCase):
     def test_source_lock_missing_is_unavailable_not_warning(self):
         with tempfile.TemporaryDirectory() as tmp:
             row = _record(Path(tmp), "local")
-            with mock.patch("skillsmgr.hygiene.source_lock.source_lock_status", return_value={"state": "missing"}):
+            with mock.patch("skillsmgr.hygiene_locks.source_lock.source_lock_status", return_value={"state": "missing"}):
                 result = hygiene.hygiene_report([row], scope="global")
             self.assertFalse(any(item["category"].startswith("source-lock") for item in result["findings"]))
             self.assertTrue(any(item["signal"] == "source-lock" for item in result["unavailable_signals"]))
@@ -179,7 +179,7 @@ class HygieneContracts(unittest.TestCase):
     def test_report_does_not_mutate_input(self):
         rows = [{"name": "x", "scope": "global", "body": "body", "content_hash": "x", "path": "/missing"}]
         before = [dict(row) for row in rows]
-        with mock.patch("skillsmgr.hygiene.source_lock.source_lock_status", return_value={"state": "missing"}):
+        with mock.patch("skillsmgr.hygiene_locks.source_lock.source_lock_status", return_value={"state": "missing"}):
             hygiene.hygiene_report(rows, scope="global")
         self.assertEqual(rows, before)
 

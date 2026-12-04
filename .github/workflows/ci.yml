@@ -225,7 +225,7 @@ jobs:
             target="$(dirname "$target")"
           done
       - name: Confirm the harness can resolve its executables
-        run: python3 -c "import browser_harness as b; print(b._node()); print(b._chrome())"
+        run: python3 -c "import browser_harness as b; print(b.node_executable()); print(b.chrome_executable())"
       - name: Frontend syntax and browser harness
         run: |
           for f in skillsmgr/webui/*.js; do node --check "$f"; done
@@ -329,8 +329,8 @@ jobs:
         # rejects, and the e2e runners honour CHROME_BIN over their own lookup.
         # Point it at the executable the harness itself resolves and trusts.
         run: |
-          python3 -c "import browser_harness as b; print(b._node())"
-          chrome="$(python3 -c "import browser_harness as b; print(b._chrome())")"
+          python3 -c "import browser_harness as b; print(b.node_executable())"
+          chrome="$(python3 -c "import browser_harness as b; print(b.chrome_executable())")"
           echo "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
           node -e "console.log('playwright', require('playwright/package.json').version)"

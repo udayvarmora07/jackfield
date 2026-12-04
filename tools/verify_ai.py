@@ -20,8 +20,8 @@ EVIDENCE = ROOT / 'tools/ai_fidelity/evidence/2026-11-09'
 EVIDENCE_SHA256 = ('689478e1307680ec906bb7b3c66dc706975f364dba9775cb7dd942f7d493ab7a',
                    'd883349c691d62185f9965bb68c210daddfd591ec9e45f38bae1d1788c45a42b',
                    'faf64a11f771784aebc7ac52e633c5bcebd7a0354f21c5e5663036a6d7c866e5')
-sys.path.insert(0, str(ROOT / 'tools/ai_fidelity'))
-import run as fidelity  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from tools.ai_fidelity import run as fidelity  # noqa: E402
 
 
 TEST_TIMEOUT = 300

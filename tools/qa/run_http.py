@@ -10,13 +10,13 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import threading
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 
+from smoke_fixtures import start_server_thread, stop_server  # noqa: E402
 from skillsmgr import paths  # noqa: E402
 from skillsmgr.launcher_security import trusted_executable  # noqa: E402
 from skillsmgr.store import Store  # noqa: E402
@@ -51,8 +51,7 @@ def _exercise(hurl: Path, root: Path, report: Path) -> int:
         store.create("recovery-fixture", "Synthetic skill to keep in trash.")
         store.create("purge", "Synthetic skill to recover.", body="Recovered fixture.")
         server = WebAppServer(store, host="127.0.0.1", port=0, extra_allowed_roots=[project])
-        thread = threading.Thread(target=server.serve_forever)
-        thread.start()
+        thread = start_server_thread(server)
         print("The localhost binding is the unauthenticated test server's only security boundary.", flush=True)
         try:
             arguments = [
@@ -64,8 +63,7 @@ def _exercise(hurl: Path, root: Path, report: Path) -> int:
             ]
             return subprocess.run(arguments, cwd=project, timeout=90).returncode
         finally:
-            server.shutdown()
-            thread.join(timeout=5)
+            stop_server(server, thread)
 
 
 def main() -> int:

@@ -24,9 +24,9 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from threading import Thread
 from contextlib import contextmanager
 
+from smoke_fixtures import start_server_thread, stop_server
 from skillsmgr.launcher_security import trusted_executable, untrusted_reason
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
@@ -60,7 +60,7 @@ def _executable_diagnostics(name: str) -> str:
     return "; ".join(lines)
 
 
-def _chrome() -> str:
+def chrome_executable() -> str:
     for name in ("google-chrome", "chromium", "chromium-browser"):
         path = trusted_executable(name, which=shutil.which)
         if path:
@@ -69,7 +69,7 @@ def _chrome() -> str:
     raise RuntimeError(f"Chrome/Chromium is required for browser_harness.py ({detail})")
 
 
-def _node() -> str:
+def node_executable() -> str:
     """Return a trusted Node executable for the small CDP client."""
     path = trusted_executable("node", which=shutil.which)
     if path:
@@ -304,7 +304,7 @@ function getJson(path) { return new Promise((resolve, reject) => { const req=htt
 })().catch(e=>{ console.error(e.stack||String(e)); process.exit(1); });
 """
     screenshot_arg = str(screenshot) if screenshot is not None else ""
-    result = subprocess.run([_node(), "-e", script, url, str(width), str(height), str(port), screenshot_arg, scenario], capture_output=True, text=True, timeout=20)
+    result = subprocess.run([node_executable(), "-e", script, url, str(width), str(height), str(port), screenshot_arg, scenario], capture_output=True, text=True, timeout=20)
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or result.stdout.strip())
     lines = [line for line in result.stdout.splitlines() if line.strip()]
@@ -358,7 +358,7 @@ def _launch_chrome(profile: Path, log, attempts: int = 3, timeout: float = 30.0)
     broken browser broken rather than papering over it.
     """
     command = [
-        _chrome(), "--headless=new", "--disable-gpu", "--disable-dev-shm-usage",
+        chrome_executable(), "--headless=new", "--disable-gpu", "--disable-dev-shm-usage",
         "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
         "--user-data-dir=" + str(profile), "about:blank",
     ]
@@ -444,8 +444,7 @@ def run() -> int:
             unaddressable.mkdir(parents=True, exist_ok=True)
             (unaddressable / "SKILL.md").write_text("---\nname: not-addressable\ndescription: observed\n---\n", encoding="utf-8")
         server = WebAppServer(store, port=0)
-        server_thread = Thread(target=server.serve_forever, daemon=True)
-        server_thread.start()
+        server_thread = start_server_thread(server)
         profile = Path(directory) / "chrome"
         # Chrome's stderr is captured rather than discarded.  When the browser
         # cannot start, "Chrome exited before DevTools became available" on its
@@ -481,15 +480,13 @@ def run() -> int:
             empty_store = Store(empty_data)
             empty_store.init_db()
             empty_server = WebAppServer(empty_store, port=0)
-            empty_thread = Thread(target=empty_server.serve_forever, daemon=True)
-            empty_thread.start()
+            empty_thread = start_server_thread(empty_server)
             try:
                 scenario_results["empty"] = _run_probe(
                     empty_server.url, 1280, 900, port, scenario="empty"
                 )
             finally:
-                empty_server.shutdown()
-                empty_thread.join(timeout=5)
+                stop_server(empty_server, empty_thread)
 
             all_results = [*results, *scenario_results.values()]
             failures = [r for r in all_results if r["errors"] or r["failed"] or r["document"]["overflow"]]
@@ -498,8 +495,7 @@ def run() -> int:
         finally:
             _stop_process(chrome, "chrome")
             chrome_log.close()
-            server.shutdown()
-            server_thread.join(timeout=5)
+            stop_server(server, server_thread)
 
 
 if __name__ == "__main__":

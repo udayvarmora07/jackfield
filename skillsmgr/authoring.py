@@ -6,11 +6,10 @@ import hashlib
 import json
 import re
 
-from .lockfiles import bounded_text
+from .hygiene_base import MAX_GROUP_INSTANCES, public_instance
 
 
 _MAX_AUTHORING_BODY_CHARS = 200_000
-_MAX_GROUP_INSTANCES = 100
 _EXAMPLE_RE = re.compile(
     r"(?im)^[ \t]*(?:#{1,6}[ \t]*)?(?:example|examples|usage example|worked example)\b|"
     r"\bfor example\b|\be\.g\.(?=$|[\s,;:)])|```[^\n]*\n[^`]{1,4000}```"
@@ -52,26 +51,6 @@ def _hint_names(body: str) -> list[str]:
     return hints
 
 
-def _instance(record: dict) -> dict:
-    name = bounded_text(record.get("name", ""), 128)
-    scope = bounded_text(record.get("scope", ""), 128)
-    instance = {
-        "name": name,
-        "scope": scope,
-        "scope_label": bounded_text(record.get("scope_label", scope), 128),
-        "consumer": bounded_text(record.get("consumer", ""), 128),
-        "disabled": bool(record.get("disabled")),
-        "addressable": record.get("addressable") is not False,
-        "malformed": bool(record.get("malformed")),
-    }
-    path = record.get("physical_path") or record.get("path")
-    if path:
-        instance["physical_path"] = bounded_text(path)
-    else:
-        instance["path"] = "path unavailable"
-    return instance
-
-
 def _finding(hint: str, records: list[dict]) -> dict:
     names = {
         "missing-example": ("may need an example", "No example-like section or code sample was detected."),
@@ -88,7 +67,7 @@ def _finding(hint: str, records: list[dict]) -> dict:
         ),
     )
     total = len(ordered)
-    shown = ordered[:_MAX_GROUP_INSTANCES]
+    shown = ordered[:MAX_GROUP_INSTANCES]
     identity = json.dumps(["authoring-smell", hint], ensure_ascii=False, separators=(",", ":"))
     finding_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
     evidence = {
@@ -106,7 +85,7 @@ def _finding(hint: str, records: list[dict]) -> dict:
         "title": f"Skills {title_suffix}",
         "explanation": f"Among observed analyzed instances, {explanation.lower()} This static heuristic is advisory, not a validity failure.",
         "evidence": evidence,
-        "instances": [_instance(record) for record in shown],
+        "instances": [public_instance(record, full=False) for record in shown],
         "recommendation": "Review the listed instances and add only the examples, checks, or reference structure that fit each skill.",
         "automatic_action": False,
     }

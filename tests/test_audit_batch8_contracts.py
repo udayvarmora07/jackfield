@@ -152,8 +152,8 @@ class LauncherHardeningTests(unittest.TestCase):
     def test_sec16_browser_and_node_lookups_use_trusted_executables(self):
         source = (ROOT / "browser_harness.py").read_text(encoding="utf-8")
         self.assertIn("trusted_executable", source)
-        self.assertIn("_node()", source)
-        self.assertIn("subprocess.run([_node(),", source)
+        self.assertIn("node_executable()", source)
+        self.assertIn("subprocess.run([node_executable(),", source)
         desktop_source = (ROOT / "desktop_launcher.py").read_text(encoding="utf-8")
         self.assertIn("trusted_executable", desktop_source)
 

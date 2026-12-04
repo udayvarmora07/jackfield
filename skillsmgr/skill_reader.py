@@ -11,7 +11,7 @@ from .documents import DISABLED_DOCUMENT, document_path
 from .errors import SkillNotFound, StoreError
 from .file_reads import FileTooLarge, file_revision, read_regular_file_with_stat
 from .frontmatter import MAX_DOCUMENT_CHARS, FrontmatterError, parse_frontmatter
-from .hygiene import claude_skill_listing
+from .hygiene_claude import claude_skill_listing
 from .risk import risk_file_listing
 
 
