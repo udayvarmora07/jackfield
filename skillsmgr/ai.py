@@ -1,15 +1,17 @@
-"""Bring-your-own-key model access for the optional AI features.
+"""Bring-your-own-key model access for the optional AI features: ``AiRun``.
 
-Stdlib only (locked constraint 3): one small HTTP client that speaks the two
-request shapes almost every provider accepts -- Anthropic Messages and
-OpenAI-compatible chat completions (OpenAI, OpenRouter, Gemini's compatibility
-endpoint, Ollama, LM Studio, or any custom base URL).
+``AiRun`` is one user-requested run: it preflights every call against the
+per-run and per-day caps and labels the result.  The pieces live in
+``ai_settings`` (providers, keys, base URLs), ``ai_ledger`` (usage ledger and
+day reservations) and ``ai_transport`` (the stdlib HTTP call to Anthropic
+Messages or an OpenAI-compatible endpoint).  The documented names of those
+modules stay importable from here.
 
 Rules every caller inherits (docs/39):
 
 * **Off by default.** With no provider configured every feature reports
   ``ai-not-configured`` and nothing leaves the machine.
-* **The key never leaves this module.** It is read from the provider's
+* **The key stays inside these modules.** It is read from the provider's
   environment variable first, then from ``<data>/ai/settings.json`` (mode
   0600 in an owner-only directory).  It is never returned, logged, written to
   the usage ledger, or sent anywhere except the configured provider.

@@ -58,8 +58,6 @@ def normalize_prompts(raw, names: set[str]) -> list[dict]:
     return prompts
 
 
-# -- prompt generation ------------------------------------------------------
-
 GEN_SYSTEM = (
     "You write realistic test requests for an AI coding agent's skill router. "
     "Developers type short, concrete requests in their own words; they rarely name "
@@ -116,8 +114,6 @@ def generate_prompts(run: AiRun, listing: dict, targets: list[str], *, per_skill
                           max_output=min(4000, 120 * (per_skill * len(targets) + near_misses) + 200))
     return _parse_generated(answer, targets, names)
 
-
-# -- the trigger test -------------------------------------------------------
 
 _ROUTER_SYSTEM = (
     "You are an AI coding agent deciding which skill to load before answering a user "

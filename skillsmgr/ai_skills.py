@@ -40,6 +40,7 @@ MAX_CANDIDATES = 3
 MAX_DESCRIPTION = 1024
 TRIGGER_ROUTER = "trigger-test-v1"
 TRIGGER_EVIDENCE_VERSION = 1
+_route = route  # alias to drop: tools/ai_fidelity/study_fixture.py uses it
 
 
 def _repeats(value) -> int:
@@ -141,8 +142,6 @@ def _saved_trigger_prompts(data_dir: Path, listing: dict, strict: bool) -> list:
     return saved
 
 
-# -- regression prompt sets (A7) ---------------------------------------------
-
 MAX_SAVED_PER_SKILL = 20
 MAX_SAVED = 500
 
@@ -238,8 +237,6 @@ def _compare_with_previous(data_dir: Path, result: dict) -> tuple[str | None, li
         return row["run_id"], sorted(changes, key=lambda c: (not c["regressed"], c["name"]))
     return None, []
 
-
-# -- verified description rewrite -------------------------------------------
 
 _REWRITE_SYSTEM = (
     "You improve the description of an AI coding-agent skill. The description is the "
