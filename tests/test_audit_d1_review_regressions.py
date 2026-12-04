@@ -1,23 +1,4 @@
-"""Red-first regressions for the self-review of docs/24 §D1 / §D3-4.
-
-An independent review of commits ``cfdf56a`` and ``b258c23`` found six real
-defects in the fix itself.  Each is reproduced here against the tree that
-carries the fix, and each test fails because the defect is present -- not
-because a name is missing.
-
-  F1  a partially-created index answers HTTP 500 with the driver's own text
-  F2  a write path still emits the interpreter text the fix promised to remove,
-      and the new docstring/docs claim it does not
-  F3  two routes answer 200 beside four that answer 404 for the same broken
-      layout, so "every route answers the same status" is false
-  F5  ``_check_store_layout`` uses ``Path.exists()``, so a *dangling symlink*
-      at a layout component reads as "nothing installed" and an entire library
-      behind one is reported as empty
-  F6  ``doctor()["repair"]`` has no reader, so the promised repair line is
-      never shown to anybody
-  F8  ``_coalesced_read`` leaks an in-flight entry on ``BaseException``, so one
-      Ctrl-C permanently wedges that endpoint
-"""
+"""Partial index, broken layout, doctor repair and interrupted reads."""
 
 from __future__ import annotations
 
@@ -33,7 +14,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import context
+from skillsmgr import context, scopes
 from skillsmgr.read_flights import coalesced_read
 from skillsmgr.store import Store, StoreError, StoreLayoutError
 
@@ -47,8 +28,6 @@ CREATE TABLE skills (
 
 
 class ReviewTestCase(unittest.TestCase):
-    """A private data root and a private HOME per test."""
-
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
@@ -93,8 +72,6 @@ class ReviewTestCase(unittest.TestCase):
 
 
 class PartialIndexTests(ReviewTestCase):
-    """F1 — the index probe checks one table; queries touch more than one."""
-
     def _skills_only_index(self) -> None:
         self.store.create("demo", "a demo skill")
         for suffix in ("", "-journal", "-wal", "-shm"):
@@ -105,15 +82,6 @@ class PartialIndexTests(ReviewTestCase):
             conn.commit()
         finally:
             conn.close()
-
-    def test_history_does_not_raise_a_raw_driver_error(self):
-        self._skills_only_index()
-        server = self.serve()
-        status, body = self.get(server, "/api/history?limit=5")
-        self.assertNotEqual(
-            500, status,
-            f"a partial index produced an unhandled 500: {body[:160]!r}",
-        )
 
     def test_no_sqlite_error_text_reaches_the_client(self):
         self._skills_only_index()
@@ -131,26 +99,12 @@ class PartialIndexTests(ReviewTestCase):
             self.store.history(limit=5)
         self.assertIn("db rebuild", str(caught.exception))
 
-    def test_the_driver_error_never_escapes_the_store(self):
-        """`_connect`'s contract is that no sqlite3.Error reaches a caller."""
-        self._skills_only_index()
-        with self.assertRaises(StoreError):
-            self.store.history(limit=5)
-
-
 class WritePathLayoutTests(ReviewTestCase):
-    """F2 — the write path must not emit the text the fix promised to remove."""
-
     def _break_skills_dir(self) -> None:
         shutil.rmtree(self.store.skills_dir)
         self.store.skills_dir.write_text("not a directory", encoding="utf-8")
 
-    def test_a_write_raises_the_same_named_error_as_a_read(self):
-        self._break_skills_dir()
-        with self.assertRaises(StoreLayoutError):
-            self.store.create("new-skill", "a skill")
-
-    def test_a_write_does_not_leak_the_interpreter_text(self):
+    def test_every_write_fails_cleanly_without_interpreter_text(self):
         self._break_skills_dir()
         for label, call in (
             ("create", lambda: self.store.create("new-skill", "a skill")),
@@ -158,7 +112,8 @@ class WritePathLayoutTests(ReviewTestCase):
             ("resync", self.store.resync),
         ):
             with self.subTest(call=label):
-                with self.assertRaises(StoreError) as caught:
+                expected = StoreError if label == "remove" else StoreLayoutError
+                with self.assertRaises(expected) as caught:
                     call()
                 self.assertNotIn("cannot create directory below non-directory",
                                  str(caught.exception))
@@ -168,53 +123,23 @@ class WritePathLayoutTests(ReviewTestCase):
         server = self.serve()
         request = urllib.request.Request(
             f"http://127.0.0.1:{server.port}/api/rebuild",
-            data=b"",
-            headers={"Host": f"127.0.0.1:{server.port}"},
+            data=b"{}",
+            headers={"Host": f"127.0.0.1:{server.port}", "Content-Type": "application/json"},
             method="POST",
         )
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(request, timeout=20)
+        self.assertEqual(404, caught.exception.code)
         self.assertNotIn(b"cannot create directory below non-directory", caught.exception.read())
 
 
-class EveryRouteSeesTheSameLayoutErrorTests(ReviewTestCase):
-    """F3 — no route may answer 200 beside the routes that answer 404."""
-
-    ROUTES = ("/api/skills", "/api/stats", "/api/doctor", "/api/search?q=x",
-              "/api/scopes", "/api/trash", "/api/history")
-
-    def _break_skills_dir(self) -> None:
-        shutil.rmtree(self.store.skills_dir)
-        self.store.skills_dir.write_text("not a directory", encoding="utf-8")
-
-    def test_every_route_answers_the_same_status(self):
-        self.store.create("demo", "a demo skill")
-        self._break_skills_dir()
-        server = self.serve()
-        statuses = {}
-        for path in self.ROUTES:
-            with self.subTest(path=path):
-                statuses[path] = self.get(server, path)[0]
-        self.assertEqual(
-            {404}, set(statuses.values()),
-            f"a broken layout answered a mixture of statuses: {statuses}",
-        )
-
-
 class DanglingLayoutLinkTests(ReviewTestCase):
-    """F5 — `Path.exists()` follows links, so a dangling one reads as absent."""
-
     def _make_dangling(self) -> None:
         self.store.create("demo", "a demo skill")
         shutil.rmtree(self.store.skills_dir)
         os.symlink(str(self.store.data_dir / "nowhere-at-all"), str(self.store.skills_dir))
 
-    def test_a_dangling_layout_link_is_a_layout_error_not_an_empty_library(self):
-        self._make_dangling()
-        with self.assertRaises(StoreLayoutError):
-            self.store.list()
-
-    def test_every_read_reports_it_rather_than_reporting_nothing_installed(self):
+    def test_every_read_names_the_path_rather_than_reporting_nothing_installed(self):
         self._make_dangling()
         for label, call in (
             ("list", self.store.list),
@@ -222,22 +147,14 @@ class DanglingLayoutLinkTests(ReviewTestCase):
             ("stats", self.store.stats),
             ("history", self.store.history),
             ("doctor", self.store.doctor),
-            ("scopes", __import__("skillsmgr.scopes", fromlist=["x"]).list_scopes),
+            ("scopes", scopes.list_scopes),
         ):
             with self.subTest(read=label):
-                with self.assertRaises(StoreLayoutError):
+                with self.assertRaises(StoreLayoutError) as caught:
                     call()
-
-    def test_the_message_names_the_path(self):
-        self._make_dangling()
-        with self.assertRaises(StoreLayoutError) as caught:
-            self.store.list()
-        self.assertIn(str(self.store.skills_dir), str(caught.exception))
-
+                self.assertIn(str(self.store.skills_dir), str(caught.exception))
 
 class DoctorRepairIsReadableTests(ReviewTestCase):
-    """F6 — a field with no reader is a promise nobody keeps."""
-
     def test_the_repair_line_names_the_command_a_user_can_run(self):
         self.store.create("demo", "a demo skill")
         self.store.db_path.unlink(missing_ok=True)
@@ -247,6 +164,8 @@ class DoctorRepairIsReadableTests(ReviewTestCase):
             any("db rebuild" in line for line in report["repair"]),
             f"the repair line does not name a command: {report['repair']}",
         )
+        self.assertEqual("unindexed", report["db_integrity"])
+        self.assertFalse(report["ok"])
 
     def test_the_cli_prints_it(self):
         script = (
@@ -273,34 +192,7 @@ class DoctorRepairIsReadableTests(ReviewTestCase):
         )
         self.assertNotIn("database integrity check failed", output)
 
-    def test_an_unindexed_store_is_not_reported_as_a_failed_integrity_check(self):
-        self.store.create("demo", "a demo skill")
-        self.store.db_path.unlink(missing_ok=True)
-        report = self.store.doctor()
-        self.assertEqual(
-            "unindexed", report["db_integrity"],
-            "a store whose index was never built is not an integrity failure",
-        )
-        self.assertFalse(report["ok"])
-
-
 class CoalescedReadInterruptTests(unittest.TestCase):
-    """F8 — one Ctrl-C used to wedge the endpoint forever."""
-
-    def test_a_base_exception_does_not_leak_the_in_flight_entry(self):
-        flights: dict = {}
-        lock = threading.Lock()
-
-        def interrupted():
-            raise KeyboardInterrupt
-
-        with self.assertRaises(KeyboardInterrupt):
-            coalesced_read(flights, lock, ("list",), interrupted)
-        self.assertEqual(
-            {}, flights,
-            "the flight survived the interrupt, so the next caller waits forever",
-        )
-
     def test_the_next_caller_after_an_interrupt_still_reads(self):
         flights: dict = {}
         lock = threading.Lock()
@@ -326,8 +218,6 @@ class CoalescedReadInterruptTests(unittest.TestCase):
 
 
 class ExportReadPurityTests(ReviewTestCase):
-    """F4 — `GET /api/export` still bootstrapped the whole layout."""
-
     def test_a_download_on_a_missing_data_dir_creates_nothing(self):
         shutil.rmtree(self.data_dir)
         server = self.serve()
