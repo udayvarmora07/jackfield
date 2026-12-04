@@ -29,8 +29,8 @@
       syncAmbiguous() { return this.operation === "sync" && new Set(this.frozen.map(r => r.name)).size !== this.frozen.length; },
     },
     methods: {
+      ...window.SkillsV2Model.scopeMethods,
       key,
-      plural(n, one, many) { return window.SkillsV2Model.plural(n, one, many); },
       readOnly(r) { return window.SkillManagerDomain.observeRecord(r).readOnly; },
       writable(r) { const observed=window.SkillManagerDomain.observeRecord(r);return r.addressable !== false && !observed.linkEscape && !observed.readOnly && this.writableScopes.some(s => s.id === r.scope); },
       selectable(r) {return window.SkillsV2Model.validName(r.name);},
@@ -40,7 +40,6 @@
         const tags = this.catalog?.tags?.[r.name];
         return Array.isArray(tags) ? tags : [];
       },
-      scopeLabel(id) { const scope = (this.scopes || []).find(s => s.id === id); return window.SkillsV2Model.placeName(id, scope?.label, scope?.kind); },
       selectShown() { this.selected = [...new Set([...this.selected, ...this.shown.filter(r=>this.selectable(r)&&this.writable(r)).map(key)])]; },
       begin(operation) {
         this.opener = document.activeElement; this.operation = operation; this.error = ""; this.plan = null; this.planPayload = null;

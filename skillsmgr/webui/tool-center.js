@@ -44,6 +44,7 @@
 
   const { toolGroups: TOOL_GROUPS, toolItem: toolById, advancedGroups: ADVANCED_GROUPS } = window.SkillsV2Model;
   /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
+  const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
   const alwaysAvailable = (id) => id === 'settings' || id === 'recovery-extra';
 
   const ToolCenter = {
@@ -180,6 +181,7 @@
       this.snapshots=null;
       }, historyName(v){Prefs.write('historyName',v)}, historyScope(v){Prefs.write('historyScope',v)}},
     methods:{
+      ...window.SkillsV2Model.scopeMethods,
       loadPageEvidence(page) {
         if (page === 'source-update' && this.sourceReviewHandoff) {
           this.$nextTick(() => {
@@ -209,11 +211,9 @@
       safeAuditLink(link){return !!(link && typeof link.url==='string' && /^https:\/\/(?:www\.)?skills\.sh\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/security\/(?:agent-trust-hub|socket|snyk)$/.test(link.url));},
       human(v){const t=String(v==null?'':v).replace(/[-_]+/g,' ').trim();return t?t.charAt(0).toUpperCase()+t.slice(1):'Unknown';},
       when(iso){if(!iso)return 'Not returned';const d=new Date(iso);if(isNaN(d))return String(iso);try{return new Intl.DateTimeFormat(this.locale==='system'?undefined:this.locale,{dateStyle:'medium',timeStyle:'short'}).format(d)}catch(e){return String(iso)}},
-      pl(n,one,many){return window.SkillsV2Model.plural(n,one,many)},
       fmtN(n){if(n==null||n==='')return '—';try{return new Intl.NumberFormat(this.locale==='system'?undefined:this.locale).format(n)}catch(e){return String(n)}},
-      scopeLabel(id){if(!id)return '';const s=this.scopes.find(x=>x.id===id);return window.SkillsV2Model.placeName(id,s?.label,s?.kind);},
-      sevTone(s){return {error:'bad',warning:'warn',info:'info',unavailable:'off'}[s]||'off';},
-      sevIcon(s){return {error:'bad',warning:'warn',info:'info',unavailable:'off'}[s]||'info';},
+      sevTone(s){return SEVERITY[s]||'off';},
+      sevIcon(s){return SEVERITY[s]||'info';},
       memberTone(s){return /observed|active|enabled/.test(s||'')?'ok':/disabled|off/.test(s||'')?'off':/diverg|differ/.test(s||'')?'warn':'bad';},
       precedenceLabel(a){const s=String((a.precedence||{}).status||'');return !s||/unknown|undocumented/.test(s)?'Load order not documented':'Load order documented';},
       precedenceTone(a){const s=String((a.precedence||{}).status||'');return !s||/unknown|undocumented/.test(s)?'off':'ok';},
@@ -537,13 +537,13 @@
           </header>
           <p v-if="doctorSummary.partial" class="tp-fine">Some checks could not be completed. The report shows the evidence that was available.</p>
           <dl class="tp-dl">
-            <template v-if="doctorSummary.librarySkills !== null"><dt>Library on disk</dt><dd>{{pl(doctorSummary.librarySkills, 'skill')}}</dd></template>
-            <template v-if="doctorSummary.locations !== null"><dt>Skill locations</dt><dd>{{pl(doctorSummary.locations, 'location')}} reported<span v-if="doctorSummary.duplicates !== null"> · {{pl(doctorSummary.duplicates, 'name')}} found in more than one location</span></dd></template>
+            <template v-if="doctorSummary.librarySkills !== null"><dt>Library on disk</dt><dd>{{plural(doctorSummary.librarySkills, 'skill')}}</dd></template>
+            <template v-if="doctorSummary.locations !== null"><dt>Skill locations</dt><dd>{{plural(doctorSummary.locations, 'location')}} reported<span v-if="doctorSummary.duplicates !== null"> · {{plural(doctorSummary.duplicates, 'name')}} found in more than one location</span></dd></template>
             <template v-if="doctorSummary.observed !== null"><dt>Skill copies observed</dt><dd>{{fmtN(doctorSummary.observed)}}</dd></template>
             <template v-if="doctorSummary.findings !== null">
-              <dt>Skill checks</dt><dd>{{doctorSummary.findings === 0 ? 'No findings in the evidence checked' : pl(doctorSummary.findings, 'finding')}}<span v-if="doctorSummary.errors"> · {{pl(doctorSummary.errors, 'error')}}</span><span v-if="doctorSummary.warnings"> · {{pl(doctorSummary.warnings, 'warning')}}</span></dd>
+              <dt>Skill checks</dt><dd>{{doctorSummary.findings === 0 ? 'No findings in the evidence checked' : plural(doctorSummary.findings, 'finding')}}<span v-if="doctorSummary.errors"> · {{plural(doctorSummary.errors, 'error')}}</span><span v-if="doctorSummary.warnings"> · {{plural(doctorSummary.warnings, 'warning')}}</span></dd>
             </template>
-            <template v-if="doctorSummary.unavailable"><dt>Information not available</dt><dd>{{pl(doctorSummary.unavailable, 'item')}} could not be checked, including information about usage and loading.</dd></template>
+            <template v-if="doctorSummary.unavailable"><dt>Information not available</dt><dd>{{plural(doctorSummary.unavailable, 'item')}} could not be checked, including information about usage and loading.</dd></template>
           </dl>
           <p class="tp-fine">The index result covers the library index only. Skill checks count findings across copies and settings; the Skills table counts affected skill names, while Needs attention counts specific copy problems and split versions.</p>
           <p v-if="attentionCount" class="tp-fine"><a href="#/attention">Review Needs attention</a></p>
@@ -699,7 +699,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
             <template v-if="catalog">
               <p v-if="!Object.keys(catalog.profiles||{}).length" class="tp-empty">No profiles yet. Fill in the profile details to create one.</p>
               <ul class="tp-rows"><li class="v2-tool-row tp-prof" :class="{on: profile.name===name}" v-for="(p,name) in catalog.profiles" :key="name">
-                <span class="tp-row-main"><strong>{{name}}</strong><small>{{pl((p.skills||[]).length,'skill')}}<template v-if="p.description"> · {{p.description}}</template></small></span>
+                <span class="tp-row-main"><strong>{{name}}</strong><small>{{plural((p.skills||[]).length,'skill')}}<template v-if="p.description"> · {{p.description}}</template></small></span>
                 <span class="tp-acts"><button class="btn btn-line btn-sm" @click="previewProfile(name)">Preview</button><button class="btn btn-soft btn-sm" :disabled="busy" @click="editProfile(name,p)">Edit</button><button class="btn btn-danger btn-sm" :disabled="busy" @click="deleteProfile(name)" :aria-label="'Delete '+name">Delete</button></span>
               </li></ul>
             </template>
@@ -1052,7 +1052,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
             <h2>Review and apply</h2>
             <section class="card tp-panel" aria-label="Review candidate">
               <header class="tp-panel-h"><div><p>Review {{sourceReview.review_id||'not persisted'}} · expires {{when(sourceReview.review_expires_at)}}</p></div><span :class="['pill', sourceReview.validation && sourceReview.validation.valid ? 'ok':'bad']">{{sourceReview.validation && sourceReview.validation.valid ? 'Valid' : 'Blocked'}}</span></header>
-              <h3>Changes <span class="tp-count">{{pl(((sourceReview.comparison||{}).changed_files||[]).length,'file')}}</span></h3>
+              <h3>Changes <span class="tp-count">{{plural(((sourceReview.comparison||{}).changed_files||[]).length,'file')}}</span></h3>
               <p v-if="!((sourceReview.comparison||{}).changed_files||[]).length" class="tp-empty">No file changes — nothing to apply.</p>
               <details v-for="change in ((sourceReview.comparison||{}).changed_files||[])" :key="change.path" class="tp-more"><summary><span :class="['tp-chg', change.status]">{{human(change.status)}}</span> <span class="tp-mono">{{change.path}}</span><span v-if="change.diff_truncated" class="tp-count"> · diff truncated</span></summary><p class="tp-fine">{{change.explanation}}</p><pre v-if="change.diff">{{change.diff}}</pre></details>
               <ai-briefing v-if="((sourceReview.comparison||{}).changed_files||[]).length" kind="update" :review-id="sourceReview.review_id"></ai-briefing>

@@ -238,12 +238,15 @@
     return [...groups.values()].sort((a, b) => b.length - a.length);
   }
 
+  /* The setting values that switch a skill off; the table and the Why screen read the same set. */
+  const settingBlocks = new Set(["disabled", "off", "deny"]);
+
   function settingsStatus(copy) {
     const native = (copy.record || {}).native_state;
     // Agents without a settings reader do not imply that a settings check failed.
     if (!native) return "on";
     const sources = Array.isArray(native.sources) ? native.sources : [];
-    const disables = (value) => ["disabled", "off", "deny"].includes(value);
+    const disables = (value) => settingBlocks.has(value);
     if (disables(native.observed_setting)) return "settings";
     if (native.observed_setting == null && sources.some((s) => disables(s.declared))) {
       if (native.consumer === "opencode" && sources.some((s) => ["allow", "ask"].includes(s.declared))) return "unknown";
@@ -348,7 +351,7 @@
     const out = [];
     for (const s of skills) {
       if (s.status === STATUS.note) {
-        out.push({ id: "note:" + s.name, key: "info", skill: s.name, agents: s.broken.map((c) => c.scope), noteOnly: true,
+        out.push({ id: "note:" + s.name, key: "info", skill: s.name, agents: s.broken.map((c) => c.scope),
           title: `“${s.name}” looks like a file or system folder, not a skill`, short: "Not a skill",
           text: "Agents ignore entries like this, so nothing is broken. You can leave it where it is.", action: "Got it" });
       } else if (s.status.key === "bad") {
@@ -393,7 +396,7 @@
     for (const inf of infos) {
       if (inf.agent.library || !inf.links.length) continue;
       out.push({
-        id: "link:" + inf.id, key: "info", agent: inf.id, linkAgent: true,
+        id: "link:" + inf.id, key: "info", agent: inf.id,
         title: `${inf.agent.name} has ${plural(inf.links.length, "skill")} linked from outside its folder`,
         short: "For your information",
         text: "These are shortcuts to folders elsewhere. This app does not follow them, so their contents and agent loading are unobserved; it cannot compare or edit them.",
@@ -723,13 +726,19 @@
     return folder && folder !== name ? `${name} · ${folder}` : name;
   }
 
+  /* Methods for a component with a `scopes` prop that prints places and counts. */
+  const scopeMethods = Object.freeze({
+    plural,
+    scopeLabel(id) { if (!id) return ""; const scope = (this.scopes || []).find((s) => s.id === id); return placeName(id, scope?.label, scope?.kind); },
+  });
+
   function agentMark(id, label) {
     const name = scopeName(id, label);
     return { id, name, initials: initialsOf(name), mark: markFor(id) };
   }
 
   window.SkillsV2Model = Object.freeze({
-    agentMark, scopeName, placeName, plural, join, words, titleCase, homePath, BATCH_LIMIT, build, STATUS, BROKEN_WHY, validName,
+    agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, titleCase, homePath, BATCH_LIMIT, build, STATUS, BROKEN_WHY, validName,
     tableAgents, squareCamps, squareStatus, squareStatuses, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
     diffLines, changes, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
