@@ -76,7 +76,6 @@ def _release_files(version, expected, opener):
 
 
 def verify_release(directory: Path, version: str, *, opener=None) -> tuple[str, ...]:
-    """Check metadata and downloaded bytes against the workflow's local artifacts."""
     if not re.fullmatch(r"[0-9][A-Za-z0-9.!+-]{0,63}", version):
         raise VerificationError("invalid PyPI release version")
     expected = _local_artifacts(directory)

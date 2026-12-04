@@ -1,10 +1,4 @@
-"""Private CLI command handlers.
-
-The parser lives in :mod:`skillsmgr.cli_parser`; output helpers live in
-:mod:`skillsmgr.cli_output`. This module owns the per-command behavior behind
-the ``cmd_*`` names the parser wires. ``skillsmgr.cli`` re-exports these names
-as compatibility adapters so existing callers keep working.
-"""
+"""Private CLI command handlers; ``skillsmgr.cli`` re-exports these names as compatibility adapters."""
 
 from __future__ import annotations
 
@@ -20,9 +14,8 @@ from . import colors
 from . import doctor, effective, evals, install, inventory, paths, scopes, source_update
 from .documents import document_path
 from . import templates as templates_mod
-#: CLI-3: untrusted skill fields (description, category, notes) come from
-#: imported archives and from directories other tools wrote, so every printed
-#: field passes through ``sanitize_text`` (as ``_display``).
+#: CLI-3: untrusted skill fields come from imported archives, so every printed field passes
+#: through ``sanitize_text`` (as ``_display``).
 from .cli_output import (
     print_json as _print_json,
     render_table as _render_table,
@@ -44,12 +37,9 @@ EXIT_USAGE = 2
 EXIT_INTERRUPT = 130
 
 
-#: A metadata key is emitted as a bare frontmatter mapping key, so it may not
-#: carry a control character (CLI-2: a key containing a newline wrote a document
-#: this tool cannot parse, and the next edit then emitted a second frontmatter
-#: block -- exit 0 throughout, with ``doctor`` reporting ok).
+#: A metadata key is emitted as a bare frontmatter key, so it may not carry a control
+#: character (CLI-2).
 def parse_metadata(pairs: list[str] | None) -> dict | None:
-    """Parse repeated ``KEY=VALUE`` CLI metadata flags."""
     if not pairs:
         return None
     data = {}
@@ -69,7 +59,6 @@ def parse_metadata(pairs: list[str] | None) -> dict | None:
 
 
 def read_body(args) -> str | None:
-    """Return ``--body``/``--body-file`` content for create/edit commands."""
     if args.body is not None and args.body_file is not None:
         raise ValueError("use only one of --body or --body-file")
     if args.body_file is not None:
@@ -78,7 +67,6 @@ def read_body(args) -> str | None:
 
 
 def skill_md_path(store: Store, name: str) -> Path:
-    """Locate the on-disk SKILL.md (or disabled twin) for ``name``."""
     record = store.get(name)
     if record["path"] is None:
         raise StoreError(f"skill '{name}' has no directory on disk")
@@ -89,12 +77,10 @@ def skill_md_path(store: Store, name: str) -> Path:
 
 
 def scope_from_args(args) -> str:
-    """Return the normalized ``--scope`` value for a parsed command."""
     return (getattr(args, "scope", None) or "global").strip() or "global"
 
 
 def validate_cli_names(args) -> None:
-    """Reject invalid skill names before handlers construct paths or stores."""
     command = getattr(args, "command", "")
     names: list[str] = []
     if command in {
@@ -131,7 +117,6 @@ def validate_cli_names(args) -> None:
 
 
 def validate_cli_combinations(args) -> None:
-    """Reject parsed flag combinations whose values would otherwise be ignored."""
     command = getattr(args, "command", "")
     if command == "validate":
         names = getattr(args, "names", []) or []
@@ -163,8 +148,6 @@ def validate_cli_combinations(args) -> None:
             raise StoreError("update mutations cannot use --scope all; choose one exact scope")
 
 
-#: (option, value meaning "not given", flag text) for the options a registry
-#: operation cannot be combined with, in the order they are reported.
 _REGISTRY_EXCLUDES = (
     ("preview", False, "--preview"), ("dry_run", False, "--dry-run"),
     ("runner", "npx", "--runner"), ("agent", None, "--agent"), ("skill", None, "--skill"),
@@ -204,7 +187,6 @@ def _validate_install_combinations(args) -> None:
         raise StoreError("install --fetch --review requires --trust-confirmed after reviewing the source")
 
 
-# Commands that do not need a SQLite index, including standalone sidecar writes.
 _NO_INDEX_COMMANDS = frozenset(
     {"list", "ls", "view", "search", "stats", "doctor", "history", "scopes", "tokens",
      "ai", "usage", "lock", "native-profile", "archive"}
@@ -216,20 +198,14 @@ def _is_read_only(args) -> bool:
 
 
 def _ensure_index_for(store: Store, args) -> None:
-    """Bootstrap the index for commands that need it.
-
-    A read command must not bootstrap: `jackfield doctor` recreating the index
-    before it audits is how a lost index could never be reported -- the exact
-    "a read that repairs the disk on its way to answering" defect docs/24 §D3-4
-    closed on the web side.  Reads handle an absent index themselves
-    (docs/04-store-api.md), so nothing needs the bootstrap here.
+    """A read command must not bootstrap: recreating the index before ``doctor`` audits would
+    hide a lost index (docs/24 §D3-4). Reads handle an absent index themselves (docs/04).
     """
     if not _is_read_only(args):
         store.init_db()
 
 
 def make_store(args) -> Store:
-    """Build a Store for parsed CLI args, honoring ``--data-dir``/color flags."""
     if args.data_dir:
         os.environ["JACKFIELD_DATA"] = str(Path(args.data_dir).expanduser())
     if args.color == "always":
@@ -282,7 +258,6 @@ def cmd_list(args, store: Store) -> int:
 
 
 def _empty_global_hint(args, scope: str) -> None:
-    """Point an empty global-store reader at observed agent scopes."""
     if scope != "global" or args.disabled or args.category:
         return
     try:
@@ -506,7 +481,6 @@ def cmd_validate(args, store: Store) -> int:
 
 
 def _load_eval_runs(path_text: str) -> dict:
-    """Read an eval runs document (``{iteration, runs}`` or a bare run list)."""
     path = Path(path_text).expanduser()
     if not path.is_file():
         raise StoreError(f"eval runs file not found: {path}")
@@ -518,7 +492,6 @@ def _load_eval_runs(path_text: str) -> dict:
 
 
 def _eval_runs_document(document) -> dict:
-    """Normalize the two accepted runs-file shapes before recording."""
     if isinstance(document, list):
         return {"iteration": 1, "runs": document}
     if not isinstance(document, dict):
@@ -532,7 +505,6 @@ def _eval_runs_document(document) -> dict:
 
 
 def _eval_workspace(name: str, root: Path, store: Store, args) -> Path:
-    """Resolve the eval workspace: explicit override, store default, or beside."""
     override = getattr(args, "workspace", None)
     if override:
         workspace = Path(override).expanduser()
@@ -544,7 +516,6 @@ def _eval_workspace(name: str, root: Path, store: Store, args) -> Path:
 
 
 def _eval_report(name: str, root: Path, store: Store, args, runs_document) -> dict:
-    """Build the advisory eval report for one validated skill directory."""
     workspace = _eval_workspace(name, root, store, args)
     if runs_document is None:
         report = evals.eval_report(root, workspace, name)
@@ -557,7 +528,6 @@ def _eval_report(name: str, root: Path, store: Store, args, runs_document) -> di
 
 
 def _print_eval_report(report: dict | None) -> None:
-    """Print the advisory eval harness block for one skill."""
     if not report:
         return
     if not report.get("present"):
@@ -590,7 +560,6 @@ def _print_eval_report(report: dict | None) -> None:
 
 
 def search_output_row(match: dict, scope: str) -> dict:
-    """Keep the historical CLI row shape for global and merged results."""
     if scope == "all":
         return dict(match)
     return {key: value for key, value in match.items() if key not in ("scope", "scope_label")}
@@ -683,12 +652,6 @@ def cmd_restore(args, store: Store) -> int:
 
 
 def _print_doctor_index_report(report: dict) -> None:
-    """Show what to do about the index, not only that something is wrong.
-
-    A ``repair`` line with no reader is a promise nobody keeps, and "database
-    integrity check failed" is the wrong wording for an index that was never
-    built.
-    """
     for line in report.get("repair") or []:
         print(f"  repair: {_home_display(line)}")
     integrity = report.get("db_integrity")
@@ -720,7 +683,6 @@ def cmd_doctor(args, store: Store) -> int:
         print(f"  {len(report['stale_rows'])} database rows without files")
     _print_doctor_document_issues(report)
     _print_doctor_index_report(report)
-    # Also show scope summary when --scope all.
     if scope == "all":
         for s in report["scopes"]:
             print(f"  {_display(s['label'])} ({_display(s['id'])}): {s['count']} skills at {_home_display(s['path'])}")
@@ -763,7 +725,6 @@ def _print_doctor_document_issues(report: dict) -> None:
             print(f"  scope scan unavailable: {_home_display(issue['reason'])}")
 
 def _cmd_doctor_explain(args, consumer: str) -> int:
-    """``doctor --explain CONSUMER [--project DIR] [--skill NAME]`` (issue #12)."""
     project = getattr(args, "project", None) or None
     if project is None and consumer.strip().lower() in effective.CONSUMERS:
         project = "."
@@ -1018,7 +979,6 @@ def cmd_tokens(args, store: Store) -> int:
 
 def _install_preview_output(args, source, runner, scope, agents, skills_filter,
                             copied, list_flag) -> int:
-    """Print the offline registry bridge preview (no network, no execution)."""
     plan = install.registry_bridge_plan(
         source,
         runner=runner,
@@ -1038,7 +998,6 @@ def _install_preview_output(args, source, runner, scope, agents, skills_filter,
 
 
 def _registry_operation(args, store: Store, operation: str) -> int:
-    """Run an explicit registry read or review/commit through install."""
     allow_stale = bool(getattr(args, "allow_stale", False))
     if operation == "fetch":
         result = install.registry_fetch(
@@ -1136,14 +1095,12 @@ def cmd_gui(args, store: Store) -> int:
 
 
 def _external_scan_flag(args) -> dict | None:
-    """Map --external-scan / --external-scan-llm onto scan options."""
     if getattr(args, "external_scan_llm", False):
         return scan_options("llm")
     return scan_options(bool(getattr(args, "external_scan", False)))
 
 
 def cmd_update(args, store: Store) -> int:
-    """Run the approved local source-update review/apply/snapshot surface."""
     scope = scope_from_args(args)
     operation = getattr(args, "update_command", None)
     if operation == "preview":

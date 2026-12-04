@@ -93,7 +93,6 @@ const snapshotOccurrences = new Map();
 async function takeStyleSnapshot(page, label) {
   const test = currentTest;
   const sample = await page.evaluate(async ({properties, fixtureRoot}) => {
-    // Sample the settled state of finite transitions and entrance animations.
     await Promise.all(document.getAnimations()
       .filter(animation => animation.playState === 'running' && Number.isFinite(animation.effect.getComputedTiming().endTime))
       .map(animation => animation.finished.catch(() => {})));
@@ -3292,7 +3291,6 @@ async function takeStyleSnapshot(page, label) {
         requests.length=0;
         await go('advanced/'+tool);
         await page.getByRole('heading',{name:group+' is switched off',exact:true}).waitFor();
-        // The shell loads the catalog at startup. Profiles must not load it a second time.
         assert(requests.length<=1 && requests.every(url=>url==='/api/catalog'),`${tool}: ${requests.join(', ')}`);
       }
       await write({...disabled,revision:(await read()).revision,tool_groups:{...disabled.tool_groups,'check-setup':true}});
@@ -3361,8 +3359,6 @@ async function takeStyleSnapshot(page, label) {
     } finally { await page.setViewportSize({width:1280,height:900}); }
   });
   await test('All v2 tool routes fit desktop and small phone in both themes',async()=>{
-    // Reuse one browser context per theme across the widths. Each route still
-    // loads and settles at each width before its layout checks.
     const outcomes = await Promise.allSettled(['light','dark'].map(async mode => {
       const themeContext = await browser.newContext({viewport:{width:320,height:900}, colorScheme:mode});
       try {
@@ -3888,8 +3884,6 @@ async function takeStyleSnapshot(page, label) {
       assert.equal(await page.locator('.toast').getByRole('button', {name:'Undo', exact:true}).count(), 0);
     } finally { page.off('request', observe); }
   });
-  // Phase 6: measure actual rendered hit areas and scroll containers, including
-  // controls below the fold. Associated labels are the hit area for checks.
   // Two animation frames so a viewport change has laid out before anything is measured.
   const frames = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   async function phoneAudit(label, collected = null) {
@@ -3971,14 +3965,12 @@ async function takeStyleSnapshot(page, label) {
           assert.equal(await tabs.locator('a[aria-current="page"]').count(), 1, `${mode} ${how} ${route}: exactly one active tab`);
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${mode} ${how} ${route}: horizontal scroll`);
         };
-        // Pointer: click every tab, in both themes.
         for (const route of places) {
           await tabs.locator(`a[href="#/${route}"]`).click();
           await expectActive(route, 'click');
         }
         await tabs.locator('a[href="#/skills"]').click();
         await expectActive('skills', 'click');
-        // Keyboard, separately: Tab and Shift+Tab reach each tab in order, then Enter activates it.
         const focused = () => page.evaluate(() => document.activeElement?.getAttribute('href'));
         await tabs.locator('a[href="#/skills"]').focus();
         for (const route of places.slice(1)) { await page.keyboard.press('Tab'); assert.equal(await focused(), '#/' + route, `${mode} Tab reaches ${route}`); }
@@ -4003,7 +3995,6 @@ async function takeStyleSnapshot(page, label) {
         await frames(); await phoneAudit(`${mode} 390px Skills Undo toast`);
         await undo.click();
         await page.getByRole('button',{name:'same-everywhere in Codex: On'}).waitFor();
-        // Reopen after the action, which closes the sheet, to verify Escape and focus return.
         await square.focus(); await page.keyboard.press('Enter'); await panel.waitFor();
         for (const width of [600, 601, 640, 641, 900, 390]) {
           await page.setViewportSize({width,height:844});
@@ -4105,7 +4096,6 @@ async function takeStyleSnapshot(page, label) {
           await group.getByRole('button',{name:'Show more in To fix'}).click();
           assert.equal(await group.getByRole('listitem').count(),74);
         } finally { await page.unroute(inventoryRoute); }
-        // Perform one repair end to end at 390 (the desktop test above does the same).
         const repairName = 'damaged-fm', repairId = `${repairName}:codex:unreadable`;
         const repairTarget = file('.codex', repairName), repairBefore = fs.readFileSync(repairTarget);
         try {
@@ -4185,7 +4175,6 @@ async function takeStyleSnapshot(page, label) {
     const widths = [[320,568],[375,812],[390,844]];
     const scopes = url => url.pathname === '/api/scopes';
     await go('settings');
-    // The sweep covers every Advanced tool the model defines, so a new tool is swept without editing this list.
     const toolIds = await page.evaluate(() => window.SkillsV2Model.toolIds);
     const routes = ['skills','skills/markdown-reader','skills/same-everywhere','skills/same-everywhere/why','skills/same-everywhere/edit',
       'skills/split-even','new','attention','trash','advanced','settings','settings/tracking',
@@ -4210,7 +4199,6 @@ async function takeStyleSnapshot(page, label) {
         await page.setViewportSize({width:390,height:844});
         await go('settings'); await theme(mode);
 
-        // Each route loads once per theme; resize the settled state for all three widths.
         for (const route of routes) {
           await go(route);
           const welcome = page.getByRole('button',{name:'Show my skills'});

@@ -101,7 +101,6 @@ def _listing_rows(block):
 
 
 def _wire_listing(messages):
-    """Read every fixture entry from a single model-facing listing."""
     listing = None
     for message in messages:
         if message.get("role") not in {"developer", "system"}:

@@ -4,10 +4,8 @@
 on disk.  The filesystem stays the truth: a tracked agent whose folder is gone
 simply has nothing to show, and an untracked one is left alone completely.
 
-Only the web app uses this module.  It binds a :class:`Overlay` per server (see
-``skillsmgr.context.SCOPE_OVERLAY``); ``scopes.known_scopes`` then returns the
-tracked view.  The CLI binds nothing, so ``--scope`` and every command keep
-seeing every scope.
+Only the web app binds an :class:`Overlay` (``skillsmgr.context.SCOPE_OVERLAY``); the CLI
+binds nothing, so ``--scope`` and every command keep seeing every scope.
 
 Document (hand-readable, paths stored home-relative)::
 
@@ -81,23 +79,19 @@ def _inside_home(path: Path) -> bool:
 
 
 def display_path(path: Path) -> str:
-    """``~/…`` for a path inside the home folder, else the absolute path."""
     return home_label(os.path.abspath(path), os.path.abspath(_home()))
 
 
 def expand_path(value: str) -> Path:
-    """Expand a stored or typed path (``~``, ``~/…`` or absolute)."""
     text = value.strip()
     if text == "~" or text.startswith("~/") or text.startswith("~\\"):
         return Path(os.path.abspath(_home() / text[2:])) if len(text) > 1 else Path(os.path.abspath(_home()))
     return Path(os.path.abspath(Path(text)))
 
 
-# -- agents known to the app ------------------------------------------------
 
 
 def known_agents() -> list[scopes.Scope]:
-    """The built-in agent roots, in table order (no global, no shared folder)."""
     return [s for s in scopes.builtin_agent_scopes() if s.kind == "agent" and s.id != SHARED_ID]
 
 
@@ -108,7 +102,6 @@ def _scope_labels() -> dict[str, str]:
 
 
 def _reads(agent_id: str) -> list[str]:
-    """Built-in personal roots this agent reads, its own first."""
     spec = effective.CONSUMERS.get(agent_id) or {}
     found: list[str] = []
     for tier in spec.get("tiers", ()):
@@ -125,7 +118,6 @@ def reads_shared(agent_id: str) -> bool:
     return SHARED_ID in _reads(agent_id)
 
 
-# -- the document -----------------------------------------------------------
 
 
 def settings_path(data_dir: Path) -> Path:
@@ -133,12 +125,8 @@ def settings_path(data_dir: Path) -> Path:
 
 
 def _startup_project() -> Path | None:
-    """The folder the app was started in, when it holds a project skill folder.
-
-    A candidate that *is* a built-in root (starting in the home folder makes
-    ``./.claude/skills`` Claude Code's own folder) doesn't count, so the home
-    folder is never listed as a project.
-    """
+    """A candidate that *is* a built-in root (starting in the home folder makes
+    ``./.claude/skills`` Claude Code's own folder) doesn't count."""
     cwd = scopes.working_directory()
     built_in = {_real(s.base) for s in scopes.builtin_agent_scopes()}
     for spec in project_scope_specs():
@@ -152,7 +140,6 @@ def _startup_project() -> Path | None:
 
 
 def default_document() -> dict:
-    """Track everything found; the start-up folder is the one project (A6)."""
     start = _startup_project()
     folder = display_path(start) if start is not None else None
     return {
@@ -288,7 +275,7 @@ def normalize(raw, *, strict: bool) -> dict:
 
 
 def load(data_dir: Path) -> tuple[dict, str, str | None]:
-    """Return ``(document, state, reason)``; state is ok, default or broken."""
+    """``(document, state, reason)``; state is ok, default or broken."""
     path = settings_path(data_dir)
     try:
         info = path.lstat()
@@ -318,11 +305,9 @@ def load(data_dir: Path) -> tuple[dict, str, str | None]:
         return default_document(), "broken", str(exc)
 
 
-# -- the view the scope list uses ------------------------------------------
 
 
 def custom_folder_safe(folder: Path) -> bool:
-    """Inside home and not a built-in agent root or the manager's library."""
     if not _inside_home(folder):
         return False
     real = _real(folder)
@@ -335,14 +320,12 @@ def custom_folder_safe(folder: Path) -> bool:
 
 
 class TrackingView:
-    """What one document means for the scope list (duck-typed by ``scopes``)."""
 
     def __init__(self, document: dict, state: str):
         self.document = document
         self.state = state
         agents = document["agents"]
         known = [a.id for a in known_agents()]
-        # Broken files keep no custom agents: they live in the file we can't read.
         customs = document["custom_agents"] if state == "ok" else []
         self.customs = customs
         custom_ids = [c["id"] for c in customs]
@@ -359,19 +342,14 @@ class TrackingView:
         self.showing = showing
         self._labels = _scope_labels()
 
-    # scopes.known_scopes interface
     def shows(self, scope_id: str) -> bool:
         if scope_id == SHARED_ID:
             return self.shared
         return scope_id in self.tracked
 
     def custom_scopes(self) -> list[tuple[str, str, Path]]:
-        """Tracked custom agents whose folder is still a safe place to write.
-
-        A hand-edited file is never trusted with a write target: a folder that
-        now resolves outside the home folder, or onto a built-in root or the
-        library, is left out of the view instead of becoming writable.
-        """
+        """A hand-edited file is never trusted with a write target: a folder that now resolves
+        outside the home folder, or onto a built-in root or the library, is left out."""
         return [(c["id"], c["name"], expand_path(c["folder"])) for c in self.customs
                 if c["id"] in self.tracked and custom_folder_safe(expand_path(c["folder"]))]
 
@@ -382,7 +360,6 @@ class TrackingView:
         if not self.showing:
             return None
         folder = expand_path(self.showing)
-        # Same rule as a save: inside home, or the folder the app started in.
         if _inside_home(folder) or _real(folder) == _real(scopes.working_directory()):
             return folder
         return None
@@ -407,7 +384,6 @@ class TrackingView:
 
 
 class Overlay:
-    """One server's tracking overlay, re-read whenever the file changes."""
 
     def __init__(self, data_dir: Path):
         self.data_dir = Path(data_dir)
@@ -432,7 +408,6 @@ class Overlay:
         return view
 
 
-# -- counting (never reads a document's text) -------------------------------
 
 
 def _has_document(directory: Path) -> bool:
@@ -446,11 +421,7 @@ def _has_document(directory: Path) -> bool:
 
 
 def count_skill_folders(root: Path, *, recursive: bool) -> tuple[str, list[str] | None]:
-    """``(status, names)`` for the skill folders under ``root``.
-
-    Only directory entries and document *existence* are checked; no file is
-    opened.  Status is ok, missing, not-a-folder or unreadable (names None).
-    """
+    """No file is opened. Status is ok, missing, not-a-folder or unreadable (names None)."""
     try:
         info = root.stat()
     except FileNotFoundError:
@@ -484,7 +455,6 @@ def count_skill_folders(root: Path, *, recursive: bool) -> tuple[str, list[str] 
             names.append(here.name)
             dirs[:] = []
             continue
-        # A linked skill folder at any depth counts; walking stops at it.
         kept = []
         for entry in sorted(dirs):
             child = here / entry
@@ -498,7 +468,6 @@ def count_skill_folders(root: Path, *, recursive: bool) -> tuple[str, list[str] 
 
 
 def _scope_names(scope: scopes.Scope) -> tuple[str, list[str] | None, bool]:
-    """Names in a scope as the table counts them (tracked roots only)."""
     try:
         if not scope.base.is_dir():
             status, names = count_skill_folders(scope.base, recursive=scope.recursive)
@@ -512,7 +481,6 @@ def _scope_names(scope: scopes.Scope) -> tuple[str, list[str] | None, bool]:
     return "ok", [str(row.get("name")) for row in rows], not problems
 
 
-# -- the live report (GET /api/tracking) -----------------------------------
 
 
 def _folders_read(agent_id: str, tracked: set[str], shared_shown: bool) -> list[dict]:
@@ -545,7 +513,6 @@ def _project_report(folder: str, showing: str | None, custom_specs: list) -> dic
 
 
 class _FolderNames:
-    """Skill names per folder for one report, as the table counts them."""
 
     def __init__(self, view: TrackingView, library: Path):
         self._found: dict[str, tuple[str, list[str] | None]] = {}
@@ -559,7 +526,6 @@ class _FolderNames:
         self._library = names or []
 
     def count(self, scope_id: str, base: Path, *, recursive: bool) -> tuple[str, list[str] | None]:
-        """Status and names of one folder; a folder outside the view is counted now."""
         return self._found.get(scope_id) or count_skill_folders(base, recursive=recursive)
 
     def only_here(self, scope_id: str) -> dict | None:
@@ -625,7 +591,6 @@ def _shared_row(view: TrackingView, folders: _FolderNames) -> dict:
 
 
 def _newly_found(agents_doc: dict, rows: list[dict]) -> list[dict]:
-    """Agents found on disk after the user chose what to track."""
     if not agents_doc["chosen"]:
         return []
     seen = {*agents_doc["seen"], *agents_doc["tracked"]}
@@ -639,7 +604,6 @@ def _project_specs(customs: list[dict]) -> list[ProjectScope]:
 
 
 def report(data_dir: Path, store_skills_dir: Path, *, saved_document: dict | None = None) -> dict:
-    """Saved settings (or defaults) plus what is on disk right now."""
     document, state, reason = (load(data_dir) if saved_document is None else (saved_document, "ok", None))
     saved = state == "ok"
     view = TrackingView(document, state)
@@ -672,7 +636,6 @@ def report(data_dir: Path, store_skills_dir: Path, *, saved_document: dict | Non
 
 
 def _view_scopes(view: TrackingView) -> list[scopes.Scope]:
-    """The scope list this view produces (same rules as ``known_scopes``)."""
     class _Fixed:
         def view(self):
             return view
@@ -681,7 +644,6 @@ def _view_scopes(view: TrackingView) -> list[scopes.Scope]:
         return [s for s in unique_physical_scopes(scopes.known_scopes()) if s.id != "global"]
 
 
-# -- live folder check (POST /api/tracking/check-folder) --------------------
 
 
 def _problem(code: str, message: str) -> dict:
@@ -689,7 +651,6 @@ def _problem(code: str, message: str) -> dict:
 
 
 def _owner_of(real: Path, document: dict, ignore_id: str | None) -> tuple[str, str] | None:
-    """Which agent root (built-in, shared, custom, library) is this folder."""
     for scope in scopes.builtin_agent_scopes():
         if _real(scope.base) == real:
             return scope.id, (SHARED_LABEL if scope.id == SHARED_ID else scope.label)
@@ -711,7 +672,6 @@ def _suggest_name(path: Path) -> str:
 
 
 def _folder_problems(path: Path) -> tuple[list[dict], str]:
-    """Shared plain-word checks: inside home, exists, a folder, readable."""
     if not _inside_home(path):
         return [_problem("outside-home", "Pick a folder inside your home folder.")], "outside-home"
     status, _ = count_skill_folders(path, recursive=False)
@@ -758,7 +718,6 @@ def _project_folder_problems(path: Path, document: dict, ignore: str | None) -> 
 
 
 def check_folder(data_dir: Path, store_skills_dir: Path, data: dict) -> dict:
-    """Live, read-only check of one typed folder (S16 / S18)."""
     raw = data.get("path")
     purpose = data.get("purpose", "agent")
     ignore = data.get("ignore_id")
@@ -799,11 +758,9 @@ def check_folder(data_dir: Path, store_skills_dir: Path, data: dict) -> dict:
     return result
 
 
-# -- saving (PUT /api/tracking) ---------------------------------------------
 
 
 def _validate_against(new: dict, current: dict, current_state: str, store_skills_dir: Path) -> None:
-    """Every rule the page enforces, re-checked here before anything is written."""
     known_labels = {a.label.lower(): a.label for a in known_agents()}
     known_labels.update({SHARED_LABEL.lower(): SHARED_LABEL, "global": "Global"})
     old_customs = {c["id"]: c for c in (current["custom_agents"] if current_state == "ok" else [])}
@@ -856,7 +813,6 @@ def _validate_against(new: dict, current: dict, current_state: str, store_skills
 
 
 def _copy_broken_aside(path: Path) -> Path | None:
-    """Keep a hand-edited file we couldn't read before replacing it (T8)."""
     if not os.path.lexists(path):
         return None
     target = path.with_name(f"tracking.broken-{stamp()}.json")
@@ -867,7 +823,6 @@ def _copy_broken_aside(path: Path) -> Path | None:
     try:
         data = read_regular_file(path, MAX_FILE_BYTES, follow_symlinks=False)
     except (FileTooLarge, NotRegularFile, SymlinkNotAllowed):
-        # Preserve the entry itself when it cannot be safely read as settings.
         os.replace(path, target)
         return target
     # Create the backup with private permissions without chmod on a path.
@@ -900,8 +855,8 @@ def save(data_dir: Path, store_skills_dir: Path, body: dict) -> dict:
         _validate_against(new, current, state, store_skills_dir)
         first_choice = new["agents"]["chosen"] and not (state == "ok" and current["agents"]["chosen"])
         if first_choice:
-            # Every agent on the page when the user first chose has been seen;
-            # only one found after this raises the "Found Gemini" notice (T7).
+            # Agents on the page when the user first chose count as seen; only one found later
+            # raises the "Found Gemini" notice (T7).
             seen = new["agents"]["seen"]
             for agent in known_agents():
                 if agent.id not in seen and count_skill_folders(agent.base, recursive=False)[0] == "ok":
@@ -918,7 +873,6 @@ def save(data_dir: Path, store_skills_dir: Path, body: dict) -> dict:
 
 
 def adapters_filter(view: TrackingView):
-    """Drop adapter records for built-in agents the user doesn't track."""
     known = {a.id for a in known_agents()}
 
     def keep(record: dict) -> bool:

@@ -76,7 +76,6 @@ def _file_record(path, info, remaining):
 
 
 def _snapshot(root):
-    """Bind exact paths and bytes, including empty directories and companions."""
     device = _directory(root).st_dev
     pending = [root]
     records = {}

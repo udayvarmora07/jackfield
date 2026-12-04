@@ -1,11 +1,8 @@
-"""Bind manager sidecars to the install this tool wrote them for.
-
-``.skillsmgr-provenance.json`` and ``.skillsmgr-source-lock.json`` live inside a
-skill directory, which any other installer (or a package dropped into an agent
-scope) can write.  A well-formed forgery therefore used to read as trusted
-evidence.  A binding record kept in the manager's private data directory -- which
-a skill package cannot write -- makes a sidecar trusted only for the exact
-install path and exact bytes this tool recorded.
+"""``.skillsmgr-provenance.json`` and ``.skillsmgr-source-lock.json`` live inside a skill
+directory, which any other installer can write, so a well-formed forgery would read as
+trusted evidence. A binding record in the manager's private data directory, which a skill
+package cannot write, makes a sidecar trusted only for the exact install path and bytes this
+tool recorded.
 """
 
 from __future__ import annotations
@@ -33,12 +30,10 @@ BINDING_VERSION = 1
 
 
 def _real_skill_dir(skill_dir: str | Path) -> Path:
-    """Return the resolved identity of one skill directory."""
     return Path(os.path.realpath(Path(skill_dir).expanduser()))
 
 
 def _binding_root(resolved: Path) -> Path:
-    """Choose the requesting store, or a stable root for unbound callers."""
     store = active_store()
     if store is not None:
         return Path(os.path.realpath(Path(store.data_dir).expanduser()))
@@ -49,13 +44,11 @@ def _binding_root(resolved: Path) -> Path:
 
 
 def _record_name(resolved: Path, sidecar_name: str) -> str:
-    """Return the record filename for one resolved path and sidecar name."""
     key = str(resolved).encode("utf-8") + b"\x00" + sidecar_name.encode("utf-8")
     return hashlib.sha256(key).hexdigest() + ".json"
 
 
 def record_path(skill_dir: str | Path, sidecar_name: str) -> Path:
-    """Return the full record path for one install and sidecar name."""
     resolved = _real_skill_dir(skill_dir)
     return _binding_root(resolved) / BINDING_DIRNAME / _record_name(
         resolved, sidecar_name
@@ -63,7 +56,6 @@ def record_path(skill_dir: str | Path, sidecar_name: str) -> Path:
 
 
 def _ensure_binding_dir(root: Path) -> Path:
-    """Create or verify ``<root>/sidecar-bindings`` as owner-only, non-symlink."""
 
     directory = root / BINDING_DIRNAME
     mkdir_private(directory)
@@ -80,12 +72,8 @@ def _ensure_binding_dir(root: Path) -> Path:
 
 
 def record_binding(skill_dir: str | Path, sidecar_name: str, sidecar_bytes: bytes) -> Path:
-    """Record that this tool wrote *sidecar_bytes* into *skill_dir*.
-
-    The record is kept under the manager's private data root and is written
-    atomically with owner-only permissions.  Failure to record raises so the
-    caller can remove the unbound sidecar instead of leaving evidence no read
-    can trust.
+    """Failure to record raises, so the caller can remove the unbound sidecar instead of
+    leaving evidence no read can trust.
     """
     if not isinstance(sidecar_name, str) or not sidecar_name:
         raise ValueError("sidecar name must be a non-empty string")
@@ -110,7 +98,6 @@ def record_binding(skill_dir: str | Path, sidecar_name: str, sidecar_bytes: byte
 
 
 def _read_record(path: Path) -> dict | None:
-    """Return a bounded binding record, or ``None`` when none can be used."""
     try:
         raw = read_regular_file(path, MAX_BINDING_BYTES, follow_symlinks=False)
         value = json.loads(raw.decode("utf-8"))
@@ -121,7 +108,6 @@ def _read_record(path: Path) -> dict | None:
 
 def _record_matches(value: object, resolved: Path, sidecar_name: str,
                     expected: str) -> bool:
-    """Return whether a stored record describes exactly these install bytes."""
     if not isinstance(value, dict) or value.get("version") != BINDING_VERSION:
         return False
     if value.get("path") != str(resolved) or value.get("sidecar") != sidecar_name:

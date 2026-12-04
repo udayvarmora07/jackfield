@@ -1,8 +1,6 @@
 """Source-lock evidence, bounded tree reviews, and snapshot-backed updates.
 
-Inspection helpers read filesystem evidence. Explicitly approved update and
-restore operations write managed trees and source-lock bindings, retaining
-snapshots and rollback evidence when a transaction cannot be completed.
+Only explicitly approved update and restore operations write.
 """
 
 from __future__ import annotations
@@ -75,7 +73,6 @@ def _source_text(value: object, label: str) -> str:
 
 def source_identity(kind: str, value: str, *, revision: str | None = None,
                     digest: str | None = None) -> dict:
-    """Return a bounded, credential-free source identity record."""
     if kind not in _SOURCE_KINDS:
         raise SourceLockError(f"unsupported source kind {kind!r}")
     identity = {"kind": kind, "value": _source_text(value, "source")}
@@ -103,7 +100,6 @@ def _relative_file(root: Path, path: Path) -> str:
 
 
 def _read_capped(path: Path, relative: str) -> bytes:
-    """Read one source file; a huge or growing file is refused by the cap."""
     try:
         return read_regular_file(path, MAX_SOURCE_FILE_BYTES, follow_symlinks=False)
     except FileTooLarge:
@@ -231,7 +227,6 @@ def _validate_lock(value: object) -> dict:
 
 def source_lock_record(source: dict, content_hash: str, target: dict, *,
                        state: str = "local-only", review_id: str | None = None) -> dict:
-    """Build a bounded filesystem-owned source-lock record."""
     value = {
         "version": 1,
         "source": source,
@@ -246,10 +241,8 @@ def source_lock_record(source: dict, content_hash: str, target: dict, *,
 
 
 def _read_source_lock_bytes(root: Path) -> tuple[dict | None, bytes]:
-    """Read and validate a source-lock sidecar, returning it with its raw bytes.
-
-    One read serves both validation and the install-binding check, so the
-    binding is always judged on the bytes that were validated.
+    """One read serves validation and the install-binding check, so the binding is judged on
+    the bytes that were validated.
     """
     if not root.is_dir() or root.is_symlink():
         raise SourceLockError("source-lock skill directory does not exist safely")
@@ -271,12 +264,10 @@ def _read_source_lock_bytes(root: Path) -> tuple[dict | None, bytes]:
 
 
 def read_source_lock(skill_dir: str | Path) -> dict | None:
-    """Read a validated source-lock sidecar, if present."""
     return _read_source_lock_bytes(Path(skill_dir).expanduser())[0]
 
 
 def write_source_lock(skill_dir: str | Path, lock: dict) -> Path:
-    """Atomically persist a validated source-lock sidecar beside a skill."""
     root = Path(skill_dir).expanduser()
     if not root.is_dir() or root.is_symlink():
         raise SourceLockError("source-lock skill directory does not exist safely")
@@ -298,11 +289,8 @@ def write_source_lock(skill_dir: str | Path, lock: dict) -> Path:
 
 
 def _bind_staged_lock(staged_root: Path, destination: Path) -> None:
-    """Bind sidecar bytes to the install after the staged tree is active.
-
-    ``write_source_lock`` records a binding for the staging path it wrote; the
-    sidecar ends up at ``destination`` after the atomic swap, so the destination
-    path needs its own record or this tool's own commit would read as unbound.
+    """``write_source_lock`` binds the staging path; after the atomic swap the sidecar lives at
+    ``destination``, which needs its own record or our own commit would read as unbound.
     """
     try:
         raw = (staged_root / SOURCE_LOCK_FILENAME).read_bytes()
@@ -314,7 +302,6 @@ def _bind_staged_lock(staged_root: Path, destination: Path) -> None:
 
 
 def _bound_status(root: Path, lock: dict, raw: bytes, content_hash: str) -> dict:
-    """Report a lock's computed state together with its install binding."""
     computed = lock["state"] if lock["content_hash"] == content_hash else "changed"
     state = sidecar_binding.binding_state(root, SOURCE_LOCK_FILENAME, raw)
     result = {
@@ -334,7 +321,6 @@ def _bound_status(root: Path, lock: dict, raw: bytes, content_hash: str) -> dict
 
 
 def source_lock_status(skill_dir: str | Path) -> dict:
-    """Compare a persisted lock with the current whole-tree content."""
     root = Path(skill_dir).expanduser()
     try:
         lock, raw = _read_source_lock_bytes(root)
@@ -488,7 +474,6 @@ def _validation_evidence(source: Path, name: str) -> tuple[dict, list[dict]]:
 
 def preview_local_update(current: str | Path, candidate: str | Path, *, target: dict | None = None,
                          provenance: dict | None = None, name: str | None = None) -> dict:
-    """Return a JSON-safe, no-mutation preview for a local candidate tree."""
     current = Path(current).expanduser()
     candidate = Path(candidate).expanduser()
     target_info = _target_summary(target, current)
@@ -570,7 +555,6 @@ def _review_id(preview: dict) -> str:
 def review_local_update(current: str | Path, candidate: str | Path, *, target: dict,
                         provenance: dict | None = None, name: str | None = None,
                         source: dict | None = None) -> dict:
-    """Prepare a review token without staging or mutating the managed tree."""
     current = Path(current).expanduser()
     candidate = Path(candidate).expanduser()
     preview = preview_local_update(
@@ -606,7 +590,6 @@ def review_local_update(current: str | Path, candidate: str | Path, *, target: d
 
 
 def _copy_tree_without_manager_sidecars(source: Path, destination: Path) -> None:
-    """Copy a validated candidate tree without carrying manager evidence forward."""
     try:
         local_manifest(source)
         shutil.copytree(source, destination, symlinks=False)
@@ -645,7 +628,6 @@ def _snapshot_tree(source: Path, snapshot_root: Path) -> Path:
 
 
 def _backup_source_binding(binding: Path) -> Path | None:
-    """Save the prior binding even if recording its replacement partly fails."""
     if not os.path.lexists(binding):
         return None
     if binding.is_symlink() or not binding.is_file():
@@ -683,7 +665,6 @@ def _bind_update_destination(current: Path, bind: bool) -> None:
 
 
 def _swap_and_bind(current: Path, staged_root: Path, backup: Path, *, bind: bool = True) -> None:
-    """Swap trees and restore the prior tree and binding if binding fails."""
     if backup.exists() or backup.is_symlink():
         raise SourceLockError("rollback staging path already exists")
     binding = sidecar_binding.record_path(current, SOURCE_LOCK_FILENAME)
@@ -757,12 +738,9 @@ def commit_local_update(current: str | Path, candidate: str | Path, *, target: d
                         review: dict, approve: bool = False, snapshot_root: str | Path | None = None,
                         provenance: dict | None = None, name: str | None = None,
                         source: dict | None = None, local_edit: bool = False) -> dict:
-    """Apply one previously reviewed candidate with a recoverable snapshot.
-
-    The review is re-run while holding the same cross-process mutation lock used
-    by the replacement.  A changed target or candidate therefore cannot be
-    smuggled in between review and commit.  ``approve=True`` and an explicit
-    snapshot root are both mandatory to make the mutation intentional.
+    """The review is re-run under the same cross-process mutation lock as the replacement, so
+    a changed target or candidate cannot slip in between review and commit. ``approve=True``
+    and an explicit snapshot root are both mandatory.
     """
     if approve is not True:
         raise SourceLockError("source update requires explicit approve=True")
@@ -822,7 +800,6 @@ def commit_local_update(current: str | Path, candidate: str | Path, *, target: d
 
 
 def restore_source_snapshot(current: str | Path, snapshot: str | Path, *, approve: bool = False) -> dict:
-    """Restore one source-lock snapshot after explicit approval."""
     if approve is not True:
         raise SourceLockError("snapshot restore requires explicit approve=True")
     current = Path(current).expanduser()

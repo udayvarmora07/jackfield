@@ -22,7 +22,6 @@ SOURCE_TOKEN = re.compile(r"[\w-]+")
 
 
 def rules(text):
-    """Yield selector ranges, including rules nested in conditional at-rules."""
     start = nesting = 0
     stack = []
     for match in CSS_TOKEN.finditer(text):

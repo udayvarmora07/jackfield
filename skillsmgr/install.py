@@ -1,9 +1,5 @@
-"""Installing skills: the ecosystem runner and the reviewed registry fetch.
-
-Both front-ends (CLI ``install`` and ``POST /api/install``) call this module,
-so the guards on every value forwarded to a runner, the argv itself, the
-output policy, and the two-step registry review/commit rules exist once.
-"""
+"""Installing skills: the ecosystem runner and the reviewed registry fetch, shared by the CLI
+``install`` and ``POST /api/install``."""
 
 from __future__ import annotations
 
@@ -49,7 +45,6 @@ __all__ = [
     "run_install",
 ]
 
-#: Each runner's prefix for the npm ``skills`` package.
 RUNNERS = {
     "npx": ("npx", "skills", "add"),
     "pnpm": ("pnpm", "dlx", "skills", "add"),
@@ -70,7 +65,6 @@ _RISK_POLICY = "advisory-only; heuristic evidence is not a safety or trust verdi
 
 
 def install_runner(runner: str | None) -> str:
-    """Resolve the ecosystem runner; it is an allowlist, never a shell string."""
     runner = (runner or "npx").strip() or "npx"
     if runner == "uvx":
         raise StoreError(
@@ -83,7 +77,6 @@ def install_runner(runner: str | None) -> str:
 
 
 def install_value(label: str, value: object) -> str:
-    """Accept one value forwarded to the runner, rejecting injection shapes."""
     text = str(value).strip()
     segments = text.replace("\\", "/").split("/")
     unsafe = (
@@ -102,7 +95,6 @@ def install_value(label: str, value: object) -> str:
 
 
 def install_source(raw: object) -> str:
-    """Require a non-empty ecosystem source and validate it."""
     if raw is not None and not isinstance(raw, str):
         raise StoreError("source must be a string")
     if not (raw or "").strip():
@@ -113,7 +105,6 @@ def install_source(raw: object) -> str:
 def install_argv(source: str, runner: str = "npx", scope: str = "global",
                  agents=None, skills=None, copy: bool = False,
                  list_only: bool = False) -> list[str]:
-    """Render the ecosystem-runner argv for one install request."""
     parts = [*RUNNERS[install_runner(runner)], install_value("source", source)]
     if scope == "global":
         parts.append("-g")
@@ -130,7 +121,6 @@ def install_argv(source: str, runner: str = "npx", scope: str = "global",
 def install_command_line(source: str, runner: str = "npx", scope: str = "global",
                          agents=None, skills=None, copy: bool = False,
                          list_only: bool = False) -> str:
-    """Render one install request as the printed command line."""
     return " ".join(install_argv(source, runner, scope, agents, skills, copy, list_only))
 
 
@@ -139,7 +129,6 @@ class InstallTimeoutError(StoreError):
 
 
 def run_install(argv: list[str]) -> dict:
-    """Run a rendered argv; output is the bounded tail of each stream."""
     try:
         proc = subprocess.run(  # nosec B603 - argv comes from install_argv; shell stays false.
             argv, capture_output=True, text=True, timeout=INSTALL_TIMEOUT
@@ -156,10 +145,8 @@ def run_install(argv: list[str]) -> dict:
 
 
 def offline_registry_gate(trust_requested: object, content_hash: object) -> dict:
-    """Describe what an offline preview can and cannot establish.
-
-    ``trust_confirmed`` and ``may_install`` deliberately never become true
-    offline; caller intent and a supplied hash stay observable as unverified.
+    """``trust_confirmed`` and ``may_install`` never become true offline; caller intent and a
+    supplied hash stay observable as unverified.
     """
     requested = bool(trust_requested)
     supplied_hash = isinstance(content_hash, str) and bool(content_hash)
@@ -193,11 +180,7 @@ def registry_bridge_plan(spec: str, runner: str = "npx", scope: str = "global",
                          list_only: bool = False, trust_confirmed: bool = False,
                          description: str | None = None,
                          content_hash: str | None = None) -> dict:
-    """Offline registry→install bridge plan (no network, no execution).
-
-    Maps a registry reference to the command the ``install`` surface would run,
-    with the audit links and hash slot used to review provenance.
-    """
+    """Offline registry→install bridge plan (no network, no execution)."""
     reference = registry_reference(spec)
     scope = _optional_str(scope, "scope") or "global"
     content_hash = _optional_str(content_hash, "content_hash")
@@ -249,7 +232,6 @@ def registry_bridge_plan(spec: str, runner: str = "npx", scope: str = "global",
 
 
 def registry_client(store) -> RegistryClient:
-    """The registry client bound to one Store's private cache."""
     return RegistryClient(store.data_dir)
 
 
@@ -257,10 +239,8 @@ _REGISTRY_FLAGS = ("browse", "curated", "fetch")
 
 
 def registry_operation(params) -> str | None:
-    """Name the registry operation an install request selects, or ``None``.
-
-    ``params`` is the parsed CLI namespace's ``vars`` or the HTTP JSON body, so
-    both front ends agree on what counts as a registry operation.
+    """``params`` is the parsed CLI namespace's ``vars`` or the HTTP JSON body, so both front
+    ends agree on what counts as a registry operation.
     """
     for flag in _REGISTRY_FLAGS:
         if flag in params and not isinstance(params[flag], bool):
@@ -274,7 +254,6 @@ def registry_operation(params) -> str | None:
 
 
 def read_registry(client, operation: str, params, allow_stale: bool) -> dict:
-    """Run a browse, search or curated read described by ``params``."""
     if operation == "browse":
         return client.browse(
             page=params.get("page", 0), per_page=params.get("per_page", 25),
@@ -326,7 +305,6 @@ def _snapshot_name(snapshot: dict) -> str:
 
 
 def _inspect_staged(name: str, staged: Path, failure: str) -> tuple:
-    """Validate a staged snapshot and collect its advisory risk evidence."""
     validation = validate_skill(name, staged)
     if validation.errors:
         summary = "; ".join(issue.message for issue in validation.errors[:3])
@@ -342,7 +320,6 @@ def _inspect_staged(name: str, staged: Path, failure: str) -> tuple:
 
 
 def _normalized_snapshot(snapshot: dict, name: str) -> tuple[dict, str | None]:
-    """Rename the document to the registry slug when the two disagree."""
     try:
         root_text = next(entry["contents"] for entry in snapshot["files"] if entry["path"] == "SKILL.md")
         frontmatter, body = parse_frontmatter(root_text)
@@ -370,10 +347,8 @@ def _scan_externally(staged: Path, options: dict | None) -> dict | None:
 
 def prepare_registry_review(store, spec: str, *, expected_hash: str | None,
                             allow_stale: bool, external_scan: dict | None = None) -> dict:
-    """Fetch and inspect a registry snapshot without touching the managed Store.
-
-    ``external_scan`` (from ``external_scan.scan_options``) opts in to advisory
-    SkillSpector evidence on the staged copy; it never changes readiness.
+    """``external_scan`` (from ``external_scan.scan_options``) opts in to advisory SkillSpector
+    evidence on the staged copy; it never changes readiness.
     """
     snapshot = registry_client(store).fetch(spec, expected_hash=expected_hash, allow_stale=allow_stale)
     name = _snapshot_name(snapshot)
@@ -416,13 +391,11 @@ def prepare_registry_review(store, spec: str, *, expected_hash: str | None,
 
 
 def commit_registry_review(store, review_id: str) -> dict:
-    """Commit one registry review under the cross-process single-use lock."""
     with registry_review_lock(store.data_dir, review_id):
         return _commit_registry_review(store, review_id)
 
 
 def _record_provenance(store, name: str, installed: dict, provenance: dict) -> None:
-    """Write provenance into the installed skill, or undo the install."""
     try:
         write_provenance(Path(installed["path"]), provenance)
     except (RegistryError, OSError) as exc:
@@ -431,7 +404,6 @@ def _record_provenance(store, name: str, installed: dict, provenance: dict) -> N
 
 
 def _commit_registry_review(store, review_id: str) -> dict:
-    """Commit one reviewed registry snapshot without another network request."""
     review = read_registry_review(store.data_dir, review_id)
     snapshot = review["snapshot"]
     name = _snapshot_name(snapshot)

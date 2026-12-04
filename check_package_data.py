@@ -36,11 +36,6 @@ VUE_MEMBER = "skillsmgr/webui/static/vendor/vue.global.prod.js"
 MARKDOWN_MEMBER = "skillsmgr/webui/static/vendor/markdown-it.umd.min.js"
 MARKDOWN_NOTICES = "skillsmgr/webui/static/vendor/markdown-it-LICENSES.txt"
 MARKDOWN_SHA256 = "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e"
-#: The agent-facing management example.  It used to live only in the repository
-#: (``examples/``), so it reached nobody who installed the distribution — which
-#: is backwards, because it is the one artifact that lets an AI agent drive this
-#: tool safely.  Shipping it as package data is what makes it reachable; the
-#: checks below are what stop that from silently regressing.
 EXAMPLES_ROOT = Path("skillsmgr") / "examples"
 COMPLETION_FILES = ("skills-mgr.bash", "_skills-mgr")
 
@@ -102,13 +97,9 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as data:
     assert all(file.read_bytes() == previous for file, previous in expected.items())
 """
 
-#: SEC-9: the vendored bundle executes same-origin with access to every local
-#: REST endpoint, including all mutations, and a 158 KB minified blob cannot be
-#: reviewed by reading its diff.  Recording the exact upstream artifact here
-#: turns any change to that file into a deliberate, reviewable one-line edit
-#: instead of an invisible one.  Verified against the upstream file on
-#: 2026-09-12: the payload is byte-identical to what the URL below serves.
-#: Bumping Vue means updating all four values together, in one commit.
+#: SEC-9: the vendored bundle runs same-origin with access to every local REST endpoint and
+#: cannot be reviewed by its diff, so the exact upstream artifact is recorded here. Bumping
+#: Vue means updating all four values together.
 VUE_VERSION = "3.5.13"
 VUE_UPSTREAM_URL = "https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"
 VUE_SHA256 = "c459ba7cc8db65c982589fa5d64c7ff478877e8e5b0fd75683207cec6a4e89e8"
@@ -123,16 +114,11 @@ class BuildFailed(RuntimeError):
     """The build tool ran but failed to produce distributions."""
 
 
-#: A corrupt, truncated, or mislabelled artifact is a gate verdict, not a
-#: crash.  ``run_check`` reports these as ``FAIL`` so a release job reads the
-#: packaging decision instead of a stack trace.  ``AssertionError`` stays a
-#: separate first entry so the specific reason is never flattened.
 _ARCHIVE_ERRORS = (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, UnicodeError)
 
 
 @dataclass(frozen=True)
 class ArchiveReport:
-    """Deterministic package-data facts collected from one archive."""
 
     path: Path
     kind: str
@@ -144,13 +130,7 @@ class ArchiveReport:
 
 
 def verify_vendored_vue(payload: bytes, *, source: str) -> int:
-    """Assert a vendored Vue payload is the recorded upstream artifact (SEC-9).
-
-    Returns the payload size so callers can report it.  Raises ``AssertionError``
-    with an actionable message when the bytes differ, so the gate fails loudly
-    instead of accepting an unreviewable replacement of a file that runs with
-    full access to the local REST API.
-    """
+    """Returns the payload size; raises ``AssertionError`` when the bytes differ (SEC-9)."""
 
     digest = hashlib.sha256(payload).hexdigest()
     if digest != VUE_SHA256:
@@ -172,12 +152,6 @@ def verify_vendored_vue(payload: bytes, *, source: str) -> int:
 
 
 def verify_vendored_bundle(project_root: Path = ROOT) -> int:
-    """Verify the checked-in vendored bundle in the source tree (SEC-9).
-
-    This runs even when the optional build tooling is missing — the default
-    local outcome of this check is otherwise ``UNAVAILABLE``, which would leave
-    the bundle unverified on every ordinary run.
-    """
 
     path = project_root / VUE_MEMBER
     if not path.is_file():
@@ -186,13 +160,11 @@ def verify_vendored_bundle(project_root: Path = ROOT) -> int:
 
 
 def verify_vendored_markdown(payload: bytes, *, source: str) -> None:
-    """Verify the markdown-it 15.0.3 browser bundle against its npm archive."""
     if hashlib.sha256(payload).hexdigest() != MARKDOWN_SHA256:
         raise AssertionError(f"{source}: missing or altered markdown-it 15.0.3 browser bundle")
 
 
 def expected_webui_members(project_root: Path = ROOT) -> tuple[str, ...]:
-    """Return the sorted web UI files that package-data must include."""
 
     webui = project_root / WEBUI_ROOT
     if not webui.is_dir():
@@ -208,12 +180,6 @@ def expected_webui_members(project_root: Path = ROOT) -> tuple[str, ...]:
 
 
 def expected_example_members(project_root: Path = ROOT) -> tuple[str, ...]:
-    """Return the sorted example files that package-data must include.
-
-    Derived from the source tree rather than a hand-written list, so adding an
-    example is a normal edit and dropping one from the artifacts fails the gate
-    instead of quietly shipping a distribution without it.
-    """
 
     examples = project_root / EXAMPLES_ROOT
     if not examples.is_dir():
@@ -227,17 +193,12 @@ def expected_example_members(project_root: Path = ROOT) -> tuple[str, ...]:
     )
 
 
-#: A frontmatter header is a handful of lines; refusing to walk further means a
-#: pathological example cannot turn a packaging gate into a file reader.
+#: Bound on frontmatter lines, so a pathological example cannot turn the gate into a file reader.
 _MAX_FRONTMATTER_LINES = 64
 
 
 def _frontmatter_name(text: str) -> str | None:
-    """Return the ``name:`` value of a bounded leading frontmatter block.
-
-    Returns ``None`` when the block is absent, unterminated within the bound,
-    or declares no name -- all of which the caller reports the same way.
-    """
+    """``None`` when the block is absent, unterminated within the bound, or declares no name."""
 
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
@@ -252,14 +213,9 @@ def _frontmatter_name(text: str) -> str | None:
 
 
 def example_document_error(member: str, payload: bytes) -> str | None:
-    """Return why a packaged example is unusable as a skill, or ``None``.
-
-    Only ``SKILL.md`` documents are loadable, so only they are constrained.  The
-    rule is intentionally narrow and deliberately local: this check exists to
-    catch an example that was renamed or truncated in a way that makes it inert,
-    not to re-validate the skill.  ``skillsmgr.validator`` stays the authority
-    for what a *managed* skill may contain; importing the package under
-    inspection here would couple the packaging gate to the code it packages.
+    """Only ``SKILL.md`` documents are loadable. The rule is deliberately local:
+    ``skillsmgr.validator`` stays the authority, and importing the package under inspection
+    would couple the gate to the code it packages.
     """
 
     if PurePosixPath(member).name != "SKILL.md":
@@ -283,7 +239,6 @@ def example_document_error(member: str, payload: bytes) -> str | None:
 def verify_example_documents(
     files: Mapping[str, bytes], project_root: Path, source: str
 ) -> tuple[str, ...]:
-    """Assert the artifact ships exactly the reviewed, loadable example set."""
 
     expected = expected_example_members(project_root)
     prefix = EXAMPLES_ROOT.as_posix() + "/"
@@ -298,9 +253,6 @@ def verify_example_documents(
             details.append(f"unexpected={unexpected}")
         raise AssertionError(f"{source} example package-data mismatch: " + "; ".join(details))
     for name in expected:
-        # Byte identity is what makes "the example reached a consumer" a claim
-        # rather than a hope.  It also stays correct across EOL translation,
-        # because the build reads the very same working-tree bytes.
         try:
             source_bytes = (project_root / name).read_bytes()
         except OSError as exc:
@@ -314,13 +266,8 @@ def verify_example_documents(
 
 
 def _canonical_member(name: str, kind: str) -> str | None:
-    """Map wheel/sdist member names to repository-relative package names.
-
-    Every regular member of an sdist is kept, with the single
-    ``<name>-<version>/`` root component removed.  Keeping non-``skillsmgr/``
-    members visible is the point: the forbidden-member policy exists to catch a
-    build that ships ``tests/``, ``docs/`` or an ``.env``, and an sdist carrying
-    them used to be dropped here before that policy ever saw it (SEC-13).
+    """Every regular sdist member is kept with its ``<name>-<version>/`` root removed, so
+    non-``skillsmgr/`` members reach the forbidden-member policy (SEC-13).
     """
 
     name = PurePosixPath(name).as_posix()
@@ -331,7 +278,6 @@ def _canonical_member(name: str, kind: str) -> str | None:
 
 
 def read_archive_files(path: Path) -> tuple[str, Mapping[str, bytes]]:
-    """Read regular archive files as canonical names and bytes."""
 
     if path.name.endswith(".whl"):
         kind = "wheel"
@@ -362,10 +308,7 @@ def read_archive_files(path: Path) -> tuple[str, Mapping[str, bytes]]:
     return kind, files
 
 
-#: BUG-13: member shapes that must never appear in a published artifact.  The
-#: web UI comparison only looked at ``skillsmgr/webui/``, so a build that
-#: accidentally shipped the test suite, the docs, an environment file or a
-#: database was never flagged.
+#: BUG-13: member shapes that must never appear in a published artifact.
 _FORBIDDEN_MEMBER_PARTS = (
     "tests/",
     "docs/",
@@ -383,11 +326,6 @@ _FORBIDDEN_MEMBER_NAMES = (".env", ".netrc", ".secrets")
 
 
 def unexpected_members(files: Mapping[str, bytes]) -> list[str]:
-    """Return archive members that must never be published (BUG-13).
-
-    The comparison is by member *shape*, so it holds for both the wheel and the
-    sdist and does not need to enumerate every legitimate metadata file.
-    """
     offenders: list[str] = []
     for name in files:
         lowered = name.lower()
@@ -404,7 +342,6 @@ def unexpected_members(files: Mapping[str, bytes]) -> list[str]:
 
 
 def _metadata_member(files: Mapping[str, bytes], kind: str, source: str) -> str:
-    """Return the sole core-metadata member for an archive."""
     if kind == "wheel":
         candidates = sorted(name for name in files if name.endswith(".dist-info/METADATA"))
     else:
@@ -417,7 +354,6 @@ def _metadata_member(files: Mapping[str, bytes], kind: str, source: str) -> str:
 
 
 def _license_members(files: Mapping[str, bytes], kind: str, declared: str) -> list[str]:
-    """Find an artifact's license payload at its PEP 639 location."""
     if kind == "sdist":
         return [declared] if declared in files else []
     suffix = f".dist-info/licenses/{declared}"
@@ -427,7 +363,6 @@ def _license_members(files: Mapping[str, bytes], kind: str, declared: str) -> li
 def verify_license_metadata(
     files: Mapping[str, bytes], kind: str, project_root: Path, source: str
 ) -> tuple[str, tuple[str, ...]]:
-    """Verify PEP 639 metadata and exact LICENSE bytes without extraction."""
     license_path = project_root / "LICENSE"
     if not license_path.is_file():
         raise AssertionError("repository LICENSE file is missing")
@@ -458,7 +393,6 @@ def verify_license_metadata(
 
 
 def inspect_archive(path: Path, project_root: Path = ROOT) -> ArchiveReport:
-    """Assert exact web UI package-data coverage for one archive."""
 
     kind, files = read_archive_files(path)
     offenders = unexpected_members(files)
@@ -508,7 +442,6 @@ def _build_error(result: subprocess.CompletedProcess[str]) -> RuntimeError:
 
 
 def build_distributions(project_root: Path, output_dir: Path, python: str = sys.executable) -> tuple[Path, Path]:
-    """Build exactly one wheel and one sdist into an empty output directory."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     if any(output_dir.iterdir()):
@@ -551,7 +484,6 @@ def create_install_venv(venv_dir: Path, *, env: Mapping[str, str]) -> Path:
 
 
 def clean_install(artifact: Path, temporary_root: Path, *, wheelhouse: Path | None = None) -> None:
-    """Install one local artifact and supply the pinned sdist build tools."""
 
     venv_dir = temporary_root / (artifact.stem.replace(".", "-") + "-venv")
     env = os.environ.copy()
@@ -596,13 +528,9 @@ def clean_install(artifact: Path, temporary_root: Path, *, wheelhouse: Path | No
 
 def run_check(project_root: Path = ROOT, *, install: bool = False, require_build: bool = False,
               dist_dir: Path | None = None, wheelhouse: Path | None = None) -> int:
-    """Run the packaging check, returning a shell-friendly status code.
-
-    When *dist_dir* is given, exactly one wheel and one sdist already present
-    in that directory are inspected instead of invoking ``python -m build``.
-    CI uses this to test the exact artifacts it will publish (build-once,
-    test-exact-artifacts); local developers keep the default fresh-build
-    behavior. Only ``--require-build`` makes unavailable tooling non-zero.
+    """When *dist_dir* is given, the one wheel and one sdist already in it are inspected
+    instead of invoking ``python -m build``. Only ``--require-build`` makes unavailable
+    tooling non-zero.
     """
 
     try:
@@ -621,9 +549,7 @@ def run_check(project_root: Path = ROOT, *, install: bool = False, require_build
     )
 
     if dist_dir is not None:
-        # Resolve before globbing: `clean_install` runs pip with cwd set to a
-        # temporary directory, so a relative artifact path would name a file
-        # that does not exist there and every install would fail.
+        # Resolve first: `clean_install` runs pip in a temporary cwd, where a relative path breaks.
         dist_dir = Path(dist_dir).resolve()
         wheels = sorted(dist_dir.glob("*.whl"))
         sdists = sorted(
@@ -659,7 +585,6 @@ def run_check(project_root: Path = ROOT, *, install: bool = False, require_build
 
 def _verify_artifacts(wheel: Path, sdist: Path, *, project_root: Path, install: bool,
                       require_build: bool, wheelhouse: Path | None) -> int:
-    """Inspect one wheel and one sdist, then optionally install each cleanly."""
     try:
         reports = [inspect_archive(wheel, project_root), inspect_archive(sdist, project_root)]
     except (AssertionError, *_ARCHIVE_ERRORS) as exc:

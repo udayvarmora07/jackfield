@@ -1,11 +1,5 @@
-"""Filesystem-owned orchestration for safe local source updates.
-
-The source-lock module owns tree comparison and atomic replacement.  This
-module owns only the review and recovery envelope around that operation:
-resolving one observed scope instance, staging a private candidate, persisting
-an expiring review, and translating low-level failures into stable domain
-errors.
-"""
+"""The source-lock module owns tree comparison and atomic replacement; this module owns the
+review and recovery envelope around it."""
 
 from __future__ import annotations
 
@@ -213,7 +207,6 @@ def _copy_public_preview(record: dict, *, status: str | None = None) -> dict:
 
 
 def _scope_store(data_dir: Path, scope: str):
-    """Resolve ``global`` through ``data_dir`` for a global-scope review."""
     return bound_store(Store(data_dir=data_dir)) if scope == "global" else contextlib.nullcontext()
 
 
@@ -417,7 +410,6 @@ def _unpersisted_preview(preview: dict, target: dict, source: dict, disabled: bo
 
 
 def _with_external_evidence(source_review: dict, staged: Path, options: dict | None) -> dict:
-    """Return the review with advisory external-scanner evidence when opted in."""
     if options is None:
         return source_review
     source_review = copy.deepcopy(source_review)
@@ -531,12 +523,9 @@ def prepare_local_update(
     local_edit: bool = False,
     provenance: dict | None = None,
 ) -> dict:
-    """Stage and preview one local candidate without changing the target.
-
-    ``provenance`` describes an AI-generated candidate (feature, model, request
-    summary). It is kept on the review record and shown beside the snapshot
-    taken when the review is applied, so Recovery can say which AI change a
-    snapshot undoes.
+    """``provenance`` describes an AI-generated candidate (feature, model, request summary). It
+    is kept on the review record and shown beside the snapshot taken when the review is
+    applied, so Recovery can say which AI change a snapshot undoes.
     """
     data = data_path(data_dir)
     source = Path(source_dir).expanduser()
@@ -554,7 +543,6 @@ _PROVENANCE_COUNTS = ("accepted_hunks", "total_hunks")
 
 
 def _clean_provenance(value: dict) -> dict:
-    """Keep only known, bounded provenance fields."""
     clean: dict = {}
     for key, limit in _PROVENANCE_TEXT.items():
         if isinstance(value.get(key), str):
@@ -568,12 +556,10 @@ def _clean_provenance(value: dict) -> dict:
 
 
 def _provenance_field(value) -> dict:
-    """``{"provenance": ...}`` for a non-empty provenance dict, else nothing."""
     return {"provenance": _clean_provenance(value)} if isinstance(value, dict) and value else {}
 
 
 def _snapshot_provenance(data_dir: Path, target: dict, snapshot_id: str) -> dict | None:
-    """Provenance of the applied review that took this snapshot, when it was AI-generated."""
     try:
         _, record = load_record(data_dir, snapshot_id)
     except SourceUpdateError:
@@ -713,7 +699,6 @@ def prepare_snapshot_update(
     target_path: str | Path | None = None,
     external_scan: dict | None = None,
 ) -> dict:
-    """Prepare a normal update review whose source is a retained snapshot."""
     data = data_path(data_dir)
     target = resolve_target(data, name, scope, target_path)
     snapshot = _snapshot_folder(data, target, _valid_review_id(snapshot_id))
@@ -731,7 +716,6 @@ def prepare_snapshot_update(
 
 
 def read_update_review(data_dir: str | Path, review_id: str) -> dict:
-    """Read public evidence for one durable update review."""
     data = data_path(data_dir)
     directory, record = load_record(data, _valid_review_id(review_id))
     if record["status"] == "pending" and _expired(record):
@@ -742,7 +726,6 @@ def read_update_review(data_dir: str | Path, review_id: str) -> dict:
 
 
 def cancel_update_review(data_dir: str | Path, review_id: str) -> dict:
-    """Cancel a pending review while retaining its audit record."""
     data = data_path(data_dir)
     directory, _ = load_record(data, _valid_review_id(review_id))
     with mutation_lock(directory / ".review.lock"):
@@ -802,12 +785,8 @@ def _commit_response(record: dict, target: dict, result: dict, warning: str | No
 def _reconcile_after_commit(
     data: Path, scope: str, target: dict, warning: str | None
 ) -> str | None:
-    """Reconcile the index and snapshot retention after a committed update.
-
-    Runs after the index lock is released, because ``resync()`` takes that same
-    lock itself. Each step is best-effort: the filesystem replacement already
-    succeeded, so a failure here is reported as ``committed_with_warning``
-    rather than being raised as a rollback.
+    """Runs after the index lock is released (``resync()`` takes it). Best-effort: a failure is
+    reported as ``committed_with_warning``, not raised.
     """
     if scope == "global":
         try:
@@ -831,20 +810,15 @@ def commit_update_review(
     target_path: str | Path | None = None,
     approve: bool = False,
 ) -> dict:
-    """Apply one pending review through the source-lock mutation seam."""
     if approve is not True:
         raise SourceUpdateError("approval-required", "explicit approval is required to apply an update")
     data = data_path(data_dir)
     review_id = _valid_review_id(review_id)
     directory, _ = load_record(data, review_id)
-    # STORE-11: the review lock only excludes other reviews. A concurrent
-    # Store.edit/create/remove takes the library index lock plus the skill's own
-    # lock and nothing else, so an edit could land between the target-hash
-    # revalidation below and the atomic replacement inside commit_local_update,
-    # and be silently overwritten. Take the index lock outermost -- matching
-    # store.skill_and_index_locks' index-first ordering, so the two orderings
-    # cannot deadlock -- and hold it across the whole revalidate-then-swap
-    # window rather than only the post-hoc resync.
+    # STORE-11: the review lock only excludes other reviews, while Store.edit/create/remove take
+    # the index lock plus the skill lock. Take the index lock outermost (index-first, as in
+    # store.skill_and_index_locks) and hold it across revalidate-then-swap so a concurrent edit
+    # cannot be silently overwritten.
     with mutation_lock(index_lock_path(Store(data_dir=data).skills_dir)):
         with mutation_lock(directory / ".review.lock"):
             _, record = load_record(data, review_id)
@@ -880,10 +854,8 @@ def commit_update_review(
                 )
             except SourceLockError as exc:
                 raise _commit_error(exc, Path(target["physical_path"]), candidate, record) from exc
-            # The review must be marked committed while the review lock is still
-            # held: that write is what makes the review single-use. Releasing the
-            # lock first would let a second applier observe "pending" against an
-            # already-replaced target and report the wrong conflict.
+            # Mark the review committed while its lock is held: that makes it single-use, and a
+            # second applier would otherwise see "pending" against a replaced target.
             warning = None
             record["status"] = "committed"
             record["committed_at"] = iso(_now())
@@ -892,9 +864,7 @@ def commit_update_review(
                 _write_record(directory, record)
             except (OSError, SourceUpdateError):
                 warning = "filesystem update committed; review status could not be persisted"
-    # Past this point the filesystem replacement has succeeded, so the index
-    # lock is released: the remaining work is bookkeeping, and resync() takes
-    # that same lock itself.
+    # The replacement succeeded; the index lock is released because resync() takes it.
     warning = _reconcile_after_commit(data, scope, target, warning)
     return _commit_response(record, target, result, warning)
 
@@ -906,7 +876,6 @@ def list_update_snapshots(
     *,
     target_path: str | Path | None = None,
 ) -> list[dict]:
-    """List retained recovery snapshots for one exact observed target."""
     data = data_path(data_dir)
     target = resolve_target(data, name, scope, target_path)
     return _snapshot_entries(data, target)

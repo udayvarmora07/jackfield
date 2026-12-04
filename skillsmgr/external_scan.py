@@ -121,7 +121,6 @@ def _child_env(llm: bool) -> dict:
 
 
 def _private_copy(candidate: Path, work: Path) -> Path:
-    """Copy the candidate so the tool can neither alter nor race the review tree."""
     copy = work / "skill"
     shutil.copytree(candidate, copy, symlinks=True)
     disabled = copy / "SKILL.md.disabled"
@@ -142,7 +141,6 @@ def _terminate(process: subprocess.Popen) -> None:
 
 
 def _run(argv: list[str], *, llm: bool, cwd: Path, stderr_path: Path, timeout: float) -> int | None:
-    """Run the tool; return its exit code, or ``None`` on timeout."""
     extra = {"start_new_session": True} if os.name != "nt" else {}
     with open(stderr_path, "wb") as stderr:
         process = subprocess.Popen(  # nosec B603 - trusted absolute path, argv list, no shell
@@ -222,7 +220,6 @@ def _summarise(report: dict, result: dict) -> dict:
 
 
 def _unavailable_reason() -> str:
-    """Say whether the tool is absent or present-but-untrusted, without running it."""
     found = shutil.which(EXECUTABLE)
     if not found:
         return "skillspector is not installed on PATH"
@@ -234,10 +231,8 @@ def _unavailable_reason() -> str:
 
 def skillspector_evidence(candidate: str | Path, *, llm: bool = False,
                           timeout: float | None = None) -> dict:
-    """Scan one candidate skill directory and return bounded advisory evidence.
-
-    Never raises for tool problems: a missing tool, a timeout, an error exit or
-    an unreadable report each become a ``status`` the caller shows as-is.
+    """Never raises for tool problems: a missing tool, a timeout, an error exit or an unreadable
+    report each become a ``status`` the caller shows as-is.
     """
     executable = trusted_executable(EXECUTABLE)
     if executable is None:

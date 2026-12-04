@@ -80,7 +80,6 @@ MIN_P95_SAMPLES = 20
 
 
 def fixture_plan() -> dict[str, dict]:
-    """Return a copy of the public fixture contract for tests and tooling."""
     return {name: dict(spec) for name, spec in FIXTURE_PLAN.items()}
 
 
@@ -99,7 +98,6 @@ def _write_skill(root: Path, name: str, description: str, body: str = "") -> Non
 
 
 def _write_inventory_skill(root: Path, index: int) -> int:
-    """Write one bounded inventory document and return its encoded byte size."""
     name = f"inventory-skill-{index:05d}"
     content = (
         "---\n"
@@ -119,7 +117,6 @@ def _write_inventory_skill(root: Path, index: int) -> int:
 
 
 def _nearest_rank(samples: list[float], percentile: float) -> float | None:
-    """Return the nearest-rank percentile, where rank is ceil(p * n)."""
     if not samples:
         return None
     rank = max(1, ceil(percentile * len(samples)))
@@ -127,7 +124,6 @@ def _nearest_rank(samples: list[float], percentile: float) -> float | None:
 
 
 def summarize_samples(samples: list[float]) -> dict:
-    """Return reproducible median and nearest-rank p95 summary data."""
     return {
         "sample_count": len(samples),
         "samples_ms": [round(value, 2) for value in samples],
@@ -137,7 +133,6 @@ def summarize_samples(samples: list[float]) -> dict:
 
 
 def _inventory_store(data_dir: Path) -> Store:
-    """Create a fresh Store wrapper around the already indexed fixture tree."""
     store = Store(data_dir=data_dir)
     store.init_db()
     return store
@@ -149,7 +144,6 @@ def _inventory_server(store: Store) -> tuple[WebAppServer, Thread]:
 
 
 def _inventory_count(route: str, payload: dict | list) -> int | None:
-    """Extract a count exposed by a route without retaining raw path data."""
     if route == "merged_list" and isinstance(payload, list):
         return len(payload)
     if route == "stats" and isinstance(payload, dict):
@@ -180,7 +174,6 @@ def _measure_inventory_request(
     server_pair: tuple[WebAppServer, Thread] | None = None,
     deadline: float | None = None,
 ) -> dict:
-    """Measure one request, optionally reusing the warm server and Store."""
     owns_server = server_pair is None
     if server_pair is None:
         server_pair = _inventory_server(_inventory_store(data_dir))
@@ -361,7 +354,6 @@ def _run_inventory_size(size: int, samples: int, timeout_s: int, deadline: float
 def run_full_inventory(samples: int = FULL_INVENTORY_SAMPLES,
                        timeout_s: int = INVENTORY_REQUEST_TIMEOUT_S,
                        runtime_limit_s: int = INVENTORY_RUNTIME_LIMIT_S) -> dict:
-    """Measure bounded full inventories; fixture creation is outside timings."""
     started = time.perf_counter()
     deadline = started + runtime_limit_s
     sizes = [
@@ -457,7 +449,6 @@ def _get_json(url: str, timeout: int = 15) -> tuple[dict | list, float]:
 
 
 def run_fixture(kind: str) -> dict:
-    """Build one fixture and return its reproducible probe report."""
     original_home = os.environ.get("HOME")
     workspace = Path(tempfile.mkdtemp(prefix=f"skillsmgr-baseline-{kind}-"))
     server = None

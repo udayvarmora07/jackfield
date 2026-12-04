@@ -31,7 +31,6 @@ SETUP_MODULE = "test_00_portable_environment"
 
 
 def partition(modules, shards):
-    """Split modules into balanced groups, largest first, by file size."""
     groups = [[0, []] for _ in range(max(1, shards))]
     for path in sorted(modules, key=lambda path: (-path.stat().st_size, path.name)):
         group = min(groups, key=lambda group: group[0])
@@ -41,7 +40,6 @@ def partition(modules, shards):
 
 
 def test_ids(suite):
-    """Flatten a loaded suite without consuming it, retaining duplicates."""
     ids = []
     for item in suite:
         if isinstance(item, unittest.TestSuite):
@@ -52,7 +50,6 @@ def test_ids(suite):
 
 
 def audit_ids(expected, setup, shard_ids):
-    """Return missing and extra IDs, including incorrect setup repetitions."""
     expected = Counter(expected)
     for _ in range(max(0, len(shard_ids) - 1)):
         expected.update(setup)
@@ -99,7 +96,6 @@ def start_child(python, mode, names, base):
 
 
 def stop(process):
-    """Stop a child that is still running; wait so its files can be removed."""
     if process.poll() is None:
         process.terminate()
         try:
@@ -134,7 +130,6 @@ def read_child(process, report, label, deadline=None):
 
 
 def run_interpreter(python, shards, base, timeout=None):
-    """Return (success, discovered count, elapsed seconds) for one interpreter."""
     started = time.monotonic()
     deadline = None if timeout is None else started + timeout
     process, report = start_child(python, "discover", [], base)

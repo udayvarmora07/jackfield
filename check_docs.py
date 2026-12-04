@@ -62,7 +62,6 @@ def _current_paths(root: Path) -> list[Path]:
 
 
 def _inside_root_regular_file(path: Path, root: Path) -> bool:
-    """Return whether *path* resolves to a regular file below *root*."""
     try:
         root_resolved = root.resolve(strict=True)
         resolved = path.resolve(strict=True)
@@ -76,7 +75,6 @@ def _inside_root_regular_file(path: Path, root: Path) -> bool:
 
 
 def _tracked_markdown(root: Path) -> list[Path]:
-    """Return tracked Markdown paths using Git's NUL-safe output mode."""
     try:
         root_resolved = root.resolve(strict=True)
         git_root = subprocess.run(
@@ -114,7 +112,6 @@ def _tracked_markdown(root: Path) -> list[Path]:
 
 
 def _first_party_untracked_markdown(root: Path) -> list[Path]:
-    """Return root and docs/ Markdown when Git cannot list the tracked set."""
     paths = list(root.glob("*.md"))
     docs_root = root / "docs"
     if docs_root.is_dir():
@@ -126,7 +123,6 @@ def _first_party_untracked_markdown(root: Path) -> list[Path]:
 
 
 def _all_markdown(root: Path) -> list[Path]:
-    """Return tracked plus explicitly first-party Markdown in stable order."""
     candidates = {*_tracked_markdown(root), *_first_party_untracked_markdown(root)}
     return sorted(
         candidates,
@@ -152,9 +148,7 @@ def check_required_docs(root: Path = ROOT) -> list[str]:
 
 
 def check_doc_links(root: Path = ROOT) -> list[str]:
-    """Check every local ``@docs/name.md`` pointer, including historical docs."""
     errors: list[str] = []
-    # Stop at whitespace or markdown delimiters, then remove an optional anchor.
     pointer_pattern = re.compile(r"@docs/([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.md)")
     for path in _all_markdown(root):
         text = path.read_text(encoding="utf-8")
@@ -179,11 +173,8 @@ def _parse_module_symbols(path: Path) -> set[str]:
 
 
 def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
-    """Check qualified symbols and explicit source paths in current docs.
-
-    Unqualified prose is deliberately not guessed.  Only ``Store.method`` and
-    ``module.symbol`` references have an unambiguous source owner, while
-    ``skillsmgr/foo.py`` references are checked as paths.
+    """Unqualified prose is deliberately not guessed: only ``Store.method`` and
+    ``module.symbol`` references have an unambiguous owner; ``skillsmgr/foo.py`` is a path.
     """
     errors: list[str] = []
     docs = [(root / name) for name in CURRENT_DOCS]
@@ -196,11 +187,7 @@ def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 store_methods.add(n.name)
             elif isinstance(n, (ast.Assign, ast.AnnAssign)):
-                # A class-level constant is as real a symbol as a method. The
-                # 2026-10-06 loader entry cites `Store._OBSERVED_KEYS`, and
-                # indexing methods alone reported that true claim as
-                # nonexistent -- pushing an author to weaken the prose rather
-                # than fix a real reference.
+                # A class-level constant (`Store._OBSERVED_KEYS`) is a symbol too.
                 targets = n.targets if isinstance(n, ast.Assign) else [n.target]
                 store_methods.update(t.id for t in targets if isinstance(t, ast.Name))
 
@@ -211,8 +198,6 @@ def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
 
     source_path_pattern = re.compile(r"`(skillsmgr/[A-Za-z0-9_]+\.py)`")
     store_ref_pattern = re.compile(r"\bStore\.([A-Za-z_]\w*)")
-    # Only dotted references with a symbol after the module are checked; plain
-    # ``foo.py`` source-path prose is handled by source_path_pattern above.
     module_ref_pattern = re.compile(
         r"(?<![A-Za-z0-9_/-])(?:skillsmgr/)?(" + "|".join(sorted(module_symbols)) + r")\.(?!py\b)([A-Za-z_]\w*)"
     )
@@ -238,7 +223,6 @@ def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
 
 
 def _command_inventory(root: Path = ROOT) -> tuple[int, int, int, int]:
-    """Return canonical top-level, nested, alias, and total parser names."""
     cli_path = root / "skillsmgr" / "cli_parser.py"
     tree = ast.parse(cli_path.read_text(encoding="utf-8"), filename=str(cli_path))
     top_level = 0
@@ -249,9 +233,8 @@ def _command_inventory(root: Path = ROOT) -> tuple[int, int, int, int]:
             continue
         if node.func.attr != "add_parser" or not node.args:
             continue
-        # ``sub.add_parser`` is the top-level command collection.  The three
-        # ``*_sub.add_parser`` calls are nested actions; no runtime import is
-        # needed, keeping this check deterministic and offline.
+        # ``sub.add_parser`` is the top-level command collection and the ``*_sub.add_parser``
+        # calls are nested actions; no runtime import keeps the check offline.
         receiver = node.func.value
         receiver_name = receiver.id if isinstance(receiver, ast.Name) else ""
         if receiver_name == "sub":
@@ -340,7 +323,6 @@ def _package_version(root: Path) -> str | None:
 
 
 def project_version(root: Path = ROOT) -> str | None:
-    """Return the ``version`` declared in pyproject.toml, or None."""
     pyproject = root / "pyproject.toml"
     if not pyproject.is_file():
         return None
@@ -371,16 +353,6 @@ def check_version_alignment(root: Path = ROOT) -> list[str]:
 
 
 def check_house_style(root: Path = ROOT) -> list[str]:
-    """Check HADS conformance and markdown integrity for every markdown file.
-
-    ``check_required_docs`` only inspects the ``REQUIRED_DOCS`` subset; this
-    covers the rest of the ``docs/`` tree and repairs three defects that
-    silently change how a page renders (2026-09-11 docs truth pass):
-
-    * an unescaped ``|`` inside a table cell adds a column,
-    * a missing final newline makes git report the file as unterminated,
-    * a heading marker that is not surrounded as HADS requires.
-    """
     errors: list[str] = []
     for path in sorted((root / "docs").glob("*.md")):
         rel = _relative(path, root)
@@ -433,7 +405,6 @@ def _markdown_anchor_ids(text: str) -> set[str]:
     return found
 
 def check_markdown_anchors(root: Path = ROOT) -> list[str]:
-    """Check every local markdown link target and ``#anchor`` resolves."""
     errors: list[str] = []
     anchors: dict[Path, set[str]] = {}
     for path in _all_markdown(root):
@@ -494,16 +465,8 @@ def check_public_readme_links(root: Path = ROOT) -> list[str]:
 
 
 def check_surface_parity(root: Path = ROOT) -> list[str]:
-    """Check the documented surfaces against the source, in both directions.
-
-    Each of these caught real drift on 2026-09-11: ``/api/tokens`` was
-    implemented but absent from the endpoint tables, ``Store.resync`` was
-    undocumented while a nonexistent ``Store.db_resync`` was documented, and a
-    file listed in the session-context inventory no longer existed.
-    """
     errors: list[str] = []
 
-    # -- REST routes -------------------------------------------------------
     webapp = root / "skillsmgr" / "webapp.py"
     web_doc = root / "docs" / "08-web-ui.md"
     if webapp.is_file() and web_doc.is_file():
@@ -524,7 +487,6 @@ def check_surface_parity(root: Path = ROOT) -> list[str]:
         for name in sorted(documented - implemented):
             errors.append(f"docs/08-web-ui.md: /api/{name} is documented but not implemented")
 
-    # -- Store public methods ---------------------------------------------
     store_path = root / "skillsmgr" / "store.py"
     store_doc = root / "docs" / "04-store-api.md"
     if store_path.is_file() and store_doc.is_file():
@@ -543,16 +505,13 @@ def check_surface_parity(root: Path = ROOT) -> list[str]:
             if name not in public:
                 errors.append(f"docs/04-store-api.md: documents Store.{name}() which does not exist")
 
-    # -- CLI commands ------------------------------------------------------
     cli_path = root / "skillsmgr" / "cli_parser.py"
     cli_doc = root / "docs" / "03-cli-surface.md"
     if cli_path.is_file() and cli_doc.is_file():
         tree = ast.parse(cli_path.read_text(encoding="utf-8"), filename=str(cli_path))
         text = cli_doc.read_text(encoding="utf-8")
-        # A heading documents commands as backticked spans, optionally
-        # slash-separated and repeated ("`list` / `ls [--json]`", "`webui ...`
-        # (alias: `gui`)").  Take the leading token of every span so a rename
-        # such as `init` -> `init-DISABLED` cannot pass on a word boundary.
+        # A heading documents commands as backticked spans, optionally slash-separated; take
+        # the leading token of every span so `init` -> `init-DISABLED` cannot pass.
         documented_commands: set[str] = set()
         for line in text.splitlines():
             if not line.startswith("### "):
@@ -582,14 +541,12 @@ def check_surface_parity(root: Path = ROOT) -> list[str]:
             receiver_name = receiver.id if isinstance(receiver, ast.Name) else ""
             for name in names:
                 if receiver_name.endswith("_sub"):
-                    # A nested action is documented as "<parent> <action>".
                     parent = receiver_name[: -len("_sub")].replace("_", "-")
                     if f"{parent} {name}" not in text:
                         errors.append(f"docs/03-cli-surface.md: CLI command '{parent} {name}' is undocumented")
                 elif name not in documented_commands:
                     errors.append(f"docs/03-cli-surface.md: CLI command '{name}' has no documented heading")
 
-    # -- session-context file inventory ------------------------------------
     sc = root / "docs" / "SESSION-CONTEXT.md"
     if sc.is_file():
         text = sc.read_text(encoding="utf-8")

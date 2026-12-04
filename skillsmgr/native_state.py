@@ -1,8 +1,4 @@
-"""Bounded, read-only observations of selected native agent settings.
-
-These files are only a subset of each consumer's configuration sources.
-Observations never establish effective loading or change manager state.
-"""
+"""Read-only observations of selected native agent settings; never evidence of effective loading."""
 from __future__ import annotations
 
 import json
@@ -25,15 +21,10 @@ MAX_GEMINI_DISABLED = 1_000
 _CLAUDE_VALUES = frozenset(('on', 'name-only', 'user-invocable-only', 'off'))
 _OPENCODE_VALUES = frozenset(('allow', 'ask', 'deny'))
 
-#: Default per-entry cap for ``description`` + ``when_to_use`` and the default
-#: share of the context window the skill listing is allowed to use, both from
-#: ``docs/34-agent-skill-loading-research-2026-11-07.md`` ("Claude Code skill
-#: listing budget").  They are defaults, not observations: a settings file that
-#: declares one wins, and the evidence always says which source was used.
+#: Defaults for the per-entry description cap and the context-window share of the skill
+#: listing (docs/34); a settings file that declares one wins.
 DEFAULT_LISTING_MAX_DESC_CHARS = MAX_COMBINED_DESCRIPTION
 DEFAULT_LISTING_BUDGET_FRACTION = 0.01
-#: A declared cap above this is not a plausible listing cap, so it is reported
-#: as unusable evidence instead of applied.
 MAX_LISTING_MAX_DESC_CHARS = 1_000_000
 #: The environment variable Claude Code documents as a fixed character budget.
 LISTING_BUDGET_ENV = 'SLASH_COMMAND_TOOL_CHAR_BUDGET'
@@ -85,7 +76,6 @@ def _load(path: Path | None) -> tuple[str, dict | None]:
 
 
 def _jsonc_text(text: str) -> str:
-    """Remove JSONC comments and trailing commas without changing string contents."""
     result = []
     i = 0
     quoted = False
@@ -115,7 +105,6 @@ def _jsonc_text(text: str) -> str:
         else:
             result.append(char)
         i += 1
-    # Commas inside strings remain untouched; scan the comment-free text.
     text = ''.join(result)
     result = []
     i = 0
@@ -263,7 +252,6 @@ def _match_rules(consumer: str, rules: object, name: str) -> dict:
 
 
 def _gemini_system_entry(source: str, default: str, env_name: str) -> tuple:
-    """One system settings source, or an explicit non-Linux ``unavailable``."""
     configured = os.environ.get(env_name)
     if configured:
         return source, Path(configured), None
@@ -283,7 +271,6 @@ def _gemini_files(home: Path, project: Path | None) -> list[tuple]:
 
 
 def _gemini_names(value: object) -> frozenset | None:
-    """A bounded set of exact skill names, or ``None`` when unusable."""
     if not isinstance(value, list):
         return None
     names = set()
@@ -334,7 +321,6 @@ def _gemini_flags(config: dict) -> tuple:
 
 
 def _prepare_gemini_source(source: str, status: str, config: dict | None) -> dict:
-    """One file's declarations, or an explicit invalid/unavailable status."""
     if config is None:
         return {'source': source, 'status': status}
     skills = config.get('skills')
@@ -355,7 +341,6 @@ def _prepare_gemini_source(source: str, status: str, config: dict | None) -> dic
 
 
 def _prepare_gemini_batch(home: Path, project: Path | None) -> list[dict]:
-    """Read each Gemini settings file at most once per scope batch."""
     prepared = []
     for source, path, unavailable in _gemini_files(home, project):
         if unavailable is not None:
@@ -382,7 +367,6 @@ def _gemini_evidence(name: str, entry: dict) -> dict:
 
 
 def _last_boolean(sources: list[dict], key: str) -> bool | None:
-    """The last source that declares *key* wins, matching settings precedence."""
     value = None
     for entry in sources:
         if key in entry:
@@ -391,7 +375,6 @@ def _last_boolean(sources: list[dict], key: str) -> bool | None:
 
 
 def _gemini_observation(name: str, prepared: list[dict]) -> dict:
-    """Per-name evidence; a union list or a global off switch means disabled."""
     sources = [_gemini_evidence(name, entry) for entry in prepared]
     skills_enabled = _last_boolean(sources, 'skills_enabled')
     admin_enabled = _last_boolean(sources, 'admin_skills_enabled')
@@ -400,8 +383,7 @@ def _gemini_observation(name: str, prepared: list[dict]) -> dict:
     result = {
         'consumer': 'gemini',
         'effective_state': 'unknown',
-        # Environment variables and CLI arguments outrank every file and are not
-        # observed, so a settings-only read is never complete.
+        # Environment variables and CLI arguments outrank every file and are not observed.
         'partial': True,
         'sources': sources,
         'observed_setting': 'disabled' if disabled else 'not disabled by the files read',
@@ -416,7 +398,6 @@ def _gemini_observation(name: str, prepared: list[dict]) -> dict:
 
 def observe_native_states(consumer: str, names: list[str], *, home: Path | None = None,
                           project: Path | None = None) -> dict:
-    """Observe a batch from one request-local snapshot of each settings file."""
     if not names:
         return {}
     home = home_dir() if home is None else Path(home)
@@ -477,10 +458,8 @@ def _observation(consumer: str, name: str, reason: str, prepared: list) -> dict:
             else:
                 entry.update(_match_rules(consumer, rules, name))
         result['sources'].append(entry)
-    # ``unobserved`` means the caller supplied no project context, not that a
-    # file was unreadable -- so it must not suppress a declaration that *was*
-    # observed.  ``partial`` stays true and ``effective_state`` stays unknown,
-    # because a project file we never looked at could still override it.
+    # ``unobserved`` (no project context) must not suppress an observed declaration; a project
+    # file we never looked at could still override it, so ``partial`` stays true.
     if consumer == 'claude-code' and all(
         e['status'] in ('ok', 'missing', 'unobserved') for e in result['sources']
     ):
@@ -492,19 +471,16 @@ def _observation(consumer: str, name: str, reason: str, prepared: list) -> dict:
 
 def observe_native_state(consumer: str, name: str, *, home: Path | None = None,
                          project: Path | None = None) -> dict:
-    """Observe selected settings without inferring effective state or loading."""
     return observe_native_states(consumer, [name], home=home, project=project)[name]
 
 
 def _listing_cap(value: object) -> int | None:
-    """A declared per-entry cap, or ``None`` when it is not usable evidence."""
     if isinstance(value, bool) or not isinstance(value, int):
         return None
     return value if 0 < value <= MAX_LISTING_MAX_DESC_CHARS else None
 
 
 def _listing_fraction(value: object) -> float | None:
-    """A declared window share, or ``None`` when it is not usable evidence."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     value = float(value)
@@ -512,7 +488,6 @@ def _listing_fraction(value: object) -> float | None:
 
 
 def _listing_entry(source: str, path: Path | None) -> dict:
-    """Read one settings file's listing declarations, bounded and typed."""
     status, config = _load(path)
     entry = {'source': source, 'status': status}
     if config is None:
@@ -533,12 +508,6 @@ def _listing_entry(source: str, path: Path | None) -> dict:
 
 
 def _last_declared(sources: list[dict], key: str):
-    """The last source that declares *key* wins, mirroring rule observation.
-
-    The file order is the documented settings order (``user`` then ``project``
-    then ``project-local``), so the last declaration is the most specific one.
-    This is an observed declaration, never a claim about effective state.
-    """
     value = None
     for entry in sources:
         declared = entry.get('declared')
@@ -548,29 +517,18 @@ def _last_declared(sources: list[dict], key: str):
 
 
 def _env_budget() -> dict:
-    """Read the documented fixed character budget from the environment."""
     raw = os.environ.get(LISTING_BUDGET_ENV)
     if raw is None:
         return {'status': 'unset', 'value': None}
     text = raw.strip()
     if not (text.isascii() and text.isdigit()) or int(text) <= 0:
-        # The value is never echoed: an environment variable is not a place to
-        # assume a number, and this report is rendered in a terminal.
+        # The value is never echoed: this report is rendered in a terminal.
         return {'status': 'invalid', 'value': None, 'reason': 'not a positive integer'}
     return {'status': 'set', 'value': int(text)}
 
 
 def observe_claude_listing(*, home: Path | None = None,
                            project: Path | None = None) -> dict:
-    """Observe the Claude Code skill-listing budget inputs (read-only).
-
-    Reads only the two documented settings keys from the same three settings
-    files :func:`observe_native_states` reads, plus the documented
-    ``SLASH_COMMAND_TOOL_CHAR_BUDGET`` environment variable.  Nothing is
-    cached, written, or treated as effective state: ``partial`` is true when a
-    settings file exists but could not be parsed, which is exactly the case
-    where a hidden ``skillOverrides`` declaration could exist.
-    """
     home = home_dir() if home is None else Path(home)
     project = Path(project) if project is not None else None
     files = [('user', home / '.claude/settings.json'),
@@ -580,9 +538,6 @@ def observe_claude_listing(*, home: Path | None = None,
     return {
         'consumer': 'claude-code',
         'effective_state': 'unknown',
-        # ``unobserved`` (no project context) and ``missing`` (no file) cannot
-        # hide a declaration.  A file that exists but could not be parsed can,
-        # which is what ``partial`` means everywhere in this module.
         'partial': any(entry['status'] in ('unavailable', 'invalid') for entry in sources),
         'sources': sources,
         'max_desc_chars': _last_declared(sources, 'skillListingMaxDescChars'),
@@ -593,7 +548,6 @@ def observe_claude_listing(*, home: Path | None = None,
 
 
 def _load_toml(path: Path) -> tuple[str, dict | None]:
-    """Read one bounded TOML file; never raises (mirrors :func:`_load`)."""
     try:
         data = read_regular_file(path, MAX_CONFIG_BYTES)
         return 'ok', tomllib.loads(data.decode('utf-8'))
@@ -608,11 +562,8 @@ def _codex_config_path(home: Path) -> Path:
 
 
 def observe_codex_listing(*, home: Path | None = None) -> dict:
-    """Read the user's optional listing cap; other Codex settings stay unobserved.
-
-    A positive ``skills.max_context_tokens`` replaces the 2% default and is
-    capped at 10,000 by Codex (docs/46). Bad or unreadable settings leave the
-    budget unknown. No settings or skill files are written.
+    """A positive ``skills.max_context_tokens`` replaces the 2% default and is capped at
+    10,000 by Codex (docs/46); bad or unreadable settings leave the budget unknown.
     """
     status, config = _load_toml(_codex_config_path(home_dir() if home is None else Path(home)))
     result = {'status': status, 'max_context_tokens': None}
@@ -630,7 +581,6 @@ def observe_codex_listing(*, home: Path | None = None) -> dict:
 
 
 def _codex_rule(entry: object) -> tuple | None:
-    """One valid ``(selector, value, enabled)`` rule, or ``None`` if invalid."""
     if not isinstance(entry, dict) or not isinstance(entry.get('enabled'), bool):
         return None
     selectors = [key for key in ('path', 'name') if key in entry]
@@ -669,12 +619,10 @@ def _prepare_codex(home: Path) -> dict:
     return prepared
 
 
-#: At most this many unmatchable ``[[skills.config]]`` entries are listed.
 MAX_DEAD_ENTRIES = 50
 
 
 def _dead_entry_problem(value: str) -> tuple[str | None, str | None]:
-    """Why a Codex ``path`` entry can never match a skill, and the path to use."""
     target = Path(os.path.realpath(os.path.expanduser(value)))
     try:
         mode = target.stat().st_mode
@@ -702,10 +650,8 @@ def _dead_entries(entries: list) -> list[dict]:
 
 
 def codex_config_dead_entries(*, home: Path | None = None) -> dict:
-    """Codex ``path`` entries that name a folder, a missing file or a non-``SKILL.md``.
-
-    Codex compares a ``path`` entry with the skill's ``SKILL.md`` file, so such
-    an entry silently changes nothing (openai/codex#51044).  Read-only.
+    """Codex compares a ``path`` entry with the skill's ``SKILL.md`` file, so a folder, a
+    missing file or a non-``SKILL.md`` entry silently changes nothing (openai/codex#51044).
     """
     path = _codex_config_path(home_dir() if home is None else Path(home))
     status, config = _load_toml(path)
@@ -733,7 +679,6 @@ _YAML_BOOLEANS = {'true': True, 'True': True, 'TRUE': True,
 
 
 def _strip_yaml_comment(line: str) -> str:
-    """Drop a ``#`` comment that starts a line or follows whitespace."""
     for index, char in enumerate(line):
         if char == '#' and (index == 0 or line[index - 1] in ' \t'):
             return line[:index].rstrip()
@@ -741,7 +686,6 @@ def _strip_yaml_comment(line: str) -> str:
 
 
 def _flow_policy_value(rest: str) -> str | None:
-    """``allow_implicit_invocation`` inside a one-line ``policy: {...}`` mapping."""
     if not (rest.startswith('{') and rest.endswith('}')):
         return None
     for item in rest[1:-1].split(','):
@@ -752,7 +696,6 @@ def _flow_policy_value(rest: str) -> str | None:
 
 
 def _block_policy_value(lines: list[str]) -> str | None:
-    """The direct ``allow_implicit_invocation`` child of an indented ``policy`` block."""
     child_indent = None
     for line in lines:
         if not line.strip():
@@ -768,7 +711,6 @@ def _block_policy_value(lines: list[str]) -> str | None:
 
 
 def _policy_value(text: str) -> str | None:
-    """The raw ``policy.allow_implicit_invocation`` scalar, or ``None`` when absent."""
     lines = [_strip_yaml_comment(line) for line in text.splitlines()]
     for index, line in enumerate(lines):
         key, sep, rest = line.partition(':')
@@ -807,7 +749,6 @@ def codex_implicit_invocation(skill_dir: Path) -> dict:
 
 
 def _codex_match(name: str, document: Path | None, rules: list, resolved: dict) -> tuple | None:
-    """The last matching ``(selector, enabled)``; resolves *document* lazily."""
     match = None
     for selector, value, enabled in rules:
         if selector == 'name':
@@ -843,12 +784,7 @@ def _codex_observation(name: str, document: Path | None, prepared: dict) -> dict
 
 def observe_codex_states(entries: list[tuple[str, Path | None]], *,
                          home: Path | None = None) -> list[dict]:
-    """Observe Codex's ``[[skills.config]]`` switch for each ``(name, SKILL.md)``.
-
-    The config file is read once per batch.  A ``None`` document can still be
-    matched by a ``name`` entry, never by a ``path`` entry.  Read-only: no file
-    is written and ``effective_state`` stays unknown.
-    """
+    """A ``None`` document can still be matched by a ``name`` entry, never by a ``path`` entry."""
     if not entries:
         return []
     prepared = _prepare_codex(home_dir() if home is None else Path(home))
@@ -857,11 +793,8 @@ def observe_codex_states(entries: list[tuple[str, Path | None]], *,
 
 def observe_native_entries(consumer: str, entries: list[tuple[str, Path | None]], *,
                            home: Path | None = None, project: Path | None = None) -> list[dict]:
-    """Per-row observations, aligned with *entries* of ``(name, SKILL.md path)``.
-
-    Codex matches a document path, so it is observed per row; every other
-    consumer matches by name and shares one batch read.
-    """
+    """Per-row observations aligned with *entries*; Codex matches by document path, so it is
+    read per row."""
     if consumer == 'codex':
         return observe_codex_states(entries, home=home)
     states = observe_native_states(consumer, [name for name, _ in entries], home=home, project=project)

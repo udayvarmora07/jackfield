@@ -10,12 +10,10 @@ from .agents import AGENTS
 
 
 def resolved_root(scope) -> Path:
-    """Return the physical root identity used for deduplication."""
     return scope.base.expanduser().resolve()
 
 
 def unique_physical_scopes(scopes: list) -> list:
-    """Keep the first descriptor for each resolved physical root."""
     seen: set[Path] = set()
     unique: list = []
     for scope in scopes:
@@ -28,7 +26,6 @@ def unique_physical_scopes(scopes: list) -> list:
 
 
 def home_label(path: str | PurePath, home: str | PurePath | None) -> str:
-    """*path* with the home folder shown as ``~`` and ``/`` as the separator."""
     if not home:
         return str(path)
     where, base = PurePath(path) if isinstance(path, str) else path, PurePath(home) if isinstance(home, str) else home
@@ -39,7 +36,6 @@ def home_label(path: str | PurePath, home: str | PurePath | None) -> str:
 
 
 def availability(scope) -> str:
-    """Classify a root as writable, read-only, missing, or unsupported."""
     if not scope.supported:
         return "unsupported"
     if not scope.base.is_dir():
@@ -50,7 +46,6 @@ def availability(scope) -> str:
 
 
 def annotate_instance_states(records: list[dict]) -> list[dict]:
-    """Add observed states without making precedence/effective-state claims."""
     groups: dict[str, list[dict]] = {}
     for record in records:
         groups.setdefault(record["name"], []).append(record)
@@ -62,9 +57,8 @@ def annotate_instance_states(records: list[dict]) -> list[dict]:
         if record.get("disabled"):
             states.append("disabled")
         if record.get("addressable") is False:
-            # SCOPE-14: this name fails the canonical rule, so no name-addressed
-            # operation can reach it.  Say so instead of letting the UI offer a
-            # row that errors the moment it is clicked.
+            # SCOPE-14: no name-addressed operation can reach this name, so the UI must not
+            # offer a row that errors when clicked.
             states.append("unaddressable")
         if len(group) > 1:
             states.append("duplicated")
@@ -89,7 +83,6 @@ class ProjectScope(NamedTuple):
 
 
 def project_scope_specs() -> tuple[ProjectScope, ...]:
-    """Return project-local scope descriptors and discovery capabilities."""
     specs = tuple(
         ProjectScope(f"Project {agent.project_dir}", f"{agent.project_dir}/skills",
                      agent.recursive, consumer)

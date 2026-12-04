@@ -1,10 +1,4 @@
-"""Bounded skills.sh registry access, caching, snapshots, and provenance.
-
-The registry is deliberately an optional network edge.  Nothing in this
-module contacts the network at import time, credentials are read only for a
-request, and downloaded content is validated before it can be materialized.
-The cache is an optimization, never evidence that a skill is trusted.
-"""
+"""skills.sh registry client. The cache is never evidence that a skill is trusted."""
 
 from __future__ import annotations
 
@@ -46,11 +40,8 @@ from .atomic_io import is_sha256_hex
 
 
 REGISTRY_BASE_URL = "https://skills.sh"
-# Endpoint tiers.  skills.sh moved its read API behind Vercel-project OIDC on
-# 2026-10-04: everything under /api/v1 now answers 401 without a project
-# token, and a binary on a user's laptop cannot mint one.  Three routes remain
-# public and are the ones this client depends on; the authenticated tier is kept
-# only for the leaderboard/curated feeds, which have no public equivalent.
+# skills.sh answers 401 on /api/v1 without a Vercel project OIDC token, which a local
+# binary cannot mint. /api/search and /api/download are public.
 REGISTRY_SKILLS_PATH = "/api/v1/skills"          # authenticated: browse/detail
 REGISTRY_CURATED_PATH = "/api/v1/skills/curated"  # authenticated: curated feed
 REGISTRY_SEARCH_PATH = "/api/search"              # public: catalog search
@@ -58,9 +49,6 @@ REGISTRY_DOWNLOAD_PATH = "/api/download"          # public: skill snapshot
 REGISTRY_CACHE_DIRNAME = "registry-cache"
 REGISTRY_REVIEW_DIRNAME = "registry-reviews"
 
-#: Message used whenever an authenticated-only route is requested without a
-#: token.  It names the working alternative instead of surfacing a bare HTTP 401,
-#: which is what made this outage invisible to a reader of the CLI output.
 AUTH_REQUIRED_NOTE = (
     "this registry route now requires a skills.sh project token "
     "(JACKFIELD_REGISTRY_TOKEN or VERCEL_OIDC_TOKEN); a binary cannot "
@@ -75,8 +63,7 @@ MAX_CACHE_BYTES = 12 * 1024 * 1024
 MAX_FILES = 128
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_FILE_BYTES = 8 * 1024 * 1024
-#: The public /api/search route returns at most this many rows and ignores any
-#: paging parameter, so it is the hard ceiling on one search response.
+#: /api/search returns at most this many rows and ignores paging.
 MAX_PUBLIC_SEARCH_RESULTS = 100
 MAX_PATH_DEPTH = 8
 MAX_CACHE_TTL = 3600
@@ -100,7 +87,6 @@ def _iso(timestamp: float | None = None) -> str:
 
 
 def _origin_fault(parsed) -> str | None:
-    """Name why a parsed URL is not a plain skills.sh HTTPS origin, or ``None``."""
     if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_HOSTS:
         return "host"
     try:
@@ -113,7 +99,6 @@ def _origin_fault(parsed) -> str | None:
 
 
 def _registry_url(url: str) -> str:
-    """Validate that *url* is a registry HTTPS URL with no user-controlled host."""
     if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:
         raise RegistryError("registry URL is invalid or too long")
     parsed = urlparse(url)
@@ -163,7 +148,6 @@ def _read_limited(response, limit: int) -> bytes:
 
 
 class _SafeRedirectHandler(HTTPRedirectHandler):
-    """Allow redirects only while the registry host policy remains true."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         _registry_url(newurl)
@@ -171,7 +155,6 @@ class _SafeRedirectHandler(HTTPRedirectHandler):
 
 
 def _safe_join(root: Path, relative: str, *, inspect_symlinks: bool = True) -> Path:
-    """Return a path below *root*, rejecting traversal and symlink components."""
     if not isinstance(relative, str) or not relative or "\x00" in relative:
         raise RegistryError("snapshot path is invalid")
     if "\\" in relative:
@@ -207,7 +190,6 @@ def _safe_join(root: Path, relative: str, *, inspect_symlinks: bool = True) -> P
 
 
 def _reject_symlink_ancestors(path: Path) -> None:
-    """Reject existing symlinks in a caller-provided destination ancestry."""
     reject_symlink_ancestors(
         path,
         RegistryError,
@@ -217,13 +199,6 @@ def _reject_symlink_ancestors(path: Path) -> None:
 
 
 def snapshot_hash(files: list[dict]) -> str:
-    """Hash a snapshot with explicit path/content boundaries.
-
-    Length framing prevents a path/content pair from being confused with a
-    different pair that has the same concatenated byte stream.  The result is
-    stable across platforms because paths are sorted POSIX text and all
-    framing uses big-endian unsigned lengths.
-    """
     digest = hashlib.sha256()
     for entry in sorted(files, key=lambda item: item["path"]):
         path = entry["path"].encode("utf-8")
@@ -236,12 +211,7 @@ def snapshot_hash(files: list[dict]) -> str:
 
 
 def registry_snapshot_hash(files: list[dict]) -> str:
-    """Compute the skills.sh-compatible snapshot hash.
-
-    The upstream registry hashes sorted POSIX paths and UTF-8 file contents in
-    sequence. Keep this separate from ``snapshot_hash``: the latter is the
-    manager's framed local-integrity hash and is intentionally unambiguous.
-    """
+    """skills.sh's own digest: sorted POSIX paths and UTF-8 contents in sequence."""
     digest = hashlib.sha256()
     for entry in sorted(files, key=lambda item: item["path"]):
         digest.update(entry["path"].encode("utf-8"))
@@ -252,14 +222,9 @@ def registry_snapshot_hash(files: list[dict]) -> str:
 def validate_snapshot(payload: object, *, verify_upstream_hash: bool = True) -> dict:
     """Validate and normalize a registry snapshot response.
 
-    ``verify_upstream_hash`` enforces that a supplied ``hash`` really is the
-    skills.sh-compatible digest of the returned files.  The public
-    ``/api/download`` route serves a ``hash`` computed by a different, not
-    publicly documented algorithm, so callers reading that route pass
-    ``False``: the manager's own framed ``snapshot_hash`` still identifies the
-    content for change detection, and the upstream value is preserved under
-    ``upstream_hash`` with ``upstream_hash_verified: false`` rather than being
-    silently dropped or presented as verified.
+    ``/api/download`` supplies a ``hash`` from an undocumented algorithm, so its callers pass
+    ``verify_upstream_hash=False``; the value is kept as ``upstream_hash`` with
+    ``upstream_hash_verified: false``.
     """
     if not isinstance(payload, dict):
         raise RegistryError("registry snapshot must be an object")
@@ -302,10 +267,7 @@ def validate_snapshot(payload: object, *, verify_upstream_hash: bool = True) -> 
         raise RegistryError("registry snapshot hash must be a SHA-256 hex string")
     computed = snapshot_hash(files)
     registry_hash = registry_snapshot_hash(files)
-    # A snapshot validated under the public download contract carries
-    # ``upstream_hash_verified: False``.  Re-validating such a dict (as
-    # ``materialize_snapshot`` does) must stay stable rather than re-imposing
-    # the strict check its files can never satisfy.
+    # Re-validation (materialize_snapshot) must not re-impose the strict check.
     strict = verify_upstream_hash and payload.get("upstream_hash_verified") is not False
     if supplied is not None and strict and supplied.lower() != registry_hash:
         raise RegistryError("registry snapshot hash does not match its files")
@@ -315,8 +277,6 @@ def validate_snapshot(payload: object, *, verify_upstream_hash: bool = True) -> 
     result["snapshot_hash"] = computed
     result["registry_hash"] = registry_hash
     result["hash_verified"] = supplied is not None and strict
-    # When the upstream hash could not be checked against its own files, keep it
-    # visible but explicitly demoted: it is provenance metadata, not evidence.
     if supplied is not None and not strict:
         result["upstream_hash"] = supplied.lower()
         result["upstream_hash_verified"] = False
@@ -337,7 +297,6 @@ def _review_path(data_dir: str | Path, review_id: str) -> Path:
 
 
 def _ensure_review_credential_free(value: object) -> None:
-    """Reject credential-shaped keys before review data reaches disk."""
     reject_credential_keys(
         value,
         RegistryError,
@@ -346,7 +305,6 @@ def _ensure_review_credential_free(value: object) -> None:
 
 
 def write_registry_review(data_dir: str | Path, snapshot: dict, inspection: dict) -> dict:
-    """Persist a private, expiring snapshot for a separate commit transaction."""
     normalized = validate_snapshot(snapshot)
     if not isinstance(inspection, dict):
         raise RegistryError("registry review inspection must be an object")
@@ -423,12 +381,10 @@ def _validate_review(value: object) -> dict:
 
 
 def registry_review_lock(data_dir: str | Path, review_id: str):
-    """The cross-process lock that makes one review's commit single-use."""
     return mutation_lock(_review_path(data_dir, review_id))
 
 
 def read_registry_review(data_dir: str | Path, review_id: str) -> dict:
-    """Read one pending registry review without contacting the network."""
     path = _review_path(data_dir, review_id)
     value = read_bounded_json(
         path,
@@ -444,7 +400,6 @@ def read_registry_review(data_dir: str | Path, review_id: str) -> dict:
 
 
 def registry_review_public(record: dict) -> dict:
-    """Return review metadata without including staged file contents."""
     snapshot = record.get("snapshot", {})
     registry_meta = snapshot.get("_registry", {}) if isinstance(snapshot, dict) else {}
     return {
@@ -471,7 +426,6 @@ def registry_review_public(record: dict) -> dict:
 
 
 def mark_registry_review_committed(data_dir: str | Path, review_id: str) -> dict:
-    """Mark a successfully applied review so it cannot be replayed."""
     path = _review_path(data_dir, review_id)
     try:
         value = _validate_review(json.loads(path.read_text(encoding="utf-8")))
@@ -494,10 +448,9 @@ def _validate_listing(payload: object) -> dict:
 def _validate_public_search(payload: object) -> dict:
     """Normalize the public ``/api/search`` envelope into the listing shape.
 
-    The public route answers ``{"query", "searchType", "searchVersion",
-    "skills": [{"id", "source", "skillId", "name", "installs"}]}``.  Every
-    caller downstream reads ``data``, so the entries are copied into that key
-    with a page URL synthesized from the id rather than trusting a server field.
+    The route answers ``{"query", "searchType", "searchVersion", "skills": [{"id", "source",
+    "skillId", "name", "installs"}]}``; entries are copied into ``data`` with a page URL
+    built from the id, not a server field.
     """
     if not isinstance(payload, dict):
         raise RegistryError("registry search response has an invalid shape")
@@ -527,9 +480,7 @@ def _validate_public_search(payload: object) -> dict:
     return result
 
 
-# Registry references are parsed offline (no request, cache or token).
-# Documented partner slugs on the per-skill security page
-# (``/owner/repo/skill/security/{slug}``).
+# Partner slugs on the per-skill security page (``/owner/repo/skill/security/{slug}``).
 REGISTRY_AUDIT_PROVIDERS = ("agent-trust-hub", "socket", "snyk")
 MAX_REGISTRY_SEGMENT = 96
 _REGISTRY_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -554,7 +505,6 @@ def _registry_segments(path_text: str, label: str) -> list[str]:
 
 def registry_audit_links(source: str, slug: str | None,
                          providers=REGISTRY_AUDIT_PROVIDERS) -> list[dict]:
-    """Linkable per-skill audit pages (never fetched by this tool)."""
     if not slug:
         return []
     base = f"{REGISTRY_BASE_URL}/{source}/{slug}/security"
@@ -580,8 +530,6 @@ def _registry_from_url(spec: str) -> dict:
     if match is None:
         raise ValueError(f"unsupported registry URL: {spec!r}")
     host = match.group(1).lower()
-    # A URL path always carries a leading separator; the bare-reference form
-    # must not, so strip it here instead of loosening the shared rule.
     path_text = match.group(2)[1:] if match.group(2).startswith("/") else match.group(2)
     if host in ("github.com", "www.github.com"):
         segments = _registry_segments(path_text, "source")
@@ -593,18 +541,13 @@ def _registry_from_url(spec: str) -> dict:
     segments = _registry_segments(path_text, "registry")
     if len(segments) == 1:
         return _registry_result(segments[0], None, spec)
-    # A skills.sh page path is always ``{source}/{slug}``, so the final
-    # segment is the skill slug (``mintlify.com/mintlify`` = well-known
-    # source, ``vercel-labs/skills/find-skills`` = GitHub source + slug).
+    # A skills.sh page path is ``{source}/{slug}``; the last segment is the skill.
     return _registry_result("/".join(segments[:-1]), segments[-1], spec)
 
 
 def registry_reference(spec: str) -> dict:
-    """Parse a registry reference offline (no request, no cache, no token).
-
-    Accepted forms: ``owner/repo`` (a source), ``owner/repo/slug`` (a skill id
-    in ``{source}/{slug}`` form), ``https://skills.sh/{source}/{slug}``, and
-    ``https://github.com/owner/repo`` (the documented ``installUrl`` form).
+    """Accepted forms: ``owner/repo`` (a source), ``owner/repo/slug``,
+    ``https://skills.sh/{source}/{slug}`` and ``https://github.com/owner/repo``.
     """
     if not isinstance(spec, str) or not spec.strip():
         raise ValueError("registry reference must be a non-empty string")
@@ -642,7 +585,6 @@ _TOKEN_VARIABLES = ("JACKFIELD_REGISTRY_TOKEN", "SKILLS_MANAGER_REGISTRY_TOKEN",
 
 
 def _env_token() -> str | None:
-    """The registry token from the environment, or ``None`` when none is set."""
     for name in _TOKEN_VARIABLES:
         value = os.environ.get(name)
         if value is not None:
@@ -651,7 +593,6 @@ def _env_token() -> str | None:
 
 
 class RegistryClient:
-    """Access the authenticated skills.sh API with bounded local caching."""
 
     def __init__(self, data_dir: str | Path | None = None, *, opener=None,
                  token: str | None = None, timeout: float = 15.0,
@@ -684,13 +625,6 @@ class RegistryClient:
         return _registry_url(url)
 
     def _require_token(self, operation: str) -> str:
-        """Fail fast, with the working alternative named, on an authenticated route.
-
-        skills.sh put the leaderboard and curated feed behind project OIDC
-        without publishing an unauthenticated equivalent.  Without this guard
-        the caller only ever saw "HTTP 401", which is what let the whole
-        registry surface break unnoticed.
-        """
         token = self._credential()
         if not token:
             raise RegistryError(
@@ -700,7 +634,6 @@ class RegistryClient:
 
     @staticmethod
     def _snapshot_path(source: str, slug: str) -> str:
-        """Return the public per-skill snapshot path for one registry id."""
         return REGISTRY_DOWNLOAD_PATH + "/" + "/".join(
             quote(part, safe="") for part in (*source.split("/"), slug)
         )
@@ -843,12 +776,7 @@ class RegistryClient:
 
     def browse(self, *, page: int = 0, per_page: int = 100, view: str = "all-time",
                allow_stale: bool = False) -> dict:
-        """Return one bounded leaderboard page.
-
-        **[NOTE]** skills.sh publishes no unauthenticated leaderboard. This
-        route is reachable only with a project token; without one the call
-        fails with an actionable message rather than an opaque HTTP 401.
-        """
+        """skills.sh publishes no unauthenticated leaderboard; needs a project token."""
         if isinstance(page, bool) or not isinstance(page, int) or not 0 <= page <= 100000:
             raise RegistryError("registry page is out of bounds")
         if isinstance(per_page, bool) or not isinstance(per_page, int) or not 1 <= per_page <= 500:
@@ -865,14 +793,9 @@ class RegistryClient:
 
     def search(self, query: str, *, limit: int = 50, owner: str | None = None,
                allow_stale: bool = False) -> dict:
-        """Search the catalog with the registry's bounded query contract.
-
-        **[NOTE]** This reads the public ``/api/search`` route -- the same one
-        the ecosystem ``skills`` CLI uses -- so it needs no token.  The route
-        answers ``{"skills": [...]}`` rather than the ``{"data": [...]}`` listing
-        shape, honours ``limit`` but ignores paging, and returns at most
-        ``MAX_PUBLIC_SEARCH_RESULTS`` rows; the response is normalized here so
-        every caller keeps one listing contract.
+        """Reads the public ``/api/search`` route (no token). It returns ``{"skills": [...]}``,
+        honours ``limit``, ignores paging and caps at ``MAX_PUBLIC_SEARCH_RESULTS``; the
+        response is normalized to the listing shape.
         """
         query = _bounded_text(query, "registry search query")
         if len(query) < 2:
@@ -889,18 +812,11 @@ class RegistryClient:
         rows = listing["data"]
         if owner is not None:
             rows = [row for row in rows if row.get("source", "").split("/")[0] == owner]
-        # The public route applies its own cap and ignores paging, so `limit` is
-        # honoured here rather than silently returning more than asked for.
         listing["data"] = rows[:limit]
         listing["truncated"] = len(rows) > limit
         return self._with_meta(listing, meta)
 
     def curated(self, *, allow_stale: bool = False) -> dict:
-        """Return the registry's curated catalog.
-
-        **[NOTE]** Like :meth:`browse`, this feed is authenticated-only and has
-        no public equivalent.
-        """
         self._require_token("curated feed")
         payload, meta = self._request_json(
             self._url(REGISTRY_CURATED_PATH), default_ttl=MAX_CACHE_TTL,
@@ -911,12 +827,8 @@ class RegistryClient:
         return self._with_meta(payload, meta)
 
     def detail(self, spec: str, *, allow_stale: bool = False) -> dict:
-        """Return metadata for a registry skill id or skills.sh page URL.
-
-        **[NOTE]** Served from the public snapshot route, the only per-skill
-        route skills.sh leaves unauthenticated.  The returned record is a
-        bounded summary rather than the file contents.
-        """
+        """Served from the public snapshot route, the only per-skill route skills.sh leaves
+        unauthenticated."""
         reference = _reference(spec)
         if not reference.get("slug"):
             raise RegistryError("registry detail requires a skill id, not only a repository")
@@ -939,13 +851,8 @@ class RegistryClient:
 
     def fetch(self, spec: str, *, expected_hash: str | None = None,
               allow_stale: bool = False) -> dict:
-        """Fetch and validate a complete text snapshot for one registry skill.
-
-        **[NOTE]** Reads the public ``/api/download`` route.  Its ``hash`` field
-        is produced by an undocumented upstream algorithm, so it is retained as
-        ``upstream_hash`` with ``upstream_hash_verified: false`` rather than
-        being asserted as verified.  Integrity still rests on the manager's own
-        framed ``snapshot_hash``, which is what ``--registry-hash`` compares.
+        """``/api/download``'s ``hash`` comes from an undocumented algorithm, so it is kept as
+        ``upstream_hash`` (unverified); ``--registry-hash`` compares the framed ``snapshot_hash``.
         """
         reference = _reference(spec)
         if not reference.get("slug"):
@@ -970,7 +877,6 @@ class RegistryClient:
 
 
 def materialize_snapshot(snapshot: dict, staging_dir: str | Path) -> Path:
-    """Atomically write a validated snapshot into a fresh staging directory."""
     normalized = validate_snapshot(snapshot)
     root = Path(staging_dir).expanduser()
     _reject_symlink_ancestors(root)
@@ -1025,7 +931,6 @@ def materialize_snapshot(snapshot: dict, staging_dir: str | Path) -> Path:
 
 
 def provenance_for_snapshot(snapshot: dict) -> dict:
-    """Build a credential-free provenance record for a fetched snapshot."""
     normalized = validate_snapshot(snapshot)
     files = [
         {
@@ -1152,7 +1057,6 @@ def _validate_provenance_files(files: object) -> None:
 
 
 def _local_file_manifest(root: Path) -> tuple[list[dict], str]:
-    """Hash the local text files represented by a provenance sidecar."""
     files: list[dict] = []
     total = 0
     try:
@@ -1174,7 +1078,7 @@ def _local_file_manifest(root: Path) -> tuple[list[dict], str]:
                 raise RegistryError("local skill files exceed the registry limit") from None
             if total + len(raw) > MAX_TOTAL_FILE_BYTES:
                 raise RegistryError("local skill files exceed the registry limit")
-            # ``read_text`` semantics: universal newlines, as the digest has always used.
+            # read_text universal newlines, so existing digests stay valid.
             contents = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
         except (OSError, UnicodeError, NotRegularFile, SymlinkNotAllowed) as exc:
             raise RegistryError(f"could not read skill file {relative!r}: {exc}") from exc
@@ -1212,7 +1116,6 @@ def _reconcile_provenance(root: Path, value: dict) -> None:
 
 
 def _provenance_bytes(value: dict) -> bytes:
-    """Serialize a validated provenance record to the exact sidecar bytes."""
     try:
         text = json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2)
     except (TypeError, ValueError) as exc:
@@ -1221,7 +1124,6 @@ def _provenance_bytes(value: dict) -> bytes:
 
 
 def write_provenance(skill_dir: str | Path, provenance: dict) -> Path:
-    """Atomically write a validated credential-free registry sidecar."""
     root = Path(skill_dir).expanduser()
     _reject_symlink_ancestors(root)
     if not root.is_dir() or root.is_symlink():
@@ -1246,12 +1148,8 @@ def write_provenance(skill_dir: str | Path, provenance: dict) -> Path:
 
 
 def _with_install_binding(value: dict, root: Path, raw: bytes) -> dict:
-    """Return a copy carrying the read-time install-binding annotations.
-
-    ``install_binding`` and ``trusted`` are annotations, never file fields: a
-    sidecar that carries them is rejected by :func:`_validate_provenance`, so a
-    forgery cannot claim its own trust.
-    """
+    """``install_binding`` and ``trusted`` are read-time annotations, never file fields:
+    ``_validate_provenance`` rejects a sidecar carrying them."""
     state = sidecar_binding.binding_state(root, PROVENANCE_FILENAME, raw)
     result = dict(value)
     result["install_binding"] = state
@@ -1265,12 +1163,10 @@ def _with_install_binding(value: dict, root: Path, raw: bytes) -> dict:
 
 
 def _locate_sidecar(skill_dir: str | Path) -> tuple[Path, Path] | None:
-    """``(directory, sidecar path)`` when a sidecar exists there, else ``None``.
+    """``(directory, sidecar path)`` if a sidecar exists, else ``None``.
 
-    The common answer -- no sidecar -- needs no ``Path``: building two of them
-    (``expanduser`` and ``/``) cost more than the ``lstat`` they fed, once per
-    skill on every list.  A leading ``~`` is the only spelling ``expanduser``
-    rewrites, so it keeps the original path.
+    Skips building ``Path`` objects in the common no-sidecar case; only a leading ``~``
+    needs ``expanduser``.
     """
     raw_dir = os.fspath(skill_dir)
     if raw_dir and not raw_dir.startswith("~") and not os.path.lexists(
@@ -1285,13 +1181,8 @@ def _locate_sidecar(skill_dir: str | Path) -> tuple[Path, Path] | None:
 def read_provenance(skill_dir: str | Path) -> dict | None:
     """Read and validate a registry provenance sidecar, if present.
 
-    The existence probe comes first on purpose.  The ancestry walk below
-    costs one ``lstat`` per component from the skill directory to the
-    filesystem root, and it exists to protect *reading this file* -- so a
-    library where nothing came from the registry was paying that walk for
-    every skill on every read to guard a file that was not there
-    (docs/24 §D1).  When the sidecar is present the guard still runs first,
-    unchanged.
+    The existence probe runs before the ancestry walk (one ``lstat`` per component) because
+    most skills have no sidecar (docs/24 §D1).
     """
     located = _locate_sidecar(skill_dir)
     if located is None:
