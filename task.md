@@ -167,7 +167,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   in `refs/wip/branches/*`) and suite isolation from the checkout's own
   project skills (2026-11-27; see the progress log).
 - [x] Brand working files in `branding/jackfield/` and `project-status.md`
-  committed; `handoff/` stays untracked per Q8 (2026-11-27).
+  committed (2026-11-27); `handoff/` was added on 2026-11-28 at the maintainer's request.
 - [ ] Trademark (USPTO/EUIPO) and domain check for "Jackfield".
 
 ## Agent tracking (2026-11-26)
