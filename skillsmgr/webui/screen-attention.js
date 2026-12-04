@@ -45,7 +45,7 @@ window.Jackfield.register((app) => {
         if (!this.checked?.at) return "";
         const date = new Date(this.checked.at);
         if (Date.now() - date.getTime() < 60_000) return "Last checked just now.";
-        return `Last checked ${date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.`;
+        return `Last checked ${window.SkillManagerDomain.formatDate(date, window.JackfieldPrefs.get("locale"), { dateStyle: "medium", timeStyle: "short" })}.`;
       },
     },
     methods: {

@@ -2,9 +2,8 @@
 "use strict";
 
 window.Jackfield.register((app) => {
-  const { api } = window.SkillManagerDomain;
-  const { validName, shortPath, stripFrontmatter } = window.SkillsV2Model;
-  const enc = encodeURIComponent;
+  const { api, enc } = window.SkillManagerDomain;
+  const { validName, homePath, stripFrontmatter } = window.SkillsV2Model;
   const layouts = [
     { title: "Blank", body: "# {name}\n" },
     { title: "Step by step", body: "# {name}\n\n## Steps\n\n1. \n" },
@@ -197,7 +196,7 @@ window.Jackfield.register((app) => {
               <p class="sm-hint">Pick one or more. Each folder gets its own copy.</p>
               <label v-for="place in places" :key="place.id" class="jf-editor-place">
                 <input type="checkbox" class="sm-check" v-model="selected" :value="place.id" :disabled="place.existing || !!place.outcome">
-                <span><jf-agent :agent="{ ...place, path: shortPath(place.path) }" :title="place.path"></jf-agent><small v-if="place.outcome?.error">{{ place.outcome.error }}</small>
+                <span><jf-agent :agent="{ ...place, path: homePath(place.path) }" :title="place.path"></jf-agent><small v-if="place.outcome?.error">{{ place.outcome.error }}</small>
                   <small v-else-if="place.outcome?.created">Created</small><small v-else-if="place.existing">Already here</small></span>
               </label>
             </div>
@@ -224,7 +223,7 @@ window.Jackfield.register((app) => {
         <aside class="jf-reader-details jf-create-preview" aria-label="What will be created">
           <div><h2>What will be created</h2><p class="sm-hint">Nothing is written until you press Create.</p></div>
           <div v-if="name"><h3 class="sm-cap">In the Skills table</h3><p translate="no">{{ name }}</p></div>
-          <div v-if="payload && targets.length"><h3 class="sm-cap">New files</h3><ul><li v-for="place in targets" :key="place.id"><code translate="no" :title="place.path">{{ shortPath(place.path) }}/{{ name }}/SKILL.md</code></li></ul></div>
+          <div v-if="payload && targets.length"><h3 class="sm-cap">New files</h3><ul><li v-for="place in targets" :key="place.id"><code translate="no" :title="place.path">{{ homePath(place.path) }}/{{ name }}/SKILL.md</code></li></ul></div>
           <div v-if="preview"><h3 class="sm-cap">SKILL.md</h3><pre class="sm-filetext" v-text="preview.content"></pre></div>
           <p v-else-if="previewError" class="state-note err" role="alert">{{ previewError }} <button type="button" class="sm-btn" @click="queuePreview">Retry preview</button></p>
           <p v-else class="sm-hint" role="status">{{ payloadKey ? 'Preparing file preview…' : 'Enter a valid name and description to see the file.' }}</p>
@@ -239,6 +238,6 @@ window.Jackfield.register((app) => {
         <button class="sm-btn sm-btn--accent" type="submit" form="jf-create-form" :disabled="!ready">{{ submitLabel }}</button>
       </div>
     </div>`,
-    setup() { return { layouts, shortPath }; },
+    setup() { return { layouts, homePath }; },
   });
 });

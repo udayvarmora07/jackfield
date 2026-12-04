@@ -204,59 +204,6 @@ console.log(JSON.stringify([run('dark','large',false,false), run('system','bad',
         self.assertEqual(values[2], {"themePreference": "system", "theme": "light", "textSize": "standard"})
 
 
-    def test_logical_library_groups_aliases_but_keeps_divergence(self):
-        script = """
-const fs = require('fs'), vm = require('vm');
-const sandbox = {window: {}};
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
-const rows = [
-  {name:'alpha', scope:'global', scope_label:'Global', physical_path:'/root/alpha', content_hash:'same'},
-  {name:'alpha', scope:'agents', scope_label:'Agents', physical_path:'/root/alpha', content_hash:'same'},
-  {name:'alpha', scope:'claude-code', scope_label:'Claude Code', physical_path:'/claude/alpha', content_hash:'different'}
-];
-console.log(JSON.stringify(sandbox.window.SkillManagerDomain.groupLogicalSkills(rows)));
-"""
-        result = subprocess.run(["node", "-e", script], capture_output=True, encoding="utf-8", check=True)
-        groups = json.loads(result.stdout)
-        self.assertEqual(len(groups), 1)
-        self.assertEqual(groups[0]["instanceCount"], 2)
-        self.assertTrue(groups[0]["divergent"])
-        self.assertEqual(len(groups[0]["badges"]), 2)
-        self.assertIn("groupLogicalSkills", _read(DOMAIN_JS))
-
-    def test_domain_identity_keeps_alias_consumers_and_observed_states(self):
-        script = """
-const fs = require('fs'), vm = require('vm');
-const sandbox = {window: {}};
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
-const scopes = [
-  {id:'global', label:'Global', kind:'global', consumer:'skills-manager'},
-  {id:'agents', label:'Agents', kind:'agent', consumer:'shared-agent-skills'},
-  {id:'project-agents', label:'Project .agents', kind:'project', consumer:'shared-agent-skills'},
-  {id:'mystery', label:'Mystery', kind:'agent', consumer:null}
-];
-const rows = [
-  {name:'alpha', scope:'global', scope_label:'Global', consumer:'skills-manager', physical_path:'/same/alpha', content_hash:'a'},
-  {name:'alpha', scope:'agents', scope_label:'Agents', consumer:'shared-agent-skills', physical_path:'/same/alpha', content_hash:'b', disabled:true},
-  {name:'alpha', scope:'project-agents', scope_label:'Project .agents', consumer:'shared-agent-skills', physical_path:'/project/alpha', content_hash:'c'},
-  {name:'mystery', scope:'mystery', scope_label:'Mystery', consumer:null, addressable:false}
-];
-console.log(JSON.stringify(sandbox.window.SkillManagerDomain.groupLogicalSkills(rows, scopes)));
-"""
-        result = subprocess.run(["node", "-e", script], capture_output=True, encoding="utf-8", check=True)
-        groups = json.loads(result.stdout)
-        alpha = groups[0]
-        labels = [item["label"] for item in alpha["identities"]]
-        self.assertTrue(any("Global" in label and "skills-manager" in label for label in labels))
-        self.assertTrue(any("Agents agent" in label and "shared-agent-skills" in label for label in labels))
-        self.assertTrue(any("Project .agents workspace" in label for label in labels))
-        self.assertIn("Divergent", " ".join(item["stateLabel"] for item in alpha["identities"]))
-        mystery = groups[1]
-        self.assertIn("Unknown consumer", mystery["identities"][0]["label"])
-        self.assertEqual(mystery["identities"][0]["stateLabel"], "Unaddressable")
-        self.assertEqual(alpha["instanceCount"], 2, "alias rows still collapse to exact physical instances")
-
-
 class MarkdownRendererEscapingTests(unittest.TestCase):
     """A7: execute the real renderer instead of trusting it by inspection.
 

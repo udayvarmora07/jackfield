@@ -2,6 +2,87 @@
 "use strict";
 
 window.Jackfield.register((app) => {
+  app.component("copy-comparison", {
+    props: {
+      evidence: { type: Object, required: true },
+      fromLabel: { type: String, required: true },
+      toLabel: { type: String, required: true },
+      reload: { type: Function, required: true },
+    },
+    data() { return { unified: false, retrying: false }; },
+    computed: {
+      errors() { return this.evidence.copies.filter((copy) => copy.error); },
+      preview() { return this.evidence.preview; },
+    },
+    methods: {
+      async retry() {
+        if (this.retrying) return;
+        this.retrying = true;
+        try { await this.reload(); }
+        finally {
+          this.retrying = false;
+          await this.$nextTick();
+          if (document.activeElement === document.body) (this.$refs.retryButton || this.$refs.heading)?.focus();
+        }
+      },
+    },
+    template: `<section class="copy-compare" aria-label="Document comparison">
+      <header class="copy-compare-head">
+        <h3 tabindex="-1" ref="heading">Document comparison</h3>
+        <button v-if="preview?.status === 'changes'" class="btn btn-line btn-sm compare-layout" type="button"
+          :aria-pressed="unified" @click="unified = !unified">Unified view</button>
+      </header>
+      <dl class="compare-identities">
+        <div v-for="(copy, index) in evidence.copies" :key="index">
+          <dt>{{ index === 0 ? fromLabel : toLabel }}</dt>
+          <dd><b>{{ copy.scope }}</b><code v-if="copy.path" translate="no">{{ copy.path }}</code></dd>
+        </div>
+      </dl>
+      <p class="compare-coverage">Preview covers SKILL.md text. Supporting files haven’t been compared here.</p>
+      <div v-if="errors.length" class="compare-error">
+        <ul role="alert"><li v-for="copy in errors" :key="copy.scope"><b>{{ copy.scope }}.</b> {{ copy.error }}</li></ul>
+        <button type="button" class="btn btn-line btn-sm" ref="retryButton" :disabled="retrying" @click="retry()">{{ retrying ? 'Reading…' : 'Retry comparison' }}</button>
+      </div>
+      <p v-else-if="!preview" class="compare-status" role="status">Reading both documents…</p>
+      <p v-else-if="preview.status === 'too-large'" class="compare-status" role="status">These documents exceed the comparison preview limit. Open the individual copies to review their text.</p>
+      <p v-else-if="preview.status === 'same'" class="compare-status" role="status">The returned document text matches.</p>
+      <p v-else-if="preview.status === 'line-endings'" class="compare-status" role="status">Only line endings differ in the returned text.</p>
+      <template v-else>
+        <ul :class="['compare-lines', { unified }]" aria-label="Changed lines with context">
+          <li v-for="(row, index) in preview.rows" :key="index" class="compare-row" :class="{ 'compare-context': row.context }">
+            <template v-for="side in ['before', 'after']" :key="side">
+              <div :class="['compare-line', side, row[side]?.kind || 'gap']" :aria-hidden="row[side] ? null : 'true'">
+                <template v-if="row[side]">
+                  <span class="sr-only">{{ row[side].kind === 'del' ? 'Removed, original line ' : row[side].kind === 'add' ? 'Added, new line ' : 'Context, line ' }}</span>
+                  <span class="compare-number num">{{ row[side].number }}</span>
+                  <span class="compare-sign" aria-hidden="true">{{ row[side].kind === 'del' ? '−' : row[side].kind === 'add' ? '+' : '' }}</span>
+                  <code translate="no">{{ row[side].text }}</code>
+                </template>
+              </div>
+            </template>
+          </li>
+        </ul>
+        <p v-if="preview.omitted" class="compare-status">Showing the first {{ preview.rows.length }} rows. {{ preview.omitted }} more rows omitted.</p>
+        <ai-copy-brief :rows="preview.rows" :from-label="fromLabel" :to-label="toLabel"></ai-copy-brief>
+      </template>
+    </section>`,
+  });
+  app.component("section-jumps", {
+    props: { sections: { type: Array, required: true } },
+    methods: {
+      jumpTo(id) {
+        // The page address already uses the fragment for routing.
+        const heading = document.getElementById(id);
+        if (!heading) return;
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: "start" });
+      },
+    },
+    template: `<div class="section-jumps" role="group" aria-label="On this page">
+      <span aria-hidden="true">On this page</span>
+      <button v-for="[id, label] in sections" :key="id" type="button" class="btn btn-line btn-sm" @click="jumpTo(id)">{{ label }}</button>
+    </div>`,
+  });
   app.component("jf-side-panel", {
     props: ["panel", "focusHeading", "modal"],
     emits: ["primary", "close", "choose-camp", "confirm", "look-again", "open-folder", "open-skill", "why",

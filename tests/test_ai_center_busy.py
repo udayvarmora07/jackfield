@@ -17,10 +17,11 @@ V2 = ROOT / "skillsmgr" / "webui"
 
 SCRIPT = r"""
 const fs=require('fs'),vm=require('vm');
-const ctx={window:{SkillManagerDomain:{api:async()=>({})}},console};
-vm.createContext(ctx);
+const components={},ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:async()=>({})}},console};
+vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});}
+vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'preferences.js'),'utf8'),ctx);
 vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
-const c=ctx.window.SkillsV2AiCenter;
+const c=ctx.components['ai-center'];
 const h=Object.assign(c.data(),{});
 for(const [n,f] of Object.entries(c.methods))h[n]=f.bind(h);
 (async()=>{

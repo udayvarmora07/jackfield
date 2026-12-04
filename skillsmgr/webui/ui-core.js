@@ -1,7 +1,45 @@
 /* Shared shell components. App-specific transitions are handled by app.js. */
 "use strict";
 
+/* Icons: constant, trusted markup. */
+const PATHS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  ok: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  warn: '<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 17v.01"/>',
+  bad: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  off: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+  dash: '<path d="M7 12h10"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+  share: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/>',
+  tools: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  upload: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',
+  auto: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+};
+window.Jackfield.icons = PATHS;
+
 window.Jackfield.register((app) => {
+  app.component("ic", {
+    props: { name: String, cls: { type: String, default: "" } },
+    computed: { path() { return PATHS[this.name] || PATHS.info; } },
+    template: '<svg :class="[\'i\', cls]" viewBox="0 0 24 24" aria-hidden="true" v-html="path"></svg>',
+  });
+  app.component("logo", {
+    props: { agent: Object, size: { type: String, default: "" } },
+    /* The visible agent name also labels the decorative mark or initials. */
+    template: '<span :class="[\'logo\', size]" aria-hidden="true">'
+      + '<span v-if="agent.mark" class="agm" :data-a="agent.mark"></span>'
+      + '<span v-else>{{ agent.initials }}</span></span>',
+  });
   app.component("jf-nav", {
     props: ["activePlace", "attention", "themeLabel", "themeIcon", "blocked", "skillsHero"],
     emits: ["search", "theme", "help"],
@@ -52,9 +90,5 @@ window.Jackfield.register((app) => {
     mounted() { this.timer = setTimeout(() => { this.show = true; }, 300); },
     beforeUnmount() { clearTimeout(this.timer); },
     template: '<div class="jf-placeholder rooms" aria-hidden="true"><div v-if="show" class="skeleton"></div><div v-if="show" class="skeleton"></div><div v-if="show" class="skeleton"></div></div>',
-  });
-  app.component("jf-menu", {
-    props: ["label"],
-    template: '<details class="jf-menu"><summary>{{ label }}</summary><div class="jf-menu-items"><slot></slot></div></details>',
   });
 });

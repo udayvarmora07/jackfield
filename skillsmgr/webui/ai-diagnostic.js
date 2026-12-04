@@ -1,9 +1,7 @@
 /* Discovery, simulation, and selected local trace evidence for one skill. */
 (function () {
   "use strict";
-  const api = window.SkillManagerDomain.api;
-  const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body) });
-  const enc = encodeURIComponent;
+  const { api, post, enc } = window.SkillManagerDomain;
   const TRACE_LIMIT = 512 * 1024;
   const OPEN_CODE_EVENTS = new Set(["step_start", "step_finish", "text", "tool_use", "reasoning"]);
 
@@ -26,7 +24,7 @@
     return [...new Set(skillEvents.map(event => event.part.state.input.id))];
   }
 
-  window.SkillsV2AiDiagnostic = {
+  const AiDiagnostic = {
     props: { copy: Object, agentLabel: String, records: Array, editable: Boolean },
     emits: ["repair"],
     data() { return { agents: [], consumer: this.copy.record.consumer || "", project: "", report: null,
@@ -141,4 +139,7 @@
       </details>
     </div>`,
   };
+  window.Jackfield.register((app) => {
+    app.component("ai-diagnostic", AiDiagnostic);
+  });
 })();

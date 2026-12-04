@@ -10,7 +10,7 @@ class SimulationLabelTests(unittest.TestCase):
     def test_trigger_and_budget_views_keep_native_runtime_limit_visible(self):
         result = run_node(r"""
           vm.runInContext(fs.readFileSync(V2+'/ai-center.js','utf8'),ctx);
-          const component=ctx.window.SkillsV2AiCenter;
+          const component=ctx.components['ai-center'];
           const h=mount(component);
           const template=component.template;
           const trigger=template.split("page==='ai-trigger'")[1].split("page==='ai-")[0];

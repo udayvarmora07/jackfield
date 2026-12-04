@@ -3,13 +3,13 @@
  * explicit "Use this description" action, which goes through the ordinary
  * PATCH edit route (snapshot + Undo in Recovery). */
 (function () {
-  const api = window.SkillManagerDomain.api;
-  const post = (url, body) => api(url, { method: "POST", body: JSON.stringify(body || {}) });
+  const { api, enc } = window.SkillManagerDomain;
+  const post = (url, body) => window.SkillManagerDomain.post(url, body || {});
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
-  const HANDOFF = "skillsmgr-ai-target";
+  const HANDOFF = window.JackfieldPrefs.keys.aiTarget;
   const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
 
-  window.SkillsV2AiCenter = {
+  const AiCenter = {
     props: { page: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object },
     emits: ["changed", "use-draft", "open-source-review", "open-record"],
     data() {
@@ -129,9 +129,11 @@
     methods: {
       /* The page's one-line purpose, from the shared tool catalog, so a page
        * reached with AI off still says what it is for. */
-      toolLede(id) { const item = (window.SkillsV2Model.toolItems || []).find((t) => t.id === id); return item ? item.text : ""; },
+      toolItem(id) { return (window.SkillsV2Model.toolItems || []).find((t) => t.id === id); },
+      toolName(id) { return this.toolItem(id)?.name || ""; },
+      toolLede(id) { return this.toolItem(id)?.text || ""; },
       pct,
-      fmt(n) { return n == null ? "–" : Number(n).toLocaleString(); },
+      fmt(n) { return n == null ? "–" : window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
       relationTone(r) { return { "same-purpose": "bad", overlapping: "warn", uncertain: "note", distinct: "ok" }[r] || "off"; },
       relationLabel(r) { return { "same-purpose": "Same purpose", overlapping: "Overlapping", uncertain: "Uncertain: depends on order", distinct: "Distinct", unknown: "No clear answer" }[r] || r; },
       actionLabel(a) { return { merge: "Merge them", "narrow-descriptions": "Sharpen both descriptions", "keep-both": "Keep both as they are", review: "Answers disagreed: review yourself" }[a] || a; },
@@ -152,7 +154,7 @@
       async runBudget() { if (this.busy || !this.previewCurrent("budgetEstimate", this.budgetBody(true))) return; const r = await this.guard(() => post("/api/ai/fit-budget", this.budgetBody(false))); if (r) { this.budget = r; this.budgetEstimate = null; this.load(); } },
       async applyShort(p) {
         if (!confirm("Replace the description of " + p.name + " in " + this.budget.scope + " with the shorter version? A snapshot of the current file is kept.")) return;
-        const ok = await this.guard(() => api("/api/skills/" + encodeURIComponent(p.name) + "?scope=" + encodeURIComponent(this.budget.scope), { method: "PATCH", body: JSON.stringify({ description: p.proposed }) }));
+        const ok = await this.guard(() => api("/api/skills/" + enc(p.name) + "?scope=" + enc(this.budget.scope), { method: "PATCH", body: JSON.stringify({ description: p.proposed }) }));
         if (ok) { this.appliedNames.push(p.name); this.note = "Saved " + p.name + ". The previous version is in Recovery → history."; this.$emit("changed"); }
       },
       async localToolRequest(fn, current) {
@@ -284,7 +286,7 @@
       async cancelConciseReview(result) {
         const review = result && result.review;
         if (!review || !review.review_id || review.review_state !== "pending") return;
-        try { await api("/api/source-updates/reviews/" + encodeURIComponent(review.review_id), { method: "DELETE" }); }
+        try { await api("/api/source-updates/reviews/" + enc(review.review_id), { method: "DELETE" }); }
         catch (e) { this.error = "Could not cancel an unused review: " + ((e && e.message) || String(e)); }
       },
       clearConciseProposal() {
@@ -479,7 +481,7 @@
       async openRun(id) {
         const request = ++this.historyRequest;
         this.historyBusy = true; this.historyError = ""; this.pastRun = null;
-        try { const r = await api("/api/ai/runs/" + encodeURIComponent(id)); if (request === this.historyRequest) this.pastRun = r; }
+        try { const r = await api("/api/ai/runs/" + enc(id)); if (request === this.historyRequest) this.pastRun = r; }
         catch (e) { if (request === this.historyRequest) this.historyError = e.message || String(e); }
         finally { if (request === this.historyRequest) this.historyBusy = false; }
       },
@@ -490,7 +492,7 @@
         this.savedBusy = false;
         if (!scope) return;
         this.savedBusy = true;
-        try { const r = await api("/api/ai/prompt-sets/" + encodeURIComponent(scope)); if (request === this.savedRequest) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; } }
+        try { const r = await api("/api/ai/prompt-sets/" + enc(scope)); if (request === this.savedRequest) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; } }
         catch (e) { if (request === this.savedRequest) this.savedError = e.message || String(e); }
         finally { if (request === this.savedRequest) this.savedBusy = false; }
       },
@@ -533,7 +535,7 @@
       async runImprove() { if (this.busy || !this.previewCurrent("improveEstimate", this.improveBody(true))) return; const r = await this.guard(() => post("/api/ai/improve-description", this.improveBody(false))); if (r) { this.improve = r; this.improveEstimate = null; this.load(); } },
       async applyCandidate(c) {
         if (!confirm("Replace the description of " + this.improve.name + " in " + this.improve.scope + "? A snapshot of the current file is kept and you can restore it from Recovery.")) return;
-        const ok = await this.guard(() => api("/api/skills/" + encodeURIComponent(this.improve.name) + "?scope=" + encodeURIComponent(this.improve.scope), { method: "PATCH", body: JSON.stringify({ description: c.description }) }));
+        const ok = await this.guard(() => api("/api/skills/" + enc(this.improve.name) + "?scope=" + enc(this.improve.scope), { method: "PATCH", body: JSON.stringify({ description: c.description }) }));
         if (ok) { this.applied = c.description; this.note = "Description saved. The previous version is in Recovery → history."; this.$emit("changed"); }
       },
     },
@@ -585,7 +587,7 @@
       </template>
 
       <template v-else-if="!configured && settings && page !== 'ai-conflicts' && page !== 'ai-port' && page !== 'ai-explain'">
-        <h1 class="h1" id="h1" tabindex="-1">{{ {'ai-concise':'Shorten a skill','ai-explain':'Explain risk findings','ai-port':'Porting notes','ai-ask':'Ask your library','ai-draft':'Draft a skill','ai-profile':'Suggest a profile','ai-trigger':'Trigger test','ai-improve':'Improve a description','ai-overlap':'Overlap check','ai-budget':'Fit the listing budget','ai-evals':'Does it help?','ai-ablate':'Does it earn its place?','ai-conflicts':'Contradiction check'}[page] || 'AI assist' }}</h1>
+        <h1 class="h1" id="h1" tabindex="-1">{{ toolName(page) || 'AI assist' }}</h1>
         <p class="lede">{{ toolLede(page) }}</p>
         <section class="card tp-panel ai-off" aria-labelledby="ai-off-h">
           <h2 id="ai-off-h">Connect a model to use this tool</h2>
@@ -1135,7 +1137,7 @@
       </section>
     </div>`,
   };
-  window.SkillsV2AiCopyBrief = {
+  const AiCopyBrief = {
     props: { rows: Array, fromLabel: String, toLabel: String },
     data() { return { estimate: null, result: null, key: "", busy: false, error: "" }; },
     computed: {
@@ -1179,7 +1181,7 @@
 
   /* Paired trial statistics (skillsmgr/trial_stats.py). "Inconclusive" is a
    * real answer: the interval includes zero or there were too few trials. */
-  window.SkillsV2TrialStats = {
+  const TrialStats = {
     props: { stats: Object, title: String, labels: Object, numbered: Boolean },
     computed: {
       verdict() { return { helps: ["ok", "Helps"], hurts: ["bad", "Worse"], inconclusive: ["warn", "Inconclusive"],
@@ -1202,7 +1204,7 @@
     </div>`,
   };
 
-  window.SkillsV2AiCompare = {
+  const AiCompare = {
     props: { reviewId: String, example: String },
     data() { return { cases: [{ prompt: this.example || "", contains: "", not_contains: "" }], without: false, comparisonModel: "", trials: 3,
       busy: false, error: "", estimate: null, result: null, key: "" }; },
@@ -1243,7 +1245,7 @@
         if (!id || this.busy) return;
         this.busy = true; this.error = "";
         try {
-          const evidence = await api(`/api/ai/runs/${encodeURIComponent(id)}`);
+          const evidence = await api(`/api/ai/runs/${enc(id)}`);
           const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2) + "\n"], {type: "application/json"}));
           const link = document.createElement("a");
           link.href = url; link.download = id + ".json"; link.click();
@@ -1291,19 +1293,26 @@
       </template>
     </details>`,
   };
+  window.Jackfield.register((app) => {
+    app.component("ai-center", AiCenter);
+    app.component("ai-copy-brief", AiCopyBrief);
+    app.component("trial-stats", TrialStats);
+    app.component("ai-compare", AiCompare);
+  });
 })();
 
 /* "Explain with AI" inside an install or update review (docs/39 A5). Every
  * claim shown quotes the file it names; risk opinions never change findings. */
 (function () {
-  const api = window.SkillManagerDomain.api;
-  const post = (url, body) => api(url, { method: "POST", body: JSON.stringify(body || {}) });
-  window.SkillsV2AiBriefing = {
+  const { api } = window.SkillManagerDomain;
+  const post = (url, body) => window.SkillManagerDomain.post(url, body || {});
+  const AiBriefing = {
     props: { kind: String, reviewId: String },
     data() { return { configured: null, busy: false, error: "", estimate: null, brief: null }; },
     watch: { reviewId() { this.estimate = null; this.brief = null; this.error = ""; } },
     async mounted() { try { this.configured = !!(await api("/api/ai/settings")).configured; } catch (e) { this.configured = false; } },
     methods: {
+      fmt(n) { return window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
       body(estimate) { return { kind: this.kind, review_id: this.reviewId, estimate }; },
       async run(estimate) {
         this.busy = true; this.error = "";
@@ -1323,7 +1332,7 @@
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working…</p>
       <div v-if="estimate" class="ai-confirm">
         <p v-for="(line,i) in estimate.egress" :key="i" class="tp-fine">{{ line }}</p>
-        <p class="tp-fine">At most about {{ estimate.run.estimated_input_tokens.toLocaleString() }} tokens to {{ estimate.run.model }}.</p>
+        <p class="tp-fine">At most about {{ fmt(estimate.run.estimated_input_tokens) }} tokens to {{ estimate.run.model }}.</p>
         <div class="tp-acts"><button class="btn btn-ink btn-sm" :disabled="busy" @click="run(false)">Send and explain</button><button class="btn btn-line btn-sm" :disabled="busy" @click="estimate=null">Cancel</button></div>
       </div>
       <div v-if="brief" aria-live="polite" class="ai-brief-body">
@@ -1341,4 +1350,7 @@
       </div>
     </section>`,
   };
+  window.Jackfield.register((app) => {
+    app.component("ai-briefing", AiBriefing);
+  });
 })();

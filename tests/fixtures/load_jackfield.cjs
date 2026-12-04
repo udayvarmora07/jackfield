@@ -8,8 +8,13 @@ module.exports = function loadJackfield(context, entry) {
     state: null,
     replaceState(_state, _title, href) { context.location.hash = href; },
   };
-  for (const file of ['state.js', 'router.js', 'palette.js', 'app.js']) {
-    const source = path.join(path.dirname(entry), file);
+  // Everything index.html loads after the libraries the tests supply themselves.
+  const webui = path.dirname(entry);
+  const html = fs.readFileSync(path.join(webui, 'index.html'), 'utf8');
+  const files = [...html.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1])
+    .filter((file) => !file.startsWith('static/') && !['domain.js', 'model.js'].includes(file));
+  for (const file of files) {
+    const source = path.join(webui, file);
     vm.runInContext(fs.readFileSync(source, 'utf8'), context, { filename: source });
   }
 };

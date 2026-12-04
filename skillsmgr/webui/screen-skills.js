@@ -25,7 +25,6 @@ window.Jackfield.register((app) => {
       attentionCount: Number,
       attentionDetail: String,
       sheetViewport: Boolean,
-      batchLimit: { type: Number, required: true },
     },
     emits: ["select", "primary", "open-skill", "close-panel", "manage-agents", "first-launch-done",
       "refresh", "view-change", "tracking-action", "choose-camp", "confirm", "look-again",
@@ -37,14 +36,14 @@ window.Jackfield.register((app) => {
     },
     computed: {
       filtered() {
-        const words = this.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const { wordsOf, matches } = window.Jackfield.palette, words = wordsOf(this.query);
         const result = this.rows.filter((row) => {
           if (this.onlyAttention && !row.attention) return false;
-          const text = [row.name, row.description, row.category, row.presentIn].join(" ").toLowerCase();
-          return words.every((word) => text.includes(word));
+          return matches([row.name, row.description, row.category, row.presentIn].join(" "), words);
         });
         return result.sort((a, b) => this.compareRows(a, b));
       },
+      batchLimit() { return window.SkillsV2Model.BATCH_LIMIT; },
       visibleRows() { return this.filtered.slice(0, this.limit); },
       closeName() {
         if (!this.query || this.filtered.length) return null;

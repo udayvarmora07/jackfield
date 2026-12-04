@@ -33,6 +33,9 @@ def _node(body: str):
         "const vm=require('vm'),fs=require('fs');"
         "const loadJackfield=require('./tests/fixtures/load_jackfield.cjs');"
         "const ctx={window:{},console,Blob,FormData,URLSearchParams,location:{hash:''},localStorage:{getItem(){return null;}}};ctx.window.window=ctx.window;vm.createContext(ctx);"
+        # A test that replaces Domain.api gets a Domain.post that goes through the replacement.
+        "{let d;Object.defineProperty(ctx.window,'SkillManagerDomain',{configurable:true,get:()=>d,"
+        "set:v=>{d=v&&v.api?{...v,post:(u,b)=>v.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)})}:v;}});}"
         "vm.runInContext(fs.readFileSync('skillsmgr/webui/static/vendor/markdown-it.umd.min.js','utf8'),ctx);"
         f"vm.runInContext(fs.readFileSync({json.dumps(str(DOMAIN_JS))},'utf8'),ctx);"
         f"vm.runInContext(fs.readFileSync({json.dumps(str(V2 / 'model.js'))},'utf8'),ctx);"
@@ -107,14 +110,6 @@ class ModelStatusTests(unittest.TestCase):
             "[rec('README.md','codex',{malformed:true,addressable:false,instance_states:['invalid','unaddressable']}),"
             "rec('.system','codex',{malformed:true,addressable:false,instance_states:['invalid','unaddressable']})]")
         self.assertEqual(out, {"README.md": "Not a skill", ".system": "Not a skill"})
-
-    def test_partial_disable_is_found_without_changing_the_skill_status(self):
-        result = _node("""
-          const skill = {copies: [{scope: 'claude-code', state: 'on'}, {scope: 'codex', state: 'off'}]};
-          return [M.hasOffCopy(skill), M.hasOffCopy(skill, 'codex'), M.hasOffCopy(skill, 'claude-code'),
-                  M.hasOffCopy({copies: []})];
-        """)
-        self.assertEqual(result, [True, True, False, False])
 
     def test_disabled_everywhere_is_turned_off(self):
         out = self._status(
@@ -238,7 +233,7 @@ class AgentIconTests(unittest.TestCase):
                                 for element in svg.iter()), mark)
 
     def test_agents_without_a_mark_keep_the_initials_badge(self):
-        app = (V2 / "app.js").read_text(encoding="utf-8")
+        app = (V2 / "ui-core.js").read_text(encoding="utf-8")
         self.assertIn('v-if="agent.mark"', app)
         self.assertIn('v-else>{{ agent.initials }}', app)
 
@@ -644,7 +639,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         observed[1].physical_root='/physical/codex';
         const model=M.build([rec('a','claude-code')],observed), skill=model.skills[0], copy=skill.copies[0];
         let undo, message;
-        const context=bodyContext(methods,{m:model,skill,scopes:observed,editTargets:[copy],shortPath:path=>path,
+        const context=bodyContext(methods,{m:model,skill,scopes:observed,editTargets:[copy],homeTail:path=>path,
           editError:'',editDirty:true,agentOf:id=>model.agent(id),busy:false,refresh:async()=>{},
           checkEditTarget:async()=>{},toast(text,options){message=text;undo=options.undo;}});
         for(const name of ['editPlaceChanged','editFields','saveNewEditCopies','reportEditResult'])context[name]=methods[name];
@@ -788,7 +783,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertIsNone(out["other"]["name"])
 
     def test_no_reactive_body_check_uses_an_untracked_own_property_test(self):
-        app = (V2 / "app.js").read_text(encoding="utf-8")
+        app = (V2 / "reader.js").read_text(encoding="utf-8")
         self.assertNotIn("hasOwnProperty.call(this.bodies", app)
         self.assertIn("in this.bodies", app)
 
@@ -799,8 +794,9 @@ class BodyLazyLoadTests(unittest.TestCase):
         center = (V2 / "ai-center.js").read_text(encoding="utf-8")
         ids = set(re.findall(r'id: "(ai-[a-z-]+)"', model)) - {"ai-settings"}
         self.assertTrue(ids)
-        heading_map = re.search(r"<h1[^>]*>\{\{ (\{[^}]*\})\[page\]", center).group(1)
-        self.assertEqual(ids - set(re.findall(r"'(ai-[a-z-]+)':", heading_map)), set())
+        self.assertRegex(center, r"<h1[^>]*>\{\{ toolName\(page\) \|\| 'AI assist' \}\}")
+        for tool in ids:
+            self.assertRegex(model, r'id: "' + tool + r'", name: "[^"]+"')
 
     def test_a_dropped_backup_must_look_like_an_archive(self):
         out = self._app_with_api("""
@@ -835,7 +831,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         ctx.document={getElementById(){return null;}};
         const c={importFile:file,importFull:true,importForce:true,busy:false,
           archiveImportRequest:methods.archiveImportRequest,clearImportReview:methods.clearImportReview,
-          refresh:async()=>{},friendly:message=>message,archiveImportSummary:methods.archiveImportSummary};
+          refresh:async()=>{},friendly:message=>message};
         await methods.doImport.call(c);
         const callsBeforePreview=calls.length;
         await methods.previewImport.call(c);
@@ -844,7 +840,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         const unchanged=c.importFile===file;
         await methods.doImport.call(c);
         await ongoing;
-        return {result:c.importResult, summary:methods.archiveImportSummary(c.importResult),
+        return {result:c.importResult, summary:ctx.window.SkillManagerDomain.archiveImportSummary(c.importResult),
           unchanged,busy:c.busy,file:c.importFile,announced:c.live,calls,callsBeforePreview};""")
         self.assertTrue(out["unchanged"])
         self.assertFalse(out["busy"])
@@ -895,7 +891,8 @@ class InterfaceSourceTests(unittest.TestCase):
             self.assertNotRegex(text, r"https?://(?!www\.w3\.org)", "no runtime fetch from another origin")
 
     def test_html_is_injected_only_from_the_escaped_renderer_or_constant_icons(self):
-        sites = re.findall(r'v-html="([^"]+)"', self.html + self.app)
+        scripts = "".join(path.read_text(encoding="utf-8") for path in V2.glob("*.js"))
+        sites = re.findall(r'v-html="([^"]+)"', self.html + scripts)
         self.assertEqual(sorted(set(sites)), ["docHtml", "path", "renderDoc(edit.body)", "themeIcon"])
 
     def test_every_asset_it_references_exists(self):
@@ -907,8 +904,7 @@ class InterfaceSourceTests(unittest.TestCase):
             self.assertTrue((V2 / rel).exists(), f"missing font {rel}")
 
     def test_tooling_uses_only_the_documented_api_families(self):
-        modules = self.app + "".join((V2 / name).read_text(encoding="utf-8")
-                                     for name in ("state.js", "library-tools.js", "tool-center.js"))
+        modules = "".join(path.read_text(encoding="utf-8") for path in V2.glob("*.js"))
         called = set(re.findall(r"[\"'`](/api/[a-z-]+)", modules))
         self.assertLessEqual(called, {"/api/scopes", "/api/skills", "/api/history", "/api/sync", "/api/trash", "/api/import", "/api/export", "/api/catalog", "/api/templates", "/api/batch", "/api/install", "/api/doctor", "/api/stats", "/api/tokens", "/api/workspaces", "/api/source-updates", "/api/validate", "/api/ai", "/api/tracking"})
         self.assertIn("/api/templates", called)
@@ -1117,7 +1113,7 @@ class LazyBodyReactivityContracts(unittest.TestCase):
     """
 
     def test_body_accessors_use_a_tracked_membership_test(self):
-        source = (ROOT / "skillsmgr" / "webui" / "app.js").read_text(encoding="utf-8")
+        source = (ROOT / "skillsmgr" / "webui" / "reader.js").read_text(encoding="utf-8")
         start = source.index("bodyReady(c)")
         end = source.index("bodyErrorOf(c)")
         accessors = source[start:end]

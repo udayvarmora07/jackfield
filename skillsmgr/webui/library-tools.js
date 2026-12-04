@@ -1,12 +1,12 @@
 /* Exact-instance operations for the existing v2 library. No inferred targets. */
 (function () {
   "use strict";
-  const { api } = window.SkillManagerDomain;
-  const request = (url, payload) => api(url, { method: "POST", body: JSON.stringify(payload) });
+  const { post } = window.SkillManagerDomain;
+  const request = (url, payload) => post(url, payload);
   const key = (r) => JSON.stringify([r.name, r.scope, r.physical_path || r.path || ""]);
   const exact = (r) => ({ name: r.name, scope: r.scope, path: r.path || r.physical_path || "", physical_path: r.physical_path || r.path || "" });
 
-  window.SkillsV2LibraryTools = {
+  const LibraryTools = {
     props: { records: Array, scopes: Array, catalog: Object },
     emits: ["changed", "catalog-changed", "inspect", "source", "removed"],
     data() { return { selected: [], cap: 200, busy: false, error: "", result: null, notice: "", operation: "", frozen: [], excluded: [], plan: null, planPayload: null, targets: [], force: false, tags: "", tagOperation: "add", profile: "", profileChoice: "", profileBase: null, opener: null, sequence: 0, query: "", scopeFilter: "all", tagFilter: "" }; },
@@ -117,4 +117,7 @@
         </dialog>
       </section>`,
   };
+  window.Jackfield.register((app) => {
+    app.component("library-tools", LibraryTools);
+  });
 })();

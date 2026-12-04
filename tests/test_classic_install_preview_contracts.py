@@ -23,7 +23,7 @@ TOOL_CENTER = ROOT / "skillsmgr" / "webui" / "tool-center.js"
 class ActiveInstallPreviewTests(unittest.TestCase):
     def test_runner_requires_matching_preview_before_run(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{source:'owner/repo'});
+          const h=mount(ctx.components['tool-center'],{source:'owner/repo'});
           handler=async()=>({command:'npx skills add owner/repo -g'});
           await h.runRunner(true);const before=calls.length;
           await h.runRunner(false);const preview=h.runnerPreview;
@@ -44,7 +44,7 @@ class ActiveInstallPreviewTests(unittest.TestCase):
 
     def test_failed_preview_never_authorizes_run(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{source:'owner/repo'});
+          const h=mount(ctx.components['tool-center'],{source:'owner/repo'});
           handler=async()=>{throw Error('network down')};
           await h.runRunner(false);await h.runRunner(true);
           return {count:calls.length,preview:h.runnerPreview,error:h.error,busy:h.busy};
@@ -53,7 +53,7 @@ class ActiveInstallPreviewTests(unittest.TestCase):
 
     def test_bridge_evidence_is_separate_from_actual_command_and_optional(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{source:'owner/repo/skill',tab:'runner'});
+          const h=mount(ctx.components['tool-center'],{source:'owner/repo/skill',tab:'runner'});
           handler=async(_url,opts)=>JSON.parse(opts.body).preview
             ? {command:'different bridge command',registry:{may_install:false,eligibility_status:'unverified-offline',blockers:['unverified'],audit_links:[]}}
             : {command:'actual runner command'};
@@ -69,7 +69,7 @@ class ActiveInstallPreviewTests(unittest.TestCase):
 
     def test_repreview_failure_clears_previous_authorization(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{source:'owner/repo',tab:'runner'});
+          const h=mount(ctx.components['tool-center'],{source:'owner/repo',tab:'runner'});
           handler=async()=>({command:'command',registry:{blockers:['unverified'],may_install:false}});
           await h.runRunner(false);
           handler=async()=>{throw Error('failed again')};
@@ -80,7 +80,7 @@ class ActiveInstallPreviewTests(unittest.TestCase):
 
     def test_tab_change_discards_pending_preview_and_audit_links_are_restricted(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{source:'owner/repo',tab:'runner'});
+          const h=mount(ctx.components['tool-center'],{source:'owner/repo',tab:'runner'});
           let finish;handler=()=>new Promise(r=>finish=r);
           const pending=h.runRunner(false);h.switchInstallTab('registry');finish({command:'old'});
           await tick();finish({registry:{blockers:[]}});await pending;
@@ -92,7 +92,7 @@ class ActiveInstallPreviewTests(unittest.TestCase):
 
     def test_workspace_enter_does_not_duplicate_inflight_request(self):
         out = run_node(r"""
-          const h=mount(ctx.window.SkillsV2ToolCenter,{page:'workspaces'});
+          const h=mount(ctx.components['tool-center'],{page:'workspaces'});
           let finish;handler=()=>new Promise(r=>finish=r);
           const first=h.loadWorkspace();await h.loadWorkspace();finish({managed_roots:[]});await first;
           return {count:calls.length,workspace:h.workspace,loading:h.loading.workspace};

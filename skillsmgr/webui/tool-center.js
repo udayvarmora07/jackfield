@@ -1,14 +1,14 @@
 /* Production v2 tools. All server-provided content is rendered as text. */
 (function () {
-  const api = window.SkillManagerDomain.api;
+  const { api, enc } = window.SkillManagerDomain;
 
   const json = (body) => ({method:'POST', body:JSON.stringify(body)});
 
-  const enc = encodeURIComponent;
-  function stored(key,fallback){try{return localStorage.getItem(key)||fallback}catch(e){return fallback}}
-  function remember(key,value){try{localStorage.setItem(key,value);return true}catch(e){return false}}
+  const Prefs=window.JackfieldPrefs;
+  const stored=(name,fallback)=>Prefs.read(name)||fallback;
+  const PREFERENCE_LABELS={system:'System',light:'Light',dark:'Dark',standard:'Standard',large:'Large','en-US':'English (US)','en-GB':'English (UK)','en-IN':'English (India)'};
   const SCAN_MODES=['off','static','llm'];
-  const BASELINE_KEY='skillsmgr-document-baseline-v1';
+  const BASELINE_KEY=Prefs.keys.documentBaseline;
   const BASELINES=window.SkillsV2Model.documentBaseline;
   const DOCTOR_INDEX_CHECKS = [
     ['orphan_dirs', 'Skills missing from the index'],
@@ -46,7 +46,7 @@
 
   const { toolGroups: TOOL_GROUPS, toolItems: TOOL_ITEMS } = window.SkillsV2Model;
 
-  window.SkillsV2ToolCenter = {
+  const ToolCenter = {
     props: {page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
     emits:['tool-group','changed','inspect','preference','use-draft','open-source-review','source-review-consumed','open-record','retry-tracking'],
     data() { return {
@@ -57,8 +57,8 @@
       quality:null,severity:'all',search:'',report:null,reportKind:'',validateTarget:'',validationName:'',validationScope:'global',windowSize:'claude',project:'',projectRoots:[],projectCatalog:null,workspace:null,consumer:'',
       doctorReport:null,doctorDetailsOpen:false,
       documentBaseline:null,baselineRaw:null,baselineError:'',baselineMessage:'',baselineSaving:false,discoveryName:'',
-      systemDark:matchMedia('(prefers-color-scheme: dark)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, theme:stored('skillsmgr-theme','system'),size:stored('skillsmgr-text-size','standard'),locale:stored('skillsmgr-locale','system'),
-      profileFilter:'',profileExtra:'',chosen:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('skillsmgr-history-name',''),externalScan:SCAN_MODES.includes(stored('skillsmgr-external-scan','off'))?stored('skillsmgr-external-scan','off'):'off',historyScope:stored('skillsmgr-history-scope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
+      systemDark:matchMedia('(prefers-color-scheme: dark)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, theme:Prefs.get('theme'),size:Prefs.get('textSize'),locale:Prefs.get('locale'),prefs:Prefs.choices,preferenceLabels:PREFERENCE_LABELS,
+      profileFilter:'',profileExtra:'',chosen:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('historyName',''),externalScan:SCAN_MODES.includes(stored('externalScan','off'))?stored('externalScan','off'):'off',historyScope:stored('historyScope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
     };
        },
     computed:{
@@ -178,7 +178,7 @@
       this.snapshots=null;
       }, chosen(){this.sequence++;this.retireSource();
       this.snapshots=null;
-      }, historyName(v){remember('skillsmgr-history-name',v)}, historyScope(v){remember('skillsmgr-history-scope',v)}},
+      }, historyName(v){Prefs.write('historyName',v)}, historyScope(v){Prefs.write('historyScope',v)}},
     methods:{
       loadPageEvidence(page) {
         if (page === 'source-update' && this.sourceReviewHandoff) {
@@ -409,7 +409,7 @@
       scanStatus(e){return {completed:'Scanned',incomplete:'Partial scan',unavailable:'Not available',timeout:'Timed out',error:'Scan failed'}[e.status]||'Unknown'},
       scanTone(e){if(e.status==='completed')return (e.findings||[]).length?'warn':'ok';return e.status==='incomplete'?'warn':'off'},
       scanSeverity(s){return ['CRITICAL','HIGH'].includes(String(s).toUpperCase())?'bad':'warn'},
-      preference(key,value){if(!remember(key,value)){this.error='Browser storage is unavailable; preferences could not be saved.';return;}
+      preference(name,value){if(!Prefs.write(name,value)){this.error='Browser storage is unavailable; preferences could not be saved.';return;}
       this.$emit('preference')},
       async maintain(which){if(!confirm((which==='rebuild'?'Rebuild':'Resync')+' the index from the filesystem?'))return;
       await this.task(async()=>{this.result=await api('/api/'+which,{method:'POST'});
@@ -1002,9 +1002,9 @@ ${scanPanel('(review.inspection||{}).external_scan')}
         <section class="card tp-panel" aria-labelledby="tp-ap-h">
           <h2 id="tp-ap-h">Appearance</h2>
           <div class="tp-set">
-            <div class="tp-set-row"><label for="tp-theme"><b>Theme</b><small>System follows your OS (currently {{systemDark?'dark':'light'}}).</small></label><select id="tp-theme" class="field" aria-label="Theme" v-model="theme" @change="preference('skillsmgr-theme',theme)"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-            <div class="tp-set-row"><label for="tp-size"><b>Text size</b><small>Large raises every text size in the app by about 13%.</small></label><select id="tp-size" class="field" aria-label="Text size" v-model="size" @change="preference('skillsmgr-text-size',size)"><option value="standard">Standard</option><option value="large">Large</option></select></div>
-            <div class="tp-set-row"><label for="tp-loc"><b>Regional format</b><small>Numbers and dates: <span class="num">{{localePreview}}</span>. Does not translate the interface.</small></label><select id="tp-loc" class="field" aria-label="Regional format" v-model="locale" @change="preference('skillsmgr-locale',locale)"><option value="system">System</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India)</option></select></div>
+            <div class="tp-set-row"><label for="tp-theme"><b>Theme</b><small>System follows your OS (currently {{systemDark?'dark':'light'}}).</small></label><select id="tp-theme" class="field" aria-label="Theme" v-model="theme" @change="preference('theme',theme)"><option v-for="choice in prefs.theme" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
+            <div class="tp-set-row"><label for="tp-size"><b>Text size</b><small>Large raises every text size in the app by about 13%.</small></label><select id="tp-size" class="field" aria-label="Text size" v-model="size" @change="preference('textSize',size)"><option v-for="choice in prefs.textSize" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
+            <div class="tp-set-row"><label for="tp-loc"><b>Regional format</b><small>Numbers and dates: <span class="num">{{localePreview}}</span>. Does not translate the interface.</small></label><select id="tp-loc" class="field" aria-label="Regional format" v-model="locale" @change="preference('locale',locale)"><option v-for="choice in prefs.locale" :key="choice" :value="choice">{{preferenceLabels[choice]}}</option></select></div>
           </div>
           <p class="tp-fine">Reduced motion is {{reducedMotion?'on':'off'}} in your OS; animations follow it automatically.</p>
         </section>
@@ -1012,7 +1012,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
           <h2 id="tp-sc-h">Security scanner</h2>
           <p class="tp-fine">Optionally run NVIDIA SkillSpector on a skill while you review a registry fetch or an update. Its findings are shown beside the review and never block or allow anything. It must be installed separately (<code>uv tool install skillspector</code>).</p>
           <div class="tp-set">
-            <div class="tp-set-row"><label for="tp-scan"><b>Scan during reviews</b><small v-if="externalScan==='off'">Off. Nothing extra runs.</small><small v-else-if="externalScan==='static'">Pattern checks on this machine. Dependency names the skill declares may be sent to api.osv.dev.</small><small v-else>Adds SkillSpector's LLM review with your own key. Skill file contents are sent to that provider.</small></label><select id="tp-scan" class="field" aria-label="Scan during reviews" v-model="externalScan" @change="preference('skillsmgr-external-scan',externalScan)"><option value="off">Off</option><option value="static">Static checks</option><option value="llm">Static + your LLM key</option></select></div>
+            <div class="tp-set-row"><label for="tp-scan"><b>Scan during reviews</b><small v-if="externalScan==='off'">Off. Nothing extra runs.</small><small v-else-if="externalScan==='static'">Pattern checks on this machine. Dependency names the skill declares may be sent to api.osv.dev.</small><small v-else>Adds SkillSpector's LLM review with your own key. Skill file contents are sent to that provider.</small></label><select id="tp-scan" class="field" aria-label="Scan during reviews" v-model="externalScan" @change="preference('externalScan',externalScan)"><option value="off">Off</option><option value="static">Static checks</option><option value="llm">Static + your LLM key</option></select></div>
           </div>
           <p v-if="externalScan==='llm'" class="tp-fine">Bring your own key: set <code>SKILLSPECTOR_PROVIDER</code> and that provider's key (for example <code>ANTHROPIC_API_KEY</code>) in the terminal before starting <code>jackfield webui</code>. The key is passed only to SkillSpector, only for scans you ask for, and is never stored or shown here.</p>
         </section>
@@ -1119,4 +1119,7 @@ ${scanPanel('sourceReview.external_scan')}
       </div>
     </section>`
   };
+  window.Jackfield.register((app) => {
+    app.component("tool-center", ToolCenter);
+  });
 })();
