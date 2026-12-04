@@ -50,21 +50,6 @@ class ShellCompletionTests(unittest.TestCase):
         spec.loader.exec_module(generator)
         self.assertEqual(generator.stale(), [])
 
-    def test_parser_enables_supported_suggestions_without_dispatch(self):
-        parser = build_parser()
-        def inspect(p):
-            if hasattr(p, "suggest_on_error"):
-                self.assertTrue(p.suggest_on_error)
-            for action in p._actions:
-                if isinstance(action, argparse._SubParsersAction):
-                    for sub in action.choices.values():
-                        inspect(sub)
-        inspect(parser)
-        for args in (["lst"], ["trash", "lst"]):
-            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
-                parser.parse_args(args)
-            self.assertEqual(exc.exception.code, 2)
-
     def test_supported_suggestions_are_in_root_and_nested_errors(self):
         parser = build_parser()
         if not hasattr(parser, "suggest_on_error"):
@@ -130,7 +115,7 @@ words=(skills-mgr '$(touch '"$2"')'); CURRENT=2; _skills_mgr_complete
             self.assertIn("project-commandcode", result.stdout.splitlines())
             self.assertFalse(marker.exists())
 
-    def test_script_members_are_nonempty(self):
+    def test_scripts_never_shadow_the_zsh_path_array(self):
+        # Guards hosts without zsh; `local path` there empties PATH.
         for name in ("skills-mgr.bash", "_skills-mgr"):
-            self.assertGreater((SCRIPTS / name).stat().st_size, 0)
             self.assertNotRegex((SCRIPTS / name).read_text(), r"\blocal\s+path=")

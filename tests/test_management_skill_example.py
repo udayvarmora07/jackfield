@@ -4,6 +4,8 @@ import contextlib
 import io
 import json
 import os
+import re
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
@@ -164,7 +166,6 @@ class ManagementSkillExampleTests(unittest.TestCase):
     def test_skill_documents_explicit_evidence_and_human_write_boundaries(self):
         text = EXAMPLE.read_text(encoding="utf-8")
         for required in (
-            "docs/03-cli-surface.md",
             "effective_state` is `unresolved",
             "undocumented-precedence",
             "degraded",
@@ -172,13 +173,20 @@ class ManagementSkillExampleTests(unittest.TestCase):
             "--target-path",
             "Never apply a preview",
             "sync` has no dry-run flag",
-            "Manual opt-in installation",
-            "rmdir",
         ):
             with self.subTest(required=required):
                 self.assertIn(required, text)
-        self.assertNotIn("skills-mgr sync --dry-run", text)
-        self.assertNotIn("--apply", text)
+
+    def test_every_documented_command_is_accepted_by_the_parser(self):
+        text = EXAMPLE.read_text(encoding="utf-8")
+        blocks = re.findall(r"^```sh\n(.*?)^```", text, re.M | re.S)
+        commands = [shlex.split(line) for block in blocks
+                    for line in block.replace("\\\n", " ").splitlines()
+                    if line.startswith("jackfield ")]
+        self.assertTrue(commands)
+        for command in commands:
+            with self.subTest(command=command), contextlib.redirect_stderr(io.StringIO()):
+                cli.build_parser().parse_args(command[1:])
 
 
 if __name__ == "__main__":

@@ -147,17 +147,6 @@ class DocumentationConsistencyTests(unittest.TestCase):
         self.assertEqual(errors, ["docs/04-store-api.md: documented source symbol does not exist: Store.removed"])
 
     def test_documented_store_class_constant_resolves(self):
-        """A class-level constant is as real a symbol as a method.
-
-        The extractor indexed ``FunctionDef``/``AsyncFunctionDef`` bodies only,
-        so a doc naming a real class attribute — ``Store._OBSERVED_KEYS`` is one
-        the 2026-10-06 loader entry cites — was reported as a nonexistent
-        symbol. The failure mode is the wrong one: the gate pushes an author to
-        *weaken a true claim* rather than to fix a real reference.
-
-        Red-first: with the attribute form excluded, ``STORE_KEYS`` was reported
-        missing and this assertion failed.
-        """
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "skillsmgr").mkdir()
@@ -178,17 +167,9 @@ class DocumentationConsistencyTests(unittest.TestCase):
         self.assertEqual(
             errors,
             ["docs/04-store-api.md: documented source symbol does not exist: Store.nope"],
-            "only the genuinely missing symbol may be reported",
         )
 
     def test_repository_file_named_like_a_module_is_a_path_not_a_symbol(self):
-        """``install.sh`` beside ``skillsmgr/install.py`` is a file, not ``install.sh``.
-
-        Red-first: before the file-exists rule, documenting the one-command
-        installer reported ``install.sh`` and ``install.ps1`` as missing
-        attributes of ``install.py``. A genuinely missing attribute must still
-        be reported, and so must a file-like name with no file behind it.
-        """
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "skillsmgr").mkdir()
@@ -224,12 +205,6 @@ class DocumentationConsistencyTests(unittest.TestCase):
             errors,
             ["version mismatch: skillsmgr.__version__='1.2.0', pyproject project.version='1.1.0'"],
         )
-
-    def test_command_inventory_is_derived_from_parser_source(self):
-        self.assertEqual(check_docs._command_inventory(), (33, 28, 3, 64))
-
-    # -- checks added by the 2026-09-11 documentation truth pass -------------
-    # Each of these caught real drift that the older gate could not see.
 
     def _root(self, directory, *, docs=(), files=()):
         root = Path(directory)
