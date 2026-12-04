@@ -5,6 +5,7 @@
 (function () {
   const { api, enc, post } = window.SkillManagerDomain;
   const { savePromptSet, confirmedRequest } = window.JackfieldAi;
+  const scopeChoice = (s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id });
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
   const HANDOFF = window.JackfieldPrefs.keys.aiTarget;
   const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
@@ -105,7 +106,7 @@
       agentScopes() {
         const counts = new Map();
         for (const r of this.records) if (!r.disabled) counts.set(r.scope, (counts.get(r.scope) || 0) + 1);
-        return this.scopes.filter((s) => s.id !== "all" && counts.get(s.id)).map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id, count: counts.get(s.id) }));
+        return this.scopes.filter((s) => s.id !== "all" && counts.get(s.id)).map((s) => ({ ...scopeChoice(s), count: counts.get(s.id) }));
       },
       scopeSkills() {
         const seen = new Set(); const out = [];
@@ -131,7 +132,7 @@
       usage() { return (this.settings && this.settings.usage) || null; },
       draftScopes() {
         return this.scopes.filter((s) => s.writable && s.availability !== "read-only")
-          .map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id, count: Number(s.count) || 0 }));
+          .map((s) => ({ ...scopeChoice(s), count: Number(s.count) || 0 }));
       },
       canUseDraft() {
         const draft = this.draftResult && this.draftResult.draft;
@@ -139,7 +140,7 @@
           && this.draftResult.validation.valid === true && draft
           && ["name", "description", "body"].every((key) => typeof draft[key] === "string"));
       },
-      conciseScopes() { const ids = new Set(this.records.filter((r) => this.conciseWritable(r)).map((r) => r.scope)); return this.scopes.filter((s) => ids.has(s.id)).map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id })); },
+      conciseScopes() { const ids = new Set(this.records.filter((r) => this.conciseWritable(r)).map((r) => r.scope)); return this.scopes.filter((s) => ids.has(s.id)).map(scopeChoice); },
       conciseNames() { return [...new Set(this.records.filter((r) => r.scope === this.conciseScope && this.conciseWritable(r)).map((r) => r.name))].sort(); },
       conciseRecords() {
         const seen = new Set(); const out = [];
@@ -151,7 +152,7 @@
       },
       conciseTarget() { return this.conciseRecords.find((x) => x.key === this.conciseTargetKey) || null; },
       canOpenConciseReview() { return !!(!this.conciseOpening && this.conciseResult && this.conciseResult.status === "review-required" && this.conciseResult.review && this.conciseResult.review.review_id && this.conciseTarget); },
-      profileScopes() { return this.scopes.filter((s) => s.writable && s.availability !== "read-only").map((s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id })); },
+      profileScopes() { return this.scopes.filter((s) => s.writable && s.availability !== "read-only").map(scopeChoice); },
       profileNameValid() { return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(this.profileName.trim()); },
       profileProposalValid() {
         const p = this.profileResult && this.profileResult.profile;
@@ -246,7 +247,6 @@
       matchingCopies(match) {
         return this.records.filter(r => r.name === match.name && match.scopes.includes(r.scope) && !r.disabled).slice(0, 12);
       },
-      skillHref(name) { return window.Jackfield.router.skillHref(name); },
       librarySkills() { return [...new Set(this.records.filter((r) => r.scope === "global").map((r) => r.name))].sort(); },
       ablateBody(extra) {
         return { name: this.ablateName, section: this.ablateSection === "" ? null : Number(this.ablateSection),
