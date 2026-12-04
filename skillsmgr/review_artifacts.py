@@ -6,22 +6,7 @@ Three modules keep their own review store and their own domain contract:
 * ``skillsmgr.backup_sync``   ``<data>/sync-reviews/<id>.json``
 * ``skillsmgr.source_update`` ``<data>/source-update-reviews/<id>/review.json``
 
-They had drifted into three separate copies of the same *mechanics*.  This
-module owns only the mechanics; it deliberately does not unify semantics.
-
-Shared and extracted here
--------------------------
-* review-id shape and validation (``^[0-9a-f]{32}$``);
-* random review-id generation (``secrets.token_hex(16)``);
-* rejecting a symlink in a destination's ancestry before building a path;
-* rejecting credential-shaped keys before data reaches disk;
-* reading the declared ``expires_epoch`` and deciding expiry;
-* bounded JSON encoding with each caller's own size limit;
-* the private atomic write: an owner-only directory and a 0600 sibling temp
-  file, fsync, and atomic replace;
-* review reads with size checks (missing, oversized, unreadable) and caller messages;
-* the single-use gate that requires a record still be ``pending``;
-* the version-1 review header check.
+This module owns only the mechanics; it deliberately does not unify semantics.
 
 Deliberately kept per module (do not unify these)
 -------------------------------------------------
@@ -77,13 +62,9 @@ from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_re
 from .path_safety import fchmod_private
 
 
-#: A review id is exactly 32 lowercase hexadecimal characters.  All three
-#: stores built paths from this shape before writing anything.
 REVIEW_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 PLAN_TOKEN_PATTERN = re.compile(r"[0-9a-f]{32}\.[0-9a-f]{64}\Z")
 
-#: Keys that look like credentials.  A review must never persist one, because
-#: it is written to disk and read back by a separate transaction.
 CREDENTIAL_KEYS = frozenset({"authorization", "bearer", "credential", "password", "secret", "token"})
 
 #: Builds a caller-owned exception; ``raise fail(message)``.
@@ -91,12 +72,10 @@ Fail = Callable[[str], BaseException]
 
 
 def new_review_id() -> str:
-    """Return a fresh, unguessable 32-character review id."""
     return secrets.token_hex(16)
 
 
 def is_valid_review_id(review_id: object) -> bool:
-    """Return whether *review_id* has the exact review-id shape."""
     return isinstance(review_id, str) and REVIEW_ID_PATTERN.fullmatch(review_id) is not None
 
 
@@ -119,12 +98,10 @@ def matches_plan_token(token: str, binding: str) -> bool:
 
 
 def has_review_header(value: object) -> bool:
-    """Return whether *value* looks like a version-1 review record."""
     return isinstance(value, dict) and value.get("version") == 1
 
 
 def ensure_private_directory(directory: str | Path) -> None:
-    """Create or tighten the review directory itself to owner-only permissions."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(directory, 0o700)
@@ -138,10 +115,8 @@ def reject_symlink_ancestors(
     inspect_message: str | None,
     normalize: bool = True,
 ) -> None:
-    """Reject a symlink anywhere in *path*'s existing ancestry.
-
-    ``inspect_message`` is a ``str.format`` template for an unreadable
-    component; pass ``None`` to let the ``OSError`` propagate unchanged.
+    """``inspect_message`` is a ``str.format`` template for an unreadable component; pass
+    ``None`` to let the ``OSError`` propagate unchanged.
     """
     current = Path(os.path.abspath(path)) if normalize else Path(path)
     while True:
@@ -166,7 +141,6 @@ def reject_credential_keys(
     allowed: frozenset[str] = frozenset(),
     keys: frozenset[str] = CREDENTIAL_KEYS,
 ) -> None:
-    """Reject credential-shaped dictionary keys at any depth."""
     if isinstance(value, dict):
         for key, nested in value.items():
             normalized = key.lower().replace("-", "_") if isinstance(key, str) else ""
@@ -181,10 +155,8 @@ def reject_credential_keys(
 
 
 def review_expiry(record: object, *, numeric_strings: bool = False):
-    """Return the declared ``expires_epoch`` number, or ``None`` if unusable.
-
-    ``numeric_strings`` mirrors ``source_update``'s historical ``float()``
-    read; the other two stores require a real number.
+    """``numeric_strings`` mirrors ``source_update``'s ``float()`` read; the other two stores
+    require a real number.
     """
     if not isinstance(record, dict):
         return None
@@ -206,12 +178,8 @@ def encode_review(
     fail: Fail | None = None,
     json_error: str | None = None,
 ) -> bytes:
-    """Encode *record* as UTF-8 review JSON with the caller's framing.
-
-    With ``fail``/``json_error`` an encoding failure becomes the caller's own
-    error; without them the ``TypeError``/``ValueError`` propagates exactly as
-    it did before.
-    """
+    """With ``fail``/``json_error`` an encoding failure becomes the caller's own error;
+    without them ``TypeError``/``ValueError`` propagates."""
     try:
         return json.dumps(
             record, ensure_ascii=False, sort_keys=True, separators=separators
@@ -223,13 +191,11 @@ def encode_review(
 
 
 def enforce_review_size(encoded: bytes, limit: int, fail: Fail, message: str) -> None:
-    """Reject a review payload above the caller's own byte limit."""
     if len(encoded) > limit:
         raise fail(message)
 
 
 def write_private_bytes(path: str | Path, payload: bytes) -> None:
-    """Atomically replace a registry review through a 0600 sibling temp file."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(
@@ -266,7 +232,6 @@ def read_bounded_json(
     size_message: str,
     unreadable_message: str,
 ) -> object:
-    """Read JSON after checking file size, refusing links and oversized files."""
     path = Path(path)
     try:
         raw = read_regular_file(path, limit, follow_symlinks=False)
@@ -283,6 +248,5 @@ def read_bounded_json(
 
 
 def require_status(record: object, expected: str, fail: Fail, message: str) -> None:
-    """Enforce the single-use gate: *record* must still hold *expected*."""
     if not isinstance(record, dict) or record.get("status") != expected:
         raise fail(message)

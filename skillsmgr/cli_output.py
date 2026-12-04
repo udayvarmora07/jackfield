@@ -1,8 +1,4 @@
-"""Private CLI output helpers.
-
-The command handlers remain in :mod:`skillsmgr.cli`; this module owns the
-small, reusable output policy so formatting changes have one tested seam.
-"""
+"""Private CLI output helpers."""
 
 from __future__ import annotations
 
@@ -14,36 +10,26 @@ import unicodedata
 from .colors import COLORS
 from .paths import home_dir
 
-#: C0 controls, DEL, and C1 controls -- the range a terminal interprets as
-#: commands (ESC is 0x1B, so ``\x1b[2K\x1b[32m`` is covered by the C0 group).
-#: ``\t`` and ``\n`` are not display characters here either: a table cell that
-#: carries one would break the column layout, so both are replaced too.
+#: C0 controls, DEL, and C1 controls -- the range a terminal interprets as commands. ``\t``
+#: and ``\n`` are replaced too: a table cell carrying one would break the column layout.
 _CONTROL_RANGES = ((0x00, 0x1F), (0x7F, 0x9F))
-#: Unicode line/paragraph separators and the other separators a terminal or a
-#: paste may treat as a line break.
 _LINE_SEPARATORS = "\u2028\u2029\u0085"
 _REPLACEMENT = "?"
 
 
 def print_json(obj, stream=None) -> None:
-    """Write an indented JSON value, preserving the CLI's historical format."""
     (stream or sys.stdout).write(json.dumps(obj, indent=2, default=str) + "\n")
 
 
 def err(message: str, stream=None) -> None:
-    """Write a consistently styled CLI error to stderr."""
     (stream or sys.stderr).write(f"{COLORS.red('error:')} {message}\n")
 
 
 def sanitize_text(text: str) -> str:
-    """Render untrusted text safe to print in a terminal (CLI-3).
-
-    Skill descriptions and categories come from imported archives and from
-    directories other tools wrote, so they are attacker-influenced.  A raw
-    ``ESC`` payload spoofs ``list``/``view`` output (erase the real row, print a
-    convincing "verified" one) and corrupts column widths, because the escapes
-    count towards ``len()``.  Colors are emitted by this tool separately, so
-    every character here is removed at the display seam instead.
+    """Skill descriptions and categories come from imported archives and other tools' files,
+    so they are attacker-influenced (CLI-3). A raw ``ESC`` payload could spoof ``list``/``view``
+    output and corrupts column widths, since escapes count towards ``len()``; colors are added
+    separately by this tool.
     """
     if not isinstance(text, str):
         text = str(text)
@@ -64,7 +50,6 @@ def sanitize_text(text: str) -> str:
 
 
 def truncate(text: str, limit: int) -> str:
-    """Limit a display string without changing short values."""
     text = sanitize_text(text)
     if len(text) <= limit:
         return text
@@ -72,7 +57,6 @@ def truncate(text: str, limit: int) -> str:
 
 
 def home_display(text: str) -> str:
-    """Abbreviate home-prefixed paths in terminal prose, then sanitize it."""
     home = str(home_dir()).rstrip("/\\")
     if home:
         text = re.sub(r"(?<![\w/\\])" + re.escape(home) + r"(?=$|[/\\\s'\"`,;)])",
@@ -81,7 +65,6 @@ def home_display(text: str) -> str:
 
 
 def render_table(rows: list[list[str]]) -> str:
-    """Render rows with aligned columns and a bold first row."""
     if not rows:
         return ""
     rows = [[sanitize_text(cell) for cell in row] for row in rows]

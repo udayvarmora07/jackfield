@@ -1,19 +1,14 @@
-"""Documented frontmatter key support per consumer (read-only, no I/O).
+"""Documented frontmatter key support per consumer, copied from ``docs/34``.
 
-The table is copied from ``docs/34-agent-skill-loading-research-2026-11-07.md``
-("Documented frontmatter keys"), whose rows were read from each vendor's own
-page on 2026-11-07. A key a consumer does not document is reported as "no
-documented effect" -- which is deliberately different from "rejected": only the
-claude.ai upload and Skills API surfaces are documented to reject unknown keys.
-Nothing here reads the filesystem, writes, or makes a network request.
+A key a consumer does not document has "no documented effect", which is different from
+"rejected": only the claude.ai upload and Skills API surfaces are documented to reject
+unknown keys.
 """
 
 from __future__ import annotations
 
-#: Keys with a documented behavioural effect in Claude Code.  The hygiene
-#: finding only reports one of these when it appears in an instance's top-level
-#: frontmatter and the reading consumer does not document it.  Unknown keys that
-#: no agent documents are not reported, because there is no effect to lose.
+#: Keys with a documented behavioural effect in Claude Code. The hygiene finding reports one
+#: only when it is in an instance's top-level frontmatter and the reader does not document it.
 BEHAVIOURAL_KEYS = (
     "disable-model-invocation",
     "user-invocable",
@@ -129,33 +124,27 @@ DOCUMENTED_KEYS: dict[str, dict] = {
 
 
 def known_consumers() -> tuple[str, ...]:
-    """Return the consumers with a documented key list."""
     return tuple(sorted(DOCUMENTED_KEYS))
 
 
 def label(consumer: str) -> str:
-    """Human-readable label for *consumer* (the id itself when unknown)."""
     entry = DOCUMENTED_KEYS.get(consumer)
     return entry["label"] if entry else consumer
 
 
 def source(consumer: str) -> str | None:
-    """Primary source URL for *consumer*, or ``None`` when unrecorded."""
     entry = DOCUMENTED_KEYS.get(consumer)
     return entry["source"] if entry else None
 
 
 def documented_keys(consumer: str) -> tuple[str, ...]:
-    """Keys the consumer's own page documents (empty when unrecorded)."""
     entry = DOCUMENTED_KEYS.get(consumer)
     return entry["keys"] if entry else ()
 
 
 def documents(consumer: str, key: str) -> bool:
-    """True when *consumer* documents *key*.
-
-    A dotted entry such as ``metadata.opencode/autoinvoke`` documents its
-    top-level key (``metadata``), because that is the key a document carries.
+    """A dotted entry such as ``metadata.opencode/autoinvoke`` documents its top-level key
+    (``metadata``), because that is the key a document carries.
     """
     for documented in documented_keys(consumer):
         if documented == key or documented.split(".", 1)[0] == key:
@@ -164,7 +153,6 @@ def documents(consumer: str, key: str) -> bool:
 
 
 def documents_anywhere(key: str) -> bool:
-    """True when any recorded consumer documents *key*."""
     return any(documents(consumer, key) for consumer in DOCUMENTED_KEYS)
 
 

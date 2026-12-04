@@ -1,6 +1,4 @@
-"""Human-readable text for the hygiene, explain, update-review, external-scan and
-install-preview reports. Owns presentation only; the data comes from the report
-modules and the handlers decide when to print."""
+"""Human-readable text for the report modules; presentation only."""
 
 from __future__ import annotations
 
@@ -10,7 +8,6 @@ from .hygiene_base import THIN_DESCRIPTION_CHARS
 
 
 def render_lockfile_text(lockfiles: dict | None) -> None:
-    """Print one bounded summary line plus any unusable lock state."""
     lockfiles = lockfiles or {}
     summary = lockfiles.get("summary") or {}
     if summary:
@@ -39,7 +36,6 @@ def render_lock_collisions_text(lock, kind):
               f"{_home_display(str(collision['installed_path']))}")
 
 def render_claude_listing_text(section: dict | None) -> None:
-    """One bounded summary line for the Claude Code listing-budget estimate."""
     if not section:
         return
     chars = int(section.get("listing_chars", 0) or 0)
@@ -58,7 +54,6 @@ def render_claude_listing_text(section: dict | None) -> None:
     render_cut_descriptions(section)
 
 def render_cut_descriptions(section: dict) -> None:
-    """The five largest description cuts an agent makes before the model sees them."""
     rows = [entry for entry in section.get("largest_cuts") or section.get("entries") or []
             if isinstance(entry, dict) and int(entry.get("cut_chars") or 0) > 0]
     rows.sort(key=lambda entry: (-int(entry["cut_chars"]), str(entry.get("name"))))
@@ -105,7 +100,6 @@ def render_codex_config_text(section: dict | None) -> None:
         print(f"    {_display(str(entry.get('problem', '')))}: {_home_display(str(entry.get('path', '')))}{hint}")
 
 def _codex_listing_summary_line(section: dict) -> str:
-    """Format the known subtotal and its separate observed budget."""
     budget_info = section.get("budget") or {}
     budget = budget_info.get("budget_tokens")
     used = int(section.get("listing_tokens_estimate", 0) or 0)
@@ -121,7 +115,6 @@ def _codex_listing_summary_line(section: dict) -> str:
             f"{skills} skills from ~/.agents/skills")
 
 def render_codex_explicit_only_text(section: dict) -> None:
-    """Print sanitized explicit-only identifiers, bounded to five names."""
     explicit = section.get("explicit_only") or {}
     if explicit.get("total"):
         names = ", ".join(_display(str(name)) for name in explicit.get("names", [])[:5])
@@ -164,7 +157,6 @@ def render_codex_project_text(section):
               f"{int(section.get('total', 0))} rules declared (session effect unknown)")
 
 def render_hygiene_text(report: dict) -> None:
-    """Render report evidence through the terminal sanitization seam."""
     summary = report.get("summary", {})
     print(colors.COLORS.bold("Skill Hygiene Report"))
     print(f"  scope: {_display(str(report.get('scope', '-')))}")
@@ -221,7 +213,6 @@ def render_hygiene_text(report: dict) -> None:
             )
 
 def render_explain(report: dict) -> None:
-    """Human-readable effective-resolution report (read-only)."""
     print(
         f"effective resolution for consumer {colors.COLORS.green(report['label'])} "
         f"({report['consumer']}) in {_home_display(report['project'] or '-')}"
@@ -250,7 +241,6 @@ def render_explain(report: dict) -> None:
         print(f"  {colors.COLORS.yellow('warning:')} {_home_display(warning)}")
 
 def render_update_preview(result: dict) -> None:
-    """Render safe, ordered human-readable evidence for one update review."""
     target = result.get("target") or {}
     source = result.get("source") or {}
     print(f"target: {_display(str(target.get('name', '-')))}")
@@ -282,7 +272,6 @@ def render_update_preview(result: dict) -> None:
         print(f"apply with: jackfield update apply {_display(str(target.get('name', 'NAME')))} {result['review_id']} --scope {_display(str(target.get('scope', 'global')))} --yes")
 
 def render_external_scan(evidence: dict | None, indent: str = "") -> None:
-    """Print sanitized external-scanner evidence; untrusted text goes through _display."""
     if not evidence:
         return
     status = _display(str(evidence.get("status", "-")))
@@ -303,7 +292,6 @@ def render_external_scan(evidence: dict | None, indent: str = "") -> None:
 
 
 def render_install_preview(plan: dict) -> None:
-    """Print the offline registry bridge preview (no network, no execution)."""
     print("registry preview (offline — no registry request, no execution)")
     print(f"  spec          {plan['spec']}")
     if plan["registry_id"]:
