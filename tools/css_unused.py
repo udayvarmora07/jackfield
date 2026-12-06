@@ -19,6 +19,9 @@ CSS_TOKEN = re.compile(CSS_LITERAL + r"|[()\[\]{};]", re.S)
 CSS_LITERAL_PATTERN = re.compile(CSS_LITERAL, re.S)
 CLASS = re.compile(r"\.(-?[_a-zA-Z][\w-]*)")
 SOURCE_TOKEN = re.compile(r"[\w-]+")
+# Strings and template literals are matched first so a "//" inside one is kept.
+SOURCE_COMMENT = re.compile(
+    r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|/\*.*?\*/|//[^\n]*|<!--.*?-->""", re.S)
 
 
 def rules(text):
@@ -69,7 +72,8 @@ def main():
     sources = [UI / "index.html", *sorted(UI.glob("*.js"))]
     references = set()
     for source in sources:
-        references.update(SOURCE_TOKEN.findall(source.read_text(encoding="utf-8")))
+        text = SOURCE_COMMENT.sub(lambda m: m[1] or " ", source.read_text(encoding="utf-8"))
+        references.update(SOURCE_TOKEN.findall(text))
     for name, entries in inventory.items():
         classes = sorted({
             cls for entry in entries
