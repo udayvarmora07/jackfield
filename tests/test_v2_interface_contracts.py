@@ -584,11 +584,13 @@ class BodyLazyLoadTests(unittest.TestCase):
         const edit=desc=>({edit:{desc}});
         return {max:M.MAX_DESCRIPTION,
           dialogOk:C.formErrors.call(form(emoji(600))).desc||'',dialogOver:C.formErrors.call(form(emoji(1025))).desc||'',
-          editOk:C.editError.call(edit(emoji(600))),editOver:C.editError.call(edit(emoji(1025)))};""")
+          editOk:C.editError.call(edit(emoji(600))),editOver:C.editError.call(edit(emoji(1025))),
+          counted:C.descCount.call(edit(emoji(600))),shown:C.descMax()};""")
         self.assertEqual((out["dialogOk"], out["editOk"]), ("", ""))
         self.assertIn("1024", out["dialogOver"])
         self.assertIn("1024", out["editOver"])
         self.assertEqual(out["max"], 1024)
+        self.assertEqual((out["counted"], out["shown"]), (600, 1024))
 
     def test_navigating_away_during_the_fetch_does_not_open_the_editor(self):
         out = self._app("""

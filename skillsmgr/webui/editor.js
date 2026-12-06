@@ -44,6 +44,8 @@ Jack.feature({
       return draft.targets.some((scope) => this.editPlaceChanged(scope) ||
         (sourceChanged && !this.editPlaces.get(scope)?.copy));
     },
+    descCount() { return this.edit ? textLength(this.edit.desc) : 0; },
+    descMax: () => MAX_DESCRIPTION,
     editError() {
       if (!this.edit) return "";
       if (!this.edit.desc.trim()) return "Add a short description so agents know when to use this skill.";
