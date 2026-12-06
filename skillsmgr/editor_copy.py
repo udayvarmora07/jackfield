@@ -16,7 +16,7 @@ from .errors import StoreError
 from .file_reads import read_regular_file
 from .path_safety import mkdir_private
 from .store import skill_and_index_locks
-from .tree_hash import reviewed_tree_hash
+from .tree_hash import MAX_SOURCE_FILE_BYTES, reviewed_tree_hash
 from .names import validate_skill_name
 
 
@@ -62,7 +62,7 @@ def _prepare_source(scope: scopes.Scope, name: str, expected: tuple[str, str],
         _active_source(scope, name, expected[0])
         original_tree = reviewed_tree_hash(source)
         document = source / ACTIVE_DOCUMENT
-        original = read_regular_file(document, 4 * 1024 * 1024, follow_symlinks=False).decode("utf-8")
+        original = read_regular_file(document, MAX_SOURCE_FILE_BYTES, follow_symlinks=False).decode("utf-8")
         check_edit_target(document, original, expected)
         scopes.copy_skill_tree(source, prepared)
         if reviewed_tree_hash(prepared) != original_tree or reviewed_tree_hash(source) != original_tree:

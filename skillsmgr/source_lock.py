@@ -24,12 +24,9 @@ from .risk import risk_file_listing, risk_scan
 from .validator import validate_text
 from .clock import now_iso
 from .atomic_io import is_sha256_hex
+from .tree_hash import MAX_SOURCE_FILE_BYTES, MAX_SOURCE_FILES, MAX_SOURCE_PATH_DEPTH, MAX_SOURCE_TOTAL_BYTES
 
 
-MAX_SOURCE_FILES = 256
-MAX_SOURCE_FILE_BYTES = 4 * 1024 * 1024
-MAX_SOURCE_TOTAL_BYTES = 16 * 1024 * 1024
-MAX_SOURCE_PATH_DEPTH = 16
 MAX_DIFF_LINES = 200
 MAX_TOTAL_DIFF_LINES = 1000
 MAX_SOURCE_LOCK_BYTES = 32 * 1024

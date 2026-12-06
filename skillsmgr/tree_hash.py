@@ -15,6 +15,11 @@ from pathlib import Path
 
 from .errors import StoreError
 
+MAX_SOURCE_FILES = 256
+MAX_SOURCE_FILE_BYTES = 4 * 1024 * 1024
+MAX_SOURCE_TOTAL_BYTES = 16 * 1024 * 1024
+MAX_SOURCE_PATH_DEPTH = 16
+
 
 def _file_digest(entry: Path, total: int, subject: str) -> tuple[bytes, int]:
     fd = os.open(entry, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
@@ -26,7 +31,7 @@ def _file_digest(entry: Path, total: int, subject: str) -> tuple[bytes, int]:
         while chunk := stream.read(65536):
             size += len(chunk)
             total += len(chunk)
-            if size > 4 * 1024 * 1024 or total > 16 * 1024 * 1024:
+            if size > MAX_SOURCE_FILE_BYTES or total > MAX_SOURCE_TOTAL_BYTES:
                 raise StoreError(f"{subject} exceeds the size limit")
             file_hash.update(chunk)
         return file_hash.digest(), total
@@ -59,7 +64,7 @@ def reviewed_tree_hash(path: object, *, subject: str = "skill tree") -> str:
                 entry = Path(base) / name
                 relative = entry.relative_to(root)
                 count += 1
-                if count > 256 or len(relative.parts) > 16:
+                if count > MAX_SOURCE_FILES or len(relative.parts) > MAX_SOURCE_PATH_DEPTH:
                     raise StoreError(f"{subject} exceeds the entry or depth limit")
                 mode = _entry_mode(entry.lstat(), subject)
                 encoded = str(relative).encode("utf-8")
