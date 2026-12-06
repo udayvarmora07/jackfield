@@ -1058,7 +1058,9 @@ hermetic temporary data dir.
   approved.
 - [x] Python <3.12 tar policy: issue #6. Research verdict: REJECT refusal;
   **CLOSED 2026-09-11 as not-planned.** Decision pinned so the hand-rolled
-  fallback cannot rot silently: `tests/test_path_safety.py::TarFallbackPolicyPins`
+  fallback cannot rot silently: the since-removed `TarFallbackPolicyPins` test class
+  in `tests/test_path_safety.py` (historical; the bypass shape is still covered by
+  `test_filter_bypass_shape_is_rejected_by_our_own_validator`)
   (a) replaces `tarfile.data_filter` with a permissive pass-through and asserts
   the archive is still refused by our own pre-validator (the CVE-2025-4138
   bypass shape), (b) proves the no-filter branch rejects a traversal member and
