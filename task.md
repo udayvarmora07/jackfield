@@ -20,9 +20,16 @@ records, not additional live work.
 - [x] Replay 238 CLI cases, 189 HTTP cases and the fixture path inventory
   against `main`. Restore the original lock order for a missing Trash copy
   and recheck the matching results.
-- [x] Verify the combined branch locally. Final Python discovery ran 2,683
-  tests with 13 skips. All 164 headless Chromium scenarios passed. See
-  @docs/06-progress-log.md for the matrix, packaging and smoke results.
+- [x] Verify the combined branch locally. Final Python discovery ran 2,403
+  tests with 13 skips on Python 3.11, 3.12, 3.13 and 3.14 (the audit and
+  other test files were pruned from 2,683). All 164 headless Chromium
+  scenarios passed. See @docs/06-progress-log.md for the matrix, packaging
+  and smoke results.
+- [x] Re-audit with fresh reviewers (two rounds) and fix what they found:
+  a note-less snapshot ordering bug, the dead batch link guard, list
+  benchmark `profile`, the unbounded failed-write cleanup walk, a restore
+  race, the emoji description counter, `--color` on errors and AI integer
+  bounds. See @docs/63-codebase-untangling-2026-12-04.md.
 - [x] Put the build and UX review records alongside the redesign plan,
   update their Markdown and HTML links, and document the handoff's tracked
   status. See @docs/redesign-build/README.md.

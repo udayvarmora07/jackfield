@@ -9,8 +9,24 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - Several saves of one skill within a second kept the wrong undo snapshots:
   the newest could be deleted and "restore the latest" could return an older one.
 
+- A failed write no longer walks the parent's parent folder looking for its
+  temporary files, and restoring a snapshot checks the document inside the lock.
+- The editor's description counter and limit count characters the way the
+  backend does, so 600 emoji are accepted.
+- AI options `candidates`, `per_skill` and `near_misses` reject out-of-range
+  or non-numeric values with a clear error instead of clamping them or
+  failing with a server error, and a damaged earlier trigger-test run no
+  longer loses a new result.
+- `jackfield view` on a non-UTF-8 library skill reports a clean error.
+- `--color` and `--no-color` no longer leak into later in-process commands.
+
 ### Changed
 
+- Removed unused result keys from AI responses and saved runs (`first_output`
+  and per-case `output` and `margin` on ablate, `generated_prompts`, `models`)
+  and the unused `evals.benchmark` and `insights.bundle_policy`.
+- Usage transcripts are scanned again once because the known skill roots now
+  follow the agent table.
 - Split archive review, derived document caching, registry provenance and
   feature-specific web workflows into their owning modules.
 

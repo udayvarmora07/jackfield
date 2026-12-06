@@ -33,6 +33,27 @@ wheel and sdist built and installed cleanly. The two Python bytecode files
 recreated during discovery were also verified against their sources and
 cleared.
 
+## 2026-12-06 — Codebase untangling final pass
+
+**[NOTE]** The audit-test clean-up cut the 30 audit files from 391 to 245
+tests and discovery now runs 2,403 tests (13 skips) on Python 3.11 to 3.14.
+Two rounds of fresh read-only reviewers then checked the final tree. The
+fixes: snapshots written within one second kept the wrong undo files; a
+failed atomic write walked its grandparent directory; `restore --snapshot`
+checked the document before taking the lock; the batch link guard tested a
+state value that never exists; the editor description counter counted UTF-16
+units; AI integer options were silently clamped or raised `TypeError`; a
+damaged earlier trigger-test run lost the new result; `--color` was dropped
+from error messages in the first fix and restored in the second.
+
+Verification on the final tree: discovery on four interpreters, both smokes,
+164 headless Chromium scenarios, the browser harness, the AI evidence check,
+Ruff, documentation, design-token and complexity gates, an import graph with
+no cycles, Bandit (one low, seeded-random finding that predates the work),
+and a pinned wheel and sdist build with clean installs. Old and new CLI and
+HTTP output over 428 fixture steps differs only by the usage parser version,
+which was bumped on purpose.
+
 ## 2026-12-04 — Codebase untangling continuation
 
 **[NOTE]** The Codex worktree replays the five resolved conflicts from the
