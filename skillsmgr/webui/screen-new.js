@@ -3,7 +3,7 @@
 
 window.Jackfield.register((app) => {
   const { api, enc } = window.SkillManagerDomain;
-  const { validName, homePath, stripFrontmatter } = window.SkillsV2Model;
+  const { validName, homePath, stripFrontmatter, NAME_RE, MAX_NAME, MAX_DESCRIPTION, textLength } = window.SkillsV2Model;
   const layouts = [
     { title: "Blank", body: "# {name}\n" },
     { title: "Step by step", body: "# {name}\n\n## Steps\n\n1. \n" },
@@ -22,16 +22,17 @@ window.Jackfield.register((app) => {
       name() { return this.form.name.trim(); },
       dirty() { return !this.finished && !!this.baseline && this.draftKey() !== this.baseline; },
       fixedName() {
-        return this.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/, "");
+        return this.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, MAX_NAME).replace(/-+$/, "");
       },
       rules() {
         return [
           { text: "Lowercase letters, numbers and hyphens", pass: /^[a-z0-9-]+$/.test(this.name) },
-          { text: "Single hyphens between words", pass: /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(this.name) },
-          { text: "64 characters or fewer", pass: !!this.name && this.name.length <= 64 },
+          { text: "Single hyphens between words", pass: NAME_RE.test(this.name) },
+          { text: `${MAX_NAME} characters or fewer`, pass: !!this.name && this.name.length <= MAX_NAME },
         ];
       },
-      descriptionLength() { return Array.from(this.form.description.trim()).length; },
+      descriptionMax: () => MAX_DESCRIPTION.toLocaleString("en-US"),
+      descriptionLength() { return textLength(this.form.description.trim()); },
       existing() { return new Set(this.records.filter((record) => record.name === this.name).map((record) => record.scope)); },
       results() { return this.outcomes.get(this.name) || new Map(); },
       hasFailedPlaces() { return [...this.results.values()].some((result) => result.error); },
@@ -42,7 +43,7 @@ window.Jackfield.register((app) => {
       },
       targets() { return this.places.filter((place) => this.selected.includes(place.id) && !place.existing && !place.outcome); },
       payload() {
-        if (!validName(this.name) || !this.descriptionLength || this.descriptionLength > 1024 || this.templateLoading) return null;
+        if (!validName(this.name) || !this.descriptionLength || this.descriptionLength > MAX_DESCRIPTION || this.templateLoading) return null;
         return { name: this.name, description: this.form.description.trim(), body: this.form.body.replaceAll("{name}", this.name) };
       },
       payloadKey() { return this.payload ? JSON.stringify(this.payload) : ""; },
@@ -238,7 +239,7 @@ window.Jackfield.register((app) => {
             <p v-if="canOpen" class="sm-hint" role="status">A copy is already present. <a :href="skillHref" @click="openSkill">Open it</a></p>
             <label class="sm-label" for="nf-desc">What it does and when to use it</label>
             <textarea class="sm-textarea" id="nf-desc" v-model="form.description" rows="3" aria-describedby="jf-create-count"></textarea>
-            <p id="jf-create-count" class="sm-hint">{{ descriptionLength }} of 1,024 characters</p>
+            <p id="jf-create-count" class="sm-hint">{{ descriptionLength }} of {{ descriptionMax }} characters</p>
             <p class="sm-label" id="jf-create-places-title">Add it to</p>
             <p v-if="inventoryError" class="state-note err" role="alert">Couldn’t read available places: <span>{{ inventoryError }}</span> <button type="button" class="sm-btn" @click="refreshInventory({ fresh: true })">Try again</button></p>
             <div role="group" aria-labelledby="jf-create-places-title">

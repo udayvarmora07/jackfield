@@ -7,7 +7,7 @@ const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const { api, post, enc } = Domain;
 const Router = Jack.router;
-const { plural, stripFrontmatter, validName, metadataOf } = Model;
+const { plural, stripFrontmatter, validName, metadataOf, MAX_NAME, MAX_DESCRIPTION, textLength } = Model;
 
 Jack.feature({
   data() {
@@ -29,9 +29,9 @@ Jack.feature({
       if (!f) return {};
       const e = {};
       const n = f.name.trim();
-      if (n && !validName(n)) e.name = "Use lowercase letters, numbers and single hyphens, up to 64 characters.";
+      if (n && !validName(n)) e.name = `Use lowercase letters, numbers and single hyphens, up to ${MAX_NAME} characters.`;
       else if (n && this.m && (this.m.byName.get(n) || { copies: [] }).copies.some((c) => c.scope === f.scope)) e.name = "A skill with this name already exists there.";
-      if (f.desc.length > 1024) e.desc = "Keep the description under 1024 characters.";
+      if (textLength(f.desc) > MAX_DESCRIPTION) e.desc = `Keep the description under ${MAX_DESCRIPTION} characters.`;
       return e;
     },
     newSkillInventoryBlocked() {

@@ -576,6 +576,20 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertEqual(out["name"], "a")  # never opens on an unloaded body
         self.assertEqual(out["body"], "# Body\n")
 
+    def test_description_limit_counts_code_points_like_the_backend(self):
+        # 600 emoji are 1,200 UTF-16 units but 600 characters; 1,025 is one over.
+        out = self._app("""
+        const C=ctx.options.computed, emoji=n=>'\\u{1F600}'.repeat(n);
+        const form=desc=>({dialog:{form:{name:'',desc,scope:'codex'}},m:null});
+        const edit=desc=>({edit:{desc}});
+        return {max:M.MAX_DESCRIPTION,
+          dialogOk:C.formErrors.call(form(emoji(600))).desc||'',dialogOver:C.formErrors.call(form(emoji(1025))).desc||'',
+          editOk:C.editError.call(edit(emoji(600))),editOver:C.editError.call(edit(emoji(1025)))};""")
+        self.assertEqual((out["dialogOk"], out["editOk"]), ("", ""))
+        self.assertIn("1024", out["dialogOver"])
+        self.assertIn("1024", out["editOver"])
+        self.assertEqual(out["max"], 1024)
+
     def test_navigating_away_during_the_fetch_does_not_open_the_editor(self):
         out = self._app("""
         const M=ctx.options.methods;
