@@ -200,7 +200,7 @@ CREATE TABLE IF NOT EXISTS meta (
 CREATE INDEX IF NOT EXISTS idx_skills_status ON skills(status);
 ```
 
-**[NOTE]** Timestamps are UTC `YYYY-MM-DDTHH:MM:SSZ` (`now_iso()`). Trash-named files match `_TRASH_TS_RE` = `-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:-\d+)?Z?(?:-\d+)?$` (suffix on trashed skill names), so a collision counter may follow the `Z` (STORE-14). `_connect()` uses `sqlite3.Row` + `PRAGMA foreign_keys = ON`.
+**[NOTE]** Timestamps are UTC `YYYY-MM-DDTHH:MM:SSZ` (`now_iso()`). Trash-named files match `clock.TRASH_SUFFIX_RE` = `-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:-\d+)?Z?(?:-\d+)?$` (suffix on trashed skill names), so a collision counter may follow the `Z` (STORE-14). `_connect()` uses `sqlite3.Row` + `PRAGMA foreign_keys = ON`.
 
 ## Internal helpers (private)
 

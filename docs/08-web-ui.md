@@ -474,8 +474,6 @@ response was readable because a browser enforces CORS only on non-simple reads.
 - Local CLI/test clients may omit browser-only headers; a header-absent request
   is valid by design. If `Origin`, `Referer`, or `Sec-Fetch-Site` is supplied it
   must pass the same-origin policy.
-- The historical name `validate_mutation_request` survives as an alias of
-  `validate_request`; it is now a misnomer.
 - JSON mutation endpoints require `Content-Type: application/json`; raw archive
   and multipart import keep their explicitly documented content types.
 - **Every `POST` declares `application/json`, bodyless ones included** (R9/S4):
