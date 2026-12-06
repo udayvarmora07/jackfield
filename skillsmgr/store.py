@@ -41,14 +41,12 @@ from .frontmatter import FrontmatterError, parse_frontmatter
 from .names import require_skill_name
 from .clock import trash_entry_name, TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
 from .snapshots import (
-    SNAPSHOT_KEEP as SNAPSHOT_KEEP,  # re-exported: callers import the snapshot API from here
     begin_document_restore,
     list_snapshots as list_snapshots,
     read_snapshot as read_snapshot,
     write_snapshot as write_snapshot,
     snapshots_root,
     stale_snapshots,
-    write_snapshot_bytes as write_snapshot_bytes,
 )
 from .catalog import catalog_path, load_catalog
 from .observations import GLOBAL_CONSUMER, stamp_provenance
