@@ -16,7 +16,7 @@ from .errors import StoreError
 from .file_reads import read_regular_file
 from .path_safety import mkdir_private
 from .store import skill_and_index_locks
-from .tree_hash import reviewed_tree_hash
+from .tree_hash import MAX_SOURCE_FILE_BYTES, reviewed_tree_hash
 from .names import validate_skill_name
 
 
@@ -31,13 +31,6 @@ def _staging_directory(parent: Path):
             staging.cleanup()
         except OSError as exc:
             diagnose(f"could not clean up Editor staging at {staging.name}", exc)
-
-
-def _scope(scope_id: str) -> scopes.Scope:
-    scope = scopes.scope_by_id(scope_id)
-    if scope is None:
-        raise scopes.unknown_scope_error(scope_id)
-    return scope
 
 
 def _mutation_lock(scope: scopes.Scope, folder: Path):
@@ -62,7 +55,7 @@ def _prepare_source(scope: scopes.Scope, name: str, expected: tuple[str, str],
         _active_source(scope, name, expected[0])
         original_tree = reviewed_tree_hash(source)
         document = source / ACTIVE_DOCUMENT
-        original = read_regular_file(document, 4 * 1024 * 1024, follow_symlinks=False).decode("utf-8")
+        original = read_regular_file(document, MAX_SOURCE_FILE_BYTES, follow_symlinks=False).decode("utf-8")
         check_edit_target(document, original, expected)
         scopes.copy_skill_tree(source, prepared)
         if reviewed_tree_hash(prepared) != original_tree or reviewed_tree_hash(source) != original_tree:
@@ -74,7 +67,7 @@ def _prepare_source(scope: scopes.Scope, name: str, expected: tuple[str, str],
 
 
 def _missing_destination(scope: scopes.Scope, dest: Path) -> None:
-    current_scope = _scope(scope.id)
+    current_scope = scopes.require_scope(scope.id)
     if dest.parent != current_scope.base.resolve() or root_discovery.availability(current_scope) != "writable":
         raise StoreError("The destination folder changed or is unavailable. Refresh files before saving.")
     if os.path.lexists(dest) or scopes.safe_scope_skill_path(current_scope, dest.name) != dest:
@@ -110,7 +103,7 @@ def save_copies(name: str, from_scope: str, destinations: dict[str, Path], *,
     validate_skill_name(name)
     if not destinations or len(destinations) > 500 or from_scope in destinations:
         raise StoreError("Choose one or more other places to receive the edited copy.")
-    scope = _scope(from_scope)
+    scope = scopes.require_scope(from_scope)
     store = scopes.library_store()
     store._check_store_layout()
     installed = {}
@@ -124,7 +117,7 @@ def save_copies(name: str, from_scope: str, destinations: dict[str, Path], *,
                 try:
                     if target_id == "global":
                         check_lengths(fields.get("description", "").strip(), fields.get("compatibility"))
-                    installed[target_id] = _install(_scope(target_id), name, root, prepared, tree_hash)
+                    installed[target_id] = _install(scopes.require_scope(target_id), name, root, prepared, tree_hash)
                 except (OSError, ValueError, StoreError) as exc:
                     skipped.append({"scope": target_id, "reason": str(exc)})
     except (OSError, ValueError) as exc:
@@ -135,7 +128,7 @@ def save_copies(name: str, from_scope: str, destinations: dict[str, Path], *,
 
 def undo_copy(scope_id: str, name: str, expected: tuple[str, str]) -> dict:
     validate_skill_name(name)
-    scope = _scope(scope_id)
+    scope = scopes.require_scope(scope_id)
     dest = scope.base.resolve() / name
     path, tree_hash = expected
     try:

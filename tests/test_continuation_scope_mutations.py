@@ -316,8 +316,7 @@ class ScopeMutationTests(unittest.TestCase):
             target = Path(scopes.create_skill("codex", "demo", "target")["path"])
             entered, release, done = threading.Event(), threading.Event(), threading.Event()
             errors = []
-            from skillsmgr import store as store_module
-            real_snapshot = store_module.write_snapshot_bytes
+            real_snapshot = scopes.write_snapshot_bytes
 
             def paused_snapshot(*args):
                 entered.set()

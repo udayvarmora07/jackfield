@@ -41,17 +41,15 @@ from .frontmatter import FrontmatterError, parse_frontmatter
 from .names import require_skill_name
 from .clock import trash_entry_name, TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
 from .snapshots import (
-    SNAPSHOT_KEEP as SNAPSHOT_KEEP,  # re-exported: callers import the snapshot API from here
     begin_document_restore,
     list_snapshots as list_snapshots,
     read_snapshot as read_snapshot,
     write_snapshot as write_snapshot,
     snapshots_root,
     stale_snapshots,
-    write_snapshot_bytes as write_snapshot_bytes,
 )
 from .catalog import catalog_path, load_catalog
-from .observations import stamp_provenance
+from .observations import GLOBAL_CONSUMER, stamp_provenance
 from .loader import document_reuse_worthwhile, husk_record, load_skill, name_is_addressable, scan_dir
 from .search import rank_results
 from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
@@ -239,6 +237,7 @@ def _export_roots(store: "Store", full: bool) -> tuple[Path, ...]:
 #: Skill-content columns of an index row; ``status`` and the timestamps are
 #: bookkeeping.
 _INDEXED_COLUMNS = ("description", "body", "category", "license", "version", "disabled")
+_INDEXED_LIST = ", ".join(_INDEXED_COLUMNS)
 
 
 def _row_outdated(entry: dict, row) -> bool:
@@ -811,16 +810,19 @@ class Store:
         return entry
 
     @staticmethod
-    def _upsert_row(conn: sqlite3.Connection, name: str, entry: dict) -> None:
+    def _upsert_row(conn: sqlite3.Connection, name: str, entry: dict) -> str | None:
+        """Bring the row up to date; ``"added"``, ``"updated"`` or ``None`` when current."""
         row = conn.execute(
-            "SELECT status, description, body, category, license, version, disabled "
-            "FROM skills WHERE name = ?",
+            f"SELECT status, {_INDEXED_LIST} FROM skills WHERE name = ?",  # nosec B608 - constant column names.
             (name,),
         ).fetchone()
         if row is None:
             _insert_row(conn, name, entry)
-        elif _row_outdated(entry, row):
+            return "added"
+        if _row_outdated(entry, row):
             _update_row(conn, name, entry)
+            return "updated"
+        return None
 
     def _scan_dir(self, root: Path) -> list[dict]:
         # STORE-13: husks are collected here, not in loader.scan_dir, whose name
@@ -883,17 +885,9 @@ class Store:
             for name, entry in scanned.items():
                 if entry.get("document_missing"):
                     continue
-                row = conn.execute(
-                    "SELECT status, description, body, category, license, version, "
-                    "disabled FROM skills WHERE name = ?",
-                    (name,),
-                ).fetchone()
-                if row is None:
-                    _insert_row(conn, name, entry)
-                    added += 1
-                elif _row_outdated(entry, row):
-                    _update_row(conn, name, entry)
-                    updated += 1
+                outcome = self._upsert_row(conn, name, entry)
+                added += outcome == "added"
+                updated += outcome == "updated"
             for row in conn.execute("SELECT name FROM skills WHERE status = 'active'"):
                 if row["name"] not in scanned:
                     conn.execute("DELETE FROM skills WHERE name = ?", (row["name"],))
@@ -960,7 +954,7 @@ class Store:
         for key in keys:
             if key in observed:
                 record[key] = observed[key]
-        stamp_provenance(record, "global", "skills-manager")
+        stamp_provenance(record, "global", GLOBAL_CONSUMER)
 
     @staticmethod
     def _mark_unaddressable_row(record: dict) -> None:
@@ -1216,23 +1210,20 @@ class Store:
                     self._commit_history(conn, name, "edit")
                 finally:
                     conn.close()
-            except OSError as exc:
+            except Exception as exc:
                 if replaced:
-                    try:
-                        atomic_write_text(md_file, text)
-                        self._upsert_entry(name)
-                    except Exception as rollback_exc:
-                        _diagnose(f"edit rollback failed for {name!r}", rollback_exc)
-                raise StoreError(f"could not replace skill '{name}' safely: {exc}") from exc
-            except Exception:
-                if replaced:
-                    try:
-                        atomic_write_text(md_file, text)
-                        self._upsert_entry(name)
-                    except Exception as rollback_exc:
-                        _diagnose(f"edit rollback failed for {name!r}", rollback_exc)
+                    self._roll_back_document(md_file, name, text, "edit")
+                if isinstance(exc, OSError):
+                    raise StoreError(f"could not replace skill '{name}' safely: {exc}") from exc
                 raise
         return {"name": name, "changed": changed, **edit_receipt(expected, snapshot, content)}
+
+    def _roll_back_document(self, md_file: Path, name: str, text: str, label: str) -> None:
+        try:
+            atomic_write_text(md_file, text)
+            self._upsert_entry(name)
+        except Exception as rollback_exc:
+            _diagnose(f"{label} rollback failed for {name!r}", rollback_exc)
 
     def remove(self, name: str, purge: bool = False) -> dict:
         path_safety.require_safe_skill_path(self.skills_dir, name)
@@ -1316,8 +1307,8 @@ class Store:
         if snapshot is not None:
             skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
             content = read_snapshot(self.data_dir, "global", name, snapshot)
-            md_file = require_enabled_document(skill_dir, name)
             with mutation_lock(index_lock_path(self.skills_dir)):
+                md_file = require_enabled_document(skill_dir, name)
                 current = begin_document_restore(
                     md_file, self.data_dir, "global", name, subject=f"skill '{name}'", expected=expected,
                 )
@@ -1330,11 +1321,7 @@ class Store:
                     finally:
                         conn.close()
                 except Exception:
-                    try:
-                        atomic_write_text(md_file, current)
-                        self._upsert_entry(name)
-                    except Exception as rollback_exc:
-                        _diagnose(f"snapshot rollback failed for {name!r}", rollback_exc)
+                    self._roll_back_document(md_file, name, current, "snapshot")
                     raise
             return {"name": name, "snapshot": snapshot}
         skill_dir = _named_skill_entry(self.skills_dir, name)
@@ -1682,8 +1669,7 @@ class Store:
                 "active_rows": {
                     r["name"]: dict(r)
                     for r in conn.execute(
-                        "SELECT name, description, body, category, license, version, disabled "
-                        "FROM skills WHERE status = 'active'"
+                        f"SELECT name, {_INDEXED_LIST} FROM skills WHERE status = 'active'"  # nosec B608 - constant column names.
                     ).fetchall()
                 },
                 "trashed_names": {

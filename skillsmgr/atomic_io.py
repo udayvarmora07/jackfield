@@ -183,11 +183,10 @@ class _CrossProcessLock:
     def __init__(self, path: Path):
         self.path = path
         self._thread_lock = threading.RLock()
-        self._state_lock = threading.Lock()
         self._depth = 0
         self._handle = None
 
-    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+    def acquire(self, blocking: bool = True) -> bool:
         if not blocking:
             acquired = self._thread_lock.acquire(False)
             if not acquired:
@@ -205,25 +204,14 @@ class _CrossProcessLock:
                 raise
             self._depth = 1
             return True
-        explicit = timeout is not None and timeout >= 0
-        if explicit:
-            deadline = time.monotonic() + timeout
-            if not self._thread_lock.acquire(True, timeout):
-                return False
-        else:
-            self._thread_lock.acquire()
-            deadline = None
+        self._thread_lock.acquire()
         if self._depth:
             self._depth += 1
             return True
-        if deadline is None:
-            deadline = time.monotonic() + MUTATION_LOCK_TIMEOUT
         try:
-            self._acquire_file(True, deadline=deadline)
+            self._acquire_file(True, deadline=time.monotonic() + MUTATION_LOCK_TIMEOUT)
         except TimeoutError:
             self._thread_lock.release()
-            if explicit:
-                return False
             raise _lock_timeout_error(self.path, MUTATION_LOCK_TIMEOUT) from None
         except Exception:
             self._thread_lock.release()
@@ -375,15 +363,14 @@ def atomic_write_text(
             temp_path.unlink(missing_ok=True)
         except OSError:
             pass
-        # A concurrent whole-directory move may have carried the temp file away.
+        # A concurrent move of the whole directory carries the temp file with
+        # it. Probe the siblings for that one unique name; never walk a tree.
         try:
-            search_root = path.parent.parent
-            if search_root.is_dir():
-                for hit in search_root.rglob(temp_path.name):
-                    try:
-                        hit.unlink()
-                    except OSError:
-                        pass
+            for sibling in path.parent.parent.iterdir():
+                try:
+                    (sibling / temp_path.name).unlink(missing_ok=True)
+                except OSError:
+                    pass
         except OSError:
             pass
         raise
