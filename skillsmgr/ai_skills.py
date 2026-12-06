@@ -198,14 +198,26 @@ def _is_saved_run(result: dict) -> bool:
     return result.get("status") != "disconnected" and result.get("prompt_source") == "saved"
 
 
+def _hit_rates(skills) -> dict:
+    """``name -> hit_rate`` from a saved run; run files are local data and may be hand-edited."""
+    if not isinstance(skills, list):
+        return {}
+    return {entry["name"]: entry["hit_rate"] for entry in skills
+            if isinstance(entry, dict) and isinstance(entry.get("name"), str)
+            and type(entry.get("hit_rate")) in (int, float)}
+
+
 def _compare_with_previous(data_dir: Path, result: dict) -> tuple[str | None, list[dict]]:
     for row in list_runs(data_dir, limit=KEEP_RUNS):
         if row.get("kind") != "trigger-test" or row.get("scope") != result["scope"]:
             continue
-        previous = read_run(data_dir, row["run_id"])
+        try:
+            previous = read_run(data_dir, row["run_id"])
+        except AiError:
+            continue
         if not _is_saved_run(previous):
             continue
-        before = {s["name"]: s["hit_rate"] for s in previous.get("skills", [])}
+        before = _hit_rates(previous.get("skills"))
         changes = []
         for skill in result["skills"]:
             old, new = before.get(skill["name"]), skill["hit_rate"]

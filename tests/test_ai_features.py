@@ -532,6 +532,26 @@ class AiFeatureTests(unittest.TestCase):
         self.assertEqual(second["compared_with"], first["run_id"])
         self.assertEqual(second["changes"], [{"name": "git-release", "before": 1.0, "after": 0.0, "regressed": True}])
 
+    def test_a_damaged_previous_run_does_not_lose_the_new_result(self):
+        self._configure()
+        prompts = [{"text": "bump release version and changelog for git", "expected": "git-release"},
+                   {"text": "write me a haiku", "expected": None}]
+        ai_skills.save_prompt_set(self.store.data_dir, {"scope": "claude-code", "prompts": prompts})
+        first = ai_skills.trigger_test(self.store.data_dir, {"scope": "claude-code", "saved": True})
+        path = ai_runs.runs_dir(self.store.data_dir) / f"{first['run_id']}.json"
+        original = json.loads(path.read_text())
+        damaged = [("skills", "oops"),
+                   ("skills", [1, {"name": "git-release", "hit_rate": "high"}, {"hit_rate": 0.5}, {"name": 7, "hit_rate": 1.0}])]
+        for key, value in damaged:
+            with self.subTest(value=value):
+                path.write_text(json.dumps({**original, key: value}))
+                second = ai_skills.trigger_test(self.store.data_dir, {"scope": "claude-code", "saved": True})
+                self.assertEqual((second["compared_with"], second["changes"]), (first["run_id"], []))
+                self.assertTrue(second["run_id"])
+        path.write_text("{not json")
+        third = ai_skills.trigger_test(self.store.data_dir, {"scope": "claude-code", "saved": True})
+        self.assertTrue(third["run_id"])
+
     def test_prompt_set_input_is_validated(self):
         with self.assertRaises(ai.AiError):
             ai_skills.save_prompt_set(self.store.data_dir, {"scope": "../x", "prompts": []})
