@@ -10,6 +10,7 @@ import os
 
 import difflib
 
+from . import colors
 from .cli_handlers import (
     COMMANDS,
     cmd_ai,
@@ -144,12 +145,14 @@ def _run(args) -> int:
 
 
 @contextlib.contextmanager
-def _scoped_data_env():
-    """``--data-dir`` goes through ``JACKFIELD_DATA``; restore it for later in-process commands."""
+def _scoped_process_state():
+    """``--data-dir`` and ``--color`` change process state; restore it for later in-process commands."""
     saved = os.environ.get("JACKFIELD_DATA")
+    saved_color = colors.COLORS.enabled
     try:
         yield
     finally:
+        colors.COLORS.enabled = saved_color
         if saved is None:
             os.environ.pop("JACKFIELD_DATA", None)
         else:
@@ -157,7 +160,7 @@ def _scoped_data_env():
 
 
 def _run_scoped(args) -> int:
-    with _scoped_data_env():
+    with _scoped_process_state():
         return _run(args)
 
 
