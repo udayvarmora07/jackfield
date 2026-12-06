@@ -92,11 +92,11 @@ def _proposal(answer, files: dict, directories: dict) -> dict:
 
 def _counts(original: str, modified: str | None, refs: list[dict]) -> dict:
     before, method = count_tokens(original)
-    after, after_method = count_tokens(modified) if modified is not None else (None, None)
+    after = count_tokens(modified)[0] if modified is not None else None
     added = sum(r['tokens'] for r in refs)
     return {'primary_before': before, 'primary_after': after, 'reference_added': added if modified is not None else None,
             'total_before': before, 'total_after': after + added if after is not None else None,
-            'method': method, 'primary_after_method': after_method, 'primary_saved': before - after if after is not None else None,
+            'method': method, 'primary_saved': before - after if after is not None else None,
             'total_saved': before - after - added if after is not None else None,
             'scope': 'primary document plus newly added references; existing companions excluded'}
 

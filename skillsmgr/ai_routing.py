@@ -182,7 +182,6 @@ def _tally(prompt: dict, passes: list[dict], tally: dict) -> tuple[dict, int]:
     hits = counts.get(target, 0)
     return {"id": prompt["id"], "text": prompt["text"], "expected": prompt["expected"],
             "split": prompt.get("split"), "choices": counts,
-            "top": max(counts, key=lambda k: (counts[k], k == target)) if counts else None,
             "hit_rate": hits / answered if answered else None, "answered": answered}, hits
 
 

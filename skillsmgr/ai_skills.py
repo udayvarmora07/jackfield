@@ -75,7 +75,7 @@ def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
         "over_cap": listing["over_cap"], "repeats": repeats,
         "seed": seed, "listing_snapshot": listing["entries"],
         "provenance": trigger_provenance(listing, prompts, run.config["base_url"], active_study_route()),
-        "generated_prompts": source == "generated", "prompt_source": source,
+        "prompt_source": source,
         "egress": egress(listing, len(prompts), [], run),
         "run": run.label(),
     }

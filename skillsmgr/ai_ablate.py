@@ -87,8 +87,7 @@ def _calls(run: AiRun, cases: list, prompts: dict, documents: dict, trials: int)
     for answer in ai_trials.run_trials(run, [prompts[case['id']] for case in cases], systems, trials):
         case = cases[answer.index]
         grade = evals.grade_output(case, answer.output) if answer.complete else None
-        rows.append({**trial_stats.observation(case['id'], answer.variant, answer.trial, grade, answer.tokens),
-                     'output': answer.output})
+        rows.append(trial_stats.observation(case['id'], answer.variant, answer.trial, grade, answer.tokens))
     return rows
 
 
@@ -137,8 +136,7 @@ def _per_case(rows: list, cases: list, labels) -> list:
             mine = sorted((row for row in rows if row['case'] == case['id'] and row['variant'] == label),
                           key=lambda row: row['trial'])
             graded = [row['passed'] for row in mine if row['passed'] is not None]
-            entry[label] = {'passed': sum(graded), 'graded': len(graded), 'answers': len(mine),
-                            'first_output': mine[0]['output'] if mine else None}
+            entry[label] = {'passed': sum(graded), 'graded': len(graded), 'answers': len(mine)}
         out.append(entry)
     return out
 
@@ -161,7 +159,7 @@ def _stage_removal(store, target, cap, body, proposed, run, section):
                               {'body': skill_tree.disk_body(proposed, cap.prefix), 'references': []},
                               local_edit=True, provenance=provenance)
     return {'review': review, 'current': body, 'proposed': proposed, 'provenance': provenance,
-            'hunks': ai_hunks.public_hunks(body, proposed), 'tree_hash': cap.digest, 'target': target}
+            'hunks': ai_hunks.public_hunks(body, proposed), 'tree_hash': cap.digest}
 
 
 _FILLER = ('This paragraph is neutral filler of the same length as the removed text. '
@@ -205,13 +203,6 @@ def _egress(run: AiRun, name: str, count: int, trials: int, section, variants: i
     placebo = ', and with same-length filler in its place' if variants == 3 else ''
     return (f"{name}'s SKILL.md and {count} eval prompts (with their input files) go to {where}, "
             f'{trials * variants} times per case: with the whole skill, {what}{placebo}.')
-
-
-def _evidence(result: dict) -> dict:
-    kept = evidence(result, 'cases', 'proposal', 'sections')
-    kept['cases'] = [{'case': row['case'], **{label: {k: row[label][k] for k in ('passed', 'graded', 'answers')}
-                                              for label in result['variants']}} for row in result['cases']]
-    return kept
 
 
 def _previous(data_dir, name: str, section, model: str, digest: str) -> dict | None:
@@ -275,8 +266,8 @@ def ablate(store, payload: dict) -> dict:
     removed = body[section['start']:section['end']] if section else prefix + body
     result = {**plan, 'kind': 'ablate', 'name': name, 'tree_hash': digest, 'sections': listed,
               'section': None if section is None else {k: section[k] for k in ('index', 'heading', 'line')},
-              'target': 'section' if section else 'skill', 'trials': trials, 'cases_count': len(cases),
-              'calls_planned': len(cases) * len(documents) * trials, 'margin': MARGIN,
+              'trials': trials, 'cases_count': len(cases),
+              'calls_planned': len(cases) * len(documents) * trials,
               'variants': list(documents), 'saves_tokens': count_tokens(removed)[0],
               'egress': [_egress(run, name, len(cases), trials, section, len(documents))]}
     rows = _calls(run, cases, prompts, documents, trials)
@@ -303,7 +294,7 @@ def ablate(store, payload: dict) -> dict:
         result['status'] = 'estimate'
         return result
     result['previous'] = _previous(store.data_dir, name, result['section'], run.config['model'], digest)
-    result['run_id'] = save_run(store.data_dir, _evidence(result))
+    result['run_id'] = save_run(store.data_dir, evidence(result, 'proposal', 'sections'))
     if result['decision'] == 'remove' and section is None:
         result['proposal'] = {'kind': 'retire', 'ladder': _ladder(name)}
     elif result['decision'] == 'remove' and remaining.strip():

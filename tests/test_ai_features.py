@@ -372,7 +372,7 @@ class AiFeatureTests(unittest.TestCase):
         self._configure()
         result = ai_skills.trigger_test(self.store.data_dir, {
             "scope": "claude-code", "generate_for": ["git-release"], "per_skill": 2, "near_misses": 1})
-        self.assertTrue(result["generated_prompts"])
+        self.assertEqual(result["prompt_source"], "generated")
         self.assertEqual(len(result["prompts"]), 3)
 
     # -- verified rewrite -------------------------------------------------
