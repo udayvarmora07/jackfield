@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import stat
 from collections.abc import Iterator
 from pathlib import Path
 
 from .errors import StoreError
+
+#: A lowercase hex SHA-256 digest, as every recorded tree and content hash is spelled.
+SHA256_LOWER = re.compile(r"[0-9a-f]{64}")
 
 
 def _file_digest(entry: Path, total: int, subject: str) -> tuple[bytes, int]:

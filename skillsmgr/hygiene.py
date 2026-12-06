@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import authoring, discovery_diagnostics, document_cache, key_support, loader, project_config, validator
 from .report_text import MAX_STRING, bounded_text
+from .tree_hash import SHA256_LOWER
 from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, RESOLVED_IDENTITIES, make_finding, record_fs_path, record_identity, record_path, record_scopes, public_instance, record_sort_key
 from .hygiene_claude import agents_bridge_section, claude_listing_section, note_listing_scope
@@ -179,7 +180,7 @@ def _document_fingerprints(prepared: list[dict], degraded: list[dict]) -> dict:
     for record in prepared:
         digest = record.get("content_hash")
         value = record_path(record)
-        if (not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+        if (not isinstance(digest, str) or SHA256_LOWER.fullmatch(digest) is None
                 or not value or any(record.get(key) for key in (
                     "link_escape", "document_missing", "document_conflict", "decode_error",
                     "encoding_error", "_filesystem_unavailable"))):

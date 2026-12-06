@@ -26,6 +26,7 @@ from .errors import SkillNotFound, StoreError
 from .store import Store
 from . import inventory
 from .ai_runs import list_runs, read_run
+from .tree_hash import SHA256_LOWER
 from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .diagnostics import diagnose as _diagnose
 from .launcher_security import trusted_executable
@@ -280,7 +281,6 @@ _STATUS_CODES = {
 
 
 _INT_RE = re.compile(r"^[0-9]+$")
-_SHA256_HEX = re.compile(r"[a-f0-9]{64}")
 
 
 def _int_param(qs: dict[str, list[str]], name: str, default: int, *, maximum: int | None = None) -> int:
@@ -495,7 +495,7 @@ def _expected_skill_edit(data: dict, hash_field: str = "content_hash") -> dict:
         raise StoreError("expected must be an object")
     folder = _expected_folder(value.get("path"), "expected.path")
     digest = value.get(hash_field)
-    if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest):
+    if not isinstance(digest, str) or not SHA256_LOWER.fullmatch(digest):
         raise StoreError(f"expected.{hash_field} must be a SHA-256 hash")
     return {"expected": (str(folder), digest)}
 
@@ -1239,7 +1239,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         full = _flag(qs, "full")
         preview = _preview_skill_create(qs)
         plan_values = qs.get("plan_id")
-        if plan_values is not None and (len(plan_values) != 1 or not _SHA256_HEX.fullmatch(plan_values[0])):
+        if plan_values is not None and (len(plan_values) != 1 or not SHA256_LOWER.fullmatch(plan_values[0])):
             raise StoreError("plan_id must be a SHA-256 hash")
         if preview and plan_values is not None:
             raise StoreError("Choose either preview or checked import")
