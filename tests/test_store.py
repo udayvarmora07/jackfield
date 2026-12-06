@@ -6,6 +6,7 @@ Filesystem is the source of truth; the DB is only an index.
 Run:  python3 -m unittest discover -s tests -v
 """
 
+import contextlib
 import os
 import shutil
 import sqlite3
@@ -20,7 +21,7 @@ from skillsmgr.frontmatter import dump_frontmatter, parse_frontmatter
 from skillsmgr.loader import load_skill
 from skillsmgr.scopes import known_scopes
 from skillsmgr.search import rank_results
-from skillsmgr import atomic_io
+from skillsmgr import atomic_io, store as store_module
 from skillsmgr.store import Store, StoreError, list_snapshots, read_snapshot
 from skillsmgr.validator import description_score, validate_skill, validate_text
 
@@ -359,6 +360,24 @@ class TestSnapshots(IsolatedStoreTestCase):
         self.assertEqual(result["snapshot"], snapshots[0])
         self.assertEqual(self.store.get("demo")["description"], "Original")
         self.assertIn("old", self.store.get("demo")["body"])
+
+    def test_snapshot_restore_racing_a_disable_is_a_store_error(self):
+        self.store.create("demo", "Original", body="old")
+        self.store.edit("demo", description="Changed", body="new")
+        snapshot = list_snapshots(self.store.data_dir, "global", "demo")[0]
+        real_lock = store_module.mutation_lock
+
+        @contextlib.contextmanager
+        def disable_first(*args, **kwargs):
+            # Another process disables the skill after the pre-lock checks.
+            skill_dir = self.store.skills_dir / "demo"
+            (skill_dir / "SKILL.md").rename(skill_dir / "SKILL.md.disabled")
+            with real_lock(*args, **kwargs):
+                yield
+
+        with mock.patch.object(store_module, "mutation_lock", disable_first):
+            with self.assertRaises(StoreError):
+                self.store.restore("demo", snapshot=snapshot)
 
     def test_snapshot_retention_keeps_newest_five(self):
         self.store.create("demo", "Original", body="old")

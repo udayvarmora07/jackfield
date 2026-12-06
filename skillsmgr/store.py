@@ -1316,8 +1316,8 @@ class Store:
         if snapshot is not None:
             skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
             content = read_snapshot(self.data_dir, "global", name, snapshot)
-            md_file = require_enabled_document(skill_dir, name)
             with mutation_lock(index_lock_path(self.skills_dir)):
+                md_file = require_enabled_document(skill_dir, name)
                 current = begin_document_restore(
                     md_file, self.data_dir, "global", name, subject=f"skill '{name}'", expected=expected,
                 )
