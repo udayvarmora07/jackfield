@@ -17,7 +17,7 @@
 **[SPEC]** Rules:
 - Read `AGENTS.md` fully (it is deliberately small — the hot cache).
 - Use the router table in `AGENTS.md` to pick the one or two `@docs/...` files for the current task. Backticks keep those pointers literal in Claude Code's import syntax.
-- Prefer explicit pointers (`@docs/04-store-api.md`) over inlining content in this doc or in answers. For source citations use **symbol names** (`Store.edit`, `webapp.MAX_BODY_BYTES`, `archive.commit_staged_skill`) rather than `file:line`: by 2026-09-11 most line numbers in the security docs and `docs/04-store-api.md` had drifted onto unrelated code, while a symbol name fails loudly when it is renamed.
+- Prefer explicit pointers (`@docs/04-store-api.md`) over inlining content in this doc or in answers. For source citations use **symbol names** (`Store.edit`, `webapp.MAX_HISTORY_LIMIT`, `archive.commit_staged_skill`) rather than `file:line`: by 2026-09-11 most line numbers in the security docs and `docs/04-store-api.md` had drifted onto unrelated code, while a symbol name fails loudly when it is renamed.
 - In the live section of `task.md`, `[ ]` means pending, `[/]` means in progress,
   and `[x]` means completed. Deferred items carry their decision or blocker.
   Update the status and its evidence after each change. Historical
