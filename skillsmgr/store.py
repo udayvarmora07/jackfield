@@ -1212,23 +1212,20 @@ class Store:
                     self._commit_history(conn, name, "edit")
                 finally:
                     conn.close()
-            except OSError as exc:
+            except Exception as exc:
                 if replaced:
-                    try:
-                        atomic_write_text(md_file, text)
-                        self._upsert_entry(name)
-                    except Exception as rollback_exc:
-                        _diagnose(f"edit rollback failed for {name!r}", rollback_exc)
-                raise StoreError(f"could not replace skill '{name}' safely: {exc}") from exc
-            except Exception:
-                if replaced:
-                    try:
-                        atomic_write_text(md_file, text)
-                        self._upsert_entry(name)
-                    except Exception as rollback_exc:
-                        _diagnose(f"edit rollback failed for {name!r}", rollback_exc)
+                    self._roll_back_document(md_file, name, text, "edit")
+                if isinstance(exc, OSError):
+                    raise StoreError(f"could not replace skill '{name}' safely: {exc}") from exc
                 raise
         return {"name": name, "changed": changed, **edit_receipt(expected, snapshot, content)}
+
+    def _roll_back_document(self, md_file: Path, name: str, text: str, label: str) -> None:
+        try:
+            atomic_write_text(md_file, text)
+            self._upsert_entry(name)
+        except Exception as rollback_exc:
+            _diagnose(f"{label} rollback failed for {name!r}", rollback_exc)
 
     def remove(self, name: str, purge: bool = False) -> dict:
         path_safety.require_safe_skill_path(self.skills_dir, name)
@@ -1326,11 +1323,7 @@ class Store:
                     finally:
                         conn.close()
                 except Exception:
-                    try:
-                        atomic_write_text(md_file, current)
-                        self._upsert_entry(name)
-                    except Exception as rollback_exc:
-                        _diagnose(f"snapshot rollback failed for {name!r}", rollback_exc)
+                    self._roll_back_document(md_file, name, current, "snapshot")
                     raise
             return {"name": name, "snapshot": snapshot}
         skill_dir = _named_skill_entry(self.skills_dir, name)
