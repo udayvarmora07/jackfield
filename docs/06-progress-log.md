@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-06 — Start AI-in-context implementation
+
+**[NOTE]** The Skill page offers Edit with AI beside Edit when AI assist is
+tracked. It reads the selected copy through the existing editor and opens the
+existing AI edit review; no model call or file write happens on opening. Other
+AI-in-context placements and the new panel remain in progress. Python 3.12
+discovery (2,404 tests, 13 skipped), the complete Chromium suite, and the
+documentation, complexity and design-token checks passed. The entry was also
+viewed at 1440px and 390px in the isolated browser fixture.
+
 ## 2026-12-06 — Wireframe system theme
 
 **[NOTE]** The wireframe now sends system light/dark changes to the current

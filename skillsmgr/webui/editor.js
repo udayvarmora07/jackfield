@@ -80,6 +80,16 @@ Jack.feature({
       this.showSkillView("edit");
       this.$nextTick(() => { this.growArea(); const d = document.getElementById("ed-desc"); if (d) d.focus(); });
     },
+    async startAiEdit() {
+      if (!this.canEdit || this.docPending || this.busy || !this.tracking || this.trackingError || !this.toolGroupsOn.ai) return;
+      const copy = this.refCopy;
+      await this.startEdit();
+      await this.$nextTick();
+      if (this.route.page !== "skill" || this.route.screen !== "edit" || this.dialog ||
+          !this.tracking || this.trackingError || !this.toolGroupsOn.ai ||
+          this.edit?.copy.path !== copy.path || this.edit?.copy.scope !== copy.scope || this.edit?.copy.hash !== copy.hash) return;
+      this.openAiEdit();
+    },
     editLeaveGuard(next) {
       if (!this.editDirty || (next.page === "skill" && next.name === this.edit.name && next.screen === "edit")) return null;
       return { title: "Discard your changes?", lines: ["You have unsaved changes to “" + this.edit.name + "”."],

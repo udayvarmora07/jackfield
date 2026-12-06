@@ -692,6 +692,36 @@ async function takeStyleSnapshot(page, label) {
     assert.equal(new URL(page.url()).hash, '#/skills/sole-copy/edit');
     assert.match(await page.locator('.ed-area').inputValue(), /single fixture copy/);
   });
+  await test('Skill page Edit with AI respects tracking and opens the existing review', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    try {
+      await write(true);
+      await page.goto(base + '/#/skills/sole-copy');
+      const action = page.getByRole('button', {name:'Edit with AI', exact:true});
+      await action.waitFor();
+      await action.click();
+      await page.getByRole('dialog', {name:'Edit with AI'}).waitFor();
+      assert.equal(new URL(page.url()).hash, '#/skills/sole-copy/edit');
+      await write(false);
+      await page.goto(base + '/#/skills/sole-copy');
+      await Promise.all([
+        page.waitForResponse(response => new URL(response.url()).pathname === '/api/tracking'),
+        page.reload(),
+      ]);
+      await page.getByRole('button', {name:'Edit', exact:true}).waitFor();
+      assert.equal(await action.count(), 0);
+    } finally {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
   await test('F5 native reload guard preserves an unsaved editor draft', async () => {
     const active = file('.claude', 'sole-copy');
     const baseline = fs.readFileSync(active);
@@ -3370,7 +3400,7 @@ async function takeStyleSnapshot(page, label) {
     await page.getByRole('button',{name,exact:true}).click();
     const copyPicker=page.getByLabel('Read copy');
     await copyPicker.selectOption({label:'Claude Code'});
-    assert(await page.getByRole('button',{name:/^Edit/}).isDisabled());
+    assert(await page.getByRole('button',{name:/^Edit(?: —|$)/}).isDisabled());
     await copyPicker.selectOption({label:'Shared folder'});
     await page.getByRole('button',{name:'Edit',exact:true}).click();
     const targets=page.getByRole('complementary',{name:'Save to'});

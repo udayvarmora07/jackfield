@@ -265,6 +265,7 @@
           </div>
           <a class="jf-reader-why" :href="readerWhyHref()">Why isn’t it running?</a>
           <button type="button" class="sm-btn sm-btn--accent" @click="startEdit()" :disabled="!canEdit || docPending" :title="editWhy || null"><ic name="pencil" cls="i-s"></ic>Edit<span class="sr-only" v-if="editWhy"> — {{ editWhy }}</span></button>
+          <button type="button" class="sm-btn" v-if="tracking && !trackingError && toolGroupsOn.ai" @click="startAiEdit()" :disabled="!canEdit || docPending || busy" :title="editWhy || null">Edit with AI</button>
         </div>
         <div :inert="tableSheetOpen">
           <p id="doc-lead" class="jf-reader-lead doc-lead" :class="{ clamped: leadLong && !leadOpen }">{{ refCopy?.description || skill.description || 'No description yet.' }}</p>
