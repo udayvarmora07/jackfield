@@ -160,15 +160,10 @@ def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
     return payload
 
 
-def _doctor_query(qs: dict) -> tuple[str, bool, str]:
+def _validated_doctor_query(qs: dict) -> tuple[str, bool, str]:
     scope = _scope_param(qs)
     hygiene = _flag(qs, "hygiene")
     consumer = _text_param(qs, "explain")
-    return scope, hygiene, consumer
-
-
-def _validated_doctor_query(qs: dict) -> tuple[str, bool, str]:
-    scope, hygiene, consumer = _doctor_query(qs)
     doctor.reject_hygiene_with_explain(hygiene, consumer)
     return scope, hygiene, consumer
 
@@ -225,19 +220,6 @@ def _doctor_payload(store: Store, qs: dict, diagnostics_roots=None) -> dict:
     return report
 
 
-def _raw_document_response(handler, name: str, skill_dir: Path) -> None:
-    """Send one skill's document as text/plain, or a clean 404.
-
-    D3-1: undecodable or unreadable documents are a 404, never decoder text
-    or a 500.
-    """
-    raw = document_text(skill_dir, lossy=False)
-    if not raw:
-        handler._send_error(404, f"skill '{name}' has no readable SKILL.md")
-        return
-    handler._send(200, raw.encode("utf-8"), "text/plain; charset=utf-8")
-
-
 def _enrich_rows_with_tokens(store: Store, rows: list[dict], label: str) -> None:
     """Add physical-path fields and token estimates to global list rows."""
     physical_root = str(store.skills_dir.resolve())
@@ -272,7 +254,6 @@ _STATUS_CODES = {
     400: "bad_request",
     403: "forbidden",
     404: "not_found",
-    405: "method_not_allowed",
     409: "conflict",
     413: "too_large",
     415: "unsupported_media_type",
@@ -502,7 +483,6 @@ def _expected_skill_edit(data: dict, hash_field: str = "content_hash") -> dict:
 
 _METHOD_NOT_ALLOWED_BODY = b'{"error": "method not allowed"}'
 
-MAX_BODY_BYTES = MAX_UPLOAD_BYTES
 DEFAULT_HISTORY_LIMIT = 50
 MAX_HISTORY_LIMIT = 200
 
@@ -554,12 +534,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             # The client left; there is no one to send an error to.
             return
 
-    def _stream_file(self, path: Path, chunk_size: int = 64 * 1024) -> None:
+    def _stream_file(self, path: Path) -> None:
         """Chunked: exports are library-sized and must not be buffered whole."""
         try:
             with path.open("rb") as handle:
                 while True:
-                    chunk = handle.read(chunk_size)
+                    chunk = handle.read(64 * 1024)
                     if not chunk:
                         break
                     self.wfile.write(chunk)
@@ -622,7 +602,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _send_error(self, status: int, message: str, code: str | None = None) -> None:
         self._send_json(_error_payload(status, message, code), status)
 
-    def _read_body(self, limit: int = MAX_BODY_BYTES) -> bytes:
+    def _read_body(self) -> bytes:
         raw_length = self.headers.get("Content-Length") or "0"
         try:
             length = int(str(raw_length).strip())
@@ -630,7 +610,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raise StoreError("invalid Content-Length")
         if length < 0:
             raise StoreError("invalid Content-Length")
-        if length > limit:
+        if length > MAX_UPLOAD_BYTES:
             # Do not wait for bytes the peer may never send, and do not let
             # unconsumed bytes become the next request.
             self.close_connection = True
@@ -733,25 +713,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     # ``/v2/`` and ``/classic/`` are retired entry points. Locations are fixed
     # strings, so no redirect can leave this host.
-    _ENTRY_REDIRECTS = {path: ("/", 307) for path in (
-        "/index.html", "/v2", "/v2/", "/v2/index.html", "/classic", "/classic/", "/classic/index.html")}
+    _RETIRED_ENTRY_POINTS = frozenset((
+        "/index.html", "/v2", "/v2/", "/v2/index.html", "/classic", "/classic/", "/classic/index.html"))
 
-    def _redirect_document(self, parts: list[str]) -> bool:
+    def _redirect_document(self) -> bool:
         """Send retired entry points to ``/``, keeping the query string."""
         parsed = urlparse(self.path)
-        entry = self._ENTRY_REDIRECTS.get(parsed.path)
-        if entry is None:
+        if parsed.path not in self._RETIRED_ENTRY_POINTS:
             return False
-        destination, status = entry
-        location = destination + ("?" + parsed.query if parsed.query else "")
-        self._send(status, b"", "text/plain; charset=utf-8", extra_headers={"Location": location})
+        location = "/" + ("?" + parsed.query if parsed.query else "")
+        self._send(307, b"", "text/plain; charset=utf-8", extra_headers={"Location": location})
         return True
 
     def _serve_static(self) -> bool:
         parts = self._parts()
         if parts and parts[0] == "api":
             return False
-        if self._redirect_document(parts):
+        if self._redirect_document():
             return True
         rel = self._static_rel(parts)
         candidate = (_WEBUI_DIR / rel).resolve()
@@ -836,6 +814,14 @@ class WebAppHandler(BaseHTTPRequestHandler):
         enrich_rows(rows, data_dir=self.store.data_dir)
         self._send_json(rows)
 
+    def _send_raw_document(self, name: str, skill_dir: Path) -> None:
+        """D3-1: an undecodable or unreadable document is a 404, never decoder text or a 500."""
+        raw = document_text(skill_dir, lossy=False)
+        if not raw:
+            self._send_error(404, f"skill '{name}' has no readable SKILL.md")
+            return
+        self._send(200, raw.encode("utf-8"), "text/plain; charset=utf-8")
+
     def _skill_raw_get(self, parts, qs):
         scope = _scope_param(qs)
         if scope != "global":
@@ -845,7 +831,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         # Store.get() runs the name guard before the segment can reach a read.
         record = self.store.get(parts[2])
         _require_installed(record, parts[2])
-        _raw_document_response(self, parts[2], Path(record["path"]))
+        self._send_raw_document(parts[2], Path(record["path"]))
 
     def _skill_detail_get(self, parts, qs):
         """A row whose directory is gone answers 404."""
