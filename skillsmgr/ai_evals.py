@@ -130,7 +130,6 @@ def run_evals(store, payload: dict) -> dict:
     its own iteration, calls run in a random order, and ``statistics`` reports
     the paired lift with an interval across all trials.
     """
-    payload = payload if isinstance(payload, dict) else {}
     name = payload.get("name")
     trials = trial_count(payload.get("trials"))
     skill_dir = eval_skill_dir(store, name)

@@ -95,7 +95,6 @@ def _opinions(answer, findings: list[dict], texts: dict[str, str]) -> dict:
 
 
 def explain_findings(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     scope_id, name = payload.get("scope"), payload.get("name")
     record = skill_record(scope_id, name)
     files = _files(record)

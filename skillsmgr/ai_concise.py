@@ -102,7 +102,6 @@ def _counts(original: str, modified: str | None, refs: list[dict]) -> dict:
 
 
 def concise_skill(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     name, scope = payload.get('name'), payload.get('scope')
     try:
         target = source_update.resolve_target(Path(data_dir), name, scope, payload.get('target_path'))

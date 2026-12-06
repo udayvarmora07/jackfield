@@ -198,7 +198,6 @@ def _managed_roots(data_dir: Path, supplied) -> list[Path]:
 
 def suggest_profile(data_dir: Path, payload: dict, *, allowed_roots=None) -> dict:
     """Suggest, but do not save, a profile using only bounded project metadata."""
-    payload = payload if isinstance(payload, dict) else {}
     roots = _managed_roots(data_dir, allowed_roots)
     project = _project(payload.get('project'), roots)
     signals = _signals(project, roots)

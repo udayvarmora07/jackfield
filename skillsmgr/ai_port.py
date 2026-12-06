@@ -88,7 +88,6 @@ def _prompt(record: dict, facts: list[dict], target_label: str) -> str:
 
 
 def porting_notes(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     scope_id, name, target = payload.get("scope"), payload.get("name"), payload.get("target")
     validate_skill_name(name if isinstance(name, str) else "")
     if target not in key_support.known_consumers():

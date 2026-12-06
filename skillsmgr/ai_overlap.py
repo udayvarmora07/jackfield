@@ -192,7 +192,6 @@ def _explicit_pairs(raw) -> list[tuple[str, str]]:
 
 
 def overlap_judge(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     listing = build_listing(payload.get("scope"))
     explicit = _explicit_pairs(payload.get("pairs"))
     limit = bounded_int(payload.get("max_pairs") or 6, 1, MAX_PAIRS, f"max_pairs must be 1 to {MAX_PAIRS}")

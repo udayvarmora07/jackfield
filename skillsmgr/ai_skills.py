@@ -59,7 +59,6 @@ def _require_study_inputs(payload, preflight):
 
 def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
     """Run one input/configuration snapshot; saved-prompt preflight sends nothing."""
-    payload = payload if isinstance(payload, dict) else {}
     _require_study_inputs(payload, preflight)
     listing = build_listing(payload.get("scope"))
     listing["entries"] = sorted(listing["entries"], key=lambda entry: entry["name"])
@@ -178,7 +177,6 @@ def _merge_prompts(current: list, incoming: list, limit: int) -> list:
 
 
 def save_prompt_set(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     scope_id = payload.get("scope")
     path = _prompt_set_path(data_dir, scope_id)
     incoming = payload.get("prompts")
@@ -379,7 +377,6 @@ def _ranked(baseline: dict, scored: list[tuple[dict, dict]]) -> dict:
 
 
 def improve_description(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     name = payload.get("name")
     validate_skill_name(name if isinstance(name, str) else "")
     listing = build_listing(payload.get("scope"))

@@ -231,7 +231,6 @@ def _evaluate(run: AiRun, listing: dict, draft: dict, sampled: list[str]) -> dic
 
 def draft_skill(data_dir: Path, payload: dict) -> dict:
     """Produce and verify a draft without writing to any skill directory."""
-    payload = payload if isinstance(payload, dict) else {}
     scope, brief, requested = _inputs(payload)
     if payload.get('verify') is False:
         return _author_draft(data_dir, payload, scope, brief, requested)

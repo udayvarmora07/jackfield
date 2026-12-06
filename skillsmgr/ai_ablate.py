@@ -256,7 +256,6 @@ def _previous_row(old: dict, name: str, section, digest: str) -> dict | None:
 
 def ablate(store, payload: dict) -> dict:
     """Estimate or run one ablation; a section removal is staged for review."""
-    payload = payload if isinstance(payload, dict) else {}
     name = payload.get('name')
     target, cap, body = _library_skill(store, name)
     prefix, digest = cap.prefix, cap.digest

@@ -113,7 +113,6 @@ def _judge(run: AiRun, chosen: list, votes: int = 2) -> dict:
 
 
 def check(data_dir: Path, payload: dict, *, allowed_roots=None) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     project = _project(payload.get("project"), allowed_roots)
     try:
         report = conflicts.check(payload.get("scope") or "global", project)
