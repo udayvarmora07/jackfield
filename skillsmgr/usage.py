@@ -25,6 +25,7 @@ from .file_reads import read_regular_file
 from .path_safety import mkdir_private
 from .usage_parsers import events as _events, utc_day as _utc_day, valid_name as _valid_name
 from .review_artifacts import reject_symlink_ancestors
+from .tree_hash import SHA256_LOWER
 from . import paths as _paths
 
 PARSER_VERSION = "usage-4"
@@ -40,7 +41,6 @@ MAX_EVENTS = 100_000
 MAX_CACHE_BYTES = 64 * 1024 * 1024
 _AGENTS = ("claude-code", "codex", "commandcode", "gemini", "opencode")
 _CACHE_FIELDS = ("counts", "watermarks", "seen", "coverage")
-_DIGEST_RE = re.compile(r"[0-9a-f]{64}")
 # Windows text-mode descriptors would translate CRLF and invalidate byte offsets.
 _READ_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
 
@@ -263,7 +263,7 @@ def _valid_daily_count(value):
 def _is_agent_key(key) -> bool:
     """``<agent>\\0<sha256>``, the key of one seen event or transcript watermark."""
     agent, separator, digest = key.partition("\0") if isinstance(key, str) else ("", "", "")
-    return bool(separator) and agent in _AGENTS and _DIGEST_RE.fullmatch(digest) is not None
+    return bool(separator) and agent in _AGENTS and SHA256_LOWER.fullmatch(digest) is not None
 
 
 def _valid_count_item(key, item) -> bool:
@@ -280,7 +280,7 @@ def _valid_cache(obj: dict) -> bool:
         and all(isinstance(obj.get(key), dict) for key in (*_CACHE_FIELDS, "root_bindings"))
         and all(_valid_count_item(key, item) for key, item in obj["counts"].items())
         and all(_is_agent_key(key) and _is_cache_day(day) for key, day in obj["seen"].items())
-        and all(agent in _AGENTS and isinstance(digest, str) and _DIGEST_RE.fullmatch(digest)
+        and all(agent in _AGENTS and isinstance(digest, str) and SHA256_LOWER.fullmatch(digest)
                 for agent, digest in obj["root_bindings"].items())
         and all(_is_agent_key(key) and isinstance(value, dict) for key, value in obj["watermarks"].items())
     )

@@ -27,7 +27,7 @@ MAX_FILES = 128
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_FILE_BYTES = 8 * 1024 * 1024
 MAX_PATH_DEPTH = 8
-_ALLOWED_HOSTS = frozenset({"skills.sh", "www.skills.sh"})
+REGISTRY_HOSTS = frozenset({"skills.sh", "www.skills.sh"})
 _CACHE_STATES = frozenset({"miss", "fresh", "stale", "refreshed"})
 
 
@@ -36,7 +36,7 @@ class RegistryError(StoreError):
 
 def origin_fault(parsed) -> str | None:
     """Name why a parsed URL is not a plain skills.sh HTTPS origin, or ``None``."""
-    if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_HOSTS:
+    if parsed.scheme != "https" or parsed.hostname not in REGISTRY_HOSTS:
         return "host"
     try:
         port = parsed.port

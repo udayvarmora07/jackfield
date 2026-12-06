@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import scopes
+from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
 from .context import bound_store
 from .sidecar_binding import MANAGER_SIDECARS
 from .atomic_io import atomic_write_text, mutation_lock
@@ -47,7 +48,6 @@ _SCOPE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _REVIEW_TTL = 24 * 60 * 60
 _MAX_REVIEW_BYTES = 2 * 1024 * 1024
 _SNAPSHOT_KEEP = 5
-_PRIMARY_DOCUMENTS = ("SKILL.md", "SKILL.md.disabled")
 _REVIEW_STATUSES = frozenset({"pending", "committed", "cancelled", "expired"})
 
 
@@ -316,7 +316,7 @@ def _reject_unsafe_tree(source: Path) -> None:
 
 
 def _primary_document(source: Path) -> str:
-    present = [name for name in _PRIMARY_DOCUMENTS if (source / name).is_file()]
+    present = [name for name in (ACTIVE_DOCUMENT, DISABLED_DOCUMENT) if (source / name).is_file()]
     if len(present) != 1:
         code = "candidate-invalid" if not present else "candidate-unsafe"
         raise SourceUpdateError(code, "candidate must contain exactly one skill document")

@@ -15,7 +15,7 @@ import shlex
 from pathlib import Path
 
 from . import paths as _paths
-from .agents import config_root
+from .agents import AGENTS, config_root, home_skill_folders
 
 MAX_NAME_LEN = 64
 _NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*(?::[a-z0-9]+(?:-[a-z0-9]+)*)?$")
@@ -50,13 +50,15 @@ def valid_name(value: object) -> str | None:
     return value
 
 
+def _skill_roots_under(base: Path) -> tuple[Path, ...]:
+    """Claude Code and Codex may relocate their config folder; the others sit under home."""
+    return tuple(
+        config_root(agent, base) / "skills" if AGENTS[agent].config_root else base / folder
+        for _scope, _label, folder, _recursive, agent in home_skill_folders())
+
+
 def _known_skill_roots(home: Path | None = None) -> tuple[Path, ...]:
-    base = home or _paths.home_dir()
-    claude = config_root("claude-code", base)
-    codex = config_root("codex", base)
-    return (base / ".agents" / "skills", claude / "skills", codex / "skills",
-            base / ".gemini" / "skills", base / ".commandcode" / "skills",
-            base / ".cursor" / "skills", base / ".opencode" / "skills")
+    return _skill_roots_under(home or _paths.home_dir())
 
 
 def _tool_use_event(row: dict, day: str, tool: str, key: str) -> Event | None:

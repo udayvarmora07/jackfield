@@ -32,6 +32,7 @@ from .snapshots import list_snapshots
 from .tokens import estimate, format_tokens, window_name
 from . import cli_render
 from .cli_ai import cmd_ai
+from .cli_parser import HISTORY_MAX_LIMIT
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -602,7 +603,7 @@ def cmd_backup(args, store: Store) -> int:
 
 
 def cmd_restore(args, store: Store) -> int:
-    snapshot = getattr(args, "snapshot", None)
+    snapshot = args.snapshot
     if snapshot:
         scope = scope_from_args(args)
         result = scopes.restore_snapshot(scope, args.name, snapshot)
@@ -633,10 +634,10 @@ def _print_doctor_index_report(report: dict) -> None:
 def cmd_doctor(args, store: Store) -> int:
     scope = scope_from_args(args)
     doctor.require_scope(scope)
-    explain_consumer = getattr(args, "explain", None)
+    explain_consumer = args.explain
     if explain_consumer:
         return _cmd_doctor_explain(args, explain_consumer)
-    hygiene = bool(getattr(args, "hygiene", False))
+    hygiene = args.hygiene
     report = doctor.doctor_report(store, scope, hygiene=hygiene)
     if args.json:
         _print_json(report)
@@ -696,11 +697,11 @@ def _print_doctor_document_issues(report: dict) -> None:
             print(f"  scope scan unavailable: {_home_display(issue['reason'])}")
 
 def _cmd_doctor_explain(args, consumer: str) -> int:
-    project = getattr(args, "project", None) or None
+    project = args.project or None
     if project is None and consumer.strip().lower() in effective.CONSUMERS:
         project = "."
     report = effective.explain(
-        consumer, project, skill=getattr(args, "skill", None) or None
+        consumer, project, skill=args.skill or None
     )
     if getattr(args, "json", False):
         _print_json(report)
@@ -719,8 +720,8 @@ def _cmd_doctor_explain(args, consumer: str) -> int:
 
 
 def cmd_stats(args, store: Store) -> int:
-    scope = getattr(args, "scope", None)
-    if scope and scope not in ("global", None, ""):
+    scope = args.scope
+    if scope not in ("global", ""):
         if scope == "all":
             summary = scopes.list_scopes()
             if args.json:
@@ -812,8 +813,8 @@ def cmd_templates_new(args, store: Store) -> int:
 
 
 def cmd_history(args, store: Store) -> int:
-    if args.limit < 1 or args.limit > 200:
-        raise StoreError("--limit must be between 1 and 200")
+    if not 1 <= args.limit <= HISTORY_MAX_LIMIT:
+        raise StoreError(f"--limit must be between 1 and {HISTORY_MAX_LIMIT}")
     rows = store.history(name=args.name, limit=args.limit)
     snapshots = []
     if args.name:
@@ -836,7 +837,7 @@ def cmd_history(args, store: Store) -> int:
 
 def cmd_db_rebuild(args, store: Store) -> int:
     result = store.db_rebuild()
-    if getattr(args, "json", False):
+    if args.json:
         _print_json(result)
     else:
         print(
@@ -880,12 +881,12 @@ def _report_sync_recovery(result: dict) -> None:
 def cmd_scopes(args, store: Store) -> int:
     summary = scopes.list_scopes()
     if args.json:
-        _print_json(_scope_json_rows(summary, getattr(args, "no_tokens", False)))
+        _print_json(_scope_json_rows(summary, args.no_tokens))
         return EXIT_OK
     if not summary:
         print("no scopes found")
         return EXIT_OK
-    show_tokens = not getattr(args, "no_tokens", False)
+    show_tokens = not args.no_tokens
     if show_tokens:
         header = ["ID", "LABEL", "COUNT", "TOKENS", "PATH"]
         table = [[s["id"], s["label"], str(s["count"]), str(s.get("tokens", 0)), _home_display(s["path"])] for s in summary]
@@ -913,7 +914,7 @@ def _token_input_text(text: str) -> str:
 
 
 def cmd_tokens(args, store: Store) -> int:
-    window = window_name(getattr(args, "window", None))
+    window = window_name(args.window)
     scope = scope_from_args(args)
     if args.text:
         raw = _token_input_text(args.text)
@@ -1023,18 +1024,18 @@ def cmd_install(args, store: Store) -> int:
     operation = install.registry_operation(vars(args))
     if operation:
         return _registry_operation(args, store, operation)
-    runner = install.install_runner(getattr(args, "runner", None))
-    agents = getattr(args, "agent", None)
-    skills_filter = getattr(args, "skill", None)
+    runner = install.install_runner(args.runner)
+    agents = args.agent
+    skills_filter = args.skill
     scope = getattr(args, "scope", None) or "global"
-    source = install.install_source(getattr(args, "source", ""))
-    copied = bool(getattr(args, "copy", False))
-    list_flag = bool(getattr(args, "list_only", False))
+    source = install.install_source(args.source)
+    copied = args.copy
+    list_flag = args.list_only
     cmd = install.install_argv(source, runner, scope, agents, skills_filter, copied, list_flag)
     cmd_str = " ".join(cmd)
-    if getattr(args, "preview", False):
+    if args.preview:
         return _install_preview_output(args, source, runner, scope, agents, skills_filter, copied, list_flag)
-    if getattr(args, "dry_run", False):
+    if args.dry_run:
         if args.json:
             _print_json({"command": cmd_str, "runner": runner, "source": args.source, "executed": False})
         else:

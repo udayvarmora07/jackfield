@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import stat
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,6 +20,9 @@ MAX_SOURCE_FILES = 256
 MAX_SOURCE_FILE_BYTES = 4 * 1024 * 1024
 MAX_SOURCE_TOTAL_BYTES = 16 * 1024 * 1024
 MAX_SOURCE_PATH_DEPTH = 16
+
+#: A lowercase hex SHA-256 digest, as every recorded tree and content hash is spelled.
+SHA256_LOWER = re.compile(r"[0-9a-f]{64}")
 
 
 def _file_digest(entry: Path, total: int, subject: str) -> tuple[bytes, int]:

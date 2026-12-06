@@ -29,7 +29,7 @@ from .review_artifacts import (
     review_expiry,
 )
 from .source_lock import local_manifest, review_local_update, commit_local_update, source_text_fault
-from .names import validate_skill_name
+from .names import MAX_NAME, validate_skill_name
 from .clock import iso
 from .atomic_io import is_sha256_hex
 from .launcher_security import trusted_executable
@@ -37,7 +37,6 @@ from .launcher_security import trusted_executable
 
 MAX_MANIFEST_SKILLS = 2048
 MAX_MANIFEST_FILES = 256
-MAX_NAME = 64
 SYNC_REVIEW_DIRNAME = "sync-reviews"
 MAX_SYNC_REVIEW_BYTES = 16 * 1024 * 1024
 MAX_SYNC_REVIEW_AGE = 24 * 60 * 60

@@ -179,7 +179,7 @@ _COMMANDS = {"trigger-test": (lambda args, store: _execute(args, store.data_dir)
 
 
 def cmd_ai(args, store) -> int:
-    command = getattr(args, "ai_command", None) or "trigger-test"
+    command = args.ai_command
     execute, human = _COMMANDS[command]
     try:
         report, code = execute(args, store)

@@ -9,8 +9,8 @@ import contextlib
 import os
 
 import difflib
-import re
 
+from . import colors
 from .cli_handlers import (
     COMMANDS,
     cmd_ai,
@@ -56,6 +56,7 @@ from .cli_handlers import (
 from .cli_output import err as _err
 from .cli_parser import build_parser as _build_parser
 from .errors import SkillNotFound, StoreError
+from .names import NAME_RE
 from .context import bound_store
 from .cli_ai import validate_args as _validate_ai_args
 
@@ -106,9 +107,6 @@ def build_parser():
     return _build_parser(COMMANDS)
 
 
-_SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-
-
 def _did_you_mean(args, store) -> str:
     """Suggest close library skill names for a missing one, or return ``""``.
 
@@ -120,7 +118,7 @@ def _did_you_mean(args, store) -> str:
         return ""
     try:
         names = [p.name for p in store.skills_dir.iterdir()
-                 if _SKILL_NAME.fullmatch(p.name) and p.is_dir()]
+                 if NAME_RE.fullmatch(p.name) and p.is_dir()]
     except OSError:
         return ""
     close = difflib.get_close_matches(name, names, n=3)
@@ -147,12 +145,14 @@ def _run(args) -> int:
 
 
 @contextlib.contextmanager
-def _scoped_data_env():
-    """``--data-dir`` goes through ``JACKFIELD_DATA``; restore it for later in-process commands."""
+def _scoped_process_state():
+    """``--data-dir`` and ``--color`` change process state; restore it for later in-process commands."""
     saved = os.environ.get("JACKFIELD_DATA")
+    saved_color = colors.COLORS.enabled
     try:
         yield
     finally:
+        colors.COLORS.enabled = saved_color
         if saved is None:
             os.environ.pop("JACKFIELD_DATA", None)
         else:
@@ -160,7 +160,7 @@ def _scoped_data_env():
 
 
 def _run_scoped(args) -> int:
-    with _scoped_data_env():
+    with _scoped_process_state():
         return _run(args)
 
 

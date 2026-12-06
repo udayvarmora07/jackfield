@@ -12,6 +12,8 @@ from .ai_limits import DEFAULT_MAX_CASES, DEFAULT_MAX_PAIRS, DEFAULT_VOTES, MAX_
 from .tokens import WINDOWS
 from .web_security import DEFAULT_PORT
 
+HISTORY_DEFAULT_LIMIT = 50
+HISTORY_MAX_LIMIT = 200
 _WINDOW_HELP = "context window: " + ", ".join(f"{name} ({size:,})" for name, size in WINDOWS.items())
 
 
@@ -367,7 +369,7 @@ def build_parser(commands) -> argparse.ArgumentParser:
 
     p = sub.add_parser("history", help="show the action log")
     p.add_argument("name", nargs="?", help="filter to one skill")
-    p.add_argument("--limit", type=int, default=50, metavar="N")
+    p.add_argument("--limit", type=int, default=HISTORY_DEFAULT_LIMIT, metavar="N")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=commands["cmd_history"])
 

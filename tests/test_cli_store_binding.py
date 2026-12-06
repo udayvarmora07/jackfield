@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from skillsmgr import context
-from skillsmgr import cli
+from skillsmgr import cli, colors
 from skillsmgr.store import Store
 
 
@@ -34,6 +34,12 @@ class CliGlobalStoreBindingTests(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = cli.main(["--data-dir", self.tmp.name, *argv])
         return code, out.getvalue(), err.getvalue()
+
+    def test_color_flags_do_not_leak_into_later_in_process_commands(self):
+        for enabled, flag in ((False, "--color"), (True, "--no-color")):
+            with self.subTest(flag=flag), mock.patch.object(colors.COLORS, "enabled", enabled):
+                self.assertEqual(self.invoke([flag, "init"])[0], 0)
+                self.assertIs(colors.COLORS.enabled, enabled)
 
     def test_stale_bound_store_does_not_hide_the_requested_global_scope(self):
         stale_store = Store(Path(self.stale.name))

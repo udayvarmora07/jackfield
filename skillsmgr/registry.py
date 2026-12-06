@@ -38,6 +38,7 @@ from .registry_provenance import (
     MAX_FILES,
     MAX_QUERY_LENGTH,
     MAX_TOTAL_FILE_BYTES,
+    REGISTRY_HOSTS,
     RegistryError,
     read_provenance,
     registry_url,
@@ -389,7 +390,6 @@ def _validate_public_search(payload: object) -> dict:
 REGISTRY_AUDIT_PROVIDERS = ("agent-trust-hub", "socket", "snyk")
 MAX_REGISTRY_SEGMENT = 96
 _REGISTRY_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-_REGISTRY_HOSTS = ("skills.sh", "www.skills.sh")
 
 
 def _registry_segment(value: str, label: str) -> str:
@@ -441,7 +441,7 @@ def _registry_from_url(spec: str) -> dict:
         if len(segments) < 2:
             raise ValueError(f"unsupported GitHub URL: {spec!r}")
         return _registry_result("/".join(segments[:2]), None, spec)
-    if host not in _REGISTRY_HOSTS:
+    if host not in REGISTRY_HOSTS:
         raise ValueError(f"unsupported registry host: {host!r}")
     segments = _registry_segments(path_text, "registry")
     if len(segments) == 1:
