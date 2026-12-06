@@ -2,7 +2,7 @@
 
 **Version 0.7.1**
 
-**AI manifest**: Current architecture and data-flow facts verified against source on September 23, 2026 (repo-map refresh: split CLI/web policy modules, launcher executable trust checks, validated data-root selection, URL-aware validator references, registry network/cache/provenance boundary, bounded source-lock and backup/sync review/apply boundaries, offline HMAC manifest evidence, pinned first-party workflow actions, CODEOWNERS/dependabot governance, sensitive-file ignore rules, and an 888-test suite). The filesystem is the source of truth; SQLite is a rebuildable index; the local web UI is a second front-end over the same Store/scopes layers the CLI uses.
+**AI manifest**: Current architecture and data-flow facts verified against source on September 23, 2026, repo map completed against `skillsmgr/` on December 6, 2026 (repo-map refresh: split CLI/web policy modules, launcher executable trust checks, validated data-root selection, URL-aware validator references, registry network/cache/provenance boundary, bounded source-lock and backup/sync review/apply boundaries, offline HMAC manifest evidence, pinned first-party workflow actions, CODEOWNERS/dependabot governance, sensitive-file ignore rules). The filesystem is the source of truth; SQLite is a rebuildable index; the local web UI is a second front-end over the same Store/scopes layers the CLI uses.
 
 ## Repo map
 
@@ -15,9 +15,20 @@ jackfield/
     cli_parser.py    # argparse construction; command inventory in docs/03
     cli_handlers.py  # command behavior + name/data validation
     cli_output.py    # JSON/errors/table rendering
+    cli_ai.py        # AI CLI: trigger evidence, ablate and retire, contradiction checks
+    cli_lifecycle.py # CLI entry points for opt-in usage and exact project previews
+    cli_render.py    # human-readable text for the report modules
     store.py         # Store: FS + SQLite index (re-exports the errors below)
     errors.py        # leaf exception hierarchy; no package imports
     scopes.py        # agent-scope model + per-agent filesystem ops
+    adapters.py      # read-only consumer adapter catalog and contained project observations
+    agents.py        # per-agent fact tables checked against effective.CONSUMERS
+    catalog.py       # filesystem-owned tags, profiles and batch-plan helpers
+    inventory.py     # scope-wide summaries shared by the CLI and the web UI
+    tracking.py      # tracked agents, project folders and tool groups
+    editor_copy.py   # publish Editor copies to other scopes; guarded undo
+    skill_create.py  # canonical text for skill creation and editing
+    skill_reader.py  # current document and supporting-file facts of one skill
     loader.py        # shared SKILL.md loader + dir scanner (Store + scopes)
     document_cache.py # bounded reuse of derived document records
     documents.py     # document names, reads, conflicts and toggles
@@ -25,6 +36,19 @@ jackfield/
     snapshots.py     # versioned text snapshots and restore checks
     install.py       # ecosystem execution and reviewed registry installation
     risk.py          # advisory risk evidence
+    hygiene.py       # skill hygiene report composition (read-only evidence)
+    hygiene_base.py  # hygiene identity, finding ids and path redaction
+    hygiene_claude.py # Claude Code listing budget and agents bridge
+    hygiene_codex.py # Codex config and listing budget
+    hygiene_opencode.py # OpenCode size and auto-invoke conflict
+    hygiene_plugins.py # plugin-owned and grouped personal skills
+    hygiene_locks.py # lockfile and source-lock hygiene evidence
+    report_text.py   # bounded text for untrusted report strings
+    markdown_blocks.py # which Markdown lines are fenced code
+    conflicts.py     # deterministic contradiction candidates
+    authoring.py     # bounded informational authoring hints
+    discovery_diagnostics.py # bounded personal skill-folder observations
+    project_config.py # one project's Codex skill declarations
     doctor.py        # shared report composition
     batch.py         # reviewed exact-instance batch operations
     context.py       # active Store binding per context
@@ -37,6 +61,7 @@ jackfield/
     archive_plan.py  # reviewed import plans and destination evidence
     atomic_io.py     # atomic text writes, mutation locks and directory fsync
     tree_hash.py     # reviewed and compatibility tree hashes
+    tree_walk.py     # one ordered skill-folder walk for registry/source-lock manifests
     observations.py  # non-persisted hashes, provenance, frontmatter partitions
     root_discovery.py# physical-root and observed-scope policy
     effective.py     # read-only effective-resolution diagnostic (doctor --explain)
@@ -57,6 +82,17 @@ jackfield/
     risk.py          # advisory risk_scan + its bounded file listing
     context.py       # ContextVar: the Store `global` means for this thread
     source_lock.py   # bounded source identity and whole-tree update previews
+    source_update.py # review and recovery envelope for local source updates
+    review_artifacts.py # private, expiring, single-use review artifacts
+    sidecar_binding.py # private binding records for provenance/source-lock sidecars
+    lifecycle.py     # lifecycle observations and previewed reversible pins
+    lifecycle_archive.py # reviewed reversible move of one library skill
+    lifecycle_inventory.py # scope-root inventory for archive candidates
+    project_lock_commands.py # bounded Vercel project lockfile operations
+    native_profiles.py # reviewable native project settings writes
+    native_state.py  # read-only native agent settings observations
+    usage.py         # opt-in local skill-use counts from transcripts
+    usage_parsers.py # per-agent transcript record parsers
     backup_sync.py   # bounded backup/sync manifests and dry-run plans
     bundles.py       # offline HMAC manifest evidence; no archive integration
     registry.py      # bounded skills.sh API, cache and snapshots
@@ -67,6 +103,26 @@ jackfield/
     ai_settings.py   # provider configuration
     ai_transport.py  # bounded provider requests
     ai_ledger.py     # usage and in-flight reservations
+    ai_errors.py     # AiError, importable without the transport
+    ai_limits.py     # shared AI defaults and bounds
+    ai_parse.py      # defensive parsing of AI request flags and answers
+    ai_listing.py    # the skill listing a scope offers a model
+    ai_routing.py    # route test prompts through a listing and tally
+    ai_trials.py     # shared eval trial runner
+    ai_trigger_evidence.py # saved trigger-test results as evidence
+    ai_hunks.py      # line-hunk diff, accept and merge for AI edits
+    ai_study.py      # route policy for paired OpenRouter study paths
+    ai_study_call.py # holds a run to the study route and budget
+    skill_tree.py    # captured skill folder an AI proposal works on
+    ai_edit.py       # reviewable bounded rewrite of one skill copy
+    ai_concise.py    # shorter-skill proposal staged for review
+    ai_ablate.py     # ablate and retire: does a skill earn its place
+    ai_conflicts.py  # contradiction check with an optional AI judge
+    ai_draft.py      # draft and simulate routing for an unsaved skill
+    ai_explain.py    # AI risk-finding explainer
+    ai_profiles.py   # catalog profile suggestions from project signals
+    trial_stats.py   # paired statistics for repeated eval trials
+    evals.py         # file-based advisory eval harness
     ai_runs.py       # saved AI runs
     ai_skills.py     # AI trigger test + verified description rewrite
     ai_overlap.py    # AI overlap judge over bounded candidate pairs
@@ -86,7 +142,7 @@ jackfield/
   smoke_fixtures.py  # shared tmp-store + loopback-server lifecycle helpers
   browser_harness.py # dev-only system-Chrome CDP viewport probe (no runtime dep)
   desktop_launcher.py # optional, unbundled loopback-only app-window launcher (issue #9; no runtime dep, not packaged)
-    tests/             # stdlib unittest regression suite (750 tests, 2026-09-16)
+  tests/             # stdlib unittest regression suite (`python3 -m unittest discover -s tests`)
   check_docs.py      # machine-checkable docs/source gate: HADS headers, links/anchors,
                      # table integrity, CLI/REST/Store surface parity, file inventory
   check_complexity.py# AST complexity ratchet (+ complexity-baseline.json)

@@ -190,7 +190,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
     before the stylesheets load. `domain.js` loads before `app.js`. Vue 3.5.13
     is vendored. The Skills table provides agent and project controls.
     Settings stores the regional format in `skillsmgr-locale`.
-- **Tests**: stdlib `unittest` regression/contract suite — **1,141 tests green 2026-10-06** (`python3 -m unittest discover -s tests`, 120.0 s on `b50ca1e`), plus `python3 smoke_store.py` (Store API), `python3 smoke_web.py` (REST API, shared `smoke_fixtures.py` lifecycle helpers), and repository gates `python3 check_docs.py`, `python3 check_complexity.py` (**686 functions across 16 files**, budget ≤ 15, and a hard failure on any baseline key that no longer resolves), and `python3 check_package_data.py` (vendored Vue sha256 passes; the optional `python3 -m build` tool is unavailable in this environment). Dev-only `browser_harness.py` (system-Chrome CDP with sandbox enabled, explicit loopback binding, trusted PATH discovery, 320/400/640/900/1280/1440px) is green; the current Lighthouse snapshot reports zero failed audits.
+- **Tests**: stdlib `unittest` regression/contract suite — **1,141 tests green 2026-10-06** (`python3 -m unittest discover -s tests`, 120.0 s on `b50ca1e`), plus `python3 smoke_store.py` (Store API), `python3 smoke_web.py` (REST API, shared `smoke_fixtures.py` lifecycle helpers), and repository gates `python3 check_docs.py`, `python3 check_complexity.py` (**2,193 functions across 124 files** at 2026-12-06, budget ≤ 15, and a hard failure on any baseline key that no longer resolves), and `python3 check_package_data.py` (vendored Vue sha256 passes; the optional `python3 -m build` tool is unavailable in this environment). Dev-only `browser_harness.py` (system-Chrome CDP with sandbox enabled, explicit loopback binding, trusted PATH discovery, 320/400/640/900/1280/1440px) is green; the current Lighthouse snapshot reports zero failed audits.
 - **Agent-scope read cost (2026-10-06, §D1 second half)**: `loader.py` holds a
   bounded, process-local reuse of the derived document record, keyed on the
   **sha256 of the document bytes** plus the filesystem facts that are not facts
@@ -259,7 +259,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 | Track Command Code's skills (UI) | Skills → **Manage agents** |
 | Copy a skill between scopes | `python3 -m skillsmgr sync NAME --from global --to agents` (or UI Sync modal) |
 | Change an API endpoint | `skillsmgr/webapp.py` route methods + `smoke_web.py` + re-run both smokes |
-| Change a screen or behavior | `skillsmgr/webui/` (`index.html`, `app.js`, `model.js`, `styles.css`, `tools.css` and the tool modules listed in @docs/08-web-ui.md) |
+| Change a screen or behavior | `skillsmgr/webui/` (`index.html`, the feature file that owns it: `table.js`, `webui/tracking.js`, `attention.js`, `reader.js`, `editor.js`, `recovery.js`, `dialog.js` or `shell.js`; `state.js`, `model.js`, `styles.css`, `tools.css` and the tool modules listed in @docs/08-web-ui.md). `app.js` is only the bootstrap |
 | Add a field to a skill form | Trace the create or edit handler in the selected front end to the field policy in `skillsmgr/webapp.py` |
 | Anything touching store.py | @docs/04-store-api.md + `python3 smoke_store.py` |
 | Open the UI as a desktop window | `python3 desktop_launcher.py` (`--plain` for the browser, `--print-only` to preview) |
@@ -454,7 +454,17 @@ skillsmgr/
     router.js          # hash parsing, redirects, page titles
     state.js           # shared state, reads and Undo
     screen-*.js        # shipped Paper screen components
-    app.js             # root Vue app, skill flows and page mixins
+    app.js             # 20-line bootstrap: Jackfield.compose(), install(), mount
+    table.js           # Skills table: columns, selection, panel, batch changes
+    ./tracking.js      # tracked agents, project folders, tool groups
+    attention.js       # Needs attention: review and fix differing copies
+    reader.js          # skill reader, document cache, history, snapshots, sync
+    editor.js          # editing a skill, AI edit and diagnosis hand-offs
+    recovery.js        # trash, permanent delete, backup download and import
+    dialog.js          # dialog machinery and create-skill dialog
+    shell.js           # page chrome: routes, theme/regional format, palette, shortcuts
+    ai-request.js      # shared AI preview/egress block and send flow
+    ai-review-tools.js # AI helpers inside review, recovery and compare screens
     palette.js         # command palette
     library-tools.js   # exact-copy selection and reviewed batch work
     tool-center.js     # Tools pages (install, profiles, quality, settings...)
