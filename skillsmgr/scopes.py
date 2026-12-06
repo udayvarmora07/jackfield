@@ -8,6 +8,7 @@ import os
 import shutil
 import stat
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
 from datetime import datetime, timezone
@@ -344,6 +345,13 @@ def scope_by_id(scope_id: str) -> Scope | None:
     return None
 
 
+def require_scope(scope_id: str) -> Scope:
+    scope = scope_by_id(scope_id)
+    if scope is None:
+        raise unknown_scope_error(scope_id)
+    return scope
+
+
 def _summary_entries(s: Scope, exists: bool, by_scope: dict[str, list[dict]] | None) -> list[dict]:
     if by_scope is None:
         return scan_agent_root(s, link_roots=peer_link_roots(s)) if exists else []
@@ -533,9 +541,7 @@ def scan_global(
 def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None) -> list[dict]:
     if scope_id == "global":
         return scan_global(library_store(), include_husks=include_husks, collector=collector)
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     return scan_agent_scope(scope, include_husks=include_husks, collector=collector)
 
 
@@ -659,9 +665,7 @@ def get_skill(scope_id: str, name: str) -> dict:
         rec["body_tokens"] = estimate(rec.get("body") or "")["tokens"]
         rec["frontmatter_tokens"] = max(0, tok["tokens"] - rec["body_tokens"])
         return rec
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     skill_dir, link = _scope_read_dir(scope, name)
     if not skill_dir.is_dir():
         raise SkillNotFound(f"skill '{name}' is not installed in scope '{scope_id}'")
@@ -688,9 +692,7 @@ def get_skill(scope_id: str, name: str) -> dict:
 
 def reader_directory(scope_id: str, name: str, target_path: str) -> Path:
     validate_skill_name(name)
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     try:
         return _reader_directory(scope, name, Path(target_path))
     except (OSError, RuntimeError, ValueError):
@@ -749,9 +751,7 @@ def get_raw(scope_id: str, name: str) -> str:
             else path_safety.safe_skill_path(store.skills_dir, name)
         )
     else:
-        scope = scope_by_id(scope_id)
-        if scope is None:
-            raise unknown_scope_error(scope_id)
+        scope = require_scope(scope_id)
         p, _link = _scope_read_dir(scope, name)
     document = document_path(p)
     if document is not None:
@@ -781,11 +781,14 @@ def check_mutation_documents(skill_dir: Path) -> None:
             raise StoreError("cannot mutate a symlinked skill document; replace the link with a regular file first")
 
 
+@contextmanager
 def scope_mutation_lock(skill_dir: Path):
     # A document symlink changes the lock's key across a rename: refuse it
     # before computing the key, and recheck inside the lock.
     check_mutation_documents(skill_dir)
-    return skill_lock(skill_dir)
+    with skill_lock(skill_dir):
+        check_mutation_documents(skill_dir)
+        yield
 
 
 def create_skill(
@@ -804,9 +807,7 @@ def create_skill(
                   version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
         return library_store().create(name, description, **fields)
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     name, description = new_skill_fields(name, description, compatibility)
     # Always the flat address: an existing nested skill of the same name must
     # not block creating it.
@@ -817,7 +818,6 @@ def create_skill(
     # The lock's preparation must not create the candidate directory.
     scope.base.mkdir(parents=True, exist_ok=True)
     with scope_mutation_lock(skill_dir):
-        check_mutation_documents(skill_dir)
         if skill_dir.exists():
             raise StoreError(f"skill '{name}' already exists in scope '{scope_id}'")
         content = new_skill_document(name, description, **fields)
@@ -847,12 +847,9 @@ def edit_skill(
                   version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
         return library_store().edit(name, expected=expected, **fields)
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     skill_dir = safe_scope_skill_path(scope, name)
     with scope_mutation_lock(skill_dir):
-        check_mutation_documents(skill_dir)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed in scope '{scope_id}'")
         md = require_enabled_document(skill_dir, name, scope_id=scope_id)
@@ -872,9 +869,7 @@ def edit_skill(
 def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
     if scope_id == "global":
         return library_store().remove(name, purge=purge)
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     skill_dir = safe_scope_skill_path(scope, name)
     if not skill_dir.is_dir():
         raise SkillNotFound(f"skill '{name}' is not installed in scope '{scope_id}'")
@@ -1004,9 +999,7 @@ def _agent_scope(scope_id: str) -> Scope:
     """
     if scope_id == "global":
         raise StoreError("the global library trash is not an agent trash folder")
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     return scope
 
 
@@ -1176,7 +1169,6 @@ def restore_trashed(scope_id: str, name: str, trash_path: str | None = None) -> 
     entry = _select_trash_entry(candidates, trash_path, scope_id, name)
     skill_dir, original = _recovery_destination(scope, scope_id, name, entry)
     with scope_mutation_lock(skill_dir):
-        check_mutation_documents(skill_dir)
         if skill_dir.exists() or skill_dir.is_symlink():
             raise StoreError(
                 f"skill '{name}' already exists in scope '{scope_id}'; remove it "
@@ -1206,12 +1198,9 @@ def toggle_skill(scope_id: str, name: str, *, enable: bool) -> dict:
     if scope_id == "global":
         store = library_store()
         return store.enable(name) if enable else store.disable(name)
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     skill_dir = safe_scope_skill_path(scope, name)
     with scope_mutation_lock(skill_dir):
-        check_mutation_documents(skill_dir)
         toggle_document(skill_dir, name, enable=enable, scope_id=scope_id)
     return {"name": name, "disabled": not enable, "scope": scope_id}
 
@@ -1312,7 +1301,6 @@ def sync_skill(
             skipped.append({"scope": sid, "reason": "same physical skill as source"})
             continue
         with scope_mutation_lock(dest):
-            check_mutation_documents(dest)
             reject_conflicting_documents(dest, name, scope_id=sid)
             if not _snapshot_sync_target(dest, snapshot_data_dir, sid, name, force):
                 skipped.append({"scope": sid, "reason": "already exists (use force)"})
@@ -1435,21 +1423,17 @@ def _retire_sync_backup(scope: Scope, scope_id: str, name: str, backup: Path, in
 def list_snapshots_for(scope_id: str, name: str) -> list[str]:
     if scope_id == "global":
         return list_snapshots(library_store().data_dir, "global", name)
-    if scope_by_id(scope_id) is None:
-        raise unknown_scope_error(scope_id)
+    require_scope(scope_id)
     return list_snapshots(library_store().data_dir, scope_id, name)
 
 
 def restore_snapshot(scope_id: str, name: str, snapshot: str, *, expected: tuple[str, str] | None = None) -> dict:
     if scope_id == "global":
         return library_store().restore(name, snapshot=snapshot, expected=expected)
-    scope = scope_by_id(scope_id)
-    if scope is None:
-        raise unknown_scope_error(scope_id)
+    scope = require_scope(scope_id)
     content = read_snapshot(library_store().data_dir, scope_id, name, snapshot)
     skill_dir = safe_scope_skill_path(scope, name)
     with scope_mutation_lock(skill_dir):
-        check_mutation_documents(skill_dir)
         md = require_enabled_document(skill_dir, name, scope_id=scope_id)
         begin_document_restore(
             md, library_store().data_dir, scope_id, name,
