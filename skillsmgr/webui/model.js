@@ -715,8 +715,6 @@
     return Object.freeze({ maxInstances, maxChars, read, snapshot, compare, merge });
   })();
 
-  /* The mark for an agent the table may not list (What to track shows
-   * untracked and custom agents too). Custom agents get a neutral badge. */
   function scopeName(id, label, kind) {
     if (id === "global" || kind === "global") return "Your library";
     if (id === "agents") return "Shared folder";
@@ -740,6 +738,8 @@
     scopeLabel(id) { if (!id) return ""; const scope = (this.scopes || []).find((s) => s.id === id); return placeName(id, scope?.label, scope?.kind); },
   });
 
+  /* The mark for an agent the table may not list (What to track shows
+   * untracked and custom agents too). Custom agents get a neutral badge. */
   function agentMark(id, label) {
     const name = scopeName(id, label);
     return { id, name, initials: initialsOf(name), mark: markFor(id) };
