@@ -160,6 +160,17 @@ class DocumentPresenceTests(ScopeReadCase):
                 self.assertEqual(expected_conflict, record["malformed"])
                 self.assertEqual(expected_disabled, record["disabled"])
 
+    @unittest.skipIf(not hasattr(os, "getuid") or os.getuid() == 0,
+                     "needs POSIX permission bits and a non-root user")
+    def test_a_document_in_an_unreadable_directory_is_reported_as_drift(self):
+        skill = self._skill(self.base / "skills" / "locked", "locked")
+        os.chmod(skill, 0o000)
+        self.addCleanup(os.chmod, skill, 0o700)
+        record = loader.load_skill(skill)
+        self.assertTrue(record["malformed"])
+        self.assertTrue(record["decode_error"])
+        self.assertEqual("", record["body"])
+
 
 class ScopeReadDriftTests(ScopeReadCase):
     def test_a_skill_linking_out_of_its_scope_is_still_reported_as_drift(self):

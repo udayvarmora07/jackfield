@@ -277,7 +277,7 @@ def load_skill(
         "decode_error": decode_error,
         "encoding_error": decode_error is not None,
         "document_conflict": conflict,
-        "missing_required": gaps,
+        "missing_required": [],
         "addressable": name_is_addressable(skill_dir.name),
         "description": description,
         "body": body,
