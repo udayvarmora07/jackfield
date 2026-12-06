@@ -66,12 +66,13 @@ class LockRootTests(unittest.TestCase):
     def test_processes_with_different_tmpdir_still_exclude_each_other(self) -> None:
         key = self.data / "skills" / ".skillsmgr-index-lock"
         self._hold_in_child(key, self.tmp / "tmp-a")
-        with mock.patch.object(tempfile, "tempdir", str(self.tmp / "tmp-b")):
+        with (
+            mock.patch.object(tempfile, "tempdir", str(self.tmp / "tmp-b")),
+            mock.patch.object(atomic_io, "MUTATION_LOCK_TIMEOUT", 0.3),
+        ):
             lock = atomic_io.mutation_lock(key)
-            acquired = lock.acquire(timeout=0.3)
-        if acquired:
-            lock.release()
-        self.assertFalse(acquired, "a second process acquired a lock another process holds")
+            with self.assertRaises(LockTimeoutError):
+                lock.acquire()
 
     @unittest.skipUnless(hasattr(os, "fork"), "needs a second POSIX process")
     def test_a_lock_held_elsewhere_times_out_as_a_clean_store_error(self) -> None:
