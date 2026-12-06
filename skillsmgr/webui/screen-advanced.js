@@ -13,7 +13,7 @@ window.Jackfield.register((app) => {
     computed: {
       allGroupsOff() { return this.trackingReady && !this.trackingError && window.SkillsV2Model.toolGroups.every((group) => !window.SkillsV2Model.toolGroupAvailable(this.groupsOn, group.key)); },
       matchingGroups() {
-        const terms = this.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        const { wordsOf, matches } = window.Jackfield.palette, terms = wordsOf(this.query);
         return window.SkillsV2Model.advancedGroups
           .filter((group) => group.key === "settings" || (this.trackingReady && !this.trackingError && window.SkillsV2Model.toolGroupAvailable(this.groupsOn, group.key)))
           .map((group) => ({
@@ -21,8 +21,7 @@ window.Jackfield.register((app) => {
             sections: group.sections.map((section) => ({
               ...section,
               items: section.items.filter((item) => {
-                const text = [group.label, section.label, item.name, item.text, item.commandLabel].join(" ").toLowerCase();
-                return terms.every((term) => text.includes(term));
+                return matches([group.label, section.label, item.name, item.text, item.commandLabel].join(" "), terms);
               }),
             })).filter((section) => section.items.length),
           })).filter((group) => group.sections.length);
