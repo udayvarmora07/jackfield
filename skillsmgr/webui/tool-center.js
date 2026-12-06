@@ -1,4 +1,4 @@
-/* Production v2 tools. All server-provided content is rendered as text. */
+/* The tool pages. All server-provided content is rendered as text. */
 (function () {
   const { api, post, enc, formatNumber, formatDate, discardReview, batchPlan } = window.SkillManagerDomain;
 

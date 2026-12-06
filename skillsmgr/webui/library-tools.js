@@ -1,4 +1,4 @@
-/* Exact-instance operations for the existing v2 library. No inferred targets. */
+/* Exact-instance operations for the skill library. No inferred targets. */
 (function () {
   "use strict";
   const { post, batchPlan } = window.SkillManagerDomain;

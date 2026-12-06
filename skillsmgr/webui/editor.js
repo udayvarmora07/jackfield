@@ -7,7 +7,7 @@ const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const { api, post, enc, discardReview } = Domain;
 const Router = Jack.router;
-const { plural, join, stripFrontmatter, metadataOf } = Model;
+const { plural, join, stripFrontmatter, metadataOf, MAX_DESCRIPTION, textLength } = Model;
 
 Jack.feature({
   data() {
@@ -47,7 +47,7 @@ Jack.feature({
     editError() {
       if (!this.edit) return "";
       if (!this.edit.desc.trim()) return "Add a short description so agents know when to use this skill.";
-      if (this.edit.desc.length > 1024) return "Keep the description under 1024 characters.";
+      if (textLength(this.edit.desc) > MAX_DESCRIPTION) return `Keep the description under ${MAX_DESCRIPTION} characters.`;
       return "";
     },
     editDirty() { return !!this.edit && (this.edit.desc !== this.edit.baseDesc || this.edit.body !== this.edit.baseBody || JSON.stringify(this.edit.metadata)!==JSON.stringify(this.edit.baseMetadata)); },

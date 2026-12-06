@@ -241,7 +241,7 @@ Jack.feature({
       this.clearTrackingUndo();
       const text = [message, !refreshed && this.loadError ? "The Skills table could not be refreshed." : ""].filter(Boolean).join(" ");
       if (text) this.toast(text, undo ? { undoText: undoText || "Undone.", trackingUndoRevision: saved.revision,
-        undoAt: rowId === "_form" ? "#/settings/tracking" : null, undo: async () => {
+        keepAt: rowId === "_form" ? "#/settings/tracking" : null, undo: async () => {
         await this.putTracking({ ...before, revision: saved.revision });
       } } : {});
       return true;

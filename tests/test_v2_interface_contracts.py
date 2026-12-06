@@ -576,6 +576,20 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertEqual(out["name"], "a")  # never opens on an unloaded body
         self.assertEqual(out["body"], "# Body\n")
 
+    def test_description_limit_counts_code_points_like_the_backend(self):
+        # 600 emoji are 1,200 UTF-16 units but 600 characters; 1,025 is one over.
+        out = self._app("""
+        const C=ctx.options.computed, emoji=n=>'\\u{1F600}'.repeat(n);
+        const form=desc=>({dialog:{form:{name:'',desc,scope:'codex'}},m:null});
+        const edit=desc=>({edit:{desc}});
+        return {max:M.MAX_DESCRIPTION,
+          dialogOk:C.formErrors.call(form(emoji(600))).desc||'',dialogOver:C.formErrors.call(form(emoji(1025))).desc||'',
+          editOk:C.editError.call(edit(emoji(600))),editOver:C.editError.call(edit(emoji(1025)))};""")
+        self.assertEqual((out["dialogOk"], out["editOk"]), ("", ""))
+        self.assertIn("1024", out["dialogOver"])
+        self.assertIn("1024", out["editOver"])
+        self.assertEqual(out["max"], 1024)
+
     def test_navigating_away_during_the_fetch_does_not_open_the_editor(self):
         out = self._app("""
         const M=ctx.options.methods;
@@ -884,8 +898,11 @@ class InterfaceSourceTests(unittest.TestCase):
 
     def test_no_inline_script_and_no_external_resource(self):
         self.assertNotRegex(self.html, r"<script(?![^>]*\bsrc=)[^>]*>")
-        for text in (self.html, self.css, self.app, *((V2 / f).read_text(encoding="utf-8")
-                      for f in ("tokens.css", "system.css", "layout.css", "tools.css", "domain.js"))):
+        # The one outside address is a link the user may follow, never a fetch.
+        link = "https://microsoft.github.io/apm/reference/cli/audit/"
+        sources = [(V2 / name).read_text(encoding="utf-8") for name in ("index.html", "tokens.css", "system.css", "layout.css", "tools.css", "styles.css")]
+        sources += [path.read_text(encoding="utf-8").replace(f'href="{link}"', "") for path in V2.glob("*.js")]
+        for text in sources:
             self.assertNotRegex(text, r"https?://(?!www\.w3\.org)", "no runtime fetch from another origin")
 
     def test_html_is_injected_only_from_the_escaped_renderer_or_constant_icons(self):

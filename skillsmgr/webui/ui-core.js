@@ -1,4 +1,4 @@
-/* Shared shell components. App-specific transitions are handled by app.js. */
+/* Shared shell components and icons. */
 "use strict";
 
 /* Icons: constant, trusted markup. */

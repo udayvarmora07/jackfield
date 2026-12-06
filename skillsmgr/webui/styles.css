@@ -46,8 +46,6 @@ a { color: inherit; }
 .tabs a:hover { background: var(--raise); color: var(--ink); }
 .tabs a[aria-current="page"] { background: transparent; color: var(--ink); }
 .tabs a[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -14px; height: 2px; border-radius: 2px; background: var(--accent); }
-.badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: var(--fs-caption); font-weight: 650; display: inline-grid; place-items: center; }
-.badge:empty { display: none; }
 kbd { font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--mute); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; background: var(--surface); }
 
 #main { outline: none; }

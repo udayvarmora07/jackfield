@@ -67,6 +67,17 @@ async function requestJson(url, opts = {}) {
   return data;
 }
 
+/* Hand a blob to the browser as a download. */
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  try {
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+  } finally {
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+}
+
 /* A failed download may carry a structured JSON code even though the
  * successful response is binary. */
 async function apiBlob(url, opts = {}) {
@@ -342,6 +353,7 @@ window.SkillManagerDomain = Object.freeze({
   api,
   post,
   apiBlob,
+  saveBlob,
   discardReview,
   batchPlan,
   observeRecord,

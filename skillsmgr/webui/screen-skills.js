@@ -3,6 +3,8 @@
 
 const WORKING_CELL = Object.freeze({ status: "working", label: "Working…", actionable: false });
 
+const SORTS = Object.freeze([{ id: "name", label: "A to Z" }, { id: "size", label: "Largest first" }, { id: "places", label: "In most places" }]);
+
 window.Jackfield.register((app) => {
   app.component("jf-skills-screen", {
     props: {
@@ -36,6 +38,8 @@ window.Jackfield.register((app) => {
         phonePlace: "", phoneTools: false, sheetOpener: null, restorePending: false, checked: [], batchPlace: "", campHover: "", campFocus: "" };
     },
     computed: {
+      sorts: () => SORTS,
+      sortLabel() { return SORTS.find((option) => option.id === this.sort)?.label; },
       filtered() {
         const { wordsOf, matches } = window.Jackfield.palette, words = wordsOf(this.query);
         const result = this.rows.filter((row) => {
@@ -345,9 +349,9 @@ window.Jackfield.register((app) => {
               </div>
             </details>
             <details ref="sortPicker" class="jf-toolbar-picker jf-sort-picker" @keydown.esc.stop="closeToolbar($event)">
-              <summary class="sm-btn" :aria-label="'Sort: ' + ({name:'A to Z', size:'Largest first', places:'In most places'}[sort])">{{ {name:'A to Z', size:'Largest first', places:'In most places'}[sort] }}<svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <summary class="sm-btn" :aria-label="'Sort: ' + sortLabel">{{ sortLabel }}<svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
               <div class="jf-toolbar-choices" role="group" aria-label="Sort">
-                <button v-for="option in [{id:'name', label:'A to Z'}, {id:'size', label:'Largest first'}, {id:'places', label:'In most places'}]" :key="option.id" type="button" :aria-pressed="sort === option.id" @click="chooseToolbar('sortPicker', 'sort', option.id)">{{ option.label }}</button>
+                <button v-for="option in sorts" :key="option.id" type="button" :aria-pressed="sort === option.id" @click="chooseToolbar('sortPicker', 'sort', option.id)">{{ option.label }}</button>
               </div>
             </details>
             <details v-if="projects.length" ref="projectPicker" class="jf-project-picker"

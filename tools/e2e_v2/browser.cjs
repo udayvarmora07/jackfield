@@ -25,6 +25,7 @@ const styleProperties = [
   'top', 'right', 'bottom', 'left', 'z-index', 'transform', 'overflow-x', 'overflow-y', 'align-items',
   'justify-content', 'grid-template-columns', 'content', 'mask-image',
 ];
+const DESKTOP = {width: 1280, height: 900}, PHONE = {width: 390, height: 844};
 let failed = 0, browser, currentTest;
 function record(name, status, detail='') { results.push({name, status, detail}); console.log(`${status} ${name}${detail ? ': '+detail : ''}`); }
 async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.includes(process.env.BROWSER_TEST_FILTER)) return; currentTest = name; try { await fn(); record(name, 'PASS'); } catch (e) { failed++; record(name, 'FAIL', String(e.message)); } }
@@ -184,7 +185,7 @@ async function takeStyleSnapshot(page, label) {
       return context;
     };
   }
-  const context = await browser.newContext({viewport:{width:1280,height:900}});
+  const context = await browser.newContext({viewport:DESKTOP});
   const page = await context.newPage(); page.setDefaultTimeout(5000);
   page.on('pageerror', e => exceptions.push(e.message));
   let navigation = 0;
@@ -281,7 +282,7 @@ async function takeStyleSnapshot(page, label) {
     assert((await report.boundingBox()).height >= 44);
     await report.click();
     await page.waitForFunction(e => getComputedStyle(e, '::before').transform === 'matrix(0, 1, -1, 0, 0, 0)', await report.elementHandle());
-    await page.setViewportSize({width:1280,height:900});
+    await page.setViewportSize(DESKTOP);
   });
   await test('Geometry New AI doorway', async () => {
     await go('new');
@@ -306,7 +307,7 @@ async function takeStyleSnapshot(page, label) {
       assert(cb.x + cb.width <= nb.x + 1, 'checkbox and name touch areas overlap');
       const input=checkbox.locator('input'), before=await input.isChecked(); await checkbox.click({position:{x:5,y:5}}); assert.notEqual(await input.isChecked(),before);
     }
-    await page.setViewportSize({width:1280,height:900});
+    await page.setViewportSize(DESKTOP);
   });
   await test('Geometry phone skill targets', async () => {
     const viewport = page.viewportSize();
@@ -542,7 +543,7 @@ async function takeStyleSnapshot(page, label) {
       await route.fulfill({response, json:data});
     });
     try {
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
       await go('skills?agent=missing-place');
       const welcome=page.getByRole('button',{name:'Show my skills'});
       if (await welcome.isVisible()) await welcome.click();
@@ -592,7 +593,7 @@ async function takeStyleSnapshot(page, label) {
       assert(await none.isVisible());
       await page.getByRole('searchbox',{name:'Filter skills'}).click();
       assert.equal(await picker.getAttribute('open'),null);
-      await page.setViewportSize({width:390,height:844});
+      await page.setViewportSize(PHONE);
       await go('skills?agent=missing-place');
       assert(await page.getByRole('combobox',{name:'Showing place'}).inputValue());
       assert.equal(await page.locator('.jf-grid tbody tr').first().locator('td').count(),1);
@@ -604,7 +605,7 @@ async function takeStyleSnapshot(page, label) {
       }));
     } finally {
       await page.unroute(endpoint);
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Four primary places navigate and identify the current page', async () => {
@@ -625,7 +626,7 @@ async function takeStyleSnapshot(page, label) {
             `${width === 1280 ? '.tabs' : '.bottomnav'} a[href="${hash}"]`);
         }
       }
-    } finally { await page.setViewportSize({width:1280, height:900}); }
+    } finally { await page.setViewportSize(DESKTOP); }
   });
   await test('Skills notices an external file change and highlights the refreshed row (F8)', async () => {
     const name = 'phase-four-disk-change';
@@ -697,7 +698,7 @@ async function takeStyleSnapshot(page, label) {
     // Exercise each choice on a fresh document. Firefox can leave a canceled
     // scripted reload pending even after accepting a second dialog on it.
     for (const accept of [false, true]) {
-      const view = await browser.newContext({viewport:{width:1280, height:900}});
+      const view = await browser.newContext({viewport:DESKTOP});
       try {
         const editor = await view.newPage();
         editor.setDefaultTimeout(5000);
@@ -1038,7 +1039,7 @@ async function takeStyleSnapshot(page, label) {
         const box = await link.boundingBox(); assert(box.width >= 44 && box.height >= 44);
       }
     }
-    await page.setViewportSize({width:1280, height:900});
+    await page.setViewportSize(DESKTOP);
   });
   await test('New skill previews exact file bytes for two selected places (F4)', async () => {
     const name = 'phase-three-create';
@@ -1396,7 +1397,7 @@ async function takeStyleSnapshot(page, label) {
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       await card.screenshot({path:path.join(root,`listing-budget-${mode}-${width}.png`)});
     }
-    await page.setViewportSize({width:1280,height:900});
+    await page.setViewportSize(DESKTOP);
     const matches = url => url.pathname==='/api/doctor' && url.searchParams.get('hygiene')==='1';
     let attempts = 0;
     const handler = route => attempts++===0 ? route.fulfill({status:503,contentType:'application/json',body:'{"error":"fixture unavailable"}'}) : route.continue();
@@ -1523,7 +1524,7 @@ async function takeStyleSnapshot(page, label) {
     assert.doesNotMatch(await details.innerText(), /tokens|skillListingBudgetFraction/);
   });
   await test('Skill page square uses the shared panel and restores phone focus', async () => {
-    await page.setViewportSize({width:390,height:844});
+    await page.setViewportSize(PHONE);
     try {
       await go('skill/same-everywhere');
       const square = page.getByRole('button', {name:'same-everywhere in Codex: On'});
@@ -1553,7 +1554,7 @@ async function takeStyleSnapshot(page, label) {
       await page.keyboard.press('Escape');
       await panel.waitFor({state:'hidden'});
       assert(await page.getByRole('link', {name:'Jackfield home'}).isVisible());
-    } finally { await page.setViewportSize({width:1280,height:900}); }
+    } finally { await page.setViewportSize(DESKTOP); }
   });
   await test('Skill history follows navigation and ignores an older response', async () => {
     await go('skill/same-everywhere');
@@ -1743,7 +1744,7 @@ async function takeStyleSnapshot(page, label) {
         assert.equal(await review.count(), 1);
       }
     } finally {
-      await page.setViewportSize({width: 1280, height: 900});
+      await page.setViewportSize(DESKTOP);
     }
     const shortcuts = page.getByRole('button', {name: 'Keyboard shortcuts', exact: true});
     await shortcuts.click();
@@ -1814,7 +1815,7 @@ async function takeStyleSnapshot(page, label) {
       await page.keyboard.press('Escape');
       assert(await launcher.evaluate(el => el === document.activeElement));
     } finally {
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Browser Back leaves a pristine New skill page and focuses the destination', async () => {
@@ -1848,18 +1849,18 @@ async function takeStyleSnapshot(page, label) {
       }
     } finally {
       await page.unrouteAll({behavior:'wait'});
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Accessible names distinguish the brand, review items and comparison squares (SR-4/6/7/11)', async () => {
-    await page.setViewportSize({width:390,height:844});
+    await page.setViewportSize(PHONE);
     try {
       await openAttention();
       assert.equal(await page.locator('a.brand').getAttribute('aria-label'), 'Jackfield home');
       const issues = await attention.getByRole('navigation', {name:'Problems'}).getByRole('button').allTextContents();
       assert(issues.length > 1);
       assert.equal(new Set(issues).size, issues.length);
-    } finally { await page.setViewportSize({width:1280,height:900}); }
+    } finally { await page.setViewportSize(DESKTOP); }
     await go('skill/majority-minor');
     assert(await page.getByRole('button', {name:'majority-minor in Codex: Different'}).isVisible());
     await go('skills?q=majority-minor');
@@ -2008,7 +2009,7 @@ async function takeStyleSnapshot(page, label) {
         assert.match(await attentionHeading.innerText(), /split-even/);
       }
     } finally {
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Needs attention review follows the chosen version and shows affected locations', async () => {
@@ -2064,7 +2065,7 @@ async function takeStyleSnapshot(page, label) {
         assert(visible, `Needs attention Fix is obscured at ${width}px`);
       }
     } finally {
-      await page.setViewportSize({width:1280, height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Needs attention runs one delayed Fix and Undo restores the exact folder and count (F7)', async () => {
@@ -2450,7 +2451,7 @@ async function takeStyleSnapshot(page, label) {
         }
       }
     } finally {
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('One-place dialogs preselect and cancellation keeps files',async()=>{
@@ -2479,7 +2480,7 @@ async function takeStyleSnapshot(page, label) {
   await test('Why page separates observed settings from unknown runtime and rechecks disk (F6)', async () => {
     const settings = path.join(home, '.claude/settings.json'), original = fs.readFileSync(settings);
     try {
-      await page.setViewportSize({width:390,height:844});
+      await page.setViewportSize(PHONE);
       await go('skill/same-everywhere');
       await page.getByRole('link', {name:/Why isn.t it running/}).click();
       await page.getByRole('heading', {name:/Why isn.t same-everywhere running/}).waitFor();
@@ -2500,7 +2501,7 @@ async function takeStyleSnapshot(page, label) {
       await page.locator('.jf-reader-heading').waitFor();
     } finally {
       fs.writeFileSync(settings, original);
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Why prioritizes problems in existing copies and links to the skill', async () => {
@@ -2912,7 +2913,7 @@ async function takeStyleSnapshot(page, label) {
       await page.getByText('No skills match this filter.').waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     } finally {
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Copy comparison wraps on phones, reads the selected path and recovers after a read failure', async () => {
@@ -2956,7 +2957,7 @@ async function takeStyleSnapshot(page, label) {
     } finally {
       fs.writeFileSync(target, original);
       await page.unroute(match, request);
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Skills retains the search when opening a details panel', async () => {
@@ -2998,7 +2999,7 @@ async function takeStyleSnapshot(page, label) {
       assert.equal(await table.locator('tbody tr').first().getByRole('gridcell').count(), 1);
       await phoneAudit('320px Skills with 10,000 records');
     } finally {
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
       await page.unrouteAll({behavior:'wait'});
     }
   });
@@ -3124,7 +3125,7 @@ async function takeStyleSnapshot(page, label) {
     } finally { await page.setViewportSize(viewport); }
   });
   await test('Phone dark Skills sampled text contrast',async()=>{
-    await page.setViewportSize({width:390,height:844});await go('skills');await theme('dark');
+    await page.setViewportSize(PHONE);await go('skills');await theme('dark');
     const welcome = page.getByRole('button', {name:'Show my skills'});
     if (await welcome.isVisible()) await welcome.click();
     const samples=await page.locator('.jf-grid-skill button').evaluateAll(rows=>rows.map(row=>{
@@ -3138,7 +3139,7 @@ async function takeStyleSnapshot(page, label) {
     }));
     assert(samples.length);for(const sample of samples)assert(sample.ratio>=4.5,JSON.stringify(sample));
     fs.writeFileSync(path.join(root,'skills-contrast.json'),JSON.stringify(samples,null,2)+'\n');
-    await page.setViewportSize({width:1280,height:900});
+    await page.setViewportSize(DESKTOP);
   });
   await test('Empty and one-record Skills tables render without stale rows',async()=>{
     const response=await page.request.get(base+'/api/skills?scope=all'),records=await response.json();
@@ -3199,14 +3200,14 @@ async function takeStyleSnapshot(page, label) {
         assert(!new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('sel'), `${refresh}: missing row should clear selection`);
       }
     } finally {
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
       await page.unrouteAll({behavior:'wait'});
     }
   });
   await test('Forced colors focus indicator',async()=>{await page.emulateMedia({forcedColors:'active'});await go('skills');await page.keyboard.press('Tab');assert(await page.evaluate(()=>matchMedia('(forced-colors: active)').matches && document.activeElement!==document.body && getComputedStyle(document.activeElement).outlineStyle!=='none'));await page.screenshot({path:path.join(root,'forced-colors.png')});await page.emulateMedia({forcedColors:'none'});});
   if(engine==='chromium' && headed) await test('Actual Chrome zoom at 200 and 400 percent',async()=>{
     const {execFileSync}=require('node:child_process');
-    await page.setViewportSize({width:1280,height:900});await go('home');
+    await page.setViewportSize(DESKTOP);await go('home');
     const windows=execFileSync('xwininfo',['-root','-tree'],{encoding:'utf8'});
     fs.writeFileSync(path.join(root,'x-windows.txt'),windows);
     const windowId=execFileSync('xdotool',['search','--onlyvisible','--class','[Cc]hrome'],{encoding:'utf8'}).trim().split('\n').pop();
@@ -3615,7 +3616,7 @@ async function takeStyleSnapshot(page, label) {
     } finally { await page.unroute(match,fail); }
   });
   await test('Connection reports only the latest test of saved settings', async () => {
-    const view = await browser.newContext({viewport:{width:1280,height:900}});
+    const view = await browser.newContext({viewport:DESKTOP});
     const connectionPage = await view.newPage();
     connectionPage.setDefaultTimeout(5000);
     let calls = 0, saved, defaultEndpoint;
@@ -3915,7 +3916,7 @@ async function takeStyleSnapshot(page, label) {
     }
   });
   await test('Advanced lists tools and retains its search after opening one',async()=>{
-    await page.setViewportSize({width:390,height:844});
+    await page.setViewportSize(PHONE);
     await go('advanced');
     const screen=page.locator('.jf-advanced');
     await screen.getByRole('heading',{name:'Advanced',exact:true}).waitFor();
@@ -4045,7 +4046,7 @@ async function takeStyleSnapshot(page, label) {
           }
         }
       }
-    } finally { await page.setViewportSize({width:1280,height:900}); }
+    } finally { await page.setViewportSize(DESKTOP); }
   });
   await test('All v2 tool routes fit desktop and small phone in both themes',async()=>{
     const outcomes = await Promise.allSettled(['light','dark'].map(async mode => {
@@ -4080,7 +4081,7 @@ async function takeStyleSnapshot(page, label) {
       } finally { await themeContext.close(); }
     }));
     for (const outcome of outcomes) if (outcome.status === 'rejected') throw outcome.reason;
-    await page.setViewportSize({width:1280,height:900});
+    await page.setViewportSize(DESKTOP);
     await go('tools');
     await theme('dark');
     await page.screenshot({path:path.join(root,'final-tools-desktop.png')});
@@ -4243,7 +4244,7 @@ async function takeStyleSnapshot(page, label) {
       await stop.getByRole('button', {name:'Keep tracking', exact:true}).click();
       await stop.waitFor({state:'hidden'});
       assert(await page.getByRole('button', {name:'Codex options', exact:true}).evaluate(el => el === document.activeElement));
-    } finally { await page.setViewportSize({width:1280,height:900}); }
+    } finally { await page.setViewportSize(DESKTOP); }
   });
   await test('Review fixes: tracking Undo keeps another window’s changes after refresh', async () => {
     const endpoint = base + '/api/tracking';
@@ -4351,7 +4352,7 @@ async function takeStyleSnapshot(page, label) {
     } finally {
       await write({...before.settings, revision:(await read()).revision});
       fs.rmdirSync(project);
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Tracking save recovery reads the current settings without repeating writes', async () => {
@@ -4618,7 +4619,7 @@ async function takeStyleSnapshot(page, label) {
     } finally {
       fs.rmSync(gemini, {recursive:true,force:true});
       await write({...before.settings, revision:(await read()).revision});
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   for (const method of ['keyboard', 'mouse']) {
@@ -4719,7 +4720,7 @@ async function takeStyleSnapshot(page, label) {
         }
       } finally {
         for (const scope of scopes) fs.rmSync(path.dirname(file(scope, name)), {recursive:true, force:true});
-        await page.setViewportSize({width:1280,height:900});
+        await page.setViewportSize(DESKTOP);
       }
     });
   }
@@ -4888,7 +4889,7 @@ async function takeStyleSnapshot(page, label) {
           assert(await compare.evaluate(el => el === document.activeElement));
         }
       }
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
       await go('skills');
       const showSkills = page.getByRole('button', {name:'Show my skills'});
       if (await showSkills.isVisible()) await showSkills.click();
@@ -4923,7 +4924,7 @@ async function takeStyleSnapshot(page, label) {
       fs.rmSync(disabledTarget, {force:true});
       fs.mkdirSync(path.dirname(target), {recursive:true});
       fs.writeFileSync(target, fixture);
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
   });
   await test('Phase 2 Skills and command suggestions return focus to their search fields', async () => {
@@ -5110,7 +5111,7 @@ async function takeStyleSnapshot(page, label) {
   }
   await test('Phase 6 phone tabs, Skills sheet and focus in both themes', async () => {
     try {
-      await page.setViewportSize({width:390,height:844});
+      await page.setViewportSize(PHONE);
       for (const mode of ['light','dark']) {
         await go('skills'); await theme(mode);
         const welcome = page.getByRole('button',{name:'Show my skills'});
@@ -5169,7 +5170,7 @@ async function takeStyleSnapshot(page, label) {
           assert.equal(await tabs.isVisible(), width <= 600, `phone tabs at ${width}px`);
         }
       }
-    } finally { await page.setViewportSize({width:1280,height:900}); await theme('light'); }
+    } finally { await page.setViewportSize(DESKTOP); await theme('light'); }
   });
   await test('Phase 6 phone draft actions stay visible and discard uses a sheet', async () => {
     const cdp = engine === 'chromium' ? await context.newCDPSession(page) : null;
@@ -5178,7 +5179,7 @@ async function takeStyleSnapshot(page, label) {
         const insets = cdp && mode === 'dark' ? {top:24,bottom:20} : {};
         await cdp?.send('Emulation.setSafeAreaInsetsOverride', {insets});
         for (const route of ['skills/sole-copy/edit','new']) {
-          await page.setViewportSize({width:390,height:844});
+          await page.setViewportSize(PHONE);
           await go(route); await theme(mode);
           const create = route === 'new';
           const form = page.locator(create ? '.jf-create' : '.jf-editor');
@@ -5224,7 +5225,7 @@ async function takeStyleSnapshot(page, label) {
     } finally {
       await cdp?.send('Emulation.setSafeAreaInsetsOverride', {insets:{}});
       await cdp?.detach();
-      await page.setViewportSize({width:1280,height:900}); await theme('light');
+      await page.setViewportSize(DESKTOP); await theme('light');
     }
   });
   await test('Phase 6 phone Attention and Trash paginate and restore in both themes', async () => {
@@ -5233,7 +5234,7 @@ async function takeStyleSnapshot(page, label) {
     const agentTrashRoute = url => url.pathname === '/api/trash' && url.searchParams.has('scope');
     const inventoryRoute = url => url.pathname === '/api/skills' && url.searchParams.get('scope') === 'all';
     try {
-      await page.setViewportSize({width:390,height:844});
+      await page.setViewportSize(PHONE);
       const inventory = await (await page.request.get(base + '/api/skills?scope=all&body=0')).json();
       const sample = inventory.filter(record => record.name === 'majority-minor');
       assert(sample.length > 0, 'attention fixture missing');
@@ -5298,7 +5299,7 @@ async function takeStyleSnapshot(page, label) {
     } finally {
       await page.unroute(inventoryRoute); await page.unroute(trashRoute); await page.unroute(agentTrashRoute);
       if (!fs.existsSync(target)) { fs.mkdirSync(path.dirname(target),{recursive:true}); fs.writeFileSync(target,original); }
-      await page.setViewportSize({width:1280,height:900}); await theme('light');
+      await page.setViewportSize(DESKTOP); await theme('light');
     }
   });
   // Large text on the smallest phone is where a layout that fits at standard size breaks first:
@@ -5309,7 +5310,7 @@ async function takeStyleSnapshot(page, label) {
       'advanced','settings','settings/tracking','advanced/doctor','advanced/profiles','not-a-real-page'];
     try {
       for (const mode of ['light','dark']) {
-        await page.setViewportSize({width:390,height:844});
+        await page.setViewportSize(PHONE);
         await go('settings'); await theme(mode);
         await page.evaluate(() => localStorage.setItem('skillsmgr-text-size','large'));
         await page.setViewportSize({width:320,height:568});
@@ -5325,7 +5326,7 @@ async function takeStyleSnapshot(page, label) {
       }
     } finally {
       await page.evaluate(() => localStorage.setItem('skillsmgr-text-size','standard'));
-      await page.setViewportSize({width:1280,height:900});
+      await page.setViewportSize(DESKTOP);
     }
     assert.deepEqual(findings, [], findings.join('\n'));
   });
@@ -5355,7 +5356,7 @@ async function takeStyleSnapshot(page, label) {
     let mode = 'light';
     try {
       for (mode of ['light','dark']) {
-        await page.setViewportSize({width:390,height:844});
+        await page.setViewportSize(PHONE);
         await go('settings'); await theme(mode);
 
         for (const route of routes) {
@@ -5468,7 +5469,7 @@ async function takeStyleSnapshot(page, label) {
             await phoneAudit(`${mode} ${width}px fresh load ${route}`, findings);
           }
         }
-        await page.setViewportSize({width:390,height:844});
+        await page.setViewportSize(PHONE);
 
         // Fresh first launch is controlled by the same key the application reads.
         await page.evaluate(() => localStorage.removeItem('jackfield-first-table'));
@@ -5493,7 +5494,7 @@ async function takeStyleSnapshot(page, label) {
     } finally {
       await page.unroute(scopes);
       await page.evaluate(value => value === null ? localStorage.removeItem('jackfield-first-table') : localStorage.setItem('jackfield-first-table',value), oldFirstTable);
-      await page.setViewportSize({width:1280,height:900}); await theme('light');
+      await page.setViewportSize(DESKTOP); await theme('light');
     }
   });
   await test('No uncaught page errors',async()=>assert.deepEqual(exceptions,[]));

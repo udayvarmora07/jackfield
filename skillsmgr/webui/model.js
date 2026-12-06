@@ -503,7 +503,11 @@
 
   /* The canonical skill-name rule, as the backend enforces it. */
   const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-  const validName = (n) => typeof n === "string" && n.length <= 64 && NAME_RE.test(n);
+  const MAX_NAME = 64;
+  const MAX_DESCRIPTION = 1024;
+  const validName = (n) => typeof n === "string" && n.length <= MAX_NAME && NAME_RE.test(n);
+  /* Code points, as the backend counts: an emoji is 1, not the 2 that .length reports. */
+  const textLength = (s) => Array.from(String(s)).length;
 
   /* Match observed facade copies to the existing documented root inventory.
    * No filesystem walk, precedence winner, or runtime invocation is inferred. */
@@ -711,8 +715,6 @@
     return Object.freeze({ maxInstances, maxChars, read, snapshot, compare, merge });
   })();
 
-  /* The mark for an agent the table may not list (What to track shows
-   * untracked and custom agents too). Custom agents get a neutral badge. */
   function scopeName(id, label, kind) {
     if (id === "global" || kind === "global") return "Your library";
     if (id === "agents") return "Shared folder";
@@ -736,6 +738,8 @@
     scopeLabel(id) { if (!id) return ""; const scope = (this.scopes || []).find((s) => s.id === id); return placeName(id, scope?.label, scope?.kind); },
   });
 
+  /* The mark for an agent the table may not list (What to track shows
+   * untracked and custom agents too). Custom agents get a neutral badge. */
   function agentMark(id, label) {
     const name = scopeName(id, label);
     return { id, name, initials: initialsOf(name), mark: markFor(id) };
@@ -748,7 +752,7 @@
 
   window.SkillsV2Model = Object.freeze({
     metadataFields, metadataOf,
-    agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, homePath, BATCH_LIMIT, build, BROKEN_WHY, validName,
+    agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, homePath, BATCH_LIMIT, build, BROKEN_WHY, validName, NAME_RE, MAX_NAME, MAX_DESCRIPTION, textLength,
     tableAgents, squareCamps, squareStatus, squareStatuses, squareLabels, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolAvailable, toolAlwaysAvailable, toolGroupAvailable, toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
     diffLines, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
