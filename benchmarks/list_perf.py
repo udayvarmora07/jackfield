@@ -173,12 +173,13 @@ def cmd_profile(root: Path, top: int) -> None:
     _environ(root)
     store, server = _server(root)
     from skillsmgr import scopes
+    from skillsmgr.catalog import enrich_rows
     from skillsmgr.web_serialization import json_bytes
     from skillsmgr import webapp
 
     def work():
         rows = scopes.list_all()
-        webapp._enrich_rows_with_catalog(store, rows)
+        enrich_rows(rows, data_dir=store.data_dir)
         page, _total = webapp._list_page(rows, {"body": ["0"]})
         return json_bytes(page)
 

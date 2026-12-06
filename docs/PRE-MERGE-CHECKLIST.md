@@ -58,8 +58,8 @@ changes. A change is not ready to merge merely because its branch tests pass.
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 check_package_data.py`
       (`UNAVAILABLE` when the optional `build` tooling is absent is standing
       behaviour, not a regression)
-- [ ] `node --check skillsmgr/webui/app.js` **and** `node --check
-      skillsmgr/webui/domain.js` when frontend code or package data changed.
+- [ ] `for f in skillsmgr/webui/*.js; do node --check "$f"; done` when
+      frontend code or package data changed.
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 -m skillsmgr --help`
 - [ ] Hermetic temporary-data and temporary-HOME runs cover changed destructive
       paths; no test relies on real user skills.

@@ -66,6 +66,15 @@ was acted on.
   reflects preference changes in the header and across browser tabs.
 - Global scope counts come from the filesystem. Unreadable token estimates
   report their unavailable state consistently.
+- Several saves of one skill within the same second no longer drop the wrong
+  undo snapshot. Snapshot ids now order by second and then by the `-N`
+  collision number, and a freed number is never reused, so pruning keeps the
+  five newest. A test pins the stamp and makes twelve edits.
+- Reading a non-UTF-8 library skill with `view` fails with a clean error that
+  says to re-save `SKILL.md` as UTF-8, instead of a traceback.
+- A batch target that is a followed or escaping link is refused up front. The
+  old guard tested `instance_state` for values it never holds, so only the
+  later symlink walk caught it.
 
 ## Continuation
 
@@ -96,6 +105,16 @@ refresh and checks the request it sends. Async UI tests require a completion
 signal, and the no-`fchmod` test reads back the written review. Browser
 navigation covers the phone links previously checked through template syntax.
 The reader test selects the exact agent label independently of its path.
+
+The final pass moved safe skill-tree capture and review staging out of
+`ai_concise` into `skill_tree.py`, gave the shared AI limits one owner
+(`ai_limits.py`), and removed the unused `evals.benchmark`,
+`insights.bundle_policy`, the Python 3.10 `is_relative_to` fallbacks and the
+draft listing keys nothing read. The audit-test files were cut from 391 to
+245 tests: duplicates, tests that count internal calls or read source text,
+and two that could not fail (the purge hold shorter than SQLite's busy
+timeout, and a REST layout test that sent no content type) were removed or
+rewritten through behaviour.
 
 ### Compatibility evidence
 

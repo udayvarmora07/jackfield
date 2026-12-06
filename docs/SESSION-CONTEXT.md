@@ -300,7 +300,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 19. **Developer launchers do not trust the first PATH match** (SEC-15/SEC-16). `browser_harness.py` keeps Chrome's sandbox enabled, binds its ephemeral CDP listener to `127.0.0.1`, and uses `launcher_security.trusted_executable()` for Chrome and Node. `desktop_launcher.py` uses the same resolver; POSIX checks ownership and write permissions and allows a safe later PATH match when an earlier one is unsafe.
 20. **Environment-selected data roots are validated** (SEC-19). `paths.data_dir()` canonicalizes the selected base and appended manager directory, rejects unsafe ownership/permissions and broad roots, fails closed rather than falling back, and creates missing components privately. Validator local references are URL-decoded and ignore fragments, queries, and prose punctuation when checking existing targets (FM-19).
 21. **Hygiene is evidence, not a score or cleanup action** (HY-13). `doctor --hygiene` and Quality share `skillsmgr/hygiene.py`; missing source-lock, usage, freshness, trust, usefulness, arbitrary effective-load, and runtime-readiness signals remain explicitly unavailable. Near-duplicate results are bounded heuristics, and any degraded/truncated evidence must stay visible.
-22. **Trust gates stay narrow and artifact-facing** (P0). Ruff CI selects only `F821`/`F822`/`F823`; Bandit decisions and named suppressions live in @docs/STATIC-ANALYSIS.md. `check_docs.py` checks tracked Markdown plus `docs/` and explicit first-party top-level files, and `check_package_data.py` verifies SPDX license metadata and exact `LICENSE` bytes in wheels and sdists.
+22. **Trust gates stay narrow and artifact-facing** (P0). Ruff CI selects the pyflakes `F` rules (`pyproject.toml`); Bandit decisions and named suppressions live in @docs/STATIC-ANALYSIS.md. `check_docs.py` checks tracked Markdown plus `docs/` and explicit first-party top-level files, and `check_package_data.py` verifies SPDX license metadata and exact `LICENSE` bytes in wheels and sdists.
 
 23. **The frontend's observed state has exactly one source.** Five hand-copied
     predicates used to decide active/disabled/malformed/unaddressable/divergent,
@@ -404,7 +404,7 @@ SKILLS_REF_PYTHON=/tmp/skillsref/bin/python python3 -m unittest tests.test_skill
 Pinned static-analysis checks (run in a disposable environment) are:
 
 ```bash
-ruff check --select F821,F822,F823 skillsmgr tests smoke_store.py smoke_web.py browser_harness.py desktop_launcher.py check_complexity.py check_docs.py check_package_data.py
+ruff check
 bandit -r skillsmgr -q
 ```
 

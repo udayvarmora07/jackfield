@@ -53,7 +53,7 @@ python3 check_package_data.py --dist-dir dist   # build-once check on CI-built a
 python3 -m unittest discover -s tests
 python3 smoke_store.py
 python3 smoke_web.py
-node --check skillsmgr/webui/app.js   # if node is available
+for f in skillsmgr/webui/*.js; do node --check "$f"; done   # if node is available
 ```
 
 For faster local feedback, run `python3 tools/parallel_tests.py --shards 4`.
