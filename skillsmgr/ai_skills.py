@@ -35,10 +35,10 @@ from .ai_trigger_evidence import repeat_count, trigger_provenance, trigger_seed
 from .atomic_io import atomic_write_text, mutation_lock
 from .names import validate_skill_name
 from .path_safety import mkdir_private
+from .validator import MAX_DESCRIPTION
 
 MAX_BODY_CHARS = 4_000
 MAX_CANDIDATES = 3
-MAX_DESCRIPTION = 1024
 
 
 def _compare_saved_result(payload: dict, source: str) -> bool:

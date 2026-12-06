@@ -20,8 +20,8 @@ MAX_CONTEXT = 16_000
 _DRAFT_SYSTEM = ('You draft a skill for an AI coding agent from the user brief. '
                  'Return JSON only with a skill field containing complete SKILL.md text. '
                  'Include only name and description frontmatter, followed by instructions. '
-                 'Use a lowercase hyphenated name, description at most 1024 characters, '
-                 'and at most 500 body lines.')
+                 f'Use a lowercase hyphenated name, description at most {validator.MAX_DESCRIPTION} characters, '
+                 f'and at most {validator.MAX_BODY_LINES} body lines.')
 
 
 def _inputs(payload: dict) -> tuple[str, str, str | None]:
@@ -146,8 +146,8 @@ def _validate_draft(answer, requested: str | None, names: set, root: Path) -> tu
         result.add('error', 'draft name does not match the requested name', 'name')
     if isinstance(name, str) and _name_taken(names, root, name):
         result.add('error', 'a skill with this name already exists in this scope', 'name')
-    if len(result.body.splitlines()) > 500:
-        result.add('error', 'body must be at most 500 lines', 'body')
+    if len(result.body.splitlines()) > validator.MAX_BODY_LINES:
+        result.add('error', f'body must be at most {validator.MAX_BODY_LINES} lines', 'body')
     if set(result.data) - {'name', 'description'}:
         result.add('error', 'draft frontmatter may contain only name and description', 'frontmatter')
     issues = [{'level': issue.level, 'message': issue.message, 'key': issue.key} for issue in result.issues]

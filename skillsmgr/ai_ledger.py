@@ -19,6 +19,7 @@ from .path_safety import mkdir_private
 
 #: A day-cap reservation older than this belongs to a crashed process.
 RESERVATION_TTL = 900.0
+_COMPACT_BYTES = 1024 * 1024
 
 
 def ai_dir(data_dir: Path) -> Path:
@@ -92,7 +93,7 @@ def _usage_counts(path: Path, today: str, cutoff: str) -> tuple[int, int, int, b
 def _prune_usage(path: Path, cutoff: str) -> None:
     try:
         with mutation_lock(path):
-            if path.stat().st_size > 1024 * 1024:
+            if path.stat().st_size > _COMPACT_BYTES:
                 _compact_usage(path, cutoff)
     except OSError:
         pass  # The existing ledger remains usable if compaction fails.
@@ -105,7 +106,7 @@ def usage_summary(data_dir: Path) -> dict:
     calls = input_tokens = output_tokens = 0
     try:
         calls, input_tokens, output_tokens, has_old = _usage_counts(path, today, cutoff)
-        if has_old and path.stat().st_size > 1024 * 1024:
+        if has_old and path.stat().st_size > _COMPACT_BYTES:
             _prune_usage(path, cutoff)
     except OSError:
         pass

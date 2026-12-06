@@ -24,6 +24,7 @@ from .ai import AiError, AiRun, untrusted_block
 from .ai_listing import build_listing
 from .ai_runs import save_run
 from .ai_parse import answer_field, bounded_int, clip, estimate_flag, items, quote_in, squash
+from .validator import MAX_DESCRIPTION
 
 MAX_PAIRS = 12
 MAX_BODY_CHARS = 2_500
@@ -145,7 +146,7 @@ def _one_order(run: AiRun, first: dict, second: dict) -> dict | None:
             "recommendation": action if action in _ACTIONS else "keep-both",
             "boundaries": {first["name"]: _text(answer, "a_boundary", 400),
                            second["name"]: _text(answer, "b_boundary", 400)},
-            "merged_description": _text(answer, "merged_description", 1024)}
+            "merged_description": _text(answer, "merged_description", MAX_DESCRIPTION)}
 
 
 def _merged_conflicts(forward: list[dict], backward: list[dict]) -> list[dict]:

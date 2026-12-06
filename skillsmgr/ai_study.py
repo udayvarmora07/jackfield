@@ -12,6 +12,8 @@ import threading
 OPENROUTER_BASE = 'https://openrouter.ai/api/v1'
 OPENROUTER_ENDPOINT_SHA256 = hashlib.sha256(json.dumps(OPENROUTER_BASE).encode()).hexdigest()
 OPENROUTER_STUDY_MODELS = frozenset({'deepseek/deepseek-v4.1-flash', 'meta/muse-ember'})
+MAX_RUN_TOKENS = 50000
+MAX_DAY_TOKENS = 80000
 _BACKEND_SLUG = re.compile(r'[a-z0-9][a-z0-9_-]{0,62}(?:/[a-z0-9][a-z0-9_.-]{0,62})?')
 _BACKEND_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9 ._()/+-]{0,119}')
 _BEARER = re.compile(r'[A-Za-z0-9._~+/-]+=*')
@@ -68,9 +70,9 @@ class OpenRouterStudyBudget:
     the budget. This is not a durable or cross-process accounting ledger.
     """
 
-    def __init__(self, route, *, estimate_input, prior_day_tokens, run_tokens=50000, day_tokens=80000):
+    def __init__(self, route, *, estimate_input, prior_day_tokens, run_tokens=MAX_RUN_TOKENS, day_tokens=MAX_DAY_TOKENS):
         if (not isinstance(route, OpenRouterStudyRoute) or not callable(estimate_input)
-                or not _integer(run_tokens, 1, 50000) or not _integer(day_tokens, 1, 80000)
+                or not _integer(run_tokens, 1, MAX_RUN_TOKENS) or not _integer(day_tokens, 1, MAX_DAY_TOKENS)
                 or not _integer(prior_day_tokens, 0, day_tokens)):
             _budget_fail()
         self._route = route
@@ -113,7 +115,7 @@ class OpenRouterStudyBudget:
             estimate = self._estimator(payload)
         except Exception:
             _budget_fail()
-        if not _integer(estimate, 1, 80000):
+        if not _integer(estimate, 1, MAX_DAY_TOKENS):
             _budget_fail()
         return estimate
 
@@ -161,8 +163,8 @@ class OpenRouterStudyBudget:
     @contextmanager
     def reserve(self, stage, estimated_input, output_cap):
         """Charge before sending and hold the lock until settlement or failure."""
-        if (stage not in ('simulation', 'capture') or not _integer(estimated_input, 1, 80000)
-                or not _integer(output_cap, 1, 50000)):
+        if (stage not in ('simulation', 'capture') or not _integer(estimated_input, 1, MAX_DAY_TOKENS)
+                or not _integer(output_cap, 1, MAX_RUN_TOKENS)):
             _budget_fail()
         with self._lock:
             amount = estimated_input + output_cap

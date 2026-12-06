@@ -38,9 +38,9 @@ def _seed_number(value: str) -> int:
     try:
         seed = int(value)
     except ValueError:
-        raise argparse.ArgumentTypeError("seed must be a whole number from 0 to 4294967295") from None
+        raise argparse.ArgumentTypeError(f"seed must be a whole number from 0 to {MAX_SEED}") from None
     if not 0 <= seed <= MAX_SEED:
-        raise argparse.ArgumentTypeError("seed must be from 0 to 4294967295")
+        raise argparse.ArgumentTypeError(f"seed must be from 0 to {MAX_SEED}")
     return seed
 
 
