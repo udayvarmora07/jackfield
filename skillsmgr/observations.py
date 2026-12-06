@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from .clock import now_iso
 
+GLOBAL_LABEL = "Global"
+GLOBAL_CONSUMER = "skills-manager"
 
 PORTABLE_FRONTMATTER_KEYS = frozenset(
     {

@@ -43,7 +43,7 @@ from .errors import SkillNotFound, StoreError
 from .store import Store
 from .native_state import observe_native_entries
 from .search import MAX_SEARCH_LENGTH, rank_results
-from .observations import stamp_provenance
+from .observations import GLOBAL_CONSUMER, GLOBAL_LABEL, stamp_provenance
 from .snapshots import begin_document_restore, list_snapshots, read_snapshot, write_snapshot, write_snapshot_bytes
 from .tokens import aggregate, estimate
 from .names import require_skill_name, validate_skill_name
@@ -274,7 +274,7 @@ def builtin_agent_scopes() -> list[Scope]:
 
 
 def base_agent_scopes() -> list[Scope]:
-    return [Scope("global", "Global", _global_skills_dir(), "global", True, consumer="skills-manager"),
+    return [Scope("global", GLOBAL_LABEL, _global_skills_dir(), "global", True, consumer=GLOBAL_CONSUMER),
             *builtin_agent_scopes()]
 
 
@@ -478,7 +478,7 @@ def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
     return entries
 
 
-GLOBAL_SCOPE_FIELDS = {"scope": "global", "scope_label": "Global"}
+GLOBAL_SCOPE_FIELDS = {"scope": "global", "scope_label": GLOBAL_LABEL}
 
 
 def stamp_row_tokens(store: Store, row: dict, label: str = "global scope") -> None:
@@ -515,7 +515,7 @@ def stamp_global_row(
     r.setdefault("chars", 0)
     r["root_availability"] = "writable"
     r["discovery_recursive"] = False
-    r["consumer"] = "skills-manager"
+    r["consumer"] = GLOBAL_CONSUMER
 
 
 def scan_global(
@@ -652,7 +652,7 @@ def get_skill(scope_id: str, name: str) -> dict:
                 "still has a row for it"
             )
         rec["scope"] = "global"
-        rec["scope_label"] = "Global"
+        rec["scope_label"] = GLOBAL_LABEL
         tok = estimate(document_text(Path(rec["path"])))
         rec.update(tokens=tok["tokens"], tokens_method=tok["method"], tokens_pct=tok["pct_window"],
                    chars=tok["chars"], lines=tok["lines"])

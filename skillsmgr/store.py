@@ -51,7 +51,7 @@ from .snapshots import (
     write_snapshot_bytes as write_snapshot_bytes,
 )
 from .catalog import catalog_path, load_catalog
-from .observations import stamp_provenance
+from .observations import GLOBAL_CONSUMER, stamp_provenance
 from .loader import document_reuse_worthwhile, husk_record, load_skill, name_is_addressable, scan_dir
 from .search import rank_results
 from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
@@ -956,7 +956,7 @@ class Store:
         for key in keys:
             if key in observed:
                 record[key] = observed[key]
-        stamp_provenance(record, "global", "skills-manager")
+        stamp_provenance(record, "global", GLOBAL_CONSUMER)
 
     @staticmethod
     def _mark_unaddressable_row(record: dict) -> None:
