@@ -26,7 +26,7 @@ records, not additional live work.
   scenarios passed. See @docs/06-progress-log.md for the matrix, packaging
   and smoke results.
 - [x] Re-audit with fresh reviewers (two rounds) and fix what they found:
-  a note-less snapshot ordering bug, the dead batch link guard, list
+  a snapshot ordering bug, the dead batch link guard, list
   benchmark `profile`, the unbounded failed-write cleanup walk, a restore
   race, the emoji description counter, `--color` on errors and AI integer
   bounds. See @docs/63-codebase-untangling-2026-12-04.md.

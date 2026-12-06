@@ -116,6 +116,18 @@ and two that could not fail (the purge hold shorter than SQLite's busy
 timeout, and a REST layout test that sent no content type) were removed or
 rewritten through behaviour.
 
+Two rounds of fresh read-only reviewers then checked the combined tree and
+found: a failed atomic write that scanned its grandparent folder, a snapshot
+restore that checked the document before taking the lock, the list benchmark
+calling a removed helper, an editor counter that disagreed with its limit,
+AI integer options that were clamped or raised `TypeError`, a damaged earlier
+trigger-test run that discarded a paid result, and `--color` that stopped
+applying to error text. All are fixed with regression tests. Still deferred:
+`normalize_tools` differing between library and agent-scope create,
+`max_cases` defaulting, `ai_draft._generate` against the routing parser,
+`Store.search` raising `ValueError` where scope search raises `StoreError`,
+IPv6 loopback binding, and the retention questions below.
+
 ### Compatibility evidence
 
 The same-path fixture replay matched `def659c` across 238 CLI cases, 189 HTTP
