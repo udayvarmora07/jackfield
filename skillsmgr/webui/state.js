@@ -312,7 +312,7 @@
       toast(text, opts = {}) {
         if (opts.err) text = this.friendly(text);
         const t = { id: ++this.toastSeq, text, err: !!opts.err, undo: opts.undo || null,
-          keepAt: opts.keepAt || opts.undoAt, trackingUndoRevision: opts.trackingUndoRevision ?? null,
+          keepAt: opts.keepAt, trackingUndoRevision: opts.trackingUndoRevision ?? null,
           onUndo: opts.onUndo || null, focusGridKey: opts.focusGridKey || "", focusHeading: !!opts.focusHeading,
           undoText: opts.undoText || "Undone" };
         if (t.undo) {

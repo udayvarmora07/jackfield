@@ -2,7 +2,7 @@
  * copy difference, compare outputs, explain an install or update review. They
  * change with those screens, not with the AI tool pages. */
 (function () {
-  const { api, enc, post } = window.SkillManagerDomain;
+  const { api, enc, post, saveBlob } = window.SkillManagerDomain;
   const { confirmedRequest } = window.JackfieldAi;
 
   const AiCopyBrief = {
@@ -91,10 +91,7 @@
         this.busy = true; this.error = "";
         try {
           const evidence = await api(`/api/ai/runs/${enc(id)}`);
-          const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2) + "\n"], {type: "application/json"}));
-          const link = document.createElement("a");
-          link.href = url; link.download = id + ".json"; link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          saveBlob(new Blob([JSON.stringify(evidence, null, 2) + "\n"], {type: "application/json"}), id + ".json");
         } catch (error) { this.error = error.message; }
         finally { this.busy = false; }
       },

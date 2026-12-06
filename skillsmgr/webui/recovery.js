@@ -113,11 +113,11 @@ Jack.feature({
             await this.refresh();
             if (!trashed.length) { if (failure) this.toast(failure, { err: true }); return; }
             const undo = trashed.length ? async () => { for (const t of trashed) await this.restoreTrashed(s.name, t.scope, t.trash_path); } : null;
-            const undoAt = this.route.page === "skill" && this.route.name === s.name &&
+            const keepAt = this.route.page === "skill" && this.route.name === s.name &&
               !this.m.byName.get(s.name) ? "#/skills" : null;
             const places = join(trashed.map((item) => this.agentOf(item.scope).name));
-            this.toast(`${s.name} moved to the trash in ${places}.${failure ? " " + failure : ""}`, { undo, undoAt, err: !!failure });
-            if (undoAt) Router.go(undoAt);
+            this.toast(`${s.name} moved to the trash in ${places}.${failure ? " " + failure : ""}`, { undo, keepAt, err: !!failure });
+            if (keepAt) Router.go(keepAt);
           } finally { this.busy = false; }
         },
       });
@@ -262,13 +262,7 @@ Jack.feature({
       this.busy = true; this.exportPending = true; this.exportError = "";
       try {
         const { blob, filename } = await Domain.apiBlob("/api/export" + (full ? "?full=1" : ""));
-        const url = URL.createObjectURL(blob), a = document.createElement("a");
-        try {
-          a.href = url; a.download = filename || "skills-backup.tar.gz"; document.body.appendChild(a); a.click();
-        } finally {
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 2000);
-        }
+        Domain.saveBlob(blob, filename || "skills-backup.tar.gz");
         if (blob.size > 0) {
           this.libraryDownload = { at: Date.now(), size: blob.size };
           // When storage is blocked the current page can still show the observed download.
