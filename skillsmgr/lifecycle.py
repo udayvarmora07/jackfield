@@ -9,6 +9,7 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 from .atomic_io import atomic_write_text, mutation_lock, register_lock_root
 from .diagnostics import diagnose
@@ -86,7 +87,15 @@ def _hash(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _plan(root, scope, name, pinned, note):
+class _PinPlan(NamedTuple):
+    before: bytes | None
+    doc: dict
+    previous: dict | None
+    binding: str
+    changed: bool
+
+
+def _plan(root, scope, name, pinned, note) -> _PinPlan:
     key = record_key(scope, name)
     if type(pinned) is not bool:
         raise StoreError("pin state must be true or false")
@@ -98,14 +107,14 @@ def _plan(root, scope, name, pinned, note):
               "preimage": None if before is None else _hash(before)}
     plan_hash = _hash(json.dumps(action, sort_keys=True, ensure_ascii=True).encode("ascii"))
     changed = (previous is None or previous.get("note", "") != note) if pinned else previous is not None
-    return before, doc, previous, plan_hash, changed
+    return _PinPlan(before, doc, previous, plan_hash, changed)
 
 
 def preview_pin_change(data_dir, scope, name, pinned, *, note=""):
     root = lifecycle_root(data_dir)
-    _, _, previous, binding, changed = _plan(root, scope, name, pinned, note)
+    plan = _plan(root, scope, name, pinned, note)
     return {"scope": scope, "name": name, "pinned": pinned, "note": note,
-            "previous": previous, "changed": changed, "plan_hash": issue_plan_token(binding)}
+            "previous": plan.previous, "changed": plan.changed, "plan_hash": issue_plan_token(plan.binding)}
 
 
 def _receipts(root):
@@ -129,10 +138,11 @@ def apply_pin_change(data_dir, scope, name, pinned, plan_hash, *, note=""):
     register_lock_root(root)
     path = root / "pins.json"
     with mutation_lock(path):
-        before, doc, _, binding, changed = _plan(root, scope, name, pinned, note)
-        if not matches_plan_token(plan_hash, binding):
+        plan = _plan(root, scope, name, pinned, note)
+        before, doc = plan.before, plan.doc
+        if not matches_plan_token(plan_hash, plan.binding):
             raise StoreError("pin preview is stale; preview again")
-        if not changed:
+        if not plan.changed:
             return {"changed": False, "plan_hash": plan_hash}
         key = record_key(scope, name)
         if pinned:
