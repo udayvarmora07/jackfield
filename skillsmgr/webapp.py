@@ -359,7 +359,7 @@ def _window_param(qs: dict[str, list[str]], name: str = "window") -> str:
 
 
 def _history_limit(qs: dict[str, list[str]]) -> int:
-    value = _int_param(qs, "limit", 50, maximum=MAX_HISTORY_LIMIT)
+    value = _int_param(qs, "limit", DEFAULT_HISTORY_LIMIT, maximum=MAX_HISTORY_LIMIT)
     if value < 1:
         raise StoreError("limit must be at least 1")
     return value
@@ -503,6 +503,7 @@ def _expected_skill_edit(data: dict, hash_field: str = "content_hash") -> dict:
 _METHOD_NOT_ALLOWED_BODY = b'{"error": "method not allowed"}'
 
 MAX_BODY_BYTES = MAX_UPLOAD_BYTES
+DEFAULT_HISTORY_LIMIT = 50
 MAX_HISTORY_LIMIT = 200
 
 

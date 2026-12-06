@@ -32,6 +32,7 @@ from .snapshots import list_snapshots
 from .tokens import estimate, format_tokens, window_name
 from . import cli_render
 from .cli_ai import cmd_ai
+from .cli_parser import HISTORY_MAX_LIMIT
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -812,8 +813,8 @@ def cmd_templates_new(args, store: Store) -> int:
 
 
 def cmd_history(args, store: Store) -> int:
-    if args.limit < 1 or args.limit > 200:
-        raise StoreError("--limit must be between 1 and 200")
+    if not 1 <= args.limit <= HISTORY_MAX_LIMIT:
+        raise StoreError(f"--limit must be between 1 and {HISTORY_MAX_LIMIT}")
     rows = store.history(name=args.name, limit=args.limit)
     snapshots = []
     if args.name:
