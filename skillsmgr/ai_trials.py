@@ -16,8 +16,7 @@ from .ai import AiRun
 from .ai_parse import bounded_int
 from .ai_limits import MAX_TRIALS as MAX_TRIALS
 
-__all__ = ["APPLICABLE", "BASE", "FOLLOW", "MAX_EVAL_OUTPUT", "MAX_TRIALS", "Trial", "run_trials",
-           "system_for", "trial_count"]
+__all__ = ["APPLICABLE", "FOLLOW", "MAX_TRIALS", "run_trials", "system_for", "trial_count"]
 
 MAX_EVAL_OUTPUT = 1_500
 BASE = ("You are an AI coding agent working for a developer. Answer the request "
