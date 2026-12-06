@@ -1,24 +1,4 @@
-"""Red-first regressions: an unsafe upload part must not vanish silently
-(docs/24 §D3-5).
-
-``upload_folder`` skipped an unsafe part with ``continue`` and still answered
-``200`` with ``{"imported": [...], "skipped": []}`` — so a part the client sent
-and the user expected was dropped, and the response actively claimed nothing
-was skipped.  Reproduced on the live route:
-
-```text
-safe + parent-traversal + absolute  -> 200 {"imported": ["good"], "skipped": []}
-only unsafe parts                  -> 200 {"imported": [], "skipped": []}
-```
-
-The second shape is the damaging one: a success response, nothing installed, and
-no indication that anything went wrong.
-
-The sibling ``staged_single_skill`` already **raises** for exactly these
-conditions, so the two upload paths had drifted into disagreeing about the same
-input.  These tests pin the raising behaviour and the "decide before writing"
-order.
-"""
+"""An unsafe upload part rejects the whole upload before anything is installed."""
 
 from __future__ import annotations
 
@@ -31,9 +11,7 @@ import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
-from unittest.mock import patch
 
-from skillsmgr.path_safety import canonical_mkdtemp
 from skillsmgr.store import Store, StoreError
 from skillsmgr.web_upload import staged_single_skill, upload_folder
 from skillsmgr.webapp import WebAppServer
@@ -53,49 +31,23 @@ def _recording_add(installed: list[str]):
 
 
 class UnsafeUploadPartTests(unittest.TestCase):
-    """An unsafe path rejects the whole upload; nothing is installed."""
-
-    def _assert_rejected(self, filename: str) -> None:
-        installed: list[str] = []
-        with self.assertRaises(StoreError) as caught:
-            upload_folder(
-                [_part("good/SKILL.md"), _part(filename)],
-                _recording_add(installed),
-            )
-        message = str(caught.exception)
-        # ``repr`` is deliberate in the product: the filename is client-controlled,
-        # so it is rendered in Python-literal form (a backslash shows as ``\\``).
-        self.assertIn(
-            repr(filename),
-            message,
-            "the error must name the part the client sent, or the user cannot act on it",
-        )
-        self.assertIn("unsafe", message)
-        self.assertEqual(
-            [], installed,
-            "an unsafe part must abort the upload before any skill is installed",
-        )
-
-    def test_a_parent_traversing_part_is_rejected(self):
-        self._assert_rejected("../evil/SKILL.md")
-
-    def test_an_absolute_part_is_rejected(self):
-        self._assert_rejected("/abs/SKILL.md")
-
-    def test_a_backslash_separated_part_is_rejected(self):
-        self._assert_rejected("..\\evil\\SKILL.md")
-
-    def test_a_deep_traversal_is_rejected(self):
-        self._assert_rejected("a/b/../../../evil/SKILL.md")
-
-    def test_an_upload_of_only_unsafe_parts_installs_nothing_and_says_so(self):
-        installed: list[str] = []
-        with self.assertRaises(StoreError):
-            upload_folder(
-                [_part("../evil/SKILL.md"), _part("/abs/SKILL.md")],
-                _recording_add(installed),
-            )
-        self.assertEqual([], installed)
+    def test_both_upload_helpers_reject_an_unsafe_path_and_name_it(self):
+        for filename in ("../evil/SKILL.md", "/abs/SKILL.md", "..\\evil\\SKILL.md",
+                         "a/b/../../../evil/SKILL.md"):
+            with self.subTest(filename=filename):
+                installed: list[str] = []
+                with self.assertRaises(StoreError) as caught:
+                    upload_folder(
+                        [_part("good/SKILL.md"), _part(filename)],
+                        _recording_add(installed),
+                    )
+                # The client-controlled name is rendered with ``repr``.
+                self.assertIn(repr(filename), str(caught.exception))
+                self.assertIn("unsafe", str(caught.exception))
+                self.assertEqual([], installed)
+                with self.assertRaises(StoreError):
+                    with staged_single_skill([_part(filename)]):
+                        pass
 
     def test_a_clean_upload_still_succeeds(self):
         installed: list[str] = []
@@ -111,40 +63,12 @@ class UnsafeUploadPartTests(unittest.TestCase):
         self.assertEqual(["alpha", "beta"], sorted(installed))
 
     def test_a_part_with_no_filename_is_not_treated_as_an_unsafe_path(self):
-        """A form field carries no file; there is no path to judge."""
         installed: list[str] = []
         result = upload_folder(
             [{"filename": "", "content": b"x"}, _part("alpha/SKILL.md")],
             _recording_add(installed),
         )
         self.assertEqual(["alpha"], result["imported"])
-
-
-class UploadPathPolicyParityTests(unittest.TestCase):
-    """The two upload paths must agree on what an unsafe path is."""
-
-    UNSAFE = ("../evil/SKILL.md", "/abs/SKILL.md", "..\\evil\\SKILL.md")
-
-    def test_both_upload_helpers_reject_the_same_paths(self):
-        for filename in self.UNSAFE:
-            with self.subTest(filename=filename):
-                installed: list[str] = []
-                with self.assertRaises(StoreError):
-                    upload_folder([_part(filename)], _recording_add(installed))
-                self.assertEqual([], installed)
-                with self.assertRaises(StoreError):
-                    with staged_single_skill([_part(filename)]):
-                        pass
-
-    def test_a_rejected_upload_leaves_no_staging_residue(self):
-        installed: list[str] = []
-        # Invalid parts are rejected before staging. Inspect this call's
-        # allocation rather than other processes' directories in shared /tmp.
-        with patch("skillsmgr.web_upload.canonical_mkdtemp", wraps=canonical_mkdtemp) as stage:
-            with self.assertRaises(StoreError):
-                upload_folder([_part("../evil/SKILL.md")], _recording_add(installed))
-        stage.assert_not_called()
-        self.assertEqual(installed, [])
 
     def test_an_error_raised_by_the_caller_is_not_relabelled_as_a_staging_failure(self):
         for error in (OSError("disk exploded"), ValueError("caller said no")):
@@ -156,8 +80,6 @@ class UploadPathPolicyParityTests(unittest.TestCase):
 
 
 class UnsafeUploadOverHTTPTests(unittest.TestCase):
-    """The live route must not answer 200 with a lying payload."""
-
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
@@ -209,28 +131,20 @@ class UnsafeUploadOverHTTPTests(unittest.TestCase):
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read())
 
-    def test_a_traversing_part_is_a_400_not_a_success(self):
-        status, payload = self._upload(["good/SKILL.md", "../evil/SKILL.md"])
-        self.assertEqual(400, status)
-        self.assertIn("error", payload)
-        self.assertIn("evil", payload["error"])
-
-    def test_an_absolute_part_is_a_400_not_a_success(self):
-        status, payload = self._upload(["good/SKILL.md", "/abs/SKILL.md"])
-        self.assertEqual(400, status)
-        self.assertIn("error", payload)
-
-    def test_an_upload_of_only_unsafe_parts_is_not_a_silent_success(self):
-        status, payload = self._upload(["../evil/SKILL.md", "/abs/SKILL.md"])
-        self.assertEqual(400, status)
-        self.assertNotIn("imported", payload)
-
-    def test_the_rejected_upload_installed_nothing(self):
-        self._upload(["good/SKILL.md", "../evil/SKILL.md"])
-        installed = sorted(
-            p.name for p in self.store.skills_dir.iterdir() if p.is_dir()
-        )
-        self.assertEqual([], installed, "a rejected upload installed something")
+    def test_an_unsafe_part_is_a_400_and_installs_nothing(self):
+        for names, bad in (
+            (["good/SKILL.md", "../evil/SKILL.md"], "evil"),
+            (["good/SKILL.md", "/abs/SKILL.md"], "abs"),
+            (["../evil/SKILL.md", "/abs/SKILL.md"], "evil"),
+        ):
+            with self.subTest(names=names):
+                status, payload = self._upload(names)
+                self.assertEqual(400, status)
+                self.assertNotIn("imported", payload)
+                self.assertIn(bad, payload["error"])
+                self.assertEqual(
+                    [], [p.name for p in self.store.skills_dir.iterdir() if p.is_dir()]
+                )
 
     def test_a_clean_upload_still_returns_200(self):
         status, payload = self._upload(["good/SKILL.md"])

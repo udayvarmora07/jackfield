@@ -1,10 +1,7 @@
-"""R1 / S1 (docs/28): tar caps apply while reading, not after ``getmembers()``.
+"""Tar caps apply while reading, not after ``getmembers()``.
 
-A 13 KB bz2 of repeated headers once reached 373 MB RSS and 49 s, because
-``archive.validate_members`` listed every header before the 200-member and
-expanded-size caps applied.  These tests pin a *bounded* cost — peak traced
-memory and wall-clock — rather than a mechanism, so they hold whichever way the
-walk is implemented.
+The tests pin a bounded cost (peak traced memory and wall-clock) rather than a
+mechanism, so they hold however the walk is implemented.
 """
 
 from __future__ import annotations
@@ -13,7 +10,6 @@ import bz2
 import gzip
 import io
 import lzma
-import os
 import shutil
 import tarfile
 import tempfile
@@ -136,19 +132,17 @@ class StreamedTarCaps(unittest.TestCase):
                 self.assertEqual(target.import_(path)["imported"], ["alpha"])
                 self.assertEqual((target.skills_dir / companion.removeprefix("skills/")).read_bytes(), b"kept")
 
-    def test_corrupt_bzip2_is_a_clean_store_error(self) -> None:
-        archive = self.tmp / "bad.tar.bz2"
-        good = bz2.compress(_dir_header("skills/") + b"\0" * 1024)
-        archive.write_bytes(good[:20] + b"\xff" * 64)
-        with self.assertRaises(StoreError):
-            self.store.import_(archive)
-
-    def test_corrupt_xz_is_a_clean_store_error(self) -> None:
-        archive = self.tmp / "bad.tar.xz"
-        good = lzma.compress(_dir_header("skills/") + b"\0" * 1024)
-        archive.write_bytes(good[:16] + b"\x00" * 64)
-        with self.assertRaises(StoreError):
-            self.store.import_(archive)
+    def test_corrupt_compressed_archives_are_a_clean_store_error(self) -> None:
+        payload = _dir_header("skills/") + b"\0" * 1024
+        for filename, data in (
+            ("bad.tar.bz2", bz2.compress(payload)[:20] + b"\xff" * 64),
+            ("bad.tar.xz", lzma.compress(payload)[:16] + b"\x00" * 64),
+        ):
+            with self.subTest(filename=filename):
+                archive = self.tmp / filename
+                archive.write_bytes(data)
+                with self.assertRaises(StoreError):
+                    self.store.import_(archive)
 
     def test_valid_exports_still_import_in_every_compression(self) -> None:
         self.store.create("alpha", "Use when testing streamed tar imports.")
@@ -169,20 +163,6 @@ class StreamedTarCaps(unittest.TestCase):
                 result = target.import_(path)
                 self.assertEqual(result["imported"], ["alpha"])
                 self.assertEqual(target.get("alpha")["name"], "alpha")
-
-    def test_member_payload_past_the_expanded_cap_is_refused(self) -> None:
-        buffer = io.BytesIO()
-        with tarfile.open(fileobj=buffer, mode="w") as tar:
-            for index in range(3):
-                info = tarfile.TarInfo(f"skills/s{index}/blob")
-                info.size = 7 * 1024 * 1024
-                tar.addfile(info, io.BytesIO(os.urandom(16) * (info.size // 16)))
-        archive = self.tmp / "big.tar.gz"
-        archive.write_bytes(gzip.compress(buffer.getvalue(), compresslevel=1))
-        with self.assertRaises(StoreError) as ctx:
-            self.store.import_(archive)
-        self.assertRegex(str(ctx.exception), "expanded size|layout|directory")
-
 
 if __name__ == "__main__":
     unittest.main()

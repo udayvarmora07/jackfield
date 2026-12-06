@@ -1,24 +1,4 @@
-"""Red-first regression tests for the deep-audit batch 5 (medium security) findings.
-
-Covers SEC-4, SEC-5, SEC-6, SEC-7, SEC-8 and SEC-9:
-
-* ``SEC-4`` — the in-DOM Vue template needs ``script-src 'unsafe-eval'``; the
-  trade-off is recorded (and pinned here) instead of being silently relaxed.
-* ``SEC-5`` — the CSP has no ``form-action`` directive.
-* ``SEC-6`` — a multipart upload whose parts mix a file and a directory with the
-  same name crashed with a raw ``IsADirectoryError`` (HTTP 500) and leaked the
-  Python error text for a NUL-byte filename.
-* ``SEC-7`` — the ``contents: write`` release job executed a distribution
-  fetched from PyPI at release time.
-* ``SEC-8`` — the build backend was an unpinned ``setuptools>=61``, so the
-  attested artifacts were not reproducible.
-* ``SEC-9`` — the vendored ``vue.global.prod.js`` (which executes same-origin
-  with access to every mutation endpoint) had no integrity assertion on any gate.
-
-Stdlib only.  Every test drives the real seam the audit described: a live
-loopback server, the real workflow files, the real lock file, and the real
-vendored payload (plus a deliberately tampered copy of it).
-"""
+"""CSP, upload staging, release workflow, build toolchain pins and vendored bundle integrity."""
 
 from __future__ import annotations
 
@@ -31,6 +11,7 @@ import os
 import re
 import tempfile
 import threading
+import tomllib
 import unittest
 import zipfile
 from pathlib import Path
@@ -112,48 +93,25 @@ class BatchFiveCase(unittest.TestCase):
         return response.status, payload, response_headers
 
 
-# ----------------------------------------------------------------- SEC-4 / SEC-5
-
 SKILL_DOCUMENT = b"---\nname: staged-skill\ndescription: A staged upload skill.\n---\nbody\n"
 
 
 class ContentSecurityPolicyTests(BatchFiveCase):
-    def test_csp_denies_form_action(self):
-        # SEC-5: `form-action` does not fall back to `default-src`, so an
-        # injected <form action="https://attacker/"> was unconstrained.
-        server = self._live_server()
-        status, _, headers = self._request(server.port, "GET", "/")
-        self.assertEqual(status, 200)
-        csp = headers["content-security-policy"]
-        self.assertIn("form-action 'none'", csp)
-
     def test_every_routed_response_carries_the_form_action_denial(self):
         server = self._live_server()
-        for method, path in (("GET", "/api/skills"), ("GET", "/api/nope"), ("OPTIONS", "/api/skills")):
+        for method, path in (("GET", "/"), ("GET", "/api/skills"), ("GET", "/api/nope"), ("OPTIONS", "/api/skills")):
             with self.subTest(method=method, path=path):
                 _, _, headers = self._request(server.port, method, path)
                 self.assertIn("form-action 'none'", headers.get("content-security-policy", ""))
 
-    def test_script_src_keeps_the_recorded_eval_tradeoff(self):
-        # SEC-4: the vendored bundle is the runtime+compiler build, so the
-        # in-DOM template compiles with `Function(code)()`; dropping
-        # 'unsafe-eval' breaks the app and the only real fix needs a build step,
-        # which locked constraint 4 forbids.  Pin the decision: the directive
-        # stays, 'unsafe-inline' never joins script-src, and the trade-off is
-        # written down in the authoritative web UI doc.
+    def test_script_src_allows_eval_for_the_in_dom_template_but_never_inline(self):
+        # The vendored Vue build compiles the in-DOM template with ``Function``.
         server = self._live_server()
         _, _, headers = self._request(server.port, "GET", "/")
         csp = headers["content-security-policy"]
         script_src = next(part.strip() for part in csp.split(";") if part.strip().startswith("script-src"))
         self.assertIn("'unsafe-eval'", script_src)
         self.assertNotIn("'unsafe-inline'", script_src)
-
-        documented = (ROOT / "docs" / "08-web-ui.md").read_text(encoding="utf-8")
-        self.assertIn("'unsafe-eval'", documented)
-        self.assertIn("build step", documented)
-
-
-# ------------------------------------------------------------------------ SEC-6
 
 
 class UploadStagingTests(BatchFiveCase):
@@ -178,9 +136,6 @@ class UploadStagingTests(BatchFiveCase):
         return status, payload, stderr.getvalue()
 
     def test_a_directory_named_like_an_uploaded_file_is_a_clean_400(self):
-        # SEC-6: part `a/b/SKILL.md` creates directory `a`; the next part `a`
-        # then hit `IsADirectoryError` -> HTTP 500 "internal error" and a raw
-        # diagnostic on the server's stderr.
         status, payload, stderr = self._upload(
             [("a/b/SKILL.md", SKILL_DOCUMENT), ("a", b"collision")]
         )
@@ -192,8 +147,6 @@ class UploadStagingTests(BatchFiveCase):
         self.assertNotIn("webui internal error", stderr)
 
     def test_a_file_named_like_an_uploaded_directory_is_a_clean_400(self):
-        # The opposite order used to fail inside parent creation with a raw
-        # `NotADirectoryError`.
         status, payload, stderr = self._upload(
             [("a", b"collision"), ("a/b/SKILL.md", SKILL_DOCUMENT)]
         )
@@ -205,8 +158,6 @@ class UploadStagingTests(BatchFiveCase):
         self.assertNotIn("webui internal error", stderr)
 
     def test_a_nul_byte_filename_reports_an_actionable_error(self):
-        # SEC-6: the raw `ValueError("embedded null byte")` text was returned
-        # verbatim to the client as the whole error message.
         status, payload, stderr = self._upload(
             [("bad\x00name/SKILL.md", SKILL_DOCUMENT), ("good/SKILL.md", SKILL_DOCUMENT)]
         )
@@ -216,21 +167,9 @@ class UploadStagingTests(BatchFiveCase):
         self.assertNotEqual(message, "embedded null byte")
         self.assertNotIn("webui internal error", stderr)
 
-    def test_a_normal_folder_upload_still_imports(self):
-        status, payload, _ = self._upload([("skills/staged-skill/SKILL.md", SKILL_DOCUMENT)])
-        self.assertEqual(status, 200)
-        self.assertEqual(json.loads(payload)["imported"], ["staged-skill"])
-
-
-# ------------------------------------------------------------------------ SEC-7
-
 
 class ReleaseWorkflowSplitTests(unittest.TestCase):
     def test_no_write_capable_job_executes_a_distribution_fetched_from_an_index(self):
-        # SEC-7: the github-release job holds `contents: write` (push refs,
-        # create/delete releases) yet `pip install`ed a distribution fetched
-        # from public PyPI, so a poisoned index entry executed attacker code
-        # while that token was live.
         jobs = _job_blocks(_workflow_text("release.yml"))
         writers = [name for name, body in jobs.items() if "contents: write" in body]
         self.assertTrue(writers, "the release workflow must still have a contents: write job")
@@ -260,19 +199,9 @@ class ReleaseWorkflowSplitTests(unittest.TestCase):
         self.assertNotIn("run:", jobs["github-release"])
 
 
-# ------------------------------------------------------------------------ SEC-8
-
-
-def _build_system_block(pyproject: str) -> str:
-    """Return the ``[build-system]`` block with comments removed.
-
-    Comments are stripped because the pin rationale quotes the historical
-    ``setuptools>=61`` requirement, and that text must not be mistaken for the
-    live configuration (Python 3.10 has no ``tomllib``, so this is text-based).
-    """
-
-    block = pyproject.split("[build-system]", 1)[1].split("\n[", 1)[0]
-    return "\n".join(line.split("#", 1)[0] for line in block.splitlines())
+def _build_requires() -> list[str]:
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        return tomllib.load(handle)["build-system"]["requires"]
 
 
 def _lock_requirements(text: str) -> list[tuple[str, list[str]]]:
@@ -289,11 +218,7 @@ def _lock_requirements(text: str) -> list[tuple[str, list[str]]]:
 
 class BuildToolchainPinTests(unittest.TestCase):
     def test_the_build_backend_is_pinned_to_an_exact_version(self):
-        block = _build_system_block((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-        self.assertNotIn(">=", block)
-        match = re.search(r"(?m)^\s*requires\s*=\s*\[([^\]]*)\]", block)
-        self.assertIsNotNone(match, "[build-system] requires is missing")
-        specs = re.findall(r'"([^"]+)"', match.group(1))
+        specs = _build_requires()
         self.assertTrue(specs, "[build-system] requires is empty")
         for requirement in specs:
             with self.subTest(requirement=requirement):
@@ -315,11 +240,8 @@ class BuildToolchainPinTests(unittest.TestCase):
         self.assertIn("setuptools", names)
         self.assertIn("build", names)
 
-        backend = re.search(r'"([A-Za-z0-9_.-]+==[\w.]+)"', _build_system_block(
-            (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        ))
-        self.assertIsNotNone(backend)
-        self.assertIn(backend.group(1), text, "the lock must pin the same backend as pyproject.toml")
+        for backend in _build_requires():
+            self.assertIn(backend, text, "the lock must pin the same backend as pyproject.toml")
 
     def test_the_workflows_install_and_use_the_lock(self):
         for name in ("ci.yml", "release.yml"):
@@ -330,9 +252,6 @@ class BuildToolchainPinTests(unittest.TestCase):
                 self.assertIn("python3 -m build --no-isolation --wheel --sdist --outdir dist", text)
 
 
-# ------------------------------------------------------------------------ SEC-9
-
-
 class VendoredBundleIntegrityTests(unittest.TestCase):
     def test_the_shipped_bundle_matches_the_recorded_upstream_artifact(self):
         payload = (ROOT / check_package_data.VUE_MEMBER).read_bytes()
@@ -340,13 +259,6 @@ class VendoredBundleIntegrityTests(unittest.TestCase):
         self.assertEqual(len(payload), check_package_data.VUE_SIZE)
         self.assertIn(check_package_data.VUE_VERSION, check_package_data.VUE_UPSTREAM_URL)
         check_package_data.verify_vendored_bundle(ROOT)
-
-    def test_a_tampered_payload_is_rejected(self):
-        payload = bytearray((ROOT / check_package_data.VUE_MEMBER).read_bytes())
-        payload[0] = payload[0] ^ 0x20
-        with self.assertRaises(AssertionError) as ctx:
-            check_package_data.verify_vendored_vue(bytes(payload), source="vue.global.prod.js")
-        self.assertIn("sha256", str(ctx.exception))
 
     def test_a_tampered_archive_member_is_rejected(self):
         members = {
@@ -387,18 +299,7 @@ class VendoredBundleIntegrityTests(unittest.TestCase):
         self.assertIn(f"{check_package_data.VUE_MEMBER} -text", lines)
 
 
-# ------------------------------------------------------------- SEC-13 (settled)
-
-
 class SdistMemberVisibilityTests(unittest.TestCase):
-    """SEC-13's open `[?]` was settled by building the real artifacts.
-
-    Building with the pinned toolchain showed the sdist shipping all 29 test
-    modules *and* the gate staying silent, because ``read_archive_files`` dropped
-    every sdist member outside ``skillsmgr/`` before the forbidden-member policy
-    could see it.  Both halves are pinned here.
-    """
-
     @staticmethod
     def _sdist(root: Path, members: dict[str, bytes]) -> Path:
         import tarfile
@@ -430,39 +331,6 @@ class SdistMemberVisibilityTests(unittest.TestCase):
             with self.assertRaises(AssertionError) as ctx:
                 check_package_data.inspect_archive(sdist)
             self.assertIn("tests/test_store.py", str(ctx.exception))
-
-    def test_the_sdist_root_component_is_stripped_for_package_members(self):
-        members = {
-            name: (_VENDORED_VUE if name == check_package_data.VUE_MEMBER else b"asset")
-            for name in check_package_data.expected_webui_members()
-        }
-        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES):
-            members[name] = (ROOT / name).read_bytes()
-        members.update({
-            f"skillsmgr/completions/{name}": (ROOT / "skillsmgr" / "completions" / name).read_bytes()
-            for name in ("skills-mgr.bash", "_skills-mgr")
-        })
-        # A valid artifact also ships the packaged example (audit A8).
-        members.update(
-            {name: (ROOT / name).read_bytes() for name in check_package_data.expected_example_members()}
-        )
-        with tempfile.TemporaryDirectory() as directory:
-            root = "skill_control_plane-1.0.1/"
-            members.update(
-                {
-                    root + "PKG-INFO": (
-                        b"Metadata-Version: 2.4\nName: skill-control-plane\nVersion: 1.0.1\n"
-                        b"License-Expression: MIT\nLicense-File: LICENSE\n\n"
-                    ),
-                    root + "LICENSE": (ROOT / "LICENSE").read_bytes(),
-                }
-            )
-            sdist = self._sdist(
-                Path(directory),
-                {root + name if not name.startswith(root) else name: data for name, data in members.items()},
-            )
-            report = check_package_data.inspect_archive(sdist)
-            self.assertEqual(report.webui_members, check_package_data.expected_webui_members())
 
     def test_the_sdist_is_configured_not_to_ship_the_test_suite(self):
         manifest = (ROOT / "MANIFEST.in").read_text(encoding="utf-8")

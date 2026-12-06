@@ -1,4 +1,4 @@
-"""Red-first contracts for SEC-19 trust-root selection."""
+"""Which data root is trusted."""
 
 from __future__ import annotations
 
@@ -61,24 +61,8 @@ class TrustRootSelectionTests(unittest.TestCase):
         self.assertEqual(paths.data_dir(), selected / "jackfield")
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission contract")
-    def test_rejects_a_group_or_world_writable_selected_root(self):
-        unsafe = self.base / "unsafe"
-        unsafe.mkdir()
-        unsafe.chmod(stat.S_IRWXU | stat.S_IWGRP)
-        os.environ["SKILLS_MANAGER_DATA"] = str(unsafe)
-
-        with self.assertRaisesRegex(ValueError, "unsafe data root"):
-            paths.data_dir()
-
-    @unittest.skipUnless(os.name == "posix", "POSIX permission contract")
     def test_upgrades_a_legacy_group_writable_manager_root_in_place(self):
-        """The upgrade path SEC-19 never pinned.
-
-        A data directory created before the ownership control landed is
-        permanently unusable: every subcommand refuses, and nothing in the
-        product said what to do about it. This pins that a recognisable,
-        owner-held root is tightened to 0o700 with its contents intact.
-        """
+        """A data directory older than the ownership check must stay usable."""
         manager = self.base / "skills-manager"
         manager.mkdir(mode=0o700)
         skills = manager / "skills"

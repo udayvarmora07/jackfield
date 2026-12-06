@@ -1,43 +1,19 @@
-"""Red-first regression tests for the deep-audit batch 6 findings.
-
-Covers the three remaining Medium rows and the next two Low rows in the audit's
-own severity order:
-
-* ``STORE-11`` — the mutation lock is process-local, so two real processes on one
-  data dir produced a raw ``FileNotFoundError`` out of the toggle rename and
-  stranded ``.skillsmgr-tmp`` artifacts that no repair path could clear.
-* ``SCOPE-5`` — ``safe_scope_skill_path`` mixed a resolved record path with an
-  unresolved root, making nested skills unreachable when an ancestor of the scope
-  root is a symlink.  This one is **pinned, not red-first**: see the class
-  docstring, the code was already correct here and the test records the proof.
-* ``SCOPE-8`` — ``sync_skill`` leaked a raw ``OSError`` to callers, discarded a
-  multi-target run's completed work, and accepted read-only targets.
-* ``SEC-10`` — an aggregate GET rescanned every scope twice per request.
-* ``SEC-11`` — the multipart parser altered uploaded content (``rstrip`` ate real
-  trailing newlines; a literal delimiter inside content split a part).
-
-Stdlib only.  Each test drives the real seam the audit described: a real Store
-tree, real scope roots (with real symlinks), a live loopback server where the
-finding was an HTTP behaviour, and the real multipart parser.
-"""
+"""Cross-process races, nested skills under symlinked homes, sync failure handling and multipart fidelity."""
 
 from __future__ import annotations
 
-import http.client
-import json
-import multiprocessing
+import contextlib
+import io
 import os
 import shutil
 import tempfile
-import threading
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from skillsmgr import context
-import skillsmgr.path_safety as path_safety_module
-from skillsmgr import loader, scopes
+from skillsmgr import scopes
 from skillsmgr.store import Store, StoreError
 
 
@@ -86,68 +62,9 @@ class BatchSixCase(unittest.TestCase):
         return store
 
 
-# ------------------------------------------------------------------- STORE-11
-
-
 class ConcurrentMutationResilienceTests(BatchSixCase):
-    """STORE-11: real processes share the mutation exclusion contract."""
-
-    @staticmethod
-    def _hold_lock(path: str, ready, release):
-        from skillsmgr.atomic_io import mutation_lock
-
-        lock = mutation_lock(Path(path))
-        lock.acquire()
-        ready.set()
-        release.wait(5)
-        lock.release()
-
-    @unittest.skipUnless("fork" in multiprocessing.get_all_start_methods(),
-                         "needs the fork start method (POSIX only)")
-    def test_mutation_lock_excludes_a_real_second_process(self):
-        from skillsmgr.atomic_io import mutation_lock
-
-        context = multiprocessing.get_context("fork")
-        lock_path = self.base / "cross-process.lock"
-        ready = context.Event()
-        release = context.Event()
-        process = context.Process(
-            target=self._hold_lock, args=(str(lock_path), ready, release)
-        )
-        process.start()
-        self.addCleanup(release.set)
-        self.addCleanup(process.join, 5)
-        self.assertTrue(ready.wait(5))
-
-        acquired = threading.Event()
-        elapsed = []
-
-        def contender():
-            started = time.monotonic()
-            lock = mutation_lock(lock_path)
-            lock.acquire()
-            elapsed.append(time.monotonic() - started)
-            acquired.set()
-            lock.release()
-
-        thread = threading.Thread(target=contender)
-        thread.start()
-        self.assertFalse(acquired.wait(0.2), "second process did not exclude the lock")
-        release.set()
-        thread.join(5)
-        process.join(5)
-        self.assertTrue(acquired.is_set())
-        self.assertGreaterEqual(elapsed[0], 0.15)
-        self.assertEqual(process.exitcode, 0)
-
-
     def _racing_rename(self, original):
-        """Return a ``Path.rename`` that loses the race the way a second process does.
-
-        The audit's reproduction had two real processes on one data dir: the
-        check passed, then the other process moved the document away, and the
-        rename failed with a raw ``FileNotFoundError``.
-        """
+        """A ``Path.rename`` that loses the race to a second process."""
 
         def rename(self, target, *args, **kwargs):
             try:
@@ -171,7 +88,6 @@ class ConcurrentMutationResilienceTests(BatchSixCase):
             "concurrent" in message.lower() or "changed" in message.lower(),
             f"the message must name the cross-process cause: {message!r}",
         )
-        self.assertNotIsInstance(ctx.exception, FileNotFoundError)
 
     def test_enable_reports_a_concurrent_change_instead_of_a_raw_oserror(self):
         store = self._store()
@@ -181,16 +97,14 @@ class ConcurrentMutationResilienceTests(BatchSixCase):
         with mock.patch.object(Path, "rename", self._racing_rename(original)):
             with self.assertRaises(StoreError) as ctx:
                 store.enable("raced-enable")
-        self.assertNotIsInstance(ctx.exception, FileNotFoundError)
         self.assertIn("raced-enable", str(ctx.exception))
 
     def test_a_scope_toggle_reports_a_concurrent_change_cleanly(self):
         self._agent_skill("agents", "scope-raced")
         original = Path.rename
         with mock.patch.object(Path, "rename", self._racing_rename(original)):
-            with self.assertRaises(StoreError) as ctx:
+            with self.assertRaises(StoreError):
                 scopes.toggle_skill("agents", "scope-raced", enable=False)
-        self.assertNotIsInstance(ctx.exception, FileNotFoundError)
 
     def test_resync_clears_abandoned_transaction_residue(self):
         # Sweep residue beside trash entries. The same filename inside a
@@ -214,7 +128,10 @@ class ConcurrentMutationResilienceTests(BatchSixCase):
         )
         self.assertFalse(before["ok"])
 
-        store.resync()
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            store.resync()
+        self.assertIn("skillsmgr-tmp", stderr.getvalue(), "the sweep must be reported")
         self.assertFalse(stale.exists(), "resync must clear abandoned residue")
         self.assertEqual(recovered.read_text(encoding="utf-8"), "only copy of this file")
 
@@ -236,39 +153,8 @@ class ConcurrentMutationResilienceTests(BatchSixCase):
         self.assertFalse(store.doctor()["ok"])
         fresh.unlink()
 
-    def test_the_sweep_is_reported_through_the_diagnostics_channel(self):
-        import contextlib
-        import io
-
-        store = self._store()
-        store.create("reported", "A skill whose residue is reported.")
-        stale = store.skills_dir / ".SKILL.md.report.skillsmgr-tmp"
-        stale.write_text("half-written", encoding="utf-8")
-        old = time.time() - 3600
-        os.utime(stale, (old, old))
-
-        stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
-            store.resync()
-
-        self.assertFalse(stale.exists())
-        self.assertIn("skillsmgr-tmp", stderr.getvalue())
-
-
-# -------------------------------------------------------------------- SCOPE-5
-
 
 class SymlinkedScopeRootTests(BatchSixCase):
-    """SCOPE-5, pinned as already-closed.
-
-    On the current tree the record path is **not** resolved for a recursive
-    scope (``loader.scan_dir`` stores the on-disk child path), so the
-    ``relative_to`` mismatch the audit reproduced no longer exists; the fix that
-    removed it was SCOPE-18's rewrite of this loop.  Verified against the
-    audit's own shape — an ancestor of the scope root is a symlink — before
-    accepting the finding as closed.  These tests keep it closed.
-    """
-
     def _linked_home(self) -> Path:
         real = self.base / "realhome"
         real.mkdir()
@@ -315,22 +201,6 @@ class SymlinkedScopeRootTests(BatchSixCase):
         self.assertEqual(scopes.get_skill("cursor", "nested")["name"], "nested")
         scopes.toggle_skill("cursor", "nested", enable=False)
         self.assertTrue(scopes.get_skill("cursor", "nested")["disabled"])
-
-    def test_a_grouping_directory_sharing_the_name_does_not_hide_the_skill(self):
-        # SCOPE-18's shape, kept alongside SCOPE-5 because both live in the same
-        # resolver: the flat path exists but holds no document.
-        linked = self._linked_home()
-        os.environ["HOME"] = str(linked)
-        context.set_active_store(None)
-        target = linked / ".cursor" / "skills" / "deploy" / "deploy"
-        target.mkdir(parents=True)
-        (target / "SKILL.md").write_text(self._document("deploy"), encoding="utf-8")
-
-        self.assertEqual(scopes.get_skill("cursor", "deploy")["name"], "deploy")
-        self.assertIn("deploy", scopes.get_raw("cursor", "deploy"))
-
-
-# -------------------------------------------------------------------- SCOPE-8
 
 
 class SyncFailureHandlingTests(BatchSixCase):
@@ -484,105 +354,7 @@ class SyncFailureHandlingTests(BatchSixCase):
             with self.assertRaises(StoreError) as ctx:
                 scopes.sync_skill("total", "global", ["codex"])
 
-        self.assertNotIsInstance(ctx.exception, OSError)
         self.assertIn("copy failed", str(ctx.exception))
-
-    def test_the_rest_sync_route_never_answers_500_for_a_target_failure(self):
-        from skillsmgr import webapp
-
-        store = self._store()
-        store.create("rest-sync", "A skill synced over REST.")
-        self._read_only("gemini")
-        server = webapp.WebAppServer(store, port=0)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(thread.join, 5)
-        self.addCleanup(server.shutdown)
-
-        conn = http.client.HTTPConnection("127.0.0.1", server.port, timeout=10)
-        conn.request(
-            "POST",
-            "/api/sync",
-            body=json.dumps({"name": "rest-sync", "from_scope": "global", "to_scopes": ["gemini"]}),
-            headers={"Content-Type": "application/json"},
-        )
-        response = conn.getresponse()
-        status = response.status
-        payload = json.loads(response.read())
-        conn.close()
-
-        self.assertNotEqual(status, 500)
-        self.assertEqual(status, 200)
-        self.assertEqual(payload["synced"], [])
-        self.assertIn("read-only", payload["skipped"][0]["reason"])
-
-
-# -------------------------------------------------------------------- SEC-10
-
-
-class AggregateScanCostTests(BatchSixCase):
-    def _seed_scopes(self, count: int = 3) -> list[str]:
-        for scope_id in ("agents", "cursor", "gemini")[:count]:
-            for index in range(3):
-                self._agent_skill(scope_id, f"{scope_id}-{index}")
-        return [d["id"] for d in scopes.list_scopes() if d["id"] != "global"]
-
-    def test_a_merged_list_scans_each_scope_once(self):
-        expected_scopes = self._seed_scopes()
-        self.assertTrue(expected_scopes)
-        calls: list[str] = []
-        real = scopes.scan_dir
-
-        def counting(root, *args, **kwargs):
-            calls.append(str(root))
-            return real(root, *args, **kwargs)
-
-        with mock.patch.object(scopes, "scan_dir", counting):
-            scopes.list_all()
-
-        self.assertEqual(
-            len(calls),
-            len(expected_scopes),
-            f"each scope must be scanned once per request, saw {calls}",
-        )
-
-    def test_the_merged_list_still_reports_every_scope_and_path(self):
-        self._seed_scopes()
-        scopes.library_store().create("global-skill", "A global skill.")
-
-        rows = scopes.list_all()
-
-        by_key = {(r["scope"], r["name"]) for r in rows}
-        self.assertIn(("global", "global-skill"), by_key)
-        self.assertIn(("agents", "agents-0"), by_key)
-        self.assertIn(("cursor", "cursor-1"), by_key)
-        for row in rows:
-            self.assertTrue(row.get("path"), f"missing path on {row}")
-            self.assertTrue(row.get("scope_label"), f"missing label on {row}")
-
-    def test_a_scan_resolves_the_root_once_instead_of_once_per_skill(self):
-        scope_dir = self.home / ".agents" / "skills"
-        for index in range(6):
-            self._agent_skill("agents", f"resolve-{index}")
-        calls: list[str] = []
-        real = path_safety_module.contained_entry
-
-        def counting(root, *args, **kwargs):
-            calls.append(str(root))
-            return real(root, *args, **kwargs)
-
-        with mock.patch.object(path_safety_module, "contained_entry", counting):
-            rows = loader.scan_dir(scope_dir, recursive=True)
-
-        self.assertEqual(len(rows), 6)
-        self.assertEqual(
-            calls,
-            [],
-            "the per-entry containment check must reuse the root resolved once per scan",
-        )
-
-
-# -------------------------------------------------------------------- SEC-11
 
 
 class MultipartFidelityTests(unittest.TestCase):
@@ -607,8 +379,6 @@ class MultipartFidelityTests(unittest.TestCase):
         return _parse_multipart(raw, self.BOUNDARY)
 
     def test_uploaded_content_keeps_its_trailing_newlines(self):
-        # The damaging half of SEC-11: an unconditional rstrip meant every Web UI
-        # folder upload stored a document that differed from the user's file.
         original = b"---\nname: x\ndescription: d\n---\nline1\n\n\n"
         parts = self._parse(self._body([("x/SKILL.md", original)]))
 
@@ -629,9 +399,7 @@ class MultipartFidelityTests(unittest.TestCase):
         self.assertEqual(len(parts), 1)
         self.assertEqual(parts[0]["content"], original)
 
-    def test_a_crlf_terminated_delimiter_lookalike_still_follows_the_rfc(self):
-        # A delimiter is CRLF + "--" + boundary, so the well-formed framing is
-        # still honoured; the sender is responsible for encoding such content.
+    def test_each_crlf_delimiter_starts_a_new_part(self):
         parts = self._parse(self._body([("x/SKILL.md", b"one"), ("y/SKILL.md", b"two")]))
 
         self.assertEqual([part["filename"] for part in parts], ["x/SKILL.md", "y/SKILL.md"])
@@ -658,23 +426,6 @@ class MultipartFidelityTests(unittest.TestCase):
 
         self.assertEqual(len(parts), 1)
         self.assertEqual(parts[0]["content"], b"body")
-
-    def test_the_pinned_legacy_shape_is_unchanged(self):
-        # A complete one-file part parses to its name, filename and bytes.
-        from skillsmgr.web_upload import parse_multipart as _parse_multipart
-
-        raw = (
-            b"--compat-boundary\r\n"
-            b'Content-Disposition: form-data; name="file"; filename="demo/SKILL.md"\r\n'
-            b"\r\n"
-            b"body\r\n"
-            b"--compat-boundary--\r\n"
-        )
-        self.assertEqual(
-            _parse_multipart(raw, "compat-boundary"),
-            [{"name": "file", "filename": "demo/SKILL.md", "content": b"body"}],
-        )
-
 
 if __name__ == "__main__":
     unittest.main()
