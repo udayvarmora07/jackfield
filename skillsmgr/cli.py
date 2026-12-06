@@ -9,7 +9,6 @@ import contextlib
 import os
 
 import difflib
-import re
 
 from .cli_handlers import (
     COMMANDS,
@@ -56,6 +55,7 @@ from .cli_handlers import (
 from .cli_output import err as _err
 from .cli_parser import build_parser as _build_parser
 from .errors import SkillNotFound, StoreError
+from .names import NAME_RE
 from .context import bound_store
 from .cli_ai import validate_args as _validate_ai_args
 
@@ -106,9 +106,6 @@ def build_parser():
     return _build_parser(COMMANDS)
 
 
-_SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-
-
 def _did_you_mean(args, store) -> str:
     """Suggest close library skill names for a missing one, or return ``""``.
 
@@ -120,7 +117,7 @@ def _did_you_mean(args, store) -> str:
         return ""
     try:
         names = [p.name for p in store.skills_dir.iterdir()
-                 if _SKILL_NAME.fullmatch(p.name) and p.is_dir()]
+                 if NAME_RE.fullmatch(p.name) and p.is_dir()]
     except OSError:
         return ""
     close = difflib.get_close_matches(name, names, n=3)
