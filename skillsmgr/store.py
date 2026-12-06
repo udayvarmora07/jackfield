@@ -239,6 +239,7 @@ def _export_roots(store: "Store", full: bool) -> tuple[Path, ...]:
 #: Skill-content columns of an index row; ``status`` and the timestamps are
 #: bookkeeping.
 _INDEXED_COLUMNS = ("description", "body", "category", "license", "version", "disabled")
+_INDEXED_LIST = ", ".join(_INDEXED_COLUMNS)
 
 
 def _row_outdated(entry: dict, row) -> bool:
@@ -811,16 +812,19 @@ class Store:
         return entry
 
     @staticmethod
-    def _upsert_row(conn: sqlite3.Connection, name: str, entry: dict) -> None:
+    def _upsert_row(conn: sqlite3.Connection, name: str, entry: dict) -> str | None:
+        """Bring the row up to date; ``"added"``, ``"updated"`` or ``None`` when current."""
         row = conn.execute(
-            "SELECT status, description, body, category, license, version, disabled "
-            "FROM skills WHERE name = ?",
+            f"SELECT status, {_INDEXED_LIST} FROM skills WHERE name = ?",  # nosec B608 - constant column names.
             (name,),
         ).fetchone()
         if row is None:
             _insert_row(conn, name, entry)
-        elif _row_outdated(entry, row):
+            return "added"
+        if _row_outdated(entry, row):
             _update_row(conn, name, entry)
+            return "updated"
+        return None
 
     def _scan_dir(self, root: Path) -> list[dict]:
         # STORE-13: husks are collected here, not in loader.scan_dir, whose name
@@ -883,17 +887,9 @@ class Store:
             for name, entry in scanned.items():
                 if entry.get("document_missing"):
                     continue
-                row = conn.execute(
-                    "SELECT status, description, body, category, license, version, "
-                    "disabled FROM skills WHERE name = ?",
-                    (name,),
-                ).fetchone()
-                if row is None:
-                    _insert_row(conn, name, entry)
-                    added += 1
-                elif _row_outdated(entry, row):
-                    _update_row(conn, name, entry)
-                    updated += 1
+                outcome = self._upsert_row(conn, name, entry)
+                added += outcome == "added"
+                updated += outcome == "updated"
             for row in conn.execute("SELECT name FROM skills WHERE status = 'active'"):
                 if row["name"] not in scanned:
                     conn.execute("DELETE FROM skills WHERE name = ?", (row["name"],))
@@ -1682,8 +1678,7 @@ class Store:
                 "active_rows": {
                     r["name"]: dict(r)
                     for r in conn.execute(
-                        "SELECT name, description, body, category, license, version, disabled "
-                        "FROM skills WHERE status = 'active'"
+                        f"SELECT name, {_INDEXED_LIST} FROM skills WHERE status = 'active'"  # nosec B608 - constant column names.
                     ).fetchall()
                 },
                 "trashed_names": {
