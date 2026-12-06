@@ -554,6 +554,19 @@ class WebAppTestCase(unittest.TestCase):
             local_server.shutdown()
             local_thread.join(timeout=5)
 
+    def test_host_is_normalized_for_url_and_allowed_hosts(self):
+        local_store = Store(data_dir=self._tmp.name)
+        local_store.init_db()
+        local_server = WebAppServer(local_store, host=" LOCALHOST ", port=0)
+        try:
+            port = local_server.port
+            self.assertEqual(local_server.host, "localhost")
+            self.assertEqual(local_server.url, f"http://localhost:{port}/")
+            self.assertNotIn(f" LOCALHOST :{port}", local_server.httpd.allowed_hosts)
+            self.assertIn(f"localhost:{port}", local_server.httpd.allowed_hosts)
+        finally:
+            local_server.httpd.server_close()
+
     def _traversal_victim(self, directory):
         """A skill folder at the path ``../../<directory>`` escapes to."""
         skills = self.server.httpd.store.skills_dir

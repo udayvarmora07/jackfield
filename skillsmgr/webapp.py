@@ -1368,11 +1368,11 @@ class WebAppServer:
         self.httpd = _bind_server(normalized_host, port, host)
         self.httpd.store = store  # type: ignore[attr-defined]
         self.httpd.tracking_overlay = tracking.Overlay(store.data_dir)  # type: ignore[attr-defined]
-        self.host = host
+        self.host = normalized_host
         self.port = self.httpd.server_address[1]
         self.httpd.diagnostics_roots = _diagnostics_roots(store, extra_allowed_roots)  # type: ignore[attr-defined]
         bound_host = self.httpd.server_address[0]
-        hostnames = {host, bound_host}
+        hostnames = {normalized_host, bound_host}
         if normalized_host == "localhost":
             hostnames.update({"127.0.0.1", "::1"})
         # Issue #14 F-2: `localhost` resolves locally, so accepting it for a
