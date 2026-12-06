@@ -6,6 +6,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- New skill creation can retry remaining destinations after a failed agent is
+  removed, while warning that its old folder may contain a partial copy.
+
 - Several saves of one skill within a second kept the wrong undo snapshots:
   the newest could be deleted and "restore the latest" could return an older one.
 

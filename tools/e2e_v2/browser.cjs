@@ -1157,6 +1157,55 @@ async function takeStyleSnapshot(page, label) {
       await page.unroute(inventory, staleInventory);
     }
   });
+  await test('New skill recovers after a failed agent is removed', async () => {
+    const name = 'retry-removed-place';
+    const oldRoot = path.join(home, '.codex', 'skills'), parkedRoot = oldRoot + '-parked';
+    const writes = url => url.pathname === '/api/skills' && url.searchParams.has('scope');
+    const attempts = { 'claude-code': 0, codex: 0, opencode: 0 };
+    let recovered = false;
+    const write = async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const scope = new URL(route.request().url()).searchParams.get('scope');
+      attempts[scope]++;
+      if (scope === 'codex') {
+        const response = await route.fetch();
+        assert.equal(response.status(), 201);
+        return route.abort('connectionclosed');
+      }
+      if (scope === 'opencode' && !recovered) return route.abort('internetdisconnected');
+      return route.continue();
+    };
+    await page.route(writes, write);
+    try {
+      await go('new');
+      const create = page.locator('.jf-create');
+      await create.getByLabel('Name', {exact:true}).fill(name);
+      await create.getByLabel('What it does and when to use it').fill('Recover after an agent is removed.');
+      for (const agent of ['Codex', 'OpenCode']) await create.getByRole('checkbox', {name:new RegExp(agent)}).check();
+      const preview = create.getByRole('complementary', {name:'What will be created'}).locator('pre');
+      await preview.waitFor();
+      const bytes = Buffer.from(await preview.textContent()), oldFile = file('.codex', name);
+      await create.getByRole('button', {name:'Create in 3 places'}).click();
+      const check = create.getByRole('button', {name:'Check failed places'});
+      await check.waitFor();
+      assert.deepEqual(fs.readFileSync(oldFile), bytes);
+      fs.renameSync(oldRoot, parkedRoot);
+      recovered = true;
+      await check.click();
+      const warning = create.getByRole('status').filter({hasText:'A removed place may still contain a partial copy'});
+      await warning.waitFor();
+      assert((await warning.textContent()).includes(path.join(home, '.codex', 'skills')));
+      assert.equal(await create.getByRole('checkbox', {name:/Codex/}).count(), 0);
+      await create.getByRole('button', {name:'Create in 1 place'}).click();
+      await page.waitForURL(url => url.hash === '#/skills/' + name);
+      assert.deepEqual(attempts, { 'claude-code': 1, codex: 1, opencode: 2 });
+      assert.deepEqual(fs.readFileSync(path.join(parkedRoot, name, 'SKILL.md')), bytes);
+      assert.deepEqual(fs.readFileSync(file('.config/opencode', name)), bytes);
+    } finally {
+      if (fs.existsSync(parkedRoot) && !fs.existsSync(oldRoot)) fs.renameSync(parkedRoot, oldRoot);
+      await page.unroute(writes, write);
+    }
+  });
   await test('New skill keeps the draft after retry while another place is unavailable', async () => {
     const name = 'retry-unavailable-place';
     const scopes = url => url.pathname === '/api/scopes';

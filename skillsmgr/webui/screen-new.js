@@ -16,7 +16,7 @@ window.Jackfield.register((app) => {
     emits: ["created", "ai"],
     data: () => ({ form: emptyForm(), selected: [], baseline: "", templates: [], templateGeneration: 0,
       templateLoading: false, previewGeneration: 0, previewTimer: null, preview: null, previewError: "",
-      writing: false, checkingPlaces: false, outcomes: new Map(), submitError: "", placeStatus: "", finished: false,
+      writing: false, checkingPlaces: false, outcomes: new Map(), removedWarnings: new Map(), submitError: "", placeStatus: "", finished: false,
       starterBody: layouts[0].body, pendingStarter: null }),
     computed: {
       name() { return this.form.name.trim(); },
@@ -35,7 +35,8 @@ window.Jackfield.register((app) => {
       descriptionLength() { return textLength(this.form.description.trim()); },
       existing() { return new Set(this.records.filter((record) => record.name === this.name).map((record) => record.scope)); },
       results() { return this.outcomes.get(this.name) || new Map(); },
-      hasFailedPlaces() { return [...this.results.values()].some((result) => result.error); },
+      hasFailedPlaces() { return [...this.results].some(([id, result]) => result.error || (result.removed && (this.scopes.some((scope) => scope.id === id && (scope.exists !== false || scope.availability !== "missing")) || this.agents.some((agent) => agent.id === id)))); },
+      removedPlaces() { return this.removedWarnings.get(this.name) || []; },
       hasOccupiedPlaces() { return [...this.results.values()].some((result) => result.occupied); },
       places() {
         return this.agents.map((agent) => ({ ...agent, existing: this.existing.has(agent.id), outcome: this.results.get(agent.id),
@@ -162,6 +163,15 @@ window.Jackfield.register((app) => {
           const checked = await Promise.all(places.map((place) => this.checkPlace(name, place)));
           if (!this.$refs.name || this.name !== name || this.loading || this.inventoryError) return;
           const results = new Map(this.results), paths = new Map(this.places.map((place) => [place.id, place.path]));
+          const scopeIds = new Set(this.scopes.filter((scope) => scope.exists !== false || scope.availability !== "missing" || paths.has(scope.id)).map((scope) => scope.id));
+          const warnings = [...(this.removedWarnings.get(name) || [])];
+          for (const [id, result] of results) {
+            if (result.error && !scopeIds.has(id)) {
+              if (!warnings.some((warning) => warning.id === id && warning.path === result.path)) warnings.push({ id, path: result.path });
+              results.set(id, { removed: true, path: result.path });
+            }
+          }
+          this.removedWarnings.set(name, warnings);
           places.forEach((place, index) => {
             if (paths.get(place.id) !== place.path) return;
             if (checked[index]) results.set(place.id, checked[index]);
@@ -278,6 +288,9 @@ window.Jackfield.register((app) => {
           <div v-if="preview"><h3 class="sm-cap">SKILL.md</h3><pre class="sm-filetext" v-text="preview.content"></pre></div>
           <p v-else-if="previewError" class="state-note err" role="alert">{{ previewError }} <button type="button" class="sm-btn" @click="queuePreview">Retry preview</button></p>
           <p v-else class="sm-hint" role="status">{{ payloadKey ? 'Preparing file preview…' : 'Enter a valid name and description to see the file.' }}</p>
+          <p v-for="place in removedPlaces" :key="JSON.stringify([place.id, place.path])" class="state-note" role="status">
+            A removed place may still contain a partial copy: <code translate="no">{{ place.path || place.id }}</code>. Check its old folder before reusing it.
+          </p>
           <p v-if="submitError || hasFailedPlaces" class="state-note err" role="alert">{{ submitError || 'Some places couldn’t be confirmed. Check those places before trying again.' }}
             <button v-if="hasFailedPlaces" ref="checkPlaces" type="button" class="sm-btn" :aria-disabled="checkingPlaces || loading ? 'true' : null"
               @click="checkFailedPlaces">{{ checkingPlaces ? 'Checking places…' : 'Check failed places' }}</button>

@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-06 — Recover New skill retry when an agent is removed
+
+**[NOTE]** After a successful inventory refresh, a failed destination whose
+agent has disappeared no longer blocks the remaining copies. The old folder
+stays visible as a possible partial create. If the agent returns, its folder
+must be checked before another create. Failed inventory reads retain the
+original error and keep retry blocked. The full scope inventory distinguishes
+an absent agent from a read-only agent, which remains blocked. A Chromium
+regression covers a lost successful write, removal and retry without overwrite.
+
 ## 2026-12-04 — Repository organization and cleanup
 
 **[NOTE]** The build progress and UX review now sit beside the redesign plan

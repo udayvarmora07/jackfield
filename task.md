@@ -1,5 +1,7 @@
 # Task Checklist — Skills Manager
 
+- [x] New skill retry releases a removed failed destination after a successful inventory refresh, warns about its old folder, and rechecks it if the agent returns; read-only places remain blocked. Verified with 2,404 unittest tests (13 skipped) and 13 New skill Chromium scenarios on 2026-12-06.
+
 **Version 0.13.2**
 
 **AI manifest**: Live work and the remaining gated/deferred queue. `[ ]` means
