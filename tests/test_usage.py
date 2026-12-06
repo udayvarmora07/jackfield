@@ -737,6 +737,17 @@ class UsageTests(unittest.TestCase):
         self.assertEqual(result["counts"][0]["explicit"], 1)
         self.assertEqual(result["counts"][0]["inferred"], 1)
 
+    def test_known_skill_roots_follow_the_agent_table(self):
+        # opencode's skills live under ~/.config/opencode, not ~/.opencode.
+        with patch.dict(os.environ):
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+            os.environ.pop("CODEX_HOME", None)
+            roots = usage_parsers._known_skill_roots(self.home)
+        self.assertIn(self.home / ".config" / "opencode" / "skills", roots)
+        self.assertNotIn(self.home / ".opencode" / "skills", roots)
+        for expected in (".agents", ".claude", ".codex", ".gemini", ".commandcode", ".cursor"):
+            self.assertIn(self.home / expected / "skills", roots)
+
     def test_codex_windows_commands_keep_quoted_paths_and_backslashes(self):
         # POSIX splitting would collapse the doubled backslash and lose the path.
         home = self.root / ("Test Home" if os.name == "nt" else "Test \\\\Home")
