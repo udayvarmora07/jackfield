@@ -28,7 +28,7 @@ from .review_artifacts import reject_symlink_ancestors
 from .tree_hash import SHA256_LOWER
 from . import paths as _paths
 
-PARSER_VERSION = "usage-4"
+PARSER_VERSION = "usage-5"
 RETENTION_DAYS = 400
 MAX_LINE_BYTES = 4 * 1024 * 1024
 MAX_FILE_BYTES = 32 * 1024 * 1024

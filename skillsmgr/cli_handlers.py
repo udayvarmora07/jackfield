@@ -32,7 +32,7 @@ from .snapshots import list_snapshots
 from .tokens import estimate, format_tokens, window_name
 from . import cli_render
 from .cli_ai import cmd_ai
-from .cli_parser import HISTORY_MAX_LIMIT
+from .limits import HISTORY_MAX_LIMIT
 
 EXIT_OK = 0
 EXIT_ERROR = 1

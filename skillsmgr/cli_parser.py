@@ -9,11 +9,10 @@ from pathlib import Path
 from . import __version__
 from . import cli_lifecycle as lifecycle
 from .ai_limits import DEFAULT_MAX_CASES, DEFAULT_MAX_PAIRS, DEFAULT_VOTES, MAX_REPEATS, MAX_SEED, MAX_TRIALS
+from .limits import HISTORY_DEFAULT_LIMIT
 from .tokens import WINDOWS
 from .web_security import DEFAULT_PORT
 
-HISTORY_DEFAULT_LIMIT = 50
-HISTORY_MAX_LIMIT = 200
 _WINDOW_HELP = "context window: " + ", ".join(f"{name} ({size:,})" for name, size in WINDOWS.items())
 
 

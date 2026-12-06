@@ -41,6 +41,14 @@ class CliGlobalStoreBindingTests(unittest.TestCase):
                 self.assertEqual(self.invoke([flag, "init"])[0], 0)
                 self.assertIs(colors.COLORS.enabled, enabled)
 
+    def test_color_flags_apply_to_the_error_message(self):
+        for flag, colored in (("--color", True), ("--no-color", False)):
+            with self.subTest(flag=flag):
+                code, _out, err = self.invoke([flag, "view", "no-such-skill"])
+                self.assertEqual(code, cli.EXIT_ERROR)
+                self.assertIn("error:", err)
+                self.assertEqual("\x1b[" in err, colored)
+
     def test_stale_bound_store_does_not_hide_the_requested_global_scope(self):
         stale_store = Store(Path(self.stale.name))
         context.set_active_store(stale_store)

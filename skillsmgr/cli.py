@@ -160,8 +160,19 @@ def _scoped_process_state():
 
 
 def _run_scoped(args) -> int:
+    """Run one command; errors print inside the scope so ``--color`` still applies to them."""
     with _scoped_process_state():
-        return _run(args)
+        try:
+            return _run(args)
+        except (StoreError, ValueError, OSError) as exc:
+            _err(str(exc))
+            return EXIT_ERROR
+        except KeyboardInterrupt:
+            _err("interrupted")
+            return EXIT_INTERRUPT
+        except Exception as exc:
+            _err(f"unexpected error: {exc}")
+            return EXIT_ERROR
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -171,15 +182,5 @@ def main(argv: list[str] | None = None) -> int:
     if not getattr(args, "func", None):
         parser.print_help()
         return EXIT_USAGE
-    try:
-        return _run_scoped(args)
-    except (StoreError, ValueError, OSError) as exc:
-        _err(str(exc))
-        return EXIT_ERROR
-    except KeyboardInterrupt:
-        _err("interrupted")
-        return EXIT_INTERRUPT
-    except Exception as exc:
-        _err(f"unexpected error: {exc}")
-        return EXIT_ERROR
+    return _run_scoped(args)
 

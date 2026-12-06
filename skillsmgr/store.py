@@ -38,6 +38,7 @@ from .errors import (  # noqa: F401  (re-exported for compatibility)
     StoreLayoutError,
 )
 from .frontmatter import FrontmatterError, parse_frontmatter
+from .limits import HISTORY_DEFAULT_LIMIT
 from .names import require_skill_name
 from .clock import trash_entry_name, TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
 from .snapshots import (
@@ -1637,7 +1638,7 @@ class Store:
             result["restored_catalog"] = restored_catalog
         return result
 
-    def history(self, name: str | None = None, limit: int = 50) -> list[dict]:
+    def history(self, name: str | None = None, limit: int = HISTORY_DEFAULT_LIMIT) -> list[dict]:
         """Return recent history rows, newest first."""
         if name:
             return self._index_rows(

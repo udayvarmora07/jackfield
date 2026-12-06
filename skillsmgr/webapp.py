@@ -43,6 +43,7 @@ from .skill_reader import read_skill_view
 from .source_update import cancel_update_review, commit_update_review, list_update_snapshots, prepare_local_update, prepare_snapshot_update, read_update_review
 from .templates import create_template, list_templates, read_template, template_path
 from .validator import validate_skill
+from .limits import HISTORY_DEFAULT_LIMIT, HISTORY_MAX_LIMIT
 from .web_upload import MAX_UPLOAD_BYTES, multipart_boundary, parse_multipart, staged_single_skill, upload_folder
 
 _WEBUI_DIR = Path(__file__).resolve().parent / "webui"
@@ -340,7 +341,7 @@ def _window_param(qs: dict[str, list[str]], name: str = "window") -> str:
 
 
 def _history_limit(qs: dict[str, list[str]]) -> int:
-    value = _int_param(qs, "limit", DEFAULT_HISTORY_LIMIT, maximum=MAX_HISTORY_LIMIT)
+    value = _int_param(qs, "limit", HISTORY_DEFAULT_LIMIT, maximum=HISTORY_MAX_LIMIT)
     if value < 1:
         raise StoreError("limit must be at least 1")
     return value
@@ -481,8 +482,6 @@ def _expected_skill_edit(data: dict, hash_field: str = "content_hash") -> dict:
 
 _METHOD_NOT_ALLOWED_BODY = b'{"error": "method not allowed"}'
 
-DEFAULT_HISTORY_LIMIT = 50
-MAX_HISTORY_LIMIT = 200
 
 
 def _is_bare_purge(target: str, qs: dict[str, list[str]], body: dict) -> bool:
