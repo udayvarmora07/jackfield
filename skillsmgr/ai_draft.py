@@ -53,9 +53,7 @@ def _scope_listing(scope: str, *, routing: bool = True) -> tuple[dict, set, Path
     entries, _, _ = listing_from_records(records)
     if len(entries) >= MAX_LISTED:
         raise AiError('scope has no room for a draft in the routing test', 'ai-input')
-    listing = {'scope': scope, 'entries': entries, 'hidden': len(records) - len(entries),
-               'over_cap': [], 'chars': sum(len(e['name']) + len(e['description']) + 4 for e in entries)}
-    return listing, names, info.base
+    return {'scope': scope, 'entries': entries}, names, info.base
 
 
 def _sample(listing: dict, brief: str) -> list[str]:

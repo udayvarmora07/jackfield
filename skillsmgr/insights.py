@@ -24,7 +24,7 @@ __all__ = [
     "install_argv", "install_command_line", "ownership_states",
     "provenance_summary", "update_preview", "quarantine_plan", "risk_scan",
     "registry_bridge_plan", "registry_preview", "registry_reference",
-    "eval_plan", "eval_score", "bundle_policy",
+    "eval_plan", "eval_score",
 ]
 
 MAX_BODY_DIFF_LINES = 200
@@ -323,21 +323,6 @@ def eval_score(plan: dict, outputs: list[str],
     return {"skill": plan.get("skill"), "passed": passed,
             "total": len(cases),
             "advisory": "score informs trust; it does not auto-install"}
-
-def bundle_policy() -> dict:
-    """Signed/team bundle position: deferred until trust foundations mature."""
-    return {
-        "signatures": "deferred",
-        "required_before_signing": [
-            "single-user trust model is explicit",
-            "quarantine workflow is approved and tested",
-            "provenance and content hashes are persisted",
-            "recovery and rollback behavior is verified",
-        ],
-        "note": "Team sharing and key distribution need a dedicated "
-                "threat-model review (TODO issue #11); no bundle format is "
-                "specified here.",
-    }
 
 def install_argv(source: str, runner: str = "npx", scope: str = "global",
                  agents=None, skills=None, copy: bool = False,

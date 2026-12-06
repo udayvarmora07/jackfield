@@ -179,7 +179,7 @@ class BatchPlanBindingTests(unittest.TestCase):
         (outside / "SKILL.md").write_text("secret")
         (self.agents / "linked").symlink_to(outside, target_is_directory=True)
         row = {"name": "linked", "scope": "agents", "path": str(self.agents / "linked"),
-               "physical_path": str(outside), "instance_state": "link_escape"}
+               "physical_path": str(outside), "link_escape": True}
         with mock.patch.object(batch, "reviewed_tree_hash") as hashed:
             with self.assertRaises(webapp.StoreError):
                 batch.resolve_target(row, [row], set())

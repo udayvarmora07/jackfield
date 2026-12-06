@@ -47,7 +47,7 @@ def _batch_rooted_path(value: object, scope, base: Path) -> Path:
 def _batch_tree_evidence(row: dict) -> str:
     """Validate the named scope entry before reading any tree bytes."""
 
-    if row.get("read_only") or row.get("instance_state") in {"link_escape", "link_followed"}:
+    if row.get("read_only") or row.get("link_escape") or row.get("link_followed"):
         raise StoreError("batch skill is not a writable scope entry")
     scope = scopes.scope_by_id(row.get("scope"))
     if scope is None:

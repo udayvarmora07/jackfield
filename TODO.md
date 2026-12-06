@@ -535,7 +535,7 @@ installation verification passes.
   network `install --browse|--search|--curated|--fetch` workflow).
 - [x] Evaluation harness with provider adapters and no mandatory runtime SDK (stdlib-only `eval_plan`/`eval_score`, advisory-only).
 - [x] Revisit signed/team bundles only after the single-user trust model,
-  quarantine, provenance, and recovery behavior are mature (`bundle_policy` records `deferred`).
+  quarantine, provenance, and recovery behavior are mature (signing stays deferred; no code records it).
 
 ## Milestone 10 — Documentation truth and project hygiene
 
@@ -601,7 +601,7 @@ here changes a locked constraint; each `[!]` keeps its stated approval.
   (`urllib` only in `webapp.py`/`web_security.py` for URL parsing),
   backend (eval stays stdlib `eval_plan`/`eval_score`, no SDK/model
   calls), extension (no TS/VS Code surface), or signing
-  (`bundle_policy()` returns `deferred`) code in `skillsmgr/`; ZIP import is
+  (deferred; nothing in code records it) code in `skillsmgr/`; ZIP import is
   now implemented in the approved scoped extension with guarded preflight and
   manual extraction. Staged paths unchanged: registry #3 (offline preview
   gate, then id-to-`install` mapping, then a network ADR), eval #4
@@ -1187,7 +1187,7 @@ hermetic temporary data dir.
   [Sigstore](https://docs.sigstore.dev/cosign/signing/overview/) and
   [PEP 740](https://peps.python.org/pep-0740/) / [PyPI
   attestations](https://blog.pypi.org/posts/2024-11-14-pypi-now-supports-digital-attestations/)).
-  None of `bundle_policy()`'s prerequisites hold yet (explicit trust
+  None of the signing prerequisites hold yet (explicit trust
   model, approved plus tested quarantine activation — today stage-only —
   persisted provenance/hashes — today observation-only — verified
   recovery). Requires a trust/key-distribution design and a new
