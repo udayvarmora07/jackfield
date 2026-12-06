@@ -898,8 +898,11 @@ class InterfaceSourceTests(unittest.TestCase):
 
     def test_no_inline_script_and_no_external_resource(self):
         self.assertNotRegex(self.html, r"<script(?![^>]*\bsrc=)[^>]*>")
-        for text in (self.html, self.css, self.app, *((V2 / f).read_text(encoding="utf-8")
-                      for f in ("tokens.css", "system.css", "layout.css", "tools.css", "domain.js"))):
+        # The one outside address is a link the user may follow, never a fetch.
+        link = "https://microsoft.github.io/apm/reference/cli/audit/"
+        sources = [(V2 / name).read_text(encoding="utf-8") for name in ("index.html", "tokens.css", "system.css", "layout.css", "tools.css", "styles.css")]
+        sources += [path.read_text(encoding="utf-8").replace(f'href="{link}"', "") for path in V2.glob("*.js")]
+        for text in sources:
             self.assertNotRegex(text, r"https?://(?!www\.w3\.org)", "no runtime fetch from another origin")
 
     def test_html_is_injected_only_from_the_escaped_renderer_or_constant_icons(self):
