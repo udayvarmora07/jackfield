@@ -103,10 +103,13 @@ class LockRootTests(unittest.TestCase):
         before = set(lock_dir.glob("*.lock"))
         with atomic_io.mutation_lock(key):
             pass
-        (lock_file,) = set(lock_dir.glob("*.lock")) - before
-        lock_file.unlink()
+        created = set(lock_dir.glob("*.lock")) - before
+        self.assertTrue(created)
         victim = self.tmp / "victim.txt"
-        lock_file.symlink_to(victim)
+        # Plant a link where every lock file the acquisition created was.
+        for lock_file in created:
+            lock_file.unlink()
+            lock_file.symlink_to(victim)
         with self.assertRaises(OSError):
             with atomic_io.mutation_lock(key):
                 pass
