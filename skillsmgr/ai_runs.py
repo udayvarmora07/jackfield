@@ -24,6 +24,12 @@ __all__ = ["KEEP_RUNS", "MAX_AI_ARTIFACT_BYTES", "evidence", "list_runs", "read_
 
 KEEP_RUNS = 50
 MAX_AI_ARTIFACT_BYTES = 16 * 1024 * 1024
+_RUN_ID = re.compile(r"[a-z-]+-\d{8}T\d{6}Z-[0-9a-f]{8}")
+
+
+def _new_run_id(kind: str) -> str:
+    """``<kind>-<UTC stamp>-<8 hex>``; ``_RUN_ID`` and ``recent_ids`` (``<kind>-*``) read it back."""
+    return f"{kind}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{secrets.token_hex(4)}"
 
 
 def read_ai_json(path: Path) -> dict:
@@ -51,7 +57,7 @@ def evidence(result: dict, *omit: str) -> dict:
 
 def save_run(data_dir: Path, result: dict) -> str:
     directory = mkdir_private(runs_dir(data_dir))
-    run_id = f"{result['kind']}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{secrets.token_hex(4)}"
+    run_id = _new_run_id(result['kind'])
     atomic_write_text(directory / f"{run_id}.json", json.dumps(evidence(result), indent=1, sort_keys=True))
     try:
         files = sorted(directory.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -108,7 +114,7 @@ def recent_ids(data_dir: Path, kind: str) -> Iterator[str]:
 
 
 def read_run(data_dir: Path, run_id: str) -> dict:
-    if not isinstance(run_id, str) or not re.fullmatch(r"[a-z-]+-\d{8}T\d{6}Z-[0-9a-f]{8}", run_id):
+    if not isinstance(run_id, str) or not _RUN_ID.fullmatch(run_id):
         raise AiError("unknown run id", "ai-input")
     path = runs_dir(data_dir) / f"{run_id}.json"
     try:

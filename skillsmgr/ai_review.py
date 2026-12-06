@@ -200,7 +200,6 @@ def _brief(answer, evidence: dict) -> dict:
 
 
 def review_briefing(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     kind, review_id = payload.get("kind"), payload.get("review_id")
     if kind not in ("update", "registry") or not isinstance(review_id, str) or not review_id:
         raise AiError("give kind 'update' or 'registry' and a review_id", "ai-input")

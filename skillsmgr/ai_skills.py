@@ -26,7 +26,7 @@ from .ai import AiRun, untrusted_block
 from .ai_errors import AiError
 from .ai_ledger import ai_dir
 from .ai_listing import build_listing, egress
-from .ai_parse import estimate_flag, items
+from .ai_parse import bounded_int, estimate_flag, items
 from .ai_routing import (MAX_PROMPTS, NONE, clean_text, generate_prompts,
                          normalize_prompts, route, summarize)
 from .ai_runs import KEEP_RUNS, list_runs, read_ai_json, read_run, save_run
@@ -35,10 +35,10 @@ from .ai_trigger_evidence import repeat_count, trigger_provenance, trigger_seed
 from .atomic_io import atomic_write_text, mutation_lock
 from .names import validate_skill_name
 from .path_safety import mkdir_private
+from .validator import MAX_DESCRIPTION
 
 MAX_BODY_CHARS = 4_000
 MAX_CANDIDATES = 3
-MAX_DESCRIPTION = 1024
 
 
 def _compare_saved_result(payload: dict, source: str) -> bool:
@@ -59,7 +59,6 @@ def _require_study_inputs(payload, preflight):
 
 def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
     """Run one input/configuration snapshot; saved-prompt preflight sends nothing."""
-    payload = payload if isinstance(payload, dict) else {}
     _require_study_inputs(payload, preflight)
     listing = build_listing(payload.get("scope"))
     listing["entries"] = sorted(listing["entries"], key=lambda entry: entry["name"])
@@ -76,7 +75,7 @@ def trigger_test(data_dir: Path, payload: dict, *, preflight=None) -> dict:
         "over_cap": listing["over_cap"], "repeats": repeats,
         "seed": seed, "listing_snapshot": listing["entries"],
         "provenance": trigger_provenance(listing, prompts, run.config["base_url"], active_study_route()),
-        "generated_prompts": source == "generated", "prompt_source": source,
+        "prompt_source": source,
         "egress": egress(listing, len(prompts), [], run),
         "run": run.label(),
     }
@@ -178,7 +177,6 @@ def _merge_prompts(current: list, incoming: list, limit: int) -> list:
 
 
 def save_prompt_set(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     scope_id = payload.get("scope")
     path = _prompt_set_path(data_dir, scope_id)
     incoming = payload.get("prompts")
@@ -200,14 +198,26 @@ def _is_saved_run(result: dict) -> bool:
     return result.get("status") != "disconnected" and result.get("prompt_source") == "saved"
 
 
+def _hit_rates(skills) -> dict:
+    """``name -> hit_rate`` from a saved run; run files are local data and may be hand-edited."""
+    if not isinstance(skills, list):
+        return {}
+    return {entry["name"]: entry["hit_rate"] for entry in skills
+            if isinstance(entry, dict) and isinstance(entry.get("name"), str)
+            and type(entry.get("hit_rate")) in (int, float)}
+
+
 def _compare_with_previous(data_dir: Path, result: dict) -> tuple[str | None, list[dict]]:
     for row in list_runs(data_dir, limit=KEEP_RUNS):
         if row.get("kind") != "trigger-test" or row.get("scope") != result["scope"]:
             continue
-        previous = read_run(data_dir, row["run_id"])
+        try:
+            previous = read_run(data_dir, row["run_id"])
+        except AiError:
+            continue
         if not _is_saved_run(previous):
             continue
-        before = {s["name"]: s["hit_rate"] for s in previous.get("skills", [])}
+        before = _hit_rates(previous.get("skills"))
         changes = []
         for skill in result["skills"]:
             old, new = before.get(skill["name"]), skill["hit_rate"]
@@ -379,7 +389,6 @@ def _ranked(baseline: dict, scored: list[tuple[dict, dict]]) -> dict:
 
 
 def improve_description(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     name = payload.get("name")
     validate_skill_name(name if isinstance(name, str) else "")
     listing = build_listing(payload.get("scope"))
@@ -389,7 +398,8 @@ def improve_description(data_dir: Path, payload: dict) -> dict:
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, "improve-description", estimate_only=estimate)
     repeats = repeat_count(payload.get("repeats"))
-    count = max(1, min(int(payload.get("candidates") or 2), MAX_CANDIDATES))
+    count = bounded_int(payload.get("candidates") or 2, 1, MAX_CANDIDATES,
+                        f"candidates must be 1 to {MAX_CANDIDATES}")
     prompts, body = _improve_inputs(run, listing, name, payload)
 
     def evaluate(overrides: dict) -> dict:

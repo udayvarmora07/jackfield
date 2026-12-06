@@ -363,10 +363,7 @@ class RegexUnavailable(Exception):
 def _regex_search(pattern: str, output: str) -> tuple[bool, str | None]:
     """``(matched, failure_reason)``; ``re.error`` propagates."""
     haystack = output[:MAX_REGEX_INPUT]
-    try:
-        compiled = re.compile(pattern)
-    except re.error:
-        raise
+    compiled = re.compile(pattern)
     try:
         with _regex_deadline():
             return compiled.search(haystack) is not None, None
@@ -410,10 +407,7 @@ def _assertion_result(assertion: dict, output: str) -> dict:
         if len(needle) > MAX_PATTERN_LENGTH:
             return {"type": kind, "passed": False,
                     "detail": f"pattern exceeds {MAX_PATTERN_LENGTH} characters"}
-        try:
-            matched, failure = _regex_search(needle, output)
-        except re.error as exc:  # pragma: no cover - patterns are pre-validated
-            return {"type": kind, "passed": False, "detail": f"invalid pattern: {exc}"}
+        matched, failure = _regex_search(needle, output)
         if failure is not None:
             return {"type": kind, "passed": False, "detail": failure}
         return {"type": kind, "passed": matched,

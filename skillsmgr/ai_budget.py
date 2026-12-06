@@ -103,7 +103,6 @@ def _proposals(chosen: list[dict], short: dict, before: dict, after: dict) -> li
 
 
 def fit_budget(data_dir: Path, payload: dict) -> dict:
-    payload = payload if isinstance(payload, dict) else {}
     listing = build_listing(payload.get("scope") or "claude-code")
     budget = _budget(listing, payload)
     need = max(0, budget["listing_chars"] - budget["budget_chars"])

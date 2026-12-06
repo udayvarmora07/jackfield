@@ -144,7 +144,7 @@ class AblateTests(unittest.TestCase):
     def test_whole_skill_the_model_no_longer_needs_gets_the_demotion_ladder(self):
         self.write_cases('.', 4)
         result = self.run_ablation()
-        self.assertEqual((result['target'], result['decision']), ('skill', 'remove'))
+        self.assertEqual((result['section'], result['decision']), (None, 'remove'))
         self.assertEqual([step['step'] for step in result['proposal']['ladder']],
                          ['slash-only', 'disable', 'archive'])
         self.assertIn('jackfield disable magic', [s['action'] for s in result['proposal']['ladder']])
@@ -266,11 +266,10 @@ class AblateTests(unittest.TestCase):
 
     def test_evidence_keeps_counts_not_outputs(self):
         result = self.run_ablation(section=0)
-        self.assertIn('PINEAPPLE', result['cases'][0]['full']['first_output'])
+        self.assertEqual(result['cases'][0]['full'], {'passed': 1, 'graded': 1, 'answers': 1})
         saved = ai_runs.read_run(self.data, result['run_id'])
         text = json.dumps(saved)
         self.assertNotIn('PINEAPPLE', text.replace('the magic word', ''))
-        self.assertNotIn('first_output', text)
         self.assertEqual(saved['cases'][0]['full'], {'passed': 1, 'graded': 1, 'answers': 1})
 
     def test_changed_inputs_after_preview_are_refused(self):

@@ -5,11 +5,8 @@ import json
 
 from . import ai_transport
 from .ai_errors import AiError
-from .ai_study import (OPENROUTER_BASE, StudyBudgetError, active_study_budget,
-                       active_study_route)
-
-_MAX_RUN_TOKENS = 50_000
-_MAX_DAY_TOKENS = 80_000
+from .ai_study import (MAX_DAY_TOKENS, MAX_RUN_TOKENS, OPENROUTER_BASE, StudyBudgetError,
+                       active_study_budget, active_study_route)
 
 
 class StudyGuard:
@@ -27,8 +24,8 @@ class StudyGuard:
                 or config['model'] != route.model or config['base_url'] != OPENROUTER_BASE):
             raise AiError('the study requires its selected OpenRouter model and endpoint', 'ai-input')
         return {**config, 'quirks': ('thinks',),
-                'max_run_tokens': min(config['max_run_tokens'], _MAX_RUN_TOKENS),
-                'max_day_tokens': min(config['max_day_tokens'], _MAX_DAY_TOKENS)}
+                'max_run_tokens': min(config['max_run_tokens'], MAX_RUN_TOKENS),
+                'max_day_tokens': min(config['max_day_tokens'], MAX_DAY_TOKENS)}
 
     def check(self, config: dict, *, estimate_only: bool) -> None:
         if active_study_route() != self._route or active_study_budget() is not self._budget:

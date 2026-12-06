@@ -84,7 +84,7 @@ def _matches(answer, library: dict[str, dict], sent: list[str]) -> tuple[list[di
 
 
 def ask_library(data_dir: Path, payload: dict) -> dict:
-    question, scope_id = _question(payload if isinstance(payload, dict) else {})
+    question, scope_id = _question(payload)
     library = _library(scope_id)
     if not library:
         raise AiError("no enabled, readable skills to search", "ai-input")

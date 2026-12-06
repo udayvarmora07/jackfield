@@ -148,7 +148,7 @@ class PlanBindingTests(EditFixture):
             self.assertEqual(estimate['calls_planned'], 4)
             result = ai_edit.compare_edit(self.data, {**payload, 'plan': estimate['plan']})
         self.assertEqual(result['status'], 'partial')
-        self.assertEqual(result['models'], ['primary-model', 'second-model'])
+        self.assertEqual(result['comparison_model'], 'second-model')
         self.assertIn('unknown model', result['alternate_error'])
         self.assertEqual(result['cases'][0]['candidate']['grade']['passed'], 1)
         self.assertEqual(result['run']['model'], 'primary-model')

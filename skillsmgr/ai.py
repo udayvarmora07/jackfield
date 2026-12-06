@@ -36,14 +36,13 @@ from . import ai_ledger, ai_transport
 from .ai_errors import AiError
 from .ai_ledger import committed_day_tokens, usage_summary
 from .ai_runs import save_run
-from .ai_settings import PROVIDERS, public_settings, resolve_config, save_settings
+from .ai_settings import public_settings, resolve_config, save_settings
 from .ai_study_call import StudyGuard
 from .tokens import count_tokens
 
 __all__ = [
     "AiError",
     "AiRun",
-    "PROVIDERS",
     "public_settings",
     "save_settings",
     "resolve_config",

@@ -112,7 +112,6 @@ def select_hunks(data_dir: Path, payload: dict) -> dict:
     ``body`` is the editor text the proposal was generated from. The old review
     is cancelled only after the replacement review is staged.
     """
-    payload = payload if isinstance(payload, dict) else {}
     review = source_update.read_update_review(data_dir, payload.get('review_id'))
     if (review['review_state'] != 'pending' or review.get('source', {}).get('value') != skill_tree.LOCAL_EDIT_SOURCE
             or not review['validation'].get('valid')):
@@ -141,8 +140,7 @@ def select_hunks(data_dir: Path, payload: dict) -> dict:
                               local_edit=True, provenance=provenance)
     _replace_review(data_dir, review['review_id'], staged)
     return {'status': staged['review_state'], 'review': staged, 'current': current, 'proposed': selected,
-            'hunks': ai_hunks.public_hunks(before, selected), 'provenance': provenance, 'tree_hash': digest,
-            'replaced_review_id': review['review_id']}
+            'hunks': ai_hunks.public_hunks(before, selected), 'provenance': provenance, 'tree_hash': digest}
 
 
 def _replace_review(data_dir: Path, old_id: str, staged: dict) -> None:
@@ -270,7 +268,6 @@ def compare_edit(data_dir: Path, payload: dict) -> dict:
               'current_hash': review['current_hash'], 'candidate_hash': review['candidate_hash'],
               'trials': trials, 'comparison_model': alternate,
               'calls_planned': len(cases) * len(documents) * trials * (2 if alternate else 1),
-              'models': [run.config['model']] + ([alternate] if alternate else []),
               'egress': ['The reviewed skill documents and test prompts go to the configured model.']}
     if not estimate:
         result['cases'] = _by_case(primary, len(cases))

@@ -31,7 +31,7 @@ def repeat_count(value) -> int:
 def trigger_seed(value) -> int:
     if value is None:
         return 0
-    return bounded_int(value, 0, MAX_SEED, "seed must be an integer from 0 to 4294967295")
+    return bounded_int(value, 0, MAX_SEED, f"seed must be an integer from 0 to {MAX_SEED}")
 
 
 def prompt_fingerprint(prompts: list) -> str:
