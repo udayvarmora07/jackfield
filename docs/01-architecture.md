@@ -33,6 +33,7 @@ jackfield/
     document_cache.py # bounded reuse of derived document records
     documents.py     # document names, reads, conflicts and toggles
     names.py         # canonical skill-name validation
+    limits.py        # history paging bounds shared by Store, CLI and web UI
     snapshots.py     # versioned text snapshots and restore checks
     install.py       # ecosystem execution and reviewed registry installation
     risk.py          # advisory risk evidence
@@ -281,8 +282,7 @@ CLI process and a web UI process on one data directory exclude one another.
   redirect the create.
 - A blocking acquisition waits at most `atomic_io.MUTATION_LOCK_TIMEOUT`
   (60 s) for **another process**, then raises `errors.LockTimeoutError` — a
-  `StoreError` with `status = 409` — instead of blocking forever. An explicit
-  `acquire(timeout=…)` still returns `False`. In-process (thread) contention is
+  `StoreError` with `status = 409` — instead of blocking forever. In-process (thread) contention is
   not bounded, because those holders are this process's own code. **[?]** Two
   processes pointed at *different* data roots that edit the same agent-scope
   skill use different lock roots and do not exclude each other.

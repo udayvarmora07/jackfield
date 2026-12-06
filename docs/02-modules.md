@@ -1000,9 +1000,13 @@ SKILL.md frontmatter (YAML-ish, delimited by `_DOC_MARKER`): `parse_frontmatter(
 
 Name rule: `NAME_RE = ^[a-z0-9]+(-[a-z0-9]+)*$` (rejects `--`, leading/trailing hyphens), `MAX_NAME=64`. `validate_skill_name(name)` is the authoritative fail-closed primitive used by Store, scopes, CLI, and REST-adjacent path handling.
 
+## `limits.py`
+
+`HISTORY_DEFAULT_LIMIT` (50) and `HISTORY_MAX_LIMIT` (200): the paging bounds `Store.history`, the CLI `history --limit` option (rejects above the maximum) and `GET /api/history` (clamps) share.
+
 ## `tree_hash.py`
 
-`reviewed_tree_hash(path)` binds a reviewed change to a tree's exact names, modes and bytes, within entry, depth and size limits.
+`reviewed_tree_hash(path)` binds a reviewed change to a tree's exact names, modes and bytes, within entry, depth and size limits. The limits (`MAX_SOURCE_FILES`, `MAX_SOURCE_FILE_BYTES`, `MAX_SOURCE_TOTAL_BYTES`, `MAX_SOURCE_PATH_DEPTH`) are defined here and re-exported by `source_lock`; `SHA256_LOWER` is the lowercase 64-hex digest pattern the recorded hashes use.
 
 ## `validator.py`
 
