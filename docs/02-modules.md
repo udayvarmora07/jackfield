@@ -350,6 +350,25 @@ disagree gets one warning, since one agent offers the skill to the model and
 the other hides it. Both switches accept `true/yes/on/1` and
 `false/no/off/0`; any other value is ignored.
 
+## `hygiene_*.py`
+
+**[SPEC]** The per-agent analyses behind `hygiene.py` (docs/63). Each module
+returns findings or report sections that `hygiene_report()` composes; none
+writes anything.
+
+- `hygiene_base.py`: the shared foundation: record identity and sort keys,
+  `stable_finding_id`, `make_finding`, `public_instance`, home-path
+  redaction (`redacted_path`) and the listing and group bounds.
+- `hygiene_claude.py`: the Claude Code skill-listing budget
+  (`claude_skill_listing`, `claude_listing_section`) and the agents-to-Claude
+  bridge (`agents_bridge_section`).
+- `hygiene_codex.py`: the Codex config file and skill-listing budget
+  (`codex_config_section`, `codex_listing_section`).
+- `hygiene_opencode.py`: OpenCode document size and the auto-invoke conflict.
+- `hygiene_plugins.py`: plugin-owned skills and grouped personal skill folders.
+- `hygiene_locks.py`: evidence from lockfiles and per-skill source-lock
+  sidecars.
+
 ## `key_support.py`
 
 Pure, stdlib-only table of the frontmatter keys each consumer documents, copied
@@ -699,23 +718,43 @@ source distinctions are in @docs/49-read-only-compatibility-followups-2026-11-17
 
 ## `ai.py`, `ai_skills.py`
 
-**[SPEC] Bring-your-own-key AI (2026-11-09).** `ai.py` is a stdlib-only client
-for Anthropic Messages and OpenAI-compatible chat completions (OpenAI,
-OpenRouter, Gemini's compatibility endpoint, Ollama, LM Studio, custom).
-Settings live in `<data>/ai/settings.json` (0600 in a 0700 directory); the
-provider's environment variable takes precedence over a stored key, and
-`public_settings()` never returns the key. `AiRun` preflights every call
-against per-run and per-day input-token caps, refuses redirects, bounds
-responses at 2 MiB, retries transient provider failures (408/409/429/5xx/529 and network errors, at most twice, honouring `retry-after` up to 20 s; spend-limit and quota codes are final), marks a stable request prefix as an Anthropic prompt-cache breakpoint, counts cached input tokens against the caps, asks current Claude and OpenAI reasoning models for low effort with a 4,096-token thinking allowance, admits each call against the day cap with a cross-process reservation in `<data>/ai/reservations.json` (recorded and in-flight usage), appends counts and an input hash to `<data>/ai/usage.jsonl`,
-and parses JSON answers with `extract_json()`. Oversized usage ledgers are
-atomically compacted to remove dated rows older than 90 days; append and
-compaction share a cross-process lock. `AiRun` checks the requesting client's
-connection between calls; disconnects save a partial run with completed-call
-usage before stopping. The HTTP handler supplies that request-local check.
-`ai_skills.py` builds an agent's
-listing (`build_listing`), runs the trigger test (`trigger_test`) and the
-held-out-verified description rewrite (`improve_description`), and saves runs
-under `<data>/ai/runs/`. Saved regression prompts (A7) live in
+**[SPEC] Bring-your-own-key AI (2026-11-09).** `ai.py` (about 280 lines) is
+the orchestration layer of a stdlib-only client for Anthropic Messages and
+OpenAI-compatible chat completions (OpenAI, OpenRouter, Gemini's compatibility
+endpoint, Ollama, LM Studio, custom). It holds `AiRun`, `extract_json()`,
+`untrusted_block()`, the request-local disconnect check
+(`client_disconnect_check`) and `test_connection()`; the documented settings,
+ledger and error names stay importable from it. The pieces moved out of it:
+
+- `ai_settings.py` owns `<data>/ai/settings.json` (0600 in a 0700 directory),
+  the provider presets and quirks, and the key policy: the provider's
+  environment variable takes precedence over a stored key,
+  `public_settings()` never returns the key, and `resolve_config()` is the
+  only place the key leaves.
+- `ai_transport.py` owns the provider call: it refuses redirects, bounds
+  responses at 2 MiB, retries transient failures (408/409/429/5xx/529 and
+  network errors, at most twice, honouring `retry-after` up to 20 s;
+  spend-limit and quota codes are final), marks a stable request prefix as an
+  Anthropic prompt-cache breakpoint, and asks reasoning models for low effort
+  with a 4,096-token thinking allowance. It knows nothing about budgets.
+- `ai_ledger.py` owns `<data>/ai/usage.jsonl` (counts and an input hash, never
+  content) and `<data>/ai/reservations.json`, the cross-process in-flight
+  reservations behind the per-day input-token cap. Oversized ledgers are
+  atomically compacted to remove dated rows older than 90 days; append and
+  compaction share a cross-process lock.
+- `ai_runs.py` owns the saved-run store, `<data>/ai/runs/*.json`.
+
+`AiRun` preflights every call against the per-run and per-day input-token caps
+(a call over a cap is refused, not truncated), reserves the day cap through
+`ai_ledger`, counts cached input tokens, appends the ledger row and parses JSON
+answers with `extract_json()`. `AiRun` checks the requesting client's
+connection between calls and before each retry; disconnects save a partial run
+with completed-call usage before stopping. The HTTP handler supplies that
+request-local check.
+`ai_skills.py` runs the trigger test (`trigger_test`) over the agent listing
+that `ai_listing.build_listing` builds and the held-out-verified description
+rewrite (`improve_description`), and saves runs through `ai_runs`
+(`<data>/ai/runs/`). Saved regression prompts (A7) live in
 `<data>/ai/prompt-sets/`; a saved-prompt run is compared per skill with the
 previous one (`save_prompt_set`, `read_prompt_set`). Prompt replacement supports
 an `expected_prompts` precondition to reject stale edits, and preserves up to
@@ -734,7 +773,7 @@ includes zero, fewer than three requests were graded, or there are fewer than
 four graded paired observations,
 output-token regressions and assertions that never discriminate. `ai_edit.py`
 uses the same statistics for current-vs-proposed comparisons, splits an AI edit
-into line hunks (unchanged leading and trailing lines are skipped, and a changed
+into line hunks with `ai_hunks` (unchanged leading and trailing lines are skipped, and a changed
 region above 90,000 line comparisons is one hunk so diff time stays bounded),
 and restages a review from the accepted hunks without a model call
 (`select_hunks`); the old review is cancelled only after the new one is pending,
@@ -745,6 +784,42 @@ portability facts without AI (undocumented keys via `key_support`, agent-specifi
 references) and lets the model explain only those facts. Both are read-only towards skills; no Store method,
 CLI command or SQLite state is added. Rules and decisions:
 @docs/39-ai-features-research-and-catalogue-2026-11-09.md.
+
+## Shared AI modules
+
+**[SPEC]** The AI features share these leaf modules (docs/63); none sends a
+request or writes a skill by itself.
+
+- `ai_errors.py` defines `AiError` (a `StoreError` with a stable `code` and
+  `status`), importable without the transport; `ai.py` re-exports it.
+- `ai_limits.py` holds the shared defaults and bounds the features and the CLI
+  parser read: `MAX_REPEATS`, `MAX_SEED`, `MAX_TRIALS`, `DEFAULT_MAX_CASES`,
+  `DEFAULT_MAX_PAIRS`, `DEFAULT_VOTES`.
+- `ai_parse.py` reads request flags and model answers defensively
+  (`estimate_flag`, `bounded_int`, `answer_field`, `items`, `quote_in`,
+  `opinion_row`, size and clipping helpers); a wrong shape yields an empty
+  value, never an exception.
+- `ai_listing.py` builds the skill listing one agent scope offers a model
+  (`build_listing`, `listing_from_records`, `render_listing`): skills hidden
+  from the model (disabled, unreadable, `disable-model-invocation`) are left
+  out and descriptions are capped as the agents cap them. `egress()` states what
+  leaves the machine.
+- `ai_routing.py` routes test prompts through a listing and tallies the
+  choices (`normalize_prompts`, `generate_prompts`, `route`, `summarize`); the
+  trigger test, fit-budget, drafts and description rewrites read its
+  per-prompt and per-skill summary.
+- `ai_trigger_evidence.py` reads a saved `trigger-test` result as evidence
+  (`validate_baseline`, `compare`, `trigger_provenance`, `hit_counts`): is it
+  complete, comparable and did it regress. The CLI only prints and sets exit
+  codes.
+- `ai_trials.py` is the shared trial loop of eval-run, compare-edit and ablate:
+  each (trial, case, variant) call runs once in a random order so model drift
+  is not confounded with a variant (`run_trials`, `trial_count`, `system_for`).
+- `ai_hunks.py` is the line-hunk engine behind a reviewable AI edit (`hunks`,
+  `public_hunks`, `merge`, `accepted_ids`); a hunk id hashes its position and
+  text, so a stale proposal no longer matches the accepted ids.
+- `ai_study_call.py` holds a run to the OpenRouter study's route and shared
+  budget (`StudyGuard`, used by `AiRun`); with no active study it does nothing.
 
 ## `ai_explain.py`
 
@@ -944,6 +1019,37 @@ Templates are `<data>/templates/*.md`; `TEMPLATE_NAME_RE`; `DEFAULT_TEMPLATE` st
 ## `colors.py`
 
 TTY auto-detect; honors `NO_COLOR` and `FORCE_COLOR`; `color(text, code)` and styled helpers.
+
+## Small shared modules
+
+**[SPEC]** Leaf modules split out of larger owners (docs/63).
+
+- `cli_render.py`: human-readable text for the report modules (lockfile,
+  hygiene, Claude/Codex listing, explain, update preview, install preview and
+  external-scan renderers); presentation only, called from `cli_handlers.py`.
+- `editor_copy.py`: publishes the Editor's new copies to other scopes
+  (`save_copies`) and removes one again (`undo_copy`), guarded by tree-hash
+  receipts so a copy that changed on disk is kept; called by `webapp.py`.
+- `lifecycle_inventory.py`: the scope-root inventory for archive candidates
+  (`candidate_inventory`, `scan_candidate_scope`); a scope root shared by
+  two scopes is scanned once and a root that changes mid-scan is reported
+  partial.
+- `markdown_blocks.py`: `lines_with_code_state()` marks which Markdown lines
+  are fenced code, so fenced headings and links are not read as prose; also
+  exports the `HEADING` pattern.
+- `report_text.py`: `bounded_text()`, the 512-character, NUL-free bound every
+  JSON report applies to untrusted strings.
+- `skill_create.py`: the canonical text for creating and editing a skill
+  (`new_skill_document`, `edited_skill_text`, `check_lengths`), used by the
+  Store, scopes and the web form preview so every path writes the same bytes.
+- `skill_reader.py`: `read_skill_view()` returns the current document, hash,
+  body, line count and supporting-file list of one selected skill from a
+  single bounded read, verifying the folder and file did not move.
+- `tree_walk.py`: `sorted_tree()`, the one ordered walk of a skill folder that
+  the registry-provenance and source-lock manifests share.
+- `usage_parsers.py`: transcript record parsers for usage counting, one
+  function per agent (claude-code, commandcode, codex, gemini), dispatched by
+  `events()`; consent, the cache and the report stay in `usage.py`.
 
 ## Smoke tests
 
