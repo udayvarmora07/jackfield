@@ -35,6 +35,20 @@ class ReviewArtifactFailures(unittest.TestCase):
                     atomic_io.atomic_write_text(directory / 'review.json', '{}')
             self.assertEqual([], list(moved.iterdir()))
 
+    def test_failed_atomic_write_does_not_walk_the_surrounding_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / 'a' / 'b' / 'pins.json'
+            (root / 'a' / 'deep' / 'down').mkdir(parents=True)
+            bystander = root / 'a' / 'deep' / 'down' / 'x.skillsmgr-tmp'
+            bystander.write_text('keep')
+            with mock.patch.object(Path, 'rglob', side_effect=AssertionError('walked the tree')):
+                with mock.patch('skillsmgr.atomic_io._replace', side_effect=OSError('boom')):
+                    with self.assertRaises(OSError):
+                        atomic_io.atomic_write_text(target, '{}')
+            self.assertEqual([], list(target.parent.iterdir()))
+            self.assertTrue(bystander.exists())
+
     def test_registry_closes_descriptor_if_fchmod_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

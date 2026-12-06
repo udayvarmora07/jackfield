@@ -375,15 +375,14 @@ def atomic_write_text(
             temp_path.unlink(missing_ok=True)
         except OSError:
             pass
-        # A concurrent whole-directory move may have carried the temp file away.
+        # A concurrent move of the whole directory carries the temp file with
+        # it. Probe the siblings for that one unique name; never walk a tree.
         try:
-            search_root = path.parent.parent
-            if search_root.is_dir():
-                for hit in search_root.rglob(temp_path.name):
-                    try:
-                        hit.unlink()
-                    except OSError:
-                        pass
+            for sibling in path.parent.parent.iterdir():
+                try:
+                    (sibling / temp_path.name).unlink(missing_ok=True)
+                except OSError:
+                    pass
         except OSError:
             pass
         raise
