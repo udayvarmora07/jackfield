@@ -7,6 +7,18 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-06 — Wireframe system theme
+
+**[NOTE]** The wireframe now sends system light/dark changes to the current
+board without replacing its iframe. The first board render also synchronizes
+the theme, covering a preference change while the frame is loading. Boards A03
+and ATA-02 have no dark-theme prop and remain as drawn. The
+integration candidate `bf24162` passed both hosted Windows and both macOS
+suite jobs in [CI](https://github.com/udayvarmora07/jackfield/actions/runs/47658784021).
+The maintainer delegated the retained-file decision on 2026-12-06. The tracked
+handoff, design evidence and branding working files remain: the cleanup audit
+did not establish a sufficient reason to remove these project records.
+
 ## 2026-12-06 — Recover New skill retry when an agent is removed
 
 **[NOTE]** After a successful inventory refresh, a failed destination whose

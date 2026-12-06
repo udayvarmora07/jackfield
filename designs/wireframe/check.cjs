@@ -24,6 +24,28 @@ async function settle(p) {
     p.on('console', (m) => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) bad(`${width}px console: ${m.text()}`); });
     await p.goto(page);
     await settle(p);
+    if (width === 1440) {
+      await p.emulateMedia({ colorScheme: 'light' });
+      await p.evaluate(() => __wf.go('skill', __wf.VIEWS.find((v) => v.id === 'skill').states.findIndex((s) => s.label === 'page'))); await settle(p);
+      await p.frameLocator('#frame iframe').getByRole('button', { name: 'Shorten with AI' }).first().click();
+      await p.waitForFunction(() => __wf.S.live.st === 'shorten · check');
+      const board = () => p.frameLocator('#frame iframe').locator('.sm-root');
+      const gen = await p.evaluate(() => __wf.S.gen);
+      await p.emulateMedia({ colorScheme: 'dark' });
+      await board().evaluate((el) => new Promise((resolve, reject) => {
+        const end = Date.now() + 3000;
+        const check = () => el.classList.contains('dark') ? resolve() : Date.now() > end ? reject(new Error('board stayed light')) : setTimeout(check, 25);
+        check();
+      }));
+      if (await p.evaluate(() => __wf.S.gen) !== gen) bad('system theme change reloaded the board');
+      if (await p.evaluate(() => __wf.S.live.st) !== 'shorten · check') bad('system theme change lost the open panel');
+      await p.emulateMedia({ colorScheme: 'light' });
+      await board().evaluate((el) => new Promise((resolve, reject) => {
+        const end = Date.now() + 3000;
+        const check = () => el.classList.contains('light') ? resolve() : Date.now() > end ? reject(new Error('board stayed dark')) : setTimeout(check, 25);
+        check();
+      }));
+    }
     const views = await p.evaluate(() => __wf.VIEWS.map((v) => ({ id: v.id, n: v.states.length, notes: v.notes.filter((x) => x[1]).length })));
     let visits = 0;
     for (const phone of width === 1440 ? [false, true] : [true]) {

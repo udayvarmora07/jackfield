@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] Propagate system light/dark changes to the open wireframe board without reloading its state. Boards with a dark-theme prop follow it; static boards A03 and ATA-02 have no dark-theme prop.
 - [x] New skill retry releases a removed failed destination after a successful inventory refresh, warns about its old folder, and rechecks it if the agent returns; read-only places remain blocked. Verified with 2,404 unittest tests (13 skipped) and 13 New skill Chromium scenarios on 2026-12-06.
 
 **Version 0.13.2**
@@ -39,9 +40,10 @@ records, not additional live work.
   index them in @docs/archive/README.md.
 - [x] Audit tracked duplicates and remove the three verified local cache
   directories. Record the retention decisions in @docs/06-progress-log.md.
-- [ ] Run hosted Windows and macOS checks on the integration candidate.
-- [ ] Ask the maintainer about tracked handoff and design evidence before
-  removing them.
+- [x] Run hosted Windows and macOS checks on the integration candidate: all four cross-platform jobs passed on `bf24162` ([CI run](https://github.com/udayvarmora07/jackfield/actions/runs/47658784021)).
+- [x] Retain the tracked handoff, design evidence and branding working files:
+  the maintainer delegated the decision on 2026-12-06 and the audit found no
+  sufficient reason to delete these project records.
 
 ## Wildcard search backtracking (2026-12-03)
 

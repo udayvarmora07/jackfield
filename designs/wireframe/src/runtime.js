@@ -5,7 +5,7 @@
  * It talks to the wireframe shell only through postMessage:
  *   out: {dc:'render', id, st, keys, links, sideways}  {dc:'nav', file}  {dc:'external', href}
  *        {dc:'error', msg}  {dc:'pinres', miss}  {dc:'hlres', text, ok}
- *   in:  {dc:'hl', text}  {dc:'pins', list:[[n, text]]}
+ *   in:  {dc:'hl', text}  {dc:'pins', list:[[n, text]]}  {dc:'theme', dark}
  * Board text is data from this repository's design files; nothing here fetches anything. */
 (function () {
   'use strict';
@@ -213,7 +213,11 @@
   }
   window.addEventListener('message', (e) => {
     const d = e.data || {};
-    if (!d.wf) return;
+    if (!d.wf || e.source !== window.parent) return;
+    if (d.dc === 'theme' && comp && typeof d.dark === 'boolean') {
+      comp.props = Object.assign({}, comp.props, { dark: d.dark });
+      comp.setState({});
+    }
     if (d.dc === 'pins') { PINS = d.list || []; pinsDraw(); }
     if (d.dc === 'hl') {
       HL = d.text || '';

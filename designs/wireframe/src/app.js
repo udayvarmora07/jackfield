@@ -84,6 +84,12 @@ function mount() {
   layout();
 }
 addEventListener('resize', layout);
+if (window.matchMedia) {
+  const themeMedia = matchMedia('(prefers-color-scheme: dark)');
+  themeMedia.addEventListener('change', (event) => {
+    if (!document.documentElement.dataset.theme) post({ dc: 'theme', dark: event.matches });
+  });
+}
 
 /* ---------------------------------------------------------------- messages from the board */
 addEventListener('message', (e) => {
@@ -92,7 +98,11 @@ addEventListener('message', (e) => {
   if (d.dc === 'render') {
     const first = !S.live;
     S.live = d;
-    if (first) { sendPins(); if (S.hl) post({ dc: 'hl', text: S.hl }); }
+    if (first) {
+      sendPins();
+      if (!document.documentElement.dataset.theme && window.matchMedia) post({ dc: 'theme', dark: matchMedia('(prefers-color-scheme: dark)').matches });
+      if (S.hl) post({ dc: 'hl', text: S.hl });
+    }
     syncLive();
   } else if (d.dc === 'nav') {
     const id = REPLACED[d.file] || d.file;
