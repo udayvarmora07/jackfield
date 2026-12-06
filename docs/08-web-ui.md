@@ -951,10 +951,22 @@ store only. Eligible copies in agent trash can be reviewed and restored in
 Trash & backups. Full archives cover manager data.
 
 **[NOTE] Frontend file map.** `index.html` hosts the shell, remaining
-in-document screens and dialogs. `app.js` mounts the root app.
-`state.js` provides shared state and actions. `table.js`, `attention.js`,
-`webui/tracking.js`, `reader.js`, `editor.js`, `recovery.js`, `dialog.js` and
-`shell.js` register their workflows. `router.js` owns routes and redirects and `model.js`
+in-document screens and dialogs. `app.js` is a 20-line bootstrap: it checks
+the scripts loaded, then mounts the root app that `Jackfield.compose()` builds
+and `Jackfield.install()` completes. `state.js` provides shared state and
+actions, and the feature registry (`Jackfield.feature`, `compose`,
+`register`). The root app is the union of the features' data, computed,
+watch and methods, and a name defined by two features throws at start-up.
+Eight feature files own the behaviour, one per area: `table.js` (the Skills
+table: columns, selection, panel, batch changes), `webui/tracking.js` (tracked
+agents, project folders and tool groups), `attention.js` (Needs attention:
+review and fix differing or unreadable copies), `reader.js` (the skill reader,
+document cache, history, snapshots and sync of differing copies), `editor.js`
+(editing, including the AI edit and diagnosis hand-offs), `recovery.js`
+(trash, permanent delete, backup download and import), `dialog.js` (dialog
+machinery and the create-skill dialog) and `shell.js` (page chrome: routes,
+theme and regional format, the command palette, global shortcuts).
+`router.js` owns routes and redirects and `model.js`
 derives the UI model.
 `domain.js` owns transport and document formatting. `screen-skills.js`,
 `screen-new.js`, `screen-why.js`, `screen-attention.js`, `screen-trash.js`,
