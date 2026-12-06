@@ -40,7 +40,7 @@ The manager validates environment-selected roots before use. Keep
 `mktemp -d` example is appropriate); shared or group/world-writable roots are
 rejected.
 
-Static shell completion is documented in [the CLI surface](docs/03-cli-surface.md#shell-completion). Update both completion scripts when parser commands or options change; `tests/test_shell_completion.py` checks for drift.
+Static shell completion is documented in [the CLI surface](docs/03-cli-surface.md#shell-completion). Do not hand-edit the two completion scripts: when parser commands or options change, run `python3 tools/gen_completions.py`, which regenerates `skillsmgr/completions/skills-mgr.bash` and `skillsmgr/completions/_skills-mgr` from `build_parser()` (scope ids, runners and token windows come from the modules that own them), and `python3 tools/gen_completions.py --check` exits 1 when a checked-in script is stale. `tests/test_shell_completion.py` runs the same staleness check as a test.
 
 ## Checks (all must pass)
 
