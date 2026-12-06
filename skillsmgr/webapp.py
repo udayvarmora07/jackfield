@@ -384,9 +384,7 @@ def _skill_detail_payload(store: Store, name: str, qs: dict[str, list[str]]) -> 
 
 def _skill_create_place(scope_id: str, name: str) -> dict:
     """Check the flat create destination without scanning or opening any skill."""
-    scope = scopes.scope_by_id(scope_id)
-    if scope is None:
-        raise scopes.unknown_scope_error(scope_id)
+    scope = scopes.require_scope(scope_id)
     try:
         target = contained_entry(scope.base, name)
         target.lstat()

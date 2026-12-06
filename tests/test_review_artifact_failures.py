@@ -42,10 +42,13 @@ class ReviewArtifactFailures(unittest.TestCase):
             (root / 'a' / 'deep' / 'down').mkdir(parents=True)
             bystander = root / 'a' / 'deep' / 'down' / 'x.skillsmgr-tmp'
             bystander.write_text('keep')
-            with mock.patch.object(Path, 'rglob', side_effect=AssertionError('walked the tree')):
-                with mock.patch('skillsmgr.atomic_io._replace', side_effect=OSError('boom')):
-                    with self.assertRaises(OSError):
-                        atomic_io.atomic_write_text(target, '{}')
+            walked = AssertionError('walked the tree')
+            with mock.patch.object(Path, 'rglob', side_effect=walked), \
+                    mock.patch.object(Path, 'glob', side_effect=walked), \
+                    mock.patch('skillsmgr.atomic_io.os.walk', side_effect=walked), \
+                    mock.patch('skillsmgr.atomic_io._replace', side_effect=OSError('boom')):
+                with self.assertRaises(OSError):
+                    atomic_io.atomic_write_text(target, '{}')
             self.assertEqual([], list(target.parent.iterdir()))
             self.assertTrue(bystander.exists())
 

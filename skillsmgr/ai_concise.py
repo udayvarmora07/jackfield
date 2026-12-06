@@ -10,7 +10,7 @@ from .ai_runs import save_run
 from .ai_parse import estimate_flag, utf8_size
 from .ai_transport import output_allowance
 from .markdown_blocks import HEADING, lines_with_code_state
-from .source_lock import MAX_SOURCE_FILE_BYTES
+from .tree_hash import MAX_SOURCE_FILE_BYTES
 from .tokens import count_tokens
 
 MAX_REFS = 12

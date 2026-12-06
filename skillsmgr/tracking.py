@@ -22,6 +22,7 @@ from .context import active_store, bound_scope_overlay
 from .documents import DOCUMENT_NAMES
 from .errors import StoreError
 from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
+from .observations import GLOBAL_LABEL
 from .root_discovery import ProjectScope, home_label, project_scope_specs, unique_physical_scopes
 
 FILE_NAME = "tracking.json"
@@ -744,7 +745,7 @@ def check_folder(data_dir: Path, store_skills_dir: Path, data: dict) -> dict:
 
 def _validate_against(new: dict, current: dict, current_state: str, store_skills_dir: Path) -> None:
     known_labels = {a.label.lower(): a.label for a in known_agents()}
-    known_labels.update({SHARED_LABEL.lower(): SHARED_LABEL, "global": "Global"})
+    known_labels.update({SHARED_LABEL.lower(): SHARED_LABEL, GLOBAL_LABEL.lower(): GLOBAL_LABEL})
     old_customs = {c["id"]: c for c in (current["custom_agents"] if current_state == "ok" else [])}
     names: dict[str, str] = {}
     real_folders: dict[Path, str] = {}

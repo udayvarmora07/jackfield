@@ -18,8 +18,8 @@ from .ai_errors import AiError
 from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
 from .file_reads import open_directory
 from .sidecar_binding import MANAGER_SIDECARS
-from .source_lock import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TOTAL_BYTES,
-                          MAX_SOURCE_PATH_DEPTH)
+from .tree_hash import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TOTAL_BYTES,
+                           MAX_SOURCE_PATH_DEPTH)
 
 MAX_BODY = 100_000
 #: ``source`` of a staged review.  An AI edit and an ablation (which stages
