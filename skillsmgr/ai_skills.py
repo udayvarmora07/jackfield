@@ -26,7 +26,7 @@ from .ai import AiRun, untrusted_block
 from .ai_errors import AiError
 from .ai_ledger import ai_dir
 from .ai_listing import build_listing, egress
-from .ai_parse import estimate_flag, items
+from .ai_parse import bounded_int, estimate_flag, items
 from .ai_routing import (MAX_PROMPTS, NONE, clean_text, generate_prompts,
                          normalize_prompts, route, summarize)
 from .ai_runs import KEEP_RUNS, list_runs, read_ai_json, read_run, save_run
@@ -386,7 +386,8 @@ def improve_description(data_dir: Path, payload: dict) -> dict:
     estimate = estimate_flag(payload)
     run = AiRun(data_dir, "improve-description", estimate_only=estimate)
     repeats = repeat_count(payload.get("repeats"))
-    count = max(1, min(int(payload.get("candidates") or 2), MAX_CANDIDATES))
+    count = bounded_int(payload.get("candidates") or 2, 1, MAX_CANDIDATES,
+                        f"candidates must be 1 to {MAX_CANDIDATES}")
     prompts, body = _improve_inputs(run, listing, name, payload)
 
     def evaluate(overrides: dict) -> dict:

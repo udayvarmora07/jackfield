@@ -396,6 +396,18 @@ class AiFeatureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ai_skills.improve_description(self.store.data_dir, {"scope": "claude-code", "name": "../x"})
 
+    def test_numeric_inputs_reject_non_integers_cleanly(self):
+        self._configure()
+        for value in ([2], {"n": 2}, "2", 9):
+            with self.subTest(candidates=value), self.assertRaisesRegex(ai.AiError, "candidates must be 1 to"):
+                ai_skills.improve_description(self.store.data_dir, {
+                    "scope": "claude-code", "name": "pdf-forms", "candidates": value})
+        for field, value, text in (("per_skill", [2], "per_skill must be"), ("per_skill", {"n": 2}, "per_skill must be"),
+                                   ("near_misses", [1], "near_misses must be"), ("near_misses", "1", "near_misses must be")):
+            with self.subTest(**{field: value}), self.assertRaisesRegex(ai.AiError, text):
+                ai_skills.trigger_test(self.store.data_dir, {
+                    "scope": "claude-code", "generate_for": ["git-release"], field: value})
+
     # -- overlap judge ----------------------------------------------------
 
     def test_overlap_judge_checks_quotes_and_both_orders(self):

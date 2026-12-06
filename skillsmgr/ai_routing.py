@@ -12,7 +12,7 @@ import re
 from .ai import MAX_OUTPUT_TOKENS, AiRun, untrusted_block
 from .ai_errors import AiError
 from .ai_listing import render_listing
-from .ai_parse import items
+from .ai_parse import bounded_int, items
 
 MAX_TARGETS = 40
 MAX_PROMPTS = 120
@@ -108,8 +108,8 @@ def generate_prompts(run: AiRun, listing: dict, targets: list[str], *, per_skill
     targets = [t for t in targets if t in names][:MAX_TARGETS]
     if not targets:
         raise AiError("choose at least one listed skill to generate prompts for", "ai-input")
-    per_skill = max(1, min(int(per_skill), 6))
-    near_misses = max(0, min(int(near_misses), 10))
+    per_skill = bounded_int(per_skill, 1, 6, "per_skill must be 1 to 6")
+    near_misses = bounded_int(near_misses, 0, 10, "near_misses must be 0 to 10")
     if run.estimate_only:
         filler = "x" * 120
         out = [{"text": filler, "expected": t} for t in targets for _ in range(per_skill)]
