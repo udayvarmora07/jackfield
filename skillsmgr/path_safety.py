@@ -282,18 +282,6 @@ def contained_entry_under(
     return candidate
 
 
-
-
-def unique_child(directory: Path, stem: str, suffix: str = "") -> Path:
-    """An unused contained ``stem + suffix`` path in *directory* (``-N`` on collision)."""
-    target = contained_path(directory, f"{stem}{suffix}")
-    counter = 1
-    while target.exists():
-        target = contained_path(directory, f"{stem}-{counter}{suffix}")
-        counter += 1
-    return target
-
-
 def new_trash_path(directory: Path, name: str) -> Path:
     """Choose an unused entry with a new address even after the old one moves."""
     for _ in range(5):
