@@ -976,8 +976,10 @@ derives the UI model.
 `preferences.js` handles stored appearance and regional preferences.
 `library-tools.js`, `ai-center.js`, `ai-diagnostic.js` and
 `ai-review-tools.js` provide supporting workflows. `ai-request.js` owns the
-shared AI preview and confirmation component. Scripts use vendored Vue
-without a build step.
+shared AI preview and confirmation component. `ai-panel.js` hosts one AI
+tool beside the Skill page, in the reader's side column (a bottom sheet with a
+scrim at tablet width and below); `ai-center.js` hides its own page heading
+there. Scripts use vendored Vue without a build step.
 The contained `GET /api/templates/<name>` read supports stored-template previews.
 
 Q14 defers extracting the remaining in-document screens into
@@ -1002,7 +1004,11 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   tracked, the reader also shows Shorten with AI under Size and a Testing
   section (trigger test, Does it help?, Does it still earn its place?, Second
   opinion on risk); the middle two are offered for library copies only.
-  Each opens the existing tool on its Advanced route with the skill chosen.
+  Each opens the existing tool in the AI side panel beside the skill, with the
+  skill chosen. The panel keeps the page address, takes focus, closes on Escape
+  or when the page changes, and returns focus to the button; the tools keep
+  their connection check, preview and review. With AI assist off, the
+  disclosure's buttons open the tool's Advanced page instead.
 - **Honesty rules** (`model.js`): there is no version order, so a skill whose
   copies differ is "Copies differ" and the reference copy is the content most
   copies hold. Needs attention asks which copy to use when there is a tie.

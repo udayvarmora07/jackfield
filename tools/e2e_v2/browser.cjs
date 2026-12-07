@@ -748,18 +748,38 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('heading', {name:'Testing', exact:true}).waitFor();
       // The library-only tests are not offered for an agent's own copy.
       assert.equal(await page.getByRole('button', {name:'Does it help?', exact:true}).count(), 0);
-      await page.getByRole('button', {name:'Shorten with AI', exact:true}).click();
-      await page.waitForURL(url => url.hash === '#/advanced/ai-concise');
-      await page.locator('#ai-concise-name').waitFor();
+      const panel = page.locator('aside.jf-ai-panel');
+      const shorten = page.getByRole('button', {name:'Shorten with AI', exact:true});
+      await shorten.click();
+      await panel.getByRole('heading', {name:'Shorten a skill', exact:true}).waitFor();
+      // The panel keeps the page: same address, one page heading, focus on the panel heading.
+      assert.equal(new URL(page.url()).hash, '#/skills/sole-copy');
+      assert.equal(await page.locator('#h1').count(), 1);
+      assert(await panel.getByRole('heading', {name:'Shorten a skill'}).evaluate(element => element === document.activeElement));
+      await panel.locator('#ai-concise-name').waitFor();
       await page.waitForFunction(() => document.getElementById('ai-concise-name')?.value === 'sole-copy');
-      await page.goto(base + '/#/skills/sole-copy');
+      await page.keyboard.press('Escape');
+      await panel.waitFor({state:'detached'});
+      assert(await shorten.evaluate(element => element === document.activeElement));
       await page.getByRole('button', {name:'Second opinion on risk', exact:true}).click();
-      await page.waitForURL(url => url.hash === '#/advanced/ai-explain');
+      await panel.getByRole('heading', {name:'Explain risk findings', exact:true}).waitFor();
       await page.waitForFunction(() => document.getElementById('ai-exn')?.value === 'sole-copy');
+      // Leaving the page closes the panel.
+      await page.goto(base + '/#/advanced');
+      await panel.waitFor({state:'detached'});
       await page.goto(base + '/#/skills/library-fixture');
       await page.getByRole('button', {name:'Does it help?', exact:true}).click();
-      await page.waitForURL(url => url.hash === '#/advanced/ai-evals');
+      await panel.getByRole('heading', {name:'Does it help?', exact:true}).waitFor();
       await page.waitForFunction(() => document.getElementById('ai-evn')?.value === 'library-fixture');
+      // On a phone the panel is a modal sheet over a scrim.
+      await page.setViewportSize(PHONE);
+      try {
+        assert.equal(await panel.getAttribute('role'), 'dialog');
+        await page.locator('.jf-panel-scrim').click({position:{x:10, y:10}});
+        await panel.waitFor({state:'detached'});
+      } finally {
+        await page.setViewportSize(DESKTOP);
+      }
       await write(false);
       await page.goto(base + '/#/skills/sole-copy');
       await Promise.all([
@@ -2660,8 +2680,8 @@ async function takeStyleSnapshot(page, label) {
     await page.getByText('AI maintenance', {exact:true}).click();
     await page.getByRole('button', {name:'Check agent compatibility'}).click();
     const skill = page.getByLabel('Skill', {exact:true});
-    await page.waitForURL(url => url.hash === '#/advanced/ai-port');
     await skill.waitFor();
+    assert.equal(new URL(page.url()).hash, '#/skills/sole-copy');
     assert.equal(await skill.inputValue(), 'sole-copy');
     await page.getByRole('button', {name:'Find the facts'}).click();
     await page.getByText('Nothing agent-specific found').waitFor();

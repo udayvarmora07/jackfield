@@ -63,7 +63,8 @@ routes and redirects. `model.js` provides derived state and the tool catalog.
 selection and reviewed batches. `tool-center.js` provides the tool shell and
 tool workflows. `preferences.js` provides preference storage and defaults.
 `ai-center.js`, `ai-diagnostic.js` and `ai-review-tools.js` provide AI tools,
-using the request confirmation in `ai-request.js`.
+using the request confirmation in `ai-request.js`. `ai-panel.js` shows one of
+them beside the Skill page.
 `domain.js` provides transport, formatting and escaped Markdown. Vue and
 markdown-it are vendored in `static/vendor/` and need no build step.
 

@@ -157,7 +157,7 @@ Jack.feature({
     tableSelection() {
       return this.tableSelected ? { name: this.tableSelected.row.name, agent: this.tableSelected.agent.id } : null;
     },
-    tableSheetOpen() { return this.tableNarrow && !!this.tablePanel; },
+    tableSheetOpen() { return this.tableNarrow && (!!this.tablePanel || !!this.aiPanel); },
     tableCopiesToReplace() {
       const s = this.tableSelected;
       if (!s) return [];

@@ -326,7 +326,10 @@
             </template>
           </article>
           <div class="jf-reader-side">
-            <div v-if="tableSheetOpen" class="jf-panel-scrim" aria-hidden="true" @click="closeReaderSquare()"></div>
+            <div v-if="tableSheetOpen" class="jf-panel-scrim" aria-hidden="true" @click="aiPanel ? closeAiPanel() : closeReaderSquare()"></div>
+            <jf-ai-panel v-if="aiPanel && aiOnSkillPage && refCopy" :key="aiPanel + '|' + refCopy.scope + '|' + refCopy.path" :tool="aiPanel" :target="toolTarget"
+              :records="records" :scopes="scopes" :modal="tableNarrow" @close="closeAiPanel()" @changed="refresh()"
+              @open-source-review="openConciseReview($event)" @open-record="openRecord($event)"></jf-ai-panel>
             <jf-side-panel v-if="tablePanel" :key="route.selected" :panel="tablePanel" :modal="tableSheetOpen" :focus-heading="true"
               @close="closeReaderSquare()" @open-skill="tableOpenSkill()" v-on="tablePanelListeners"></jf-side-panel>
             <aside class="jf-reader-details" aria-label="Details" :inert="tableSheetOpen">
@@ -348,16 +351,16 @@
                 <p v-else-if="readerView.claude_listing.budget_chars > 0">{{ readerListingSpace(readerView.claude_listing) }}</p>
                 <p v-else>The Claude Code skill list estimate is unavailable.</p>
                 <p class="jf-reader-hint">This estimate covers personal skills in Claude Code.</p>
-                <button type="button" class="sm-btn sm-btn--quiet" v-if="aiOnSkillPage" @click="openSkillTool('ai-concise')">Shorten with AI</button>
+                <button type="button" class="sm-btn sm-btn--quiet" v-if="aiOnSkillPage" @click="openAiPanel('ai-concise')">Shorten with AI</button>
               </section>
               <section v-if="aiOnSkillPage" aria-labelledby="jf-testing-h">
                 <h2 class="sm-cap" id="jf-testing-h">Testing</h2>
                 <p class="jf-reader-hint">Each test shows what will be sent before anything is.</p>
                 <div class="tp-acts">
-                  <button type="button" class="btn btn-line btn-sm" @click="openSkillTool('ai-trigger')">Test which requests pick it</button>
-                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global'" @click="openSkillTool('ai-evals')">Does it help?</button>
-                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global'" @click="openSkillTool('ai-ablate')">Does it still earn its place?</button>
-                  <button type="button" class="btn btn-line btn-sm" @click="openSkillTool('ai-explain')">Second opinion on risk</button>
+                  <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-trigger')">Test which requests pick it</button>
+                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global'" @click="openAiPanel('ai-evals')">Does it help?</button>
+                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global'" @click="openAiPanel('ai-ablate')">Does it still earn its place?</button>
+                  <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-explain')">Second opinion on risk</button>
                 </div>
               </section>
               <section>
@@ -390,7 +393,7 @@
                 </div>
               </details></div>
               <div v-if="refCopy"><details class="paths"><summary>AI maintenance</summary>
-                <div class="tp-acts"><button type="button" class="btn btn-line btn-sm" @click="openAiDiagnosis()">Test a prompt or trace</button><button type="button" class="btn btn-line btn-sm" @click="openSkillTool('ai-ask')">Find related skills</button><button type="button" class="btn btn-line btn-sm" v-if="refCopy.state === 'on'" @click="openSkillTool('ai-port')">Check agent compatibility</button><a class="tp-link" href="#/advanced/ai-overlap">Check collection overlap</a><a class="tp-link" href="#/advanced/ai-profile">Suggest a project profile</a></div>
+                <div class="tp-acts"><button type="button" class="btn btn-line btn-sm" @click="openAiDiagnosis()">Test a prompt or trace</button><button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find related skills</button><button type="button" class="btn btn-line btn-sm" v-if="refCopy.state === 'on'" @click="openAiPanel('ai-port')">Check agent compatibility</button><a class="tp-link" href="#/advanced/ai-overlap">Check collection overlap</a><a class="tp-link" href="#/advanced/ai-profile">Suggest a project profile</a></div>
               </details></div>
               <details><summary>Permanent removal</summary><p class="sub">Deletes selected copies without trash or Undo.</p><button type="button" class="btn btn-danger btn-sm" @click="openPermanentDelete()">Delete permanently</button></details>
             </aside>
@@ -731,6 +734,7 @@
 <script src="ai-request.js"></script>
 <script src="library-tools.js"></script>
 <script src="ai-center.js"></script>
+<script src="ai-panel.js"></script>
 <script src="ai-review-tools.js"></script>
 <script src="ai-diagnostic.js"></script>
 <script src="tool-center.js"></script>

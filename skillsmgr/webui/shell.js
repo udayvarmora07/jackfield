@@ -13,8 +13,12 @@ const { plural, join, words, renderDoc, toolItems } = Model;
 
 Jack.feature({
   data() {
-    return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null,
+    return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null, aiPanel: "", aiPanelOpener: null,
       commandQuery: "", commandActive: 0, advancedQuery: "", theme: Prefs.get("theme"), textSize: Prefs.get("textSize"), formatLocale: Prefs.get("locale") };
+  },
+  watch: {
+    route() { this.aiPanel = ""; this.aiPanelOpener = null; },
+    aiOnSkillPage(on) { if (!on) { this.aiPanel = ""; this.aiPanelOpener = null; } },
   },
   computed: {
     activePlace() {
@@ -52,6 +56,21 @@ Jack.feature({
     preferencesChanged() { this.theme = Prefs.get("theme"); this.textSize = Prefs.get("textSize"); this.formatLocale = Prefs.get("locale"); this.applyTheme(); },
     openSource(record) { this.toolTarget=markRaw(record);Router.go(Router.toolHref("source-update")); },
     openSkillTool(tool) { if (this.refCopy) { this.toolTarget = markRaw(this.refCopy.record); Router.go(Router.toolHref(tool)); } },
+    /* The skill page's AI actions open the tool beside the skill, with the skill chosen. */
+    openAiPanel(tool) {
+      if (!this.refCopy) return;
+      if (!this.aiOnSkillPage) { this.openSkillTool(tool); return; }
+      if (this.route.selected) this.closeReaderSquare();
+      this.aiPanelOpener = document.activeElement;
+      this.toolTarget = markRaw(this.refCopy.record);
+      this.aiPanel = tool;
+    },
+    closeAiPanel() {
+      if (!this.aiPanel) return;
+      const opener = this.aiPanelOpener;
+      this.aiPanel = ""; this.aiPanelOpener = null;
+      this.$nextTick(() => { if (opener?.isConnected && !opener.closest("[inert]")) opener.focus(); });
+    },
     openConciseReview(handoff) { if(!handoff||!handoff.target||!handoff.reviewId)return;this.toolTarget=markRaw(handoff.target);this.sourceReviewHandoff={...handoff,target:this.toolTarget};Router.go(Router.toolHref("source-update")); },
     sourceReviewConsumed(reviewId) { if(this.sourceReviewHandoff&&this.sourceReviewHandoff.reviewId===reviewId)this.sourceReviewHandoff=null; },
     openRecord(record) {

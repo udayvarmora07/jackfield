@@ -470,6 +470,7 @@ skillsmgr/
     tool-center.js     # Tools pages (install, profiles, quality, settings...)
     ai-center.js       # AI assist pages
     ai-diagnostic.js   # AI diagnostic panel
+    ai-panel.js        # AI side panel on the skill page
     logo.svg           # brand mark and favicon
     static/vendor/vue.global.prod.js   # Vue 3.5.13 (vendored)
   cli.py               # stable adapter: main/build_parser + compatibility names

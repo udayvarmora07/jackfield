@@ -1,0 +1,51 @@
+/* The AI side panel on the skill page. It hosts the same AI tool a person
+ * would otherwise find under Advanced, with the skill already chosen, so the
+ * person never leaves the page. Every tool keeps its own connection check,
+ * "what will be sent" step and review: opening the panel sends nothing. */
+"use strict";
+
+window.Jackfield.register((app) => {
+  app.component("jf-ai-panel", {
+    props: {
+      tool: { type: String, required: true },
+      target: { type: Object, required: true },
+      records: { type: Array, default: () => [] },
+      scopes: { type: Array, default: () => [] },
+      modal: { type: Boolean, default: false },
+    },
+    emits: ["close", "changed", "open-source-review", "open-record"],
+    computed: {
+      item() { return window.SkillsV2Model.toolItem(this.tool) || { name: "AI assist", text: "" }; },
+    },
+    mounted() { this.$nextTick(() => this.$refs.heading?.focus()); },
+    methods: {
+      keys(event) {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          this.$emit("close");
+        } else if (event.key === "Tab" && this.modal) {
+          const controls = [...this.$el.querySelectorAll("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex='0']")]
+            .filter((control) => control.getClientRects().length && !control.closest("details:not([open]) > :not(summary)"));
+          const first = controls[0], last = controls.at(-1);
+          if (event.shiftKey && (document.activeElement === first || document.activeElement === this.$refs.heading)) {
+            event.preventDefault(); last?.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault(); first?.focus();
+          }
+        }
+      },
+    },
+    template: `<aside class="jf-panel jf-ai-panel" :role="modal ? 'dialog' : null" :aria-modal="modal ? 'true' : undefined"
+        aria-labelledby="jf-ai-title" @keydown="keys">
+      <div class="jf-panel-top">
+        <span class="jf-ai-kicker">AI assist</span>
+        <button type="button" class="jf-panel-close" aria-label="Close panel" @click="$emit('close')">×</button>
+      </div>
+      <h2 id="jf-ai-title" ref="heading" class="jf-panel-title" tabindex="-1">{{ item.name }}</h2>
+      <p class="jf-panel-line">For <b translate="no">{{ target.name }}</b>. Each step shows what will be sent before anything is.</p>
+      <ai-center :page="tool" :tool-name="item.name" :tool-lede="item.text" :records="records" :scopes="scopes" :target="target"
+        :in-panel="true" @changed="$emit('changed')" @open-source-review="$emit('open-source-review', $event)"
+        @open-record="$emit('open-record', $event)"></ai-center>
+    </aside>`,
+  });
+});

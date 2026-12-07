@@ -12,11 +12,14 @@ older archives remain indexed by @docs/archive/README.md. The live queue is
 **[NOTE]** With AI assist tracked, the Skill page shows Shorten with AI under
 Size and a Testing section: Test which requests pick it, Does it help?, Does it
 still earn its place? (the last two for library copies only, as the eval runner
-is) and Second opinion on risk. Each opens the existing tool with the skill
-already chosen. The tools still run on their Advanced routes and keep their
-connection check, "what will be sent" step and review; the shared side panel,
-the other placements and the removal of the Advanced AI group remain open. A
-browser check covers each entry, the library-only rule and the AI-assist-off
+is) and Second opinion on risk. Each opens the existing tool in a new AI side
+panel (`ai-panel.js`) beside the skill, with the skill already chosen; the
+tools keep their connection check, "what will be sent" step and review. The
+panel stays on the page, takes focus, closes on Escape or navigation and
+returns focus to its button; at tablet width and below it is a modal sheet.
+The other placements, an inline Connect form and the removal of the Advanced AI
+group remain open. A browser check covers each entry, the library-only rule,
+the panel's focus and close behaviour, the phone sheet and the AI-assist-off
 case.
 
 ## 2026-12-06 — Start AI-in-context implementation
