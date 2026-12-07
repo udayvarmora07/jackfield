@@ -348,6 +348,17 @@
                 <p v-else-if="readerView.claude_listing.budget_chars > 0">{{ readerListingSpace(readerView.claude_listing) }}</p>
                 <p v-else>The Claude Code skill list estimate is unavailable.</p>
                 <p class="jf-reader-hint">This estimate covers personal skills in Claude Code.</p>
+                <button type="button" class="sm-btn sm-btn--quiet" v-if="aiOnSkillPage" @click="openSkillTool('ai-concise')">Shorten with AI</button>
+              </section>
+              <section v-if="aiOnSkillPage" aria-labelledby="jf-testing-h">
+                <h2 class="sm-cap" id="jf-testing-h">Testing</h2>
+                <p class="jf-reader-hint">Each test shows what will be sent before anything is.</p>
+                <div class="tp-acts">
+                  <button type="button" class="btn btn-line btn-sm" @click="openSkillTool('ai-trigger')">Test which requests pick it</button>
+                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global'" @click="openSkillTool('ai-evals')">Does it help?</button>
+                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global'" @click="openSkillTool('ai-ablate')">Does it still earn its place?</button>
+                  <button type="button" class="btn btn-line btn-sm" @click="openSkillTool('ai-explain')">Second opinion on risk</button>
+                </div>
               </section>
               <section>
                 <h2 class="sm-cap">History</h2>

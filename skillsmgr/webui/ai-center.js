@@ -379,8 +379,28 @@
             if (this.page === "ai-port" && this.target === target && this.scope === scope && target.scope === scope && target.name === name) this.portName = name;
           });
         }
+        if (this.target && ["ai-concise", "ai-explain", "ai-evals", "ai-ablate", "ai-trigger"].includes(this.page)) this.preselectTarget(this.page, this.target);
         if (!t && this.target && this.page === "ai-improve") t = { scope: this.target.scope, name: this.target.name };
         if (t && t.scope) { this.scope = t.scope; this.$nextTick(() => { if (t.name) this.improveName = t.name; }); }
+      },
+      /* A skill page opened this tool for one skill: choose it, so the person
+       * only reviews what will be sent. The tool's own watchers reset the
+       * dependent choices when a scope changes, so each name waits a tick. */
+      preselectTarget(page, target) {
+        const scope = target.scope, name = target.name;
+        const still = () => this.page === page && this.target === target;
+        if (page === "ai-concise") {
+          this.conciseScope = scope;
+          this.$nextTick(() => { if (still() && this.conciseScope === scope) this.conciseName = name; });
+        } else if (page === "ai-explain") {
+          this.scope = scope;
+          this.$nextTick(() => { if (still() && this.scope === scope) this.explainName = name; });
+        } else if (page === "ai-trigger") {
+          this.scope = scope;
+        } else if (target.scope === "global") {
+          if (page === "ai-evals") this.evalName = name;
+          else { this.ablateName = name; this.chooseAblateSkill(); }
+        }
       },
       handoff(name) { try { sessionStorage.setItem(HANDOFF, JSON.stringify({ scope: this.scope, name })); } catch (e) { /* optional */ } window.Jackfield.router.go("#/advanced/ai-improve"); },
       /* `busy` stays true until every overlapping request finishes: a single

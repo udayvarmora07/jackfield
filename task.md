@@ -55,8 +55,11 @@ records, not additional live work.
 
 - [/] Implement the AI-in-context design from @designs/ai-in-context.md.
   The Skill page has an Edit with AI entry that opens the existing editor
-  review when AI assist is tracked. The remaining placements, shared panel,
-  navigation changes and acceptance checks are still outstanding.
+  review, plus Shorten with AI, a Testing section and Second opinion on risk
+  that open the existing tool with the skill chosen, all when AI assist is
+  tracked. The remaining placements, shared panel, navigation changes (the
+  Advanced AI group and its redirects) and acceptance checks are still
+  outstanding.
 - [x] Design every remaining page on the canvas (Round 7, 2026-11-30, canvas
   v62): the 23 Advanced tool pages, the full directory, Help, Backups and
   Empty trash, light and dark. Record: `ui-progress.md` → Round 7. Not yet

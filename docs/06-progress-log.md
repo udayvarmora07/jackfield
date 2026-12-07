@@ -7,6 +7,18 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-06 — AI actions beside the skill
+
+**[NOTE]** With AI assist tracked, the Skill page shows Shorten with AI under
+Size and a Testing section: Test which requests pick it, Does it help?, Does it
+still earn its place? (the last two for library copies only, as the eval runner
+is) and Second opinion on risk. Each opens the existing tool with the skill
+already chosen. The tools still run on their Advanced routes and keep their
+connection check, "what will be sent" step and review; the shared side panel,
+the other placements and the removal of the Advanced AI group remain open. A
+browser check covers each entry, the library-only rule and the AI-assist-off
+case.
+
 ## 2026-12-06 — Start AI-in-context implementation
 
 **[NOTE]** The Skill page offers Edit with AI beside Edit when AI assist is

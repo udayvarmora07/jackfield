@@ -722,6 +722,60 @@ async function takeStyleSnapshot(page, label) {
       assert(response.ok());
     }
   });
+  await test('Skill page offers Shorten and Testing in place and preselects the skill', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    // The shorten and eval tools show their form only once a model is connected.
+    const settings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    await page.route(settings, configured);
+    try {
+      await write(true);
+      await page.goto(base + '/#/skills/sole-copy');
+      // A hash change keeps the tracking read from before the write; read it afresh.
+      await Promise.all([
+        page.waitForResponse(response => new URL(response.url()).pathname === '/api/tracking'),
+        page.reload(),
+      ]);
+      await page.getByRole('heading', {name:'Testing', exact:true}).waitFor();
+      // The library-only tests are not offered for an agent's own copy.
+      assert.equal(await page.getByRole('button', {name:'Does it help?', exact:true}).count(), 0);
+      await page.getByRole('button', {name:'Shorten with AI', exact:true}).click();
+      await page.waitForURL(url => url.hash === '#/advanced/ai-concise');
+      await page.locator('#ai-concise-name').waitFor();
+      await page.waitForFunction(() => document.getElementById('ai-concise-name')?.value === 'sole-copy');
+      await page.goto(base + '/#/skills/sole-copy');
+      await page.getByRole('button', {name:'Second opinion on risk', exact:true}).click();
+      await page.waitForURL(url => url.hash === '#/advanced/ai-explain');
+      await page.waitForFunction(() => document.getElementById('ai-exn')?.value === 'sole-copy');
+      await page.goto(base + '/#/skills/library-fixture');
+      await page.getByRole('button', {name:'Does it help?', exact:true}).click();
+      await page.waitForURL(url => url.hash === '#/advanced/ai-evals');
+      await page.waitForFunction(() => document.getElementById('ai-evn')?.value === 'library-fixture');
+      await write(false);
+      await page.goto(base + '/#/skills/sole-copy');
+      await Promise.all([
+        page.waitForResponse(response => new URL(response.url()).pathname === '/api/tracking'),
+        page.reload(),
+      ]);
+      await page.getByRole('button', {name:'Edit', exact:true}).waitFor();
+      assert.equal(await page.getByRole('heading', {name:'Testing', exact:true}).count(), 0);
+      assert.equal(await page.getByRole('button', {name:'Shorten with AI', exact:true}).count(), 0);
+    } finally {
+      await page.unroute(settings, configured);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
   await test('F5 native reload guard preserves an unsaved editor draft', async () => {
     const active = file('.claude', 'sole-copy');
     const baseline = fs.readFileSync(active);

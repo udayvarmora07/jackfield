@@ -58,6 +58,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Added
 
+- The Skill page offers Edit with AI, Shorten with AI, a Testing section and
+  Second opinion on risk when AI assist is tracked. Each opens the existing tool
+  with the skill already chosen.
 - A New skill page with starting layouts, stored templates and an exact
   preview of the file to be created in each selected place.
 - Per-skill diagnosis shows what was found on disk and in agent settings,

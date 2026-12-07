@@ -998,7 +998,11 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   requires checking uncertain destinations before another attempt.
 - “Why isn’t it running?” shows what the app observed on disk and in settings.
   Agent runtime loading stays Unknown. Prompt simulations and trace review are
-  available under the reader’s AI maintenance disclosure.
+  available under the reader’s AI maintenance disclosure. While AI assist is
+  tracked, the reader also shows Shorten with AI under Size and a Testing
+  section (trigger test, Does it help?, Does it still earn its place?, Second
+  opinion on risk); the middle two are offered for library copies only.
+  Each opens the existing tool on its Advanced route with the skill chosen.
 - **Honesty rules** (`model.js`): there is no version order, so a skill whose
   copies differ is "Copies differ" and the reference copy is the content most
   copies hold. Needs attention asks which copy to use when there is a tie.

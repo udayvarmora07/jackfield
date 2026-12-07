@@ -1,7 +1,7 @@
 # AI in context: a proposal
 
 **Status: drawn as Round 9 on the canvas (2026-11-30), boards `TA-34`…`TA-45`; corrected after a
-four-part review in version 66; data sources decided in version 68. Not built in the web UI yet.**
+four-part review in version 66; data sources decided in version 68. Partly built: the skill page entries (2026-12-06); the shared panel is not.**
 
 The maintainer's direction: AI features should not live on their own pages in
 Advanced. People should find each one next to the ordinary feature it helps.

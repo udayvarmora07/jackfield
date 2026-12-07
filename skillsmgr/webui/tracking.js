@@ -51,6 +51,8 @@ Jack.feature({
       const on = this.tracking ? this.tracking.tool_groups : {};
       return Object.fromEntries(TRACK_GROUPS.map((g) => [g.key, on[g.id] !== false]));
     },
+    /* AI actions beside a skill appear only while "AI assist" is tracked. */
+    aiOnSkillPage() { return !!(this.refCopy && this.tracking && !this.trackingError && this.toolGroupsOn.ai); },
     trackNewlyFound() { return this.tracking && this.tracking.newly_found.length ? this.tracking.newly_found[0] : null; },
     trackShowing() {
       const t = this.tracking; if (!t || !t.showing) return null;
