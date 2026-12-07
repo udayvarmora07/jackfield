@@ -7,6 +7,19 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-07 — AI dock on other pages
+
+**[NOTE]** The AI panel also opens as a dock on pages with no side column. The
+page moves aside on a wide screen; below 900px it is a modal bottom sheet over a
+scrim. Three entries use it while AI assist is tracked: Ask AI which skill fits
+(Skills, when a filter finds nothing or reads like a question; the filter text
+becomes the question), Fit with AI (Quality, when over the listing budget) and
+Check for contradictions (Where agents look). The New skill page already
+reaches AI through its dialog, so it is unchanged. Not built: the editor's
+Improve with AI (it needs the designed behaviour change that fills the field
+instead of saving), Needs attention, Profiles, the add-to-agent and review
+dialogs, an inline Connect form, and removing the Advanced AI group.
+
 ## 2026-12-06 — AI actions beside the skill
 
 **[NOTE]** With AI assist tracked, the Skill page shows Shorten with AI under

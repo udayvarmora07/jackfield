@@ -774,7 +774,7 @@ async function takeStyleSnapshot(page, label) {
       // On a phone the panel is a modal sheet over a scrim.
       await page.setViewportSize(PHONE);
       try {
-        assert.equal(await panel.getAttribute('role'), 'dialog');
+        await page.waitForFunction(() => document.querySelector('aside.jf-ai-panel')?.getAttribute('role') === 'dialog');
         await page.locator('.jf-panel-scrim').click({position:{x:10, y:10}});
         await panel.waitFor({state:'detached'});
       } finally {
@@ -789,6 +789,66 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('button', {name:'Edit', exact:true}).waitFor();
       assert.equal(await page.getByRole('heading', {name:'Testing', exact:true}).count(), 0);
       assert.equal(await page.getByRole('button', {name:'Shorten with AI', exact:true}).count(), 0);
+    } finally {
+      await page.unroute(settings, configured);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
+  await test('AI dock opens from the Skills filter and the tool pages, and follows AI assist', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const settings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const dock = page.locator('aside.jf-ai-dock');
+    await page.route(settings, configured);
+    try {
+      await write(true);
+      await go('skills');
+      const welcome = page.getByRole('button', {name:'Show my skills'});
+      if (await welcome.isVisible()) await welcome.click();
+      const filter = page.getByRole('searchbox', {name:'Filter skills'});
+      await filter.fill('nothing like this exists anywhere');
+      const ask = page.getByRole('button', {name:'Ask AI which skill fits', exact:true});
+      await ask.click();
+      await dock.getByRole('heading', {name:'Ask your library', exact:true}).waitFor();
+      // The question carries over from the filter, and the page stays where it was.
+      await page.waitForFunction(() => document.getElementById('ai-q')?.value === 'nothing like this exists anywhere');
+      assert.equal(new URL(page.url()).hash.split('?')[0], '#/skills');
+      assert(await page.locator('#main').evaluate(element => element.classList.contains('has-ai-dock')));
+      await page.keyboard.press('Escape');
+      await dock.waitFor({state:'detached'});
+      assert(await ask.evaluate(element => element === document.activeElement));
+      // A question-like filter that still matches offers the same step.
+      await filter.fill('sole-copy sole-copy sole-copy sole-copy sole-copy');
+      await page.getByText('That reads like a question.').waitFor();
+      await filter.fill('sole-copy');
+      assert.equal(await page.getByText('That reads like a question.').count(), 0);
+      await page.goto(base + '/#/advanced/workspaces');
+      await page.getByRole('button', {name:'Check for contradictions', exact:true}).click();
+      await dock.getByRole('heading', {name:'Contradiction check', exact:true}).waitFor();
+      await page.setViewportSize(PHONE);
+      try {
+        await page.waitForFunction(() => document.querySelector('aside.jf-ai-dock')?.getAttribute('role') === 'dialog');
+        await page.locator('.jf-panel-scrim').click({position:{x:10, y:10}});
+        await dock.waitFor({state:'detached'});
+      } finally {
+        await page.setViewportSize(DESKTOP);
+      }
+      await write(false);
+      await go('skills');
+      await filter.fill('nothing like this exists anywhere');
+      await page.getByText('No skills match this filter.').waitFor();
+      assert.equal(await page.getByRole('button', {name:'Ask AI which skill fits', exact:true}).count(), 0);
     } finally {
       await page.unroute(settings, configured);
       const current = await (await page.request.get(endpoint)).json();

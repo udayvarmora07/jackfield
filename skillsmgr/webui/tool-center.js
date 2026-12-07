@@ -49,7 +49,7 @@
 
   const ToolCenter = {
     props: {theme:String, size:String, locale:String, page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
-    emits:['tool-group','changed','inspect','preference','use-draft','open-source-review','source-review-consumed','open-record','retry-tracking'],
+    emits:['tool-group','open-ai','changed','inspect','preference','use-draft','open-source-review','source-review-consumed','open-record','retry-tracking'],
     data() { return {
       busy:false,error:'',result:null,sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,registryGeneration:0,
       runnerPreview:'',runnerPlan:null,runnerPlanError:'',runnerGeneration:0,runner:'npx',runnerScope:'global',agents:'',filter:'',copy:false,listOnly:false,files:[],reviewedFiles:[],folderReviewed:false,folderTrust:false,folderDocuments:[],
@@ -151,6 +151,7 @@
       hasApmSignals(){
         return (this.quality?.lockfiles?.unavailable_signals||[]).some(({signal}) => signal === 'apm-manifest' || signal === 'apm-lock');
       },
+      aiOn(){return this.trackingReady!==false&&!this.trackingError&&window.SkillsV2Model.toolGroupAvailable(this.groupsOn,'ai');},
       claudeListing(){const l=this.quality&&this.quality.claude_listing;return l&&Number(l.instances_observed)>0?l:null;},
       documentScan(){try{return BASELINES.snapshot(this.qualityEnvelope)}catch(e){return null;}},
       documentComparison(){if(!this.documentScan)return {status:'unavailable',changed:[],partial:true};return BASELINES.compare(this.documentScan,this.documentBaseline);},
@@ -859,6 +860,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               <div class="track" role="img" :aria-label="listingAria(claudeListing)"><i :class="{warn: listingOver(claudeListing)}" :style="{width: listingFill(claudeListing)}"></i></div>
             </div>
             <p class="tp-fine">{{ claudeListing.budget.assumption }}</p>
+            <p v-if="aiOn && listingOver(claudeListing)"><button type="button" class="btn btn-line btn-sm" @click="$emit('open-ai','ai-budget')">Fit with AI</button></p>
             <p v-if="Number(claudeListing.chars_to_free)>0" class="claude-free"><b>Free about {{ fmtN(claudeListing.chars_to_free) }} characters.</b> Switching descriptions to name-only removes their text from the listing.</p>
             <div v-if="((claudeListing.name_only_candidates||{}).candidates||[]).length">
               <div class="tp-sec-h"><h3>Name-only candidates</h3><span class="tp-count num">{{ fmtN(claudeListing.name_only_candidates.total) }} total</span></div>
@@ -966,6 +968,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       <template v-else-if="page==='workspaces'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Where each agent looks for skills, and what a given project folder adds. This is declared evidence — which copy an agent actually loads stays unknown.</p>
+        <p v-if="aiOn"><button type="button" class="btn btn-line btn-sm" @click="$emit('open-ai','ai-conflicts')">Check for contradictions</button></p>
         ${projectPicker('loadWorkspace')}
         <template v-if="workspace">
           <section class="card tp-panel discovery-evidence" aria-labelledby="tp-discovery-h">

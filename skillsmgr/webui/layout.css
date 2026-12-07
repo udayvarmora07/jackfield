@@ -337,6 +337,12 @@
 .jf-agent-name { font-size: var(--type-cell-size); font-weight: 600; }
 .jf-agent-path { color: var(--text-faint); font: var(--type-path-weight) var(--type-path-size)/var(--type-path-line) var(--font-mono); }
 .jf-panel { flex: 1 1 340px; position: sticky; top: var(--space-4); min-width: 0; max-width: var(--panel); padding: var(--space-6); box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-panel); overflow-wrap: anywhere; }
+/* Dock: the same panel on pages with no side column. The page moves aside on a wide screen;
+ * below the tablet width it is the bottom sheet the other panels use. */
+@media not (width < 900px) {
+  .jf-ai-dock { position: fixed; z-index: 30; top: calc(var(--space-10) + var(--space-8)); right: var(--space-4); bottom: var(--space-4); width: min(420px, 40vw); max-width: none; max-height: none; }
+  #main.has-ai-dock { margin-right: min(452px, calc(40vw + var(--space-8))); }
+}
 /* AI side panel: the same tool pages as Advanced, flattened to fit the column. */
 .jf-ai-panel { overflow-y: auto; max-height: calc(100dvh - var(--space-8)); }
 .jf-ai-kicker { color: var(--mute); font-size: var(--type-caption-size); }
@@ -702,3 +708,4 @@
 .jf-advanced-tool small { margin-top: var(--space-1); color: var(--mute); font-size: var(--type-cell-size); line-height: 1.45; }
 .jf-advanced-empty { grid-column: 1 / -1; color: var(--mute); }
 @media (max-width: 600px) { .jf-advanced { padding-inline: var(--space-4); } .jf-advanced-heading h1 { font-size: var(--type-title-panel-size); } .jf-advanced-grid-expanded { grid-template-columns: minmax(0, 1fr); } }
+.jf-skills-ask { margin: 0 0 var(--space-3); color: var(--mute); font-size: var(--type-cell-size); }

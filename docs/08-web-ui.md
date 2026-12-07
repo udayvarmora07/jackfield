@@ -1008,7 +1008,11 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   skill chosen. The panel keeps the page address, takes focus, closes on Escape
   or when the page changes, and returns focus to the button; the tools keep
   their connection check, preview and review. With AI assist off, the
-  disclosure's buttons open the tool's Advanced page instead.
+  disclosure's buttons open the tool's Advanced page instead. On other pages
+  the same panel is a dock (the page moves aside above 900px; below it a modal
+  sheet): Skills offers "Ask AI which skill fits" when a filter finds nothing
+  or reads like a question, Quality offers "Fit with AI" when over the listing
+  budget, and Where agents look offers "Check for contradictions".
 - **Honesty rules** (`model.js`): there is no version order, so a skill whose
   copies differ is "Copies differ" and the reference copy is the content most
   copies hold. Needs attention asks which copy to use when there is a tie.

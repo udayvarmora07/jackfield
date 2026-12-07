@@ -13,12 +13,12 @@ const { plural, join, words, renderDoc, toolItems } = Model;
 
 Jack.feature({
   data() {
-    return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null, aiPanel: "", aiPanelOpener: null,
+    return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null, aiPanel: "", aiPanelOpener: null, aiSeed: "",
       commandQuery: "", commandActive: 0, advancedQuery: "", theme: Prefs.get("theme"), textSize: Prefs.get("textSize"), formatLocale: Prefs.get("locale") };
   },
   watch: {
-    route() { this.aiPanel = ""; this.aiPanelOpener = null; },
-    aiOnSkillPage(on) { if (!on) { this.aiPanel = ""; this.aiPanelOpener = null; } },
+    route() { this.aiPanel = ""; this.aiPanelOpener = null; this.aiSeed = ""; },
+    aiOn(on) { if (!on) { this.aiPanel = ""; this.aiPanelOpener = null; this.aiSeed = ""; } },
   },
   computed: {
     activePlace() {
@@ -40,6 +40,8 @@ Jack.feature({
       return Jack.palette.search(this.commandQuery, this.shelfSkills,
         (scope) => this.agentOf(scope).name, toolItems, (id) => Model.toolAvailable(this.toolGroupsOn, id));
     },
+    /* The skill page's own panel sits in the reader's side column; every other page uses the dock. */
+    aiPanelInColumn() { return this.route.page === "skill" && !this.route.screen && !!this.refCopy; },
     commandChoices() { return this.commandGroups.flatMap((group) => group.items); },
     themeLabel() { return { system: "follows your computer", light: "light", dark: "dark" }[this.theme]; },
     themeIcon() { return Jack.icons[{ system: "auto", light: "sun", dark: "moon" }[this.theme]]; },
@@ -56,19 +58,25 @@ Jack.feature({
     preferencesChanged() { this.theme = Prefs.get("theme"); this.textSize = Prefs.get("textSize"); this.formatLocale = Prefs.get("locale"); this.applyTheme(); },
     openSource(record) { this.toolTarget=markRaw(record);Router.go(Router.toolHref("source-update")); },
     openSkillTool(tool) { if (this.refCopy) { this.toolTarget = markRaw(this.refCopy.record); Router.go(Router.toolHref(tool)); } },
-    /* The skill page's AI actions open the tool beside the skill, with the skill chosen. */
-    openAiPanel(tool) {
-      if (!this.refCopy) return;
-      if (!this.aiOnSkillPage) { this.openSkillTool(tool); return; }
+    /* AI actions open their tool in a side panel with what the person is looking at
+     * already chosen: beside the skill on its page, in a dock on every other page. */
+    openAiPanel(tool, { target = null, seed = "" } = {}) {
+      const skill = this.refCopy && this.route.page === "skill" ? this.refCopy : null;
+      if (!this.aiOn) {
+        if (skill) this.openSkillTool(tool); else Router.go(Router.toolHref(tool));
+        return;
+      }
       if (this.route.selected) this.closeReaderSquare();
       this.aiPanelOpener = document.activeElement;
-      this.toolTarget = markRaw(this.refCopy.record);
+      const chosen = target || (skill ? skill.record : null);
+      this.toolTarget = chosen ? markRaw(chosen) : null;
+      this.aiSeed = seed;
       this.aiPanel = tool;
     },
     closeAiPanel() {
       if (!this.aiPanel) return;
       const opener = this.aiPanelOpener;
-      this.aiPanel = ""; this.aiPanelOpener = null;
+      this.aiPanel = ""; this.aiPanelOpener = null; this.aiSeed = "";
       this.$nextTick(() => { if (opener?.isConnected && !opener.closest("[inert]")) opener.focus(); });
     },
     openConciseReview(handoff) { if(!handoff||!handoff.target||!handoff.reviewId)return;this.toolTarget=markRaw(handoff.target);this.sourceReviewHandoff={...handoff,target:this.toolTarget};Router.go(Router.toolHref("source-update")); },

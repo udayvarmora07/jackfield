@@ -29,9 +29,10 @@ window.Jackfield.register((app) => {
       attentionCount: Number,
       attentionDetail: String,
       sheetViewport: Boolean,
+      aiAvailable: Boolean,
     },
     emits: ["select", "open-skill", "close-panel", "manage-agents", "first-launch-done",
-      "refresh", "view-change", "tracking-action", "batch"],
+      "refresh", "view-change", "tracking-action", "batch", "ask-ai"],
     data() {
       return { query: "", onlyAttention: false, limit: 50, place: "", sort: "name",
         focusRow: 0, focusCol: 0, menu: null, panelFocus: false, narrow: false,
@@ -53,6 +54,8 @@ window.Jackfield.register((app) => {
         if (!this.sharedReaders.length) return "No tracked agent currently reads it. It has no switch of its own.";
         return "Shown while " + window.SkillsV2Model.join(this.sharedReaders) + (this.sharedReaders.length === 1 ? " reads" : " read") + " it. It has no switch of its own.";
       },
+      /* Text that reads like a question rather than a name to filter by. */
+      readsLikeQuestion() { const q = this.query.trim(); return /\?$/.test(q) || q.split(/\s+/).length >= 5; },
       batchLimit() { return window.SkillsV2Model.BATCH_LIMIT; },
       visibleRows() { return this.filtered.slice(0, this.limit); },
       closeName() {
@@ -385,9 +388,11 @@ window.Jackfield.register((app) => {
       </div>
       <div class="jf-skills-content" v-if="loaded && !firstLaunch && agents.length">
         <div class="jf-skills-table-wrap" :inert="sheet">
+          <p v-if="aiAvailable && filtered.length && readsLikeQuestion" class="jf-skills-ask">That reads like a question. <button type="button" class="sm-btn" @click="$emit('ask-ai', query.trim())">Ask AI which skill fits</button></p>
           <div v-if="!rows.length" class="jf-skills-empty"><h2>No skills yet</h2><p>Create a skill or add one from a folder.</p><a href="#/advanced/install">Add from source</a></div>
           <div v-else-if="!filtered.length" class="jf-skills-empty">
             <p>No skills match this filter.</p><button type="button" class="sm-btn" @click="clearFilters">Clear filters</button>
+            <p v-if="aiAvailable && query.trim()"><button type="button" class="sm-btn" @click="$emit('ask-ai', query.trim())">Ask AI which skill fits</button></p>
             <p v-if="closeName">Did you mean <button type="button" class="sm-btn" @click="useFilter(closeName.name)">{{ closeName.name }}</button>?</p>
           </div>
           <table v-else class="jf-grid" role="grid" aria-label="Skills table" :style="{ '--jf-grid-places': columns.length }"

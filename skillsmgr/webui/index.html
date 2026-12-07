@@ -21,14 +21,14 @@
   <jf-nav :active-place="activePlace" :attention="attentionToFix.length" :theme-label="themeLabel" :skills-hero="tableHero"
     :theme-icon="themeIcon" :blocked="!!dialog || tableSheetOpen" @search="openCommands()" @theme="cycleTheme()" @help="openHelp()"></jf-nav>
 
-  <main id="main" ref="main" tabindex="-1" :inert="!!dialog">
+  <main id="main" ref="main" tabindex="-1" :inert="!!dialog || (!!aiPanel && !aiPanelInColumn && tableNarrow)" :class="{ 'has-ai-dock': aiPanel && !aiPanelInColumn && aiOn && !tableNarrow }">
     <!-- loading / failure -->
     <jf-not-found v-if="route.page === 'missing'" :route="route"></jf-not-found>
     <jf-advanced-screen v-else-if="route.page === 'tools' && route.tool === 'tools'"
       :groups-on="toolGroupsOn" :tracking-ready="!!tracking" :tracking-error="trackingError"
       @retry-tracking="loadTracking()" v-model:query="advancedQuery"></jf-advanced-screen>
     <tool-center v-else-if="route.page === 'tools'" :groups-on="toolGroupsOn" :tracking-line="trackSettingsLine"
-      :tracking-ready="!!tracking" :tracking-error="trackingError" @retry-tracking="loadTracking()" @tool-group="trackGroupByKey"
+      :tracking-ready="!!tracking" :tracking-error="trackingError" @retry-tracking="loadTracking()" @tool-group="trackGroupByKey" @open-ai="openAiPanel($event)"
       :theme="theme" :size="textSize" :locale="formatLocale" :page="route.tool" :records="records" :scopes="scopes" :target="toolTarget" :source-review-handoff="sourceReviewHandoff" :attention-count="tableProblems.length"
       @changed="refresh()" @inspect="openRecord($event)" @open-record="openRecord($event)" @preference="preferencesChanged()"
       @use-draft="useDraft($event)" @open-source-review="openConciseReview($event)" @source-review-consumed="sourceReviewConsumed($event)">
@@ -44,6 +44,7 @@
       :tracking-notices="tableNotices" :first-launch="m && tableColumns.length && !tableFirstSeen && !route.selected && !route.search && !route.agent && !route.only && !route.screen"
       :shared-readers="tracking?.shared?.read_by?.map(id => trackAgent(id)?.name || id)"
       :agents-found="!!tracking?.agents.some((agent) => agent.folder_status === 'ok')"
+      :ai-available="aiOn" @ask-ai="openAiPanel('ai-ask', { seed: $event })"
       :busy="busy" :projects="tracking?.projects || []" :showing="tracking?.showing || ''" :changed-rows="changedRows"
       :attention-count="tableProblemNames.size" :attention-detail="tableAttentionDetail" :sheet-viewport="tableNarrow"
       @select="tableSelect($event)"
@@ -327,7 +328,7 @@
           </article>
           <div class="jf-reader-side">
             <div v-if="tableSheetOpen" class="jf-panel-scrim" aria-hidden="true" @click="aiPanel ? closeAiPanel() : closeReaderSquare()"></div>
-            <jf-ai-panel v-if="aiPanel && aiOnSkillPage && refCopy" :key="aiPanel + '|' + refCopy.scope + '|' + refCopy.path" :tool="aiPanel" :target="toolTarget"
+            <jf-ai-panel v-if="aiPanel && aiPanelInColumn && aiOn" :key="aiPanel + '|' + refCopy.scope + '|' + refCopy.path" :tool="aiPanel" :target="toolTarget" :seed="aiSeed"
               :records="records" :scopes="scopes" :modal="tableNarrow" @close="closeAiPanel()" @changed="refresh()"
               @open-source-review="openConciseReview($event)" @open-record="openRecord($event)"></jf-ai-panel>
             <jf-side-panel v-if="tablePanel" :key="route.selected" :panel="tablePanel" :modal="tableSheetOpen" :focus-heading="true"
@@ -470,6 +471,12 @@
 
     </template>
   </main>
+  <div v-if="aiPanel && !aiPanelInColumn && aiOn" class="jf-ai-dock-host">
+    <div v-if="tableNarrow" class="jf-panel-scrim" aria-hidden="true" @click="closeAiPanel()"></div>
+    <jf-ai-panel class="jf-ai-dock" :key="aiPanel" :tool="aiPanel" :target="toolTarget" :seed="aiSeed" :records="records" :scopes="scopes"
+      :modal="tableNarrow" @close="closeAiPanel()" @changed="refresh()" @open-source-review="openConciseReview($event)"
+      @open-record="openRecord($event)" @use-draft="useDraft($event)"></jf-ai-panel>
+  </div>
 
   <!-- dialog -->
   <div class="scrim" :class="{ 'jf-palette-backdrop': dialog && dialog.commands }" v-if="dialog" @mousedown.self="closeDialog()" @keydown="dialogKeys($event)">

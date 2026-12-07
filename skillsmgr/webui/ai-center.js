@@ -73,7 +73,7 @@
   };
 
   const AiCenter = {
-    props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, inPanel: { type: Boolean, default: false } },
+    props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false } },
     emits: ["changed", "use-draft", "open-source-review", "open-record"],
     data() {
       return {
@@ -368,6 +368,7 @@
       takeHandoff() {
         let t = null;
         try { t = JSON.parse(sessionStorage.getItem(HANDOFF) || "null"); sessionStorage.removeItem(HANDOFF); } catch (e) { t = null; }
+        if (this.seed && this.page === "ai-ask") this.question = this.seed.slice(0, 500);
         if (this.target && this.page === "ai-ask") {
           this.question = `Find skills related to ${this.target.name}. ${this.target.description || ''}`.slice(0, 500);
           this.askScope = "all";

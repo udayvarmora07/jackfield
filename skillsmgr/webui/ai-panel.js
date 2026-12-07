@@ -8,12 +8,13 @@ window.Jackfield.register((app) => {
   app.component("jf-ai-panel", {
     props: {
       tool: { type: String, required: true },
-      target: { type: Object, required: true },
+      target: { type: Object, default: null },
+      seed: { type: String, default: "" },
       records: { type: Array, default: () => [] },
       scopes: { type: Array, default: () => [] },
       modal: { type: Boolean, default: false },
     },
-    emits: ["close", "changed", "open-source-review", "open-record"],
+    emits: ["close", "changed", "open-source-review", "open-record", "use-draft"],
     computed: {
       item() { return window.SkillsV2Model.toolItem(this.tool) || { name: "AI assist", text: "" }; },
     },
@@ -42,10 +43,10 @@ window.Jackfield.register((app) => {
         <button type="button" class="jf-panel-close" aria-label="Close panel" @click="$emit('close')">×</button>
       </div>
       <h2 id="jf-ai-title" ref="heading" class="jf-panel-title" tabindex="-1">{{ item.name }}</h2>
-      <p class="jf-panel-line">For <b translate="no">{{ target.name }}</b>. Each step shows what will be sent before anything is.</p>
-      <ai-center :page="tool" :tool-name="item.name" :tool-lede="item.text" :records="records" :scopes="scopes" :target="target"
+      <p class="jf-panel-line"><template v-if="target && target.name">For <b translate="no">{{ target.name }}</b>. </template>Each step shows what will be sent before anything is.</p>
+      <ai-center :page="tool" :tool-name="item.name" :tool-lede="item.text" :records="records" :scopes="scopes" :target="target" :seed="seed"
         :in-panel="true" @changed="$emit('changed')" @open-source-review="$emit('open-source-review', $event)"
-        @open-record="$emit('open-record', $event)"></ai-center>
+        @open-record="$emit('open-record', $event)" @use-draft="$emit('use-draft', $event)"></ai-center>
     </aside>`,
   });
 });

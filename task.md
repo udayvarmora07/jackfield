@@ -57,9 +57,11 @@ records, not additional live work.
   The Skill page has an Edit with AI entry that opens the existing editor
   review, plus Shorten with AI, a Testing section and Second opinion on risk
   that open the existing tool in a new AI side panel with the skill chosen, all
-  when AI assist is tracked. The remaining placements (editor, New skill,
-  Skills filter, Needs attention, Quality, Where agents look, Profiles, the
-  add-to-agent and review dialogs), an inline Connect form in the panel, the
+  when AI assist is tracked. Skills (Ask AI which skill fits), Quality (Fit
+  with AI) and Where agents look (Check for contradictions) open the same
+  panel as a dock. The remaining placements (editor Improve with AI, Needs
+  attention, Profiles, the add-to-agent and review dialogs), an inline Connect
+  form in the panel, the
   navigation changes (the Advanced AI group and its redirects) and
   acceptance checks are still outstanding.
 - [x] Design every remaining page on the canvas (Round 7, 2026-11-30, canvas

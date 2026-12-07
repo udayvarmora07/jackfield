@@ -1,7 +1,7 @@
 # AI in context: a proposal
 
 **Status: drawn as Round 9 on the canvas (2026-11-30), boards `TA-34`…`TA-45`; corrected after a
-four-part review in version 66; data sources decided in version 68. Partly built: the skill page entries and the shared side panel on the skill page (2026-12-06).**
+four-part review in version 66; data sources decided in version 68. Partly built: the skill page entries and the shared side panel on the skill page, and its dock for Skills, Quality and Where agents look (2026-12-07).**
 
 The maintainer's direction: AI features should not live on their own pages in
 Advanced. People should find each one next to the ordinary feature it helps.
