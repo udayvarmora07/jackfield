@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-07 — Business model and customer analysis
+
+**[NOTE]** Added @docs/64-business-model-and-customer-2026-12-07.md: buyer is the
+owner of a 5–50 developer team's multi-agent setup; first income from setup audits,
+first recurring product a Skill CI GitHub Action; 30/90-day kill rules. Measured
+today: 1 GitHub star, about 300 all-time PyPI downloads, no real pilot participant.
+Proposals only; no code, command, Store method or schema changed.
+
 ## 2026-12-07 — Acceptance run on the AI-in-context surfaces
 
 **[NOTE]** Ran the machine-checkable acceptance items against the built AI

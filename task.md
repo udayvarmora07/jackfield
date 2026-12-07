@@ -11,6 +11,13 @@ older duplicates of this queue, are archived at
 @docs/archive/task-history-through-2026-11-17.md. Archive checkboxes are dated
 records, not additional live work.
 
+## Business model (2026-12-07)
+
+- [x] Record customer, positioning and revenue-model analysis in
+  @docs/64-business-model-and-customer-2026-12-07.md. Proposals only.
+- [ ] Maintainer decision: run the 30-day plan in docs/64 §7 (PyPI rename,
+  Health Report, 50 conversations, first audits).
+
 ## Codebase untangling (2026-12-04)
 
 - [x] Recover the paused Claude session and review all 26 saved subagent
