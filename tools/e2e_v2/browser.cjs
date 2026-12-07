@@ -2762,6 +2762,174 @@ async function takeStyleSnapshot(page, label) {
     await page.locator('.toast').getByText('Undone',{exact:true}).waitFor();
     assert(!fs.existsSync(f));
   });
+  await test('Add to agent shows what changes there, and the AI step opens as a drawer in the same dialog', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const settings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const source = file('.claude', 'sole-copy');
+    const before = fs.readFileSync(source, 'utf8');
+    const sent = [];
+    const watch = request => { if (request.url().endsWith('/api/ai/porting-notes')) sent.push(request.postDataJSON()); };
+    const dialog = page.getByRole('dialog');
+    const drawer = page.locator('#dialog-drawer');
+    const open = async () => {
+      await go('skill/sole-copy');
+      const welcome = page.getByRole('button', {name:'Show my skills'});
+      if (await welcome.isVisible()) await welcome.click();
+      await page.getByRole('button', {name:'Add to agent', exact:true}).click();
+      await dialog.waitFor();
+    };
+    await page.route(settings, configured);
+    page.on('request', watch);
+    try {
+      fs.writeFileSync(source, before + '\nPass $ARGUMENTS to the helper and read CLAUDE.md first.\n');
+      await write(true);
+      await open();
+      await page.locator('.pick', {hasText:'Codex'}).locator('input').check();
+      const facts = dialog.locator('.share-facts', {has:page.getByRole('heading', {name:'What changes in Codex'})});
+      await facts.waitFor();
+      assert((await facts.innerText()).includes('$ARGUMENTS'));
+      assert((await facts.innerText()).includes('CLAUDE.md'));
+      assert((await facts.innerText()).includes('No AI was used'));
+      assert(sent.length > 0 && sent.every(body => body.local_only === true), 'looking up the facts must not call the model');
+      // The AI step is a drawer inside the one dialog: nothing is sent, and Add stays in view.
+      const explain = facts.getByRole('button', {name:'Explain with AI', exact:true});
+      assert.equal(await explain.getAttribute('aria-expanded'), 'false');
+      await explain.click();
+      await drawer.getByRole('heading', {name:'Explain the changes', exact:true}).waitFor();
+      assert.equal(await page.getByRole('dialog').count(), 1);
+      assert.equal(await dialog.locator('#dialog-drawer').count(), 1);
+      assert.equal(await explain.getAttribute('aria-expanded'), 'true');
+      await page.waitForFunction(() => document.activeElement?.id?.startsWith('jf-ai-title'));
+      await drawer.getByRole('button', {name:'Preview AI request', exact:true}).waitFor();
+      assert(sent.every(body => body.local_only === true), 'opening the drawer must not send anything to the model');
+      assert(await dialog.getByRole('button', {name:'Add', exact:true}).isVisible());
+      // Escape closes the drawer first and returns focus; a second Escape closes the dialog.
+      await page.keyboard.press('Escape');
+      await drawer.waitFor({state:'detached'});
+      assert.equal(await dialog.count(), 1);
+      assert(await explain.evaluate(element => element === document.activeElement));
+      await explain.click();
+      await drawer.waitFor();
+      await page.locator('.pick', {hasText:'Codex'}).locator('input').uncheck();
+      await drawer.waitFor({state:'detached'});
+      await page.locator('.pick', {hasText:'Codex'}).locator('input').check();
+      await explain.click();
+      await drawer.waitFor();
+      await page.setViewportSize(PHONE);
+      try {
+        const [stack, body] = await Promise.all([drawer.boundingBox(), dialog.locator('.dlg-b').boundingBox()]);
+        assert(stack.y >= body.y + body.height - 1, 'on a narrow screen the drawer stacks under the dialog');
+      } finally {
+        await page.setViewportSize(DESKTOP);
+      }
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({state:'detached'});
+      // With AI assist off the free facts stay and the AI button goes.
+      await write(false);
+      await open();
+      await page.locator('.pick', {hasText:'Codex'}).locator('input').check();
+      await dialog.locator('.share-facts').first().waitFor();
+      assert.equal(await dialog.getByRole('button', {name:'Explain with AI', exact:true}).count(), 0);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({state:'detached'});
+    } finally {
+      page.off('request', watch);
+      await page.unroute(settings, configured);
+      fs.writeFileSync(source, before);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
+  await test('Why drawer, Profiles suggestion and Add project steps open the AI step in place and send nothing', async () => {
+    const project = fs.mkdtempSync(path.join(home, 'tracking-ai-project-'));
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const settings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const sent = [];
+    const watch = request => { if (/\/api\/ai\/(?!settings)/.test(request.url()) && request.method() === 'POST') sent.push(request.url()); };
+    await page.route(settings, configured);
+    page.on('request', watch);
+    try {
+      await write(true);
+      // The Why dialog: "Test this description" opens the trigger test as a drawer in the same dialog.
+      await go('skill/majority-minor');
+      const welcome = page.getByRole('button', {name:'Show my skills'});
+      if (await welcome.isVisible()) await welcome.click();
+      await page.getByText('AI maintenance', {exact:true}).click();
+      const trigger = page.getByRole('button', {name:'Test a prompt or trace'});
+      await trigger.click();
+      const dialog = page.getByRole('dialog', {name:/^Why didn.t this skill run\?$/});
+      await dialog.getByRole('heading', {name:'Discovery on disk'}).waitFor();
+      const drawer = page.locator('#dialog-drawer');
+      const test = dialog.getByRole('button', {name:'Test this description', exact:true});
+      await test.click();
+      await drawer.getByRole('heading', {name:'Test this description', exact:true}).waitFor();
+      assert.equal(await page.getByRole('dialog').count(), 1);
+      assert.equal(await dialog.locator('#dialog-drawer').count(), 1);
+      assert.deepEqual(sent, [], 'opening the drawer must not call the model');
+      await page.keyboard.press('Escape');
+      await drawer.waitFor({state:'detached'});
+      assert.equal(await dialog.count(), 1);
+      assert(await test.evaluate(element => element === document.activeElement));
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({state:'detached'});
+      // Profiles: a header button opens the suggestion beside the page.
+      await go('tools/profiles');
+      await page.getByRole('button', {name:'Suggest from a project', exact:true}).click();
+      await page.locator('.jf-ai-dock-host').getByRole('heading', {name:'Suggest a profile'}).waitFor();
+      await page.keyboard.press('Escape');
+      // Add project: the optional AI steps appear once the folder checks out.
+      await go('settings/tracking/add-project');
+      const folder = page.locator('#trk-project');
+      await folder.waitFor();
+      assert.equal(await page.locator('.trk-ai').count(), 0);
+      await folder.fill(project);
+      await page.locator('#trk-project-hint').getByText(`Found it: ~/${path.basename(project)}`, {exact:true}).waitFor();
+      const optional = page.locator('.trk-ai');
+      await optional.getByRole('heading', {name:'Before you add it, optional'}).waitFor();
+      await optional.getByRole('button', {name:'Suggest which skills this project needs'}).click();
+      await page.locator('.jf-ai-dock-host').getByRole('heading', {name:'Suggest a profile'}).waitFor();
+      assert.equal(await page.locator('#ai-profile-project').inputValue(), project);
+      assert.deepEqual(sent, [], 'no AI request is sent until the person previews and sends one');
+      // With AI assist off none of the AI entry points show.
+      await write(false);
+      await go('tools/profiles');
+      await page.getByRole('button', {name:'Save profile', exact:false}).first().waitFor().catch(() => {});
+      assert.equal(await page.getByRole('button', {name:'Suggest from a project', exact:true}).count(), 0);
+      await go('settings/tracking/add-project');
+      await page.locator('#trk-project').fill(project);
+      await page.locator('#trk-project-hint').getByText(`Found it: ~/${path.basename(project)}`, {exact:true}).waitFor();
+      assert.equal(await page.locator('.trk-ai').count(), 0);
+    } finally {
+      page.off('request', watch);
+      await page.unroute(settings, configured);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+      fs.rmSync(project, {recursive:true, force:true});
+    }
+  });
   await test('Trash explains library-only emptying and limits large lists', async () => {
     const trashRoute = url => url.pathname === '/api/trash' && !url.searchParams.has('scope');
     const agentTrashRoute = url => url.pathname === '/api/trash' && url.searchParams.has('scope');

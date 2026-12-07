@@ -59,8 +59,10 @@ records, not additional live work.
   that open the existing tool in a new AI side panel with the skill chosen, all
   when AI assist is tracked. Skills (Ask AI which skill fits), Quality (Fit
   with AI) and Where agents look (Check for contradictions) open the same
-  panel as a dock. The remaining placements (editor Improve with AI, Needs
-  attention, Profiles, the add-to-agent and review dialogs), an inline Connect
+  panel as a dock. Add to agent shows what changes in each agent and opens
+  the AI step as a drawer in the same dialog (Round 11), as does Why didn't it
+  run ("Test this description"); Profiles and Add project open the dock. The
+  remaining placements (editor Improve with AI, Needs attention), an inline Connect
   form in the panel, the
   navigation changes (the Advanced AI group and its redirects) and
   acceptance checks are still outstanding.

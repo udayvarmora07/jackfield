@@ -1012,7 +1012,15 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   the same panel is a dock (the page moves aside above 900px; below it a modal
   sheet): Skills offers "Ask AI which skill fits" when a filter finds nothing
   or reads like a question, Quality offers "Fit with AI" when over the listing
-  budget, and Where agents look offers "Check for contradictions".
+  budget, and Where agents look offers "Check for contradictions". A dialog
+  takes the AI step as a drawer inside itself instead: Add to another agent
+  lists what changes in each ticked agent (`POST /api/ai/porting-notes` with
+  `local_only`, no AI), and "Explain with AI" opens `jf-ai-panel` with
+  `embedded` beside it. Escape closes the drawer, then the dialog. The Why
+  didn't it run dialog opens the trigger test the same way ("Test this
+  description"). Profiles ("Suggest from a project") and Add project (two
+  optional steps once the folder checks out) open the dock with the folder
+  already filled in; none of these send anything until the person confirms.
 - **Honesty rules** (`model.js`): there is no version order, so a skill whose
   copies differ is "Copies differ" and the reference copy is the content most
   copies hold. Needs attention asks which copy to use when there is a tie.

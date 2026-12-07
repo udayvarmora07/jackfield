@@ -709,3 +709,27 @@
 .jf-advanced-empty { grid-column: 1 / -1; color: var(--mute); }
 @media (max-width: 600px) { .jf-advanced { padding-inline: var(--space-4); } .jf-advanced-heading h1 { font-size: var(--type-title-panel-size); } .jf-advanced-grid-expanded { grid-template-columns: minmax(0, 1fr); } }
 .jf-skills-ask { margin: 0 0 var(--space-3); color: var(--mute); font-size: var(--type-cell-size); }
+
+/* Add to another agent: the free facts, and the AI step as a drawer inside the same dialog. */
+.share-facts { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--raise); }
+.share-facts h3 { margin: 0 0 var(--space-2); font-size: var(--type-caption-size); color: var(--mute); }
+.share-facts ul { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
+.share-facts p { margin: 0; }
+.share-line { display: block; color: var(--text-faint); font-family: var(--font-mono); overflow-wrap: anywhere; }
+.share-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.dlg-drawer.jf-panel { position: static; max-width: none; max-height: none; overflow: visible; border: 0; border-radius: 0; box-shadow: none; background: var(--surface); }
+@media not (width < 900px) {
+  .dlg.has-drawer { width: min(980px, 100%); display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+  .dlg.has-drawer > .dlg-drawer { grid-column: 2; grid-row: 1 / span 3; border-left: 1px solid var(--line); }
+  .dlg.has-drawer > .dlg-f { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line-subtle); }
+}
+@media (width < 900px) {
+  .dlg.has-drawer > .dlg-drawer { border-top: 1px solid var(--line); }
+}
+.trk-ai { margin: var(--space-4) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--line-subtle); }
+.trk-ai h2 { margin: 0 0 var(--space-1); font-size: var(--type-body-lg-size); }
+.trk-ai .sub { margin: 0 0 var(--space-3); }
+.trk-ai ~ .trk-acts { margin-top: var(--space-4); }
+.tp-acts-pair { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.dlg.has-drawer .ai-diagnosis { min-width: 0; }
+.diag-desc { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--raise); color: var(--ink-2); overflow-wrap: anywhere; }

@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- Add to another agent shows what changes in each agent you tick (settings it
+  does not document, text that names another agent), found on this computer
+  with no AI. With AI assist on, "Explain with AI" opens as a drawer inside the
+  same dialog; nothing is sent until you confirm.
+- Why didn't it run shows the skill's description and a "Test this description"
+  button that opens the trigger test as a drawer in the same dialog. Profiles
+  has "Suggest from a project", and Add project offers two optional AI steps
+  once the folder checks out. Each opens the AI step in place and sends nothing
+  until you confirm.
+
 ### Fixed
 
 - New skill creation can retry remaining destinations after a failed agent is

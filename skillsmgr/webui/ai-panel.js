@@ -4,6 +4,7 @@
  * "what will be sent" step and review: opening the panel sends nothing. */
 "use strict";
 
+let SERIAL = 0;
 window.Jackfield.register((app) => {
   app.component("jf-ai-panel", {
     props: {
@@ -13,7 +14,11 @@ window.Jackfield.register((app) => {
       records: { type: Array, default: () => [] },
       scopes: { type: Array, default: () => [] },
       modal: { type: Boolean, default: false },
+      /* A drawer inside a dialog: the dialog is the one modal, so this is a labelled region. */
+      embedded: { type: Boolean, default: false },
+      heading: { type: String, default: "" },
     },
+    data() { return { titleId: "jf-ai-title-" + (++SERIAL) }; },
     emits: ["close", "changed", "open-source-review", "open-record", "use-draft"],
     computed: {
       item() { return window.SkillsV2Model.toolItem(this.tool) || { name: "AI assist", text: "" }; },
@@ -36,16 +41,16 @@ window.Jackfield.register((app) => {
         }
       },
     },
-    template: `<aside class="jf-panel jf-ai-panel" :role="modal ? 'dialog' : null" :aria-modal="modal ? 'true' : undefined"
-        aria-labelledby="jf-ai-title" @keydown="keys">
+    template: `<aside class="jf-panel jf-ai-panel" :role="modal && !embedded ? 'dialog' : embedded ? 'region' : null" :aria-modal="modal && !embedded ? 'true' : undefined"
+        :aria-labelledby="titleId" @keydown="keys">
       <div class="jf-panel-top">
         <span class="jf-ai-kicker">AI assist</span>
         <button type="button" class="jf-panel-close" aria-label="Close panel" @click="$emit('close')">×</button>
       </div>
-      <h2 id="jf-ai-title" ref="heading" class="jf-panel-title" tabindex="-1">{{ item.name }}</h2>
+      <h2 :id="titleId" ref="heading" class="jf-panel-title" tabindex="-1">{{ heading || item.name }}</h2>
       <p class="jf-panel-line"><template v-if="target && target.name">For <b translate="no">{{ target.name }}</b>. </template>Each step shows what will be sent before anything is.</p>
       <ai-center :page="tool" :tool-name="item.name" :tool-lede="item.text" :records="records" :scopes="scopes" :target="target" :seed="seed"
-        :in-panel="true" @changed="$emit('changed')" @open-source-review="$emit('open-source-review', $event)"
+        :in-panel="true" :compact="embedded" @changed="$emit('changed')" @open-source-review="$emit('open-source-review', $event)"
         @open-record="$emit('open-record', $event)" @use-draft="$emit('use-draft', $event)"></ai-center>
     </aside>`,
   });

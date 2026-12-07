@@ -718,7 +718,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
         <p class="lede">A named set of skills you want switched on together, for example “frontend work”. Applying one only turns on copies that already exist — it never installs or turns anything off.</p>
         <div class="tp-split">
           <section class="tp-list" aria-labelledby="tp-prof-h">
-            <div class="tp-sec-h"><h2 id="tp-prof-h">Saved profiles</h2><button type="button" class="btn btn-soft btn-sm" :disabled="busy" @click="newProfile">New profile</button></div>
+            <div class="tp-sec-h"><h2 id="tp-prof-h">Saved profiles</h2><span class="tp-acts-pair"><button v-if="aiOn" type="button" class="btn btn-line btn-sm" :disabled="busy" @click="$emit('open-ai','ai-profile')">Suggest from a project</button><button type="button" class="btn btn-soft btn-sm" :disabled="busy" @click="newProfile">New profile</button></span></div>
             <template v-if="catalog">
               <p v-if="!Object.keys(catalog.profiles||{}).length" class="tp-empty">No profiles yet. Fill in the profile details to create one.</p>
               <ul class="tp-rows"><li class="v2-tool-row tp-prof" :class="{on: profile.name===name}" v-for="(p,name) in catalog.profiles" :key="name">

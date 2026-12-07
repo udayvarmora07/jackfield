@@ -7,6 +7,32 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-07 — Add to agent: what changes there, and an AI drawer
+
+**[NOTE]** Add to another agent now shows what changes in each agent you tick:
+the settings that agent does not document and the text that names another
+agent's conventions, found on this computer from its own documentation (the
+existing porting-notes lookup with `local_only`, so no AI and no connection).
+With AI assist tracked, "Explain with AI" opens the same tool as a drawer
+inside the same dialog (`jf-ai-panel` with `embedded`; one dialog, one scrim,
+Tab stays inside). The facts are looked up as soon as the tool is idle, so the
+person only sees the "what will be sent" step; opening it sends nothing.
+Escape closes the drawer first and returns focus to the button; Escape again
+closes the dialog; unticking the agent closes the drawer. Below 900px the drawer
+stacks under the dialog. Decision and research: `ui-progress.md` → Round 11.
+
+Same day, the other Round 11 placements. Why didn't it run gains an "Its
+description" block with "Test this description", which opens the trigger test
+as the same kind of drawer (`openDialogDrawer`; the dialog's `aiDrawer` state
+replaces the share-specific one). Profiles gains "Suggest from a project" in its
+header, and Add project shows two optional steps ("Suggest which skills this
+project needs", "Check for contradictions") once the folder checks out; both
+open the existing dock with the folder already filled in. All three appear only
+with AI assist tracked, and opening any of them sends nothing. The install
+review keeps its inline Explain and Second opinion buttons, as built. Not built
+yet: editor Improve with AI, Needs attention items, the inline Connect form and
+removing the Advanced AI group.
+
 ## 2026-12-07 — AI dock on other pages
 
 **[NOTE]** The AI panel also opens as a dock on pages with no side column. The

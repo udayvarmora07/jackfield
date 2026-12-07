@@ -26,8 +26,8 @@
   }
 
   const AiDiagnostic = {
-    props: { copy: Object, agentLabel: String, records: Array, editable: Boolean },
-    emits: ["repair"],
+    props: { copy: Object, agentLabel: String, records: Array, editable: Boolean, aiAvailable: Boolean },
+    emits: ["repair", "test-description"],
     mixins: [confirmedRequest("/api/ai/trigger-test")],
     data() { return { agents: [], consumer: this.copy.record.consumer || "", project: "", report: null,
       prompt: "", wanted: true, trace: null, traceError: "", traceSequence: 0, saved: "" }; },
@@ -100,6 +100,13 @@
           <p v-if="entry?.winner?.path">Suggested copy <code>{{ entry.winner.path }}</code></p>
           <p v-for="(note, i) in report.warnings" :key="i" class="tp-fine">{{ note }}</p>
         </div>
+      </section>
+      <section v-if="copy.description" aria-labelledby="diag-description">
+        <h3 id="diag-description">Its description</h3>
+        <p class="tp-fine">An agent picks a skill by reading this line and nothing else.</p>
+        <p class="diag-desc" translate="no">{{ copy.description }}</p>
+        <div class="tp-acts" v-if="aiAvailable"><button type="button" id="diag-test-description" class="btn btn-line btn-sm" aria-controls="dialog-drawer" @click="$emit('test-description')">Test this description</button>
+          <span class="tp-fine">Opens beside this dialog. Shows what will be sent first.</span></div>
       </section>
       <section aria-labelledby="diag-simulation">
         <h3 id="diag-simulation">Simulate a request</h3>

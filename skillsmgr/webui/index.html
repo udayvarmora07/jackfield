@@ -157,6 +157,14 @@
               <template v-else>A folder inside your home folder.</template></p>
             <p v-if="trackFolderState === 'unavailable'"><button type="button" class="btn btn-line btn-sm" @click="retryTrackCheck">Check folder again</button></p>
             <label class="hl-row"><input type="checkbox" v-model="trackFormProject.show"> Show it in the table now</label>
+            <section v-if="aiOn && trackFolderState === 'valid'" class="trk-ai" aria-labelledby="trk-ai-h">
+              <h2 id="trk-ai-h">Before you add it, optional</h2>
+              <p class="sub">Both read the folder on this computer first. Neither changes anything in it, and each shows what will be sent before it sends.</p>
+              <div class="trk-acts">
+                <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-profile', { seed: trackFormProject.path })">Suggest which skills this project needs</button>
+                <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-conflicts', { seed: trackFormProject.path })">Check for contradictions</button>
+              </div>
+            </section>
             <p v-if="trackFormProject.error || trackFormBlock" id="trk-project-submit-hint" :class="trackFormProject.error ? 'state-note err' : 'ed-hint'" :role="trackFormProject.error ? 'alert' : null">{{ trackFormProject.error || trackFormBlock }}</p>
             <div class="trk-acts"><button type="button" class="btn btn-line" @click="trackFormCancel()">Cancel</button>
               <button type="submit" class="btn btn-ink" :aria-disabled="trackFormReady ? null : 'true'" :aria-describedby="trackFormProject.error || trackFormBlock ? 'trk-project-submit-hint' : null" :disabled="trackFormProject.saving">{{ trackFormProject.saving ? 'Adding…' : 'Add folder' }}</button></div>
@@ -471,7 +479,7 @@
 
     </template>
   </main>
-  <div v-if="aiPanel && !aiPanelInColumn && aiOn" class="jf-ai-dock-host">
+  <div v-if="aiPanel && !aiPanelInColumn && aiOn" class="jf-ai-dock-host" :inert="!!dialog">
     <div v-if="tableNarrow" class="jf-panel-scrim" aria-hidden="true" @click="closeAiPanel()"></div>
     <jf-ai-panel class="jf-ai-dock" :key="aiPanel" :tool="aiPanel" :target="toolTarget" :seed="aiSeed" :records="records" :scopes="scopes"
       :modal="tableNarrow" @close="closeAiPanel()" @changed="refresh()" @open-source-review="openConciseReview($event)"
@@ -480,7 +488,7 @@
 
   <!-- dialog -->
   <div class="scrim" :class="{ 'jf-palette-backdrop': dialog && dialog.commands }" v-if="dialog" @mousedown.self="closeDialog()" @keydown="dialogKeys($event)">
-    <jf-sheet labelled-by="dlg-t" ref="dlg" :class="{ 'jf-palette-sheet': dialog.commands }">
+    <jf-sheet labelled-by="dlg-t" ref="dlg" :class="{ 'jf-palette-sheet': dialog.commands, 'has-drawer': dialog.aiDrawer && aiOn }">
       <div class="dlg-h" :class="{ 'sr-only': dialog.commands }"><h2 id="dlg-t">{{ dialog.createDiscard ? 'Discard this skill draft?' : dialog.title }}</h2></div>
       <div class="dlg-b" v-if="dialog.createDiscard"><p>Your draft will be lost.</p></div>
       <div v-else class="dlg-b" :class="{ 'jf-palette-body': dialog.commands }">
@@ -490,7 +498,7 @@
         <p v-if="dialog.preview" class="trk-preview num">{{ dialog.preview }}</p>
         <details v-if="dialog.names && dialog.names.length" class="trk-more"><summary>{{ dialog.namesLabel }}</summary><ul class="trk-names"><li v-for="n in dialog.names" :key="n" translate="no">{{ n }}</li><li v-if="dialog.namesMore">and {{ dialog.namesMore }} more</li></ul></details>
         <p v-if="dialog.safe" class="trk-safe"><b>{{ dialog.safe }}</b></p>
-        <ai-diagnostic v-if="dialog.diagnosis" :copy="dialog.diagnosis" :agent-label="agentOf(dialog.diagnosis.scope).name" :records="records" :editable="canEdit" @repair="repairAiDiagnosis($event)"></ai-diagnostic>
+        <ai-diagnostic v-if="dialog.diagnosis" :ai-available="aiOn" @test-description="openDialogDrawer({ tool: 'ai-trigger', heading: 'Test this description', target: dialog.diagnosis.record, focusId: 'diag-test-description' })" :copy="dialog.diagnosis" :agent-label="agentOf(dialog.diagnosis.scope).name" :records="records" :editable="canEdit" @repair="repairAiDiagnosis($event)"></ai-diagnostic>
         <template v-if="dialog.aiEdit">
           <p>{{ dialog.aiEdit.name }} in {{ agentOf(dialog.aiEdit.target.scope).name }} <code>{{ dialog.aiEdit.target.path }}</code></p>
           <details v-if="dialog.aiEdit.selectedText" class="tp-more"><summary>Selected text</summary><pre>{{ dialog.aiEdit.selectedText }}</pre></details>
@@ -614,6 +622,23 @@
           </div>
         </div>
         <div class="pick-list" v-if="dialog.picks"><label class="pick" v-for="p in dialog.picks" :key="p.id"><input type="checkbox" :value="p.id" v-model="dialog.chosen"><logo :agent="agentOf(p.id)" size="xs"></logo><span>{{ p.label }}<small>{{ p.path }}</small></span></label></div>
+        <template v-if="dialog.share"><template v-for="id in dialog.chosen" :key="id">
+          <section class="share-facts" v-if="dialog.shareFacts[id]?.state === 'ready'" :aria-labelledby="'share-h-' + id">
+            <h3 :id="'share-h-' + id">What changes in {{ dialog.shareFacts[id].label }}</h3>
+            <ul v-if="dialog.shareFacts[id].facts.length">
+              <li v-for="fact in dialog.shareFacts[id].facts" :key="fact.id">
+                <template v-if="fact.kind === 'frontmatter'">{{ fact.detail }}.</template>
+                <template v-else>It mentions <code translate="no">{{ fact.detail }}</code>.<small v-if="fact.line" class="share-line" translate="no">{{ fact.line }}</small></template>
+              </li>
+            </ul>
+            <p v-else>Nothing in this skill is specific to {{ dialog.shareFacts[id].label }}.</p>
+            <p class="sm-hint">Found on this computer<template v-if="dialog.shareFacts[id].source"> from {{ dialog.shareFacts[id].source }}</template>. No AI was used.</p>
+            <div class="share-ask" v-if="aiOn && dialog.shareFacts[id].facts.length">
+              <button type="button" :id="'share-explain-' + id" class="btn btn-line btn-sm" aria-controls="dialog-drawer" :aria-expanded="dialog.aiDrawer?.agent === id ? 'true' : 'false'" @click="openShareAi(id)">Explain with AI</button>
+              <span class="sm-hint">Suggests a change for each fact. Opens beside this dialog; Add stays here.</span>
+            </div>
+          </section>
+        </template></template>
       </div>
       <div class="dlg-f" v-if="dialog.createDiscard">
         <button type="button" class="btn btn-line" ref="keepCreateDraft" @click="keepCreateDraft()">Keep editing</button>
@@ -621,6 +646,8 @@
       </div>
       <div class="dlg-f" v-else-if="!dialog.commands"><button type="button" class="btn btn-line" @click="closeDialog()">{{ dialog.cancel || 'Cancel' }}</button>
         <button type="button" :class="['btn', dialog.danger ? 'btn-danger' : 'btn-ink']" v-if="dialog.confirm" :disabled="busy || dialog.templateLoading || (dialog.picks && !dialog.chosen.length) || (dialog.form && !!formInvalid)" @click="confirmDialog()">{{ busy ? 'Working…' : dialog.confirm }}</button></div>
+      <jf-ai-panel v-if="dialog.aiDrawer && aiOn" id="dialog-drawer" class="dlg-drawer" :key="dialog.aiDrawer.tool + '|' + dialog.aiDrawer.seed" :tool="dialog.aiDrawer.tool" :heading="dialog.aiDrawer.heading" :embedded="true"
+        :target="dialog.aiDrawer.target" :seed="dialog.aiDrawer.seed" :records="records" :scopes="scopes" @close="closeAiDrawer()" @changed="refresh()"></jf-ai-panel>
     </jf-sheet>
   </div>
 

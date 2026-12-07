@@ -73,7 +73,7 @@
   };
 
   const AiCenter = {
-    props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false } },
+    props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false }, compact: { type: Boolean, default: false } },
     emits: ["changed", "use-draft", "open-source-review", "open-record"],
     data() {
       return {
@@ -369,15 +369,32 @@
         let t = null;
         try { t = JSON.parse(sessionStorage.getItem(HANDOFF) || "null"); sessionStorage.removeItem(HANDOFF); } catch (e) { t = null; }
         if (this.seed && this.page === "ai-ask") this.question = this.seed.slice(0, 500);
+        /* Add project folder: the folder being added is the project to look at. */
+        if (this.seed && this.page === "ai-profile") this.profileProject = this.seed.slice(0, 4096);
+        if (this.seed && this.page === "ai-conflicts") this.conflictsProject = this.seed.slice(0, 4096);
         if (this.target && this.page === "ai-ask") {
           this.question = `Find skills related to ${this.target.name}. ${this.target.description || ''}`.slice(0, 500);
           this.askScope = "all";
         }
         if (this.target && this.page === "ai-port") {
-          const target = this.target, scope = target.scope, name = target.name;
+          const target = this.target, scope = target.scope, name = target.name, agent = this.seed;
+          if (agent) this.portTarget = agent;
           this.scope = scope;
           this.$nextTick(() => {
-            if (this.page === "ai-port" && this.target === target && this.scope === scope && target.scope === scope && target.name === name) this.portName = name;
+            const still = () => this.page === "ai-port" && this.target === target && this.scope === scope && target.scope === scope && target.name === name;
+            if (!still()) return;
+            this.portName = name;
+            /* Opened from Add to agent for one agent: the facts are free, so look them up as soon as the
+             * tool is idle and leave the person only the "what will be sent" step. */
+            if (agent) {
+              const lookup = () => { if (still() && this.portName === name && this.portTarget === agent) this.preview("port", true); };
+              /* The connection settings are part of the request's identity, so wait for them (or their error). */
+              const settled = () => !this.busy && !!(this.settings || this.error);
+              this.$nextTick(() => {
+                if (settled()) return lookup();
+                const stop = this.$watch(settled, (ok) => { if (ok) { stop(); lookup(); } });
+              });
+            }
           });
         }
         if (this.target && ["ai-concise", "ai-explain", "ai-evals", "ai-ablate", "ai-trigger"].includes(this.page)) this.preselectTarget(this.page, this.target);
@@ -779,8 +796,8 @@
 
       <template v-else-if="page==='ai-port'">
         <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
-        <p class="lede">Before copying a skill to another agent: which of its settings that agent does not document, and which parts of its text assume a particular agent. The facts are found without AI; your model only explains them.</p>
-        <section class="card tp-panel" aria-labelledby="ai-po-h">
+        <p v-if="!compact" class="lede">Before copying a skill to another agent: which of its settings that agent does not document, and which parts of its text assume a particular agent. The facts are found without AI; your model only explains them.</p>
+        <section v-if="!(inPanel && seed && ported)" class="card tp-panel" aria-labelledby="ai-po-h">
           <h2 id="ai-po-h">Choose a skill and a target</h2>
           <div class="tp-set">
             <div class="tp-set-row"><label for="ai-scope5"><b>From</b></label><select id="ai-scope5" class="field" v-model="scope"><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }})</option></select></div>
@@ -1097,7 +1114,7 @@
         </section>
       </template>
 
-      <section class="card tp-panel" aria-labelledby="ai-history-h" v-if="configured || pastRuns.length || historyError">
+      <section class="card tp-panel" aria-labelledby="ai-history-h" v-if="!compact && (configured || pastRuns.length || historyError)">
         <header class="tp-panel-h"><h2 id="ai-history-h">Past runs</h2>
           <button class="btn btn-line btn-sm" :disabled="historyBusy" @click="loadRuns()">Refresh past runs</button></header>
         <p class="tp-fine">Latest 20 saved runs across AI tools.</p>

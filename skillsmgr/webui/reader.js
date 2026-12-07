@@ -7,6 +7,7 @@ const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const { api, post, enc } = Domain;
 const Router = Jack.router;
+const { markRaw } = Vue;
 const { join, homePath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter } = Model;
 const { TABLE_WORDS, tableChoice, tableKey, columnScopes, tableWritable, tableSource } = Jack.table;
 
@@ -143,6 +144,17 @@ Jack.feature({
     readerKey() { this.loadReaderView(); },
     readerSnapshotsKey() { this.loadReaderSnapshots(); },
     skill(s) { if (!s && this.edit) this.edit = null; if (s) this.ensureBodies(s.copies); },
+    /* Add to another agent: look up the free facts for each agent as it is ticked, and
+     * close the AI drawer if the agent it explains is unticked. */
+    "dialog.chosen": {
+      deep: true,
+      handler() {
+        const d = this.dialog;
+        if (!d?.share) return;
+        if (d.aiDrawer?.agent && !d.chosen.includes(d.aiDrawer.agent)) this.closeAiDrawer();
+        this.loadShareFacts(d);
+      },
+    },
   },
   methods: {
     readerCopyValue(copy) { return copy ? JSON.stringify([copy.scope, copy.path]) : ""; },
@@ -512,16 +524,49 @@ Jack.feature({
       this.openDialog({ title: p.title, lines: [p.text], how: p.how, paths: s.broken.map((c) => homePath(c.path)), cancel: "Close" });
       return null;
     },
+    /* What changes in an agent that reads this copy: found on this computer from the agent's own
+     * documentation, so it needs no AI and no connection. An agent with no key list simply has none. */
+    async loadShareFacts(d) {
+      for (const id of [...d.chosen]) {
+        if (d.shareFacts[id]) continue;
+        d.shareFacts[id] = { state: "loading" };
+        try {
+          const r = await post("/api/ai/porting-notes", { scope: d.share.scope, name: d.share.name, target: id, local_only: true });
+          if (this.dialog !== d) return;
+          d.shareFacts[id] = { state: "ready", facts: Array.isArray(r.facts) ? r.facts : [], label: r.target_label || id, source: r.source || "" };
+        } catch (error) {
+          if (this.dialog === d) d.shareFacts[id] = { state: "none" };
+        }
+      }
+    },
+    /* The AI step opens as a drawer inside this same dialog, so there is still one dialog and its own buttons stay in view. */
+    openShareAi(id) {
+      const d = this.dialog;
+      if (!d?.share || !this.aiOn || !d.chosen.includes(id)) return;
+      d.aiDrawer = { tool: "ai-port", heading: "Explain the changes", target: d.share.record, seed: id, agent: id, focusId: "share-explain-" + id };
+    },
+    openDialogDrawer({ tool, heading, target, focusId }) {
+      if (!this.dialog || !this.aiOn) return;
+      this.dialog.aiDrawer = { tool, heading, target: markRaw(target), seed: "", agent: "", focusId };
+    },
+    closeAiDrawer() {
+      const open = this.dialog?.aiDrawer;
+      if (!open) return;
+      this.dialog.aiDrawer = null;
+      this.$nextTick(() => document.getElementById(open.focusId)?.focus());
+    },
     openShare() {
       if (!this.shareTargets.length) return;
       const s = this.skill, source = this.refCopy, from = source.scope;
       this.openDialog({
+        share: { name: s.name, scope: from, record: markRaw(source.record) }, shareFacts: {}, aiDrawer: null,
         title: `Add “${s.name}” to another agent`, lines: ["Choose where to copy it. The copy comes from " + this.agentOf(from).name + ". Whether it is on or off, and its supporting files, are copied too."],
         picks: this.shareTargets.map((a) => ({ id: a.id, label: a.name, path: a.path })), chosen: this.shareTargets.length === 1 ? [this.shareTargets[0].id] : [], confirm: "Add",
         onConfirm: (d) => this.change("copy", { sources: [source], scopes: d.chosen, originals: [],
           keys: d.chosen.map((id) => tableKey(s.name, id)),
           message: s.name + " added to " + join(d.chosen.map((id) => this.agentOf(id).name)) + "." }),
       });
+      this.loadShareFacts(this.dialog);
     },
   },
 });

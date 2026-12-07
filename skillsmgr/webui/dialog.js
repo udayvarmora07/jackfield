@@ -70,7 +70,7 @@ Jack.feature({
       this.$nextTick(() => { if (!this.dialog && this.opener && this.opener.isConnected) this.opener.focus(); });
     },
     dialogKeys(e) {
-      if (e.key === "Escape") { e.stopPropagation(); this.closeDialog(); return; }
+      if (e.key === "Escape") { e.stopPropagation(); if (this.dialog?.aiDrawer) this.closeAiDrawer(); else this.closeDialog(); return; }
       if (e.key !== "Tab") return;
       const f = [...(this.$refs.dlg?.$el || this.$refs.dlg).querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], summary")].filter(el=>el.tabIndex!==-1&&el.offsetParent!==null);
       if (!f.length) return;

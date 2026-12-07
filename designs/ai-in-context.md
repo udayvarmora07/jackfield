@@ -147,7 +147,16 @@ with the panel open).
   description. In the editor, with unsaved changes, the panel should say so,
   or ask the user to save first.
 
-## Not drawn yet
+## Dialogs get a drawer, pages get the dock (Round 11, 2026-12-07)
+
+A dialog is one modal, so its AI step opens as a drawer **inside the same dialog** (one scrim, Tab stays inside,
+Escape closes the drawer first and returns focus to the button, Escape again closes the dialog). Boards `TA-47C`
+(Add to agent) and `TA-48` (Why didn't it run) draw it; on a narrow screen the drawer stacks under the dialog. A page
+(Profiles, Add project, install review, Skills, Quality, Where agents look) gets the dock, as built. This replaces
+"draw the steps in place" for dialogs (Round 9, `TA-43`). Boards `TA-49` to `TA-51` draw Profiles, Add project and
+the install review.
+
+## Not drawn yet (before Round 11)
 
 Rows above that have no Round 9 board: Suggest a profile on Profiles and Add
 project, "Explain with AI" on the install review, the contradiction step on
