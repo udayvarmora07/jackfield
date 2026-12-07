@@ -3123,6 +3123,64 @@ async function takeStyleSnapshot(page, label) {
       assert(response.ok());
     }
   });
+  await test('The AI panel connects a service inline and carries on with the tool', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const real = await (await page.request.get(base + '/api/ai/settings')).json();
+    const local = real.providers.find(provider => provider.needs_key === false);
+    assert(local, 'the fixture needs a provider that takes no key');
+    let state = {configured:false, provider:'', model:'', key_source:null};
+    const saved = [];
+    const settings = url => url.pathname === '/api/ai/settings';
+    const fake = route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON();
+        saved.push(body);
+        state = {configured:true, provider:body.provider, model:body.model, key_source:null};
+        return route.fulfill({json:{...real, ...state, base_url:body.base_url}});
+      }
+      return route.fulfill({json:{...real, ...state}});
+    };
+    const modelCalls = [];
+    const watch = request => { if (/\/api\/ai\//.test(request.url()) && request.method() === 'POST' && !/settings/.test(request.url())) modelCalls.push(request.url()); };
+    await page.route(settings, fake);
+    page.on('request', watch);
+    try {
+      await write(true);
+      await go('skill/same-everywhere');
+      const welcome = page.getByRole('button', {name:'Show my skills'});
+      if (await welcome.isVisible()) await welcome.click();
+      await page.getByRole('button', {name:'Shorten with AI', exact:true}).click();
+      const panel = page.locator('.jf-ai-panel');
+      await panel.getByRole('heading', {name:'Connect an AI service', exact:true}).waitFor();
+      const hash = await page.evaluate(() => location.hash);
+      assert.equal(await panel.getByRole('button', {name:'Save and continue', exact:true}).isDisabled(), true);
+      await panel.locator('#ai-prov').selectOption(local.id);
+      await panel.locator('#ai-model').fill('fixture-model');
+      assert.equal(await panel.locator('#ai-key').count(), 0, 'a local provider asks for no key');
+      await panel.getByRole('button', {name:'Save and continue', exact:true}).click();
+      await panel.getByRole('button', {name:'Check what will be sent', exact:true}).waitFor();
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].provider, local.id);
+      assert.equal(saved[0].model, 'fixture-model');
+      assert.equal('api_key' in saved[0], false);
+      assert.equal(await page.evaluate(() => location.hash), hash, 'connecting must not leave the page');
+      await panel.getByText('Connected. Check what will be sent next.', {exact:false}).waitFor();
+      assert(await page.evaluate(() => document.activeElement?.id?.startsWith('jf-ai-title')));
+      assert.deepEqual(modelCalls, [], 'connecting sends nothing to the model');
+    } finally {
+      page.off('request', watch);
+      await page.unroute(settings, fake);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
   await test('Trash explains library-only emptying and limits large lists', async () => {
     const trashRoute = url => url.pathname === '/api/trash' && !url.searchParams.has('scope');
     const agentTrashRoute = url => url.pathname === '/api/trash' && url.searchParams.has('scope');
@@ -4392,10 +4450,14 @@ async function takeStyleSnapshot(page, label) {
     await page.route(match, unconfigured);
     try {
       await go('advanced/ai-concise');
-      const link = page.getByRole('link', {name:'Open Connection', exact:true});
+      // The connection form is inline now: the filled button must stay readable, and Settings is one link away.
+      const more = page.getByRole('link', {name:'More settings', exact:true});
+      await more.waitFor();
+      assert.equal(await more.getAttribute('href'), '#/advanced/ai-settings');
+      const link = page.getByRole('button', {name:'Save and continue', exact:true});
       await link.waitFor();
-      assert.equal(await link.evaluate(element => element.tagName), 'A');
-      assert.equal(await link.getAttribute('href'), '#/advanced/ai-settings');
+      await page.locator('#ai-prov').selectOption({index:1});
+      await page.waitForFunction(() => !document.querySelector('.ai-off .btn-ink').disabled);
       for (const [width, height] of [[1280,900], [390,844]]) {
         await page.setViewportSize({width, height});
         for (const mode of ['light', 'dark']) {

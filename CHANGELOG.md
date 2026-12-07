@@ -27,6 +27,10 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   with AI assist on offers "Ask AI to judge" or "Fit with AI" in the side panel,
   with the pair already chosen. These items are not counted in "to go", and
   "Skip for now" lasts for the session.
+- When AI assist is on but no service is connected, the AI panel opens on a short
+  "Connect an AI service" form (provider, model, endpoint, key and spending caps)
+  instead of sending you to Settings. Saving carries straight on to the tool's
+  "what will be sent" step; nothing is sent to the model.
 
 ### Fixed
 

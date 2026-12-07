@@ -64,8 +64,7 @@ records, not additional live work.
   run ("Test this description"); Profiles and Add project open the dock. The
   editor Improve with AI fills the Description field (saved with the editor's Save).
   Needs attention lists overlap pairs and an over-budget Claude Code listing under
-  "Worth a look", with Ask AI to judge and Fit with AI. Still outstanding: an inline Connect
-  form in the panel, the
+  "Worth a look", with Ask AI to judge and Fit with AI. The panel's inline Connect form is built. Still outstanding: the
   navigation changes (the Advanced AI group and its redirects) and
   acceptance checks are still outstanding.
 - [x] Design every remaining page on the canvas (Round 7, 2026-11-30, canvas

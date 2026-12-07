@@ -8,7 +8,26 @@
   const scopeChoice = (s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id });
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
   const HANDOFF = window.JackfieldPrefs.keys.aiTarget;
-  const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
+  /* The connection fields, shared by Settings and the inline "Connect an AI service" form. They are never on screen together. */
+const CONNECT_FIELDS = `<div class="tp-set" v-if="settings">
+            <div class="tp-set-row"><label for="ai-prov"><b>Provider</b><small>Anthropic, any OpenAI-compatible service, or a model running on this computer.</small></label>
+              <select id="ai-prov" class="field" v-model="form.provider" @change="pickProvider()"><option value="">Choose…</option><option v-for="p in settings.providers" :key="p.id" :value="p.id">{{ p.label }}</option></select></div>
+            <div class="tp-set-row" v-if="form.provider"><label for="ai-model"><b>Model</b><small>The exact model id your provider uses.</small></label>
+              <span><input id="ai-model" class="field" v-model.trim="form.model" list="ai-models" autocomplete="off" spellcheck="false"><datalist id="ai-models"><option v-for="m in (provider && provider.suggested_models) || []" :key="m" :value="m"></option></datalist></span></div>
+            <div class="tp-set-row" v-if="form.provider"><label for="ai-base"><b>Endpoint</b><small>Must be https, or http on this computer only.</small></label>
+              <input id="ai-base" class="field tp-mono" v-model.trim="form.base_url" autocomplete="off" spellcheck="false"></div>
+            <div class="tp-set-row" v-if="form.provider && (!provider || provider.needs_key || form.provider==='custom')"><label for="ai-key"><b>API key</b>
+                <small v-if="settings.key_source==='settings' && settings.provider===form.provider">A key ending {{ settings.key_hint }} is stored. {{ connectionEndpointChanged ? 'Saving a different endpoint removes it.' : 'Leave blank to keep it.' }}</small>
+                <small v-else-if="settings.key_source && settings.key_source.startsWith('env:') && settings.provider===form.provider">Using {{ settings.key_source.slice(4) }} from the environment; it takes precedence.</small>
+                <small v-else-if="provider && provider.env.length">Or set {{ provider.env.join(' / ') }} before starting the app, and leave this blank.</small></label>
+              <input id="ai-key" class="field tp-mono" type="password" v-model="form.api_key" autocomplete="off" spellcheck="false" placeholder="Paste key"></div>
+            <div class="tp-set-row"><label for="ai-run"><b>Cap per run</b><small>Input tokens one test may send. A run that would exceed it is refused before anything is sent.</small></label>
+              <span class="ai-cap"><input id="ai-run" class="field num" type="number" min="1000" step="1000" v-model="form.max_run_tokens" aria-describedby="ai-run-v"><small id="ai-run-v" class="tp-fine">{{ fmt(form.max_run_tokens) }} tokens</small></span></div>
+            <div class="tp-set-row"><label for="ai-day"><b>Cap per day</b><small>Today so far: {{ fmt(usage && usage.input_tokens) }} input tokens in {{ fmt(usage && usage.calls) }} calls.</small></label>
+              <span class="ai-cap"><input id="ai-day" class="field num" type="number" min="1000" step="1000" v-model="form.max_day_tokens" aria-describedby="ai-day-v"><small id="ai-day-v" class="tp-fine">{{ fmt(form.max_day_tokens) }} tokens</small></span></div>
+          </div>`;
+
+const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
 
   /* Every panel that can send a request to the model, in one table. body(v,
    * estimate, local) is the request; `estimate`/`result` name the fields that
@@ -75,7 +94,7 @@
   const AiCenter = {
     props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false }, compact: { type: Boolean, default: false },
       fillDescription: { type: Boolean, default: false }, descriptionUnsaved: { type: Boolean, default: false }, fieldDescription: { type: String, default: "" } },
-    emits: ["changed", "use-draft", "open-source-review", "open-record", "use-description"],
+    emits: ["changed", "use-draft", "open-source-review", "open-record", "use-description", "connected"],
     data() {
       return {
         settings: null, form: { provider: "", model: "", base_url: "", api_key: "", max_run_tokens: 300000, max_day_tokens: 2000000 },
@@ -471,6 +490,14 @@
         if (this.form.api_key === (body.api_key || "")) this.form.api_key = "";
         this.note = "Saved.";
       },
+      /* The inline form: save the connection, and when that makes the service usable carry on with the tool. */
+      async connectHere() {
+        await this.save();
+        if (!this.configured) return;
+        this.note = "Connected. Check what will be sent next.";
+        this.$emit("connected");
+        if (!this.inPanel) this.$nextTick(() => document.getElementById("h1")?.focus());
+      },
       async clearKey() {
         this.clearConnectionResult();
         const s = await this.guard(() => post("/api/ai/settings", { clear_key: true }));
@@ -576,23 +603,7 @@
         <section class="card tp-panel" aria-labelledby="ai-conn-h">
           <header class="tp-panel-h"><h2 id="ai-conn-h">Model connection</h2>
             <span class="pill">{{ connectionStatus }}</span></header>
-          <div class="tp-set" v-if="settings">
-            <div class="tp-set-row"><label for="ai-prov"><b>Provider</b><small>Anthropic, any OpenAI-compatible service, or a model running on this computer.</small></label>
-              <select id="ai-prov" class="field" v-model="form.provider" @change="pickProvider()"><option value="">Choose…</option><option v-for="p in settings.providers" :key="p.id" :value="p.id">{{ p.label }}</option></select></div>
-            <div class="tp-set-row" v-if="form.provider"><label for="ai-model"><b>Model</b><small>The exact model id your provider uses.</small></label>
-              <span><input id="ai-model" class="field" v-model.trim="form.model" list="ai-models" autocomplete="off" spellcheck="false"><datalist id="ai-models"><option v-for="m in (provider && provider.suggested_models) || []" :key="m" :value="m"></option></datalist></span></div>
-            <div class="tp-set-row" v-if="form.provider"><label for="ai-base"><b>Endpoint</b><small>Must be https, or http on this computer only.</small></label>
-              <input id="ai-base" class="field tp-mono" v-model.trim="form.base_url" autocomplete="off" spellcheck="false"></div>
-            <div class="tp-set-row" v-if="form.provider && (!provider || provider.needs_key || form.provider==='custom')"><label for="ai-key"><b>API key</b>
-                <small v-if="settings.key_source==='settings' && settings.provider===form.provider">A key ending {{ settings.key_hint }} is stored. {{ connectionEndpointChanged ? 'Saving a different endpoint removes it.' : 'Leave blank to keep it.' }}</small>
-                <small v-else-if="settings.key_source && settings.key_source.startsWith('env:') && settings.provider===form.provider">Using {{ settings.key_source.slice(4) }} from the environment; it takes precedence.</small>
-                <small v-else-if="provider && provider.env.length">Or set {{ provider.env.join(' / ') }} before starting the app, and leave this blank.</small></label>
-              <input id="ai-key" class="field tp-mono" type="password" v-model="form.api_key" autocomplete="off" spellcheck="false" placeholder="Paste key"></div>
-            <div class="tp-set-row"><label for="ai-run"><b>Cap per run</b><small>Input tokens one test may send. A run that would exceed it is refused before anything is sent.</small></label>
-              <span class="ai-cap"><input id="ai-run" class="field num" type="number" min="1000" step="1000" v-model="form.max_run_tokens" aria-describedby="ai-run-v"><small id="ai-run-v" class="tp-fine">{{ fmt(form.max_run_tokens) }} tokens</small></span></div>
-            <div class="tp-set-row"><label for="ai-day"><b>Cap per day</b><small>Today so far: {{ fmt(usage && usage.input_tokens) }} input tokens in {{ fmt(usage && usage.calls) }} calls.</small></label>
-              <span class="ai-cap"><input id="ai-day" class="field num" type="number" min="1000" step="1000" v-model="form.max_day_tokens" aria-describedby="ai-day-v"><small id="ai-day-v" class="tp-fine">{{ fmt(form.max_day_tokens) }} tokens</small></span></div>
-          </div>
+          ${CONNECT_FIELDS}
           <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !form.provider || !form.model" @click="save()">Save</button>
             <button class="btn btn-line" :disabled="busy || !configured || connectionDirty" @click="testConnection()">Test connection</button>
             <button class="btn btn-line" v-if="settings && settings.key_source==='settings'" :disabled="busy" @click="clearKey()">Remove stored key</button>
@@ -616,13 +627,14 @@
         <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName || 'AI assist' }}</h1>
         <p class="lede">{{ toolLede }}</p>
         <section class="card tp-panel ai-off" aria-labelledby="ai-off-h">
-          <h2 id="ai-off-h">Connect a model to use this tool</h2>
-          <ol class="ai-steps">
-            <li><b>Connect a model</b><span>Your own Anthropic or OpenAI-compatible key, or a model running on this computer. Set spending caps at the same time.</span></li>
-            <li><b>Check what would be sent</b><span>Every run first shows exactly what leaves this computer and its token estimate. Nothing is sent at this step.</span></li>
-            <li><b>Send and review</b><span>Results are shown beside your own files; nothing is changed until you apply it.</span></li>
-          </ol>
-          <div class="tp-acts"><a class="btn btn-ink" href="#/advanced/ai-settings">Open Connection</a></div></section>
+          <h2 id="ai-off-h">Connect an AI service</h2>
+          <p class="tp-fine">Your own Anthropic or OpenAI-compatible key, or a model running on this computer. Nothing is sent until you check what a request will send and confirm it.</p>
+          ${CONNECT_FIELDS}
+          <p class="ai-warn" role="note"><ic name="warn"></ic><span><b>This app has no login.</b> Any program on this computer could use a stored key up to these caps, so keep them low.</span></p>
+          <p v-if="settings.provider" class="tp-fine">Saved, but it still needs an API key before it can be used.</p>
+          <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !form.provider || !form.model" @click="connectHere()">Save and continue</button>
+            <a class="btn btn-line" href="#/advanced/ai-settings">More settings</a></div>
+        </section>
       </template>
 
       <template v-else-if="page==='ai-trigger'">

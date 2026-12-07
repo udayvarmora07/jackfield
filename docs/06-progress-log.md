@@ -33,6 +33,19 @@ review keeps its inline Explain and Second opinion buttons, as built. Not built
 yet: Needs attention items, the inline Connect form and removing the Advanced AI
 group.
 
+## 2026-12-07 — AI panel: inline Connect form
+
+**[NOTE]** When AI assist is tracked but no service is connected, the panel (and
+the Advanced tool pages) show "Connect an AI service" with the same fields as
+Settings → provider, model, endpoint, key and the two spending caps (one shared
+block, `CONNECT_FIELDS` in `ai-center.js`, never on screen together) plus the
+"this app has no login" note, and "Save and continue" (`connectHere`). It posts
+the existing `POST /api/ai/settings`; when that makes the service usable the
+panel moves focus to its heading and says "Connected. Check what will be sent
+next." A local provider needs no key. "More settings" still links to Settings.
+The old "Open Connection" card is gone. No new route, Store method or schema
+change. Not built yet: removing the Advanced AI group.
+
 ## 2026-12-07 — Needs attention: Worth a look
 
 **[NOTE]** Needs attention has a "Worth a look" group after "To fix". It reads

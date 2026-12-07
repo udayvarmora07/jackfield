@@ -1027,7 +1027,9 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   and lists near-duplicate pairs and an over-budget Claude Code listing under
   "Worth a look" (free evidence, not counted in "to go"); with AI on, "Ask AI to
   judge" opens `ai-overlap` with the pair chosen and "Fit with AI" opens
-  `ai-budget`.
+  `ai-budget`. An AI tool with no service connected shows an inline "Connect an AI
+  service" form (the Settings fields, via `POST /api/ai/settings`) and carries on
+  to its "what will be sent" step once saved.
 - **Honesty rules** (`model.js`): there is no version order, so a skill whose
   copies differ is "Copies differ" and the reference copy is the content most
   copies hold. Needs attention asks which copy to use when there is a tie.
