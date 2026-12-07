@@ -7,6 +7,20 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-07 — Advanced AI group removed; AI service in Settings
+
+**[NOTE]** Last of the Round 9 navigation changes (boards TA-39 and TA-40).
+`advancedDirectory` is `advancedGroups` without the `ai` group; `advancedGroups`
+itself stays whole because `offGroupName` and the tool shell read it. Advanced
+shows `aiHomes` as a "Looking for the AI tools?" map (AI assist tracked only,
+filtered by the same search). The `ai-settings` page renders inside Settings as a
+section (`section` prop: no h1, no lede, h2 "AI service"), and every link that
+pointed at `#/advanced/ai-settings` now points at `#/settings`. Old routes, the
+palette and the tool pages are unchanged, so nothing bookmarked breaks. The skill
+page gains "Check for overlap" (seeds the first skill). No new route, Store method
+or schema change. Differences from TA-40: the map rows follow what was built, and
+the left nav on a tool page keeps its collapsed AI group.
+
 ## 2026-12-07 — Add to agent: what changes there, and an AI drawer
 
 **[NOTE]** Add to another agent now shows what changes in each agent you tick:

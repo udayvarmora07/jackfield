@@ -155,7 +155,7 @@
     template: `
     <section v-if="reviewId" class="ai-brief" aria-label="AI briefing">
       <div class="tp-panel-h"><h3>Explain with AI <small class="tp-count">your own key · advisory</small></h3>
-        <a v-if="configured===false" class="btn btn-line btn-sm" href="#/advanced/ai-settings">Set up AI</a>
+        <a v-if="configured===false" class="btn btn-line btn-sm" href="#/settings">Set up AI</a>
         <button v-else-if="!estimate && !brief" class="btn btn-line btn-sm" :disabled="busy || configured===null" @click="run(true)">Explain this change</button></div>
       <p v-if="error" class="v2-tool-error" role="alert">{{ error }}</p>
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working…</p>

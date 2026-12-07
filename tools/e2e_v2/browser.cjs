@@ -3181,6 +3181,65 @@ async function takeStyleSnapshot(page, label) {
       assert(response.ok());
     }
   });
+  await test('Advanced has no AI group: a map says where each AI tool lives, and Settings holds the AI service', async () => {
+    const endpoint = base + '/api/tracking';
+    const aiSettings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    await page.route(aiSettings, configured);
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    try {
+      await write(true);
+      await go('advanced');
+      const map = page.getByRole('region', {name:'Looking for the AI tools?'});
+      await map.waitFor();
+      assert.equal(await page.locator('#advanced-group-ai').count(), 0, 'no AI assist group in the directory');
+      assert.equal(await page.locator('a[href^="#/advanced/ai-"]').count(), 0, 'no AI tool page is listed here');
+      assert.equal(await map.getByRole('link', {name:'Settings, under AI service'}).getAttribute('href'), '#/settings');
+      assert.equal(await map.getByRole('link', {name:'New skill', exact:true}).getAttribute('href'), '#/new');
+      assert.equal(await map.getByRole('link', {name:'Quality', exact:true}).first().getAttribute('href'), '#/advanced/quality');
+      // Searching for an AI tool by name still finds where it lives.
+      await page.locator('#tp-dir-query').fill('budget');
+      assert.equal(await map.locator('li').count(), 1);
+      assert((await map.innerText()).includes('Fit the listing budget'));
+      await page.locator('#tp-dir-query').fill('');
+      // The connection lives in Settings.
+      await map.getByRole('link', {name:'Settings, under AI service'}).click();
+      await page.getByRole('heading', {name:'AI service', exact:true}).waitFor();
+      await page.locator('#ai-prov').waitFor();
+      // Every old address still opens its tool.
+      await go('advanced/ai-trigger');
+      await page.getByRole('heading', {name:'Trigger test', exact:true}).waitFor();
+      // A skill's page can compare it with another skill.
+      await go('skill/same-everywhere');
+      const welcome = page.getByRole('button', {name:'Show my skills'});
+      if (await welcome.isVisible()) await welcome.click();
+      await page.getByText('AI maintenance', {exact:true}).click();
+      await page.getByRole('button', {name:'Check for overlap', exact:true}).click();
+      await page.locator('.jf-ai-panel').getByRole('heading', {name:'Overlap check', exact:true}).waitFor();
+      assert.equal(await page.locator('.jf-ai-panel select[aria-label="First skill"]').inputValue(), 'same-everywhere');
+      // With AI assist off there is no map and no AI service section.
+      await write(false);
+      await go('advanced');
+      await page.getByRole('heading', {name:'Advanced', exact:true}).waitFor();
+      assert.equal(await page.getByRole('region', {name:'Looking for the AI tools?'}).count(), 0);
+      await go('settings');
+      await page.getByRole('heading', {name:'Appearance', exact:true}).waitFor();
+      assert.equal(await page.getByRole('heading', {name:'AI service', exact:true}).count(), 0);
+    } finally {
+      await page.unroute(aiSettings, configured);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
   await test('Trash explains library-only emptying and limits large lists', async () => {
     const trashRoute = url => url.pathname === '/api/trash' && !url.searchParams.has('scope');
     const agentTrashRoute = url => url.pathname === '/api/trash' && url.searchParams.has('scope');
@@ -4453,7 +4512,7 @@ async function takeStyleSnapshot(page, label) {
       // The connection form is inline now: the filled button must stay readable, and Settings is one link away.
       const more = page.getByRole('link', {name:'More settings', exact:true});
       await more.waitFor();
-      assert.equal(await more.getAttribute('href'), '#/advanced/ai-settings');
+      assert.equal(await more.getAttribute('href'), '#/settings');
       const link = page.getByRole('button', {name:'Save and continue', exact:true});
       await link.waitFor();
       await page.locator('#ai-prov').selectOption({index:1});
@@ -4556,12 +4615,14 @@ async function takeStyleSnapshot(page, label) {
     await go('advanced');
     const screen=page.locator('.jf-advanced');
     await screen.getByRole('heading',{name:'Advanced',exact:true}).waitFor();
-    for(const name of ['Add skills','Check my setup','AI assist','Settings','Write','Test','Shorten','Find conflicts'])
+    for(const name of ['Add skills','Check my setup','Settings','Looking for the AI tools?'])
       assert(await screen.getByRole('heading',{name,exact:true}).isVisible(),name);
     const links=screen.getByRole('link');
-    for(const id of ['install','instances','profiles','templates','quality','workspaces','source-update','doctor','ai-settings','ai-ask','ai-draft','ai-concise','ai-profile','ai-trigger','ai-improve','ai-budget','ai-evals','ai-ablate','ai-conflicts','ai-overlap','ai-explain','ai-port'])
-      assert.equal(await screen.locator(`a[href="#/advanced/${id}"]`).count(),1,id);
-    assert.equal(await screen.locator('a[href="#/settings"]').count(),1);
+    for(const id of ['install','instances','profiles','templates','quality','workspaces','source-update','doctor'])
+      assert.equal(await screen.locator(`a.jf-advanced-tool[href="#/advanced/${id}"]`).count(),1,id);
+    for(const id of ['ai-settings','ai-ask','ai-draft','ai-concise','ai-profile','ai-trigger','ai-improve','ai-budget','ai-evals','ai-ablate','ai-conflicts','ai-overlap','ai-explain','ai-port'])
+      assert.equal(await screen.locator(`a[href="#/advanced/${id}"]`).count(),0,id);
+    assert.equal(await screen.locator('a.jf-advanced-tool[href="#/settings"]').count(),1);
     assert.equal(await screen.locator('a[href="#/settings/tracking"]').count(),1);
     const search=page.getByRole('searchbox',{name:'Find a tool',exact:true});
     await search.fill('  INDEX   maintenance  ');
@@ -4584,15 +4645,13 @@ async function takeStyleSnapshot(page, label) {
   await test('Advanced uses the destination names and explains tests in plain language', async () => {
     await go('advanced');
     const screen = page.locator('.jf-advanced');
-    const places = screen.getByRole('link', {name:/^Where agents look/});
+    const places = screen.locator('a.jf-advanced-tool[href="#/advanced/workspaces"]');
     await places.click();
     await page.getByRole('heading', {name:'Where agents look', exact:true}).waitFor();
     await go('advanced');
-    await screen.getByText(/compare how often your model picks each skill/).waitFor();
-    await screen.getByText(/run the same requests with and without a skill/i).waitFor();
     assert.doesNotMatch(await screen.innerText(), /selection rates|assertions/);
-    await screen.getByRole('link', {name:/^Connection/}).click();
-    await page.getByRole('heading', {name:'Connection', exact:true}).waitFor();
+    await screen.getByRole('link', {name:'Settings, under AI service', exact:true}).click();
+    await page.getByRole('heading', {name:'Settings', exact:true}).waitFor();
   });
   await test('Advanced group switches guard direct routes and Doctor reads real evidence',async()=>{
     const endpoint=base+'/api/tracking';

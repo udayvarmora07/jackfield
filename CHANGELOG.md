@@ -32,6 +32,12 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   instead of sending you to Settings. Saving carries straight on to the tool's
   "what will be sent" step; nothing is sent to the model.
 
+- Advanced no longer has an "AI assist" group. With AI assist on, a short "Looking
+  for the AI tools?" list says where each one now lives (the editor, a skill's
+  page, Needs attention, Quality, Profiles, Where agents look), and the AI service
+  settings are a section of Settings. Bookmarks to the old AI tool pages and the
+  command palette still work. A skill's page also has "Check for overlap".
+
 ### Fixed
 
 - New skill creation can retry remaining destinations after a failed agent is

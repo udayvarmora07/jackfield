@@ -14,7 +14,7 @@ window.Jackfield.register((app) => {
       allGroupsOff() { return this.trackingReady && !this.trackingError && window.SkillsV2Model.toolGroups.every((group) => !window.SkillsV2Model.toolGroupAvailable(this.groupsOn, group.key)); },
       matchingGroups() {
         const { wordsOf, matches } = window.Jackfield.palette, terms = wordsOf(this.query);
-        return window.SkillsV2Model.advancedGroups
+        return window.SkillsV2Model.advancedDirectory
           .filter((group) => group.key === "settings" || (this.trackingReady && !this.trackingError && window.SkillsV2Model.toolGroupAvailable(this.groupsOn, group.key)))
           .map((group) => ({
             ...group,
@@ -26,9 +26,16 @@ window.Jackfield.register((app) => {
             })).filter((section) => section.items.length),
           })).filter((group) => group.sections.length);
       },
-      groupCount() { return window.SkillsV2Model.advancedGroups.length; },
+      groupCount() { return window.SkillsV2Model.advancedDirectory.length; },
+      /* The AI actions have no group here. This map says where each one lives, and the search finds them by name. */
+      aiMapShown() { return this.trackingReady && !this.trackingError && window.SkillsV2Model.toolGroupAvailable(this.groupsOn, "ai"); },
+      aiMap() {
+        if (!this.aiMapShown) return [];
+        const { wordsOf, matches } = window.Jackfield.palette, terms = wordsOf(this.query);
+        return window.SkillsV2Model.aiHomes.filter((row) => matches([row.tools, "AI", ...row.places.map((place) => place.label)].join(" "), terms));
+      },
       matchingCount() {
-        return this.matchingGroups.reduce((total, group) => total + group.sections.reduce((n, section) => n + section.items.length, 0), 0);
+        return this.aiMap.length + this.matchingGroups.reduce((total, group) => total + group.sections.reduce((n, section) => n + section.items.length, 0), 0);
       },
     },
     methods: {
@@ -61,6 +68,16 @@ window.Jackfield.register((app) => {
               <span><strong>{{ item.name }}</strong><small>{{ item.text }}</small></span>
             </a>
           </div>
+        </section>
+        <section v-if="aiMap.length" class="jf-advanced-group jf-advanced-ai-map" aria-labelledby="advanced-ai-map">
+          <h2 id="advanced-ai-map">Looking for the AI tools?</h2>
+          <p class="jf-advanced-group-description">They sit next to what they help, so you don’t have to come here and choose the skill again. Searching for one by name still finds it.</p>
+          <ul>
+            <li v-for="row in aiMap" :key="row.tools">
+              <strong>{{ row.tools }}</strong>
+              <span class="jf-advanced-places"><template v-for="(place, index) in row.places" :key="place.label"><span v-if="index" aria-hidden="true"> · </span><a v-if="place.href" :href="place.href">{{ place.label }}</a><span v-else>{{ place.label }}</span></template></span>
+            </li>
+          </ul>
         </section>
         <p v-if="!matchingCount" class="jf-advanced-empty">Try a tool name or a task, such as “profile” or “registry”.</p>
       </div>

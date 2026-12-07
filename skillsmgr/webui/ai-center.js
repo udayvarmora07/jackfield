@@ -93,7 +93,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
 
   const AiCenter = {
     props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false }, compact: { type: Boolean, default: false },
-      fillDescription: { type: Boolean, default: false }, descriptionUnsaved: { type: Boolean, default: false }, fieldDescription: { type: String, default: "" } },
+      fillDescription: { type: Boolean, default: false }, section: { type: Boolean, default: false }, descriptionUnsaved: { type: Boolean, default: false }, fieldDescription: { type: String, default: "" } },
     emits: ["changed", "use-draft", "open-source-review", "open-record", "use-description", "connected"],
     data() {
       return {
@@ -397,7 +397,9 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           const target = this.target, scope = target.scope, seed = this.seed;
           this.scope = scope;
           this.$nextTick(() => {
-            if (this.page !== "ai-overlap" || this.target !== target || this.scope !== scope || !seed) return;
+            if (this.page !== "ai-overlap" || this.target !== target || this.scope !== scope) return;
+            /* Opened from a skill's own page: that skill is the first of the two to compare. */
+            if (!seed) { if (target.name && !this.pairA) this.pairA = target.name; return; }
             try {
               const pair = JSON.parse(seed);
               if (Array.isArray(pair) && pair.length === 2 && pair.every((name) => typeof name === "string")) this.pairs = [pair];
@@ -598,10 +600,10 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working… model calls can take a minute.</p>
 
       <template v-if="page==='ai-settings'">
-        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
-        <p class="lede">Connect your own model to test and improve how agents pick your skills. Off until you choose a provider.</p>
+        <h1 v-if="!inPanel && !section" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p v-if="!section" class="lede">Connect your own model to test and improve how agents pick your skills. Off until you choose a provider.</p>
         <section class="card tp-panel" aria-labelledby="ai-conn-h">
-          <header class="tp-panel-h"><h2 id="ai-conn-h">Model connection</h2>
+          <header class="tp-panel-h"><h2 id="ai-conn-h">{{ section ? 'AI service' : 'Model connection' }}</h2>
             <span class="pill">{{ connectionStatus }}</span></header>
           ${CONNECT_FIELDS}
           <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !form.provider || !form.model" @click="save()">Save</button>
@@ -633,7 +635,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           <p class="ai-warn" role="note"><ic name="warn"></ic><span><b>This app has no login.</b> Any program on this computer could use a stored key up to these caps, so keep them low.</span></p>
           <p v-if="settings.provider" class="tp-fine">Saved, but it still needs an API key before it can be used.</p>
           <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !form.provider || !form.model" @click="connectHere()">Save and continue</button>
-            <a class="btn btn-line" href="#/advanced/ai-settings">More settings</a></div>
+            <a class="btn btn-line" href="#/settings">More settings</a></div>
         </section>
       </template>
 
@@ -816,7 +818,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
             <small v-if="opinionFor(i)"><span :class="['pill', opinionLabel(opinionFor(i).opinion)[0]]">{{ opinionLabel(opinionFor(i).opinion)[1] }}</span> {{ opinionFor(i).why }}<template v-if="opinionFor(i).quote"> · quotes <span class="tp-mono">{{ opinionFor(i).file }}</span>: “{{ opinionFor(i).quote }}”</template></small></span></li></ul>
           <p v-if="explained.findings_total > explained.findings_shown" class="tp-fine">Showing the first {{ explained.findings_shown }} of {{ explained.findings_total }} findings.</p>
           <template v-if="!explained.clean && !explained.opinions">
-            <p v-if="!configured" class="tp-fine">For an optional second opinion, <a href="#/advanced/ai-settings">connect a model</a>.</p>
+            <p v-if="!configured" class="tp-fine">For an optional second opinion, <a href="#/settings">connect a model</a>.</p>
             <div v-else-if="!previewCurrent('explain')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('explain')">Preview AI request</button></div>
             <ai-confirm v-else :estimate="explainEstimate" :busy="busy" label="" no-cancel send="Send for a second opinion" @send="send('explain')">
               <p class="tp-fine">About {{ fmt(explainEstimate.run.estimated_input_tokens) }} tokens to {{ explainEstimate.run.model }} at <code>{{ explainEstimate.destination }}</code>.</p>
@@ -845,7 +847,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           <ul v-if="ported.facts.length" class="tp-rows"><li v-for="f in ported.facts" :key="f.id" class="v2-tool-row"><span class="tp-row-main"><strong>{{ f.kind==='frontmatter' ? 'Setting' : 'Text' }}: {{ f.detail }}</strong><small v-if="f.line" class="tp-mono">{{ f.line }}</small>
             <small v-for="n in (ported.notes||[]).filter(n => n.fact===f.id)" :key="n.fact + n.suggestion">{{ n.explanation }} <b>Suggestion:</b> {{ n.suggestion }}</small></span></li></ul>
           <template v-if="!ported.portable && !ported.notes">
-            <p v-if="!configured" class="tp-fine">For optional explanations, <a href="#/advanced/ai-settings">connect a model</a>.</p>
+            <p v-if="!configured" class="tp-fine">For optional explanations, <a href="#/settings">connect a model</a>.</p>
             <div v-else-if="!previewCurrent('port')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('port')">Preview AI request</button></div>
             <ai-confirm v-else :estimate="portEstimate" :busy="busy" label="" no-cancel send="Send and explain" @send="send('port')">
               <p class="tp-fine">About {{ fmt(portEstimate.run.estimated_input_tokens) }} tokens to {{ portEstimate.run.model }} at <code>{{ portEstimate.destination }}</code>.</p>
@@ -1024,7 +1026,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
             <div class="tp-set-row"><label for="ai-cfv"><b>Votes per pair</b><small>Each pair is always asked in both orders. A third vote catches answers that flip between runs; every vote must agree.</small></label><select id="ai-cfv" class="field" v-model.number="conflictsVotes" @change="cancel('conflicts')"><option :value="2">2 (both orders)</option><option :value="3">3 (both orders and a repeat)</option></select></div>
           </div>
           <div v-if="configured && conflictsReport.candidates.length && !previewCurrent('conflicts')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('conflicts')">Ask your model to judge…</button></div>
-          <p v-else-if="!configured && conflictsReport.candidates.length" class="tp-fine">To have a model judge these pairs, <a href="#/advanced/ai-settings">choose one in Connection</a>.</p>
+          <p v-else-if="!configured && conflictsReport.candidates.length" class="tp-fine">To have a model judge these pairs, <a href="#/settings">choose one in Connection</a>.</p>
           <ai-confirm v-if="previewCurrent('conflicts') && conflictsEstimate.status==='estimate'" :estimate="conflictsEstimate" :busy="busy" send="Send and judge" @send="send('conflicts')" @cancel="cancel('conflicts')">
             <p class="tp-fine">At most about {{ fmt(conflictsEstimate.run.estimated_input_tokens) }} tokens to {{ conflictsEstimate.run.model }}.</p>
           </ai-confirm>

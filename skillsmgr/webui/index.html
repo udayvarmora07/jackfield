@@ -403,7 +403,7 @@
                 </div>
               </details></div>
               <div v-if="refCopy"><details class="paths"><summary>AI maintenance</summary>
-                <div class="tp-acts"><button type="button" class="btn btn-line btn-sm" @click="openAiDiagnosis()">Test a prompt or trace</button><button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find related skills</button><button type="button" class="btn btn-line btn-sm" v-if="refCopy.state === 'on'" @click="openAiPanel('ai-port')">Check agent compatibility</button><a class="tp-link" href="#/advanced/ai-overlap">Check collection overlap</a><a class="tp-link" href="#/advanced/ai-profile">Suggest a project profile</a></div>
+                <div class="tp-acts"><button type="button" class="btn btn-line btn-sm" @click="openAiDiagnosis()">Test a prompt or trace</button><button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find related skills</button><button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-overlap')">Check for overlap</button><button type="button" class="btn btn-line btn-sm" v-if="refCopy.state === 'on'" @click="openAiPanel('ai-port')">Check agent compatibility</button><a class="tp-link" href="#/advanced/ai-overlap">Check collection overlap</a><a class="tp-link" href="#/advanced/ai-profile">Suggest a project profile</a></div>
               </details></div>
               <details><summary>Permanent removal</summary><p class="sub">Deletes selected copies without trash or Undo.</p><button type="button" class="btn btn-danger btn-sm" @click="openPermanentDelete()">Delete permanently</button></details>
             </aside>

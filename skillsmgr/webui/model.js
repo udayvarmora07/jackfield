@@ -635,6 +635,24 @@
       ["", [...toolsById("settings"), trackingTool]],
     ]),
   ]);
+  /* The Advanced directory lists every group except AI assist: each AI action sits next to what it helps, and
+   * the map below says where. `advancedGroups` stays whole because a switched-off tool still names its group. */
+  const advancedDirectory = Object.freeze(advancedGroups.filter((group) => group.key !== "ai"));
+  /* Where each AI action lives. `places` with an href are pages that need no skill chosen first; the rest are
+   * on a skill's own page. Every action is still reachable by name from the search and by its old address. */
+  const aiHomes = Object.freeze([
+    ["Draft a skill", [["New skill", "#/new"]]],
+    ["Edit with AI, Improve with AI", [["A skill’s editor"]]],
+    ["Shorten, trigger test, Does it help?, Does it earn its place?", [["A skill’s page: Size and Testing"]]],
+    ["Ask your library", [["Skills, when the filter finds nothing", "#/skills"]]],
+    ["Overlap check", [["Needs attention", "#/attention"], ["A skill’s page: Check for overlap"]]],
+    ["Fit the listing budget", [["Quality", "#/advanced/quality"], ["Needs attention", "#/attention"]]],
+    ["Explain risk findings", [["Quality", "#/advanced/quality"], ["A skill’s page"]]],
+    ["Suggest a profile", [["Profiles", "#/advanced/profiles"], ["Add project", "#/settings/tracking/add-project"]]],
+    ["Contradiction check", [["Where agents look", "#/advanced/workspaces"]]],
+    ["Porting notes", [["Add to another agent, on a skill’s page"]]],
+    ["Connection", [["Settings, under AI service", "#/settings"]]],
+  ].map(([tools, places]) => Object.freeze({ tools, places: Object.freeze(places.map(([label, href]) => Object.freeze({ label, href: href || "" }))) })));
 
   /* Saved browser baselines compare observed primary documents only. Absence
    * from either scan is not proof of deletion, health, or package contents. */
@@ -753,7 +771,7 @@
   window.SkillsV2Model = Object.freeze({
     metadataFields, metadataOf,
     agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, homePath, BATCH_LIMIT, build, BROKEN_WHY, validName, NAME_RE, MAX_NAME, MAX_DESCRIPTION, textLength,
-    tableAgents, squareCamps, squareStatus, squareStatuses, squareLabels, rowVerdict, attentionItems,
+    aiHomes, advancedDirectory, tableAgents, squareCamps, squareStatus, squareStatuses, squareLabels, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolAvailable, toolAlwaysAvailable, toolGroupAvailable, toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
     diffLines, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
   });

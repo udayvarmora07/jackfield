@@ -887,9 +887,15 @@ An unreadable agent trash listing identifies the affected agent and offers a
 retry while successful listings stay available.
 
 **[SPEC] Advanced directory (S9).** Advanced groups tools under Add skills, Check my
-setup, AI assist, and Settings. The directory filters by names, descriptions,
-groups and command labels. It retains the search when returning from a tool in
-the same visit.
+setup and Settings. The AI tools have no group there: each sits next to what it
+helps (see the AI side panel). While AI assist is tracked, a full-width "Looking
+for the AI tools?" map under the groups names where each one lives (`aiHomes` in
+`model.js`), with links to the pages that open it; the search filters it too. The
+AI service settings (provider, model, key, caps, what leaves this computer, past
+runs) are a section of Settings (`<ai-center page="ai-settings" :section="true">`).
+The old `#/advanced/ai-*` routes and the command palette still open the full tool
+pages. The directory filters by names, descriptions, groups and command labels. It
+retains the search when returning from a tool in the same visit.
 
 **[SPEC] Tool shell (S10).** Tool pages share a navigation and content layout
 in `tool-center.js`. The All tools link leads back to the directory. Above
