@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   has "Suggest from a project", and Add project offers two optional AI steps
   once the folder checks out. Each opens the AI step in place and sends nothing
   until you confirm.
+- The editor has "Improve with AI" under the Description. It opens the rewrite
+  tool beside the editor; choosing a proposal fills the Description field and
+  saves nothing until you save the editor (which keeps its Undo). The panel says
+  when the field has unsaved changes, because proposals are tested from the saved
+  description.
 
 ### Fixed
 

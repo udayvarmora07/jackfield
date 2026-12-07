@@ -30,8 +30,21 @@ project needs", "Check for contradictions") once the folder checks out; both
 open the existing dock with the folder already filled in. All three appear only
 with AI assist tracked, and opening any of them sends nothing. The install
 review keeps its inline Explain and Second opinion buttons, as built. Not built
-yet: editor Improve with AI, Needs attention items, the inline Connect form and
-removing the Advanced AI group.
+yet: Needs attention items, the inline Connect form and removing the Advanced AI
+group.
+
+## 2026-12-07 — Editor: Improve with AI
+
+**[NOTE]** The editor has "Improve with AI" under the Description field. It opens
+the existing rewrite tool in the dock with the skill chosen. This is the one
+behaviour change the design flagged: in the editor a chosen proposal fills the
+Description field (`fill-description` on `jf-ai-panel`/`ai-center`, event
+`use-description`) instead of saving at once with a `confirm()` and a `PATCH`.
+The person saves with the editor's Save and its Undo. The tool still tests the
+saved description, so the panel warns when the field has unsaved changes. On a
+phone the panel is a sheet: choosing a proposal closes it and puts focus in the
+field. The skill page and Advanced keep the save-at-once behaviour. No new route,
+Store method or schema change.
 
 ## 2026-12-07 — AI dock on other pages
 

@@ -1020,7 +1020,10 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   didn't it run dialog opens the trigger test the same way ("Test this
   description"). Profiles ("Suggest from a project") and Add project (two
   optional steps once the folder checks out) open the dock with the folder
-  already filled in; none of these send anything until the person confirms.
+  already filled in; none of these send anything until the person confirms. The
+  editor's "Improve with AI" (under Description) opens `ai-improve` in the dock
+  with `fill-description`: choosing a proposal fills the field and saves nothing
+  until the editor saves.
 - **Honesty rules** (`model.js`): there is no version order, so a skill whose
   copies differ is "Copies differ" and the reference copy is the content most
   copies hold. Needs attention asks which copy to use when there is a tie.

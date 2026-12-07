@@ -73,8 +73,9 @@
   };
 
   const AiCenter = {
-    props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false }, compact: { type: Boolean, default: false } },
-    emits: ["changed", "use-draft", "open-source-review", "open-record"],
+    props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false }, compact: { type: Boolean, default: false },
+      fillDescription: { type: Boolean, default: false }, descriptionUnsaved: { type: Boolean, default: false }, fieldDescription: { type: String, default: "" } },
+    emits: ["changed", "use-draft", "open-source-review", "open-record", "use-description"],
     data() {
       return {
         settings: null, form: { provider: "", model: "", base_url: "", api_key: "", max_run_tokens: 300000, max_day_tokens: 2000000 },
@@ -537,7 +538,15 @@
         return body;
       },
       improveBody(estimate) { return { scope: this.scope, name: this.improveName, candidates: Number(this.candidates), repeats: Number(this.repeats), estimate }; },
+      /* Saved, or (in the editor) sitting in the field right now: editing the field afterwards makes the button live again. */
+      inPlace(c) { return this.applied === c.description && (!this.fillDescription || this.fieldDescription === c.description); },
       async applyCandidate(c) {
+        if (this.fillDescription) {
+          this.applied = c.description;
+          this.note = "Description filled in. Save the editor to keep it.";
+          this.$emit("use-description", c.description);
+          return;
+        }
         if (!confirm("Replace the description of " + this.improve.name + " in " + this.improve.scope + "? A snapshot of the current file is kept and you can restore it from Recovery.")) return;
         const ok = await this.guard(() => api("/api/skills/" + enc(this.improve.name) + "?scope=" + enc(this.improve.scope), { method: "PATCH", body: JSON.stringify({ description: c.description }) }));
         if (ok) { this.applied = c.description; this.note = "Description saved. The previous version is in Recovery → history."; this.$emit("changed"); }
@@ -1084,6 +1093,7 @@
       <template v-else-if="page==='ai-improve'">
         <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Your model proposes new descriptions, then each one is re-tested against prompts it never saw. Only a measurable improvement is recommended.</p>
+        <p v-if="fillDescription && descriptionUnsaved" class="tp-issue warn" role="note">The description in the editor has changes that are not saved. Proposals are written and tested from the saved description, so they do not include those changes.</p>
         <section class="card tp-panel" aria-labelledby="ai-im-h">
           <h2 id="ai-im-h">Choose a skill</h2>
           <div class="tp-set">
@@ -1108,7 +1118,7 @@
             <p>{{ c.description }}</p>
             <p class="tp-fine">Picked for {{ pct(c.overall.recall) }} ({{ pct(c.holdout.recall) }} held-out); stayed out of {{ pct(c.overall.near_miss_avoided) }} of the others. {{ c.chars }} characters. {{ c.rationale }}</p>
             <p v-if="c.overfit" class="tp-issue warn">It does {{ Math.round(c.gap * 100) }} points better on the prompts it was written from than on held-out prompts, so it may fit those examples more than new requests.</p>
-            <div class="tp-acts"><button class="btn" :class="c.recommended ? 'btn-ink' : 'btn-line'" :disabled="busy || applied===c.description" @click="applyCandidate(c)">{{ applied===c.description ? 'Saved' : 'Use this description' }}</button></div>
+            <div class="tp-acts"><button class="btn" :class="c.recommended ? 'btn-ink' : 'btn-line'" :disabled="busy || inPlace(c)" @click="applyCandidate(c)">{{ inPlace(c) ? (fillDescription ? 'In the field' : 'Saved') : (fillDescription ? 'Put in the description' : 'Use this description') }}</button></div>
           </div>
           <p class="tp-fine">{{ improve.run.advisory }} {{ fmt(improve.run.input_tokens) }} input tokens used.</p>
         </section>

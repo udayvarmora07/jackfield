@@ -52,6 +52,8 @@ Jack.feature({
       if (textLength(this.edit.desc) > MAX_DESCRIPTION) return `Keep the description under ${MAX_DESCRIPTION} characters.`;
       return "";
     },
+    /* The proposals are written and tested from the saved description, so say so when the field has moved on. */
+    editDescUnsaved() { return !!this.edit && this.edit.desc !== this.edit.baseDesc; },
     editDirty() { return !!this.edit && (this.edit.desc !== this.edit.baseDesc || this.edit.body !== this.edit.baseBody || JSON.stringify(this.edit.metadata)!==JSON.stringify(this.edit.baseMetadata)); },
   },
   methods: {
@@ -94,6 +96,23 @@ Jack.feature({
       if (!this.editDirty || (next.page === "skill" && next.name === this.edit.name && next.screen === "edit")) return null;
       return { title: "Discard your changes?", lines: ["You have unsaved changes to “" + this.edit.name + "”."],
         cancel: "Keep editing", confirm: "Discard changes", onConfirm: () => { this.edit = null; Router.go(next.href); } };
+    },
+    /* "Improve with AI" under the Description: the panel proposes rewrites, and choosing one fills this field.
+     * Nothing is saved until the person saves the editor, which keeps its own Undo. */
+    openImproveWithAi() {
+      const e = this.edit;
+      if (!e || this.busy || !this.aiOn) return;
+      this.openAiPanel("ai-improve", { target: { scope: e.copy.scope, name: e.name } });
+    },
+    useEditedDescription(text) {
+      const e = this.edit;
+      if (!e || typeof text !== "string" || !text.trim()) return;
+      e.desc = text.replace(/\s*\n\s*/g, " ");
+      this.live = "Description filled in. Save to keep it.";
+      if (this.tableNarrow) {
+        this.closeAiPanel();
+        this.$nextTick(() => document.getElementById("ed-desc")?.focus());
+      }
     },
     openAiDiagnosis() {
       if (!this.refCopy) return;

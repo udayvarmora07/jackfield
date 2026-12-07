@@ -62,7 +62,8 @@ records, not additional live work.
   panel as a dock. Add to agent shows what changes in each agent and opens
   the AI step as a drawer in the same dialog (Round 11), as does Why didn't it
   run ("Test this description"); Profiles and Add project open the dock. The
-  remaining placements (editor Improve with AI, Needs attention), an inline Connect
+  editor Improve with AI fills the Description field (saved with the editor's Save).
+  The remaining placements (Needs attention), an inline Connect
   form in the panel, the
   navigation changes (the Advanced AI group and its redirects) and
   acceptance checks are still outstanding.

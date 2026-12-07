@@ -194,8 +194,8 @@ canvas runtime, phone width and screen readers were not checked.
 **Not yet drawn (after the pick, one version each):** Profiles "Suggest from a project"; Add
 project "Suggest which skills this project needs" and the contradiction step; Install review
 "Explain with AI"; Why didn't it run "Test this description"; and the dock on Skills, Quality and
-Where agents look as built. Editor "Improve with AI" waits on the maintainer: the design says the
-rewrite fills the Description field and is saved with the editor's Save; today's tool saves at once.
+Where agents look as built. Editor "Improve with AI" was approved by the maintainer on 2026-12-07 and built: the
+rewrite fills the Description field and is saved with the editor's Save (the skill page and Advanced still save at once).
 
 ## Round 9 · AI in context (2026-11-30, canvas version 65)
 

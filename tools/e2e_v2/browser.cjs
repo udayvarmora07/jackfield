@@ -2921,6 +2921,7 @@ async function takeStyleSnapshot(page, label) {
       await page.locator('#trk-project').fill(project);
       await page.locator('#trk-project-hint').getByText(`Found it: ~/${path.basename(project)}`, {exact:true}).waitFor();
       assert.equal(await page.locator('.trk-ai').count(), 0);
+      await page.locator('.trk-form').getByRole('button', {name:'Cancel', exact:true}).click();
     } finally {
       page.off('request', watch);
       await page.unroute(settings, configured);
@@ -2928,6 +2929,110 @@ async function takeStyleSnapshot(page, label) {
       const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
       assert(response.ok());
       fs.rmSync(project, {recursive:true, force:true});
+    }
+  });
+  await test('Editor Improve with AI fills the Description field and saves nothing until the editor saves', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const settings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const proposal = 'Use when a fixture needs checking in the browser, before the editor saves it.';
+    const improve = url => url.pathname === '/api/ai/improve-description';
+    const answer = route => {
+      const body = route.request().postDataJSON();
+      if (body.estimate) return route.fulfill({json:{run:{estimated_input_tokens:1200, model:'fixture-model'}}});
+      return route.fulfill({json:{name:body.name, scope:body.scope, prompt_count:6, verdict:'improved', current:'The current line.',
+        baseline:{overall:{recall:.5, near_miss_avoided:.9}, holdout:{recall:.4}},
+        candidates:[{description:proposal, recommended:true, overall:{recall:.8, near_miss_avoided:.9}, holdout:{recall:.7}, chars:proposal.length, rationale:'Clearer.', overfit:false, gap:0}],
+        selection_note:'', run:{advisory:'Advisory.', input_tokens:1200}}});
+    };
+    const writes = [];
+    const watch = request => { if (/\/api\/skills/.test(request.url()) && request.method() !== 'GET') writes.push(request.method() + ' ' + request.url()); };
+    const confirms = [];
+    const noConfirm = dialog => {
+      // A leftover unsaved form can raise the browser's own leave prompt; only a page confirm() is a failure here.
+      if (dialog.type() === 'confirm') confirms.push(dialog.message());
+      return dialog.type() === 'beforeunload' ? dialog.accept() : dialog.dismiss();
+    };
+    await page.route(settings, configured);
+    await page.route(improve, answer);
+    page.on('request', watch);
+    page.on('dialog', noConfirm);
+    try {
+      await write(true);
+      await go('skill/same-everywhere');
+      const welcome = page.getByRole('button', {name:'Show my skills'});
+      if (await welcome.isVisible()) await welcome.click();
+      await page.getByRole('button', {name:'Edit', exact:true}).click();
+      const field = page.locator('#ed-desc');
+      await field.waitFor();
+      const saved = await field.inputValue();
+      // With unsaved changes in the field the panel says its proposals ignore them.
+      await field.fill(saved + ' (draft)');
+      await page.locator('#ed-improve').click();
+      const dock = page.locator('.jf-ai-dock-host');
+      await dock.getByRole('heading', {name:'Improve a description', exact:true}).waitFor();
+      await dock.getByText('has changes that are not saved', {exact:false}).waitFor();
+      assert.equal(await dock.locator('#ai-name').inputValue(), 'same-everywhere');
+      assert.deepEqual(writes, []);
+      await dock.getByRole('button', {name:'Check what will be sent', exact:true}).click();
+      await dock.getByRole('button', {name:'Send and propose', exact:true}).click();
+      await dock.getByText(proposal, {exact:true}).waitFor();
+      const use = dock.getByRole('button', {name:'Put in the description', exact:true});
+      await use.click();
+      assert.equal(await field.inputValue(), proposal);
+      await dock.getByRole('button', {name:'In the field', exact:true}).waitFor();
+      assert.deepEqual(writes, [], 'choosing a proposal must not save anything');
+      // Editing the field afterwards makes the button live again; it never claims what is no longer true.
+      await field.fill(proposal + ' Tweaked.');
+      await dock.getByRole('button', {name:'Put in the description', exact:true}).waitFor();
+      await dock.getByRole('button', {name:'Put in the description', exact:true}).click();
+      assert.equal(await field.inputValue(), proposal);
+      assert.equal(fs.readFileSync(file('.claude'), 'utf8').includes(proposal), false);
+      assert.equal(await page.locator('#ed-err').count(), 0);
+      // On a phone the panel is a sheet: choosing a proposal closes it and puts focus in the field.
+      await dock.getByRole('button', {name:'Close panel', exact:true}).click();
+      await dock.waitFor({state:'detached'});
+      await page.setViewportSize(PHONE);
+      try {
+        await field.fill('Short draft.');
+        await page.locator('#ed-improve').click();
+        await dock.getByRole('button', {name:'Check what will be sent', exact:true}).click();
+        await dock.getByRole('button', {name:'Send and propose', exact:true}).click();
+        await dock.getByRole('button', {name:'Put in the description', exact:true}).click();
+        await dock.waitFor({state:'detached'});
+        assert.equal(await field.inputValue(), proposal);
+        assert(await field.evaluate(element => element === document.activeElement));
+        assert.deepEqual(writes, []);
+      } finally { await page.setViewportSize(DESKTOP); }
+      // Leaving still asks about the unsaved description.
+      await page.getByRole('button', {name:'Cancel', exact:true}).click();
+      await page.getByRole('button', {name:'Discard changes', exact:true}).click();
+      assert.equal(fs.readFileSync(file('.claude'), 'utf8').includes(proposal), false);
+      // With AI assist off the button is gone.
+      await write(false);
+      await go('skill/same-everywhere');
+      await page.getByRole('button', {name:'Edit', exact:true}).click();
+      await field.waitFor();
+      assert.equal(await page.locator('#ed-improve').count(), 0);
+      await page.getByRole('button', {name:'Cancel', exact:true}).click();
+      assert.deepEqual(confirms, [], 'no page confirm() may stand between choosing a proposal and saving');
+    } finally {
+      page.off('request', watch);
+      page.off('dialog', noConfirm);
+      await page.unroute(improve, answer);
+      await page.unroute(settings, configured);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
     }
   });
   await test('Trash explains library-only emptying and limits large lists', async () => {

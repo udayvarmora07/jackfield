@@ -432,6 +432,8 @@
                 <textarea class="ed-input ed-desc" id="ed-desc" rows="3" :value="edit.desc" @input="edit.desc = $event.target.value.replace(/\s*\n\s*/g, ' ')" @keydown.enter.prevent :aria-invalid="editError ? 'true' : null" :aria-describedby="editError ? 'edit-desc-hint ed-err' : 'edit-desc-hint'" :disabled="busy"></textarea>
                 <p class="ed-err" id="ed-err" v-if="editError"><ic name="bad" cls="i-s"></ic>{{ editError }}</p>
                 <p class="ed-hint num" v-else>{{ descCount }} / {{ descMax }}</p>
+                <p class="ed-ai" v-if="aiOn"><button type="button" id="ed-improve" class="btn btn-line btn-sm" :disabled="busy" aria-controls="jf-ai-dock" @click="openImproveWithAi()">Improve with AI</button>
+                  <span class="sm-hint">Proposes rewrites and tests each one. Choosing one fills this field; nothing is saved until you save.</span></p>
                 <details class="instance-metadata"><summary>Additional metadata</summary><div class="instance-fields"><label v-for="(label, field) in metadataFields" :key="field">{{ label }}<input class="field" v-model="edit.metadata[field]" :disabled="busy"></label></div></details>
                 <h2 class="ed-label">Content</h2>
                 <div class="ed-toolbar">
@@ -479,11 +481,11 @@
 
     </template>
   </main>
-  <div v-if="aiPanel && !aiPanelInColumn && aiOn" class="jf-ai-dock-host" :inert="!!dialog">
+  <div v-if="aiPanel && !aiPanelInColumn && aiOn" id="jf-ai-dock" class="jf-ai-dock-host" :inert="!!dialog">
     <div v-if="tableNarrow" class="jf-panel-scrim" aria-hidden="true" @click="closeAiPanel()"></div>
     <jf-ai-panel class="jf-ai-dock" :key="aiPanel" :tool="aiPanel" :target="toolTarget" :seed="aiSeed" :records="records" :scopes="scopes"
-      :modal="tableNarrow" @close="closeAiPanel()" @changed="refresh()" @open-source-review="openConciseReview($event)"
-      @open-record="openRecord($event)" @use-draft="useDraft($event)"></jf-ai-panel>
+      :modal="tableNarrow" :fill-description="route.screen === 'edit' && !!edit" :description-unsaved="editDescUnsaved" :field-description="edit ? edit.desc : ''" @close="closeAiPanel()" @changed="refresh()" @open-source-review="openConciseReview($event)"
+      @open-record="openRecord($event)" @use-draft="useDraft($event)" @use-description="useEditedDescription($event)"></jf-ai-panel>
   </div>
 
   <!-- dialog -->

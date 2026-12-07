@@ -17,9 +17,13 @@ window.Jackfield.register((app) => {
       /* A drawer inside a dialog: the dialog is the one modal, so this is a labelled region. */
       embedded: { type: Boolean, default: false },
       heading: { type: String, default: "" },
+      /* In the editor a chosen description fills the field instead of being saved. */
+      fillDescription: { type: Boolean, default: false },
+      descriptionUnsaved: { type: Boolean, default: false },
+      fieldDescription: { type: String, default: "" },
     },
     data() { return { titleId: "jf-ai-title-" + (++SERIAL) }; },
-    emits: ["close", "changed", "open-source-review", "open-record", "use-draft"],
+    emits: ["close", "changed", "open-source-review", "open-record", "use-draft", "use-description"],
     computed: {
       item() { return window.SkillsV2Model.toolItem(this.tool) || { name: "AI assist", text: "" }; },
     },
@@ -50,7 +54,7 @@ window.Jackfield.register((app) => {
       <h2 :id="titleId" ref="heading" class="jf-panel-title" tabindex="-1">{{ heading || item.name }}</h2>
       <p class="jf-panel-line"><template v-if="target && target.name">For <b translate="no">{{ target.name }}</b>. </template>Each step shows what will be sent before anything is.</p>
       <ai-center :page="tool" :tool-name="item.name" :tool-lede="item.text" :records="records" :scopes="scopes" :target="target" :seed="seed"
-        :in-panel="true" :compact="embedded" @changed="$emit('changed')" @open-source-review="$emit('open-source-review', $event)"
+        :in-panel="true" :compact="embedded" :fill-description="fillDescription" :description-unsaved="descriptionUnsaved" :field-description="fieldDescription" @use-description="$emit('use-description', $event)" @changed="$emit('changed')" @open-source-review="$emit('open-source-review', $event)"
         @open-record="$emit('open-record', $event)" @use-draft="$emit('use-draft', $event)"></ai-center>
     </aside>`,
   });
