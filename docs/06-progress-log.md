@@ -18,10 +18,10 @@ pointed `aria-controls` at a dock that does not exist while closed (critical),
 and the AI panel put `role="dialog"` on an `<aside>`, which ARIA does not allow
 (the panel is now a `div` with `complementary`, `region` or `dialog`). The panel's
 intro line also now has space before its first heading. After the fixes the phone
-sweep is clean on every page. One finding remains at desktop width on every page
-and predates this work: the top "Search skills and actions" button's accessible
-name ("Search skills, actions and pages") does not contain its visible text. It is
-named in about twenty tests, so it is left for its own change. Unit discovery
+sweep is clean on every page. One more finding predated this work and is fixed in
+the same pass: the top "Search skills and actions" button's accessible name
+("Search skills, actions and pages") did not contain its visible text, so it is now
+named "Search skills and actions" (the palette dialog keeps its longer title). Unit discovery
 passed on Python 3.11 (sharded) and 3.12, and CI covers 3.13 and 3.14.
 Not done: the maintainer's 20-minute walkthrough, a screen-reader pass and
 headed zoom, which need a person.

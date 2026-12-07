@@ -527,7 +527,7 @@ async function takeStyleSnapshot(page, label) {
       const welcome = page.getByRole('button', {name:'Show my skills'});
       if (await welcome.isVisible()) await welcome.click();
       await page.getByRole('heading', {name:/No agents are tracked|No agent skills found yet/}).waitFor();
-      await page.getByRole('button', {name:'Search skills, actions and pages'}).click();
+      await page.getByRole('button',{name:'Search skills and actions'}).click();
       await page.getByRole('combobox', {name:'Search skills, actions and pages'}).fill('library-fixture');
       await page.getByRole('option', {name:/library-fixture/}).first().click();
       await page.waitForURL(url => url.hash === '#/skills/library-fixture');
@@ -1646,7 +1646,7 @@ async function takeStyleSnapshot(page, label) {
     fs.writeFileSync(codexFile, exact);
     try {
       await go('skills');
-      await page.getByRole('button', {name:'Search skills, actions and pages'}).click();
+      await page.getByRole('button',{name:'Search skills and actions'}).click();
       const search = page.getByRole('combobox', {name:'Search skills, actions and pages'});
       await search.fill('majority-minor');
       await page.getByRole('option', {name:/^majority-minor/}).waitFor();
@@ -1975,7 +1975,7 @@ async function takeStyleSnapshot(page, label) {
   });
   await test('Search accepts typing, keyboard navigation and returns all matches', async () => {
     await go('skill/sole-copy');
-    await page.getByRole('button', {name:'Search skills, actions and pages'}).click();
+    await page.getByRole('button',{name:'Search skills and actions'}).click();
     const search = page.getByRole('combobox', {name:'Search skills, actions and pages'});
     await page.waitForFunction(() => document.activeElement?.id === 'command-q');
     await search.pressSequentially('same');
@@ -2001,7 +2001,7 @@ async function takeStyleSnapshot(page, label) {
     await go('skills?agent=codex&only=problems');
     await page.getByRole('button', {name:'Show only these', exact:true}).waitFor();
     assert.equal(await page.getByRole('button', {name:'sole-copy',exact:true}).count(), 0);
-    await page.getByRole('button', {name:'Search skills, actions and pages'}).click();
+    await page.getByRole('button',{name:'Search skills and actions'}).click();
     const search = page.getByRole('combobox', {name:'Search skills, actions and pages'});
     await search.fill('sole-copy');
     await page.getByRole('option', {name:'Show 1 match in Skills'}).click();
@@ -2010,7 +2010,7 @@ async function takeStyleSnapshot(page, label) {
     await page.getByRole('button', {name:/sole-copy in Claude Code/}).waitFor();
     await go('skill/sole-copy');
     assert.equal(await page.locator('.tree a').filter({hasText:'.system'}).count(), 0);
-    await page.getByRole('button', {name:'Search skills, actions and pages'}).click();
+    await page.getByRole('button',{name:'Search skills and actions'}).click();
     await search.fill('.system');
     assert.equal(await page.locator('#command-list [role="option"]').count(), 0);
     await page.keyboard.press('Escape');
@@ -2021,7 +2021,7 @@ async function takeStyleSnapshot(page, label) {
     await page.setViewportSize({width:1366,height:768});
     try {
       await go('skills');
-      const launcher = page.getByRole('button', {name:'Search skills, actions and pages'});
+      const launcher = page.getByRole('button',{name:'Search skills and actions'});
       await launcher.click();
       const dialog = page.getByRole('dialog', {name:'Search skills, actions and pages'});
       assert(await dialog.isVisible());
@@ -6074,7 +6074,7 @@ async function takeStyleSnapshot(page, label) {
             await page.getByRole('button',{name:'same-everywhere in Codex: On'}).click();
             await page.getByRole('dialog',{name:'same-everywhere'}).waitFor();
             await audit('Skills status sheet'); await closeDialog();
-            await page.getByRole('button',{name:'Search skills, actions and pages'}).click();
+            await page.getByRole('button',{name:'Search skills and actions'}).click();
             await page.getByRole('combobox',{name:'Search skills, actions and pages'}).fill('skill');
             await audit('command palette with results'); await closeDialog();
             await page.locator('main').focus(); await page.keyboard.press('?');
