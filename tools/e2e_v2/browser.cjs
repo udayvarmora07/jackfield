@@ -3035,6 +3035,94 @@ async function takeStyleSnapshot(page, label) {
       assert(response.ok());
     }
   });
+  await test('Needs attention lists overlap and listing-budget items with their free evidence and an AI next step', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const settings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const doctor = url => url.pathname === '/api/doctor' && url.searchParams.get('hygiene') === '1';
+    const hints = async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({response, json:{...body, hygiene:{...body.hygiene,
+        findings:[...(body.hygiene?.findings || []), {id:'fixture-overlap', category:'near-duplicate', severity:'info', confidence:'heuristic', title:'x',
+          instances:[{name:'same-everywhere', scope:'claude-code'}, {name:'majority-minor', scope:'claude-code'}],
+          evidence:{similarity:.83, shared_name_features:['everywhere'], shared_description_tokens:['fixture', 'testing']}}],
+        claude_listing:{instances_observed:2, status:'over_budget_estimate', listing_chars:9000, chars_to_free:1200, budget:{budget_chars_estimate:7800}}}}});
+    };
+    const overlap = url => url.pathname === '/api/ai/overlap-judge';
+    const answer = route => {
+      const body = route.request().postDataJSON();
+      sentOverlap.push(body);
+      return route.fulfill({json:{candidates_found:1, pairs_judged:1, pairs:[{skills:body.pairs[0] || ['a', 'b'], sources:['text match']}], run:{estimated_input_tokens:500, model:'fixture-model'}}});
+    };
+    const sentOverlap = [];
+    const writes = [];
+    const watch = request => { if (/\/api\/(skills|sync)/.test(request.url()) && request.method() !== 'GET') writes.push(request.method() + ' ' + request.url()); };
+    await page.route(settings, configured);
+    await page.route(doctor, hints);
+    await page.route(overlap, answer);
+    page.on('request', watch);
+    try {
+      await write(true);
+      await go('attention');
+      const list = page.getByRole('navigation', {name:'Problems'});
+      const looks = list.getByRole('region', {name:/^Worth a look · 2$/});
+      await looks.waitFor();
+      const overlapItem = looks.getByRole('button', {name:/same-everywhere and majority-minor/});
+      await overlapItem.click();
+      const detail = page.locator('.jf-attention-detail');
+      await detail.getByRole('heading', {name:'same-everywhere and majority-minor may overlap'}).waitFor();
+      const text = await detail.innerText();
+      assert(text.includes('83% text match'), text);
+      assert(text.includes('everywhere') && text.includes('No AI was used'));
+      assert(await detail.getByRole('link', {name:'Open same-everywhere'}).isVisible());
+      // The AI step opens in the dock with the pair already chosen; nothing is sent yet.
+      await detail.getByRole('button', {name:'Ask AI to judge', exact:true}).click();
+      const dock = page.locator('.jf-ai-dock-host');
+      await dock.getByRole('heading', {name:'Overlap check', exact:true}).waitFor();
+      await dock.getByText('same-everywhere + majority-minor', {exact:false}).waitFor();
+      assert.deepEqual(sentOverlap, []);
+      await dock.getByRole('button', {name:'Close panel', exact:true}).click();
+      await dock.waitFor({state:'detached'});
+      // The budget item.
+      await looks.getByRole('button', {name:/Claude Code.s skill list/}).click();
+      await detail.getByRole('heading', {name:/over its budget/}).waitFor();
+      assert((await detail.innerText()).includes('9,000'));
+      await detail.getByRole('button', {name:'Fit with AI', exact:true}).click();
+      await dock.getByRole('heading', {name:'Fit the listing budget', exact:true}).waitFor();
+      await dock.getByRole('button', {name:'Close panel', exact:true}).click();
+      await dock.waitFor({state:'detached'});
+      // Skipping removes the item for the session and nothing is written.
+      await detail.getByRole('button', {name:'Skip for now', exact:true}).click();
+      await list.getByRole('region', {name:/^Worth a look · 1$/}).waitFor();
+      assert.deepEqual(writes, []);
+      // With AI assist off the free evidence stays and the AI button goes.
+      await write(false);
+      await go('skills');
+      await go('attention');
+      await looks.waitFor();
+      await looks.getByRole('button', {name:/same-everywhere and majority-minor/}).click();
+      await detail.getByRole('heading', {name:'same-everywhere and majority-minor may overlap'}).waitFor();
+      assert.equal(await detail.getByRole('button', {name:'Ask AI to judge', exact:true}).count(), 0);
+    } finally {
+      page.off('request', watch);
+      await page.unroute(overlap, answer);
+      await page.unroute(doctor, hints);
+      await page.unroute(settings, configured);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
   await test('Trash explains library-only emptying and limits large lists', async () => {
     const trashRoute = url => url.pathname === '/api/trash' && !url.searchParams.has('scope');
     const agentTrashRoute = url => url.pathname === '/api/trash' && url.searchParams.has('scope');

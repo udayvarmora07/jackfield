@@ -52,7 +52,8 @@
       @tracking-action="tableTracking($event)" @manage-agents="goTo('#/settings/tracking')" @first-launch-done="showTableFirst()"
       @batch="tableBatch($event)" @refresh="refresh({ showChanges: true })"></jf-skills-screen>
     <jf-attention v-else-if="route.page === 'inbox'" :groups="attentionGroups" :detail="attentionDetail"
-      :count="attentionToFix.length" :busy="busy" :loading="loading" :error="loadError || attentionError" :checked="attentionChecked"
+      :count="attentionToFix.length" :busy="busy" :loading="loading" :error="loadError || attentionError" :checked="attentionChecked" :ai-available="aiOn"
+      @ask-ai="openAiPanel($event.tool, { target: $event.target, seed: $event.seed })"
       @select="attentionSelect($event)" @choose="attentionChoose($event)" @fix="attentionFix()" @skip="attentionSkip()"
       @recheck="attentionRecheck()" @compare="attentionCompare = $event"
       @retry-comparison="retryBodies(attentionReads)"></jf-attention>

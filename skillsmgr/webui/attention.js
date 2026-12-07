@@ -6,6 +6,7 @@ const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const Router = Jack.router;
 const { join, stripFrontmatter } = Model;
+const { api } = window.SkillManagerDomain;
 const { tableKey, columnScopes, oneColumnCopy, tableWritable, tableSource, copyFileState, replacementEffect, tableChoice } = Jack.table;
 
 function attentionTitle(item) {
@@ -21,9 +22,10 @@ function attentionOption(id, label, fixLabel, source, targets) {
 Jack.feature({
   watch: {
     attentionReadKey() { if (this.route.page === "inbox") this.ensureBodies(this.attentionReads); },
+    attentionHintKey() { this.loadAttentionHints(); },
   },
   data() {
-    return { attentionSkipped: [], attentionFixed: [], attentionChoice: null, attentionCompare: "", attentionError: "" };
+    return { attentionSkipped: [], attentionFixed: [], attentionChoice: null, attentionCompare: "", attentionError: "", attentionHints: null };
   },
   computed: {
     attentionItems() {
@@ -33,23 +35,46 @@ Jack.feature({
       const skipped = new Set(this.attentionSkipped);
       return this.attentionItems.filter((item) => !skipped.has(item.id));
     },
+    /* Things worth a look rather than fixing, found on this computer with no AI: pairs of skills whose
+     * names and descriptions read alike, and Claude Code's skill list running past its estimated budget. */
+    attentionHintKey() { return this.route.page === "inbox" && this.checkedAt ? String(this.checkedAt) : ""; },
+    attentionLooks() {
+      const report = this.attentionHints;
+      if (!report) return [];
+      const looks = [];
+      for (const finding of report.findings || []) {
+        if (finding.category !== "near-duplicate" || (finding.instances || []).length !== 2) continue;
+        const [a, b] = finding.instances;
+        looks.push({ id: "look:" + finding.id, look: true, kind: "overlap", name: a.name + " and " + b.name, finding });
+      }
+      const listing = report.claude_listing;
+      if (listing && Number(listing.instances_observed) > 0 && listing.status === "over_budget_estimate") {
+        looks.push({ id: "look:listing-budget", look: true, kind: "budget", name: "Claude Code’s skill list", listing });
+      }
+      return looks;
+    },
+    attentionLooksShown() { return this.attentionLooks.filter((item) => !this.attentionSkipped.includes(item.id)); },
     attentionGroups() {
       const skippedIds = new Set(this.attentionSkipped);
       const skipped = this.attentionItems.filter((item) => skippedIds.has(item.id));
       const active = new Set(this.tableProblems.map((item) => item.id));
       const fixed = this.attentionFixed.filter((item) => !active.has(item.id));
-      return [["To fix", this.attentionToFix], ["Skipped", skipped], ["Fixed", fixed]]
+      return [["To fix", this.attentionToFix], ["Worth a look", this.attentionLooksShown], ["Skipped", skipped], ["Fixed", fixed]]
         .filter(([title, items]) => items.length || (title === "To fix" && skipped.length))
-        .map(([title, items]) => ({ id: title, title: title + " · " + items.length, items: items.map((item) => ({
-          id: item.id, name: item.name, agent: item.agent && { ...item.agent, path: "" },
-          status: title === "Fixed" ? "on" : item.type === "split" ? "version-1" : item.type,
-          label: title === "Fixed" ? "Fixed" : item.type === "split" ? "Two versions" : "",
-        })) }));
+        .map(([title, items]) => ({ id: title, title: title + " · " + items.length, items: items.map((item) => item.look
+          ? { id: item.id, name: item.name, status: "linked", label: item.kind === "overlap" ? "May overlap" : "Over budget" }
+          : {
+            id: item.id, name: item.name, agent: item.agent && { ...item.agent, path: "" },
+            status: title === "Fixed" ? "on" : item.type === "split" ? "version-1" : item.type,
+            label: title === "Fixed" ? "Fixed" : item.type === "split" ? "Two versions" : "",
+          }) }));
     },
     attentionItem() {
       const id = this.route.item;
       const live = this.tableProblems.find((item) => item.id === id);
       if (live) return live;
+      const look = this.attentionLooks.find((item) => item.id === id);
+      if (look) return look;
       const historic = this.attentionFixed.find((item) => item.id === id);
       if (historic) return historic;
       const legacy = /^(warn|bad):(.+)$/.exec(id || "");
@@ -66,7 +91,7 @@ Jack.feature({
     },
     attentionOptions() {
       const item = this.attentionItem;
-      if (!item || this.attentionItemIsFixed) return [];
+      if (!item || item.look || this.attentionItemIsFixed) return [];
       const usable = (option) => tableSource(option.source) && this.canReplaceTableCopies(option.targets);
       const groups = Model.squareCamps(item.row, this.tableColumns);
       if (item.type === "split") {
@@ -115,6 +140,7 @@ Jack.feature({
     attentionDetail() {
       const item = this.attentionItem;
       if (!item) return null;
+      if (item.look) return this.attentionLookDetail(item);
       const fixed = this.attentionItemIsFixed;
       const option = this.attentionOption;
       const copy = item.agent && oneColumnCopy(item.row, item.agent);
@@ -146,6 +172,44 @@ Jack.feature({
     },
   },
   methods: {
+    async loadAttentionHints() {
+      const key = this.attentionHintKey;
+      if (!key) return;
+      try {
+        const envelope = await api("/api/doctor?scope=all&hygiene=1");
+        if (key === this.attentionHintKey) this.attentionHints = envelope.hygiene || null;
+      } catch (error) {
+        /* The hints are extras: without them the list shows only what needs fixing. */
+        if (key === this.attentionHintKey) this.attentionHints = null;
+      }
+    },
+    /* The free evidence for one "worth a look" item, and the AI step that goes with it. */
+    attentionLookDetail(item) {
+      const list = (values) => (Array.isArray(values) ? values.map(String).slice(0, 8) : []);
+      const base = { id: item.id, status: "linked", fixed: false, options: [], targets: [], canFix: false, needsChoice: false, manual: "",
+        skipped: this.attentionSkipped.includes(item.id) };
+      if (item.kind === "budget") {
+        const { listing_chars: chars, chars_to_free: over, budget } = item.listing;
+        return { ...base, title: "Claude Code’s skill list may be over its budget", label: "Over budget",
+          line: "Claude Code lists every skill’s name and description to the model. This list is longer than its estimated room, so some descriptions may be cut.",
+          look: { evidence: [
+              `The list is about ${this.fmt(chars)} characters; the estimated budget is ${this.fmt(budget?.budget_chars_estimate ?? 0)}.`,
+              over ? `About ${this.fmt(over)} characters over. This is an estimate, not a measurement.` : "This is an estimate, not a measurement.",
+            ], links: [{ label: "Open Quality", href: Router.toolHref("quality") }],
+            ask: { tool: "ai-budget", label: "Fit with AI", target: null, seed: "" } } };
+      }
+      const [a, b] = item.finding.instances;
+      const evidence = item.finding.evidence || {};
+      const lines = [`${Math.round((Number(evidence.similarity) || 0) * 100)}% text match. This is a guess from names, descriptions and headings, not a confirmed duplicate.`];
+      if (list(evidence.shared_name_features).length) lines.push("Their names share: " + list(evidence.shared_name_features).join(", ") + ".");
+      if (list(evidence.shared_description_tokens).length) lines.push("Their descriptions share: " + list(evidence.shared_description_tokens).join(", ") + ".");
+      return { ...base, title: `${a.name} and ${b.name} may overlap`, label: "May overlap",
+        line: "An agent could pick the wrong one of these two, or they could say different things about the same job.",
+        look: { evidence: lines,
+          links: [{ label: "Open " + a.name, href: Router.skillHref(a.name) }, { label: "Open " + b.name, href: Router.skillHref(b.name) }],
+          ask: { tool: "ai-overlap", label: "Ask AI to judge", target: { scope: a.scope, name: a.name },
+            seed: a.scope === b.scope ? JSON.stringify([a.name, b.name]) : "" } } };
+    },
     attentionOptionKey(option) {
       const evidence = (copy) => [this.bodyKey(copy), copyFileState(copy)];
       return JSON.stringify([option.id, evidence(option.source), option.targets.map(evidence)]);
@@ -183,7 +247,7 @@ Jack.feature({
       const item = this.attentionItem;
       if (!item || this.busy || this.attentionItemIsFixed || this.attentionSkipped.includes(item.id)) return;
       this.attentionSkipped = [...this.attentionSkipped, item.id];
-      this.attentionSelect(this.attentionToFix[0]?.id || item.id);
+      this.attentionSelect(this.attentionToFix[0]?.id || this.attentionLooksShown[0]?.id || item.id);
     },
     attentionRecheck() {
       this.attentionError = "";

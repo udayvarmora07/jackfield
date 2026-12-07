@@ -734,3 +734,5 @@
 .dlg.has-drawer .ai-diagnosis { min-width: 0; }
 .diag-desc { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--raise); color: var(--ink-2); overflow-wrap: anywhere; }
 .ed-ai { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-2) 0 0; }
+.jf-attention-evidence { margin: 0 0 var(--space-3); padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
+.jf-attention-ask { margin-block: var(--space-3); }

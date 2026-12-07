@@ -20,6 +20,13 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   saves nothing until you save the editor (which keeps its Undo). The panel says
   when the field has unsaved changes, because proposals are tested from the saved
   description.
+- Needs attention gains a "Worth a look" group after the things to fix: pairs of
+  skills whose names and descriptions read alike ("may overlap", a text match,
+  not a confirmed duplicate) and Claude Code's skill list running past its
+  estimated budget. Each shows what was found on this computer with no AI, and
+  with AI assist on offers "Ask AI to judge" or "Fit with AI" in the side panel,
+  with the pair already chosen. These items are not counted in "to go", and
+  "Skip for now" lasts for the session.
 
 ### Fixed
 

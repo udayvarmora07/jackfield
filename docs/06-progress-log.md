@@ -33,6 +33,24 @@ review keeps its inline Explain and Second opinion buttons, as built. Not built
 yet: Needs attention items, the inline Connect form and removing the Advanced AI
 group.
 
+## 2026-12-07 — Needs attention: Worth a look
+
+**[NOTE]** Needs attention has a "Worth a look" group after "To fix". It reads
+`GET /api/doctor?scope=all&hygiene=1` once per check (the same report the Quality
+page reads) and lists each `near-duplicate` finding ("A and B may overlap", with
+the similarity and the shared name and description words) and the
+`claude-listing-budget` finding when `claude_listing.status` is
+`over_budget_estimate`. They are free, local facts, called a text match and never
+a duplicate. They are not counted in "to go" or in the nav badge, are never fixed
+from this screen (no write path), and "Skip for now" lasts for the session. With
+AI assist tracked, "Ask AI to judge" opens the Overlap check in the dock with the
+scope and the pair chosen (`ai-center` seeds `pairs` from a JSON seed when both
+skills share a scope), and "Fit with AI" opens the budget tool. Nothing is sent
+until the person confirms. If the report cannot be read the group is absent and
+the screen shows only what needs fixing. No new route, Store method or schema
+change. Not built yet: the inline Connect form in the AI panel and removing the
+Advanced AI group.
+
 ## 2026-12-07 — Editor: Improve with AI
 
 **[NOTE]** The editor has "Improve with AI" under the Description field. It opens

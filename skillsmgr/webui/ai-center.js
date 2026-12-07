@@ -373,6 +373,18 @@
         /* Add project folder: the folder being added is the project to look at. */
         if (this.seed && this.page === "ai-profile") this.profileProject = this.seed.slice(0, 4096);
         if (this.seed && this.page === "ai-conflicts") this.conflictsProject = this.seed.slice(0, 4096);
+        /* Needs attention: a pair that may overlap is chosen, so the person only reviews what will be sent. */
+        if (this.target && this.page === "ai-overlap") {
+          const target = this.target, scope = target.scope, seed = this.seed;
+          this.scope = scope;
+          this.$nextTick(() => {
+            if (this.page !== "ai-overlap" || this.target !== target || this.scope !== scope || !seed) return;
+            try {
+              const pair = JSON.parse(seed);
+              if (Array.isArray(pair) && pair.length === 2 && pair.every((name) => typeof name === "string")) this.pairs = [pair];
+            } catch (error) { /* a malformed seed leaves the pair to choose by hand */ }
+          });
+        }
         if (this.target && this.page === "ai-ask") {
           this.question = `Find skills related to ${this.target.name}. ${this.target.description || ''}`.slice(0, 500);
           this.askScope = "all";

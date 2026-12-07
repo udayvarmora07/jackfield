@@ -63,7 +63,8 @@ records, not additional live work.
   the AI step as a drawer in the same dialog (Round 11), as does Why didn't it
   run ("Test this description"); Profiles and Add project open the dock. The
   editor Improve with AI fills the Description field (saved with the editor's Save).
-  The remaining placements (Needs attention), an inline Connect
+  Needs attention lists overlap pairs and an over-budget Claude Code listing under
+  "Worth a look", with Ask AI to judge and Fit with AI. Still outstanding: an inline Connect
   form in the panel, the
   navigation changes (the Advanced AI group and its redirects) and
   acceptance checks are still outstanding.

@@ -1023,7 +1023,11 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   already filled in; none of these send anything until the person confirms. The
   editor's "Improve with AI" (under Description) opens `ai-improve` in the dock
   with `fill-description`: choosing a proposal fills the field and saves nothing
-  until the editor saves.
+  until the editor saves. Needs attention reads the hygiene report once per check
+  and lists near-duplicate pairs and an over-budget Claude Code listing under
+  "Worth a look" (free evidence, not counted in "to go"); with AI on, "Ask AI to
+  judge" opens `ai-overlap` with the pair chosen and "Fit with AI" opens
+  `ai-budget`.
 - **Honesty rules** (`model.js`): there is no version order, so a skill whose
   copies differ is "Copies differ" and the reference copy is the content most
   copies hold. Needs attention asks which copy to use when there is a tie.

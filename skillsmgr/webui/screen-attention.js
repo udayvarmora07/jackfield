@@ -6,9 +6,9 @@ window.Jackfield.register((app) => {
   app.component("jf-attention", {
     props: {
       groups: { type: Array, default: () => [] }, detail: Object, loading: Boolean,
-      error: [String, Object], checked: Object, count: Number, busy: Boolean,
+      error: [String, Object], checked: Object, count: Number, busy: Boolean, aiAvailable: Boolean,
     },
-    emits: ["select", "choose", "fix", "skip", "recheck", "compare", "retry-comparison"],
+    emits: ["select", "choose", "fix", "skip", "recheck", "compare", "retry-comparison", "ask-ai"],
     data: () => ({ groupLimits: {} }),
     computed: {
       visibleGroups() {
@@ -99,6 +99,18 @@ window.Jackfield.register((app) => {
           <template v-if="detail?.fixed">
             <p class="jf-attention-fixed"><jf-status status="on" label="Fixed"></jf-status></p>
             <a v-if="detail.skillHref" class="jf-attention-link" :href="detail.skillHref">Open skill</a>
+          </template>
+          <template v-else-if="detail?.look">
+            <ul class="jf-attention-evidence" aria-label="What was found">
+              <li v-for="line in detail.look.evidence" :key="line">{{ line }}</li>
+            </ul>
+            <p class="sm-hint">Found on this computer from the files. No AI was used.</p>
+            <button v-if="aiAvailable && detail.look.ask" type="button" class="sm-btn sm-btn--primary jf-attention-ask"
+              :disabled="disabled" @click="$emit('ask-ai', detail.look.ask)">{{ detail.look.ask.label }}</button>
+            <div class="jf-attention-actions">
+              <button v-if="!detail.skipped" type="button" class="sm-btn" :disabled="disabled" @click="$emit('skip')">Skip for now</button>
+              <a v-for="link in detail.look.links" :key="link.href" class="jf-attention-link" :href="link.href">{{ link.label }}</a>
+            </div>
           </template>
           <template v-else-if="detail">
             <p v-if="detail.manual" class="jf-attention-manual">{{ detail.manual }}</p>
