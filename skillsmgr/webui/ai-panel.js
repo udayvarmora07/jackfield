@@ -45,7 +45,7 @@ window.Jackfield.register((app) => {
         }
       },
     },
-    template: `<aside class="jf-panel jf-ai-panel" :role="modal && !embedded ? 'dialog' : embedded ? 'region' : null" :aria-modal="modal && !embedded ? 'true' : undefined"
+    template: `<div class="jf-panel jf-ai-panel" :role="modal && !embedded ? 'dialog' : embedded ? 'region' : 'complementary'" :aria-modal="modal && !embedded ? 'true' : undefined"
         :aria-labelledby="titleId" @keydown="keys">
       <div class="jf-panel-top">
         <span class="jf-ai-kicker">AI assist</span>
@@ -56,6 +56,6 @@ window.Jackfield.register((app) => {
       <ai-center :page="tool" :tool-name="item.name" :tool-lede="item.text" :records="records" :scopes="scopes" :target="target" :seed="seed"
         :in-panel="true" :compact="embedded" :fill-description="fillDescription" :description-unsaved="descriptionUnsaved" :field-description="fieldDescription" @use-description="$emit('use-description', $event)" @connected="$nextTick(() => $refs.heading?.focus())" @changed="$emit('changed')" @open-source-review="$emit('open-source-review', $event)"
         @open-record="$emit('open-record', $event)" @use-draft="$emit('use-draft', $event)"></ai-center>
-    </aside>`,
+    </div>`,
   });
 });

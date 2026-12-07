@@ -7,6 +7,25 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-07 — Acceptance run on the AI-in-context surfaces
+
+**[NOTE]** Ran the machine-checkable acceptance items against the built AI
+surfaces (skill page and AI panel, editor Improve with AI, Needs attention,
+Advanced, Settings, Trigger test, New skill) in light and dark at 1280px and
+light at 390px, with axe-core 4.14.1 (WCAG 2 A/AA, 2.1, 2.2 AA and best practice).
+Found and fixed two defects from this work: the editor's Improve with AI button
+pointed `aria-controls` at a dock that does not exist while closed (critical),
+and the AI panel put `role="dialog"` on an `<aside>`, which ARIA does not allow
+(the panel is now a `div` with `complementary`, `region` or `dialog`). The panel's
+intro line also now has space before its first heading. After the fixes the phone
+sweep is clean on every page. One finding remains at desktop width on every page
+and predates this work: the top "Search skills and actions" button's accessible
+name ("Search skills, actions and pages") does not contain its visible text. It is
+named in about twenty tests, so it is left for its own change. Unit discovery
+passed on Python 3.11 (sharded) and 3.12, and CI covers 3.13 and 3.14.
+Not done: the maintainer's 20-minute walkthrough, a screen-reader pass and
+headed zoom, which need a person.
+
 ## 2026-12-07 — Advanced AI group removed; AI service in Settings
 
 **[NOTE]** Last of the Round 9 navigation changes (boards TA-39 and TA-40).

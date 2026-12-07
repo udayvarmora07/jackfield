@@ -40,6 +40,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- The editor's Improve with AI button no longer points at a panel that is not open, and the AI panel no longer claims a dialog role on a sidebar element.
 - New skill creation can retry remaining destinations after a failed agent is
   removed, while warning that its old folder may contain a partial copy.
 

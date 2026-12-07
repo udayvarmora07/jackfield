@@ -748,7 +748,7 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('heading', {name:'Testing', exact:true}).waitFor();
       // The library-only tests are not offered for an agent's own copy.
       assert.equal(await page.getByRole('button', {name:'Does it help?', exact:true}).count(), 0);
-      const panel = page.locator('aside.jf-ai-panel');
+      const panel = page.locator('.jf-ai-panel');
       const shorten = page.getByRole('button', {name:'Shorten with AI', exact:true});
       await shorten.click();
       await panel.getByRole('heading', {name:'Shorten a skill', exact:true}).waitFor();
@@ -774,7 +774,7 @@ async function takeStyleSnapshot(page, label) {
       // On a phone the panel is a modal sheet over a scrim.
       await page.setViewportSize(PHONE);
       try {
-        await page.waitForFunction(() => document.querySelector('aside.jf-ai-panel')?.getAttribute('role') === 'dialog');
+        await page.waitForFunction(() => document.querySelector('.jf-ai-panel')?.getAttribute('role') === 'dialog');
         await page.locator('.jf-panel-scrim').click({position:{x:10, y:10}});
         await panel.waitFor({state:'detached'});
       } finally {
@@ -809,7 +809,7 @@ async function takeStyleSnapshot(page, label) {
       const response = await route.fetch();
       await route.fulfill({response, json:{...await response.json(), configured:true}});
     };
-    const dock = page.locator('aside.jf-ai-dock');
+    const dock = page.locator('.jf-ai-dock');
     await page.route(settings, configured);
     try {
       await write(true);
@@ -838,7 +838,7 @@ async function takeStyleSnapshot(page, label) {
       await dock.getByRole('heading', {name:'Contradiction check', exact:true}).waitFor();
       await page.setViewportSize(PHONE);
       try {
-        await page.waitForFunction(() => document.querySelector('aside.jf-ai-dock')?.getAttribute('role') === 'dialog');
+        await page.waitForFunction(() => document.querySelector('.jf-ai-dock')?.getAttribute('role') === 'dialog');
         await page.locator('.jf-panel-scrim').click({position:{x:10, y:10}});
         await dock.waitFor({state:'detached'});
       } finally {

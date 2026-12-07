@@ -433,7 +433,7 @@
                 <textarea class="ed-input ed-desc" id="ed-desc" rows="3" :value="edit.desc" @input="edit.desc = $event.target.value.replace(/\s*\n\s*/g, ' ')" @keydown.enter.prevent :aria-invalid="editError ? 'true' : null" :aria-describedby="editError ? 'edit-desc-hint ed-err' : 'edit-desc-hint'" :disabled="busy"></textarea>
                 <p class="ed-err" id="ed-err" v-if="editError"><ic name="bad" cls="i-s"></ic>{{ editError }}</p>
                 <p class="ed-hint num" v-else>{{ descCount }} / {{ descMax }}</p>
-                <p class="ed-ai" v-if="aiOn"><button type="button" id="ed-improve" class="btn btn-line btn-sm" :disabled="busy" aria-controls="jf-ai-dock" @click="openImproveWithAi()">Improve with AI</button>
+                <p class="ed-ai" v-if="aiOn"><button type="button" id="ed-improve" class="btn btn-line btn-sm" :disabled="busy" :aria-controls="aiPanel && !aiPanelInColumn ? 'jf-ai-dock' : null" @click="openImproveWithAi()">Improve with AI</button>
                   <span class="sm-hint">Proposes rewrites and tests each one. Choosing one fills this field; nothing is saved until you save.</span></p>
                 <details class="instance-metadata"><summary>Additional metadata</summary><div class="instance-fields"><label v-for="(label, field) in metadataFields" :key="field">{{ label }}<input class="field" v-model="edit.metadata[field]" :disabled="busy"></label></div></details>
                 <h2 class="ed-label">Content</h2>
