@@ -1096,3 +1096,12 @@ here in This project).
 | 5 · S7 Needs attention | B · List and detail | Maintainer's ranking B > C > A: see every problem at once and jump to any; Skipped and Fixed stay visible. Chosen 2026-11-25 (I had recommended A). |
 | 5 · Supporting (S6, S8–S13) | One version each, approved as built | After a consistency pass (title size, button heights, search wording). Approved 2026-11-25. |
 | 5 · Approved screens | Row of 14 in journey order with prototype links | Phase 3 finished 2026-11-25. |
+
+## Build note · Advanced AI group removed (2026-12-07)
+
+Boards `TA-39` and `TA-40` are built. Advanced has three groups (Add skills, Check my
+setup, Settings) and, while AI assist is tracked, a full-width "Looking for the AI
+tools?" list that says where each tool now lives. The AI service settings are a section
+of Settings after Appearance. Old `#/advanced/ai-*` routes, the command palette and the
+tool-page left nav still reach the full tool pages. A skill's page gains Check for
+overlap. Record: `docs/06-progress-log.md`, 2026-12-07.

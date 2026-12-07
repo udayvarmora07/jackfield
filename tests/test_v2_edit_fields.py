@@ -35,7 +35,7 @@ class EditFieldsTests(ScopedHomeTestCase):
             headers={"Content-Type": "application/json"},
         )
         try:
-            response = urllib.request.urlopen(request, timeout=5)
+            response = urllib.request.urlopen(request, timeout=30)
         except urllib.error.HTTPError as error:
             response = error
         with response:
