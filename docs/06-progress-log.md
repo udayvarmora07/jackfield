@@ -7,6 +7,23 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-09 — UX review round 2: four small fixes
+
+**[NOTE]** From `ux-review.md` (round 2). Finding 16: "AI features are off" named
+"Tools → AI settings", a page removed on 2026-12-07; it now says Advanced →
+Settings → AI service, and the Edit with AI and New-skill drafting dialogs show an
+"Open Settings in a new tab" link (a new tab, so the typed request and unsaved
+editor draft stay). The client keeps the server's error `code` for this. Finding 17:
+an editor Save whose request gets no answer (offline, server stopped) now says it
+cannot tell whether the file was written, that the edits are still there, and that
+Save checks the file first, instead of "Failed to fetch". Finding 18: dialog bodies
+let long folder paths wrap (`.dlg-b code`, one shrinkable grid column), so the Edit
+with AI dialog no longer scrolls sideways. Finding 19: the first-launch card
+pluralises ("Found 1 agent and 1 skill"). Covered by a Python test for the message and
+one browser scenario for 16–18 (the browser fixture's home path is long enough to
+have shown 18). Findings 20 and 21 are still open. No CLI command, Store method,
+schema or dependency changed.
+
 ## 2026-12-09 — Version cards show where the versions differ
 
 **[NOTE]** Closes UX review finding 10. In Needs attention, the cards for a skill

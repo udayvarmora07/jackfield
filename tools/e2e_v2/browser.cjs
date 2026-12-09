@@ -2931,6 +2931,52 @@ async function takeStyleSnapshot(page, label) {
       fs.rmSync(project, {recursive:true, force:true});
     }
   });
+  await test('Editor Edit with AI names where to connect a service, and a lost save connection keeps the draft', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const editing = await browser.newContext({viewport:DESKTOP});
+    try {
+      await write(true);
+      const view = await editing.newPage();
+      view.setDefaultTimeout(5000);
+      await view.route('**/api/ai/edit-skill', route => route.fulfill({status:409, json:{error:'AI features are off. Choose a provider and model in Advanced → Settings → AI service first.', code:'ai-not-configured'}}));
+      await view.goto(base + '/#/skills/sole-copy/edit');
+      await view.locator('.ed-area').waitFor();
+      await view.getByRole('button', {name:'Edit with AI', exact:true}).click();
+      const dialog = view.getByRole('dialog', {name:'Edit with AI'});
+      await dialog.getByLabel('What should change?').fill('Make it shorter');
+      await dialog.getByRole('button', {name:'Preview AI request'}).click();
+      const note = dialog.getByRole('alert');
+      await note.waitFor();
+      assert(/Advanced → Settings → AI service/.test(await note.textContent()));
+      assert(!/Tools/.test(await note.textContent()));
+      const link = dialog.getByRole('link', {name:/Open Settings in a new tab/});
+      assert.equal(await link.getAttribute('href'), '#/settings');
+      assert.equal(await link.getAttribute('target'), '_blank');
+      assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true, 'dialog scrolls sideways');
+      await dialog.getByRole('button', {name:'Cancel'}).click();
+
+      const before = fs.readFileSync(file('.claude', 'sole-copy'));
+      const description = view.locator('#ed-desc');
+      await description.fill((await description.inputValue()) + ' Draft.');
+      await view.route('**/api/skills/sole-copy?*', route => route.request().method() === 'PATCH' ? route.abort('connectionreset') : route.continue());
+      await view.getByRole('button', {name:/^Save to/}).click();
+      await view.getByText(/didn’t get an answer/).first().waitFor();
+      assert(!(await view.locator('.jf-editor, main').first().textContent()).includes('Failed to fetch'));
+      assert((await description.inputValue()).endsWith(' Draft.'));
+      assert(await view.getByRole('button', {name:/^Save to/}).isEnabled());
+      assert.deepEqual(fs.readFileSync(file('.claude', 'sole-copy')), before);
+    } finally {
+      await editing.close();
+      const current = await (await page.request.get(endpoint)).json();
+      await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+    }
+  });
   await test('Editor Improve with AI fills the Description field and saves nothing until the editor saves', async () => {
     const endpoint = base + '/api/tracking';
     const original = (await (await page.request.get(endpoint)).json()).settings;

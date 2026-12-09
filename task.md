@@ -1,6 +1,7 @@
 # Task Checklist — Skills Manager
 
 - [x] Propagate system light/dark changes to the open wireframe board without reloading its state. Boards with a dark-theme prop follow it; static boards A03 and ATA-02 have no dark-theme prop.
+- [x] UX review round 2, findings 16–19: the AI-off message names Advanced → Settings → AI service and the AI dialogs link to it; a save with no answer says so and keeps the draft; the Edit with AI dialog wraps long paths; the first-launch card pluralises (2026-12-09). Findings 20 and 21 stay open in `ux-review.md`.
 - [x] UX review finding 9: a switched-off tool page names the tool and what turning its group on restores (2026-12-09).
 - [x] UX review finding 10: Needs attention version cards start at the first differing line and say when the instruction text is identical (2026-12-09).
 - [x] New skill retry releases a removed failed destination after a successful inventory refresh, warns about its old folder, and rechecks it if the agent returns; read-only places remain blocked. Verified with 2,404 unittest tests (13 skipped) and 13 New skill Chromium scenarios on 2026-12-06.

@@ -319,8 +319,8 @@ def resolve_config(data_dir: Path) -> dict:
     stored = _read_settings(data_dir)
     provider = stored.get("provider")
     if provider not in PROVIDERS or not stored.get("model"):
-        raise AiError("AI features are off. Choose a provider and model in Tools → AI "
-                      "settings first.", "ai-not-configured", 409)
+        raise AiError("AI features are off. Choose a provider and model in Advanced → Settings "
+                      "→ AI service first.", "ai-not-configured", 409)
     spec = PROVIDERS[provider]
     key, _source = _key_source(provider, stored)
     if spec["key"] and not key:

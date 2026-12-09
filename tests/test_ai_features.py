@@ -271,6 +271,14 @@ class AiFeatureTests(unittest.TestCase):
         self.assertEqual(caught.exception.status, 409)
         self.assertEqual(FakeProvider.calls, [])
 
+    def test_unconfigured_message_names_the_page_that_exists(self):
+        # The AI settings live in Advanced -> Settings -> AI service; the
+        # old "Tools" area is gone, so the message must not send anyone there.
+        with self.assertRaises(ai.AiError) as caught:
+            ai_skills.trigger_test(self.store.data_dir, {"scope": "claude-code", "prompts": ["x"]})
+        self.assertIn("Advanced \u2192 Settings \u2192 AI service", str(caught.exception))
+        self.assertNotIn("Tools", str(caught.exception))
+
     # -- transport --------------------------------------------------------
 
     def test_key_goes_only_in_the_auth_header_for_both_shapes(self):

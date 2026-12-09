@@ -131,6 +131,7 @@ window.Jackfield.register((app) => {
       document.removeEventListener("focusin", this.dismissOutside);
     },
     methods: {
+      plural(n, one, many) { return window.SkillsV2Model.plural(n, one, many); },
       setViewport(media) { this.narrow = media.matches; },
       compareRows(a, b) {
         const alphabetical = a.name.localeCompare(b.name);
@@ -313,9 +314,9 @@ window.Jackfield.register((app) => {
           <h2>Looking for your agents…</h2><p>Reading skill folders…</p><jf-placeholder></jf-placeholder>
         </div>
         <section v-else-if="loaded && firstLaunch" class="jf-skills-empty jf-skills-welcome">
-          <p>Welcome to Jackfield</p><h2>Found {{ agents.length }} agents and {{ rows.length }} skills</h2>
+          <p>Welcome to Jackfield</p><h2>Found {{ plural(agents.length, 'agent') }} and {{ plural(rows.length, 'skill') }}</h2>
           <div v-for="agent in agents" :key="agent.id" class="jf-welcome-agent">
-            <jf-agent :agent="{...agent, path: ''}"></jf-agent><span>{{ agent.count }} skills</span>
+            <jf-agent :agent="{...agent, path: ''}"></jf-agent><span>{{ plural(agent.count, 'skill') }}</span>
             <span class="jf-welcome-path" :title="agent.path">{{ agent.path }}</span>
           </div>
           <div class="jf-welcome-tip"><span>Tip: click any square in the table to turn a skill on or off for that agent.</span>

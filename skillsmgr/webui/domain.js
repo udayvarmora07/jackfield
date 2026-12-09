@@ -63,7 +63,7 @@ async function requestJson(url, opts = {}) {
   if (ct.includes("application/json")) {
     try { data = await res.json(); } catch (error) { if (res.ok) throw error; }
   }
-  if (!res.ok) throw Object.assign(new Error(data?.error || "HTTP " + res.status), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data?.error || "HTTP " + res.status), { status: res.status, code: data?.code });
   return data;
 }
 

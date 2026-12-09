@@ -9,6 +9,17 @@ const { api, post, enc, discardReview } = Domain;
 const Router = Jack.router;
 const { plural, join, stripFrontmatter, metadataOf, MAX_DESCRIPTION, textLength } = Model;
 
+/* A rejected request names its reason. A request that never got an answer
+ * (offline, server stopped, connection dropped) cannot say whether the file
+ * was written, so say that, keep the draft, and say what is safe to do next. */
+function saveFailureText(error, friendly) {
+  const noAnswer = !error.status && (error instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(error.message || ""));
+  if (!noAnswer) return friendly(error.message);
+  return "Jackfield didn’t get an answer, so it can’t tell whether this was saved. Your edits are still here. "
+    + "Check that Jackfield is still running, then press Save again: it checks the file first and will say if it already changed.";
+}
+
+
 Jack.feature({
   data() {
     return { edit: null };
@@ -295,7 +306,7 @@ Jack.feature({
         await restoreFocus();
       } catch (error) {
         e.targets = e.targets.filter((scope) => !changed.includes(scope));
-        e.error = this.friendly(error.message);
+        e.error = saveFailureText(error, (message) => this.friendly(message));
         this.reportEditResult(e, outcome, e.error);
       } finally {
         try { await this.refresh(); }

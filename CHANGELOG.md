@@ -40,6 +40,13 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- Choosing an AI action with no service connected points to Advanced → Settings →
+  AI service (the old "Tools" page is gone) and offers an Open Settings link in the
+  editor and New skill dialogs.
+- A lost connection while saving in the editor says the save may not have happened and
+  that the edits are kept, instead of "Failed to fetch".
+- The Edit with AI dialog no longer scrolls sideways with a long folder path, and the
+  first-launch card says "1 agent" and "1 skill" in the singular.
 - The editor's Improve with AI button no longer points at a panel that is not open, and the AI panel no longer claims a dialog role on a sidebar element.
 - New skill creation can retry remaining destinations after a failed agent is
   removed, while warning that its old folder may contain a partial copy.

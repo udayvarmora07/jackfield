@@ -120,7 +120,7 @@ Jack.feature({
       const d = this.dialog;
       const key = JSON.stringify(input(true));
       const current = () => this.dialog === d && key === JSON.stringify(input(true));
-      state.pending = true; state.error = "";
+      state.pending = true; state.error = ""; state.needsAiService = false;
       try {
         const previous = state.result;
         state.result = null;
@@ -132,8 +132,9 @@ Jack.feature({
         if (!current()) { await discard?.(result); return; }
         if (estimate) { state.estimate = result; state.key = key; }
         else accept(result);
-      } catch (error) { if (this.dialog === d) state.error = this.friendly(error.message); }
-      finally { state.pending = false; }
+      } catch (error) {
+        if (this.dialog === d) { state.error = this.friendly(error.message); state.needsAiService = error.code === "ai-not-configured"; }
+      } finally { state.pending = false; }
     },
     async requestAuthorDraft(estimate) {
       const d = this.dialog, a = d.author;

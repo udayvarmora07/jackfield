@@ -513,6 +513,7 @@
           <div class="tp-acts"><button type="button" class="btn btn-line" :disabled="busy || dialog.aiEdit.pending || !dialog.aiEdit.instruction.trim()" @click="requestAiEdit(true)">Preview AI request</button></div>
           <p v-if="dialog.aiEdit.pending" role="status">Preparing edit…</p>
           <p v-if="dialog.aiEdit.error" class="state-note err" role="alert">{{ dialog.aiEdit.error }}</p>
+          <a v-if="dialog.aiEdit.needsAiService" class="link" href="#/settings" target="_blank" rel="noopener">Open Settings in a new tab (your text here stays)</a>
           <template v-if="dialog.aiEdit.estimate && dialog.aiEdit.key === JSON.stringify(aiEditInput(true))">
             <ai-confirm v-if="!dialog.aiEdit.result" :estimate="dialog.aiEdit.estimate" :busy="dialog.aiEdit.pending" label="" no-cancel send="Generate edit" @send="requestAiEdit(false)">
               <p>{{ dialog.aiEdit.estimate.run.model }} at <code>{{ dialog.aiEdit.estimate.destination }}</code> · estimated {{ fmt(dialog.aiEdit.estimate.run.estimated_input_tokens) }} input tokens.</p>
@@ -569,6 +570,7 @@
             </ai-confirm>
             <p v-if="dialog.author.pending" role="status">Preparing draft…</p>
             <p class="state-note err" v-if="dialog.author.error" role="alert">{{ dialog.author.error }}</p>
+            <a v-if="dialog.author.needsAiService" class="link" href="#/settings" target="_blank" rel="noopener">Open Settings in a new tab (your text here stays)</a>
             <div v-if="dialog.author.result" class="ai-confirm">
               <template v-if="dialog.author.result.validation.valid">
                 <p><strong>{{ dialog.author.result.draft.name }}</strong> · {{ dialog.author.result.draft.description }}</p>
