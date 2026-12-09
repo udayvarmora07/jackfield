@@ -33,8 +33,8 @@ Findings 9 and 10 of that review were re-checked and hold (see "Re-checked").
 | 17 | A lost connection while saving shows only "Failed to fetch". | Editor, Save | Major | Edit the description, cut the network (fetch rejected), press Save to 1 place. A red banner and a toast both say "Failed to fetch". The page does not say whether anything was written. The draft is kept and Save stays enabled, which is right. | Use the three-way wording What to track already has (rejected / not confirmed / saved) and say "Nothing was written" or "Check the skill before saving again". Retrying is safe: Save checks file hashes. | Small–medium | Pass 2 | | fixed |
 | 18 | In Edit with AI, a long folder path pushes the fields wider than the dialog. | Editor → Edit with AI dialog | Minor | The dialog is 480px; its content is 496px, so a horizontal scrollbar appears and both text areas and the buttons run to the dialog's edge. Cause: the folder path in `<code>` cannot wrap. My fixture path is about 90 characters; a typical home path (~55) fits, a deeper project path will not. | `overflow-wrap: anywhere` on code in dialogs. | Small | Pass 1 | | fixed |
 | 19 | First launch says "1 skills". | Skills, welcome card | Minor | The shared folder line reads "1 skills"; the heading is built as `{{ rows.length }} skills` and `{{ agents.length }} agents` with no plural rule (`screen-skills.js:316,318`). A user with one agent sees "Found 1 agents and 1 skills" on the first screen. | Plural helper already used elsewhere in the app. | Small | Pass 1 | | fixed |
-| 20 | At tablet width with the side panel open, one agent column is cut off. | Skills table, 1024px | Minor | 1024×768, open a Codex square: the "This project" column is clipped under the panel, agent names truncate ("Claude …", "Shared f…"), and "Not here" / "Can't read" wrap to two lines. The panel's "Other places" list still shows every status, so nothing is lost, but the table loses the comparison the user is making. | At ≤1100px open the panel as an overlay (as the phone does) or shrink the panel. | Medium | Pass 2 (responsive) | | open |
-| 21 | The version cards do not say which agent holds each version. | Needs attention → Two versions | Minor | Card "Version 1" says "Copies to replace in Codex." The reader must infer that Version 1 is Claude Code's. The side panel states it ("Claude Code · 1 copy"). One pass; judgment call. | Add "Now in Claude Code" under each version title. | Small | Pass 1 | | open |
+| 20 | At tablet width with the side panel open, one agent column is cut off. | Skills table, 1024px | Minor | 1024×768, open a Codex square: the "This project" column is clipped under the panel, agent names truncate ("Claude …", "Shared f…"), and "Not here" / "Can't read" wrap to two lines. The panel's "Other places" list still shows every status, so nothing is lost, but the table loses the comparison the user is making. | At ≤1100px open the panel as an overlay (as the phone does) or shrink the panel. | Medium | Pass 2 (responsive) | | fixed |
+| 21 | The version cards do not say which agent holds each version. | Needs attention → Two versions | Minor | Card "Version 1" says "Copies to replace in Codex." The reader must infer that Version 1 is Claude Code's. The side panel states it ("Claude Code · 1 copy"). One pass; judgment call. | Add "Now in Claude Code" under each version title. | Small | Pass 1 | | fixed |
 
 ## Re-checked (no change needed)
 
@@ -60,7 +60,7 @@ Not measured: a slowed connection (the app runs on localhost, so network speed r
 
 ## Left for later
 
-Findings 16–21 await your decision. From the 30 Nov review these stay open: 1 (What to track preview), 11 (square's
+Findings 16–21 are fixed. From the 30 Nov review these stay open: 1 (What to track preview), 11 (square's
 spoken pressed state), 12 (first-scan progress detail), plus S9 and S11 review and physical-device checks.
 
 ## Not covered by this review
@@ -104,4 +104,4 @@ their own laptop; you watch and do not help.
 
 ## What changed in the documents
 
-No brief changed. Findings 16–19 are fixed in code (see `docs/06-progress-log.md`, 2026-12-09); 20 and 21 stay open.
+No brief changed. Findings 16–21 are fixed in code (see `docs/06-progress-log.md`, 2026-12-09). Finding 20 was fixed differently from the proposal: instead of an overlay below 1100px, the grid is tightened beside the panel below 1360px (see the log for the measurements and why a wider sheet cut-over was rejected), with a sticky skill column, soft scroll edges and the chosen square kept in view.
