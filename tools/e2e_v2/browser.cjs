@@ -4885,6 +4885,25 @@ async function takeStyleSnapshot(page, label) {
     assert((await heads()).some(t=>t.includes('Codex')));
     assert((await (await context.request.get(base+'/api/scopes')).json()).some(s=>s.id==='codex'));
   });
+  await test('What to track shows each agent’s counts and a Skills table preview without opening Details', async () => {
+    await go('settings/tracking');
+    const report = await (await context.request.get(base+'/api/tracking')).json();
+    const tracked = report.agents.filter(a => a.tracked && a.folder_status === 'ok');
+    assert(tracked.length >= 2);
+    const preview = page.locator('.trk-preview');
+    await preview.waitFor();
+    for (const a of tracked) {
+      const status = await page.locator('#trk-st-' + a.id).innerText();
+      assert(status.includes(a.skill_count + (a.skill_count === 1 ? ' skill' : ' skills')), status);
+      if (a.only_here) assert(status.includes(a.only_here.count + ' only here'), status);
+    }
+    assert.equal(await page.getByText('“Only here” counts skills that no other tracked agent has.', {exact:true}).count(), 1);
+    // The preview lists the same columns and counts (the table shows at desktop width).
+    const heads = (await preview.locator('.trk-mini-t thead th').allInnerTexts()).map(t => t.trim());
+    const counts = (await preview.locator('.trk-mini-t tbody td').allInnerTexts()).map(t => t.trim());
+    assert.deepEqual(heads, tracked.map(a => a.name));
+    assert.deepEqual(counts, tracked.map(a => String(a.skill_count)));
+  });
   await test('Add other agent checks the folder live, adds a column, and Remove keeps its folder', async () => {
     const kilo=path.join(home,'.kilo','skills','kilo-only','SKILL.md'), bytes=fs.readFileSync(kilo);
     await go('settings/tracking');

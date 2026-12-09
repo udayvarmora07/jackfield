@@ -54,6 +54,11 @@ Jack.feature({
     /* AI actions beside a skill appear only while "AI assist" is tracked. */
     aiOn() { return !!(this.tracking && !this.trackingError && this.toolGroupsOn.ai); },
     aiOnSkillPage() { return !!(this.refCopy && this.aiOn); },
+    /* The Skills table's agent columns as they stand now: one per tracked agent, with its count. */
+    trackPreviewColumns() {
+      return this.trackAgents.filter((a) => a.tracked && a.folder_status === "ok")
+        .map((a) => ({ id: a.id, name: a.name, count: a.skill_count, leaving: false }));
+    },
     trackNewlyFound() { return this.tracking && this.tracking.newly_found.length ? this.tracking.newly_found[0] : null; },
     trackShowing() {
       const t = this.tracking; if (!t || !t.showing) return null;
@@ -255,7 +260,9 @@ Jack.feature({
       if (a.folder_status === "unreadable") return "Its folder can't be read";
       if (a.folder_status === "outside-home") return "Its folder is outside your home folder: not shown";
       const n = a.skill_count == null ? "" : " · " + plural(a.skill_count, "skill");
-      return (a.tracked ? "Tracked" : "Found") + n + (a.tracked ? "" : " · Not tracked");
+      /* Only here is shown up front (board ATA-05): it is what stopping would hide. */
+      const only = a.tracked && a.only_here ? ` · ${a.only_here.count} only here` : "";
+      return (a.tracked ? "Tracked" : "Found") + n + only + (a.tracked ? "" : " · Not tracked");
     },
     trackLastAgent(a) { return a.tracked && this.trackTrackedCount <= 1; },
     trackToggle(a, on) {

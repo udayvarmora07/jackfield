@@ -220,7 +220,13 @@
                 <span class="trk-status">{{ tracking.shared.shown ? 'Automatic · read by ' + join(tracking.shared.read_by.map((id) => trackAgent(id)?.name || id)) + (tracking.shared.skill_count != null ? ' · ' + plural(tracking.shared.skill_count, 'skill') : '') : 'Automatic · no tracked agent reads it, so it isn\'t shown' }}</span></div>
             </li>
           </ul>
+          <p class="sub trk-hint">“Only here” counts skills that no other tracked agent has.</p>
           <p><a class="btn btn-line btn-sm" href="#/settings/tracking/add-agent"><ic name="plus"></ic>Add other agent</a></p>
+          <div v-if="trackPreviewColumns.length" class="trk-preview">
+            <h3 id="trk-preview-h" class="trk-preview-h">The Skills table, as it will look</h3>
+            <p class="sub">One column per tracked agent, with the skills it holds. Stopping one shows what leaves before you confirm.</p>
+            <jf-tracking-preview :columns="trackPreviewColumns" label="Skills per tracked agent" :format-count="(n) => n == null ? '–' : String(n)"></jf-tracking-preview>
+          </div>
         </section>
 
         <section class="card trk-sec" aria-labelledby="trk-proj-h">

@@ -7,6 +7,22 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-09 — What to track shows the effect of tracking up front (UX review finding 1)
+
+**[NOTE]** Board ATA-05 shows each agent's skill count and "Only here" count, and a
+Skills table preview, on the page itself; the shipped page kept them behind each
+agent's Details. Each tracked agent's row now reads "Tracked · 4 skills · 2 only here"
+and a hint says "Only here" counts skills that no other tracked agent has. A "The
+Skills table, as it will look" preview under Agents reuses the existing
+`jf-tracking-preview` component (a table at desktop width, a list at phone width) with
+one column per tracked agent whose folder is readable. Both read the report that
+`/api/tracking` already returns, so no route, CLI command, Store method, schema or
+dependency changed. Checked in the browser at desktop and 375px (no sideways scroll).
+Settings (S11) was compared with TA-39: the one difference left is that the board keeps
+the AI service section visible, with a "Show AI actions" switch, while AI assist is off,
+and the shipped page hides the section (a browser test asserts this). That reverses a
+decision, so it stays open for the maintainer.
+
 ## 2026-12-09 — UX review round 2: findings 20 and 21
 
 **[NOTE]** Finding 21: each version card in Needs attention now says which agents hold

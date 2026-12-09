@@ -22,12 +22,13 @@ a { color:inherit; text-underline-offset:2px; } code { font-size:13px; }
 </head>
 <body><main>
 <h1>Jackfield UI</h1>
-<p class="sub">Step 8 of 12 · Build · checked 9 Dec 2026</p>
+<p class="sub">Step 8 of 12 · Build · checked 9 Dec 2026 (later)</p>
 
 <section class="box next" aria-labelledby="next"><h2 id="next">Next</h2>
-<p style="margin:0">Re-run <code>/ux-review</code> on the current tree (AI-in-context landed since 30 Nov), then decide UX review findings 1, 11 and 12 and review S9 and S11. Physical-device checks and the five-task walkthrough remain. <a href="docs/redesign-build/ux-review.md">UX review</a> · <a href="docs/redesign-build/build-progress.md">Build progress</a></p></section>
+<p style="margin:0">Decide the open design questions (UX review findings 11 and 12, and whether Settings keeps the AI service visible while AI assist is off), then finish Phase 8: the five-task walkthrough and the physical-phone check. <a href="docs/redesign-build/ux-review.md">UX review</a> · <a href="docs/redesign-build/build-progress.md">Build progress</a></p></section>
 
 <section class="box warn" aria-labelledby="watch"><h2 id="watch">Watch out</h2><ul>
+<li>Today: UX review round 2 findings 16–21 are fixed, and finding 1 is fixed (What to track shows each agent&rsquo;s skills, &ldquo;only here&rdquo; counts and a Skills table preview). Still open: findings 11 and 12, and the Settings board difference (AI service section while AI assist is off).</li>
 <li>Since 30 Nov: the AI-in-context build (Round 9) landed, UX review findings 9 and 10 are fixed, and the Advanced AI group moved into Settings. The Settings board (S11) still needs review; the 30 Nov CI result below predates this work.</li>
 <li>All 17 <a href="https://github.com/udayvarmora07/jackfield/actions/runs/46298905630">hosted CI jobs</a> passed on <code>5bb4c0c</code>. Device checks remain open (Q13).</li>
 <li>The <a href="branding/jackfield/release-brand-check.md">release brand check</a> found IP JACKFIELD in software-related classes. The name and agent marks still need a release decision.</li>
@@ -49,7 +50,7 @@ a { color:inherit; text-underline-offset:2px; } code { font-size:13px; }
 <tr><td>6</td><th scope="row">Design system</th><td class="s">✅ Done</td><td class="date"><time datetime="2026-11-27">27 Nov</time></td><td><a href="https://claude.ai/artifact/27HHwcNGwDAZ2cne6xW4ei">Private v13 artifact</a>. The local build uses the <a href="design/tokens.json">approved tokens</a>.</td></tr>
 <tr><td>7</td><th scope="row">Screen rollout</th><td class="s">✅ Done</td><td class="date"><time datetime="2026-11-27">27 Nov</time></td><td><a href="designs/final/README.md">50 board exports</a> from canvas v58. <a href="ui-progress.md">UI progress</a> records the approvals.</td></tr>
 <tr><td>8</td><th scope="row">Build</th><td class="s">🟡 In progress</td><td class="date"><time datetime="2026-11-30">30 Nov</time></td><td>Phases 0–7 landed and passed CI. Phase 8 acceptance is in progress. <a href="docs/redesign-build/build-progress.md">Build progress</a> · <a href="docs/62-redesign-review-2026-11-28.md#phase-6-audit">Phone audit</a></td></tr>
-<tr><td>9</td><th scope="row">UX review</th><td class="s">🟡 In progress</td><td class="date"><time datetime="2026-11-30">30 Nov</time></td><td>The <a href="docs/redesign-build/ux-review.md">Phase 8 review</a> records findings and the five-task walkthrough. Design decisions and maintainer testing are open.</td></tr>
+<tr><td>9</td><th scope="row">UX review</th><td class="s">🟡 In progress</td><td class="date"><time datetime="2026-12-09">9 Dec</time></td><td>The <a href="docs/redesign-build/ux-review.md">Phase 8 review</a> records findings and the five-task walkthrough. Design decisions and maintainer testing are open.</td></tr>
 <tr><td>10</td><th scope="row">Launch</th><td class="s">⬜ Not started</td><td>—</td><td>The redesign has no launch plan yet.</td></tr>
 <tr><td>11</td><th scope="row">Native app</th><td class="s">⏭ Skipped</td><td class="date"><time datetime="2026-11-27">27 Nov</time></td><td>Inferred from the local web UI scope. Phone-width layouts are in the web build.</td></tr>
 <tr><td>12</td><th scope="row">Handoff</th><td class="s">🟡 In progress</td><td class="date"><time datetime="2026-11-26">26 Nov</time></td><td>The <a href="handoff/index.html">committed draft</a> is out of date (design system v11).</td></tr>
