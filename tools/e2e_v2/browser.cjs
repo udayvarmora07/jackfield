@@ -4677,6 +4677,11 @@ async function takeStyleSnapshot(page, label) {
         await go('advanced/'+tool);
         await page.getByRole('heading',{name:group+' is switched off',exact:true}).waitFor();
         assert(requests.length<=1 && requests.every(url=>url==='/api/catalog'),`${tool}: ${requests.join(', ')}`);
+        if (tool==='doctor') {
+          const off=await page.locator('.v2-tool-content').innerText();
+          assert.match(off,/Doctor/,'the switched-off page names the tool');
+          assert.match(off,/Turning it on brings back/,'the switched-off page says what turning the group on restores');
+        }
       }
       await write({...disabled,revision:(await read()).revision,tool_groups:{...disabled.tool_groups,'check-setup':true}});
       await go('advanced/doctor');

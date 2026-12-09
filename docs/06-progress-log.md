@@ -18,6 +18,14 @@ files differ. The helper is `differingExcerpts` in `model.js` (pure, unit-tested
 Review finding 2 was already done by the 2026-12-07 Settings move; its row now
 says so. No CLI command, Store method, schema or dependency changed.
 
+## 2026-12-09 — Switched-off tool page keeps its context
+
+**[NOTE]** Closes UX review finding 9. Opening a tool whose group is switched off
+still shows the group heading, now with the tool's title and description and a line
+naming the other tools that turning the group on brings back (settings are kept).
+The browser suite asserts both for Doctor. No CLI command, Store method, schema or
+dependency changed.
+
 ## 2026-12-07 — Business model and customer analysis
 
 **[NOTE]** Added @docs/64-business-model-and-customer-2026-12-07.md: buyer is the

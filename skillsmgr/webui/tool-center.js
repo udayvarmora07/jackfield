@@ -69,6 +69,7 @@
       historyGroups(){const out=[];for(const row of (this.history||[])){const minute=String(row.at||'').slice(0,16);const last=out[out.length-1];if(last&&last.action===row.action&&last.minute===minute&&row.action){last.rows.push(row);}else{out.push({action:row.action,minute,at:row.at,rows:[row]});}}return out;},
       toolGroups(){return TOOL_GROUPS.map(g=>!window.SkillsV2Model.toolGroupAvailable(this.groupsOn,g.key)?{...g,items:g.items.filter(i=>window.SkillsV2Model.toolAvailable(this.groupsOn,i.id))}:g).filter(g=>g.items.length);},
       offGroup(){if(window.SkillsV2Model.toolAvailable(this.groupsOn,this.page))return null;return TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page))||null;},
+      offGroupOthers(){const g=this.offGroup;return g?g.items.filter(i=>i.id!==this.page).map(i=>i.name):[];},
       offGroupName(){const g=this.offGroup;return g?ADVANCED_GROUPS.find(x=>x.key===g.key).label:'';},
       availableToolPage() {
         if (alwaysAvailable(this.page)) return this.page;
@@ -530,7 +531,8 @@
 
       <template v-if="offGroup && !trackingError">
         <h1 class="h1" id="h1" tabindex="-1">{{offGroupName}} is switched off</h1>
-        <p class="lede">This tool belongs to {{offGroupName}}, which is switched off in What to track. Its settings are kept.</p>
+        <p class="lede"><strong>{{toolName}}</strong><template v-if="toolLede"> · {{toolLede}}</template></p>
+        <p class="tp-fine">{{toolName}} belongs to {{offGroupName}}, which is switched off in What to track. Turning it on brings back {{offGroupOthers.length ? 'the other tools in the group (' + offGroupOthers.join(', ') + ') and ' : ''}}their settings, which are kept.</p>
         <div class="tp-acts"><button type="button" class="btn btn-ink" @click="$emit('tool-group',offGroup.key,true)">Turn it on</button><a class="btn btn-line" href="#/settings/tracking">Open What to track</a></div>
       </template>
       <template v-else-if="!availableToolPage">
