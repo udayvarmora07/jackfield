@@ -49,15 +49,13 @@ Step 10 (Launch) has no plan; `docs/64` offers a 30-day plan awaiting a decision
 2026-12-09 (later) · Re-checked on request. The round 2 UX review is done and
 its findings 16–21 are fixed (`934b7cc`), so the re-run step is complete.
 Finding 1 is now fixed (What to track shows each agent's counts and a Skills
-table preview). Remaining before Phase 8 closes: the Settings AI-section
-decision, S9 review, findings 11 and 12, the five-task walkthrough and the
+table preview) and Settings follows board TA-39 (the AI service stays visible
+with a Show AI actions switch). Remaining before Phase 8 closes: S9 review, findings 11 and 12, the five-task walkthrough and the
 physical-device check.
 
 ## Next
 
-Decide the open design questions: UX review findings 11 and 12, and whether
-Settings keeps the AI service section visible while AI assist is off (board
-TA-39) or hides it (shipped, asserted by a browser test). Then finish the
+Decide the open design questions: UX review findings 11 and 12. Then finish the
 [Phase 8 acceptance checks](docs/redesign-build/07-build-plan.md#phase-8--acceptance).
 Release review includes the [Jackfield name and agent marks](branding/jackfield/release-brand-check.md).
 [Build progress](docs/redesign-build/build-progress.md) ·

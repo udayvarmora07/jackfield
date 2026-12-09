@@ -1035,7 +1035,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
           </div>
           <p class="tp-fine">Reduced motion is {{reducedMotion?'on':'off'}} in your OS; animations follow it automatically.</p>
         </section>
-        <ai-center v-if="aiOn" page="ai-settings" tool-name="AI service" :section="true" :records="records" :scopes="scopes" @changed="$emit('changed')"></ai-center>
+        <ai-center page="ai-settings" tool-name="AI service" :section="true" :actions-shown="aiOn" :actions-ready="trackingReady!==false&&!trackingError" :records="records" :scopes="scopes" @toggle-actions="$emit('tool-group','ai',$event)" @changed="$emit('changed')"></ai-center>
         <section class="card tp-panel" aria-labelledby="tp-sc-h">
           <h2 id="tp-sc-h">Security scanner</h2>
           <p class="tp-fine">Optionally run NVIDIA SkillSpector on a skill while you review a registry fetch or an update. Its findings are shown beside the review and never block or allow anything. It must be installed separately (<code>uv tool install skillspector</code>).</p>

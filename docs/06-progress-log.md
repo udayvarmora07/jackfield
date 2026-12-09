@@ -7,7 +7,7 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
-## 2026-12-09 — What to track shows the effect of tracking up front (UX review finding 1)
+## 2026-12-09 — What to track shows the effect of tracking up front; Settings keeps the AI service visible (UX review finding 1, S11)
 
 **[NOTE]** Board ATA-05 shows each agent's skill count and "Only here" count, and a
 Skills table preview, on the page itself; the shipped page kept them behind each
@@ -18,10 +18,17 @@ Skills table, as it will look" preview under Agents reuses the existing
 one column per tracked agent whose folder is readable. Both read the report that
 `/api/tracking` already returns, so no route, CLI command, Store method, schema or
 dependency changed. Checked in the browser at desktop and 375px (no sideways scroll).
-Settings (S11) was compared with TA-39: the one difference left is that the board keeps
-the AI service section visible, with a "Show AI actions" switch, while AI assist is off,
-and the shipped page hides the section (a browser test asserts this). That reverses a
-decision, so it stays open for the maintainer.
+Settings (S11) was compared with TA-39: the board keeps the AI service section visible,
+with a "Show AI actions" switch, while AI assist is off, and the shipped page hid the
+section. The maintainer chose to follow the board. The section now always shows. It has
+a Show AI actions switch (the AI assist group in What to track, so one setting) and a
+"Hidden" pill when off. While hidden the provider, model, endpoint and key fields and the
+Save, Test and Turn AI off buttons are not offered; one line says what is kept ("Anthropic
+(Claude) · model · key from ANTHROPIC_API_KEY. Kept while AI actions are hidden." or "No AI
+service is connected.") and the caps and today's use are read-only text. The privacy notes
+and past runs stay. The switch is disabled while the tracking settings cannot be read. The
+browser test that asserted no AI service section now asserts the hidden state and the
+switch round trip. No route, CLI command, Store method, schema or dependency changed.
 
 ## 2026-12-09 — UX review round 2: findings 20 and 21
 

@@ -9,6 +9,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - What to track shows each tracked agent's skills and "only here" counts on the
   page itself, with a Skills table preview of the tracked columns, instead of
   only inside each agent's Details.
+- Settings keeps the AI service section visible while AI assist is off, with a Show AI
+  actions switch and a Hidden state; the connection is kept and the form returns when the
+  switch is turned on.
 - Add to another agent shows what changes in each agent you tick (settings it
   does not document, text that names another agent), found on this computer
   with no AI. With AI assist on, "Explain with AI" opens as a drawer inside the

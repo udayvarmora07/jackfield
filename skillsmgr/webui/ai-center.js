@@ -93,8 +93,8 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
 
   const AiCenter = {
     props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false }, compact: { type: Boolean, default: false },
-      fillDescription: { type: Boolean, default: false }, section: { type: Boolean, default: false }, descriptionUnsaved: { type: Boolean, default: false }, fieldDescription: { type: String, default: "" } },
-    emits: ["changed", "use-draft", "open-source-review", "open-record", "use-description", "connected"],
+      fillDescription: { type: Boolean, default: false }, section: { type: Boolean, default: false }, actionsShown: { type: Boolean, default: true }, actionsReady: { type: Boolean, default: true }, descriptionUnsaved: { type: Boolean, default: false }, fieldDescription: { type: String, default: "" } },
+    emits: ["changed", "use-draft", "open-source-review", "open-record", "use-description", "connected", "toggle-actions"],
     data() {
       return {
         settings: null, form: { provider: "", model: "", base_url: "", api_key: "", max_run_tokens: 300000, max_day_tokens: 2000000 },
@@ -121,6 +121,14 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
     },
     computed: {
       routingNotice() { return ROUTING_NOTICE; },
+      /* Settings with AI actions hidden: the connection is kept and stays visible, but is not edited here. */
+      actionsHidden() { return this.section && !this.actionsShown; },
+      hiddenSummary() {
+        const s = this.settings; if (!s || !s.provider) return "No AI service is connected.";
+        const label = ((s.providers || []).find((p) => p.id === s.provider) || {}).label || s.provider;
+        const key = s.key_source === "settings" ? "key stored here" : s.key_source && s.key_source.startsWith("env:") ? "key from " + s.key_source.slice(4) : "";
+        return [label, s.model, key].filter(Boolean).join(" · ") + ". Kept while AI actions are hidden.";
+      },
       provider() { return ((this.settings && this.settings.providers) || []).find((p) => p.id === this.form.provider) || null; },
       configured() { return !!(this.settings && this.settings.configured); },
       connectionStatus() {
@@ -604,7 +612,17 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
         <p v-if="!section" class="lede">Connect your own model to test and improve how agents pick your skills. Off until you choose a provider.</p>
         <section class="card tp-panel" aria-labelledby="ai-conn-h">
           <header class="tp-panel-h"><h2 id="ai-conn-h">{{ section ? 'AI service' : 'Model connection' }}</h2>
-            <span class="pill">{{ connectionStatus }}</span></header>
+            <span class="pill">{{ actionsHidden ? 'Hidden' : connectionStatus }}</span></header>
+          <template v-if="section">
+            <p class="tp-fine">AI actions appear next to the features they help: on a skill’s page, in the editor, in New skill, in Needs attention and in reviews. Each one shows what it will send first.</p>
+            <label class="hl-row"><input type="checkbox" role="switch" aria-describedby="ai-show-hint" :checked="actionsShown" :disabled="!actionsReady" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = actionsShown; if (!busy) $emit('toggle-actions', !actionsShown)"> Show AI actions</label>
+            <p id="ai-show-hint" class="tp-fine">This is the AI assist group in What to track. Off hides every AI button on every page. The connection, caps and past runs below are kept and stay visible.</p>
+          </template>
+          <template v-if="actionsHidden">
+            <p class="tp-fine" id="ai-kept-line">{{ hiddenSummary }}</p>
+            <p v-if="settings" class="tp-fine">Cap per run {{ fmt(settings.max_run_tokens) }} tokens · cap per day {{ fmt(settings.max_day_tokens) }} tokens. Today so far: {{ fmt(usage && usage.input_tokens) }} input tokens in {{ fmt(usage && usage.calls) }} calls.</p>
+          </template>
+          <template v-else>
           ${CONNECT_FIELDS}
           <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !form.provider || !form.model" @click="save()">Save</button>
             <button class="btn btn-line" :disabled="busy || !configured || connectionDirty" @click="testConnection()">Test connection</button>
@@ -612,6 +630,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
             <button class="btn btn-line" v-if="settings && settings.provider" :disabled="busy" @click="turnOff()">Turn AI off</button></div>
           <p v-if="connectionDirty" class="tp-fine">Save changes before testing.</p>
           <p v-if="connection" class="tp-fine" role="status">{{ connection.ok ? 'Connection test passed' : 'The model answered, but not with the expected JSON; try a stronger model' }} · {{ connection.run.model }} · {{ fmt(connection.run.input_tokens) }} tokens in.</p>
+          </template>
         </section>
         <section class="card tp-panel" aria-labelledby="ai-priv-h">
           <h2 id="ai-priv-h">What leaves this computer</h2>

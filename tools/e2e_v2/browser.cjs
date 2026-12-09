@@ -3301,14 +3301,27 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('button', {name:'Check for overlap', exact:true}).click();
       await page.locator('.jf-ai-panel').getByRole('heading', {name:'Overlap check', exact:true}).waitFor();
       assert.equal(await page.locator('.jf-ai-panel select[aria-label="First skill"]').inputValue(), 'same-everywhere');
-      // With AI assist off there is no map and no AI service section.
+      // With AI assist off there is no map, but Settings keeps the AI service visible (board TA-39):
+      // a "Hidden" pill, a Show AI actions switch, and the connection kept but not edited.
       await write(false);
       await go('advanced');
       await page.getByRole('heading', {name:'Advanced', exact:true}).waitFor();
       assert.equal(await page.getByRole('region', {name:'Looking for the AI tools?'}).count(), 0);
       await go('settings');
       await page.getByRole('heading', {name:'Appearance', exact:true}).waitFor();
-      assert.equal(await page.getByRole('heading', {name:'AI service', exact:true}).count(), 0);
+      await page.getByRole('heading', {name:'AI service', exact:true}).waitFor();
+      const show = page.getByRole('switch', {name:'Show AI actions'});
+      assert.equal(await show.isChecked(), false);
+      assert.equal(await page.locator('#ai-conn-h + .pill').innerText(), 'Hidden');
+      assert.equal(await page.locator('#ai-prov').count(), 0, 'the connection form is not offered while hidden');
+      assert.equal(await page.getByRole('button', {name:'Test connection', exact:true}).count(), 0);
+      assert.match(await page.locator('#ai-kept-line').innerText(), /Kept while AI actions are hidden|No AI service is connected/);
+      await page.getByRole('heading', {name:'What leaves this computer', exact:true}).waitFor();
+      // The switch turns the AI assist group back on and brings the connection form back.
+      await show.click();
+      await page.locator('#ai-prov').waitFor();
+      assert.equal(await show.isChecked(), true);
+      assert.equal((await (await page.request.get(endpoint)).json()).settings.tool_groups['ai-assist'] !== false, true);
     } finally {
       await page.unroute(aiSettings, configured);
       const current = await (await page.request.get(endpoint)).json();
