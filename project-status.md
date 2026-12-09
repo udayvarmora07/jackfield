@@ -55,6 +55,11 @@ why they can't be edited, Shorten with AI opens with its folder chosen and says 
 sidebar, Advanced card, version cards, phone header and Undo bar are consistent. Remaining before Phase 8 closes: S9 review
 and an Orca re-check of finding 11, the five-task walkthrough and the physical-device check.
 
+2026-12-09 (confirmed) · The maintainer confirmed the round 3 fixes ("Looks good"), so findings 22–31 are marked
+checked in `ux-review.md`. Step 9 (UX review) is complete. Next on the path is step 10, `/launch`; it has no plan yet
+(`docs/64` offers a 30-day plan awaiting a decision). The physical-phone check (Q13) is still open: the confirmation did
+not say which device it was made on.
+
 ## Next
 
 No design questions from the UX review are open. Finish the

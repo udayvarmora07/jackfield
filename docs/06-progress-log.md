@@ -10,7 +10,9 @@ older archives remain indexed by @docs/archive/README.md. The live queue is
 ## 2026-12-09 — UX review round 3: findings 22–31
 
 **[NOTE]** A round 3 review of `main` at `368c46e`, with a local mock AI service connected so the AI
-flows could be walked, found 10 problems (3 major, 7 minor) in `ux-review.md`; all ten are fixed.
+flows could be walked, found 10 problems (3 major, 7 minor) in `ux-review.md`; all ten are fixed, and the
+maintainer confirmed them the same day ("Looks good"), so their status there is `checked`. The confirmation did not
+name a device, so the physical-phone check (Q13) stays open.
 **22–24** A copy the app cannot read: Edit and Edit with AI say why they are off (visible beside the
 repair button, and as the button's title and hidden label), the repair steps name the top of a skill
 file (three dashes, `name:` and `description:` lines, three dashes), the description reads
