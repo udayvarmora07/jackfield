@@ -46,6 +46,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- A Skills square no longer reads as "pressed" to a screen reader, which sounded like a second On or Off. It now says whether its copy panel is open; its name still carries the status.
 - The Skills table beside an open side panel (or the AI dock) fits more agent columns:
   4 at 1024px and 6 at 1280px. Columns that still do not fit scroll with soft edges, a
   sticky skill column and the chosen square kept in view.

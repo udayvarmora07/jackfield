@@ -32,7 +32,7 @@ what the build needs. Tokens are in @docs/redesign-build/02-design-system.md.
 | Field | `sm-field`, `sm-label`, `sm-hint`, `sm-textarea[--file]`, `sm-checkbox`, `sm-radio`, `sm-rule is-ok/is-fail`, `sm-sr` | markup; `jf-place-rows` for place rows | S1, S4, S5, S11, S16, S18 |
 | Keycap + agent tile | `sm-kbd`; `sm-ag[data-a]`, `agm[data-a]` | `jf-agent` (tile or bare) | all |
 | StatusMark | `sm-status is-*` + `sm-mk` | `jf-status` | S1, S2, S3, S7 |
-| Square | `sm-square` (+ `aria-pressed`, `is-working`, `is-camp`) | `jf-square` | S1, S3 |
+| Square | `sm-square` (+ `aria-expanded` and `aria-controls` while its copy panel is open, `is-working`, `is-camp`; the status stays in its name) | `jf-square` | S1, S3 |
 | AttentionBanner | `sm-banner`, `__title`, `__detail` | `jf-attention-banner` | S1 |
 | SidePanel | `sm-panel`, `__name`, `__path`, `__line`, `__what`; `sm-pill`; `sm-camp`; `sm-ring` | `jf-side-panel` | S1, S3, S14 |
 | UndoBar | `sm-undo`, `__x` | `jf-undo-bar` (one instance in the shell) | all |

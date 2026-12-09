@@ -39,7 +39,7 @@
 .sm-square{display:flex;align-items:center;gap:9px;width:100%;min-height:var(--square);padding:0 16px;border:0;border-left:1px solid var(--line-subtle);background:transparent;font:500 13px/1.2 var(--font-sans);color:var(--ink);cursor:pointer;text-align:left;box-sizing:border-box}
 .sm-square:hover{background:var(--raise)}
 .sm-square:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.sm-square[aria-pressed="true"]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.sm-square[aria-pressed="true"],.sm-square[aria-expanded="true"]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
 
 /* Pill (Now / After) */
 .sm-pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:500}

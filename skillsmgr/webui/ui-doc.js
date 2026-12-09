@@ -128,7 +128,7 @@ window.Jackfield.register((app) => {
         }
       },
     },
-    template: `<aside v-if="panel" class="jf-panel" :role="modal ? 'dialog' : null"
+    template: `<aside v-if="panel" id="jf-copy-panel" class="jf-panel" :role="modal ? 'dialog' : null"
         :aria-modal="modal ? 'true' : undefined" aria-labelledby="jf-panel-title" @keydown="panelKeys">
       <div class="jf-panel-top">
         <jf-agent :agent="{name: panel.agent, mark: panel.mark, initials: panel.initials}"></jf-agent>

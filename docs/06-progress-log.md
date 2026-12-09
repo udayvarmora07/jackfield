@@ -7,6 +7,22 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-09 — A square says whether its panel is open, not "pressed" (UX review finding 11)
+
+**[NOTE]** Orca read an unselected square as "On toggle button not pressed" and a
+selected one as "On toggle button pressed", which sounds like a second On/Off. A square
+is not a toggle: choosing it opens the copy's side panel (and moves focus into it), so it
+now follows the disclosure pattern. `aria-pressed` is gone. The selected square carries
+`aria-expanded="true"` and `aria-controls="jf-copy-panel"` (the side panel's new id); the
+others say `aria-expanded="false"`. The accessible name is unchanged ("tdd in Codex: On"),
+so the status is spoken once and the open state is spoken as "expanded". The visual
+selected state (`is-selected`) is unchanged, and the design system's `sm-square` selector
+accepts `aria-expanded`. A browser scenario checks no square has `aria-pressed`, one has
+`aria-expanded="true"` with `aria-controls` that resolves to the panel, and closing the
+panel clears it. Not checked: a screen reader (the Orca result above is the one before the
+change; a re-check with Orca is still needed). No route, CLI command, Store method, schema
+or dependency changed.
+
 ## 2026-12-09 — What to track shows the effect of tracking up front; Settings keeps the AI service visible (UX review finding 1, S11)
 
 **[NOTE]** Board ATA-05 shows each agent's skill count and "Only here" count, and a

@@ -4917,6 +4917,27 @@ async function takeStyleSnapshot(page, label) {
     assert.deepEqual(heads, tracked.map(a => a.name));
     assert.deepEqual(counts, tracked.map(a => String(a.skill_count)));
   });
+  await test('A square says whether its copy panel is open, not “pressed”, so it is not confused with On or Off', async () => {
+    await go('skills');
+    const welcome = page.getByRole('button', {name:'Show my skills'});
+    if (await welcome.isVisible()) await welcome.click();
+    const squares = page.locator('.jf-grid .jf-square');
+    await squares.first().waitFor();
+    assert.equal(await page.locator('.jf-grid .jf-square[aria-pressed]').count(), 0);
+    assert.equal(await page.locator('.jf-grid .jf-square[aria-expanded="true"]').count(), 0);
+    const square = squares.first();
+    const name = await square.getAttribute('aria-label');
+    await square.click();
+    const open = page.locator('.jf-grid .jf-square[aria-expanded="true"]');
+    await page.locator('#jf-copy-panel').waitFor();
+    assert.equal(await open.count(), 1);
+    assert.equal(await open.getAttribute('aria-label'), name, 'the name still carries the On or Off status');
+    assert.equal(await open.getAttribute('aria-controls'), 'jf-copy-panel');
+    assert.equal(await page.locator('.jf-grid .jf-square[aria-controls]').count(), 1);
+    await page.locator('#jf-copy-panel').getByRole('button', {name:'Close panel'}).click();
+    await page.locator('#jf-copy-panel').waitFor({state:'detached'});
+    assert.equal(await page.locator('.jf-grid .jf-square[aria-expanded="true"]').count(), 0);
+  });
   await test('Add other agent checks the folder live, adds a column, and Remove keeps its folder', async () => {
     const kilo=path.join(home,'.kilo','skills','kilo-only','SKILL.md'), bytes=fs.readFileSync(kilo);
     await go('settings/tracking');

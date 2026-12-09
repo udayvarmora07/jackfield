@@ -12,7 +12,7 @@ window.Jackfield.register((app) => {
     props: ["status", "label", "accessibleLabel", "selected", "disabled"],
     emits: ["select"],
     computed: { text() { return this.label || labels[this.status] || this.status || "Unknown"; } },
-    template: `<button type="button" class="jf-square sm-square" :class="['jf-square--' + (status || 'unknown'), { 'is-selected': selected }]" :disabled="disabled" :aria-label="accessibleLabel || text" :aria-pressed="!!selected" :aria-busy="status === 'working' ? 'true' : undefined" @click="$emit('select', $event)"><jf-status :status="status" :label="text"></jf-status></button>`,
+    template: `<button type="button" class="jf-square sm-square" :class="['jf-square--' + (status || 'unknown'), { 'is-selected': selected }]" :disabled="disabled" :aria-label="accessibleLabel || text" :aria-expanded="selected ? 'true' : 'false'" :aria-controls="selected ? 'jf-copy-panel' : null" :aria-busy="status === 'working' ? 'true' : undefined" @click="$emit('select', $event)"><jf-status :status="status" :label="text"></jf-status></button>`,
   });
   app.component("jf-agent", {
     props: ["agent"],
