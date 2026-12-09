@@ -497,6 +497,20 @@
     const m = String(text).match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/);
     return m ? String(text).slice(m[0].length) : String(text);
   }
+  /* Short excerpts for choosing between versions of one skill. Starts at the
+   * first line where the versions disagree (one line of context before it), so
+   * cards for different files never show the same opening lines. Identical
+   * instruction text gives empty excerpts: the difference is elsewhere (front
+   * matter or supporting files). */
+  function differingExcerpts(texts, count = 3) {
+    const lines = texts.map((t) => stripFrontmatter(t).trim().split(/\r?\n/));
+    const longest = Math.max(0, ...lines.map((l) => l.length));
+    let at = 0;
+    while (at < longest && lines.every((l) => l[at] === lines[0][at])) at++;
+    if (at >= longest) return texts.map(() => "");
+    const from = Math.max(0, at - 1);
+    return lines.map((l) => (from > 0 ? "…\n" : "") + (l.slice(from, from + count).join("\n") || "(no more text)"));
+  }
   function renderDoc(src, marks) {
     return D.renderMarkdown(src, { liveLinks: false, marks });
   }
@@ -773,6 +787,6 @@
     agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, homePath, BATCH_LIMIT, build, BROKEN_WHY, validName, NAME_RE, MAX_NAME, MAX_DESCRIPTION, textLength,
     aiHomes, advancedDirectory, tableAgents, squareCamps, squareStatus, squareStatuses, squareLabels, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolAvailable, toolAlwaysAvailable, toolGroupAvailable, toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
-    diffLines, documentPreview, renderDoc, stripFrontmatter, documentBaseline, consumerDiscovery,
+    diffLines, documentPreview, renderDoc, stripFrontmatter, differingExcerpts, documentBaseline, consumerDiscovery,
   });
 })();

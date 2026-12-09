@@ -125,6 +125,7 @@ window.Jackfield.register((app) => {
                     <code v-if="option.snippet" class="sm-choice__snip" translate="no">{{ option.snippet }}</code>
                   </button>
                 </div>
+                <p v-if="detail.sameText" class="sm-hint">The instruction text is the same in these versions. They differ in the settings at the top of the file or in supporting files.</p>
               </fieldset>
               <jf-pills :now="problem.label" :now-status="problem.status"
                 :after="detail.status === 'unreadable' ? 'Readable' : 'Same copy'" after-status="on"

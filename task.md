@@ -1,6 +1,7 @@
 # Task Checklist — Skills Manager
 
 - [x] Propagate system light/dark changes to the open wireframe board without reloading its state. Boards with a dark-theme prop follow it; static boards A03 and ATA-02 have no dark-theme prop.
+- [x] UX review finding 10: Needs attention version cards start at the first differing line and say when the instruction text is identical (2026-12-09).
 - [x] New skill retry releases a removed failed destination after a successful inventory refresh, warns about its old folder, and rechecks it if the agent returns; read-only places remain blocked. Verified with 2,404 unittest tests (13 skipped) and 13 New skill Chromium scenarios on 2026-12-06.
 
 **Version 0.13.2**

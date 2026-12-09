@@ -328,6 +328,21 @@ class RenderSafetyTests(unittest.TestCase):
         self.assertIn("too large for formatted preview", html["large"])
         self.assertIn("&lt;img src=x&gt;", html["large"])
 
+    def test_version_excerpts_start_where_the_versions_differ(self):
+        out = _node(HELPERS + r"""
+        const head = '---\nname: x\n---\n# Title\nIntro line\nShared line\n';
+        return {
+          differ: M.differingExcerpts([head + 'Use tabs\nA\nB', head + 'Use spaces\nA\nB']),
+          early: M.differingExcerpts(['One\nTwo', 'Other\nTwo']),
+          shorter: M.differingExcerpts([head + 'Extra', head.trimEnd()]),
+          same: M.differingExcerpts(['---\na: 1\n---\nBody', '---\na: 2\n---\nBody']),
+        };""")
+        self.assertEqual(out["differ"], ["…\nShared line\nUse tabs\nA", "…\nShared line\nUse spaces\nA"])
+        self.assertEqual(out["early"], ["One\nTwo", "Other\nTwo"])  # a difference on line 1 has no leading ellipsis
+        self.assertEqual(out["shorter"][0], "…\nShared line\nExtra")
+        self.assertEqual(out["shorter"][1], "…\nShared line")
+        self.assertEqual(out["same"], ["", ""])  # identical text: the screen says so instead of repeating it
+
     def test_diff_reports_changes_and_survives_large_inputs(self):
         out = _node(HELPERS + """
         const small=M.diffLines(['a','b','c'],['a','x','c']).map(l=>l.t+':'+l.x);

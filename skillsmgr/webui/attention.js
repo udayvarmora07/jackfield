@@ -145,10 +145,14 @@ Jack.feature({
       const option = this.attentionOption;
       const copy = item.agent && oneColumnCopy(item.row, item.agent);
       const agent = item.agent && { ...item.agent, path: "" };
-      const options = this.attentionOptions.map(({ id, label, source, targets }) => ({
+      const allRead = this.attentionOptions.length > 1 && this.attentionOptions.every(({ source }) => this.bodyReady(source));
+      const excerpts = allRead ? Model.differingExcerpts(this.attentionOptions.map(({ source }) => this.bodyOf(source))) : [];
+      const options = this.attentionOptions.map(({ id, label, source, targets }, index) => ({
         id, label, sub: "Copies to replace in " + join(targets.map((target) => target.label)) + ".",
-        snippet: this.bodyReady(source) ? stripFrontmatter(this.bodyOf(source)).trim().split("\n").slice(0, 3).join("\n") : "",
+        snippet: allRead ? excerpts[index]
+          : this.bodyReady(source) ? stripFrontmatter(this.bodyOf(source)).trim().split("\n").slice(0, 3).join("\n") : "",
       }));
+      const sameText = allRead && excerpts.every((text) => !text);
       const comparisons = this.attentionPair ? this.comparisonEvidence(this.attentionPair) : null;
       const canFix = !!option && (this.attentionPair || [option.source]).every((copy) => this.bodyReady(copy));
       const targets = (option?.targets || []).map((target) => ({ label: target.label, path: target.path }));
@@ -160,7 +164,7 @@ Jack.feature({
       return { id: item.id, title: attentionTitle(item), status: fixed ? "on" : item.type,
         label: fixed ? "Fixed" : item.type === "split" ? "Two versions" : undefined,
         line: fixed ? "Jackfield checked the new copies." : this.attentionLine(item),
-        agent, options: item.type === "unreadable" ? [] : options,
+        agent, options: item.type === "unreadable" ? [] : options, sameText,
         selectedOption: option?.id, fixLabel: option?.fixLabel || "Choose a version first", what: manual || fixed ? "" : what,
         skillHref: Router.skillHref(item.name), fixed, skipped: this.attentionSkipped.includes(item.id),
         canFix, needsChoice: item.type !== "unreadable" && !option, manual, targets,

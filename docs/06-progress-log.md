@@ -7,6 +7,17 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-09 — Version cards show where the versions differ
+
+**[NOTE]** Closes UX review finding 10. In Needs attention, the cards for a skill
+with two versions showed the first three lines of each, which are usually the
+same heading. They now start at the first line where the versions disagree, with
+one line of context and a leading ellipsis, and the screen says so when the
+instruction text is identical and only the settings at the top or supporting
+files differ. The helper is `differingExcerpts` in `model.js` (pure, unit-tested).
+Review finding 2 was already done by the 2026-12-07 Settings move; its row now
+says so. No CLI command, Store method, schema or dependency changed.
+
 ## 2026-12-07 — Business model and customer analysis
 
 **[NOTE]** Added @docs/64-business-model-and-customer-2026-12-07.md: buyer is the
