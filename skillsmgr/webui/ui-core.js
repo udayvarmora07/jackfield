@@ -10,6 +10,7 @@ const PATHS = {
   bad: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
   off: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
   dash: '<path d="M7 12h10"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   refresh: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/>',

@@ -7,6 +7,33 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-09 — UX review round 3: findings 22–31
+
+**[NOTE]** A round 3 review of `main` at `368c46e`, with a local mock AI service connected so the AI
+flows could be walked, found 10 problems (3 major, 7 minor) in `ux-review.md`; all ten are fixed.
+**22–24** A copy the app cannot read: Edit and Edit with AI say why they are off (visible beside the
+repair button, and as the button's title and hidden label), the repair steps name the top of a skill
+file (three dashes, `name:` and `description:` lines, three dashes), the description reads
+"Description unknown: this copy can't be read." and a typed `/edit` address shows the reason with a
+Back link instead of an empty page. **25** Opened from a skill page, Shorten with AI has that copy's
+folder chosen (and the only folder when there is one), says "Choose a folder to continue." with
+`aria-describedby` on the disabled button when a choice is still needed, and the field is "Folder", not
+"Physical copy". **26** An answer the service gave that the app cannot use (`ai-bad-output`) reads in the
+app's voice with the raw reason in parentheses, and the message scrolls into view; before, it sat above
+the visible part of the panel and Send looked dead. **27** The tool sidebar lists the AI group only while
+an AI page is open. **28** Advanced's Settings card names the AI service and the security scanner.
+**29** Both version cards of a Different item say where that version is now. **30** The phone header is
+the same two borderless 44px buttons (search, New skill) on every page; the theme button, which showed
+on every page but Skills, is hidden on phones (Settings and the palette still switch the theme).
+**31** The Undo bar's dismiss button is a plain × (new `close` icon) instead of a circled minus.
+Not changed: no route, CLI command, Store method, schema or dependency. Raw editing of an unreadable
+copy was left out on purpose; it would be a new feature (see "Ideas for later" in `ux-review.md`).
+New checks: a contract test for the repair wording and five browser scenarios (one per group of
+findings, plus the dismiss icon inside the malformed-repair scenario). The five scenarios fail on the
+previous source and pass on the fix. Verified on the final tree: 183 browser scenarios, 0 failures;
+2,407 unit tests on Python 3.11, 3.12, 3.13 and 3.14; the docs and design-token checks. Not checked: a
+real AI model's answer, and a physical phone.
+
 ## 2026-12-09 — The first-scan wait names where it looks (UX review finding 12)
 
 **[NOTE]** Board A16 animates a scan folder by folder. The app reads every agent folder in

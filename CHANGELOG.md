@@ -46,6 +46,14 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- UX review round 3 (ten findings): a skill the app cannot read now says why Edit is off and
+  what the top of the file should look like, shows "Description unknown" instead of "No
+  description yet", and a typed edit address explains itself; Shorten with AI opens with the
+  skill's folder chosen ("Folder", not "Physical copy") and says what is still needed; an AI answer
+  the app cannot use is said in plain words where Send was pressed; the tool sidebar no longer lists
+  the AI pages until one is open; Advanced's Settings card mentions the AI service; each version
+  card of a Different item says where that version is now; the phone header has the same two
+  buttons on every page; the Undo bar's dismiss button is a plain ×.
 - The first scan's wait screen names the agents it reads and says it only reads, instead of two generic lines.
 
 - A Skills square no longer reads as "pressed" to a screen reader, which sounded like a second On or Off. It now says whether its copy panel is open; its name still carries the status.

@@ -2562,6 +2562,8 @@ async function takeStyleSnapshot(page, label) {
       await attention.getByRole('button', {name:'Replace with the readable copy', exact:true}).click();
       const undo = page.locator('.toast').getByRole('button', {name:'Undo', exact:true});
       await undo.waitFor();
+      // The dismiss button is a plain cross (UX round 3, 31), not the circled minus that reads as "remove".
+      assert.equal(await page.locator('.toast').getByRole('button', {name:'Dismiss message', exact:true}).locator('svg path').getAttribute('d'), 'm6 6 12 12M18 6 6 18');
       await attention.getByRole('region', {name:'Fixed · 1', exact:true}).locator('[data-attention-id]').waitFor();
       assert.deepEqual(fs.readFileSync(target), fs.readFileSync(file('.claude', name)));
       await undo.click();
@@ -6331,6 +6333,132 @@ async function takeStyleSnapshot(page, label) {
       await page.evaluate(value => value === null ? localStorage.removeItem('jackfield-first-table') : localStorage.setItem('jackfield-first-table',value), oldFirstTable);
       await page.setViewportSize(DESKTOP); await theme('light');
     }
+  });
+  await test('UX round 3: an unreadable copy says why it cannot be edited and is not "missing a description" (22, 23, 24)', async () => {
+    await page.goto(base + '/#/skills/damaged-fm');
+    await page.locator('#h1', {hasText:'damaged-fm'}).waitFor();
+    // Two copies: the readable one is shown first. Reading the damaged one is the case under test.
+    const chooser = page.locator('.jf-reader-source select');
+    await chooser.selectOption(await chooser.locator('option', {hasText:/^Codex/}).getAttribute('value'));
+    await page.waitForFunction(() => /[?&]copy=/.test(location.hash));
+    const header = page.locator('.jf-reader-heading');
+    const edit = header.getByRole('button', {name:/^Edit\b/}).first();
+    assert.equal(await edit.isDisabled(), true);
+    // The reason is on screen beside the repair button, not only in a hover title.
+    await page.locator('.state-note.err').getByText(/can.t be edited here until it is repaired/).waitFor();
+    assert.match(await edit.getAttribute('title'), /can.t be read, so it can.t be edited here/);
+    // A typed or bookmarked edit address explains itself instead of showing an empty page.
+    const editHash = (await page.evaluate(() => location.hash)).replace('#/skills/damaged-fm?', '#/skills/damaged-fm/edit?');
+    await page.goto(base + '/' + editHash);
+    await page.getByRole('heading', {name:/^Editing damaged-fm/}).waitFor();
+    await page.locator('.page .state-note.err').getByText(/can.t be (read|edited)/).waitFor();
+    await page.getByRole('link', {name:'Back to the skill', exact:true}).waitFor();
+  });
+  await test('UX round 3: a skill whose only copy cannot be read says its description is unknown (23)', async () => {
+    const name = 'sole-damaged', dir = path.dirname(file('.claude', name));
+    fs.mkdirSync(dir, {recursive:true});
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), 'no front matter here, just text\n');
+    try {
+      await go('skills');
+      await page.goto(base + '/#/skills/' + name);
+      await page.reload();
+      await page.getByRole('heading', {name, exact:true}).waitFor();
+      assert.match(await page.locator('#doc-lead').innerText(), /^Description unknown/);
+      assert.doesNotMatch(await page.locator('#doc-lead').innerText(), /No description yet/);
+    } finally { fs.rmSync(dir, {recursive:true, force:true}); }
+  });
+  await test('UX round 3: Shorten from a skill page has its folder chosen and an unusable answer is said where Send was pressed (25, 26, 27, 28)', async () => {
+    const endpoint = base + '/api/tracking';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async (enabled) => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const settings = url => url.pathname === '/api/ai/settings';
+    const concise = url => url.pathname === '/api/ai/concise';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const respond = route => {
+      const body = route.request().postDataJSON();
+      if (body.estimate) return route.fulfill({json:{status:'estimate', plan:'7'.repeat(64), destination:'https://fixture.example.test/v1',
+        egress:['Selected document will be sent.'], run:{model:'fixture-model', estimated_input_tokens:123},
+        request_preview:{system:'Fixture system instructions', user:'Fixture request', max_output_tokens:4000}}});
+      return route.fulfill({status:502, json:{error:'model returned no proposed body', code:'ai-bad-output'}});
+    };
+    await page.route(settings, configured);
+    await page.route(concise, respond);
+    try {
+      await write(true);
+      await go('skill/sole-copy');
+      const welcome = page.getByRole('button', {name:'Show my skills'});
+      if (await welcome.isVisible()) await welcome.click();
+      await page.getByRole('button', {name:'Shorten with AI', exact:true}).click();
+      const panel = page.locator('.jf-ai-panel');
+      await panel.getByRole('heading', {name:'Shorten a skill', exact:true}).waitFor();
+      // 25: the page is about one copy, so its folder is already chosen and the first button works.
+      await page.waitForFunction(() => !!document.getElementById('ai-concise-target')?.value);
+      const check = panel.getByRole('button', {name:'Check what will be sent', exact:true});
+      assert.equal(await check.isDisabled(), false);
+      assert.equal(await panel.getByText('Physical copy').count(), 0);
+      assert.equal(await panel.locator('label[for="ai-concise-target"] b').innerText(), 'Folder');
+      // When a folder is still to be chosen, the screen says so and the button points at it.
+      await panel.locator('#ai-concise-target').selectOption('');
+      assert.equal(await check.isDisabled(), true);
+      await panel.getByText('Choose a folder to continue.', {exact:true}).waitFor();
+      assert.equal(await check.getAttribute('aria-describedby'), 'ai-concise-need');
+      await panel.locator('#ai-concise-target').selectOption({index:1});
+      // 26: pressing Send with an answer the app cannot use shows a plain message in view, with nothing changed.
+      await check.click();
+      await panel.getByRole('button', {name:'Send and prepare proposal', exact:true}).click();
+      const alert = panel.getByRole('alert').filter({hasText:'Nothing was changed'});
+      await alert.waitFor();
+      assert.match(await alert.innerText(), /not with something Jackfield could use\. Nothing was changed\. Try again, or choose a stronger model in Settings\. \(Model returned no proposed body\.\)/);
+      const box = await alert.boundingBox();
+      const view = page.viewportSize();
+      assert(box && box.y >= 0 && box.y + box.height <= view.height, 'the message must be on screen: ' + JSON.stringify(box));
+      // 27: the sidebar offers the AI pages only while one is open.
+      await page.keyboard.press('Escape');
+      await go('tools/settings');
+      assert.equal(await page.locator('.v2-tool-nav-label', {hasText:'AI assist'}).count(), 0);
+      await go('advanced/ai-concise');
+      await page.locator('.v2-tool-nav-label', {hasText:'AI assist'}).waitFor();
+      // 28: Advanced says where the AI service is connected.
+      await go('advanced');
+      await page.getByText('Theme, text size, number format, your AI service, the security scanner and index maintenance.', {exact:true}).waitFor();
+    } finally {
+      await page.unroute(settings, configured);
+      await page.unroute(concise, respond);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
+  await test('UX round 3: each version card of a different copy says where that version is now (29)', async () => {
+    await openAttention('majority-minor:codex:different');
+    const shared = attention.getByRole('button', {name:/^The shared version/});
+    const mine = attention.getByRole('button', {name:/^Codex.s version/});
+    assert.match(await shared.innerText(), /Now in [^.]+\./);
+    assert.doesNotMatch(await shared.innerText(), /Now in [^.]*Codex/);
+    assert.match(await mine.innerText(), /Now in Codex\./);
+  });
+  await test('UX round 3: the phone header is the same two buttons on every page (30)', async () => {
+    await page.setViewportSize(PHONE);
+    try {
+      const seen = [];
+      for (const route of ['skills', 'attention', 'trash', 'advanced', 'tools/settings']) {
+        await go(route);
+        const header = page.locator('header.jf-top');
+        assert.equal(await header.locator('.themebtn:visible').count(), 0, route + ': no theme button on a phone');
+        const search = header.locator('.jf-open-search');
+        const create = header.getByRole('link', {name:'New skill', exact:true});
+        assert(await search.isVisible() && await create.isVisible(), route + ': search and New skill are both there');
+        seen.push(await search.evaluate(element => { const c = getComputedStyle(element); return c.borderTopColor + '|' + c.backgroundColor; }));
+        assert.equal(seen.at(-1), seen[0], route + ': the search button looks the same as on the first page');
+      }
+    } finally { await page.setViewportSize(DESKTOP); }
   });
   await test('No uncaught page errors',async()=>assert.deepEqual(exceptions,[]));
   if (reportCSS && !failed) { await context.close(); reportCSS(); }

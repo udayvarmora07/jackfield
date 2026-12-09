@@ -216,8 +216,10 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       draftName() { this.clear("draft"); },
       draftBrief() { this.clear("draft"); },
       conciseScope() { this.conciseName = ""; this.conciseTargetKey = ""; this.clear("concise"); },
-      conciseName() { this.conciseTargetKey = ""; this.clear("concise"); },
+      conciseName() { this.conciseTargetKey = ""; this.clear("concise"); this.$nextTick(() => this.pickConciseFolder()); },
       conciseTargetKey() { this.clear("concise"); },
+      /* The message sits above the form; a person pressing Send further down must see it. */
+      error(text) { if (text) this.$nextTick(() => this.$refs.errNote?.scrollIntoView({ block: "nearest" })); },
       records() { if (this.page === "ai-concise" && this.conciseTargetKey && !this.conciseTarget) this.clear("concise"); },
       profileProject() { this.clear("profile"); },
       profileScope() { this.clear("profile"); },
@@ -337,6 +339,13 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       verdictLabel(v) { return { fires: "Selected in simulation", "never-fires": "Not selected in simulation", unreliable: "Mixed simulation results", unknown: "Unknown" }[v] || v; },
       skillLabel(n) { return n === "(none)" ? "no skill" : n; },
       choiceList(choices) { return Object.entries(choices || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => this.skillLabel(k) + (n > 1 ? " ×" + n : "")).join(", "); },
+      /* Choose the folder when there is no real choice: the one the page is about, or the only one. */
+      pickConciseFolder(path) {
+        if (this.conciseTargetKey || !this.conciseName) return;
+        const list = this.conciseRecords;
+        const hit = (path && list.find((x) => x.path === path)) || (list.length === 1 ? list[0] : null);
+        if (hit) this.conciseTargetKey = hit.key;
+      },
       conciseWritable(r) { return !!(r && r.addressable !== false && (r.physical_path || r.path) && this.scopes.some((s) => s.id === r.scope && s.writable)); },
       async cancelConciseReview(result) {
         const review = result && result.review;
@@ -377,7 +386,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
             this.note = (exists ? "Updated" : "Saved") + " profile \"" + name + "\". The suggestion did not apply any settings or change skill files.";
             this.$emit("changed", saved);
           }
-        } catch (e) { if (request === this.requests.profile) this.error = (e && e.message) || String(e); }
+        } catch (e) { if (request === this.requests.profile) this.error = this.aiErrorText(e); }
         finally { this.profileSaving = false; }
       },
       draftBody(estimate) { return { scope: this.draftScope, brief: this.draftBrief.trim(), name: this.draftName.trim() || undefined, estimate }; },
@@ -451,7 +460,12 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
         const still = () => this.page === page && this.target === target;
         if (page === "ai-concise") {
           this.conciseScope = scope;
-          this.$nextTick(() => { if (still() && this.conciseScope === scope) this.conciseName = name; });
+          this.$nextTick(() => {
+            if (!still() || this.conciseScope !== scope) return;
+            this.conciseName = name;
+            /* The skill page is about one copy: choose it, so the first step is already done. */
+            this.$nextTick(() => { if (still() && this.conciseName === name) this.pickConciseFolder(target.physical_path || target.path); });
+          });
         } else if (page === "ai-explain") {
           this.scope = scope;
           this.$nextTick(() => { if (still() && this.scope === scope) this.explainName = name; });
@@ -466,11 +480,20 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       /* `busy` stays true until every overlapping request finishes: a single
        * boolean re-enabled the buttons (paid model calls) while another
        * request was still in flight. */
+      /* An answer the app could not use is the service's doing, not the person's: say what happened,
+       * that nothing changed, and what to try, with the detail last. */
+      aiErrorText(e) {
+        const raw = (e && e.message) || String(e);
+        if (e && e.code === "ai-bad-output") {
+          return `The AI service answered, but not with something Jackfield could use. Nothing was changed. Try again, or choose a stronger model in Settings. (${raw.charAt(0).toUpperCase() + raw.slice(1).replace(/\.$/, "")}.)`;
+        }
+        return raw;
+      },
       begin() { this.inflight += 1; this.busy = true; this.error = ""; this.note = ""; },
       end() { this.inflight = Math.max(0, this.inflight - 1); if (!this.inflight) this.busy = false; },
       async guard(fn) {
         this.begin();
-        try { return await fn(); } catch (e) { this.error = (e && e.message) || String(e); return null; } finally { this.end(); }
+        try { return await fn(); } catch (e) { this.error = this.aiErrorText(e); return null; } finally { this.end(); }
       },
       clearConnectionResult() {
         this.connection = null;
@@ -603,7 +626,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
     },
     template: `
     <div class="ai-center">
-      <p v-if="error" class="v2-tool-error" role="alert">{{ error }}</p>
+      <p v-if="error" ref="errNote" class="v2-tool-error" role="alert">{{ error }}</p>
       <p v-if="note" class="tp-fine" role="status">{{ note }}</p>
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working… model calls can take a minute.</p>
 
@@ -740,10 +763,11 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           <div class="tp-set">
             <div class="tp-set-row"><label for="ai-concise-scope"><b>Scope</b></label><select id="ai-concise-scope" class="field" v-model="conciseScope" :disabled="busy"><option value="">Choose…</option><option v-for="s in conciseScopes" :key="s.id" :value="s.id">{{s.label}}</option></select></div>
             <div class="tp-set-row"><label for="ai-concise-name"><b>Skill</b></label><select id="ai-concise-name" class="field" v-model="conciseName" :disabled="busy||!conciseScope"><option value="">Choose…</option><option v-for="n in conciseNames" :key="n" :value="n">{{n}}</option></select></div>
-            <div class="tp-set-row"><label for="ai-concise-target"><b>Physical copy</b><small>Disabled copies are included. Choose a path when the same skill has multiple copies.</small></label><select id="ai-concise-target" class="field" v-model="conciseTargetKey" :disabled="busy||!conciseName"><option value="">Choose exact path…</option><option v-for="t in conciseRecords" :key="t.key" :value="t.key">{{t.path}}</option></select></div>
+            <div class="tp-set-row"><label for="ai-concise-target"><b>Folder</b><small>Turned-off copies are listed too. Choose which folder when the skill is in more than one place.</small></label><select id="ai-concise-target" class="field" v-model="conciseTargetKey" :disabled="busy||!conciseName"><option value="">Choose a folder…</option><option v-for="t in conciseRecords" :key="t.key" :value="t.key">{{t.path}}</option></select></div>
           </div>
           <p class="tp-fine">The selected skill document is sent to your configured model. The token comparison covers the primary document plus newly added references; it does not establish semantic equivalence.</p>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy||!conciseTarget" @click="preview('concise')">Check what will be sent</button></div>
+          <p v-if="conciseName && !conciseTarget" id="ai-concise-need" class="tp-fine">Choose a folder to continue.</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy||!conciseTarget" :aria-describedby="conciseName && !conciseTarget ? 'ai-concise-need' : null" @click="preview('concise')">Check what will be sent</button></div>
           <ai-confirm v-if="previewCurrent('concise')" :estimate="conciseEstimate" :busy="busy" label="What will be sent" send="Send and prepare proposal" @send="send('concise')" @cancel="cancel('concise')">
             <template #intro><h3>What will be sent</h3><p class="tp-fine">Copy: <span class="tp-mono">{{conciseTarget.path}}</span></p></template>
             <p class="tp-fine">To {{conciseEstimate.run.model}} at <span class="tp-mono">{{conciseEstimate.destination}}</span>.</p>

@@ -107,10 +107,11 @@ Jack.feature({
         return [attentionOption("readable", "", "Replace with the readable copy", source, [copy])].filter(usable);
       }
       const name = item.agent.name;
+      const others = groups.flat().filter((other) => other.hash !== copy.hash);
+      /* Each card says where its version is now, as the split cards do. */
       return [
-        attentionOption("shared", "The shared version", "Use the shared version in " + name, source, [copy]),
-        attentionOption("current", name + "’s version", "Use " + name + "’s version everywhere", copy,
-          groups.flat().filter((other) => other.hash !== copy.hash)),
+        attentionOption("shared", "The shared version", "Use the shared version in " + name, source, [copy], others),
+        attentionOption("current", name + "’s version", "Use " + name + "’s version everywhere", copy, others, [copy]),
       ].filter(usable);
     },
     attentionOption() {

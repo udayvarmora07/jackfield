@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] UX review round 3, findings 22–31 (2026-12-09): an unreadable skill says why it cannot be edited and what its first lines should be; Shorten with AI opens with its folder chosen and says an unusable AI answer in plain words, in view; the tool sidebar, Advanced's Settings card, the Different version cards, the phone header and the Undo bar's dismiss button are consistent. Browser check and a person's phone check pending.
 - [x] Propagate system light/dark changes to the open wireframe board without reloading its state. Boards with a dark-theme prop follow it; static boards A03 and ATA-02 have no dark-theme prop.
 - [x] UX review round 2, findings 20 and 21: the Skills table fits more columns beside the side panel and keeps the chosen square and skill names in view; Needs attention version cards name the agents that hold each version (2026-12-09).
 - [x] UX review round 2, findings 16–19: the AI-off message names Advanced → Settings → AI service and the AI dialogs link to it; a save with no answer says so and keeps the draft; the Edit with AI dialog wraps long paths; the first-launch card pluralises (2026-12-09). Findings 20 and 21 stay open in `ux-review.md`.

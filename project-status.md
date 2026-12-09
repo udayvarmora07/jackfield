@@ -50,8 +50,10 @@ Step 10 (Launch) has no plan; `docs/64` offers a 30-day plan awaiting a decision
 its findings 16–21 are fixed (`934b7cc`), so the re-run step is complete.
 Finding 1 is now fixed (What to track shows each agent's counts and a Skills
 table preview) and Settings follows board TA-39 (the AI service stays visible
-with a Show AI actions switch). Finding 11 is fixed too (squares say expanded, not pressed). Finding 12 is fixed too (the first-scan wait names the agents it reads). Remaining before Phase 8 closes: S9 review and an Orca re-check of finding 11, the five-task walkthrough and the
-physical-device check.
+with a Show AI actions switch). Finding 11 is fixed too (squares say expanded, not pressed). Finding 12 is fixed too (the first-scan wait names the agents it reads). The round 3 UX review (`5c9341d`) found ten more problems (findings 22–31) and all ten are fixed: unreadable skills explain
+why they can't be edited, Shorten with AI opens with its folder chosen and says an unusable answer in plain words, and the
+sidebar, Advanced card, version cards, phone header and Undo bar are consistent. Remaining before Phase 8 closes: S9 review
+and an Orca re-check of finding 11, the five-task walkthrough and the physical-device check.
 
 ## Next
 

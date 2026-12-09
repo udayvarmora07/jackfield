@@ -512,8 +512,10 @@
 .jf-grid-skill button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - var(--space-5)); }
 .jf-grid td > .jf-square { min-height: 5.15rem; }
 @media (max-width: 600px) {
-  #app .jf-top.jf-top-hero .themebtn { display: none; }
-  #app .jf-top.jf-top-hero .jf-open-search { border-color: transparent; background: transparent; }
+  /* The two header buttons look and behave the same on every page: search and New skill, borderless.
+   * Theme lives in Settings and in the search palette ("Switch theme"). */
+  #app .jf-top .themebtn { display: none; }
+  #app .jf-top .jf-open-search { border-color: transparent; background: transparent; }
   #app .jf-skills-title-row > a { display: none; }
   .jf-skills-screen { padding-top: var(--space-5); }
   .jf-skills-title-row { margin-bottom: var(--space-4); }

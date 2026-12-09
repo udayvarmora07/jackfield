@@ -119,6 +119,13 @@ the user to another page.
   `DELETE /api/skills/<n>?scope=&purge=0` (Move to Trash; Undo = restore).
 - **Acceptance:** F1 (search → Enter → this page); File text is byte-exact;
   Markdown raw HTML stays inert.
+- **An unreadable copy** (UX review round 3, findings 22–24): the description line
+  reads "Description unknown: this copy can't be read." instead of "No description
+  yet."; Edit and Edit with AI stay off, and the note beside the repair button says
+  "It can't be edited here until it is repaired." (the same text is the button's
+  hover title and hidden label). "Show me how" names the top of the file: a line
+  of three dashes, `name:` and `description:` lines, three dashes again. A typed or
+  bookmarked `/edit` address shows the same reason and a Back to the skill link.
 
 **[NOTE]** Both views read the current on-disk document from the selected
 folder, including same-name copies in one recursive scope. Project folders
@@ -218,7 +225,9 @@ explain why the skill is unavailable in that place only.
   debugging-and-error-recovery"), line, the fix choices ("Use the shared version
   in Codex" / "Use Codex's version everywhere" for Different; "Replace with the
   readable copy" for Can't read), "What happens", Skip for now, Open skill; hint
-  "J K next and previous · F fix".
+  "J K next and previous · F fix". For Different, each version card says where
+  that version is now ("Now in Claude Code and Shared folder." / "Now in Codex."),
+  as the split cards do.
 - **States:** empty ("Nothing left to fix" + what was checked + "Last checked
   just now." + Check again); not fixable in the app (says so, shows the manual
   step); skipped; fixed + Undo.
@@ -312,6 +321,15 @@ visit. A read finishing after navigation cannot reopen the old review.
 - **States:** not set up (what's missing + link); running; error beside its
   button; no findings (what was checked); group switched off ("AI assist is
   switched off" + Turn it on + Open What to track).
+- **Round 3 (findings 25–27):** opened from a skill page, a tool that needs an exact
+  copy (Shorten) has that folder already chosen, and with only one folder it chooses
+  it; when a choice is still needed the screen says "Choose a folder to continue."
+  and the disabled button points at it. The field is called "Folder", not "Physical
+  copy". An answer the app cannot use ("ai-bad-output") reads "The AI service
+  answered, but not with something Jackfield could use. Nothing was changed. Try
+  again, or choose a stronger model in Settings." with the raw reason in
+  parentheses, and the message scrolls into view. The tool sidebar lists the AI
+  group only while one of its pages is open; Advanced no longer needs to.
 - **Acceptance:** each of the 21 tools renders inside the template with its
   existing calls unchanged; no AI call is sent without the "What will be sent"
   step shown.
@@ -413,6 +431,10 @@ description. Category and agent-name hits remain available in **Show all**.
   Codex ▾" (with Manage agents at the bottom), one status per row, tapping opens
   the sheet with the same panel content; bottom tabs Skills · Attention · Trash ·
   Advanced; search and New skill as header icon buttons.
+- **Phone header (round 3, finding 30):** the same two borderless 44px buttons on
+  every page, search and New skill. The theme button is hidden on phones on every
+  page (it was only hidden on Skills); Settings and the search palette ("Switch
+  theme") still change the theme.
 - **Acceptance:** Main content visible on the first screen at 390px. At
   320px, 375px and 390px in both themes, every target is at least 44px
   tall and horizontal scrolling is confined to File text. Checkbox and

@@ -30,7 +30,17 @@ Jack.feature({
       return !!this.skill && this.editable && this.bodyFetchable(this.refCopy) && this.refCopy.state === "on" &&
         !this.refCopy.readOnly && this.readerUniqueScope;
     },
-    editWhy() { const c = this.refCopy; if (c && c.readOnly) return this.readOnlyWhy(c); return this.docWhy ? `${this.docWhy.title}. ${this.docWhy.text}` : ""; },
+    editWhy() {
+      const c = this.refCopy;
+      if (c && c.readOnly) return this.readOnlyWhy(c);
+      if (this.docWhy) return `${this.docWhy.title}. ${this.docWhy.text}`;
+      /* A copy this app can show but not edit says so, instead of a button that is quietly off. */
+      if (c && !this.canEdit) {
+        if (c.state === "broken") return `This copy can't be read, so it can't be edited here. Use “${this.brokenAction}” below to repair it.`;
+        if (c.state === "off") return "This copy is turned off. Turn it on to edit it.";
+      }
+      return "";
+    },
     editTargets() { return this.readerTrashCopies.filter((copy) => copy.state === "on"); },
     editPlaces() {
       if (!this.skill) return new Map();

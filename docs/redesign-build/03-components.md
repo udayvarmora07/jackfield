@@ -111,7 +111,7 @@ with its exact elements in @docs/redesign-build/05-screens.md.
 
 **[SPEC]** One inverted bar at the bottom centre (`toast`/`on-toast`,
 `shadow-toast`, `role="status"`): past-tense sentence naming skill and agent,
-Undo, dismiss. An available Undo has no time limit. Stays on the page where the change happened, never follows
+Undo, dismiss (a plain ×, `close` icon, not the circled minus that reads as "remove"). An available Undo has no time limit. Stays on the page where the change happened, never follows
 navigation; a newer change replaces it. If a change cannot be undone, say so
 **before** acting, never here.
 
@@ -125,7 +125,8 @@ finishes after the user leaves is still announced.
 (`aria-label="Jackfield"`), four links (current one underlined in `ink`,
 `aria-current="page"`), attention count in `warn`, search box with "/" keycap,
 theme and help icon buttons. Phone: 56px header with the lockup, search and New
-skill as icon buttons; `sm-tabs` bottom bar with four 44px+ tabs, stroke icon +
+skill as the same two borderless icon buttons on every page (no theme button;
+Settings and the search palette switch the theme); `sm-tabs` bottom bar with four 44px+ tabs, stroke icon +
 label. Never a fifth place.
 
 ### Segmented

@@ -284,7 +284,7 @@
           <button type="button" class="sm-btn" v-if="tracking && !trackingError && toolGroupsOn.ai" @click="startAiEdit()" :disabled="!canEdit || docPending || busy" :title="editWhy || null">Edit with AI</button>
         </div>
         <div :inert="tableSheetOpen">
-          <p id="doc-lead" class="jf-reader-lead doc-lead" :class="{ clamped: leadLong && !leadOpen }">{{ refCopy?.description || skill.description || 'No description yet.' }}</p>
+          <p id="doc-lead" class="jf-reader-lead doc-lead" :class="{ clamped: leadLong && !leadOpen }">{{ refCopy?.description || skill.description || (refCopy?.state === 'broken' ? 'Description unknown: this copy can’t be read.' : 'No description yet.') }}</p>
           <button type="button" class="link lead-more" v-if="leadLong" :aria-expanded="leadOpen" aria-controls="doc-lead" @click="leadOpen = !leadOpen">{{ leadOpen ? 'Show less' : 'Show the whole description' }}</button>
           <p v-if="readerPlaces.length" class="jf-reader-verdict">{{ readerVerdict }}</p>
           <section v-if="readerPlaces.length" class="jf-reader-places" aria-label="This skill in each place" ref="readerPlaces">
@@ -322,7 +322,7 @@
               </section>
 
             <div class="state-note err" v-if="docWhy || skill.status.key === 'bad'">
-              <b>{{ docWhy?.title || "Can't read a copy" }}</b> {{ docWhy?.text || brokenText }}
+              <b>{{ docWhy?.title || "Can't read a copy" }}</b> {{ docWhy?.text || brokenText }}<template v-if="!docWhy && !canEdit && refCopy?.state === 'broken'"> It can’t be edited here until it is repaired.</template>
               <button v-if="docWhy?.missing" type="button" class="sm-btn" :disabled="loading" @click="refresh()">Refresh files</button>
               <button v-else-if="skill.status.key === 'bad'" type="button" class="sm-btn" @click="fixSkillBad()">{{ brokenAction }}</button>
             </div>
@@ -479,7 +479,7 @@
         <h1 id="h1" tabindex="-1">Editing {{ skill.name }}</h1>
         <p v-if="docPending" role="status">Reading document…</p>
         <template v-else>
-          <p v-if="docError || docWhy" class="state-note err">{{ docError || docWhy?.text }}</p>
+          <p v-if="docError || docWhy || editWhy" class="state-note err">{{ docError || docWhy?.text || editWhy }}</p>
           <button type="button" class="sm-btn" v-if="canEdit" @click="retryDocument()">Retry document</button>
           <a :href="'#/skills/' + enc(skill.name)">Back to the skill</a>
         </template>
@@ -738,7 +738,7 @@
       @mouseenter="$emit('hold', note, true)" @mouseleave="!$event.currentTarget.contains($event.currentTarget.ownerDocument.activeElement) && $emit('hold', note, false)">
       <span>{{ note.text }}</span>
       <button v-if="note.undo" type="button" @click="$emit('undo', note, $event)" :disabled="busy">Undo</button>
-      <button type="button" class="sm-undo__x" @click="$emit('dismiss', note)" aria-label="Dismiss message"><ic name="off"></ic></button>
+      <button type="button" class="sm-undo__x" @click="$emit('dismiss', note)" aria-label="Dismiss message"><ic name="close"></ic></button>
     </div>
   </div>
 </template>

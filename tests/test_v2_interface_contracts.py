@@ -172,6 +172,15 @@ class ModelProblemTests(unittest.TestCase):
         self.assertEqual(out["action"], "Show me how")
         self.assertEqual(out["short"], "Not readable text")
 
+    def test_a_sole_unreadable_copy_says_what_the_top_of_the_file_looks_like(self):
+        # UX round 3, finding 22: "repair the first lines by hand" named no lines.
+        out = _node(HELPERS + """
+        const m=M.build([rec('solo','codex',{malformed:true,instance_states:['invalid'],decode_error:'bad frontmatter'})],scopes);
+        const p=m.problems.find(x=>x.id==='bad:solo'); return {fixable:p.fixable, how:p.how};""")
+        self.assertFalse(out["fixable"])
+        for part in ("three dashes", "name:", "description:"):
+            self.assertIn(part, out["how"])
+
     def test_mixed_damaged_targets_do_not_offer_text_undo_for_binary_bytes(self):
         out = _node(HELPERS + """
         const m=M.build([rec('u','claude-code',{malformed:true,instance_states:['invalid'],decode_error:'bad frontmatter'}),

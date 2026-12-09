@@ -67,6 +67,8 @@
        * so a bulk import is one row, not a screen of identical lines. A single
        * event stays a plain row; the names stay reachable in a native <details>. */
       historyGroups(){const out=[];for(const row of (this.history||[])){const minute=String(row.at||'').slice(0,16);const last=out[out.length-1];if(last&&last.action===row.action&&last.minute===minute&&row.action){last.rows.push(row);}else{out.push({action:row.action,minute,at:row.at,rows:[row]});}}return out;},
+      /* The AI tools sit next to what they help; their group shows in the sidebar only while one of its pages is open. */
+      navGroups(){return this.toolGroups.filter(g=>g.key!=='ai'||this.page.startsWith('ai-'));},
       toolGroups(){return TOOL_GROUPS.map(g=>!window.SkillsV2Model.toolGroupAvailable(this.groupsOn,g.key)?{...g,items:g.items.filter(i=>window.SkillsV2Model.toolAvailable(this.groupsOn,i.id))}:g).filter(g=>g.items.length);},
       offGroup(){if(window.SkillsV2Model.toolAvailable(this.groupsOn,this.page))return null;return TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page))||null;},
       offGroupOthers(){const g=this.offGroup;return g?g.items.filter(i=>i.id!==this.page).map(i=>i.name):[];},
@@ -517,7 +519,7 @@
         <nav v-if="page!=='recovery-extra'" ref="toolNav" class="v2-tool-nav" aria-label="Tools navigation">
           <a class="v2-tool-nav-home" href="#/advanced"><span aria-hidden="true">←</span> All tools</a>
           <div class="v2-tool-nav-scroll">
-          <template v-for="g in (trackingReady && !trackingError ? toolGroups : [])" :key="g.label">
+          <template v-for="g in (trackingReady && !trackingError ? navGroups : [])" :key="g.label">
             <details class="v2-tool-nav-group" :open="g.key!=='ai' || page.startsWith('ai-')">
               <summary class="v2-tool-nav-label">{{g.label}}</summary>
               <a v-for="item in g.items" :key="item.id" :href="item.id === 'settings' ? '#/settings' : '#/advanced/' + item.id" :aria-current="page===item.id?'page':null">{{item.name}}</a>

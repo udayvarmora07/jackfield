@@ -64,9 +64,9 @@
   const BROKEN_WHY = {
     linked: ["Linked outside its folder", "This is a shortcut to a folder outside the agent's skills folder. The app does not follow it, so a write could never land somewhere unexpected.", "Copy the real folder into the skills folder instead of linking it."],
     unaddressable: ["Unusual folder name", "The app cannot address this entry using its supported skill names. Agent loading is not checked.", "Rename the folder to lowercase words joined by hyphens."],
-    invalid: ["Can't be read", "The app cannot parse this skill's document. Agent loading is not checked.", "Replace it with a working copy, or repair the first lines by hand."],
+    invalid: ["Can't be read", "The app cannot parse this skill's document. Agent loading is not checked.", "Replace it with a working copy, or repair the top of the file by hand: it starts with a line of three dashes, then name: and description: lines, then three dashes again. Jackfield looks again when you come back."],
     undecodable: ["Not readable text", "The file is not saved as UTF-8 text. This screen offers manual repair because text Undo cannot restore its original bytes.", "Keep a copy of the original file, then open it in a text editor and save it as UTF-8."],
-    malformed: ["Can't be read", "The app cannot parse this skill's document. Agent loading is not checked.", "Replace it with a working copy, or repair the first lines by hand."],
+    malformed: ["Can't be read", "The app cannot parse this skill's document. Agent loading is not checked.", "Replace it with a working copy, or repair the top of the file by hand: it starts with a line of three dashes, then name: and description: lines, then three dashes again. Jackfield looks again when you come back."],
   };
 
   function copyOf(record) {
@@ -595,7 +595,7 @@
       { id: "quality", name: "Quality", text: "Find broken documents, weak descriptions and copies that drifted apart.", commandLabel: "Quality and validation" },
       { id: "workspaces", name: "Where agents look", text: "See where each agent looks for skills and which folders exist.", commandLabel: "Where agents look" },
       { id: "doctor", name: "Doctor", text: "Check the library index and skill folders for problems." },
-      { id: "settings", name: "Settings", text: "Theme, text size, number format and index maintenance.", commandLabel: "Settings and index maintenance" },
+      { id: "settings", name: "Settings", text: "Theme, text size, number format, your AI service, the security scanner and index maintenance.", commandLabel: "Settings and index maintenance" },
     ] },
     { key: "ai", trackingId: "ai-assist", trackingName: "AI assist", trackingText: "Write, test, shorten and check skills with your AI service.", label: "AI assist (your own key)", items: [
       { id: "ai-settings", name: "Connection", text: "Choose an AI service, set spending caps, and test that it answers.", commandLabel: "AI connection" },
