@@ -16,7 +16,7 @@ window.Jackfield.register((app) => {
   });
   app.component("jf-agent", {
     props: ["agent"],
-    template: `<span class="jf-agent"><span class="jf-agent-mark sm-ag" :data-a="agent && agent.mark" aria-hidden="true">{{ agent && agent.initials }}</span><span class="jf-agent-text"><span class="jf-agent-name">{{ agent && (agent.name || agent.agent) }}</span><span v-if="agent && agent.path" class="jf-agent-path">{{ agent.path }}</span></span></span>`,
+    template: `<span class="jf-agent"><span class="jf-agent-mark sm-ag" :data-a="agent && agent.mark" aria-hidden="true">{{ agent && agent.initials }}</span><span class="jf-agent-text"><span class="jf-agent-name" :title="agent && (agent.name || agent.agent)">{{ agent && (agent.name || agent.agent) }}</span><span v-if="agent && agent.path" class="jf-agent-path" :title="agent.path">{{ agent.path }}</span></span></span>`,
   });
   app.component("jf-pills", {
     props: ["now", "after", "nowStatus", "afterStatus", "working", "failed"],

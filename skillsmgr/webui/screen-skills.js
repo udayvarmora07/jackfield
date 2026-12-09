@@ -105,7 +105,7 @@ window.Jackfield.register((app) => {
       },
       selected(next, previous) {
         this.campHover = ""; this.campFocus = "";
-        if (next) this.phonePlace = next.agent;
+        if (next) { this.phonePlace = next.agent; this.keepSelectedInView(); }
         if (!next && previous && this.route?.selected) this.$emit("close-panel");
         if (!next && previous && this.sheetViewport && this.panel?.state !== "stop-tracking") {
           const index = this.visibleRows.findIndex((row) => row.name === previous.name);
@@ -122,6 +122,7 @@ window.Jackfield.register((app) => {
       this.setViewport(this.media);
       this.media.addEventListener("change", this.setViewport);
       this.extendToSelection();
+      this.keepSelectedInView();
       document.addEventListener("pointerdown", this.dismissOutside);
       document.addEventListener("focusin", this.dismissOutside);
     },
@@ -161,6 +162,13 @@ window.Jackfield.register((app) => {
       cell(row, agent) {
         return this.working.includes(row.name + ":" + agent.id) ? WORKING_CELL :
           row.cells[agent.id] || { status: "unknown", label: "Unknown" };
+      },
+      /* The side panel narrows the table, which can push the square the user just chose out of view. */
+      keepSelectedInView() {
+        this.$nextTick(() => {
+          if (this.sheetViewport) return;
+          this.$el.querySelector?.(".jf-square.is-selected")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        });
       },
       selectedCell(row, agent) { return this.selected?.name === row.name && this.selected?.agent === agent.id; },
       choose(row, agent, opener, focusPanel = false, primary = false) {
@@ -387,7 +395,7 @@ window.Jackfield.register((app) => {
           </div>
         </template>
       </div>
-      <div class="jf-skills-content" v-if="loaded && !firstLaunch && agents.length">
+      <div class="jf-skills-content" :class="{ 'has-panel': !!panel }" v-if="loaded && !firstLaunch && agents.length">
         <div class="jf-skills-table-wrap" :inert="sheet">
           <p v-if="aiAvailable && filtered.length && readsLikeQuestion" class="jf-skills-ask">That reads like a question. <button type="button" class="sm-btn" @click="$emit('ask-ai', query.trim())">Ask AI which skill fits</button></p>
           <div v-if="!rows.length" class="jf-skills-empty"><h2>No skills yet</h2><p>Create a skill or add one from a folder.</p><a href="#/advanced/install">Add from source</a></div>

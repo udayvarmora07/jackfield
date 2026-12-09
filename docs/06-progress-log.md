@@ -7,6 +7,28 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-09 — UX review round 2: findings 20 and 21
+
+**[NOTE]** Finding 21: each version card in Needs attention now says which agents hold
+it ("Now in Claude Code. Copies to replace in Codex."). Finding 20 (the Skills table
+clipped beside the open side panel) was researched before choosing. Measured in the
+browser with 4 and 6 agent columns at 1024, 1180, 1280 and 1440px: the table is
+`table-layout: fixed` with a 16rem skill column and 6.25rem per agent, so 6 agents
+needed 840px and did not fit even at 1280px (21px hidden, statuses wrapping, agent
+names cut). Options weighed: (a) moving the sheet cut-over to 1180px would turn a
+working side-by-side layout into a modal for every user with 1–3 agents and still not
+fit 6 agents; (b) a cut-over computed from the agent count flips 6-agent users at a
+common 1280px laptop width to a sheet, which is worse than 20px of scroll; (c) tighten
+and keep inline. Chosen: (c), with no change to the 900px sheet contract. Below 1360px
+with a side panel or the AI dock open the grid uses a 12.5rem skill column, 12px cell
+padding, one-line statuses and a 300px panel; 4 agents now fit at 1024px and 6 at
+1280px. What still does not fit scrolls, with soft edges, a sticky skill column so rows
+keep their names, and the chosen square scrolled into view when the panel opens (before,
+choosing the last of six columns at 1024px pushed it out of view). Header names and paths
+carry a `title`. Wider screens keep the approved board sizes. A dynamic sheet for many agents
+at narrow widths stays an option if real use asks for it. No CLI command, Store method,
+schema or dependency changed.
+
 ## 2026-12-09 — UX review round 2: four small fixes
 
 **[NOTE]** From `ux-review.md` (round 2). Finding 16: "AI features are off" named

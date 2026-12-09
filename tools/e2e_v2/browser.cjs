@@ -352,6 +352,33 @@ async function takeStyleSnapshot(page, label) {
       } finally { await first.close(); }
     }
   });
+  await test('Skills table beside the side panel keeps the chosen square and skill names in view at 1024px', async () => {
+    const tablet = await browser.newContext({viewport:{width:1024,height:768}}), view = await tablet.newPage();
+    try {
+      await view.goto(base + '/#/skills');
+      const welcome = view.getByRole('button', {name:'Show my skills'});
+      await welcome.waitFor({timeout:5000}).then(() => welcome.click(), () => {});
+      const wrap = view.locator('.jf-skills-table-wrap');
+      await wrap.waitFor();
+      const squares = view.locator('.jf-grid tbody tr').first().locator('.jf-square');
+      const count = await squares.count();
+      assert(count >= 4, 'the fixture shows at least four agents');
+      await squares.nth(count - 1).click();
+      await view.locator('.jf-panel').waitFor();
+      await view.waitForFunction(() => document.querySelector('.jf-square.is-selected'));
+      const measured = await view.evaluate(() => {
+        const box = document.querySelector('.jf-skills-table-wrap').getBoundingClientRect();
+        const chosen = document.querySelector('.jf-square.is-selected').getBoundingClientRect();
+        const name = document.querySelector('.jf-grid tbody th.jf-grid-skill').getBoundingClientRect();
+        const status = [...document.querySelectorAll('.jf-grid tbody .jf-status')].map(el => el.getBoundingClientRect().height);
+        return {inView: chosen.left >= box.left - 1 && chosen.right <= box.right + 1, nameInView: name.left >= box.left - 1 && name.right > box.left + 40,
+          oneLine: Math.max(...status) < 24};
+      });
+      assert(measured.inView, 'the chosen square is hidden beside the panel');
+      assert(measured.nameInView, 'the skill name column scrolled away');
+      assert(measured.oneLine, 'a status wraps to two lines');
+    } finally { await tablet.close(); }
+  });
   await test('Paper disclosure chevrons keep their size, rotation and reduced motion', async () => {
     const checkDisclosure = async (summary, reduced) => {
       await summary.waitFor();
@@ -1836,6 +1863,9 @@ async function takeStyleSnapshot(page, label) {
         const choice = attention.getByRole('button', {name:new RegExp('^' + name)});
         assert.equal(await choice.getAttribute('aria-pressed'), 'false');
       }
+      // Each card says which agents hold that version, not only which copies it would replace.
+      assert.match(await attention.getByRole('button', {name:/^Version 1/}).innerText(), /Now in [^.]*Claude Code[^.]*Codex[^.]*\./);
+      assert.match(await attention.getByRole('button', {name:/^Version 2/}).innerText(), /Now in [^.]*OpenCode[^.]*\./);
       assert(await attention.getByRole('button', {name:'Choose a version first', exact:true}).isDisabled());
       await attentionHeading.focus();
       await page.keyboard.press('Enter');

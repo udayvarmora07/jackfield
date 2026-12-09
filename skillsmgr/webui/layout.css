@@ -299,10 +299,39 @@
 .jf-skills-phone-agent { display: none; }
 .jf-skills-content { display: flex; align-items: flex-start; gap: var(--space-6); min-width: 0; }
 .jf-skills-table-wrap { flex: 999 1 680px; min-width: 0; max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+/* When the table is wider than its column it scrolls sideways: show a soft edge where more columns wait. */
+.jf-skills-table-wrap {
+  --edge: color-mix(in srgb, var(--ink) 16%, transparent);
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left center / var(--space-6) 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right center / var(--space-6) 100% no-repeat local,
+    linear-gradient(to right, var(--edge), transparent) left center / var(--space-2) 100% no-repeat scroll,
+    linear-gradient(to left, var(--edge), transparent) right center / var(--space-2) 100% no-repeat scroll,
+    var(--surface);
+}
+/* With a side panel or the AI dock open the table has less room: 4 agents did not fit at 1024px and 6 agents not
+ * at 1280px. Below 1360px, tighten the grid (a 12.5rem skill column, the same 6.25rem per agent),
+ * keep each status on one line, and start the panel at 300px. Wider screens keep the approved
+ * boards' sizes, and below 900px the panel is a sheet and the table keeps its whole width.
+ * Columns that still do not fit scroll, with the soft edge above. */
+@media not (width < 900px) {
+  @media (width < 1360px) {
+    .jf-skills-content.has-panel { gap: var(--space-4); }
+    .jf-skills-content.has-panel .jf-panel { flex-basis: 300px; }
+    :is(.jf-skills-content.has-panel, .has-ai-dock .jf-skills-content) .jf-grid { min-width: calc(12.5rem + 6.25rem * var(--jf-grid-places)); }
+    :is(.jf-skills-content.has-panel, .has-ai-dock .jf-skills-content) .jf-grid-skill-column { width: 12.5rem; }
+    :is(.jf-skills-content.has-panel, .has-ai-dock .jf-skills-content) .jf-grid-skill { padding-inline: var(--space-4); }
+    :is(.jf-skills-content.has-panel, .has-ai-dock .jf-skills-content) .jf-grid-agent { padding-inline: var(--space-3); }
+    :is(.jf-skills-content.has-panel, .has-ai-dock .jf-skills-content) .jf-square { padding-inline: var(--space-3); white-space: nowrap; }
+  }
+}
 .jf-grid { width: 100%; border-collapse: collapse; text-align: left; }
 .jf-grid th, .jf-grid td { border-bottom: 1px solid var(--line-subtle); }
 .jf-grid th { color: var(--mute); font-size: var(--type-caption-size); font-weight: 600; }
 .jf-grid-skill { min-width: 240px; padding: var(--space-3) var(--space-5); }
+/* The skill column stays in view when the table scrolls sideways, so every row keeps its name. */
+.jf-grid thead th:first-child, .jf-grid tbody th.jf-grid-skill { position: sticky; inset-inline-start: 0; z-index: 3; background: var(--surface); box-shadow: inset -1px 0 0 var(--line-subtle); }
+.jf-grid tr.is-changed > th.jf-grid-skill { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
 .jf-grid-description { color: var(--mute); font-size: var(--type-cell-size); line-height: 1.4; }
 .jf-grid-verdict { margin-top: var(--space-1); color: var(--mute); font-size: var(--type-caption-size); }
 .jf-grid-verdict.has-attention { color: var(--warn); }

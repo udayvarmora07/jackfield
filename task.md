@@ -1,6 +1,7 @@
 # Task Checklist — Skills Manager
 
 - [x] Propagate system light/dark changes to the open wireframe board without reloading its state. Boards with a dark-theme prop follow it; static boards A03 and ATA-02 have no dark-theme prop.
+- [x] UX review round 2, findings 20 and 21: the Skills table fits more columns beside the side panel and keeps the chosen square and skill names in view; Needs attention version cards name the agents that hold each version (2026-12-09).
 - [x] UX review round 2, findings 16–19: the AI-off message names Advanced → Settings → AI service and the AI dialogs link to it; a save with no answer says so and keeps the draft; the Edit with AI dialog wraps long paths; the first-launch card pluralises (2026-12-09). Findings 20 and 21 stay open in `ux-review.md`.
 - [x] UX review finding 9: a switched-off tool page names the tool and what turning its group on restores (2026-12-09).
 - [x] UX review finding 10: Needs attention version cards start at the first differing line and say when the instruction text is identical (2026-12-09).

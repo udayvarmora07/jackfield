@@ -15,8 +15,8 @@ function attentionTitle(item) {
   return item.agent.name + " has a different copy of " + item.name;
 }
 
-function attentionOption(id, label, fixLabel, source, targets) {
-  return { id, label, fixLabel, source, targets };
+function attentionOption(id, label, fixLabel, source, targets, holders = []) {
+  return { id, label, fixLabel, source, targets, holders };
 }
 
 Jack.feature({
@@ -98,7 +98,7 @@ Jack.feature({
         return groups.map((group, index) => {
           const version = "Version " + (index + 1);
           return attentionOption(String(index + 1), version, "Keep " + version.toLowerCase(),
-            group.find(tableSource), groups.filter((other) => other !== group).flat());
+            group.find(tableSource), groups.filter((other) => other !== group).flat(), group);
         }).filter(usable);
       }
       const { copy, source, writable } = tableChoice(item.row, item.agent, this.tableColumns);
@@ -147,8 +147,9 @@ Jack.feature({
       const agent = item.agent && { ...item.agent, path: "" };
       const allRead = this.attentionOptions.length > 1 && this.attentionOptions.every(({ source }) => this.bodyReady(source));
       const excerpts = allRead ? Model.differingExcerpts(this.attentionOptions.map(({ source }) => this.bodyOf(source))) : [];
-      const options = this.attentionOptions.map(({ id, label, source, targets }, index) => ({
-        id, label, sub: "Copies to replace in " + join(targets.map((target) => target.label)) + ".",
+      const options = this.attentionOptions.map(({ id, label, source, targets, holders }, index) => ({
+        id, label,
+        sub: (holders.length ? "Now in " + join(holders.map((holder) => holder.label)) + ". " : "") + "Copies to replace in " + join(targets.map((target) => target.label)) + ".",
         snippet: allRead ? excerpts[index]
           : this.bodyReady(source) ? stripFrontmatter(this.bodyOf(source)).trim().split("\n").slice(0, 3).join("\n") : "",
       }));
