@@ -39,6 +39,9 @@ window.Jackfield.register((app) => {
         phonePlace: "", phoneTools: false, sheetOpener: null, restorePending: false, checked: [], batchPlace: "", campHover: "", campFocus: "" };
     },
     computed: {
+      /* The places a first scan reads, by name. The folder paths are not listed: the server resolves them
+       * (a configured Claude directory, for one), and nothing here may claim progress the app cannot see. */
+      scanPlaces() { return ["Claude Code", "Codex", "OpenCode", "Cursor", "Gemini", "Command Code", "Shared folder"]; },
       sorts: () => SORTS,
       sortLabel() { return SORTS.find((option) => option.id === this.sort)?.label; },
       filtered() {
@@ -318,8 +321,11 @@ window.Jackfield.register((app) => {
         <div v-if="error" class="jf-skills-notice" role="alert">{{ error }}
           <button type="button" class="sm-btn" :disabled="loading" @click="$emit('refresh')">Try again</button>
         </div>
-        <div v-if="!loaded && loading" class="jf-skills-empty" role="status">
-          <h2>Looking for your agents…</h2><p>Reading skill folders…</p><jf-placeholder></jf-placeholder>
+        <div v-if="!loaded && loading" class="jf-skills-empty jf-skills-scanning" aria-busy="true">
+          <div role="status"><h2>Looking for your agents…</h2><p>Checking the usual skill folder of each coding agent. This takes a few seconds.</p></div>
+          <ul class="jf-scan-places" aria-label="Where Jackfield is looking"><li v-for="name in scanPlaces" :key="name">{{ name }}</li></ul>
+          <p class="jf-scan-note">Only reading. Nothing on disk changes.</p>
+          <jf-placeholder></jf-placeholder>
         </div>
         <section v-else-if="loaded && firstLaunch" class="jf-skills-empty jf-skills-welcome">
           <p>Welcome to Jackfield</p><h2>Found {{ plural(agents.length, 'agent') }} and {{ plural(rows.length, 'skill') }}</h2>

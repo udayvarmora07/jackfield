@@ -337,6 +337,9 @@
 .jf-grid-verdict.has-attention { color: var(--warn); }
 .jf-grid-agent { min-width: 120px; padding: var(--space-3) var(--space-4); border-left: 1px solid var(--line-subtle); }
 .jf-skills-empty { padding: var(--space-6); color: var(--mute); overflow-wrap: anywhere; }
+.jf-scan-places { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0 var(--space-3); padding: 0; list-style: none; }
+.jf-scan-places li { padding: var(--space-1) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink-2); font-size: var(--type-cell-size); }
+.jf-scan-note { margin: 0 0 var(--space-4); font-size: var(--type-cell-size); }
 .jf-skills-more { margin-top: var(--space-4); }
 .jf-skills-hint { margin-top: var(--space-3); font-size: var(--type-cell-size); }
 .jf-status { display: inline-flex; align-items: center; gap: 9px; font: 500 var(--type-cell-size)/var(--type-cell-line) var(--font-sans); }

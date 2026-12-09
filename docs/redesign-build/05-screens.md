@@ -51,7 +51,7 @@ the user to another page.
 - **States:** first launch (A16 scanning "Looking for your agents…", then A03
   "Found 3 agents and 142 skills" with per-agent counts and the one tip "Click
   any square in the table to turn a skill on or off for that agent." + "Show my
-  skills"); loading placeholders ("Reading skill folders…"); no agents found
+  skills"); loading wait ("Looking for your agents…", the agents it reads by name, "Only reading. Nothing on disk changes."); no agents found
   ("No agent skills found yet" + where we looked + Add a folder / Look again);
   no agents tracked ("No agents are tracked." + Choose agents); no skills; no
   results ("No skills match this filter." + Clear filters + close names);

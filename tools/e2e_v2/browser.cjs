@@ -446,6 +446,12 @@ async function takeStyleSnapshot(page, label) {
         welcome.on('pageerror', error => exceptions.push(error.message));
         await welcome.goto(base + '/#/skills');
         await welcome.getByRole('heading', {name:'Looking for your agents…'}).waitFor({timeout:5000});
+        // Finding 12: the wait names the places it reads and says it only reads; it shows no per-folder progress.
+        assert.deepEqual(await welcome.locator('.jf-scan-places li').allTextContents(),
+          ['Claude Code','Codex','OpenCode','Cursor','Gemini','Command Code','Shared folder']);
+        await welcome.getByText('Only reading. Nothing on disk changes.', {exact:true}).waitFor();
+        assert.equal(await welcome.locator('.jf-skills-scanning').getAttribute('aria-busy'), 'true');
+        assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
         release();
         await welcome.getByRole('heading', {name:/Found 4 agents and \d+ skills/}).waitFor({timeout:5000});
         const paths = await welcome.locator('.jf-welcome-path').allTextContents();

@@ -50,12 +50,12 @@ Step 10 (Launch) has no plan; `docs/64` offers a 30-day plan awaiting a decision
 its findings 16–21 are fixed (`934b7cc`), so the re-run step is complete.
 Finding 1 is now fixed (What to track shows each agent's counts and a Skills
 table preview) and Settings follows board TA-39 (the AI service stays visible
-with a Show AI actions switch). Finding 11 is fixed too (squares say expanded, not pressed). Remaining before Phase 8 closes: S9 review, finding 12 and an Orca re-check of finding 11, the five-task walkthrough and the
+with a Show AI actions switch). Finding 11 is fixed too (squares say expanded, not pressed). Finding 12 is fixed too (the first-scan wait names the agents it reads). Remaining before Phase 8 closes: S9 review and an Orca re-check of finding 11, the five-task walkthrough and the
 physical-device check.
 
 ## Next
 
-Decide the open design question: UX review finding 12 (first-scan progress). Then finish the
+No design questions from the UX review are open. Finish the
 [Phase 8 acceptance checks](docs/redesign-build/07-build-plan.md#phase-8--acceptance).
 Release review includes the [Jackfield name and agent marks](branding/jackfield/release-brand-check.md).
 [Build progress](docs/redesign-build/build-progress.md) ·

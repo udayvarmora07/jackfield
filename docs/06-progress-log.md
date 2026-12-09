@@ -7,6 +7,22 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-09 — The first-scan wait names where it looks (UX review finding 12)
+
+**[NOTE]** Board A16 animates a scan folder by folder. The app reads every agent folder in
+one `/api/scopes` request and loads the tracking report only after the skills arrive, so
+it has no per-folder progress to show and no resolved paths yet (the server decides them:
+a configured Claude directory, for one). Showing the board's animation would claim
+progress nobody can see, so the wait keeps the board's reassurance without it: "Looking for
+your agents…", "Checking the usual skill folder of each coding agent. This takes a few
+seconds.", the agents it reads by name (Claude Code, Codex, OpenCode, Cursor, Gemini,
+Command Code and the Shared folder), and "Only reading. Nothing on disk changes." The
+status message stays a polite live region and the name list is a plain list, so a screen
+reader hears the message once. Checked held at 1280px light and 390px dark with no sideways
+scroll, and by the first-launch browser scenario. The Found-agents card that follows is
+unchanged. If the server ever streams per-folder results, the list can turn into per-agent
+rows. No route, CLI command, Store method, schema or dependency changed.
+
 ## 2026-12-09 — A square says whether its panel is open, not "pressed" (UX review finding 11)
 
 **[NOTE]** Orca read an unselected square as "On toggle button not pressed" and a
