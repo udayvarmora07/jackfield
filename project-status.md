@@ -32,22 +32,24 @@ approved UX brief contains the journey maps for the redesign and Agent tracking.
 
 ## Last check
 
-2026-11-30 · Step 8, Build in progress. Phases 0–7 landed. All 17 hosted CI
-jobs passed on `5bb4c0c`, including macOS, Windows and headless Chrome.
-Phase 8 acceptance is in progress. Physical phone testing and the
-maintainer's five-task walkthrough remain open. [Hosted CI](https://github.com/udayvarmora07/jackfield/actions/runs/46298905630)
+2026-12-09 · Step 8, Build, Phase 8 acceptance still in progress. Since the
+30 Nov check: the AI-in-context design (Round 9) is built (side panel, dock,
+dialog drawer, inline Connect, Worth a look, Advanced AI group removed, AI
+settings in Settings); UX review findings 9 and 10 are fixed (`a236179`,
+`dee3032`); the codebase untangling merged. Canvas is at version 68; the
+"Jackfield" Design artifact was last updated 2026-12-07.
 
-The maintainer asked the project manager to research the Phase 7 scope and
-choose. The choice is strict removal. Phase 7 removes the Home, Sync map and
-classic shelf code and the 52 token aliases. Rules still in use stay in
-`styles.css` and `tools.css`. Moving S3/S4/S14–S19 and the `app.js` mixins
-into separate files is a later task. Phase 7 records this decision as Q14.
+Open: UX review findings 1, 11 and 12 are design decisions; S9 and S11
+(Settings, after the AI move) await the maintainer's review; Rounds 7–9 boards
+are only partly built or checked against the running app; physical-device
+checks (Q13) and the five-task walkthrough remain. Recommended next: the
+`/ux-review` re-run on the current tree, then close the three open decisions.
+Step 10 (Launch) has no plan; `docs/64` offers a 30-day plan awaiting a decision.
 
 ## Next
 
-Finish the [Phase 8 acceptance checks](docs/redesign-build/07-build-plan.md#phase-8--acceptance).
-The maintainer's review of Advanced and Doctor (S9) is still open.
-The [UX review](docs/redesign-build/ux-review.md) contains the acceptance walkthrough and findings.
+Re-run the [UX review](docs/redesign-build/ux-review.md) on the current tree,
+then finish the [Phase 8 acceptance checks](docs/redesign-build/07-build-plan.md#phase-8--acceptance).
 Release review includes the [Jackfield name and agent marks](branding/jackfield/release-brand-check.md).
 [Build progress](docs/redesign-build/build-progress.md) ·
 [Status board](project-status.html)
