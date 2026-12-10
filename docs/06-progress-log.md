@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — `--host ::1` starts
+
+**[NOTE]** The loopback policy accepted `::1` and the refusal message offered it, but the server only opened IPv4
+sockets, so `webui --host ::1` failed with "Address family for hostname not supported". An IPv6 host now binds an
+IPv6 socket and is bracketed in the printed address (web UI and desktop launcher). The default stays `127.0.0.1`,
+and the `Host` check is unchanged. This machine has IPv6 off, so the new server test skips here; it was checked in
+an isolated network namespace (200 for `[::1]`, 403 for a foreign host) and runs on CI.
+
 ## 2026-12-10 — AI case limit and blank generated prompts
 
 **[NOTE]** `max_cases` of 0 (or an empty value) was silently replaced by the default in AI evals and refused by

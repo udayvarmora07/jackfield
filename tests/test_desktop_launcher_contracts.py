@@ -29,6 +29,12 @@ class PureHelperTests(unittest.TestCase):
             with self.subTest(host=host):
                 self.assertEqual(launcher.validate_host(host), host)
 
+    def test_an_ipv6_host_is_bracketed_in_the_address(self):
+        printed = []
+        launcher.run(["--host", "::1", "--port", "8123", "--print-only"],
+                     which=lambda name: None, out=printed.append)
+        self.assertIn("http://[::1]:8123/", printed[0])
+
     def test_non_loopback_hosts_are_refused(self):
         for host in ("0.0.0.0", "192.168.1.10", "example.com", "::"):
             with self.subTest(host=host):

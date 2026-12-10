@@ -25,7 +25,7 @@ import webbrowser
 from pathlib import Path
 
 from skillsmgr.launcher_security import trusted_executable
-from skillsmgr.web_security import DEFAULT_PORT, is_loopback_host
+from skillsmgr.web_security import DEFAULT_PORT, is_loopback_host, url_host
 
 #: Chromium-family launchers in preference order; ``--app=`` gives a chromeless window.
 CHROMIUM_CANDIDATES = (
@@ -127,7 +127,7 @@ def run(argv: list[str] | None = None, *, server_factory=None,
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
-    url = f"http://{host}:{args.port}/"
+    url = f"http://{url_host(host)}:{args.port}/"
     browser = find_chromium(which)
     out(describe(browser, url, plain=args.plain))
     if args.print_only:

@@ -2104,7 +2104,7 @@
     "skillsmgr/webapp.py::WebAppHandler.do_TRACE": 1,
     "skillsmgr/webapp.py::WebAppHandler.log_message": 1,
     "skillsmgr/webapp.py::WebAppHandler.store": 1,
-    "skillsmgr/webapp.py::WebAppServer.__init__": 6,
+    "skillsmgr/webapp.py::WebAppServer.__init__": 5,
     "skillsmgr/webapp.py::WebAppServer.serve_forever": 1,
     "skillsmgr/webapp.py::WebAppServer.shutdown": 1,
     "skillsmgr/webapp.py::WebAppServer.url": 1,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import socket
 import tempfile
 import threading
 import unittest
@@ -14,6 +15,15 @@ from pathlib import Path
 
 from skillsmgr.store import Store, StoreError
 from skillsmgr.webapp import WebAppServer
+
+
+def _has_ipv6_loopback() -> bool:
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as probe:
+            probe.bind(("::1", 0))
+    except OSError:
+        return False
+    return True
 
 
 class RestErrorContractTestCase(unittest.TestCase):
@@ -98,6 +108,22 @@ class BindHostTests(unittest.TestCase):
     def test_a_trailing_space_is_normalised_rather_than_bound_verbatim(self):
         server, bound = self._bind("127.0.0.1 ")
         self.assertEqual("127.0.0.1", bound)
+
+    @unittest.skipUnless(_has_ipv6_loopback(), "this host has no IPv6 loopback")
+    def test_the_ipv6_loopback_serves_and_still_checks_the_host_header(self):
+        server = WebAppServer(Store(), host="::1", port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(server.shutdown)
+        self.assertEqual(f"http://[::1]:{server.port}/", server.url)
+        with urllib.request.urlopen(f"{server.url}api/skills", timeout=30) as response:
+            self.assertEqual(200, response.status)
+        foreign = urllib.request.Request(
+            f"{server.url}api/skills", headers={"Host": f"attacker.example:{server.port}"})
+        with self.assertRaises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(foreign, timeout=30)
+        self.assertEqual(403, refused.exception.code)
 
     def test_a_bind_failure_is_a_store_error_not_a_raw_gaierror(self):
         for host in ("127.0.0.1 ", "::1", "nonexistent.invalid"):

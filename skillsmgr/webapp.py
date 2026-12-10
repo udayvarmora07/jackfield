@@ -32,7 +32,7 @@ from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .diagnostics import diagnose as _diagnose
 from .launcher_security import trusted_executable
 from .web_security import (
-    DEFAULT_PORT, RequestError, is_loopback_host, require_same_user, validate_request,
+    DEFAULT_PORT, RequestError, is_loopback_host, require_same_user, url_host, validate_request,
 )
 from .web_serialization import json_bytes, parse_json_object
 from .adapters import project_observation, workspaces_payload
@@ -1367,10 +1367,19 @@ class _StoreBoundHTTPServer(ThreadingHTTPServer):
         super().process_request_thread(request, client_address)
 
 
+class _IPv6Server(_StoreBoundHTTPServer):
+    address_family = socket.AF_INET6
+
+
+#: Keyed by "is the host an IPv6 address".
+_SERVER_CLASSES = {False: _StoreBoundHTTPServer, True: _IPv6Server}
+
+
 def _bind_server(normalized_host: str, port: int, requested_host: str):
     """Bind the *validated* host, translating a socket failure cleanly (docs/24 §D3-12)."""
+    server = _SERVER_CLASSES[":" in normalized_host]
     try:
-        return _StoreBoundHTTPServer((normalized_host, port), WebAppHandler)
+        return server((normalized_host, port), WebAppHandler)
     except OSError as exc:
         raise StoreError(
             f"cannot bind the web UI to {requested_host!r}: {exc.strerror or exc}"
@@ -1397,8 +1406,7 @@ class WebAppServer:
         # loopback bind admits no rebinding page.
         hostnames.add("localhost")
         self.httpd.allowed_hosts = {
-            f"{name}:{self.port}" if ":" not in name else f"[{name}]:{self.port}"
-            for name in hostnames
+            f"{url_host(name)}:{self.port}" for name in hostnames
         }  # type: ignore[attr-defined]
         self.httpd.allowed_origins = {
             f"http://{value}" for value in self.httpd.allowed_hosts
@@ -1408,7 +1416,7 @@ class WebAppServer:
 
     @property
     def url(self) -> str:
-        return f"http://{self.host}:{self.port}/"
+        return f"http://{url_host(self.host)}:{self.port}/"
 
     def serve_forever(self) -> None:
         self.httpd.serve_forever()

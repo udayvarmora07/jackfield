@@ -13,6 +13,11 @@ from .errors import RequestError
 DEFAULT_PORT = 8765
 
 
+def url_host(host: str) -> str:
+    """*host* as a URL writes it: an IPv6 address goes in brackets."""
+    return f"[{host}]" if ":" in host else host
+
+
 def is_loopback_host(host: str) -> bool:
     """The one loopback policy both launchers use."""
     name = host.strip().lower()

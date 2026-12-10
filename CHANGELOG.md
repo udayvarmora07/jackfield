@@ -46,6 +46,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- `webui --host ::1` starts instead of failing with an address family error.
 - Windows: opening a skill while it is being saved no longer reports it as
   unreadable, and waiting for another Jackfield process no longer sleeps in
   one-second steps.
