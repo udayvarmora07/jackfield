@@ -7,6 +7,15 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Dependency pins: setup-node 7.2.0, action-gh-release 3.0.5
+
+**[NOTE]** Replaces Dependabot pull requests 24 and 25, which changed the pins but left the version comments
+behind; 24 also failed because the reviewed-SHA list in `tests/test_audit_batch8_contracts.py` still named the
+old commit. Both new commits match their release tags (`git ls-remote` and the GitHub API) and both actions stay on
+node24. setup-node 7.2.0 changes how Node versions are looked up and adds an `allow-alpha` input; the workflows ask
+for Node 22 and set neither. action-gh-release 3.0.5 changes rerun behaviour for generated notes, which
+`release.yml` does not ask for. The release step only runs on a tag, so it has not been exercised.
+
 ## 2026-12-09 — UX review round 3: findings 22–31
 
 **[NOTE]** A round 3 review of `main` at `368c46e`, with a local mock AI service connected so the AI
