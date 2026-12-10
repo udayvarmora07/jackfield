@@ -4802,7 +4802,7 @@ async function takeStyleSnapshot(page, label) {
         } else {
           await page.getByRole('button', {name:'Package command', exact:true}).click();
           await page.getByLabel('Source', {exact:true}).fill('fixture/new/skill');
-          await page.getByRole('button', {name:'Registry', exact:true}).click();
+          await page.getByRole('button', {name:'skills.sh registry', exact:true}).click();
         }
         const oldResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/api/install');
         release();
@@ -4811,16 +4811,17 @@ async function takeStyleSnapshot(page, label) {
         await page.waitForFunction(() => !document.querySelector('#tp-reg-q')?.closest('form')?.querySelector('button')?.disabled);
         assert.equal(await page.getByRole('region', {name:'Review before installing'}).count(), 0);
         assert.equal(await page.getByText('Old fixture lookup failed', {exact:false}).count(), 0);
-        assert.equal(await page.getByRole('searchbox', {name:'Search query'}).inputValue(), 'fixture/new/skill');
+        assert.equal(await page.getByRole('searchbox', {name:'Search skills.sh'}).inputValue(), 'fixture/new/skill');
         const id = page.getByLabel('Skill ID', {exact:true});
         if (!(await id.isVisible())) await page.getByText('Have an exact skill ID?', {exact:true}).click();
         await page.getByRole('button', {name:'Fetch for review', exact:true}).click();
         const review = page.getByRole('region', {name:'Review before installing'});
-        await review.getByText('new-fixture-review', {exact:true}).waitFor();
+        // The review ID is folded under the review's details.
+        await review.getByText('new-fixture-review', {exact:true}).waitFor({state:'attached'});
         assert.equal(await review.getByText('fixture/new/skill', {exact:true}).count(), 1);
         assert.equal(await review.getByText('old-fixture-review', {exact:true}).count(), 0);
-        const trust = review.getByLabel('I explicitly trust this reviewed artifact');
-        const install = review.getByRole('button', {name:'Install reviewed artifact'});
+        const trust = review.getByLabel('I read the review and trust this source');
+        const install = page.getByRole('button', {name:/^Add .+ to my library$/});
         assert(!(await trust.isChecked()));
         assert(await install.isDisabled());
         await trust.check();

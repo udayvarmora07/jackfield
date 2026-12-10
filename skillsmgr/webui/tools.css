@@ -6,23 +6,26 @@
    - Status is a pill with a word, never colour alone and never a raw API slug.
    - Raw JSON lives behind a "details" disclosure, never in the main reading path. */
 
-.v2-tool-layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 56px; }
+.v2-tool-layout { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 40px; }
 .v2-tool-layout-solo { display: block; }
 .v2-tool-layout-solo .v2-tool-content { max-width: none; }
 .v2-tools:not(.page) .v2-tool-content { max-width: none; }
-.v2-tool-content { min-width: 0; max-width: 960px; }
+.v2-tool-content { min-width: 0; max-width: 904px; }
+.v2-tools-wide .v2-tool-content { max-width: 1080px; }
 
 /* Local navigation */
-.v2-tool-nav { display: flex; flex-direction: column; align-self: start; gap: 2px; position: sticky; top: 92px; overflow: visible; padding: 6px 4px; }
+.v2-tool-nav { display: flex; flex-direction: column; align-self: start; gap: 2px; position: sticky; top: 92px; overflow: visible; padding: 6px 0; }
 .v2-tool-nav-group { display: grid; gap: 2px; }
-.v2-tool-nav a { display: flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; text-decoration: none; }
+.v2-tool-nav a { display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-small); text-decoration: none; }
 .v2-tool-nav a:hover { background: var(--raise); color: var(--ink); }
-.v2-tool-nav a[aria-current="page"] { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: inset 2px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
+.v2-tool-nav a[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-panel); }
 .v2-tool-nav .v2-tool-nav-home { flex: none; gap: 6px; color: var(--mute); font-size: var(--fs-small); margin-bottom: 4px; }
-.v2-tool-nav-label { padding: 14px 12px 4px; color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
+.v2-tool-nav-label { padding: 14px 10px 4px; color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
 
 /* Type */
 .v2-tools .lede { margin-bottom: 28px; }
+.tp-crumb { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--mute); font-size: var(--fs-small); }
+.tp-crumb a { color: var(--ink-2); text-underline-offset: 3px; }
 .v2-tools h2 { font: 650 var(--fs-title)/1.3 var(--font-sans); letter-spacing: -.005em; color: var(--ink); }
 .v2-tools h3 { font: 650 var(--fs-body)/1.35 var(--font-sans); color: var(--ink); margin-top: 8px; }
 .v2-tools .tp-eyebrow { font: 600 var(--fs-small)/1.3 var(--font-sans); color: var(--mute); margin: 0 0 8px; }
@@ -94,8 +97,8 @@
 /* Install */
 .tp-tabs { width: fit-content; max-width: 100%; overflow-x: auto; margin-bottom: 24px; }
 .tp-search { display: flex; gap: 8px; }
-.tp-search .field { flex: 1 1 auto; height: 48px; font-size: var(--fs-body); }
-.tp-search .btn { height: 48px; padding: 0 22px; }
+.tp-search .field { flex: 1 1 auto; min-width: 0; }
+.tp-search .sm-btn { height: auto; }
 .tp-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 4px; color: var(--mute); font-size: var(--fs-small); }
 .tp-quick .tp-check { margin-left: auto; font-size: var(--fs-small); }
 .tp-link { background: none; border: 0; padding: 4px 0; min-height: 28px; font-size: var(--fs-ui); text-decoration: underline; text-decoration-color: var(--line); }
@@ -172,13 +175,36 @@
 .tp-adapter .tp-more { padding-left: 0; }
 
 /* Update from folder: numbered steps */
-.tp-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 32px; }
-.tp-steps > li { counter-increment: step; display: grid; gap: 12px; position: relative; padding-left: 48px; }
-.tp-steps > li::before { content: counter(step); position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--line); color: var(--ink-2); font-weight: 650; font-size: var(--fs-ui); background: var(--surface); }
-.tp-steps > li.done::before { background: var(--ink); border-color: var(--ink); color: var(--on-toast); }
+/* Numbered steps: one card per step. */
+.tp-steps { list-style: none; counter-reset: step; margin: 0 0 24px; padding: 0; display: grid; gap: 16px; }
+.tp-steps > li { counter-increment: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); }
+.v2-tools .tp-step-h { display: flex; align-items: center; gap: 12px; margin: 0; }
+.tp-step-h::before { content: counter(step); display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--raise); color: var(--ink-2); font: 600 var(--fs-small)/1 var(--font-sans); }
 .tp-steps > li > .tp-panel { margin: 0; }
-.tp-target { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--raise); }
-.tp-target small { color: var(--mute); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.tp-steps .tp-tabs { margin-bottom: 0; }
+.tp-review, .tp-bridge { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.tp-label { margin-bottom: 6px; }
+.tp-checks-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-ui); }
+.v2-tools .tp-trust { color: var(--ink); }
+.tp-done { font-size: var(--fs-ui); }
+/* Compact tables; on phones each row stacks. */
+.tp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
+.tp-table th { padding: 8px 10px; text-align: left; color: var(--mute); font-size: var(--fs-small); font-weight: 600; border-bottom: 1px solid var(--line); }
+.tp-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+.tp-table tbody tr:last-child td { border-bottom: 0; }
+.tp-table tr.on td { background: var(--accent-soft); }
+.tp-table-act td:last-child { width: 1%; text-align: right; white-space: nowrap; }
+@media (max-width: 600px) {
+  .tp-rowcards, .tp-rowcards tbody, .tp-rowcards tr, .tp-rowcards td { display: block; }
+  .tp-rowcards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tp-rowcards tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .tp-rowcards tbody tr:last-child { border-bottom: 0; }
+  .tp-rowcards td { padding: 3px 0; border: 0; }
+  .tp-table-act.tp-rowcards td:last-child { width: auto; text-align: left; }
+  .tp-rowcards td[data-label]::before { content: attr(data-label) ": "; color: var(--mute); }
+  .tp-steps > li { padding: 18px 14px; }
+}
+
 .tp-chg { display: inline-block; padding: 1px 7px; border-radius: var(--radius-xs); font: 600 12px var(--font-sans); background: var(--raise); color: var(--ink-2); }
 .tp-chg.added { background: var(--accent-soft); color: var(--accent); }
 .tp-chg.removed { background: var(--bad-soft); color: var(--bad); }
@@ -224,9 +250,7 @@
   .tp-dl dd { margin-bottom: 8px; }
   .tp-f-b { padding-left: 18px; }
   .tp-quick .tp-check { margin-left: 0; }
-  .tp-search .btn { padding: 0 16px; }
   .v2-tool-row { flex-wrap: wrap; }
-  .tp-steps > li { padding-left: 40px; }
 }
 
 .tp-hist { display: inline-flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -292,15 +316,16 @@
 .ai-conflicts blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--text-faint); background: var(--raise); overflow-wrap: anywhere; }
 
 /* ---------- Page frame and sidebar groups ---------- */
-/* One frame for the index and every tool page: the same centred width and the
-   same left edge, so moving from the index into a tool does not shift the page. */
-.v2-tools.page { max-width: 1260px; }
-/* The "All tools" link stays put; only the groups scroll, and the AI group
-   folds away unless an AI tool is open, so the list fits a short screen. */
+/* One frame for every tool page: the same centred width and left edge, so moving between tools does not shift
+   the page. The two table pages (Skill copies, Where agents look) are wider. */
+.v2-tools.page { max-width: 1240px; }
+.v2-tools.page.v2-tools-wide { max-width: 1416px; }
+/* The "All tools" link stays put; only the groups scroll on a short screen. */
 .v2-tool-nav-scroll { display: grid; gap: 2px; max-height: calc(100dvh - 150px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.v2-tool-nav-group > summary.v2-tool-nav-label { display: flex; align-items: center; cursor: pointer; border-radius: var(--radius-sm); }
-.v2-tool-nav-group > summary.v2-tool-nav-label:hover { color: var(--ink); }
-.v2-tool-nav-group > summary::before { margin-right: 8px; }
+/* Segmented choices on tool pages lift the chosen one instead of underlining it. */
+.v2-tools .tp-seg button[aria-pressed="true"] { box-shadow: var(--shadow-panel); }
+.v2-tools .sm-btn .i { width: 15px; height: 15px; }
+.v2-tools a.sm-btn { text-decoration: none; }
 /* Empty states are a sentence, not a dashed box. After the phone rules so its
    padding wins over .tp-panel's. */
 .tp-empty { padding: 14px 16px; border: 0; border-radius: var(--radius-md); background: var(--raise); color: var(--ink-2); font-size: var(--fs-ui); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -335,8 +360,10 @@
 
 /* Phone targets and wrapping for the Advanced tools. */
 @media (max-width: 600px) {
-  .v2-tools.page .v2-tool-nav-home, .v2-tools.page a.btn,
-  .v2-tools.page .tp-more summary, .v2-tools.page .tp-hist-group summary { min-height: var(--touch); }
+  .v2-tools.page .v2-tool-nav-home, .v2-tools.page a.btn, .v2-tools.page .sm-btn, .v2-tools.page .tp-crumb a,
+  .v2-tools.page .tp-more summary, .v2-tools.page .tp-hist-group summary,
+  .v2-tools.page .tp-check, .v2-tools.page .tp-link, .v2-tools.page input.field, .v2-tools.page select.field { min-height: var(--touch); }
+  .v2-tools.page .tp-crumb a { display: inline-flex; align-items: center; }
   .v2-tools.page .tp-more summary { align-items: center; }
   .v2-tools.page .tp-hist-group summary { align-content: center; }
   .v2-tools.page .tp-fine a { display: inline-flex; align-items: center; min-height: var(--touch); }

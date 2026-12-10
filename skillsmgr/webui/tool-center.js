@@ -54,7 +54,7 @@
     props: {theme:String, size:String, locale:String, page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
     emits:['tool-group','open-ai','changed','inspect','preference','use-draft','open-source-review','source-review-consumed','open-record','retry-tracking'],
     data() { return {
-      busy:false,error:'',result:null,sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,registryGeneration:0,
+      busy:false,error:'',result:null,found:null,foundOp:'',templateSaved:'',createdName:'',sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,registryGeneration:0,
       runnerPreview:'',runnerPlan:null,runnerPlanError:'',runnerGeneration:0,runner:'npx',runnerScope:'global',agents:'',filter:'',copy:false,listOnly:false,files:[],reviewedFiles:[],folderReviewed:false,folderTrust:false,folderDocuments:[],
       catalog:null,profile:{name:'',description:'',skills:'',targets:'',nativeOff:''},profileBase:null,profilePreview:null,plan:null,reviewedPlan:null,planTargets:[],
       templates:null,templateName:'',templateBody:'',templatePreview:null,creating:false,skill:{name:'',description:'',category:'',version:'',license:'',compatibility:'',allowed_tools:'',body:'',scope:'global'},
@@ -70,8 +70,19 @@
        * so a bulk import is one row, not a screen of identical lines. A single
        * event stays a plain row; the names stay reachable in a native <details>. */
       historyGroups(){const out=[];for(const row of (this.history||[])){const minute=String(row.at||'').slice(0,16);const last=out[out.length-1];if(last&&last.action===row.action&&last.minute===minute&&row.action){last.rows.push(row);}else{out.push({action:row.action,minute,at:row.at,rows:[row]});}}return out;},
-      /* The AI tools sit next to what they help; their group shows in the sidebar only while one of its pages is open. */
-      navGroups(){return this.toolGroups.filter(g=>g.key!=='ai'||this.page.startsWith('ai-'));},
+      /* The sidebar follows the Advanced page's groups. The AI tools sit next to what they help, so their group
+       * shows only while one of its pages is open. */
+      navGroups(){return ADVANCED_GROUPS.filter(g=>g.key!=='ai'||this.page.startsWith('ai-')).map(g=>({key:g.key,label:g.label,
+        items:g.sections.flatMap(s=>s.items).filter(i=>window.SkillsV2Model.toolAvailable(this.groupsOn,i.id))})).filter(g=>g.items.length);},
+      /* "Advanced / <group>" above a tool's heading. */
+      crumb(){return ADVANCED_GROUPS.find(g=>g.sections.some(s=>s.items.some(i=>i.id===this.page)))?.label||'';},
+      /* A result already shown in place (registry lists and installs, a command preview) is not repeated below. */
+      showResult(){
+        if(!this.result)return false;
+        if(this.page!=='install')return true;
+        if(this.tab==='registry')return false;
+        return !(this.tab==='runner'&&this.runnerPreview&&this.runnerPreview===this.runnerSignature);
+      },
       toolGroups(){return TOOL_GROUPS.map(g=>!window.SkillsV2Model.toolGroupAvailable(this.groupsOn,g.key)?{...g,items:g.items.filter(i=>window.SkillsV2Model.toolAvailable(this.groupsOn,i.id))}:g).filter(g=>g.items.length);},
       offGroup(){if(window.SkillsV2Model.toolAvailable(this.groupsOn,this.page))return null;return TOOL_GROUPS.find(x=>x.items.some(i=>i.id===this.page))||null;},
       offGroupOthers(){const g=this.offGroup;return g?g.items.filter(i=>i.id!==this.page).map(i=>i.name):[];},
@@ -125,6 +136,10 @@
       profileNames(){return this.profile.skills.split(',').map(x=>x.trim()).filter(Boolean);},
       pickableNames(){const q=this.profileFilter.trim().toLowerCase();return this.skillNames.filter(n=>!q||n.includes(q));},
       missingProfileNames(){return this.profileNames.filter(n=>!this.skillNames.includes(n));},
+      reviewName(){const r=this.review?.registry||{};return r.slug||String(r.id||'').split('/').pop()||'skill';},
+      riskCount(){const risk=this.review?.inspection?.risk;return risk?(risk.findings||[]).length:null;},
+      riskLabel(){const n=this.riskCount;return n===null?'Risk not checked':n?this.plural(n,'risk finding'):'Nothing risky found';},
+      hasInstalls(){return (this.found?.data||[]).some(entry=>typeof entry.installs==='number');},
       reviewValid(){const r=this.review;return !!(r&&r.inspection&&r.inspection.validation&&r.inspection.validation.valid);},
       reportTitle(){return {stats:'Context use',validate:'Validation',consumer:'Consumer explanation',doctor:'Doctor report'}[this.reportKind]||'Report';},
       projectTone(){const s=((this.workspace||{}).project||{}).status||'';return /^(accepted|ok|observed|contained|inside)/.test(s)?'ok':s==='not-requested'?'off':'warn';},
@@ -179,6 +194,9 @@
         if (previous === 'source-update') this.retireSource();
         this.error = '';
         this.result = null;
+        this.found = null;
+        this.templateSaved = '';
+        this.createdName = '';
         this.report = null;
         this.doctorReport = null;
         this.doctorDetailsOpen = false;
@@ -272,6 +290,7 @@
         this.invalidateRegistryReview();
         this.result = null;
         const generation = this.registryGeneration, operation = this.op, source = this.source.trim();
+        if (operation !== 'fetch') this.found = null;
         const current = () => this.alive && this.availableToolPage === 'install' && this.tab === 'registry' && generation === this.registryGeneration;
         const payload = { browse: operation === 'browse' || undefined, search: operation === 'search' ? source : undefined,
           curated: operation === 'curated' || undefined, fetch: operation === 'fetch' || undefined,
@@ -282,16 +301,23 @@
           try { result = await post('/api/install', payload); }
           catch (e) { if (current()) throw e; return; }
           if (!current()) return;
-          this.result = result;
-          if (operation === 'fetch' && result.review_id) this.review = result;
+          this.keepRegistryResponse(operation, result);
         });
       },
+      /* A lookup keeps its list on screen while one of its entries is reviewed below it. */
+      keepRegistryResponse(operation, result) {
+        if (operation !== 'fetch') { this.found = result; this.foundOp = operation; }
+        else if (result.review_id) this.review = result;
+        else this.error = 'The server returned no review.';
+      },
+      isReviewing(entry){const id=(this.review?.registry||{}).id;return !!id&&(id===entry.id||id===entry.slug);},
+      shortHash(value){const hash=String(value||'');return !hash?'Not returned':hash.length>24?hash.slice(0,14)+'…'+hash.slice(-4):hash;},
       async commitRegistry(){if(this.availableToolPage!=='install'||this.tab!=='registry'||!this.review||!this.trust)return;
       await this.task(async()=>{this.result=await post('/api/install',{fetch:true,review_id:this.review.review_id,trust_confirmed:true});
       this.review=null;
       this.trust=false;
       this.$emit('changed')})},
-      switchInstallTab(tab){this.invalidateRegistryReview();this.runnerGeneration++;this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';this.tab=tab;this.result=null;this.error='';},
+      switchInstallTab(tab){this.invalidateRegistryReview();this.runnerGeneration++;this.runnerPreview='';this.runnerPlan=null;this.runnerPlanError='';this.tab=tab;this.result=null;this.found=null;this.error='';},
       async runRunner(run){if(this.busy||(run&&this.runnerPreview!==this.runnerSignature))return;
         const signature=this.runnerSignature, generation=++this.runnerGeneration, page=this.page, tab=this.tab;
         const current=()=>generation===this.runnerGeneration&&page===this.page&&tab===this.tab&&signature===this.runnerSignature;
@@ -370,8 +396,9 @@
       loadTemplates(){this.read('/api/templates','templates')},
       async readTemplate(name){this.templatePreview=null;
       await this.read('/api/templates/'+enc(name),'templatePreview')},
-      async saveTemplate(){await this.task(async()=>{this.result=await post('/api/templates',{name:this.templateName.trim(),body:this.templateBody||null});
-      this.loadTemplates()})},
+      async saveTemplate(){const name=this.templateName.trim();this.templateSaved='';
+      await this.task(async()=>{await post('/api/templates',{name,body:this.templateBody||null});
+      this.templateSaved=name;this.loadTemplates()})},
       builtInTemplate(){this.templatePreview={name:'Built-in default',body:'---\nname: {name}\ndescription: A concise one-line summary of what this skill does.\nmetadata:\n  category: uncategorized\n---\n\n# {name}\n\nExplain what the skill does, when it should be invoked, and how it behaves.\n'}},
       useTemplate(){if(!this.templatePreview)return;
       this.skill.body=this.templatePreview.body.replace(/^---\s*\r?\n[\s\S]*?\r?\n---\s*(?:\r?\n|$)/,'');
@@ -526,20 +553,19 @@
       if(this.sourceReview && this.sourceReview.review_state==='pending'&&!this.sourceSuccess) discardReview(this.sourceReview.review_id).catch(()=>{});
       },
     template:`
-    <section :class="['v2-tools', page==='recovery-extra'?'':'page']" :aria-busy="busy">
+    <section :class="['v2-tools', page==='recovery-extra'?'':'page', {'v2-tools-wide': page==='instances'||page==='workspaces'}]" :aria-busy="busy">
       <div :class="['v2-tool-layout', {'v2-tool-layout-solo': page==='recovery-extra'}]">
         <nav v-if="page!=='recovery-extra'" ref="toolNav" class="v2-tool-nav" aria-label="Tools navigation">
           <a class="v2-tool-nav-home" href="#/advanced"><span aria-hidden="true">←</span> All tools</a>
           <div class="v2-tool-nav-scroll">
-          <template v-for="g in (trackingReady && !trackingError ? navGroups : [])" :key="g.label">
-            <details class="v2-tool-nav-group" :open="g.key!=='ai' || page.startsWith('ai-')">
-              <summary class="v2-tool-nav-label">{{g.label}}</summary>
-              <a v-for="item in g.items" :key="item.id" :href="item.id === 'settings' ? '#/settings' : '#/advanced/' + item.id" :aria-current="page===item.id?'page':null">{{item.name}}</a>
-            </details>
-          </template>
+          <div v-for="g in (trackingReady && !trackingError ? navGroups : [])" :key="g.key" class="v2-tool-nav-group" role="group" :aria-labelledby="'tp-nav-' + g.key">
+            <p class="v2-tool-nav-label" :id="'tp-nav-' + g.key">{{g.label}}</p>
+            <a v-for="item in g.items" :key="item.id" :href="item.id === 'settings' ? '#/settings' : item.id === 'tracking' ? '#/settings/tracking' : '#/advanced/' + item.id" :aria-current="page===item.id?'page':null">{{item.name}}</a>
+          </div>
           </div>
         </nav>
         <div class="v2-tool-content" :data-tool-page="page">
+      <nav v-if="crumb && page!=='settings'" class="tp-crumb" aria-label="Breadcrumb"><a href="#/advanced">Advanced</a><span aria-hidden="true">/</span><span>{{crumb}}</span></nav>
       <p v-if="availableToolPage && error && page!=='doctor'" class="v2-tool-error" role="alert">{{ error }}</p>
       <p v-if="availableToolPage && busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working…</p><p v-else-if="availableToolPage && page!=='quality' && page!=='doctor' && Object.values(loading).some(Boolean)" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Reading current evidence…</p>
 
@@ -603,138 +629,174 @@
 
       <template v-else-if="page==='install'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">Bring a skill in from the skills.sh registry, a package command, or a folder on this computer. Review each source before installing.</p>
-        <div class="seg tp-tabs" role="group" aria-label="Install source">
-          <button v-for="t in [['registry','Registry'],['runner','Package command'],['folder','Local folder']]" :key="t[0]" type="button" :aria-pressed="tab===t[0]" @click="switchInstallTab(t[0])">{{t[1]}}</button>
-        </div>
-
-        <template v-if="tab==='registry'">
-          <form class="tp-search" role="search" @submit.prevent="op='search';pageNo=0;registry()">
-            <label class="sr-only" for="tp-reg-q">Search query</label>
-            <input id="tp-reg-q" class="field" type="search" v-model="source" placeholder="Search skills.sh" required>
-            <button class="btn btn-ink" :disabled="busy||!source.trim()">Search</button>
-          </form>
-          <div class="tp-quick">
-            <span>Or browse</span>
-            <button v-for="v in [['all-time','Most installed'],['trending','Trending'],['hot','Hot']]" :key="v[0]" type="button" class="tp-link" :disabled="busy" @click="op='browse';view=v[0];pageNo=0;registry()">{{v[1]}}</button>
-            <button type="button" class="tp-link" :disabled="busy" @click="op='curated';pageNo=0;registry()">Curated sources</button>
-            <label class="tp-check"><input type="checkbox" v-model="stale"> Use cached results if offline</label>
-          </div>
-          <details class="tp-more">
-            <summary>Have an exact skill ID?</summary>
-            <form class="tp-inline" @submit.prevent="op='fetch';registry()">
-              <label class="sr-only" for="tp-reg-id">Skill ID</label>
-              <input id="tp-reg-id" class="field" v-model="source" placeholder="owner/repository/skill" required>
-              <button class="btn btn-line" :disabled="busy">Fetch for review</button>
-            </form>
-          </details>
-
-          <section v-if="review" class="card tp-panel tp-review" aria-labelledby="tp-rev-h">
-            <header class="tp-panel-h">
-              <div><h2 id="tp-rev-h">Review before installing</h2><p>Goes to your library (global store). Trust applies to this exact artifact only.</p></div>
-              <span :class="['pill', reviewValid ? 'ok' : 'warn']">{{ reviewValid ? 'Validates' : 'Has warnings or blockers' }}</span>
-            </header>
-            <dl class="tp-dl">
-              <dt>Source</dt><dd><code>{{(review.registry||{}).id||(review.registry||{}).source||'Not returned'}}</code></dd>
-              <dt>Content hash</dt><dd><code>{{(review.registry||{}).registry_hash||(review.registry||{}).remote_registry_hash||'Not returned'}}</code></dd>
-              <dt>Review expires</dt><dd>{{when(review.review_expires_at)}}</dd>
-              <dt>Review ID</dt><dd><code>{{review.review_id}}</code></dd>
-            </dl>
-            <section v-if="(review.inspection||{}).risk" class="tp-scan" aria-label="Risk findings">
-              <div class="tp-sec-h"><h3>Risk findings <small class="tp-count">advisory</small></h3></div>
-              <p class="tp-fine">Pattern checks, not a safety verdict. Read what they point at before you trust the skill.</p>
-              <p v-if="!(review.inspection.risk.findings||[]).length" class="tp-empty">No risky patterns found.</p>
-              <p v-for="(f,i) in (review.inspection.risk.findings||[]).slice(0,50)" :key="i" :class="['tp-issue', scanSeverity(f.severity)]"><b>{{human(f.severity||'')}} · {{human(f.kind||'')}}</b> {{f.why}} <span class="tp-mono">{{f.evidence}}</span></p>
-              <p v-if="(review.inspection.risk.findings||[]).length>50" class="tp-fine">{{review.inspection.risk.findings.length-50}} more findings are in the details below.</p>
-            </section>
-            <p v-for="(w,i) in (((review.inspection||{}).validation||{}).warnings||[])" :key="'w'+i" class="tp-issue warn"><b>Warning</b> {{w.message}}</p>
-${scanPanel('(review.inspection||{}).external_scan')}
-            <ai-briefing v-if="aiOn" kind="registry" :review-id="review.review_id"></ai-briefing>
-            <details class="tp-more"><summary>Validation and advisory risk evidence</summary><p class="tp-fine">Risk findings are heuristics, not a safety verdict.</p><pre>{{pretty(review.inspection||{})}}</pre></details>
-            <div class="tp-confirm">
-              <label class="tp-check"><input type="checkbox" v-model="trust"> I explicitly trust this reviewed artifact</label>
-              <button class="btn btn-ink" :disabled="busy||!trust" @click="commitRegistry">Install reviewed artifact</button>
+        <p class="lede">Bring a skill in from the skills.sh registry, a package command or a folder. You read it and its checks before anything is added.</p>
+        <ol class="tp-steps">
+          <li>
+            <h2 class="tp-step-h">Where from</h2>
+            <div class="seg tp-seg tp-tabs" role="group" aria-label="Install source">
+              <button v-for="t in [['registry','skills.sh registry'],['runner','Package command'],['folder','Folder on this computer']]" :key="t[0]" type="button" :aria-pressed="tab===t[0]" @click="switchInstallTab(t[0])">{{t[1]}}</button>
             </div>
-          </section>
 
-          <section v-if="result && Array.isArray(result.data)" class="tp-sec" aria-labelledby="tp-res-h">
-            <div class="tp-sec-h"><h2 id="tp-res-h">Registry results</h2><span class="tp-count">{{result.data.length}} shown</span></div>
-            <p v-if="!result.data.length" class="tp-empty">Nothing matched. Try a broader word, or browse the most installed skills.</p>
-            <ul v-else class="tp-rows">
-              <li v-for="(entry,index) in result.data" :key="index" class="v2-tool-row">
-                <span class="tp-row-main"><strong class="tp-mono">{{entry.name||entry.id||entry.slug||'Registry source'}}</strong><small>{{entry.source||entry.id||entry.slug||'Source not returned'}}</small></span>
-                <button class="btn btn-line btn-sm" type="button" :disabled="busy||!(entry.id||entry.slug)" @click="source=entry.id||entry.slug;op='fetch';registry()">Review</button>
-              </li>
-            </ul>
-            <div v-if="op==='browse'" class="tp-pager">
-              <button type="button" class="btn btn-soft btn-sm" :disabled="busy||Number(pageNo)<=0" @click="pageNo=Number(pageNo)-1;registry()">Previous</button>
-              <span class="tp-count">Page {{Number(pageNo)+1}}</span>
-              <button type="button" class="btn btn-soft btn-sm" :disabled="busy||result.data.length<25" @click="pageNo=Number(pageNo)+1;registry()">Next</button>
-            </div>
-            <details class="tp-more"><summary>Raw registry response</summary><pre>{{pretty(result)}}</pre></details>
-          </section>
-
-          <section class="tp-sec" aria-labelledby="tp-inv-h">
-            <div class="tp-sec-h"><h2 id="tp-inv-h">Installed from the registry</h2><span class="tp-count">{{registryInventory.length}}</span></div>
-            <p class="tp-fine">Copies that carry registry provenance. This does not mean an update is available.</p>
-            <template v-if="records.some(r=>r.registry_provenance)">
-              <label class="sr-only" for="tp-inv-q">Search inventory</label>
-              <input id="tp-inv-q" class="field tp-filter" type="search" v-model="search" placeholder="Filter installed">
-              <ul class="tp-rows"><li v-for="r in registryInventory.slice(0,200)" :key="r.name+':'+r.scope+':'+(r.physical_path||r.path)" class="v2-tool-row">
-                <span class="tp-row-main"><strong class="tp-mono">{{r.name}}</strong><small>{{scopeLabel(r.scope)}} · {{r.registry_provenance.id||r.registry_provenance.source||'source known'}}<template v-if="r.registry_provenance.trusted===false"> · not recorded by this app for this copy, so unverified</template></small></span>
-                <button class="btn btn-soft btn-sm" @click="$emit('inspect',r)">Open</button>
-              </li></ul>
+            <template v-if="tab==='registry'">
+              <form role="search" @submit.prevent="op='search';pageNo=0;registry()">
+                <label class="sm-label tp-label" for="tp-reg-q">Search skills.sh</label>
+                <div class="tp-search">
+                  <input id="tp-reg-q" class="field" type="search" v-model="source" required>
+                  <button class="sm-btn" :disabled="busy||!source.trim()"><ic name="search"></ic> Search</button>
+                </div>
+              </form>
+              <div class="tp-quick">
+                <span>Or browse</span>
+                <button v-for="v in [['all-time','Most installed'],['trending','Trending'],['hot','Hot']]" :key="v[0]" type="button" class="tp-link" :disabled="busy" @click="op='browse';view=v[0];pageNo=0;registry()">{{v[1]}}</button>
+                <button type="button" class="tp-link" :disabled="busy" @click="op='curated';pageNo=0;registry()">Curated sources</button>
+                <label class="tp-check"><input type="checkbox" v-model="stale"> Use cached results if offline</label>
+              </div>
+              <details class="tp-more">
+                <summary>Have an exact skill ID?</summary>
+                <form class="tp-inline" @submit.prevent="op='fetch';registry()">
+                  <label class="sr-only" for="tp-reg-id">Skill ID</label>
+                  <input id="tp-reg-id" class="field" v-model="source" placeholder="owner/repository/skill" required>
+                  <button class="sm-btn" :disabled="busy">Fetch for review</button>
+                </form>
+              </details>
+              <div v-if="found && Array.isArray(found.data)">
+                <div class="tp-sec-h"><h3 id="tp-res-h">Registry results</h3><span class="tp-count">{{found.data.length}} shown</span></div>
+                <p v-if="!found.data.length" class="tp-empty">Nothing matched. Try a broader word, or browse the most installed skills.</p>
+                <table v-else class="tp-table tp-table-act tp-rowcards" role="table" aria-labelledby="tp-res-h">
+                  <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Skill</th><th role="columnheader" scope="col">From</th><th v-if="hasInstalls" role="columnheader" scope="col">Installs</th><th role="columnheader" scope="col"><span class="sr-only">Review</span></th></tr></thead>
+                  <tbody role="rowgroup">
+                    <tr v-for="(entry,index) in found.data" :key="index" role="row" :class="{on:isReviewing(entry)}">
+                      <td role="cell"><strong class="tp-mono">{{entry.name||entry.id||entry.slug||'Registry source'}}</strong></td>
+                      <td role="cell">{{entry.source||entry.id||entry.slug||'Source not returned'}}</td>
+                      <td v-if="hasInstalls" role="cell" data-label="Installs">{{fmtN(entry.installs)}}</td>
+                      <td role="cell"><button class="sm-btn" type="button" :disabled="busy||!(entry.id||entry.slug)" :aria-label="'Review '+(entry.name||entry.id||entry.slug||'this entry')" @click="source=entry.id||entry.slug;op='fetch';registry()">Review</button></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div v-if="foundOp==='browse'" class="tp-pager">
+                  <button type="button" class="sm-btn" :disabled="busy||Number(pageNo)<=0" @click="op='browse';pageNo=Number(pageNo)-1;registry()">Previous</button>
+                  <span class="tp-count">Page {{Number(pageNo)+1}}</span>
+                  <button type="button" class="sm-btn" :disabled="busy||found.data.length<25" @click="op='browse';pageNo=Number(pageNo)+1;registry()">Next</button>
+                </div>
+                <details class="tp-more"><summary>Raw registry response</summary><pre>{{pretty(found)}}</pre></details>
+              </div>
             </template>
-            <p v-else class="tp-empty">None yet. Skills you install from the registry will be listed here.</p>
-          </section>
-        </template>
 
-        <form v-if="tab==='runner'" class="card tp-panel" @submit.prevent="runRunner(false)">
-          <p class="tp-fine">Running this package command can execute third-party code and change files. Review the source and command before running it.</p>
-          <div class="tp-set">
-            <label class="tp-set-row"><span><b>Source</b><small>A GitHub repository holding skills.</small></span><input class="field" v-model="source" required placeholder="owner/repository" aria-label="Source"></label>
-            <label class="tp-set-row"><span><b>Runner</b><small>Package tool used to run the skills CLI.</small></span><select class="field" aria-label="Runner" v-model="runner"><option>npx</option><option>pnpm</option><option>yarn</option><option>bunx</option></select></label>
-            <label class="tp-set-row"><span><b>Destination</b><small>Your user folders, or the current project.</small></span><select class="field" aria-label="Destination" v-model="runnerScope"><option value="global">Global</option><option value="project">Project</option></select></label>
-            <label class="tp-set-row"><span><b>Agents</b><small>Optional, comma separated, e.g. claude-code, codex.</small></span><input class="field" v-model="agents" aria-label="Agents (comma separated)"></label>
-            <label class="tp-set-row"><span><b>Only this skill</b><small>Optional skill name filter.</small></span><input class="field" v-model="filter" aria-label="Skill filter"></label>
-            <div class="tp-set-row"><span><b>Options</b></span><span class="tp-checks"><label class="tp-check"><input type="checkbox" v-model="copy"> Copy instead of link</label><label class="tp-check"><input type="checkbox" v-model="listOnly"> List only</label></span></div>
-          </div>
-          <div class="tp-cmd" v-if="result && result.command && runnerPreview===runnerSignature"><code>{{result.command}}</code><button type="button" class="btn btn-soft btn-sm" @click="copyCommand">Copy command</button></div>
-          <p v-else class="tp-fine">Preview the command first. Run stays disabled until the preview matches these settings.</p>
-          <div v-if="runnerPreview===runnerSignature && runnerPlan" class="tp-panel" aria-live="polite">
-            <strong>Offline registry bridge: {{runnerPlan.may_install ? 'eligible' : 'not eligible'}}</strong>
-            <p class="tp-fine">This offline evidence does not verify the source or authorize a registry artifact. Running the package command can execute third-party code and change files; review the source and command first.</p>
-            <p>Eligibility: {{runnerPlan.eligibility_status}}</p>
-            <ul><li v-for="(blocker,i) in (runnerPlan.blockers||[])" :key="i">{{blocker}}</li></ul>
-            <a v-for="link in (runnerPlan.audit_links||[]).filter(safeAuditLink)" :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer">{{link.provider}}</a>
-          </div>
-          <p v-if="runnerPreview===runnerSignature && runnerPlanError" class="tp-fine">Offline registry evidence unavailable: {{runnerPlanError}}. Running the command can execute third-party code and change files.</p>
-          <div class="tp-acts">
-            <button class="btn btn-line" :disabled="busy">Preview command</button>
-            <button type="button" class="btn btn-ink" :disabled="busy||!source.trim()||runnerPreview!==runnerSignature" @click="runRunner(true)">Run command</button>
-          </div>
-        </form>
+            <form v-if="tab==='runner'" @submit.prevent="runRunner(false)">
+              <div class="tp-set">
+                <label class="tp-set-row"><span><b>Source</b><small>A GitHub repository holding skills.</small></span><input class="field" v-model="source" required placeholder="owner/repository" aria-label="Source"></label>
+                <label class="tp-set-row"><span><b>Runner</b><small>Package tool used to run the skills CLI.</small></span><select class="field" aria-label="Runner" v-model="runner"><option>npx</option><option>pnpm</option><option>yarn</option><option>bunx</option></select></label>
+                <label class="tp-set-row"><span><b>Destination</b><small>Your user folders, or the current project.</small></span><select class="field" aria-label="Destination" v-model="runnerScope"><option value="global">Global</option><option value="project">Project</option></select></label>
+                <label class="tp-set-row"><span><b>Agents</b><small>Optional, comma separated, e.g. claude-code, codex.</small></span><input class="field" v-model="agents" aria-label="Agents (comma separated)"></label>
+                <label class="tp-set-row"><span><b>Only this skill</b><small>Optional skill name filter.</small></span><input class="field" v-model="filter" aria-label="Skill filter"></label>
+                <div class="tp-set-row"><span><b>Options</b></span><span class="tp-checks"><label class="tp-check"><input type="checkbox" v-model="copy"> Copy instead of link</label><label class="tp-check"><input type="checkbox" v-model="listOnly"> List only</label></span></div>
+              </div>
+              <div class="tp-acts"><button class="sm-btn" :disabled="busy">Preview command</button></div>
+            </form>
 
-        <form v-if="tab==='folder'" class="card tp-panel" @submit.prevent="uploadFolder">
-          <label class="tp-drop">
-            <input type="file" class="sr-only" webkitdirectory directory multiple :disabled="busy" aria-label="Choose local skill folder" @change="resetFolder(Array.from($event.target.files))">
-            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v10H4Z"/></svg>
-            <b>{{ files.length ? files.length+' files selected' : 'Choose a skill folder' }}</b>
-            <small>Imported into your library (global store). Existing skills are never overwritten here.</small>
-          </label>
-          <div class="tp-acts"><button type="button" class="btn btn-line" :disabled="busy||!files.length" @click="reviewFolder">Review selected folder</button></div>
-          <section v-if="folderReviewed" class="tp-review-inner" aria-labelledby="tp-fold-h">
-            <h2 id="tp-fold-h">Review folder import</h2>
-            <p class="tp-fine">{{folderDocuments.filter(d=>d.previewed).length}} skill documents previewed of {{files.length}} files. At most 20 documents up to 512 KiB each are shown; companion file contents are not. Server validation runs during import.</p>
-            <details class="tp-more"><summary>Selected files (first {{Math.min(200,files.length)}} of {{files.length}})</summary><p v-for="file in files.slice(0,200)" :key="file.webkitRelativePath||file.name" class="tp-mono tp-fine">{{file.webkitRelativePath||file.name}}</p></details>
-            <details v-for="doc in folderDocuments" :key="doc.path" class="tp-more"><summary class="tp-mono">{{doc.path}}</summary><pre>{{doc.body}}</pre></details>
-            <div v-if="folderConflicts.length" class="v2-tool-error"><p>These names already exist in your library. Update the existing copy instead.</p><p class="tp-acts"><button type="button" v-for="r in folderConflicts" class="btn btn-soft btn-sm" :key="r.name" @click="$emit('inspect',r)">Open {{r.name}}</button></p></div>
-            <div class="tp-confirm">
-              <label class="tp-check"><input type="checkbox" v-model="folderTrust"> I inspected the selected files, including files not previewed here, and approve the global destination</label>
-              <button class="btn btn-ink" :disabled="busy||!folderTrust||folderConflicts.length">Import reviewed folder</button>
-            </div>
-          </section>
-        </form>
+            <template v-if="tab==='folder'">
+              <label class="tp-drop">
+                <input type="file" class="sr-only" webkitdirectory directory multiple :disabled="busy" aria-label="Choose local skill folder" @change="resetFolder(Array.from($event.target.files))">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v10H4Z"/></svg>
+                <b>{{ files.length ? files.length+' files selected' : 'Choose a skill folder' }}</b>
+                <small>Imported into your library (global store). Existing skills are never overwritten here.</small>
+              </label>
+              <div class="tp-acts"><button type="button" class="sm-btn" :disabled="busy||!files.length" @click="reviewFolder">Review selected folder</button></div>
+            </template>
+          </li>
+
+          <li>
+            <h2 class="tp-step-h">Review what you’d add</h2>
+            <template v-if="tab==='registry'">
+              <p v-if="!review" class="tp-fine">Pick a skill above. You’ll see its checks and where it came from before anything is added.</p>
+              <section v-else class="tp-review" aria-label="Review before installing">
+                <h3 class="tp-mono">{{reviewName}}</h3>
+                <dl class="tp-dl">
+                  <dt>Comes from</dt><dd><code>{{(review.registry||{}).id||(review.registry||{}).source||'Not returned'}}</code></dd>
+                  <dt>Listed on</dt><dd>skills.sh</dd>
+                  <dt>Content hash</dt><dd><code>{{shortHash((review.registry||{}).registry_hash||(review.registry||{}).remote_registry_hash)}}</code></dd>
+                  <dt>Review expires</dt><dd>{{when(review.review_expires_at)}}</dd>
+                  <dt>Goes to</dt><dd>Your library. Trust applies to this exact artifact only.</dd>
+                </dl>
+                <p class="tp-checks-row"><b>Checks</b>
+                  <span :class="['pill', reviewValid ? 'ok' : 'warn']">{{ reviewValid ? 'Valid' : 'Has warnings or blockers' }}</span>
+                  <span :class="['pill', riskCount===0 ? 'ok' : riskCount ? 'warn' : 'off']">{{riskLabel}}</span>
+                  <span v-if="!(review.inspection||{}).external_scan" class="pill off">Scanner not run</span>
+                </p>
+                <section v-if="(review.inspection||{}).risk" class="tp-scan" aria-label="Risk findings">
+                  <div class="tp-sec-h"><h3>Risk findings <small class="tp-count">advisory</small></h3></div>
+                  <p class="tp-fine">Pattern checks, not a safety verdict. Read what they point at before you trust the skill.</p>
+                  <p v-if="!(review.inspection.risk.findings||[]).length" class="tp-empty">No risky patterns found.</p>
+                  <p v-for="(f,i) in (review.inspection.risk.findings||[]).slice(0,50)" :key="i" :class="['tp-issue', scanSeverity(f.severity)]"><b>{{human(f.severity||'')}} · {{human(f.kind||'')}}</b> {{f.why}} <span class="tp-mono">{{f.evidence}}</span></p>
+                  <p v-if="(review.inspection.risk.findings||[]).length>50" class="tp-fine">{{review.inspection.risk.findings.length-50}} more findings are in the details below.</p>
+                </section>
+                <p v-for="(w,i) in (((review.inspection||{}).validation||{}).warnings||[])" :key="'w'+i" class="tp-issue warn"><b>Warning</b> {{w.message}}</p>
+${scanPanel('(review.inspection||{}).external_scan')}
+                <ai-briefing v-if="aiOn" kind="registry" :review-id="review.review_id"></ai-briefing>
+                <details class="tp-more"><summary>Review ID, full hash and check evidence</summary>
+                  <dl class="tp-dl"><dt>Review ID</dt><dd><code>{{review.review_id}}</code></dd><dt>Content hash</dt><dd><code>{{(review.registry||{}).registry_hash||(review.registry||{}).remote_registry_hash||'Not returned'}}</code></dd></dl>
+                  <p class="tp-fine">Risk findings are heuristics, not a safety verdict.</p><pre>{{pretty(review.inspection||{})}}</pre>
+                </details>
+                <label class="tp-check tp-trust"><input type="checkbox" v-model="trust"> I read the review and trust this source</label>
+              </section>
+            </template>
+
+            <template v-else-if="tab==='runner'">
+              <div class="tp-cmd" v-if="result && result.command && runnerPreview===runnerSignature"><code>{{result.command}}</code><button type="button" class="sm-btn" @click="copyCommand">Copy command</button></div>
+              <p v-else class="tp-fine">Preview the command first. Run stays disabled until the preview matches these settings.</p>
+              <div v-if="runnerPreview===runnerSignature && runnerPlan" class="tp-bridge" aria-live="polite">
+                <strong>Offline registry bridge: {{runnerPlan.may_install ? 'eligible' : 'not eligible'}}</strong>
+                <p class="tp-fine">This offline evidence does not verify the source or authorize a registry artifact. Running the package command can execute third-party code and change files; review the source and command first.</p>
+                <p>Eligibility: {{runnerPlan.eligibility_status}}</p>
+                <ul><li v-for="(blocker,i) in (runnerPlan.blockers||[])" :key="i">{{blocker}}</li></ul>
+                <a v-for="link in (runnerPlan.audit_links||[]).filter(safeAuditLink)" :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer">{{link.provider}}</a>
+              </div>
+              <p v-if="runnerPreview===runnerSignature && runnerPlanError" class="tp-fine">Offline registry evidence unavailable: {{runnerPlanError}}. Running the command can execute third-party code and change files.</p>
+            </template>
+
+            <template v-else>
+              <p v-if="!folderReviewed" class="tp-fine">Choose a folder above and review it. You’ll see its files and skill documents before anything is added.</p>
+              <section v-else class="tp-review" aria-labelledby="tp-fold-h">
+                <h3 id="tp-fold-h">Review folder import</h3>
+                <p class="tp-fine">{{folderDocuments.filter(d=>d.previewed).length}} skill documents previewed of {{files.length}} files. At most 20 documents up to 512 KiB each are shown; companion file contents are not. Server validation runs during import.</p>
+                <details class="tp-more"><summary>Selected files (first {{Math.min(200,files.length)}} of {{files.length}})</summary><p v-for="file in files.slice(0,200)" :key="file.webkitRelativePath||file.name" class="tp-mono tp-fine">{{file.webkitRelativePath||file.name}}</p></details>
+                <details v-for="doc in folderDocuments" :key="doc.path" class="tp-more"><summary class="tp-mono">{{doc.path}}</summary><pre>{{doc.body}}</pre></details>
+                <div v-if="folderConflicts.length" class="v2-tool-error"><p>These names already exist in your library. Update the existing copy instead.</p><p class="tp-acts"><button type="button" v-for="r in folderConflicts" class="sm-btn" :key="r.name" @click="$emit('inspect',r)">Open {{r.name}}</button></p></div>
+                <label class="tp-check tp-trust"><input type="checkbox" v-model="folderTrust"> I inspected the selected files, including files not previewed here, and approve the global destination</label>
+              </section>
+            </template>
+          </li>
+
+          <li>
+            <h2 class="tp-step-h">Add it</h2>
+            <template v-if="tab==='registry'">
+              <div class="tp-acts">
+                <button class="sm-btn sm-btn--accent" type="button" :disabled="busy||!review||!trust" @click="commitRegistry">{{review ? 'Add ' + reviewName + ' to my library' : 'Add to my library'}}</button>
+                <span class="tp-fine">{{review ? 'Tick the box above first. You decide what to trust.' : 'Review a skill first.'}}</span>
+              </div>
+              <p v-if="result && result.name" class="tp-done" role="status">Added <b>{{result.name}}</b> to your library. <a :href="'#/skills/' + encodeURIComponent(result.name)">Open it</a></p>
+            </template>
+            <template v-else-if="tab==='runner'">
+              <p class="tp-fine">Running this package command can execute third-party code and change files. Review the source and command before running it.</p>
+              <div class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" :disabled="busy||!source.trim()||runnerPreview!==runnerSignature" @click="runRunner(true)">Run command</button></div>
+            </template>
+            <div v-else class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" :disabled="busy||!folderReviewed||!folderTrust||folderConflicts.length>0" @click="uploadFolder">Import reviewed folder</button></div>
+          </li>
+        </ol>
+
+        <details v-if="tab==='registry'" class="tp-more">
+          <summary>Installed from the registry ({{registryInventory.length}})</summary>
+          <p class="tp-fine">Copies that carry registry provenance. This does not mean an update is available.</p>
+          <template v-if="records.some(r=>r.registry_provenance)">
+            <label class="sr-only" for="tp-inv-q">Search inventory</label>
+            <input id="tp-inv-q" class="field tp-filter" type="search" v-model="search" placeholder="Filter installed">
+            <ul class="tp-rows"><li v-for="r in registryInventory.slice(0,200)" :key="r.name+':'+r.scope+':'+(r.physical_path||r.path)" class="v2-tool-row">
+              <span class="tp-row-main"><strong class="tp-mono">{{r.name}}</strong><small>{{scopeLabel(r.scope)}} · {{r.registry_provenance.id||r.registry_provenance.source||'source known'}}<template v-if="r.registry_provenance.trusted===false"> · not recorded by this app for this copy, so unverified</template></small></span>
+              <button type="button" class="sm-btn" @click="$emit('inspect',r)">Open</button>
+            </li></ul>
+          </template>
+          <p v-else class="tp-empty">None yet. Skills you install from the registry will be listed here.</p>
+        </details>
       </template>
 
       <template v-else-if="page==='profiles'">
@@ -1151,7 +1213,7 @@ ${scanPanel('sourceReview.external_scan')}
         </template>
       </template>
 
-      <section v-if="result && !(page==='install' && tab==='registry' && Array.isArray(result.data))" class="card tp-panel" aria-live="polite" aria-labelledby="tp-result-h">
+      <section v-if="showResult" class="card tp-panel" aria-live="polite" aria-labelledby="tp-result-h">
         <header class="tp-panel-h"><div><h2 id="tp-result-h">Result</h2><p v-if="result.message">{{result.message}}</p></div>
           <span v-if="result.partial" class="pill warn">Partial</span><span v-else-if="result.exit_code!=null" :class="['pill', result.exit_code===0?'ok':'bad']">Exit code: {{result.exit_code}}</span></header>
         <p v-if="result.command" class="tp-cmd"><code>{{result.command}}</code></p>
