@@ -6787,7 +6787,7 @@ async function takeStyleSnapshot(page, label) {
       await page.locator('.v2-tool-nav-label', {hasText:'AI assist'}).waitFor();
       // 28: Advanced says where the AI service is connected.
       await go('advanced');
-      await page.getByText('Theme, text size, number format, your AI service, the security scanner and index maintenance.', {exact:true}).waitFor();
+      await page.getByText('Theme, text size, number format, index maintenance and the AI service.', {exact:true}).waitFor();
     } finally {
       await page.unroute(settings, configured);
       await page.unroute(concise, respond);
