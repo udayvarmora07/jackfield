@@ -405,7 +405,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       takeHandoff() {
         let t = null;
         try { t = JSON.parse(sessionStorage.getItem(HANDOFF) || "null"); sessionStorage.removeItem(HANDOFF); } catch (e) { t = null; }
-        if (this.seed && this.page === "ai-ask") this.question = this.seed.slice(0, 500);
+        if (this.seed && this.page === "ai-ask") this.prepareAsk(this.seed.slice(0, 500));
         /* Add project folder: the folder being added is the project to look at. */
         if (this.seed && this.page === "ai-profile") this.profileProject = this.seed.slice(0, 4096);
         if (this.seed && this.page === "ai-conflicts") this.conflictsProject = this.seed.slice(0, 4096);
@@ -451,6 +451,17 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
         if (this.target && ["ai-concise", "ai-explain", "ai-evals", "ai-ablate", "ai-trigger"].includes(this.page)) this.preselectTarget(this.page, this.target);
         if (!t && this.target && this.page === "ai-improve") t = { scope: this.target.scope, name: this.target.name };
         if (t && t.scope) { this.scope = t.scope; this.$nextTick(() => { if (t.name) this.improveName = t.name; }); }
+      },
+      /* The words came from the table's "Ask AI which skill fits": open on "What will be sent".
+       * Preparing the preview sends nothing to the AI service; that waits for the Send button. */
+      prepareAsk(question) {
+        this.question = question;
+        const ready = () => !this.busy && !!(this.settings || this.error);
+        const run = () => { if (this.page === "ai-ask" && this.question === question && this.settings?.configured) this.preview("ask"); };
+        this.$nextTick(() => {
+          if (ready()) return run();
+          const stop = this.$watch(ready, (ok) => { if (ok) { stop(); run(); } });
+        });
       },
       /* A skill page opened this tool for one skill: choose it, so the person
        * only reviews what will be sent. The tool's own watchers reset the

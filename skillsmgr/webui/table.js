@@ -56,8 +56,8 @@ function panelWords(selection) {
     return { line: on ? name + " can use this skill." : name + " skips this skill.",
       after: TABLE_WORDS[after], afterStatus: after,
       primary: (on ? "Turn off in " : "Turn on in ") + name, key: "Space",
-      what: on ? "The file is renamed so the agent skips it. Nothing is deleted, and you can undo it."
-        : "The file is renamed back so the agent can use it. You can undo it." };
+      what: on ? "The file is renamed so " + name + " skips it. Nothing is deleted, and you can undo it."
+        : "The file is renamed back so " + name + " can use it. You can undo it." };
   }
   if (add) {
     return { line: name + " doesn’t have this skill yet.", after: source.state === "off" ? "Off" : "On",
@@ -82,7 +82,7 @@ function panelWords(selection) {
         "You choose which version wins. Nothing changes until you confirm." };
   }
   if (status === "unreadable" && source && copy && writable && tableWritable(copy)) {
-    return { ...result, line: "The file in " + name + " is damaged, so the agent may not load it.",
+    return { ...result, line: "The file in " + name + " is damaged, so " + name + " may not load it.",
       after: "Readable", afterStatus: "on", primary: "Preview a replacement", key: "Enter",
       what: "The replacement comes from " + source.label + ". The damaged folder goes to Trash." };
   }
@@ -227,13 +227,13 @@ Jack.feature({
       const { row, agent, status, copy } = s, key = tableKey(row.name, agent.id);
       const panel = {
         agent: agent.name, mark: agent.mark, initials: agent.initials, skill: row.name,
-        path: this.homeTail(copy?.path || agent.path), now: TABLE_WORDS[status], nowStatus: status,
+        path: Model.homePath(copy?.path || agent.path || ""), now: TABLE_WORDS[status], nowStatus: status,
         others: this.tableColumns.filter((other) => other.id !== agent.id).map((other) => ({
           ...other, path: "", status: Model.squareStatus(row, other),
         })),
         ...panelWords(s),
       };
-      if (this.tableWorking.includes(key)) return { ...panel, state: "working", line: "Checking the changed files…" };
+      if (this.tableWorking.includes(key)) return { ...panel, state: "working", line: this.tableWorkingLine || "Checking the changed files…" };
       if (this.tableError?.key === key) return { ...panel, state: "failed", ...this.tableError };
       return this.tableReviewPanel(panel, s);
     },
@@ -354,9 +354,11 @@ Jack.feature({
       }
       if (s.toggle) {
         this.change("toggle", { copy: s.copy, enable: s.status === "off", keys: [tableKey(s.row.name, s.agent.id)],
+          working: (s.status === "off" ? "Turning on in " : "Turning off in ") + s.agent.name + "…",
           message: s.row.name + (s.status === "off" ? " turned on in " : " turned off in ") + s.agent.name + "." });
       } else if (s.add) {
         this.change("copy", { sources: [s.source], scopes: columnScopes(s.agent), originals: [],
+          working: "Adding to " + s.agent.name + "…", failureTitle: "Couldn’t add it",
           keys: [tableKey(s.row.name, s.agent.id)], message: s.row.name + " added to " + s.agent.name + "." });
       } else if (["different", "unreadable"].includes(s.status) && s.source && s.copy && s.writable && tableWritable(s.copy)) {
         this.tableMode = "preview";

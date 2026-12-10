@@ -20,7 +20,7 @@ window.Jackfield.register((app) => {
   });
   app.component("jf-pills", {
     props: ["now", "after", "nowStatus", "afterStatus", "working", "failed"],
-    template: `<div class="jf-pills"><span class="jf-pill"><jf-status :status="nowStatus" :label="failed ? 'Still ' + now : now"></jf-status></span><span class="jf-pills-arrow" :aria-label="working ? 'changing' : 'becomes'" role="img">{{ working ? '◌' : '→' }}</span><span v-if="after" class="jf-pill jf-pill-after" :class="{ 'is-working': working, 'is-failed': failed }"><jf-status :status="afterStatus" :label="after"></jf-status></span></div>`,
+    template: `<div class="jf-pills"><span class="jf-pill"><jf-status :status="nowStatus" :label="failed ? 'Still ' + now : now"></jf-status></span><span class="jf-pills-arrow" :aria-label="working ? 'changing' : 'becomes'" role="img"><span v-if="working" class="sm-ring"></span><svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span v-if="after" class="jf-pill jf-pill-after" :class="{ 'is-working': working, 'is-failed': failed }"><jf-status :status="afterStatus" :label="after"></jf-status></span></div>`,
   });
   app.component("jf-attention-banner", {
     props: ["count", "detail", "pressed"], emits: ["toggle"],

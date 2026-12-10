@@ -137,21 +137,21 @@ window.Jackfield.register((app) => {
       </div>
       <h2 id="jf-panel-title" ref="heading" class="jf-panel-title" tabindex="-1">{{ panel.skill }}</h2>
       <p v-if="!modal && panel.path" class="jf-panel-path" translate="no">{{ panel.path }}</p>
-      <p v-if="panel.line" class="jf-panel-line">{{ panel.line }}</p>
+      <p v-if="panel.line && panel.state !== 'failed'" class="jf-panel-line">{{ panel.line }}</p>
       <template v-if="panel.state === 'stop-tracking'">
-        <p v-for="line in panel.confirm.lines" :key="line">{{ line }}</p>
+        <p v-for="line in panel.confirm.lines" :key="line" class="jf-panel-line">{{ line }}</p>
         <jf-tracking-preview v-if="panel.confirm.columns.length" :columns="panel.confirm.columns"
           :label="'Table preview for ' + panel.agent"></jf-tracking-preview>
-        <p v-if="panel.confirm.preview">{{ panel.confirm.preview }}</p>
+        <p v-if="panel.confirm.preview" class="jf-panel-total">{{ panel.confirm.preview }}</p>
         <details v-if="panel.confirm.names.length" class="jf-panel-details">
           <summary>See the skills that leave</summary>
           <ul><li v-for="name in panel.confirm.names" :key="name">{{ name }}</li></ul>
           <p v-if="panel.confirm.more">And {{ panel.confirm.more }} more.</p>
         </details>
-        <p>{{ panel.confirm.safe }}</p>
-        <button type="button" class="jf-panel-primary" :disabled="panel.primaryDisabled"
+        <button type="button" class="jf-panel-primary jf-panel-stop" :disabled="panel.primaryDisabled"
           @click="$emit('confirm-stop')">{{ panel.confirm.confirm }}</button>
         <button type="button" class="jf-panel-secondary" @click="$emit('close')">Keep tracking</button>
+        <p class="jf-panel-safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.4 3.4 8.2 8 9 4.6-.8 8-4.6 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>{{ panel.confirm.safe }}</span></p>
       </template>
       <template v-else-if="panel.state === 'split'">
         <div class="jf-panel-camps">

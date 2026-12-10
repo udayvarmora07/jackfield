@@ -200,7 +200,7 @@
     createState: () => ({
       refreshGen: 0, m: null, loading: true, loadError: "", history: [], historyError: "", checkedAt: 0,
       records: [], scopes: [], busy: false, toasts: [], live: "", toastSeq: 0, screenVisit: 0,
-      tableWorking: [], tableError: null, diskChanges: [], changedRows: [], highlightsTimer: null,
+      tableWorking: [], tableWorkingLine: "", tableError: null, diskChanges: [], changedRows: [], highlightsTimer: null,
     }),
     stateActions: {
       async refresh({ observe = false, showChanges = false, fresh = false } = {}) {
@@ -260,6 +260,7 @@
         this.busy = true;
         this.tableError = null;
         this.tableWorking = target.keys;
+        this.tableWorkingLine = target.working || "";
         let result, undo, wrote = false;
         try {
           if (kind === "toggle") undo = await changeToggle(target.copy, target.enable);
@@ -297,8 +298,7 @@
             this.toast(error.message, { err: true });
             return;
           }
-          this.tableError = { key: target.keys[0], reason: this.friendly(error.message),
-            details: error.cause ? this.friendly(error.cause.message) : "", verify: wrote || !!error.verify };
+          this.tableError = { key: target.keys[0], ...this.changeFailure(kind, target, error, wrote) };
           if (target.onError?.(this.tableError)) return;
           this.live = this.tableError.reason;
           const selected = this.tableSelection;
@@ -309,6 +309,18 @@
           this.tableWorking = [];
           this.busy = false;
         }
+      },
+      /* "Nothing was changed" is said only when the failure came before any write. */
+      changeFailure(kind, target, error, wrote) {
+        const verify = wrote || !!error.verify;
+        const raw = this.friendly(error.message);
+        const moved = /no longer present|is ambiguous/i.test(raw);
+        let details = error.cause ? this.friendly(error.cause.message) : "";
+        if (moved) details = raw;
+        let reason = moved ? "This copy is no longer where the table last saw it." : raw;
+        if (!verify) reason += " Nothing was changed.";
+        const title = kind === "toggle" ? "Couldn’t turn it " + (target.enable ? "on" : "off") : target.failureTitle;
+        return { reason, details, verify, failureTitle: verify ? "" : title || "" };
       },
       toast(text, opts = {}) {
         if (opts.err) text = this.friendly(text);
