@@ -203,6 +203,13 @@
 .tp-numbered span::before { content: counter(line); display: inline-block; width: 30px; margin-right: 12px; text-align: right; text-indent: 0; color: var(--text-faint); user-select: none; }
 @media (max-width: 1000px) { .tp-split.tp-split-narrow { grid-template-columns: minmax(0, 1fr); } }
 
+/* Profiles: the skill-by-agent grid and the preview of what turning it on changes. */
+.tp-boxed { border: 1px solid var(--line); border-radius: var(--radius-lg); border-collapse: separate; border-spacing: 0; }
+.tp-plan { border-color: var(--accent); }
+.tp-bullets { display: grid; gap: 6px; margin: 0; padding-left: 20px; color: var(--ink-2); font-size: var(--fs-ui); line-height: 1.55; overflow-wrap: anywhere; }
+.v2-tools .tp-danger { color: var(--bad); }
+.tp-plan a, .tp-done a { color: var(--accent); text-underline-offset: 3px; }
+
 /* Compact tables; on phones each row stacks. */
 .tp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
 .tp-table th { padding: 8px 10px; text-align: left; color: var(--mute); font-size: var(--fs-small); font-weight: 600; border-bottom: 1px solid var(--line); }
@@ -219,6 +226,8 @@
   .tp-table-act.tp-rowcards td:last-child { width: auto; text-align: left; }
   .tp-rowcards td[data-label]::before { content: attr(data-label) ": "; color: var(--mute); }
   .tp-steps > li { padding: 18px 14px; }
+  .tp-boxed.tp-rowcards tr { padding: 10px 12px; }
+  .v2-tools.page .tp-bullets a { display: inline-flex; align-items: center; min-height: var(--touch); }
 }
 
 .tp-chg { display: inline-block; padding: 1px 7px; border-radius: var(--radius-xs); font: 600 12px var(--font-sans); background: var(--raise); color: var(--ink-2); }

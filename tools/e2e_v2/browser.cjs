@@ -3058,7 +3058,7 @@ async function takeStyleSnapshot(page, label) {
       // With AI assist off none of the AI entry points show.
       await write(false);
       await go('tools/profiles');
-      await page.getByRole('button', {name:'Save profile', exact:false}).first().waitFor().catch(() => {});
+      await page.getByRole('button', {name:'New profile', exact:true}).waitFor();
       assert.equal(await page.getByRole('button', {name:'Suggest from a project', exact:true}).count(), 0);
       await go('settings/tracking/add-project');
       await page.locator('#trk-project').fill(project);
@@ -4171,28 +4171,35 @@ async function takeStyleSnapshot(page, label) {
     assert(fs.existsSync(doc));assert.match(fs.readFileSync(doc,'utf8'),/Browser template/);assert.match(fs.readFileSync(doc,'utf8'),/category: quality/);
   });
   await test('V2 Profiles stores metadata and executes an exact enable-only plan',async()=>{
-    await go('tools/profiles');const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Profile details',exact:true})});
+    // One member copy is off, so the plan has something to turn on.
+    const off=await page.request.post(base+'/api/skills/v2-browser-created/disable?scope=global',{headers:{Origin:base},data:{}});
+    assert.equal(off.status(),200,await off.text());
+    const doc=path.join(root,'data/jackfield/skills/v2-browser-created/SKILL.md');
+    assert(!fs.existsSync(doc));
+    await go('tools/profiles');await page.getByRole('button',{name:'New profile',exact:true}).click();
+    const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Profile details',exact:true})});
     await form.getByLabel('Name',{exact:true}).fill('v2-browser-profile');
     await form.getByLabel('Description',{exact:true}).fill('Browser fixture profile.');
     await form.getByLabel('Filter skills',{exact:true}).fill('v2-browser-created');await form.locator('.tp-pick-list label').filter({hasText:'v2-browser-created'}).locator('input').check();
     await form.getByPlaceholder('Add a name not installed yet').fill('absent-member');await form.getByRole('button',{name:'Add',exact:true}).click();
     await form.getByRole('textbox',{name:'Native off list',exact:true}).fill('same-everywhere');
     await form.getByRole('button',{name:'Save profile',exact:true}).click();
-    const row=page.locator('.v2-tool-row').filter({has:page.locator('strong').filter({hasText:'v2-browser-profile'})});
+    const row=page.locator('.tp-picklist').getByRole('button',{name:/^v2-browser-profile/});
     await row.waitFor();
     await page.getByRole('button',{name:'New profile',exact:true}).click();
     await form.getByLabel('Name',{exact:true}).fill('v2-browser-profile');
     await form.getByRole('button',{name:'Save profile',exact:true}).click();
     await page.getByText('A saved profile has this name. Open it with Edit to make changes.').waitFor();
-    await row.getByRole('button',{name:'Edit',exact:true}).click();
+    await row.click();
+    await page.getByRole('button',{name:'Edit',exact:true}).click();
     assert.equal(await page.getByRole('textbox',{name:'Native off list',exact:true}).inputValue(),'same-everywhere');
-    await row.getByRole('button',{name:'Preview',exact:true}).click();
-    await page.getByText('absent-member',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'Review enable-only plan',exact:true}).click();
+    await row.click();
+    await page.getByRole('table',{name:'Copies in v2-browser-profile'}).getByText('absent-member',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Turn on v2-browser-profile…',exact:true}).click();
     const response=page.waitForResponse(r=>r.url().endsWith('/api/batch/execute'));
-    await page.getByRole('button',{name:'Execute reviewed plan',exact:true}).click();
+    await page.getByRole('button',{name:'Turn on 1 copy',exact:true}).click();
     assert.equal((await response).status(),200);
-    assert(fs.existsSync(path.join(root,'data/jackfield/skills/v2-browser-created/SKILL.md')));
+    assert(fs.existsSync(doc));
     assert(fs.existsSync(file('.codex','same-everywhere')));
     assert(!fs.existsSync(path.join(home,'.claude/settings.local.json')));
   });
@@ -4349,7 +4356,7 @@ async function takeStyleSnapshot(page, label) {
     await page.route('**/api/catalog',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Fixture catalog unavailable'})}));
     try{await go('tools/profiles');await page.getByRole('alert').filter({hasText:'Fixture catalog unavailable'}).waitFor();assert(await page.getByRole('button',{name:'Retry profiles',exact:true}).isVisible());}
     finally{await page.unroute('**/api/catalog');}
-    await page.getByRole('button',{name:'Retry profiles',exact:true}).click();await page.getByText('v2-browser-profile',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Retry profiles',exact:true}).click();await page.locator('.tp-picklist').getByText('v2-browser-profile',{exact:true}).waitFor();
   });
   await test('V2 Quality labels APM evidence for the selected project',async()=>{
     const project=path.join(root,'data','jackfield','apm-fixture');
@@ -5171,6 +5178,8 @@ async function takeStyleSnapshot(page, label) {
             await tool.locator('h1').waitFor();
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${route} ${width} ${mode}`);
             if (width !== 390) continue;
+            // The profile form folds away until asked for; measure it open.
+            if (route.endsWith('profiles')) await tool.getByRole('button',{name:'New profile',exact:true}).click();
             if (route.endsWith('instances')) {
               await tool.locator('.instance-row input:not(:disabled)').first().check();
               await tool.getByRole('button',{name:'Sync',exact:true}).click();

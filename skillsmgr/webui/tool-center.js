@@ -43,6 +43,39 @@
             </section>`;
 
   const { toolGroups: TOOL_GROUPS, toolItem: toolById, advancedGroups: ADVANCED_GROUPS } = window.SkillsV2Model;
+  const { join, plural } = window.SkillsV2Model;
+  /* The text most copies share; empty on a tie, so that every copy then reads as different. */
+  const majorityHash = (copies) => {
+    const counts = {};
+    for (const copy of copies) counts[copy.content_hash] = (counts[copy.content_hash] || 0) + 1;
+    const [first, second] = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    return first && (!second || second[1] < first[1]) ? first[0] : '';
+  };
+  const copyState = (copy, reference) => {
+    if (!copy) return ['unknown', 'Unknown'];
+    if (copy.malformed) return ['unreadable', 'Can’t read'];
+    if (copy.disabled) return ['off', 'Off'];
+    return reference !== undefined && copy.content_hash !== reference ? ['different', 'Different'] : ['on', 'On'];
+  };
+  /* A profile's copies as a skill-by-agent grid, from the preview and the inventory already loaded. */
+  const profileGrid = (preview, targets, records, scopes) => {
+    const members = preview?.members || [];
+    const used = new Set(members.flatMap((m) => (m.instances || []).map((i) => i.scope)));
+    const columns = scopes.filter((s) => targets.length ? targets.includes(s.id) || targets.includes(s.consumer) : used.has(s.id)).map((s) => s.id);
+    for (const id of used) if (!columns.includes(id)) columns.push(id);
+    const copies = new Map(records.map((r) => [JSON.stringify([r.name, r.scope, r.path]), r]));
+    const rows = members.map((member) => {
+      const found = (member.instances || []).map((i) => ({ scope: i.scope, copy: copies.get(JSON.stringify([member.name, i.scope, i.path])) }));
+      const reference = member.state === 'divergent' ? majorityHash(found.map((f) => f.copy).filter(Boolean)) : undefined;
+      const cell = (id) => {
+        const here = found.find((f) => f.scope === id);
+        const [status, label] = here ? copyState(here.copy, reference) : ['missing', 'Not installed'];
+        return { id, status, label };
+      };
+      return { name: member.name, cells: (columns.length ? columns : ['']).map(cell) };
+    });
+    return { columns: columns.length ? columns : [''], rows };
+  };
   /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
   const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
   const alwaysAvailable = window.SkillsV2Model.toolAlwaysAvailable;
@@ -56,7 +89,7 @@
     data() { return {
       busy:false,error:'',result:null,found:null,foundOp:'',templateSaved:'',createdName:'',sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,registryGeneration:0,
       runnerPreview:'',runnerPlan:null,runnerPlanError:'',runnerGeneration:0,runner:'npx',runnerScope:'global',agents:'',filter:'',copy:false,listOnly:false,files:[],reviewedFiles:[],folderReviewed:false,folderTrust:false,folderDocuments:[],
-      catalog:null,profile:{name:'',description:'',skills:'',targets:'',nativeOff:''},profileBase:null,profilePreview:null,plan:null,reviewedPlan:null,planTargets:[],
+      catalog:null,profileName:'',profileEditing:false,profileSaved:'',profile:{name:'',description:'',skills:'',targets:'',nativeOff:''},profileBase:null,profilePreview:null,plan:null,reviewedPlan:null,planTargets:[],
       templates:null,templateName:'',templateBody:'',templatePreview:null,templateSizes:{},templateNew:false,creating:false,skill:{name:'',description:'',category:'',version:'',license:'',compatibility:'',allowed_tools:'',body:'',scope:'global'},
       quality:null,severity:'all',search:'',report:null,reportKind:'',validateTarget:'',validationName:'',validationScope:'global',windowSize:'claude',project:'',projectRoots:[],projectCatalog:null,workspace:null,consumer:'',
       doctorReport:null,doctorDetailsOpen:false,
@@ -136,6 +169,15 @@
       profileNames(){return this.profile.skills.split(',').map(x=>x.trim()).filter(Boolean);},
       pickableNames(){const q=this.profileFilter.trim().toLowerCase();return this.skillNames.filter(n=>!q||n.includes(q));},
       missingProfileNames(){return this.profileNames.filter(n=>!this.skillNames.includes(n));},
+      profileList(){return Object.entries(this.catalog?.profiles||{}).map(([name,p])=>({name,count:(p.skills||[]).length,places:this.placesText(p.targets)}));},
+      chosenProfile(){return this.catalog?.profiles?.[this.profileName]||null;},
+      grid(){return profileGrid(this.profilePreview,this.chosenProfile?.targets||[],this.records,this.scopes);},
+      /* The server's plan says which copies are off now; only those change. */
+      planCounts(){const targets=this.plan?.targets||[];const off=targets.filter(t=>t.disabled);return {off,on:targets.length-off.length};},
+      planWhere(){const places=new Map();for(const t of this.planCounts.off)places.set(t.name,[...(places.get(t.name)||[]),this.scopeLabel(t.scope)]);
+        const named=[...places].slice(0,8).map(([name,list])=>name+' in '+join(list)).join('; ');
+        return places.size>8?named+'; and '+plural(places.size-8,'more skill'):named;},
+      planBlockers(){const named=state=>(this.profilePreview?.members||[]).filter(m=>m.state===state).map(m=>m.name);return {missing:named('missing'),different:named('divergent')};},
       templateLines(){return String(this.templatePreview?.body||'').replace(/\r?\n$/,'').split(/\r?\n/);},
       reviewName(){const r=this.review?.registry||{};return r.slug||String(r.id||'').split('/').pop()||'skill';},
       riskCount(){const risk=this.review?.inspection?.risk;return risk?(risk.findings||[]).length:null;},
@@ -220,6 +262,7 @@
         }
         if (page === 'profiles') this.loadCatalog();
         if (page === 'templates') { this.loadTemplates(); this.pickTemplate(''); }
+        if (page === 'profiles') this.openProfiles();
         if (page === 'quality') {
           this.loadProjectRoots();
           this.loadQuality();
@@ -242,12 +285,11 @@
       fmtN(n){return n==null||n===''?'—':formatNumber(n,this.locale)},
       sevTone(s){return SEVERITY[s]||'off';},
       sevIcon(s){return SEVERITY[s]||'info';},
-      memberTone(s){return /observed|active|enabled/.test(s||'')?'ok':/disabled|off/.test(s||'')?'off':/diverg|differ/.test(s||'')?'warn':'bad';},
       precedenceLabel(a){const s=String((a.precedence||{}).status||'');return !s||/unknown|undocumented/.test(s)?'Load order not documented':'Load order documented';},
       precedenceTone(a){const s=String((a.precedence||{}).status||'');return !s||/unknown|undocumented/.test(s)?'off':'ok';},
       toggleProfileSkill(name,checked){const set=new Set(this.profileNames);if(checked)set.add(name);else set.delete(name);this.profile.skills=[...set].join(', ');},
       addProfileName(){const n=this.profileExtra.trim();if(!n)return;this.toggleProfileSkill(n,true);this.profileExtra='';},
-      newProfile(){this.sequence++;this.profile={name:'',description:'',skills:'',targets:'',nativeOff:''};this.profileBase=null;this.profilePreview=null;this.plan=null;},
+      newProfile(){this.profileEditing=true;this.profileName='';this.profileSaved='';this.sequence++;this.profile={name:'',description:'',skills:'',targets:'',nativeOff:''};this.profileBase=null;this.profilePreview=null;this.plan=null;},
       pretty(v){return JSON.stringify(v,null,2)},
       listingVerdict(l){const s=String((l||{}).status||'');
         if(s==='over_budget_estimate')return{text:'Over the listing budget (estimate)',tone:'warn'};
@@ -348,7 +390,15 @@
       for(const file of files)f.append('files',file,file.webkitRelativePath||file.name);
       this.result=await api('/api/import',{method:'PUT',body:f});
       this.$emit('changed')})},
-      loadCatalog(){this.read('/api/catalog','catalog')},
+      loadCatalog(){return this.read('/api/catalog','catalog')},
+      placesText(targets){return targets?.length?join(targets.map(id=>this.scopeLabel(id))):'all agents';},
+      pickProfile(name){this.profileEditing=false;this.profileName=name;return this.previewProfile(name);},
+      pickFirstProfile(){const first=Object.keys(this.catalog?.profiles||{})[0];this.profileName='';this.profilePreview=null;
+        return first?this.pickProfile(first):undefined;},
+      async openProfiles(){this.profileEditing=false;this.profileName='';this.profileSaved='';this.profilePreview=null;this.plan=null;
+        await this.loadCatalog();
+        if(this.page==='profiles'&&!this.profileEditing&&!this.profileName)await this.pickFirstProfile();},
+      cancelProfile(){this.profileEditing=false;return this.profileName?this.previewProfile(this.profileName):this.pickFirstProfile();},
       async saveProfile() {
         const split = value => value.split(',').map(x => x.trim()).filter(Boolean);
         const form = this.profile;
@@ -365,12 +415,14 @@
         await this.task(async () => {
           this.catalog = await post('/api/catalog/profiles', data);
           this.profileBase = {name, value: this.catalog.profiles[name]};
-          this.result = {message:'Profile metadata saved.'};
           this.$emit('changed');
+          await this.pickProfile(name);
+          this.profileSaved = name;
         });
       },
       editProfile(name,p){this.sequence++;this.profile={name,description:p.description||'',skills:(p.skills||[]).join(', '),targets:(p.targets||[]).join(', '),nativeOff:(p.native?.off||[]).join(', ')};
       this.profileBase={name,value:p};
+      this.profileEditing=true;this.profileSaved='';
       this.profilePreview=null;
       this.plan=null},
       async previewProfile(name){this.plan=null;
@@ -378,9 +430,9 @@
       await this.read('/api/catalog/profiles/'+enc(name)+'/preview','profilePreview')},
       async deleteProfile(name){if(!confirm('Delete profile metadata for '+name+'? Skill files remain.'))return;
       await this.task(async()=>{this.catalog=await api('/api/catalog/profiles/'+enc(name),{method:'DELETE'});
-      this.profilePreview=null;
       this.plan=null;
-      this.$emit('changed')})},
+      this.$emit('changed');
+      await this.pickFirstProfile()})},
       async previewPlan(){const seen=new Set();
       const targets=[];
       for(const m of this.profilePreview.members||[])for(const i of m.instances||[]){const t={name:m.name,scope:i.scope,path:i.path||i.physical_path||''};
@@ -810,66 +862,87 @@ ${scanPanel('(review.inspection||{}).external_scan')}
 
       <template v-else-if="page==='profiles'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">A named set of skills you want switched on together, for example “frontend work”. Applying one only turns on copies that already exist — it never installs or turns anything off.</p>
-        <div class="tp-split">
-          <section class="tp-list" aria-labelledby="tp-prof-h">
-            <div class="tp-sec-h"><h2 id="tp-prof-h">Saved profiles</h2><span class="tp-acts-pair"><button v-if="aiOn" type="button" class="btn btn-line btn-sm" :disabled="busy" @click="$emit('open-ai','ai-profile')">Suggest from a project</button><button type="button" class="btn btn-soft btn-sm" :disabled="busy" @click="newProfile">New profile</button></span></div>
-            <template v-if="catalog">
-              <p v-if="!Object.keys(catalog.profiles||{}).length" class="tp-empty">No profiles yet. Fill in the profile details to create one.</p>
-              <ul class="tp-rows"><li class="v2-tool-row tp-prof" :class="{on: profile.name===name}" v-for="(p,name) in catalog.profiles" :key="name">
-                <span class="tp-row-main"><strong>{{name}}</strong><small>{{plural((p.skills||[]).length,'skill')}}<template v-if="p.description"> · {{p.description}}</template></small></span>
-                <span class="tp-acts"><button class="btn btn-line btn-sm" @click="previewProfile(name)">Preview</button><button class="btn btn-soft btn-sm" :disabled="busy" @click="editProfile(name,p)">Edit</button><button class="btn btn-danger btn-sm" :disabled="busy" @click="deleteProfile(name)" :aria-label="'Delete '+name">Delete</button></span>
-              </li></ul>
-            </template>
-            <p v-else class="tp-acts"><button class="btn btn-soft" @click="loadCatalog">Retry profiles</button></p>
-          </section>
-
-          <form class="card tp-panel" @submit.prevent="saveProfile" aria-labelledby="tp-pform-h">
-            <h2 id="tp-pform-h">{{ profileBase?.name === profile.name.trim() ? 'Edit profile' : 'Profile details' }}</h2>
-            <div class="tp-grid2">
-              <label class="tp-field">Name <input class="field" v-model="profile.name" required></label>
-              <label class="tp-field">Description <input class="field" v-model="profile.description" placeholder="Optional"></label>
-            </div>
-            <fieldset class="tp-pick">
-              <legend>Skills <span class="tp-count">{{profileNames.length}} chosen</span></legend>
-              <input class="field tp-filter" type="search" v-model="profileFilter" placeholder="Filter skills" aria-label="Filter skills">
-              <div class="tp-pick-list">
-                <label v-for="n in pickableNames" :key="n" class="tp-check"><input type="checkbox" :checked="profileNames.includes(n)" @change="toggleProfileSkill(n,$event.target.checked)"> <span class="tp-mono">{{n}}</span></label>
-                <p v-if="!pickableNames.length" class="tp-fine">No observed skills match.</p>
+        <p class="lede">Named sets of skills you turn on together, such as everything you use for frontend work. A profile only turns skills on. It never installs, deletes or changes their text.</p>
+        <div class="tp-split tp-split-narrow">
+          <div class="tp-side">
+            <section class="card tp-picklist" aria-labelledby="tp-prof-h">
+              <h2 id="tp-prof-h" class="sr-only">Saved profiles</h2>
+              <template v-if="catalog">
+                <p v-if="!profileList.length" class="tp-fine">No profiles yet.</p>
+                <button v-for="p in profileList" :key="p.name" type="button" :aria-pressed="!profileEditing && profileName===p.name" @click="pickProfile(p.name)"><b>{{p.name}}</b><small>{{plural(p.count,'skill')}} · {{p.places}}</small></button>
+              </template>
+              <p v-else class="tp-acts"><button type="button" class="sm-btn" @click="openProfiles"><ic name="refresh"></ic> Retry profiles</button></p>
+            </section>
+            <button type="button" class="sm-btn tp-block-btn" :disabled="busy" @click="newProfile">New profile</button>
+            <button v-if="aiOn" type="button" class="sm-btn tp-block-btn" :disabled="busy" @click="$emit('open-ai','ai-profile')">Suggest from a project</button>
+          </div>
+          <div class="tp-main">
+            <form v-if="profileEditing" class="card tp-panel" @submit.prevent="saveProfile" aria-labelledby="tp-pform-h">
+              <h2 id="tp-pform-h">{{ profileBase?.name === profile.name.trim() ? 'Edit profile' : 'Profile details' }}</h2>
+              <div class="tp-grid2">
+                <label class="tp-field">Name <input class="field" v-model="profile.name" required></label>
+                <label class="tp-field">Description <input class="field" v-model="profile.description" placeholder="Optional"></label>
               </div>
-              <div class="tp-inline">
-                <label class="sr-only" for="tp-extra">Add a name that is not installed</label>
-                <input id="tp-extra" class="field" v-model="profileExtra" placeholder="Add a name not installed yet" @keydown.enter.prevent="addProfileName">
-                <button type="button" class="btn btn-soft btn-sm" :disabled="!profileExtra.trim()" @click="addProfileName">Add</button>
-              </div>
-              <p v-if="missingProfileNames.length" class="tp-fine">Not installed anywhere: <span v-for="n in missingProfileNames" :key="n" class="tp-tag">{{n}} <button type="button" :aria-label="'Remove '+n" @click="toggleProfileSkill(n,false)">×</button></span></p>
-            </fieldset>
-            <fieldset class="tp-pick"><legend>Where to apply</legend>
-              <div class="tp-checks"><label v-for="s in scopes" :key="s.id" class="tp-check"><input type="checkbox" :checked="profile.targets.split(',').map(t=>t.trim()).includes(s.id)" @change="toggleProfileTarget(s.id,$event.target.checked)">{{scopeLabel(s.id)}}</label></div>
-              <p class="tp-fine">None ticked means every agent. You see the exact copies before anything changes.</p>
-            </fieldset>
-            <label class="tp-field">Native off list
-              <input class="field" v-model="profile.nativeOff" aria-describedby="tp-native-off">
-            </label>
-            <p id="tp-native-off" class="tp-fine">Optional. Skills to list as turned off in each agent's own settings, separated by commas (for example <code>agent-a, agent-b</code>). Used when the profile is previewed from the command line.</p>
-            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy||!profile.name.trim()">Save profile</button></div>
-          </form>
+              <fieldset class="tp-pick">
+                <legend>Skills <span class="tp-count">{{profileNames.length}} chosen</span></legend>
+                <input class="field tp-filter" type="search" v-model="profileFilter" placeholder="Filter skills" aria-label="Filter skills">
+                <div class="tp-pick-list">
+                  <label v-for="n in pickableNames" :key="n" class="tp-check"><input type="checkbox" :checked="profileNames.includes(n)" @change="toggleProfileSkill(n,$event.target.checked)"> <span class="tp-mono">{{n}}</span></label>
+                  <p v-if="!pickableNames.length" class="tp-fine">No observed skills match.</p>
+                </div>
+                <div class="tp-inline">
+                  <label class="sr-only" for="tp-extra">Add a name that is not installed</label>
+                  <input id="tp-extra" class="field" v-model="profileExtra" placeholder="Add a name not installed yet" @keydown.enter.prevent="addProfileName">
+                  <button type="button" class="sm-btn" :disabled="!profileExtra.trim()" @click="addProfileName">Add</button>
+                </div>
+                <p v-if="missingProfileNames.length" class="tp-fine">Not installed anywhere: <span v-for="n in missingProfileNames" :key="n" class="tp-tag">{{n}} <button type="button" :aria-label="'Remove '+n" @click="toggleProfileSkill(n,false)">×</button></span></p>
+              </fieldset>
+              <fieldset class="tp-pick"><legend>Where to apply</legend>
+                <div class="tp-checks"><label v-for="s in scopes" :key="s.id" class="tp-check"><input type="checkbox" :checked="profile.targets.split(',').map(t=>t.trim()).includes(s.id)" @change="toggleProfileTarget(s.id,$event.target.checked)">{{scopeLabel(s.id)}}</label></div>
+                <p class="tp-fine">None ticked means every agent. You see the exact copies before anything changes.</p>
+              </fieldset>
+              <label class="tp-field">Native off list
+                <input class="field" v-model="profile.nativeOff" aria-describedby="tp-native-off">
+              </label>
+              <p id="tp-native-off" class="tp-fine">Optional. Skills to list as turned off in each agent's own settings, separated by commas (for example <code>agent-a, agent-b</code>). Used when the profile is previewed from the command line.</p>
+              <div class="tp-acts"><button class="sm-btn sm-btn--accent" :disabled="busy||!profile.name.trim()">Save profile</button><button type="button" class="sm-btn" @click="cancelProfile">Cancel</button></div>
+            </form>
+            <section v-else-if="chosenProfile" class="card tp-panel" aria-labelledby="tp-pp-h">
+              <header class="tp-panel-h">
+                <div><h2 id="tp-pp-h">{{profileName}}</h2><p>{{chosenProfile.description}} {{plural((chosenProfile.skills||[]).length,'skill')}}, for {{placesText(chosenProfile.targets)}}.</p></div>
+                <span class="tp-acts"><button type="button" class="sm-btn" :disabled="busy" @click="editProfile(profileName,chosenProfile)">Edit</button><button type="button" class="sm-btn tp-danger" :disabled="busy" :aria-label="'Delete '+profileName" @click="deleteProfile(profileName)">Delete…</button></span>
+              </header>
+              <p v-if="profileSaved===profileName" class="tp-done" role="status">Profile metadata saved.</p>
+              <table v-if="profilePreview" class="tp-table tp-rowcards tp-boxed" role="table" :aria-label="'Copies in ' + profileName">
+                <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Skill</th><th v-for="id in grid.columns" :key="id" role="columnheader" scope="col">{{id ? scopeLabel(id) : 'Any agent'}}</th></tr></thead>
+                <tbody role="rowgroup">
+                  <tr v-for="row in grid.rows" :key="row.name" role="row">
+                    <td role="cell"><strong class="tp-mono">{{row.name}}</strong></td>
+                    <td v-for="cell in row.cells" :key="cell.id" role="cell" :data-label="cell.id ? scopeLabel(cell.id) : 'Any agent'"><jf-status :status="cell.status" :label="cell.label"></jf-status></td>
+                  </tr>
+                </tbody>
+              </table>
+              <p v-else-if="!loading.profilePreview" class="tp-acts"><button type="button" class="sm-btn" @click="previewProfile(profileName)">Retry preview</button></p>
+              <div v-if="profilePreview" class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" :disabled="busy" @click="previewPlan">Turn on {{profileName}}…</button><span class="tp-fine">Shows exactly what changes first.</span></div>
+            </section>
+            <p v-else-if="catalog" class="tp-empty">{{profileList.length ? 'Choose a profile to see its skills.' : 'A profile is a named set of skills. Make one with New profile.'}}</p>
+            <section v-if="plan && !profileEditing" class="card tp-panel tp-plan" aria-labelledby="tp-plan-h">
+              <h2 id="tp-plan-h">Turn on {{profileName}}</h2>
+              <ul class="tp-bullets">
+                <li v-if="planCounts.off.length"><b>Turns on {{plural(planCounts.off.length,'copy','copies')}}:</b> {{planWhere}}.</li>
+                <li v-else>Nothing to turn on: every copy found is already on.</li>
+                <li v-if="planCounts.on">Already on: {{plural(planCounts.on,'copy','copies')}}. Nothing else changes.</li>
+                <li v-if="planBlockers.missing.length"><b>Can’t turn on</b> {{planBlockers.missing.join(', ')}}: not installed where this profile applies. Profiles never install. <a href="#/advanced/install">Install it</a></li>
+                <li v-if="planBlockers.different.length">The copies of {{planBlockers.different.join(', ')}} differ. Turning on keeps each text as it is; <a href="#/attention">fix it in Needs attention</a>.</li>
+              </ul>
+              <details class="tp-more"><summary>Exact copies and plan details</summary>
+                <ul class="tp-rows"><li v-for="t in planTargets" :key="t.name+t.scope+t.path" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{t.name}}</strong><small>{{scopeLabel(t.scope)}} · <span class="tp-mono">{{t.path}}</span></small></span></li></ul>
+                <pre>{{pretty(plan)}}</pre>
+              </details>
+              <div class="tp-acts"><button v-if="planCounts.off.length" type="button" class="sm-btn sm-btn--dark" :disabled="busy||!plan.plan_id" @click="executePlan">Turn on {{plural(planCounts.off.length,'copy','copies')}}</button><button type="button" class="sm-btn" @click="plan=null">Cancel</button></div>
+            </section>
+          </div>
         </div>
-
-        <section v-if="profilePreview" class="card tp-panel" aria-labelledby="tp-pp-h">
-          <header class="tp-panel-h"><div><h2 id="tp-pp-h">{{profilePreview.name}}</h2><p>What applying this profile would touch.</p></div></header>
-          <ul class="tp-rows"><li v-for="m in profilePreview.members" :key="m.name" class="v2-tool-row tp-member">
-            <span class="tp-row-main"><strong class="tp-mono">{{m.name}}</strong><small v-for="i in m.instances" :key="i.scope+':'+(i.path||i.physical_path)">{{scopeLabel(i.scope)}} · <span class="tp-mono">{{i.path||i.physical_path}}</span></small></span>
-            <span :class="['pill', memberTone(m.state)]">{{human(m.state)}}</span>
-          </li></ul>
-          <div class="tp-acts"><button class="btn btn-ink" :disabled="busy" @click="previewPlan">Review enable-only plan</button></div>
-        </section>
-        <section v-if="plan" class="card tp-panel" aria-labelledby="tp-plan-h">
-          <header class="tp-panel-h"><div><h2 id="tp-plan-h">Enable plan</h2><p>{{plan.target_count || planTargets.length}} exact copies will be switched on. Nothing else is disabled, missing members are not installed, and differing copies stay different.</p></div></header>
-          <ul class="tp-rows"><li v-for="t in planTargets" :key="t.name+t.scope+t.path" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{t.name}}</strong><small>{{scopeLabel(t.scope)}} · <span class="tp-mono">{{t.path}}</span></small></span></li></ul>
-          <details class="tp-more"><summary>Plan details and blockers</summary><pre>{{pretty(plan)}}</pre></details>
-          <div class="tp-acts"><button class="btn btn-ink" :disabled="busy||!plan.plan_id" @click="executePlan">Execute reviewed plan</button></div>
-        </section>
       </template>
 
       <template v-else-if="page==='templates'">
