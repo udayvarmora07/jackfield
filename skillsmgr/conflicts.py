@@ -352,7 +352,7 @@ def _inside(project: Path, relative: str) -> Path | None:
 def _package_scripts(project: Path) -> dict | None:
     try:
         data = json.loads(file_reads.read_regular_file(project / "package.json", MAX_FILE_BYTES, follow_symlinks=False).decode("utf-8"))
-    except (OSError, ValueError, UnicodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return None
     scripts = data.get("scripts") if isinstance(data, dict) else None
     return scripts if isinstance(scripts, dict) else {}

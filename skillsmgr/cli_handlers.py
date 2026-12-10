@@ -458,7 +458,7 @@ def _load_eval_runs(path_text: str) -> dict:
         raise StoreError(f"eval runs file not found: {path}")
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError) as exc:
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError) as exc:
         raise StoreError(f"eval runs file is not valid JSON: {exc}") from exc
     return _eval_runs_document(document)
 

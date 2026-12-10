@@ -127,7 +127,7 @@ def post_once(url: str, headers: dict, body: dict, timeout: float) -> dict:
         raise AiError("the provider's answer was too large", "ai-provider", 502)
     try:
         return json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         raise AiError("the provider's answer was not JSON", "ai-provider", 502) from None
 
 
@@ -142,7 +142,7 @@ def _error_codes(err) -> set:
 def _error_info(raw: bytes) -> tuple[str, set]:
     try:
         data = json.loads(raw.decode("utf-8", "replace"))
-    except ValueError:
+    except (ValueError, RecursionError):
         return "", set()
     err = data.get("error") if isinstance(data, dict) else None
     message = err.get("message") if isinstance(err, dict) else err

@@ -352,7 +352,7 @@ def read_provenance(skill_dir: str | Path) -> dict | None:
         value = json.loads(raw.decode("utf-8"))
     except RegistryError:
         raise
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         raise RegistryError(f"registry provenance sidecar is unreadable: {exc}") from exc
     value = _validate_provenance(value)
     _reconcile_provenance(root, value)

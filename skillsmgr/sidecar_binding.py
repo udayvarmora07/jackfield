@@ -98,7 +98,7 @@ def _read_record(path: Path) -> dict | None:
     try:
         raw = read_regular_file(path, MAX_BINDING_BYTES, follow_symlinks=False)
         value = json.loads(raw.decode("utf-8"))
-    except (OSError, UnicodeError, ValueError):
+    except (OSError, UnicodeError, ValueError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
 

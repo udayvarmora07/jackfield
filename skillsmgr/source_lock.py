@@ -250,7 +250,7 @@ def _read_source_lock_bytes(root: Path) -> tuple[dict | None, bytes]:
         return _validate_lock(json.loads(raw.decode("utf-8"))), raw
     except SourceLockError:
         raise
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         raise SourceLockError(f"could not read source-lock sidecar: {exc}") from exc
 
 

@@ -7,6 +7,15 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Very deeply nested JSON everywhere it is read
+
+**[SPEC]** Python's JSON reader raises `RecursionError`, not `ValueError`, on very deep nesting. Sixteen reads caught
+only the latter, among them a skill's own `evals/evals.json`, its two source sidecars, registry and provider replies
+and output checked with `is_json`; each now gives its usual refusal. A test walks the source and fails if a JSON read
+leaves it uncaught.
+
+**[NOTE]** The morning recheck fixed only the files its fuzzing had damaged; reading every call found the rest.
+
 ## 2026-12-10 — A removed or renamed file puts a test result out of date
 
 **[SPEC]** Each recorded iteration also saves `skill-files.json`, the names of the skill's files at the time (for an

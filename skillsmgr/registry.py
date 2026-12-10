@@ -345,7 +345,7 @@ def mark_registry_review_committed(data_dir: str | Path, review_id: str) -> dict
         write_private_bytes(path, encode_review(value) + b"\n")
     except RegistryError:
         raise
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         raise RegistryError(f"could not mark registry review committed: {exc}") from exc
     return registry_review_public(value)
 
@@ -563,7 +563,7 @@ class RegistryClient:
         try:
             value = json.loads(read_regular_file(
                 path, MAX_CACHE_BYTES, follow_symlinks=False).decode("utf-8"))
-        except (OSError, ValueError, UnicodeError):
+        except (OSError, ValueError, UnicodeError, RecursionError):
             return None
         if (
             not isinstance(value, dict)
@@ -665,7 +665,7 @@ class RegistryClient:
             raise RegistryError(f"registry request failed: {exc}") from exc
         try:
             payload = json.loads(body.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError) as exc:
+        except (UnicodeDecodeError, ValueError, RecursionError) as exc:
             raise RegistryError(f"registry response was not valid UTF-8 JSON: {exc}") from exc
         self._write_cache(url, payload, response_headers, now, auth_scope, default_ttl)
         state = "refreshed" if cached is not None else "miss"

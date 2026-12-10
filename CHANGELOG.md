@@ -57,6 +57,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - A value of the wrong type is refused with a reason instead of "internal error": the AI provider, a tag
   operation, the folder of an update, a damaged AI settings or tracking file, and a model answer that is
   nested too deeply or cites something that is not a file name.
+- Very deeply nested JSON no longer ends in "internal error" anywhere it is read, including a downloaded
+  skill's test cases and source files and a registry's replies.
 - With AI assist off, the editor, New skill, the install and update reviews and the Needs attention
   comparison no longer offer AI actions, and Needs attention's AI button is no longer the main button.
 - `webui --host ::1` starts instead of failing with an address family error.

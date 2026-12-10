@@ -3,15 +3,18 @@
 Each case reached the web UI as HTTP 500: from a request, from a hand-damaged
 settings file, or from a model's answer.
 """
+import ast
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from skillsmgr import ai, ai_budget, ai_explain, ai_port, ai_settings, source_update, tracking
+from skillsmgr import ai, ai_budget, ai_explain, ai_port, ai_settings, conflicts, evals, source_update, tracking
+from skillsmgr import registry_provenance, sidecar_binding, source_lock
 from skillsmgr.ai_errors import AiError
 from skillsmgr.catalog import CatalogError, update_tags
+from skillsmgr.registry import RegistryError
 from skillsmgr.store import Store
 
 #: Deeper than the JSON reader can follow.
@@ -100,6 +103,74 @@ class WrongTypedModelAnswerTests(unittest.TestCase):
                                   ask_json=lambda *_, **__: {"shortened": [{"name": value, "description": "s" * 40}]})
             with self.subTest(value=value), self.assertRaisesRegex(AiError, "no usable shorter"):
                 ai_budget._shorten(run, chosen)
+
+
+class DeeplyNestedFileTests(unittest.TestCase):
+    """What a downloaded skill or a project brings with it, and output checked as JSON."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def deep(self, relative):
+        path = self.root / relative
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(TOO_DEEP, encoding="utf-8")
+
+    def test_eval_cases(self):
+        self.deep("evals/evals.json")
+        self.assertIn("evals.json is unreadable", evals.load_cases(self.root)["issues"][0]["message"])
+
+    def test_source_files_kept_beside_a_skill(self):
+        self.deep(sidecar_binding.SOURCE_LOCK_FILENAME)
+        with self.assertRaises(source_lock.SourceLockError):
+            source_lock.read_source_lock(self.root)
+        self.deep(sidecar_binding.PROVENANCE_FILENAME)
+        with self.assertRaises(RegistryError):
+            registry_provenance.read_provenance(self.root)
+
+    def test_a_projects_package_file(self):
+        self.deep("package.json")
+        self.assertIsNone(conflicts._package_scripts(self.root))
+
+    def test_output_checked_as_json(self):
+        graded = evals.grade_output({"id": 1, "assertions": [{"type": "is_json"}]}, TOO_DEEP)
+        self.assertFalse(graded["assertions"][0]["passed"])
+
+
+class EveryJsonReadTests(unittest.TestCase):
+    #: Their callers handle it, or the text was written or already read by the program itself.
+    COVERED = {("ai_runs.py", "read_ai_json"), ("hygiene_base.py", "make_finding"),
+               ("project_lock_commands.py", "_review_entries"), ("scopes.py", "_origin_parts")}
+    ENOUGH = {"RecursionError", "RuntimeError", "Exception", "BaseException"}
+
+    @staticmethod
+    def reads(tree):
+        """(function name, line, exception names caught around it) for each JSON read."""
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and ast.unparse(node.func) in
+                    ("json.loads", "json.load", "decoder.raw_decode")):
+                continue
+            caught, function, child = set(), None, node
+            while child in parents:
+                parent = parents[child]
+                if isinstance(parent, ast.Try) and child in parent.body:
+                    caught |= {name.id for handler in parent.handlers if handler.type is not None
+                               for name in ast.walk(handler.type) if isinstance(name, ast.Name)}
+                if function is None and isinstance(parent, ast.FunctionDef):
+                    function = parent.name
+                child = parent
+            yield function, node.lineno, caught
+
+    def test_too_deep_nesting_is_handled_wherever_json_is_read(self):
+        package = Path(__file__).resolve().parents[1] / "skillsmgr"
+        missing = [f"{path.name}:{line} in {function}"
+                   for path in sorted(package.rglob("*.py"))
+                   for function, line, caught in self.reads(ast.parse(path.read_text(encoding="utf-8")))
+                   if not caught & self.ENOUGH and (path.name, function) not in self.COVERED]
+        self.assertEqual([], missing, "catch RecursionError beside ValueError around these")
 
 
 if __name__ == "__main__":

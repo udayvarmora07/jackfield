@@ -42,7 +42,7 @@ def _ledger_row(line: str) -> dict | None:
     try:
         row = json.loads(line)
         return row if isinstance(row, dict) else None
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
@@ -138,7 +138,7 @@ def _reservations_path(data_dir: Path) -> Path:
 def _load_reservations(data_dir: Path, now: float) -> dict:
     try:
         data = json.loads(_reservations_path(data_dir).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
     live = {}
     for key, entry in (data.items() if isinstance(data, dict) else ()):

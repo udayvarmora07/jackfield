@@ -260,7 +260,7 @@ def load_cases(skill_dir: Path) -> dict:
         except FileTooLarge:
             raise ValueError(f"evals.json exceeds {MAX_EVALS_FILE_BYTES} bytes") from None
         document = json.loads(raw.decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError) as exc:
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError) as exc:
         report["issues"].append({"level": "error", "message": f"evals.json is unreadable: {exc}"})
         return report
     if not isinstance(document, dict):
@@ -399,7 +399,7 @@ def _assertion_result(assertion: dict, output: str) -> dict:
     if kind == "is_json":
         try:
             parsed = json.loads(output)
-        except ValueError as exc:
+        except (ValueError, RecursionError) as exc:
             return {"type": kind, "passed": False, "detail": f"output is not JSON: {exc}"}
         if "value" in assertion:
             expected = assertion["value"]
@@ -749,7 +749,7 @@ def latest_result(workspace: Path, skill_dir: Path) -> dict | None:
         rate, graded = _score(variants, DEFAULT_VARIANT)
         baseline, baseline_graded = _score(variants, BASELINE_VARIANT)
         said = verdict(bench)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return None
     changed, names = _scan_skill(skill_dir)
     newer = changed > info.st_mtime

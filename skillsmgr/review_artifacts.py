@@ -198,7 +198,7 @@ def read_bounded_json(
         raise fail(unreadable_message.format(exc=exc)) from exc
     try:
         return json.loads(raw.decode("utf-8"))
-    except (UnicodeError, ValueError) as exc:
+    except (UnicodeError, ValueError, RecursionError) as exc:
         raise fail(unreadable_message.format(exc=exc)) from exc
 
 
