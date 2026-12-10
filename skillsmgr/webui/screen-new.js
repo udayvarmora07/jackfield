@@ -5,9 +5,9 @@ window.Jackfield.register((app) => {
   const { api, enc } = window.SkillManagerDomain;
   const { validName, homePath, stripFrontmatter, NAME_RE, MAX_NAME, MAX_DESCRIPTION, textLength } = window.SkillsV2Model;
   const layouts = [
-    { title: "Blank", body: "# {name}\n" },
-    { title: "Step by step", body: "# {name}\n\n## Steps\n\n1. \n" },
-    { title: "Checklist", body: "# {name}\n\n## Checklist\n\n- [ ] \n" },
+    { title: "Blank", hint: "Just a title", icon: "M6 3h8l4 4v14H6zM14 3v4h4", body: "# {name}\n" },
+    { title: "Step by step", hint: "A Steps list", icon: "M10 6h10M10 12h10M10 18h10M4 5h1v4M4 15h2l-2 3h2", body: "# {name}\n\n## Steps\n\n1. \n" },
+    { title: "Checklist", hint: "Boxes to tick off", icon: "M11 6h9M11 12h9M11 18h9M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17", body: "# {name}\n\n## Checklist\n\n- [ ] \n" },
   ];
   const emptyForm = () => ({ name: "", description: "", body: layouts[0].body, template: "", layout: "Blank" });
 
@@ -53,6 +53,14 @@ window.Jackfield.register((app) => {
         if (this.writing) return "Creating…";
         const count = this.targets.length;
         return count ? "Create in " + count + (count === 1 ? " place" : " places") : "Create";
+      },
+      /* How this skill will read in the Skills table, place by place. */
+      rowPlaces() {
+        return this.places.map((place) => {
+          if (place.existing || place.outcome?.created) return { ...place, state: "on", word: place.existing ? "Already here" : "Created" };
+          const adding = this.selected.includes(place.id) && !place.outcome;
+          return { ...place, state: adding ? "on" : "missing", word: adding ? "Will be added" : "Not here" };
+        });
       },
       skillHref() { return window.Jackfield.router.skillHref(this.name); },
       canOpen() { return this.existing.size > 0 || [...this.results.values()].some((result) => result.created); },
@@ -256,15 +264,16 @@ window.Jackfield.register((app) => {
       <header class="jf-reader-heading"><div class="jf-reader-title">
         <nav aria-label="Breadcrumb"><a href="#/skills">Skills</a><span aria-hidden="true">/</span><span aria-current="page">New skill</span></nav>
         <h1 id="h1" tabindex="-1">New skill</h1>
+        <p v-if="aiOn" class="jf-create-intro">Write it yourself, or describe it in a sentence and let your AI service draft it. Both end in the same form, and nothing is created until you press Create.</p>
       </div></header>
       <div class="jf-reader-body">
         <form id="jf-create-form" class="jf-reader-document" @submit.prevent="create">
           <fieldset :disabled="writing">
             <div v-if="aiOn" class="jf-create-start" role="group" aria-label="How do you want to start?">
               <button type="button" class="sm-btn" :aria-pressed="!draftOpen" @click="writeMyself">
-                <strong>Write it yourself</strong><small>Start from the default text or a stored template.</small></button>
+                <strong>Write it yourself</strong><small>Start from the built-in default or one of your templates.</small></button>
               <button type="button" class="sm-btn" :aria-pressed="draftOpen" :disabled="loading || !!inventoryError" @click="$emit('describe')">
-                <strong>Describe it, and AI drafts it</strong><small>You check the draft before anything is created.</small></button>
+                <strong>Describe it, and AI drafts it</strong><small>A sentence or two is enough. You check the draft before anything is created.</small></button>
             </div>
             <div v-if="pendingDraft" class="jf-create-confirm" role="group" aria-label="Use the AI draft?">
               <p>Replace what you typed with the AI draft?</p>
@@ -275,13 +284,14 @@ window.Jackfield.register((app) => {
             <p class="sm-hint" id="jf-create-name-hint">The folder name every agent sees, like <b>explain-code</b>.</p>
             <input class="field" ref="name" id="nf-name" v-model="form.name" autocomplete="off" spellcheck="false"
               :aria-invalid="name && !payload && !rules.every(rule => rule.pass) ? 'true' : null" aria-describedby="jf-create-name-hint jf-create-rules">
-            <ul id="jf-create-rules" class="jf-create-rules"><li v-for="rule in rules" :key="rule.text">
-              <ic :name="rule.pass ? 'check' : 'dash'"></ic><span v-if="name" class="sr-only">{{ rule.pass ? 'Pass: ' : 'Needs change: ' }}</span>{{ rule.text }}
+            <ul id="jf-create-rules" class="jf-create-rules"><li v-for="rule in rules" :key="rule.text" :class="['sm-rule', name ? (rule.pass ? 'is-ok' : 'is-fail') : '']">
+              <ic :name="!name ? 'dash' : rule.pass ? 'check' : 'close'" cls="i-s"></ic><span v-if="name" class="sr-only">{{ rule.pass ? 'Pass: ' : 'Needs change: ' }}</span>{{ rule.text }}
             </li></ul>
             <button v-if="fixedName && fixedName !== name" type="button" class="sm-btn" @click="form.name = fixedName">Use {{ fixedName }}</button>
             <p v-if="canOpen" class="sm-hint" role="status">A copy is already present. <a :href="skillHref" @click="openSkill">Open it</a></p>
             <label class="sm-label" for="nf-desc">What it does and when to use it</label>
-            <textarea class="sm-textarea" id="nf-desc" v-model="form.description" rows="3" aria-describedby="jf-create-count"></textarea>
+            <p class="sm-hint" id="jf-create-desc-hint">Agents read this to decide when to pick the skill.</p>
+            <textarea class="sm-textarea" id="nf-desc" v-model="form.description" rows="3" aria-describedby="jf-create-desc-hint jf-create-count"></textarea>
             <p id="jf-create-count" class="sm-hint">{{ descriptionLength }} of {{ descriptionMax }} characters</p>
             <p class="sm-label" id="jf-create-places-title">Add it to</p>
             <p v-if="inventoryError" class="state-note err" role="alert">Couldn’t read available places: <span>{{ inventoryError }}</span> <button type="button" class="sm-btn" @click="refreshInventory({ fresh: true })">Try again</button></p>
@@ -295,8 +305,10 @@ window.Jackfield.register((app) => {
               </label>
             </div>
             <p class="sm-label" id="jf-create-layouts-title">Start from</p>
-            <div class="jf-create-layouts" role="group" aria-labelledby="jf-create-layouts-title">
-              <button v-for="layout in layouts" :key="layout.title" class="sm-btn" type="button" :aria-pressed="form.layout === layout.title" @click="chooseStarter(layout)">{{ layout.title }}</button>
+            <p class="sm-hint">A starting layout. The preview shows it.</p>
+            <div class="jf-create-cards" role="group" aria-labelledby="jf-create-layouts-title">
+              <button v-for="(layout, i) in layouts" :key="layout.title" class="sm-btn" type="button" :aria-label="layout.title" :aria-describedby="'jf-layout-' + i" :aria-pressed="form.layout === layout.title" @click="chooseStarter(layout)">
+                <svg class="jf-create-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="layout.icon"/></svg><strong>{{ layout.title }}</strong><small :id="'jf-layout-' + i">{{ layout.hint }}</small></button>
             </div>
             <label v-if="templates.length" class="jf-create-template">Stored template
               <select class="field" :value="form.template" @change="chooseStarter({ template: $event.target.value }); $event.target.value = form.template">
@@ -316,9 +328,17 @@ window.Jackfield.register((app) => {
         </form>
         <aside class="jf-reader-details jf-reader-card jf-create-preview" aria-label="What will be created">
           <div><h2>What will be created</h2><p class="sm-hint">Nothing is written until you press Create.</p></div>
-          <div v-if="name"><h3 class="sm-cap">In the Skills table</h3><p translate="no">{{ name }}</p></div>
-          <div v-if="payload && targets.length"><h3 class="sm-cap">New files</h3><ul><li v-for="place in targets" :key="place.id"><code translate="no" :title="place.path">{{ homePath(place.path) }}/{{ name }}/SKILL.md</code></li></ul></div>
-          <div v-if="preview"><h3 class="sm-cap">SKILL.md</h3><pre class="sm-filetext" v-text="preview.content"></pre></div>
+          <div v-if="name"><h3 class="sm-cap">In the Skills table</h3>
+            <div class="jf-create-row">
+              <p class="jf-create-row-name" translate="no">{{ name }}</p>
+              <p class="jf-create-row-desc">{{ form.description.trim() || 'No description yet.' }}</p>
+              <ul role="list"><li v-for="place in rowPlaces" :key="place.id" :title="place.name">
+                <span class="jf-agent-mark sm-ag" :data-a="place.mark" aria-hidden="true">{{ place.initials }}</span><span class="sr-only">{{ place.name }}: </span><jf-status :status="place.state" :label="place.word"></jf-status>
+              </li></ul>
+            </div>
+          </div>
+          <div v-if="payload && targets.length"><h3 class="sm-cap">New files</h3><ul class="jf-create-files"><li v-for="place in targets" :key="place.id"><code translate="no" :title="place.path">{{ homePath(place.path) }}/{{ name }}/SKILL.md</code></li></ul></div>
+          <div v-if="preview"><h3 class="sm-cap">SKILL.md will start like this</h3><pre class="sm-filetext" v-text="preview.content"></pre></div>
           <p v-else-if="previewError" class="state-note err" role="alert">{{ previewError }} <button type="button" class="sm-btn" @click="queuePreview">Retry preview</button></p>
           <p v-else class="sm-hint" role="status">{{ payloadKey ? 'Preparing file preview…' : 'Enter a valid name and description to see the file.' }}</p>
           <p v-for="place in removedPlaces" :key="JSON.stringify([place.id, place.path])" class="state-note" role="status">

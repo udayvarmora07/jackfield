@@ -201,20 +201,38 @@
 .jf-create .jf-editor-place .jf-agent-text { flex: 1; }
 .jf-create .jf-editor-place .jf-agent-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jf-create fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.jf-create fieldset > .sm-label { margin-top: var(--space-5); }
-.jf-create #nf-name { width: 100%; }
-.jf-create-rules { list-style: none; padding: 0; color: var(--mute); }
-.jf-create-rules li { display: flex; align-items: center; gap: var(--space-2); }
+.jf-create fieldset > .sm-label { margin: var(--space-6) 0 var(--space-1); }
+.jf-create fieldset > .sm-hint { margin: 0 0 var(--space-3); }
+.jf-create-intro { max-width: 46rem; margin: var(--space-2) 0 0; color: var(--ink-2); }
+.jf-create .jf-reader-heading { position: static; border-bottom: 0; }
+.jf-create #nf-name { width: 100%; height: var(--touch); font-size: 16px; font-weight: 600; }
+.jf-create-rules { display: grid; gap: var(--space-1); list-style: none; margin: var(--space-3) 0 0; padding: 0; }
 .jf-create-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); margin-block-end: var(--space-4); }
 .jf-create-start .sm-btn { display: grid; justify-items: start; align-content: start; gap: var(--space-1); height: auto; min-height: var(--touch); padding-block: var(--space-3); text-align: start; white-space: normal; }
 .jf-create-start small { font-size: var(--type-cell-size); font-weight: 400; }
 .jf-create-layouts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.jf-create-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-2); }
+.jf-create-cards .sm-btn { display: grid; justify-content: start; justify-items: start; align-content: start; gap: var(--space-1); height: auto; min-height: var(--touch); padding: var(--space-3); border-radius: var(--radius-lg); text-align: start; white-space: normal; }
+.jf-create-cards small { font-size: var(--type-caption-size); font-weight: 400; color: var(--mute); }
+.jf-create-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .jf-create-layouts .sm-btn { min-height: var(--touch); }
 .jf-create-template { display: grid; gap: var(--space-1); margin-block: var(--space-3); }
 .jf-create-confirm { margin-block: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .jf-create-confirm p { margin: 0 0 var(--space-3); }
 .jf-create-confirm button { min-height: var(--touch); margin-inline-end: var(--space-2); }
-.jf-create-preview ul { margin: 0; padding-inline-start: var(--space-4); }
+.jf-create-preview { align-content: start; gap: var(--space-4); padding: var(--space-5) 22px; box-shadow: var(--shadow-panel); }
+.jf-create-preview h2 { margin: 0; font: 600 var(--type-title-banner-size)/var(--type-title-banner-line) var(--font-sans); color: var(--ink); }
+.jf-create-row { padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.jf-create-row-name { color: var(--ink); font-weight: 600; }
+.jf-create-row-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); font-size: var(--type-cell-size); }
+.jf-create-row ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); list-style: none; margin: var(--space-2) 0 0; padding: 0; font-size: var(--type-cell-size); }
+.jf-create-row li { display: flex; align-items: center; gap: var(--space-2); }
+.jf-create-files { list-style: none; margin: 0; padding: 0; }
+.jf-create-files code { color: var(--mute); font-size: var(--type-path-size); }
+.jf-create-desktop-actions { position: sticky; bottom: 0; justify-content: flex-end; padding-top: var(--space-3); border-top: 1px solid var(--line-subtle); background: var(--surface); }
+@media (width >= 900px) {
+  .jf-create-preview { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow: auto; }
+}
 .jf-create-preview pre { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
 .jf-create-phone-actions { display: none; }
 @media (width < 900px) {
