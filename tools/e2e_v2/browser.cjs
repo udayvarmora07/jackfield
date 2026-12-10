@@ -1033,7 +1033,7 @@ async function takeStyleSnapshot(page, label) {
       const places = page.getByRole('complementary', {name:'Save to'});
       const codexRow = places.getByRole('checkbox', {name:/Codex/});
       assert.equal(await codexRow.isChecked(), false);
-      assert.match(await codexRow.locator('..').innerText(), /Different copy/);
+      assert.match(await codexRow.locator('..').innerText(), /Different\n[\s\S]*Has its own version/);
       for (const row of await places.getByRole('checkbox').all()) {
         if (await row.isChecked()) await row.uncheck();
       }

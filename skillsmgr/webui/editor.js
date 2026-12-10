@@ -76,6 +76,24 @@ Jack.feature({
     /* The proposals are written and tested from the saved description, so say so when the field has moved on. */
     editDescUnsaved() { return !!this.edit && this.edit.desc !== this.edit.baseDesc; },
     editDirty() { return !!this.edit && (this.edit.desc !== this.edit.baseDesc || this.edit.body !== this.edit.baseBody || JSON.stringify(this.edit.metadata)!==JSON.stringify(this.edit.baseMetadata)); },
+    /* What Save will write. Every write keeps what it replaced, so the result offers Undo. */
+    editSaveNote() {
+      if (!this.edit) return "";
+      if (this.editError) return this.editError;
+      const { targets } = this.edit;
+      if (!targets.length) return "Choose where to save.";
+      const updates = targets.filter((scope) => this.editPlaces.get(scope)?.copy).length;
+      const adds = targets.length - updates;
+      const parts = [];
+      if (updates) parts.push("updates " + plural(updates, "copy", "copies"));
+      if (adds) parts.push("adds " + (updates ? adds : plural(adds, "copy", "copies")));
+      return `Saving ${join(parts)}. You can undo it.`;
+    },
+    editCompare() {
+      const other = (this.edit?.places || []).filter(({ scope }) => !this.editPlaceChanged(scope) && this.editPlaceDiffers(scope));
+      if (!other.length) return "";
+      return other.length === 1 ? `Compare ${other[0].agent.name}’s version` : "Compare the other versions";
+    },
   },
   methods: {
     /* ----- editing ----- */
@@ -234,6 +252,10 @@ Jack.feature({
     async cancelEdit() {
       if (this.editDirty) return this.openDialog({ title: "Discard your changes?", lines: [`You have unsaved changes to “${this.edit.name}”.`], cancel: "Keep editing", confirm: "Discard changes", danger: true, onConfirm: () => { this.edit = null; this.showSkillView(); } });
       this.edit = null; this.showSkillView(); return null;
+    },
+    editPlaceDiffers(scope) {
+      const copy = this.editPlaces.get(scope)?.copy;
+      return !!copy && copy.hash !== this.edit.copy.hash;
     },
     editPlaceChanged(scope) {
       const place = this.editPlaces.get(scope);

@@ -470,56 +470,65 @@
             <nav aria-label="Breadcrumb"><a href="#/skills">Skills</a><span aria-hidden="true">/</span><a :href="readerHref()" translate="no">{{ edit.name }}</a><span aria-hidden="true">/</span><span aria-current="page">Edit</span></nav>
             <h1 id="h1" tabindex="-1">Editing {{ edit.name }}</h1>
           </div>
-          <span v-if="editDirty" role="status">Unsaved changes</span>
+          <span v-if="editDirty" role="status" class="jf-editor-dirty">Unsaved changes</span>
           <button type="button" class="sm-btn" :disabled="busy" @click="cancelEdit()">Cancel</button>
           <button type="button" class="sm-btn sm-btn--accent" ref="editSave" @click="saveEdit($event)" :aria-disabled="busy ? 'true' : null"
             :disabled="!!editError || !edit.targets.length || !editDirty || editTargetChanged"
-            aria-describedby="jf-editor-save-note">{{ busy ? 'Saving…' : edit.targets.length ? 'Save to ' + plural(edit.targets.length, 'place') : 'Save' }}</button>
+            aria-keyshortcuts="Control+S Meta+S" aria-describedby="jf-editor-save-note">{{ busy ? 'Saving…' : edit.targets.length ? 'Save to ' + plural(edit.targets.length, 'place') : 'Save' }}<kbd class="jf-editor-key" aria-hidden="true">Ctrl S</kbd></button>
         </div>
         <p class="state-note err" v-if="edit.error || editTargetChanged" role="alert">{{ edit.error || 'This skill changed on disk. Open the current copy in another tab to compare before saving.' }}
           <a v-if="editTargetChanged" :href="readerHref()" target="_blank" rel="noopener">Open current copy</a>
         </p>
         <div class="jf-reader-body">
           <article class="jf-reader-document">
-                <label class="ed-label" for="ed-desc">Description</label>
-                <p class="sm-hint" id="edit-desc-hint">Agents read this to decide when to use the skill. One or two plain sentences.</p>
+                <div class="jf-editor-head">
+                  <div><label class="ed-label" for="ed-desc">Description</label>
+                    <p class="sm-hint" id="edit-desc-hint">Agents read this to decide when to use the skill. One or two plain sentences.</p></div>
+                  <p class="ed-ai" v-if="aiOn"><button type="button" id="ed-improve" class="btn btn-line btn-sm" :disabled="busy" :aria-controls="aiPanel && !aiPanelInColumn ? 'jf-ai-dock' : null" @click="openImproveWithAi()">Improve with AI</button>
+                    <button type="button" id="ed-test-desc" class="btn btn-line btn-sm" :disabled="busy" :aria-controls="aiPanel && !aiPanelInColumn ? 'jf-ai-dock' : null" @click="openTestDescription()">Test this description</button></p>
+                </div>
                 <textarea class="ed-input ed-desc" id="ed-desc" rows="3" :value="edit.desc" @input="edit.desc = $event.target.value.replace(/\s*\n\s*/g, ' ')" @keydown.enter.prevent :aria-invalid="editError ? 'true' : null" :aria-describedby="editError ? 'edit-desc-hint ed-err' : 'edit-desc-hint'" :disabled="busy"></textarea>
                 <p class="ed-err" id="ed-err" v-if="editError"><ic name="bad" cls="i-s"></ic>{{ editError }}</p>
                 <p class="ed-hint num" v-else>{{ descCount }} / {{ descMax }}</p>
-                <p class="ed-ai" v-if="aiOn"><button type="button" id="ed-improve" class="btn btn-line btn-sm" :disabled="busy" :aria-controls="aiPanel && !aiPanelInColumn ? 'jf-ai-dock' : null" @click="openImproveWithAi()">Improve with AI</button>
-                  <button type="button" id="ed-test-desc" class="btn btn-line btn-sm" :disabled="busy" :aria-controls="aiPanel && !aiPanelInColumn ? 'jf-ai-dock' : null" @click="openTestDescription()">Test this description</button>
-                  <span class="sm-hint">Proposes rewrites and tests each one. Choosing one fills this field; nothing is saved until you save.</span></p>
+                <p class="sm-hint" v-if="aiOn">Improve with AI proposes rewrites and tests each one. Choosing one fills this field; nothing is saved until you save.</p>
                 <details class="instance-metadata"><summary>Additional metadata</summary><div class="instance-fields"><label v-for="(label, field) in metadataFields" :key="field">{{ label }}<input class="field" v-model="edit.metadata[field]" :disabled="busy"></label></div></details>
-                <h2 class="ed-label">Content</h2>
-                <div class="ed-toolbar">
-                  <div class="ed-tabs seg" role="group" aria-label="Editor view">
-                    <button type="button" :aria-pressed="edit.tab === 'write'" @click="edit.tab = 'write'">Write</button>
-                    <button type="button" :aria-pressed="edit.tab === 'preview'" @click="edit.tab = 'preview'">Preview</button>
+                <div class="jf-editor-head">
+                  <div><h2 class="ed-label">Content</h2>
+                    <p class="sm-hint" id="ed-body-hint">The instructions the agent follows, written in Markdown.</p></div>
+                  <div class="ed-toolbar">
+                    <button type="button" class="btn btn-line btn-sm" v-if="aiOn && edit.tab === 'write'" :disabled="busy || !edit.copy.hash" @click="openAiEdit()">Edit with AI</button>
+                    <div class="ed-tabs seg" role="group" aria-label="Editor view">
+                      <button type="button" :aria-pressed="edit.tab === 'write'" @click="edit.tab = 'write'">Write</button>
+                      <button type="button" :aria-pressed="edit.tab === 'preview'" @click="edit.tab = 'preview'">Preview</button>
+                    </div>
                   </div>
-                  <span class="ed-tools" role="group" aria-label="Markdown formatting" v-if="edit.tab === 'write'">
-                    <button type="button" aria-label="Heading" title="Heading" @click="insertText('## ')">H</button><button type="button" title="Bullet list" @click="insertText('- ')">Bullet list</button><button type="button" title="Numbered list" @click="insertText('1. ')">Numbered list</button><button type="button" aria-label="Bold" title="Bold" @click="wrapText('**')"><b>B</b></button></span>
-                  <button type="button" class="btn btn-line btn-sm" v-if="aiOn && edit.tab === 'write'" :disabled="busy || !edit.copy.hash" @click="openAiEdit()">Edit with AI</button>
                 </div>
-                <template v-if="edit.tab === 'write'"><label class="sr-only" for="ed-body">Instructions</label><textarea class="ed-area" id="ed-body" ref="edbody" spellcheck="true" v-model="edit.body" :disabled="busy"></textarea></template>
+                <div class="ed-toolbar" v-if="edit.tab === 'write'">
+                  <span class="ed-tools" role="group" aria-label="Markdown formatting">
+                    <button type="button" aria-label="Heading" title="Heading" @click="insertText('## ')">H</button><button type="button" title="Bullet list" @click="insertText('- ')">Bullet list</button><button type="button" title="Numbered list" @click="insertText('1. ')">Numbered list</button><button type="button" aria-label="Bold" title="Bold" @click="wrapText('**')"><b>B</b></button></span>
+                </div>
+                <template v-if="edit.tab === 'write'"><label class="sr-only" for="ed-body">Instructions</label><textarea class="ed-area" id="ed-body" ref="edbody" spellcheck="true" v-model="edit.body" :disabled="busy" aria-describedby="ed-body-hint"></textarea>
+                  <p class="sm-hint" v-if="aiOn">Select some text first to have AI change only that part.</p></template>
                 <div class="doc" style="margin-top:20px" v-else v-html="renderDoc(edit.body)"></div>
           </article>
-          <aside class="jf-reader-details jf-editor-places" aria-labelledby="jf-editor-places-title">
+          <aside class="jf-reader-details jf-reader-card jf-editor-places" aria-labelledby="jf-editor-places-title">
             <div><h2 id="jf-editor-places-title">Save to</h2>
-              <p class="sm-hint">Selected places receive the edited content. New copies include the supporting files from the copy you’re editing.</p>
+              <p class="sm-hint">Every ticked place gets this version. New copies also get the supporting files.</p>
             </div>
             <label v-for="place in edit.places" :key="place.scope" class="jf-editor-place">
               <input type="checkbox" class="sm-check" :value="place.scope" v-model="edit.targets" :disabled="busy || (editPlaceChanged(place.scope) && !edit.targets.includes(place.scope))">
               <span>
-                <span class="jf-editor-place-heading"><jf-agent :agent="place.agent"></jf-agent>
-                  <jf-status v-if="!editPlaceChanged(place.scope) && !place.copy" status="missing"></jf-status></span>
+                <span class="jf-editor-place-heading" :title="place.agent.path"><jf-agent :agent="{ ...place.agent, path: '' }"></jf-agent>
+                  <template v-if="!editPlaceChanged(place.scope)"><jf-status v-if="!place.copy" status="missing"></jf-status>
+                    <jf-status v-else-if="editPlaceDiffers(place.scope)" status="different" label="Different"></jf-status>
+                    <jf-status v-else status="on" label="Same copy"></jf-status></template></span>
                 <small v-if="editPlaceChanged(place.scope)">This place changed on disk.</small>
-                <template v-else-if="!place.copy">
-                  <span class="sm-hint">{{ edit.targets.includes(place.scope) ? 'A new copy will be added here.' : 'No copy here. Tick to add one.' }}</span>
-                </template>
-                <small v-else-if="editPlaces.get(place.scope).copy.hash !== edit.copy.hash">Different copy. Selecting it replaces its description, instructions and editable metadata.</small>
+                <span v-else-if="!place.copy" class="sm-hint">{{ edit.targets.includes(place.scope) ? 'A new copy will be added here.' : 'No copy here. Tick to add one.' }}</span>
+                <small v-else-if="editPlaceDiffers(place.scope)">Has its own version. Selecting it replaces its description, instructions and editable metadata.</small>
+                <span v-else class="sm-hint">{{ edit.targets.includes(place.scope) ? 'Will be updated.' : 'Stays as it is.' }}</span>
               </span>
             </label>
-            <p id="jf-editor-save-note" class="sm-hint">{{ editError || (edit.targets.length ? plural(edit.targets.length, 'place') + ' selected.' : 'Choose where to save.') }}</p>
+            <p id="jf-editor-save-note" class="sm-hint">{{ editSaveNote }} <a v-if="editCompare && !editError" :href="readerHref()" target="_blank" rel="noopener">{{ editCompare }}<span class="sr-only"> (opens in a new tab)</span></a></p>
           </aside>
         </div>
       </div>

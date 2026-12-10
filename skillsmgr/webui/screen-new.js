@@ -314,7 +314,7 @@ window.Jackfield.register((app) => {
               @click="$emit('ai', { name: form.name, description: form.description, body: form.body, scope: selected[0] })">{{ aiOn ? 'Create with AI or add metadata' : 'Add metadata' }}<svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
           </fieldset>
         </form>
-        <aside class="jf-reader-details jf-create-preview" aria-label="What will be created">
+        <aside class="jf-reader-details jf-reader-card jf-create-preview" aria-label="What will be created">
           <div><h2>What will be created</h2><p class="sm-hint">Nothing is written until you press Create.</p></div>
           <div v-if="name"><h3 class="sm-cap">In the Skills table</h3><p translate="no">{{ name }}</p></div>
           <div v-if="payload && targets.length"><h3 class="sm-cap">New files</h3><ul><li v-for="place in targets" :key="place.id"><code translate="no" :title="place.path">{{ homePath(place.path) }}/{{ name }}/SKILL.md</code></li></ul></div>
