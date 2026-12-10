@@ -60,7 +60,7 @@
   };
 
   const AiCompare = {
-    props: { reviewId: String, example: String },
+    props: { reviewId: String, example: String, summary: String },
     mixins: [confirmedRequest("/api/ai/compare-edit")],
     data() { return { cases: [{ prompt: this.example || "", contains: "", not_contains: "" }], without: false, comparisonModel: "", trials: 3 }; },
     computed: {
@@ -97,7 +97,7 @@
       },
     },
     template: `<details class="tp-more">
-      <summary>Compare outputs with AI</summary>
+      <summary>{{ summary || 'Compare outputs with AI' }}</summary>
       <p class="tp-fine">Compare the same requests with each version supplied as instructions. Use the trigger test to check skill selection.</p>
       <fieldset class="instance-metadata" v-for="(row, i) in cases" :key="i" :disabled="busy">
         <legend>Test request {{ i + 1 }}</legend>
@@ -154,9 +154,10 @@
     },
     template: `
     <section v-if="reviewId" class="ai-brief" aria-label="AI briefing">
-      <div class="tp-panel-h"><h3>Explain with AI <small class="tp-count">your own key · advisory</small></h3>
-        <a v-if="configured===false" class="btn btn-line btn-sm" href="#/settings">Set up AI</a>
-        <button v-else-if="!estimate && !brief" class="btn btn-line btn-sm" :disabled="busy || configured===null" @click="run(true)">Explain this change</button></div>
+      <div class="ai-card-h"><h3>Explain with AI</h3><span class="ai-badge">Your AI service · advisory</span></div>
+      <p class="tp-fine">A plain-words summary of what this {{ kind === 'update' ? 'update changes' : 'skill does' }} and what it lets the skill do. Every claim must quote the file it names.</p>
+      <a v-if="configured===false" class="sm-btn ai-wide" href="#/settings">Set up AI</a>
+      <button v-else-if="!estimate && !brief" type="button" class="sm-btn ai-wide" :disabled="busy || configured===null" @click="run(true)">Explain with AI</button>
       <p v-if="error" class="v2-tool-error" role="alert">{{ error }}</p>
       <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working…</p>
       <ai-confirm v-if="estimate" :estimate="estimate" :busy="busy" label="" small send="Send and explain" @send="run(false)" @cancel="estimate=null">

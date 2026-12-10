@@ -4879,20 +4879,20 @@ async function takeStyleSnapshot(page, label) {
         await page.getByLabel('Skill ID', {exact:true}).fill('fixture/switch/skill');
         await page.getByRole('button', {name:'Fetch for review', exact:true}).click();
         const review = page.getByRole('region', {name:'Review before installing'});
-        await review.getByText('switch-fixture-review', {exact:true}).waitFor();
+        await review.getByText('switch-fixture-review', {exact:true}).waitFor({state:'attached'});
         assert.equal(await review.getByRole('heading', {name:/^Explain with AI/}).count(), expected, `install review, AI ${on}`);
 
         await go('advanced/source-update');
-        const copy = page.getByRole('combobox', {name:'Exact instance', exact:true});
-        const option = copy.locator('option', {hasText:name}).first();
-        await option.waitFor({state:'attached'});
-        await copy.selectOption(await option.getAttribute('value'));
+        // One copy of this skill exists, so choosing the skill chooses its copy.
+        const skill = page.getByRole('combobox', {name:'Skill', exact:true});
+        await skill.locator('option', {hasText:name}).first().waitFor({state:'attached'});
+        await skill.selectOption(name);
         await page.getByLabel('Candidate folder', {exact:true}).setInputFiles(candidate);
         await page.getByRole('button', {name:'Review candidate', exact:true}).click();
         const update = page.getByRole('region', {name:'Review candidate'});
-        await update.getByRole('heading', {name:/^Changes/}).first().waitFor();
+        await update.getByRole('heading', {name:/files? changes?\.$/}).first().waitFor();
         assert.equal(await update.getByRole('heading', {name:/^Explain with AI/}).count(), expected, `update briefing, AI ${on}`);
-        assert.equal(await update.getByText('Compare outputs with AI', {exact:true}).count(), expected, `update comparison, AI ${on}`);
+        assert.equal(await update.locator('summary', {hasText:'Test old vs new with AI'}).count(), expected, `update comparison, AI ${on}`);
       }
     } finally {
       await page.unroute(match, intercept);
@@ -4929,15 +4929,15 @@ async function takeStyleSnapshot(page, label) {
       await page.getByText('Fixture warning text', {exact:false}).first().waitFor();
 
       await go('advanced/source-update');
-      const copy = page.getByRole('combobox', {name:'Exact instance', exact:true});
-      const option = copy.locator('option', {hasText:name}).first();
-      await option.waitFor({state:'attached'});
-      await copy.selectOption(await option.getAttribute('value'));
+      const skill = page.getByRole('combobox', {name:'Skill', exact:true});
+      await skill.locator('option', {hasText:name}).first().waitFor({state:'attached'});
+      await skill.selectOption(name);
       await page.getByLabel('Candidate folder', {exact:true}).setInputFiles(candidate);
       await page.getByRole('button', {name:'Review candidate', exact:true}).click();
       const update = page.getByRole('region', {name:'Review candidate'});
-      await update.locator('details summary', {hasText:'SKILL.md'}).click();
+      // The first changed file is open on arrival.
       const diff = update.locator('.tp-diff');
+      await diff.waitFor();
       assert.equal(await diff.locator('span.add', {hasText:'+New step.'}).count(), 1);
       assert.equal(await diff.locator('span.del', {hasText:'-Old step.'}).count(), 1);
       const shown = await diff.innerText();

@@ -210,6 +210,15 @@
 .v2-tools .tp-danger { color: var(--bad); }
 .tp-plan a, .tp-done a { color: var(--accent); text-underline-offset: 3px; }
 
+/* Update from folder: choose the copy, then the folder. */
+.tp-short { max-width: 320px; }
+.tp-radios { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; border: 0; }
+.tp-radios legend { padding: 0 0 4px; font-size: var(--fs-small); font-weight: 600; }
+.tp-radios .tp-check { flex-wrap: wrap; font-weight: 400; color: var(--ink); }
+.tp-path { color: var(--mute); overflow-wrap: anywhere; min-width: 0; }
+.tp-file { cursor: pointer; }
+.tp-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* Compact tables; on phones each row stacks. */
 .tp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
 .tp-table th { padding: 8px 10px; text-align: left; color: var(--mute); font-size: var(--fs-small); font-weight: 600; border-bottom: 1px solid var(--line); }
@@ -327,7 +336,12 @@
 .ai-cand { display: grid; gap: 8px; padding: 16px 0; border-top: 1px solid var(--line); }
 .ai-cand h3 { display: flex; gap: 12px; align-items: center; font-size: var(--fs-body); }
 .ai-conflict { display: grid; gap: 4px; padding: 12px; border-left: 3px solid var(--line); background: var(--raise); border-radius: var(--radius-md); }
-.ai-brief { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.ai-brief { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.ai-card-h { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.v2-tools .ai-card-h h3 { margin: 0; }
+.ai-badge { padding: 3px 10px; border-radius: var(--radius-sm); background: var(--raise); color: var(--ink-2); font-size: var(--fs-caption); font-weight: 600; }
+.ai-wide { width: 100%; }
+.ai-brief > details > summary { justify-content: center; min-height: var(--control); padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .ai-brief h3 { font-size: var(--fs-body); }
 .ai-brief h4 { font-size: var(--fs-ui); margin-top: 8px; }
 .ai-brief-body { display: grid; gap: 6px; }

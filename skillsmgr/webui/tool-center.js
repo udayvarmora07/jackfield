@@ -76,6 +76,16 @@
     });
     return { columns: columns.length ? columns : [''], rows };
   };
+  /* One row of a source-update review, in plain words. Added and removed files carry no diff. */
+  const changeRow = (change) => {
+    if (change.status === 'added') return { ...change, label: 'New', tone: 'ok', note: Number.isFinite(change.bytes) ? plural(change.bytes, 'byte') : '', said: change.path + ' is new' };
+    if (change.status === 'removed') return { ...change, label: 'Goes away', tone: 'warn', note: 'kept in the snapshot', said: change.path + ' goes away' };
+    const marks = (change.diff || []).slice(2).map((line) => line[0]);
+    const added = marks.filter((mark) => mark === '+').length, removed = marks.filter((mark) => mark === '-').length;
+    const counted = !change.line_ending_only && !change.diff_truncated && marks.length > 0;
+    return { ...change, label: 'Changed', tone: 'ok', note: counted ? `+${added} −${removed}` : (change.explanation || ''),
+      said: change.path + ' changes' + (counted ? ` (${plural(added, 'line')} added, ${removed} removed)` : '') };
+  };
   /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
   const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
   const alwaysAvailable = window.SkillsV2Model.toolAlwaysAvailable;
@@ -95,7 +105,7 @@
       doctorReport:null,doctorDetailsOpen:false,
       documentBaseline:null,baselineRaw:null,baselineError:'',baselineMessage:'',baselineSaving:false,discoveryName:'',
       systemDark:matchMedia('(prefers-color-scheme: dark)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, prefs:Prefs.choices,preferenceLabels:PREFERENCE_LABELS,
-      profileFilter:'',profileExtra:'',chosen:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('historyName',''),externalScan:SCAN_MODES.includes(stored('externalScan','off'))?stored('externalScan','off'):'off',historyScope:stored('historyScope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
+      profileFilter:'',profileExtra:'',chosen:'',sourceName:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('historyName',''),externalScan:SCAN_MODES.includes(stored('externalScan','off'))?stored('externalScan','off'):'off',historyScope:stored('historyScope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
     };
        },
     computed:{
@@ -178,6 +188,15 @@
         const named=[...places].slice(0,8).map(([name,list])=>name+' in '+join(list)).join('; ');
         return places.size>8?named+'; and '+plural(places.size-8,'more skill'):named;},
       planBlockers(){const named=state=>(this.profilePreview?.members||[]).filter(m=>m.state===state).map(m=>m.name);return {missing:named('missing'),different:named('divergent')};},
+      sourceNames(){const q=this.copyFilter.trim().toLowerCase();const names=this.skillNames.filter(n=>!q||n.toLowerCase().includes(q)).slice(0,200);
+        return this.sourceName&&!names.includes(this.sourceName)?[this.sourceName,...names]:names;},
+      sourceCopies(){return this.records.map((r,i)=>({r,i})).filter(c=>c.r.name===this.sourceName);},
+      folderLabel(){if(!this.files.length)return 'No folder chosen';const folder=String(this.files[0].webkitRelativePath||'').split('/')[0];
+        return (folder?folder+'/ · ':'')+plural(this.files.length,'file');},
+      changeRows(){return (this.sourceReview?.comparison?.changed_files||[]).map(changeRow);},
+      changeSaid(){const said=this.changeRows.slice(0,6).map(row=>row.said);if(this.changeRows.length>6)said.push(plural(this.changeRows.length-6,'more file')+' below');return said.length?said.join(', ')+'.':'';},
+      sourceRisks(){return this.sourceReview?.risk?(this.sourceReview.risk.findings||[]):null;},
+      snapshotRows(){const s=this.snapshots;return !s?null:Array.isArray(s)?s:s.snapshots||[];},
       templateLines(){return String(this.templatePreview?.body||'').replace(/\r?\n$/,'').split(/\r?\n/);},
       reviewName(){const r=this.review?.registry||{};return r.slug||String(r.id||'').split('/').pop()||'skill';},
       riskCount(){const risk=this.review?.inspection?.risk;return risk?(risk.findings||[]).length:null;},
@@ -246,9 +265,9 @@
         this.$nextTick(this.revealActiveTool);
         if (page) this.loadPageEvidence(page);
       }}, target(){this.sequence++;this.retireSource();
-      this.snapshots=null;
+      this.snapshots=null;this.readEarlierVersions();
       }, chosen(){this.sequence++;this.retireSource();
-      this.snapshots=null;
+      this.snapshots=null;this.readEarlierVersions();
       }, historyName(v){Prefs.write('historyName',v)}, historyScope(v){Prefs.write('historyScope',v)}},
     methods:{
       ...window.SkillsV2Model.scopeMethods,
@@ -263,6 +282,7 @@
         if (page === 'profiles') this.loadCatalog();
         if (page === 'templates') { this.loadTemplates(); this.pickTemplate(''); }
         if (page === 'profiles') this.openProfiles();
+        if (page === 'source-update') this.readEarlierVersions();
         if (page === 'quality') {
           this.loadProjectRoots();
           this.loadQuality();
@@ -556,6 +576,10 @@
       this.sourceTarget={name:t.name,scope:t.scope,path:t.physical_path||t.path};
       this.sourceReview=r;
       this.sourceSuccess=null},
+      readEarlierVersions(){if(this.page==='source-update'&&this.selectedWritable)this.loadSnapshots();},
+      pickSourceSkill(name){this.sourceName=name;const copies=this.sourceCopies;this.chosen=copies.length===1?String(copies[0].i):'';},
+      markOf(scope){return window.SkillsV2Model.agentMark(scope,this.scopeLabel(scope)).mark;},
+      homePath(path){return window.SkillsV2Model.homePath(path);},
       async loadSnapshots(){const t=this.selected;
       if(!t)return;
       await this.read('/api/source-updates/snapshots?name='+enc(t.name)+'&scope='+enc(t.scope)+'&target_path='+enc(t.physical_path||t.path),'snapshots')},
@@ -577,6 +601,7 @@
       await this.task(async()=>{this.sourceSuccess=await post('/api/source-updates/reviews/'+enc(this.sourceReview.review_id)+'/commit',{name:t.name,scope:t.scope,target_path:t.path,approve:true});
       this.sourceReview=null;
       this.trust=false;
+      this.snapshots=null;this.readEarlierVersions();
       this.$emit('changed')})},
       async loadHistory(){const n=++this.sequence;
       const name=this.historyName;
@@ -1229,51 +1254,67 @@ ${scanPanel('(review.inspection||{}).external_scan')}
 
       <template v-else-if="page==='source-update'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">Replace one exact copy of a skill with a newer folder, after reviewing every change. A snapshot of the whole folder is kept so you can roll back.</p>
+        <p class="lede">Replace one copy of a skill with a newer version from a folder, for example one you pulled from your team’s repository. You see every file that changes first.</p>
         <ol class="tp-steps">
-          <li :class="{done: !!selected}">
-            <h2>Choose the copy to update</h2>
-            <template v-if="!target"><label class="sr-only" for="tp-source-filter">Filter copies</label><input id="tp-source-filter" class="field" type="search" v-model="copyFilter" placeholder="Filter by skill or agent" autocomplete="off" :disabled="busy||!!sourceReview">
-            <select class="field" aria-label="Exact instance" v-model="chosen" :disabled="busy||!!sourceReview"><option value="">{{ copyFilter ? 'Choose one of ' + fmtN(copyChoices.length) + (copyChoices.length === 200 ? '+' : '') + ' matches' : 'Choose a copy' }}</option><option v-for="c in copyChoices" :value="String(c.i)" :key="c.i">{{c.r.name}} ({{scopeLabel(c.r.scope)}})</option></select></template>
-            <p v-if="selected" class="tp-target"><strong class="tp-mono">{{selected.name}}</strong> in {{scopeLabel(selected.scope)}}<small class="tp-mono">{{selected.physical_path||selected.path}}</small></p>
-            <p v-if="selected && !selectedWritable" class="v2-tool-error">This copy can't be written by the app. Choose a copy in a writable folder.</p>
+          <li>
+            <h2 class="tp-step-h">Which copy to update</h2>
+            <template v-if="!target">
+              <div v-if="skillNames.length>50" class="tp-field tp-short"><label for="tp-source-filter">Filter skills</label><input id="tp-source-filter" class="field" type="search" v-model="copyFilter" autocomplete="off" :disabled="busy||!!sourceReview"></div>
+              <div class="tp-field tp-short"><label for="tp-source-skill">Skill</label><select id="tp-source-skill" class="field" :value="sourceName" @change="pickSourceSkill($event.target.value)" :disabled="busy||!!sourceReview"><option value="">Choose a skill</option><option v-for="n in sourceNames" :key="n" :value="n">{{n}}</option></select></div>
+              <fieldset v-if="sourceName" class="tp-radios" :disabled="busy||!!sourceReview"><legend>Copy</legend>
+                <label v-for="c in sourceCopies" :key="c.i" class="tp-check"><input type="radio" name="tp-source-copy" :value="String(c.i)" v-model="chosen"><span class="agm" :data-a="markOf(c.r.scope)" aria-hidden="true"></span><span>{{scopeLabel(c.r.scope)}}</span><span class="tp-mono tp-path">{{homePath(c.r.physical_path||c.r.path)}}</span></label>
+              </fieldset>
+            </template>
+            <p v-else-if="selected" class="tp-target"><strong class="tp-mono">{{selected.name}}</strong> in {{scopeLabel(selected.scope)}}<small class="tp-mono">{{homePath(selected.physical_path||selected.path)}}</small></p>
+            <p v-if="selected && !selectedWritable" class="v2-tool-error">This copy can’t be written by the app. Choose a copy in a writable folder.</p>
+            <p class="tp-fine">Only this one copy changes. To bring the others along afterwards, make them match from the Skills table.</p>
           </li>
-          <li :class="{done: !!sourceReview}" v-if="selectedWritable">
-            <h2>Pick the new folder, or roll back</h2>
-            <form v-if="!sourceReview" class="tp-stack" @submit.prevent="prepareSource">
-              <label class="tp-drop tp-drop-sm"><input type="file" class="sr-only" webkitdirectory directory multiple aria-label="Candidate folder" @change="files=Array.from($event.target.files)"><b>{{ files.length ? files.length+' files selected' : 'Choose candidate folder' }}</b></label>
-              <div class="tp-acts"><button class="btn btn-ink" :disabled="busy||!files.length">Review candidate</button><button type="button" class="btn btn-soft" @click="loadSnapshots">Show snapshots</button></div>
+          <li v-if="selectedWritable">
+            <h2 class="tp-step-h">Choose the newer folder and review it</h2>
+            <form v-if="!sourceReview" class="tp-acts" @submit.prevent="prepareSource">
+              <label class="sm-btn tp-file"><input type="file" class="sr-only" webkitdirectory directory multiple aria-label="Candidate folder" @change="files=Array.from($event.target.files)">Choose a folder…</label>
+              <span class="tp-mono tp-fine">{{folderLabel}}</span>
+              <button class="sm-btn" :disabled="busy||!files.length">Review candidate</button>
             </form>
-            <div v-if="snapshots && !sourceReview">
-              <p v-if="!(Array.isArray(snapshots)?snapshots:snapshots.snapshots||[]).length" class="tp-empty">No snapshots kept for this copy yet.</p>
-              <ul class="tp-rows"><li class="v2-tool-row" v-for="s in (Array.isArray(snapshots)?snapshots:snapshots.snapshots||[])" :key="s.snapshot_id"><span class="tp-row-main"><strong>{{when(s.created_at)}}</strong><small v-if="s.provenance">{{provenanceLabel(s.provenance)}}</small><small class="tp-mono">{{s.snapshot_id}}</small></span><span class="tp-acts"><span v-if="s.available===false" class="pill off">Unavailable</span><button class="btn btn-line btn-sm" :disabled="busy||s.available===false" @click="snapshotReview(s)">Review rollback</button></span></li></ul>
-            </div>
+            <details v-if="!sourceReview" class="tp-more">
+              <summary>Earlier versions of this copy<template v-if="snapshotRows"> ({{snapshotRows.length}})</template></summary>
+              <p v-if="!snapshotRows" class="tp-acts"><button type="button" class="sm-btn" @click="loadSnapshots">Read earlier versions</button></p>
+              <p v-else-if="!snapshotRows.length" class="tp-empty">No snapshots kept for this copy yet.</p>
+              <ul v-else class="tp-rows"><li class="v2-tool-row" v-for="s in snapshotRows" :key="s.snapshot_id"><span class="tp-row-main"><strong>{{when(s.created_at)}}</strong><small v-if="s.provenance">{{provenanceLabel(s.provenance)}}</small><small class="tp-mono">{{s.snapshot_id}}</small></span><span class="tp-acts"><span v-if="s.available===false" class="pill off">Unavailable</span><button type="button" class="sm-btn" :disabled="busy||s.available===false" @click="snapshotReview(s)">Review rollback</button></span></li></ul>
+            </details>
+            <section v-if="sourceReview" class="tp-review" aria-label="Review candidate">
+              <div><h3>{{changeRows.length ? plural(changeRows.length,'file') + (changeRows.length===1 ? ' changes.' : ' change.') : 'No file changes.'}}</h3>
+                <p class="tp-fine">{{changeRows.length ? changeSaid : 'There is nothing to apply.'}} This review expires {{when(sourceReview.review_expires_at)}}.</p></div>
+              <table v-if="changeRows.length" class="tp-table tp-rowcards tp-boxed" role="table" aria-label="Files that change">
+                <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">File</th><th role="columnheader" scope="col">Change</th></tr></thead>
+                <tbody role="rowgroup"><tr v-for="row in changeRows" :key="row.path" role="row"><td role="cell"><span class="tp-mono">{{row.path}}</span></td><td role="cell"><span :class="['pill', row.tone]">{{row.label}}</span> {{row.note}}</td></tr></tbody>
+              </table>
+              <template v-for="(change,i) in changeRows" :key="'d'+change.path">
+                <details v-if="(change.diff||[]).length" class="tp-more" :open="i<1"><summary><span class="tp-mono">{{change.path}}</span><span v-if="change.diff_truncated" class="tp-count"> · diff truncated</span></summary><pre class="tp-diff"><span v-for="(line,n) in change.diff" :key="n" :class="diffTone(line,n)">{{line}}</span></pre></details>
+              </template>
+              <p class="tp-checks-row"><span :class="['pill', sourceReview.validation && sourceReview.validation.valid ? 'ok':'bad']">{{sourceReview.validation && sourceReview.validation.valid ? 'Valid' : 'Blocked'}}</span> {{sourceReview.validation && sourceReview.validation.valid ? 'Still a valid skill.' : 'This change can’t be applied.'}}</p>
+              <p class="tp-checks-row"><span :class="['pill', !sourceRisks ? 'off' : sourceRisks.length ? 'warn' : 'ok']">{{!sourceRisks ? 'Risk not checked' : sourceRisks.length ? plural(sourceRisks.length,'risk finding') : 'Nothing risky found'}}</span> {{(sourceReview.risk||{}).policy||'Risk findings are evidence, not a safety verdict.'}}</p>
+              <p v-for="(f,i) in (sourceRisks||[]).slice(0,50)" :key="i" class="tp-issue warn"><b v-if="f.kind">{{human(f.severity||'')}} · {{human(f.kind)}}</b> {{f.why||f.message||f}} <span v-if="f.evidence" class="tp-mono">{{f.evidence}}</span></p>
+              <p v-for="(issue,i) in ((sourceReview.validation||{}).errors||[])" :key="'e'+i" class="tp-issue bad">{{issue.message||issue}}</p>
+              <p v-for="(issue,i) in ((sourceReview.validation||{}).warnings||[])" :key="'w'+i" class="tp-issue warn">Warning: {{issue.message||issue}}</p>
+${scanPanel('sourceReview.external_scan')}
+              <ai-briefing v-if="aiOn && ((sourceReview.comparison||{}).changed_files||[]).length" kind="update" :review-id="sourceReview.review_id"></ai-briefing>
+              <section v-if="aiOn && sourceReview.review_state==='pending' && sourceReview.validation?.valid" class="ai-brief" aria-labelledby="tp-ai-test">
+                <div class="ai-card-h"><h3 id="tp-ai-test">Test old vs new with AI</h3><span class="ai-badge">Your AI service</span></div>
+                <p class="tp-fine">Runs the same requests with each version as instructions. Repeats show whether a difference holds up.</p>
+                <ai-compare v-if="aiOn" :key="sourceReview.review_id" :review-id="sourceReview.review_id" summary="Test old vs new with AI"></ai-compare>
+              </section>
+              <details class="tp-more"><summary>Review ID, hashes and raw evidence</summary>
+                <dl class="tp-dl"><dt>Review ID</dt><dd><code>{{sourceReview.review_id||'not persisted'}}</code></dd><dt>Current tree</dt><dd><code>{{sourceReview.current_hash||'Not returned'}}</code></dd><dt>Candidate tree</dt><dd><code>{{sourceReview.candidate_hash||'Not returned'}}</code></dd></dl>
+                <pre>{{pretty(sourceReview)}}</pre>
+              </details>
+            </section>
           </li>
           <li v-if="sourceReview">
-            <h2>Review and apply</h2>
-            <section class="card tp-panel" aria-label="Review candidate">
-              <header class="tp-panel-h"><div><p>Review {{sourceReview.review_id||'not persisted'}} · expires {{when(sourceReview.review_expires_at)}}</p></div><span :class="['pill', sourceReview.validation && sourceReview.validation.valid ? 'ok':'bad']">{{sourceReview.validation && sourceReview.validation.valid ? 'Valid' : 'Blocked'}}</span></header>
-              <h3>Changes <span class="tp-count">{{plural(((sourceReview.comparison||{}).changed_files||[]).length,'file')}}</span></h3>
-              <p v-if="!((sourceReview.comparison||{}).changed_files||[]).length" class="tp-empty">No file changes — nothing to apply.</p>
-              <details v-for="change in ((sourceReview.comparison||{}).changed_files||[])" :key="change.path" class="tp-more"><summary><span :class="['tp-chg', change.status]">{{human(change.status)}}</span> <span class="tp-mono">{{change.path}}</span><span v-if="change.diff_truncated" class="tp-count"> · diff truncated</span></summary><p class="tp-fine">{{change.explanation}}</p><pre v-if="(change.diff||[]).length" class="tp-diff"><span v-for="(line,i) in change.diff" :key="i" :class="diffTone(line,i)">{{line}}</span></pre></details>
-              <ai-briefing v-if="aiOn && ((sourceReview.comparison||{}).changed_files||[]).length" kind="update" :review-id="sourceReview.review_id"></ai-briefing>
-              <ai-compare v-if="aiOn && sourceReview.review_state==='pending' && sourceReview.validation?.valid" :key="sourceReview.review_id" :review-id="sourceReview.review_id"></ai-compare>
-              <template v-if="((sourceReview.validation||{}).errors||[]).length || ((sourceReview.validation||{}).warnings||[]).length"><h3>Validation</h3>
-              <p v-for="(issue,i) in ((sourceReview.validation||{}).errors||[])" :key="'e'+i" class="tp-issue bad">{{issue.message||issue}}</p>
-              <p v-for="(issue,i) in ((sourceReview.validation||{}).warnings||[])" :key="'w'+i" class="tp-issue warn">Warning: {{issue.message||issue}}</p></template>
-              <h3>Advisory risk</h3>
-              <p class="tp-fine">{{(sourceReview.risk||{}).policy||'Risk findings are evidence, not a safety verdict.'}}</p>
-              <p v-for="(f,i) in ((sourceReview.risk||{}).findings||[])" :key="i" class="tp-issue warn">{{f.message||f}}</p>
-${scanPanel('sourceReview.external_scan')}
-              <h3>Recovery</h3>
-              <p class="tp-fine">The whole folder is snapshotted before replacement. On/off state after applying: {{sourceReview.activation_preserved ? (sourceReview.resulting_disabled ? 'off' : 'on') : 'not confirmed'}}.</p>
-              <dl class="tp-dl"><dt>Current tree</dt><dd><code>{{sourceReview.current_hash||'Not returned'}}</code></dd><dt>Candidate tree</dt><dd><code>{{sourceReview.candidate_hash||'Not returned'}}</code></dd></dl>
-              <details class="tp-more"><summary>Raw review evidence</summary><pre>{{pretty(sourceReview)}}</pre></details>
-              <div class="tp-confirm">
-                <label class="tp-check"><input type="checkbox" v-model="trust"> I approve this exact reviewed change</label>
-                <span class="tp-acts"><button class="btn btn-ink" :disabled="busy||!trust||sourceReview.review_state!=='pending'||!sourceReview.validation||sourceReview.validation.valid!==true||!((sourceReview.comparison||{}).changed_files||[]).length" @click="applySource">Apply reviewed change</button><button class="btn btn-soft" :disabled="busy" @click="cancelSource">Cancel review</button></span>
-              </div>
-            </section>
+            <h2 class="tp-step-h">Apply</h2>
+            <label class="tp-check tp-trust"><input type="checkbox" v-model="trust"> I approve this exact reviewed change</label>
+            <div class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" :disabled="busy||!trust||sourceReview.review_state!=='pending'||!sourceReview.validation||sourceReview.validation.valid!==true||!((sourceReview.comparison||{}).changed_files||[]).length" @click="applySource">Replace the {{scopeLabel((sourceTarget||selected||{}).scope)}} copy</button><button type="button" class="sm-btn" :disabled="busy" @click="cancelSource">Cancel review</button></div>
+            <p class="tp-fine">A full copy of the folder as it is now is kept first, so you can roll back. On or off after applying: {{sourceReview.activation_preserved ? (sourceReview.resulting_disabled ? 'off' : 'on') : 'not confirmed'}}.</p>
           </li>
         </ol>
         <section v-if="sourceSuccess" class="card tp-panel" aria-live="polite"><header class="tp-panel-h"><div><h2>Change applied</h2><p>A snapshot of the previous folder was kept.</p></div><span class="pill ok">Done</span></header><details class="tp-more"><summary>Details</summary><pre>{{pretty(sourceSuccess)}}</pre></details></section>
