@@ -100,7 +100,7 @@
 .sm-textarea{display:block;width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:400 15px/1.55 var(--font-sans);resize:vertical}
 .sm-textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
 .sm-textarea--file{font:400 13px/1.7 var(--font-mono);padding:16px 18px}
-.sm-checkbox{width:18px;height:18px;margin:0;accent-color:var(--accent);flex:none}
+.sm-checkbox,.sm-check{width:18px;height:18px;margin:0;accent-color:var(--accent);flex:none}
 .sm-rule{display:flex;align-items:center;gap:8px;font:400 13px/1.5 var(--font-sans);color:var(--mute)}
 .sm-rule.is-ok{color:var(--ink-2)}.sm-rule.is-ok svg{color:var(--accent)}
 .sm-rule.is-fail{color:var(--bad)}
@@ -204,14 +204,14 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 .sm-preview__name.is-gone{color:var(--mute);text-decoration:line-through}
 .sm-preview__cell{height:32px;display:grid;place-items:center;border-top:1px solid var(--line-subtle)}
 .sm-preview__cell.is-leaving{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line-subtle) 5px 7px)}
-.sm-root.dark .sm-preview__cell.is-leaving{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line) 5px 7px)}
+:root[data-theme="dark"] .sm-preview__cell.is-leaving{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line) 5px 7px)}
 .sm-preview__dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .sm-preview__cell.is-leaving .sm-preview__dot{background:var(--mark-faint)}
 .sm-preview__dash{width:8px;height:1.5px;background:var(--mute)}
 
 /* Sheet: the side panel's content on phones */
 .sm-sheet-scrim{position:fixed;inset:0;z-index:7;display:flex;align-items:flex-end;background:rgba(25,25,23,.34)}
-.sm-root.dark .sm-sheet-scrim{background:rgba(0,0,0,.6)}
+:root[data-theme="dark"] .sm-sheet-scrim{background:rgba(0,0,0,.6)}
 .sm-sheet{width:100%;max-height:86vh;overflow:auto;box-sizing:border-box;padding:12px 20px 24px;background:var(--surface);border-radius:var(--radius-xl) var(--radius-xl) 0 0;box-shadow:var(--shadow-toast)}
 .sm-sheet__grab{display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 14px}
 

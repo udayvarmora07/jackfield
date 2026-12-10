@@ -78,7 +78,7 @@
 .tp-inline { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .tp-inline > .field, .tp-inline > .tp-field { flex: 1 1 220px; }
 .tp-check { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: var(--fs-ui); font-weight: 600; cursor: pointer; }
-.tp-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); flex: none; }
+.tp-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
 .tp-checks { display: flex; flex-wrap: wrap; gap: 12px 22px; }
 .tp-filter { max-width: 320px; }
 
