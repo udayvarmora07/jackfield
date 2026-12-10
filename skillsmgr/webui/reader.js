@@ -19,7 +19,7 @@ Jack.feature({
     return { historyGen: 0, readCopyPath: "", readCopyScope: "", readCopyName: "", skillHistoryError: "", skillHistory: [],
       bodies: {}, bodyInflight: {}, bodyErrors: {}, highlight: true, compareWith: "", leadOpen: false,
       readerResult: null, readerGeneration: 0, readerSnapshots: [], readerSnapshotsError: "", readerSnapshotsGeneration: 0,
-      readerEvals: null, readerEvalsGeneration: 0 };
+      readerEvals: null, readerEvalsGeneration: 0, readerSize: null };
   },
   computed: {
     /* A description longer than about four reader lines is folded so the
@@ -94,6 +94,19 @@ Jack.feature({
     readerFileName() {
       return this.readerView?.filename || (this.refCopy?.record.disabled ? "SKILL.md.disabled" : "SKILL.md");
     },
+    /* The estimate is asked by name and scope, so it is only shown when that names this one copy.
+     * A project copy is left out: the request cannot say which project it means. */
+    readerSizeKey() {
+      return this.readerUniqueScope && this.agentOf(this.refCopy.scope).kind !== "project" ? this.readerKey : "";
+    },
+    readerTokens() {
+      return this.readerSizeKey && this.readerSize?.key === this.readerSizeKey ? this.readerSize.tokens : null;
+    },
+    readerDifference() {
+      const names = this.readerPlaces.filter((place) => place.status === "different").map((place) => place.name);
+      if (!names.length) return `The document differs from ${this.agentOf(this.cmp.scope).name}’s copy.`;
+      return `${join(names)} ${names.length === 1 ? "has its own version" : "have their own versions"}.`;
+    },
     /* Test cases and results belong to library skills, as the eval runner does. */
     readerEvalsKey() {
       return this.aiOnSkillPage && this.refCopy.scope === "global" ? this.bodyKey(this.refCopy) : "";
@@ -149,6 +162,7 @@ Jack.feature({
     },
     readerKey() { this.loadReaderView(); },
     readerSnapshotsKey() { this.loadReaderSnapshots(); },
+    readerSizeKey() { this.loadReaderSize(); },
     readerEvalsKey() { this.loadReaderEvals(); },
     /* A run in the side panel saves a new result. */
     aiPanel(tool) { if (!tool) this.loadReaderEvals(); },
@@ -230,9 +244,29 @@ Jack.feature({
       if (key && key === this.readerKey) await this.loadReaderView();
     },
     readerListingSpace(listing) {
+      if (listing.listing === "hidden") return "It takes none of the estimated skill list space.";
+      if (!(listing.budget_chars > 0)) return "The Claude Code skill list estimate is unavailable.";
       const percent = 100 * listing.entry_chars / listing.budget_chars;
-      if (percent < 0.1) return "Less than 0.1% of the estimated skill list space.";
-      return `About ${this.fmt(Number(percent.toFixed(1)))}% of the estimated skill list space.`;
+      const what = listing.listing === "name-only" ? "Only its name is listed, taking" : "Its description takes";
+      const amount = percent < 0.1 ? "less than 0.1%" : `about ${this.fmt(Number(percent.toFixed(1)))}%`;
+      return `${what} ${amount} of the estimated skill list space.`;
+    },
+    async loadReaderSize() {
+      const key = this.readerSizeKey;
+      if (!key) return;
+      const { name, scope } = this.refCopy;
+      let tokens = null;
+      try { tokens = (await api("/api/tokens?name=" + enc(name) + "&scope=" + enc(scope))).tokens ?? null; }
+      catch { /* The card simply leaves the token sentence out. */ }
+      if (key === this.readerSizeKey) this.readerSize = { key, tokens };
+    },
+    /* "22 Nov", with the year once it is not this one. */
+    shortDate(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value || "Date unavailable");
+      const options = { day: "numeric", month: "short" };
+      if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+      return Domain.formatDate(date, this.formatLocale, options);
     },
 
     async loadReaderEvals() {

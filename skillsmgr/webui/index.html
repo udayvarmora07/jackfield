@@ -280,15 +280,41 @@
             <button type="button" class="sm-btn" :aria-pressed="!route.file" @click="showReaderFile(false)">Read</button>
             <button type="button" class="sm-btn" :aria-pressed="route.file" @click="showReaderFile(true)">File text</button>
           </div>
+          <div class="jf-reader-source" v-if="skill.copies.length > 1 || refCopy" ref="readerIdentity" tabindex="-1">
+            <label v-if="skill.copies.length > 1">Read copy
+              <select class="field" :value="readerCopyValue(refCopy)" @change="chooseReaderCopy($event.target.value)">
+                <option value="" disabled>Choose a copy</option>
+                <option v-for="copy in skill.copies" :key="readerCopyValue(copy)" :value="readerCopyValue(copy)">{{ agentOf(copy.scope).name }}<template v-if="agentOf(copy.scope).kind === 'project' || skill.copies.some(other => other !== copy && other.scope === copy.scope)"> — {{ copy.path }}</template></option>
+              </select>
+            </label>
+            <span v-else>Reading from <b>{{ agentOf(refCopy.scope).name }}</b></span>
+          </div>
           <a class="jf-reader-why" :href="readerWhyHref()">Why isn’t it running?</a>
-          <button type="button" class="sm-btn sm-btn--accent" @click="startEdit()" :disabled="!canEdit || docPending" :title="editWhy || null"><ic name="pencil" cls="i-s"></ic>Edit<span class="sr-only" v-if="editWhy"> — {{ editWhy }}</span></button>
           <button type="button" class="sm-btn" v-if="tracking && !trackingError && toolGroupsOn.ai" @click="startAiEdit()" :disabled="!canEdit || docPending || busy" :title="editWhy || null">Edit with AI</button>
+          <button type="button" class="sm-btn sm-btn--accent" @click="startEdit()" :disabled="!canEdit || docPending" :title="editWhy || null"><ic name="pencil" cls="i-s"></ic>Edit<span class="sr-only" v-if="editWhy"> — {{ editWhy }}</span></button>
         </div>
         <div :inert="tableSheetOpen">
           <p id="doc-lead" class="jf-reader-lead doc-lead" :class="{ clamped: leadLong && !leadOpen }">{{ refCopy?.description || skill.description || (refCopy?.state === 'broken' ? 'Description unknown: this copy can’t be read.' : 'No description yet.') }}</p>
           <button type="button" class="link lead-more" v-if="leadLong" :aria-expanded="leadOpen" aria-controls="doc-lead" @click="leadOpen = !leadOpen">{{ leadOpen ? 'Show less' : 'Show the whole description' }}</button>
-          <button type="button" id="jf-improve-desc" class="btn btn-line btn-sm" v-if="aiOnSkillPage && refCopy.state !== 'broken' && !refCopy.readOnly" @click="openAiPanel('ai-improve')">Improve with AI</button>
-          <p v-if="readerPlaces.length" class="jf-reader-verdict">{{ readerVerdict }}</p>
+          <div class="jf-reader-pick" v-if="aiOnSkillPage && refCopy.state !== 'broken' && !refCopy.readOnly">
+            <span class="jf-reader-hint">Agents pick this skill from its description.</span>
+            <button type="button" id="jf-improve-desc" class="btn btn-line btn-sm" @click="openAiPanel('ai-improve')">Improve with AI</button>
+          </div>
+          <p v-if="readerPlaces.length" class="jf-reader-verdict" :class="{ warn: skill.status.key === 'warn' }">{{ readerVerdict }}</p>
+          <section class="reader-comparison" aria-labelledby="reader-comparison-title" v-if="skill.status.key === 'warn' && cmp">
+            <div class="reader-comparison-line">
+              <h2 id="reader-comparison-title">Copies differ.</h2>
+              <p v-if="skill.ref.ambiguous">The copies are split evenly. <a class="link" href="#/attention" @click.exact.left.prevent="openInboxFor(skill.name)">Choose a version in Needs attention</a> to sync them.</p>
+              <p v-else>{{ readerDifference }}</p>
+              <button v-if="skill.ref.ambiguous || readerComparisonTarget" type="button" class="link" @click="syncDiffering($event)" :disabled="busy || skill.ref.ambiguous">Compare the copies</button>
+              <p v-else>This pair can’t be reviewed together here. <a class="link" href="#/attention" @click.exact.left.prevent="openInboxFor(skill.name)">Review available changes in Needs attention</a>.</p>
+            </div>
+            <div class="reader-comparison-controls">
+              <label v-if="readerCompareCopies.length > 1">Compare with <select class="field reader-compare-select" :value="bodyKey(cmp)" @change="compareWith = $event.target.value"><option v-for="c in readerCompareCopies" :key="bodyKey(c)" :value="bodyKey(c)">{{ agentOf(c.scope).name }}<template v-if="readerCompareCopies.some(other => other !== c && other.scope === c.scope)"> — {{ c.path }}</template></option></select></label>
+              <label class="hl-row"><input type="checkbox" v-model="highlight"> Highlight what's missing</label>
+              <span v-if="!skill.ref.ambiguous" class="jf-reader-hint">Sync also copies supporting files and the on/off state.</span>
+            </div>
+          </section>
           <section v-if="readerPlaces.length" class="jf-reader-places" aria-label="This skill in each place" ref="readerPlaces">
             <div v-for="place in readerPlaces" :key="place.id" :data-place="place.id">
               <div class="jf-reader-place-label"><jf-agent :agent="place"></jf-agent></div>
@@ -301,28 +327,6 @@
         </div>
         <div class="jf-reader-body">
           <article class="jf-reader-document" :inert="tableSheetOpen" aria-label="Skill document">
-            <div class="jf-reader-source" v-if="skill.copies.length > 1 || refCopy" ref="readerIdentity" tabindex="-1">
-              <label v-if="skill.copies.length > 1">Read copy
-                <select class="field" :value="readerCopyValue(refCopy)" @change="chooseReaderCopy($event.target.value)">
-                  <option value="" disabled>Choose a copy</option>
-                  <option v-for="copy in skill.copies" :key="readerCopyValue(copy)" :value="readerCopyValue(copy)">{{ agentOf(copy.scope).name }}<template v-if="agentOf(copy.scope).kind === 'project' || skill.copies.some(other => other !== copy && other.scope === copy.scope)"> — {{ copy.path }}</template></option>
-                </select>
-              </label>
-              <span v-else>Reading from <b>{{ agentOf(refCopy.scope).name }}</b></span>
-              <code v-if="refCopy?.path" class="sm-mono" :title="refCopy.path" translate="no">{{ homeTail(refCopy.path) }}</code>
-            </div>
-              <section class="inline-note reader-comparison" aria-labelledby="reader-comparison-title" v-if="skill.status.key === 'warn' && cmp">
-                <h2 id="reader-comparison-title">Copies differ</h2>
-                <p v-if="skill.ref.ambiguous">The copies are split evenly. <a class="link" href="#/attention" @click.exact.left.prevent="openInboxFor(skill.name)">Choose a version in Needs attention</a> to sync them.</p>
-                <p v-else>The document differs from {{ agentOf(cmp.scope).name }}’s copy. Sync also copies supporting files and the on/off state.</p>
-                <div class="reader-comparison-controls">
-                  <label v-if="readerCompareCopies.length > 1">Compare with <select class="field reader-compare-select" :value="bodyKey(cmp)" @change="compareWith = $event.target.value"><option v-for="c in readerCompareCopies" :key="bodyKey(c)" :value="bodyKey(c)">{{ agentOf(c.scope).name }}<template v-if="readerCompareCopies.some(other => other !== c && other.scope === c.scope)"> — {{ c.path }}</template></option></select></label>
-                  <label class="hl-row"><input type="checkbox" v-model="highlight"> Highlight what's missing</label>
-                  <button v-if="skill.ref.ambiguous || readerComparisonTarget" type="button" class="btn btn-line btn-sm" @click="syncDiffering($event)" :disabled="busy || skill.ref.ambiguous">Review a different copy</button>
-                  <p v-else>This pair can’t be reviewed together here. <a class="link" href="#/attention" @click.exact.left.prevent="openInboxFor(skill.name)">Review available changes in Needs attention</a>.</p>
-                </div>
-              </section>
-
             <div class="state-note err" v-if="docWhy || skill.status.key === 'bad'">
               <b>{{ docWhy?.title || "Can't read a copy" }}</b> {{ docWhy?.text || brokenText }}<template v-if="!docWhy && !canEdit && refCopy?.state === 'broken'"> It can’t be edited here until it is repaired.</template>
               <button v-if="docWhy?.missing" type="button" class="sm-btn" :disabled="loading" @click="refresh()">Refresh files</button>
@@ -351,7 +355,7 @@
             <jf-side-panel v-if="tablePanel" :key="route.selected" :panel="tablePanel" :modal="tableSheetOpen" :focus-heading="true"
               @close="closeReaderSquare()" @open-skill="tableOpenSkill()" v-on="tablePanelListeners"></jf-side-panel>
             <aside class="jf-reader-details" aria-label="Details" :inert="tableSheetOpen">
-              <section v-if="refCopy">
+              <section v-if="refCopy" class="jf-reader-card">
                 <h2 class="sm-cap">Files</h2>
                 <template v-if="readerView">
                   <p class="jf-reader-fact"><span>{{ readerFileName }}</span><span>{{ plural(readerView.lines, 'line') }}</span></p>
@@ -362,36 +366,57 @@
                 </template>
                 <p v-else-if="readerKey && !readerError" class="jf-reader-hint">Checking files…</p>
                 <p v-else>File details are unavailable for this copy.</p>
+                <code v-if="refCopy.path" class="sm-mono jf-reader-folder" :title="refCopy.path" translate="no">{{ homeTail(refCopy.path) }}</code>
               </section>
-              <section v-if="readerView?.claude_listing">
-                <h2 class="sm-cap">Size</h2>
-                <p v-if="readerView.claude_listing.listing === 'hidden'">Uses 0% of the estimated personal skill list space.</p>
-                <p v-else-if="readerView.claude_listing.budget_chars > 0">{{ readerListingSpace(readerView.claude_listing) }}</p>
-                <p v-else>The Claude Code skill list estimate is unavailable.</p>
-                <p class="jf-reader-hint">This estimate covers personal skills in Claude Code.</p>
-                <button type="button" class="sm-btn sm-btn--quiet" v-if="aiOnSkillPage" @click="openAiPanel('ai-concise')">Shorten with AI</button>
+              <section v-if="readerTokens != null || readerView?.claude_listing" class="jf-reader-card" aria-labelledby="jf-size-h">
+                <h2 class="sm-cap" id="jf-size-h">Size</h2>
+                <p v-if="readerTokens != null"><b>About {{ fmt(readerTokens) }} tokens</b> each time it loads.{{ readerView ? ' ' + readerFileName + ' has ' + plural(readerView.lines, 'line') + '.' : '' }}</p>
+                <p v-if="readerView?.claude_listing" class="jf-reader-hint"><span>{{ readerListingSpace(readerView.claude_listing) }}</span> <span>This estimate covers personal skills in Claude Code.</span></p>
+                <button type="button" class="btn btn-line btn-sm" v-if="aiOnSkillPage" @click="openAiPanel('ai-concise')">Shorten with AI</button>
               </section>
-              <section v-if="aiOnSkillPage" aria-labelledby="jf-testing-h">
+              <section v-if="aiOnSkillPage" class="jf-reader-card" aria-labelledby="jf-testing-h">
                 <h2 class="sm-cap" id="jf-testing-h">Testing</h2>
-                <p v-if="readerTests?.error" class="state-note err">Couldn't read this skill's test cases. {{ readerTests.error }} <button type="button" class="sm-btn" @click="loadReaderEvals()">Retry</button></p>
-                <template v-else-if="readerTests">
-                  <p class="jf-reader-hint" id="jf-test-result"><template v-if="readerTests.summary.latest">Last run {{ fmtDate(readerTests.summary.latest.finished) }}. </template>{{ readerTests.summary.text }}</p>
-                  <p class="jf-reader-hint" v-if="readerTests.summary.latest?.changed_since"><strong>Out of date.</strong> <template v-if="readerTests.summary.latest.changed_at">The skill changed {{ fmtDate(readerTests.summary.latest.changed_at) }}, after this run.</template><template v-else>A file in the skill was added, removed or renamed after this run.</template></p>
-                </template>
                 <p class="jf-reader-hint">Each test shows what will be sent before anything is.</p>
-                <div class="tp-acts">
-                  <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-trigger')">Test which requests pick it</button>
-                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global' && readerTests?.summary?.canRun !== false" @click="openAiPanel('ai-evals')">Does it help?</button>
-                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global' && readerTests?.summary?.canRun !== false" @click="openAiPanel('ai-ablate')">Does it still earn its place?</button>
-                  <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-explain')">Second opinion on risk</button>
-                  <button type="button" class="btn btn-line btn-sm" @click="openAiDiagnosis()">Test a prompt or trace</button>
-                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.state === 'on'" @click="openAiPanel('ai-port')">Check agent compatibility</button>
+                <div class="jf-test-row">
+                  <div><h3 id="jf-t-pick">Which requests pick it?</h3><p>Writes realistic requests and checks which skill your model picks for each.</p></div>
+                  <button type="button" id="jf-b-pick" class="btn btn-line btn-sm" aria-labelledby="jf-b-pick jf-t-pick" @click="openAiPanel('ai-trigger')">Test with AI</button>
+                </div>
+                <template v-if="refCopy.scope === 'global'">
+                  <div class="jf-test-row">
+                    <div>
+                      <h3 id="jf-t-help">Does it help?</h3>
+                      <p v-if="readerTests?.error" class="state-note err">Couldn't read this skill's test cases. {{ readerTests.error }} <button type="button" class="sm-btn" @click="loadReaderEvals()">Retry</button></p>
+                      <template v-else-if="readerTests">
+                        <p id="jf-test-result"><template v-if="readerTests.summary.latest">Last run {{ shortDate(readerTests.summary.latest.finished) }}. </template>{{ readerTests.summary.text }}</p>
+                        <p v-if="readerTests.summary.latest?.changed_since"><span class="pill warn">Out of date</span> <template v-if="readerTests.summary.latest.changed_at">The skill changed {{ shortDate(readerTests.summary.latest.changed_at) }}, after this run.</template><template v-else>A file in the skill was added, removed or renamed after this run.</template></p>
+                      </template>
+                      <p v-else>Reading test cases…</p>
+                    </div>
+                    <button type="button" id="jf-b-help" class="btn btn-line btn-sm" v-if="readerTests?.summary?.canRun !== false" aria-labelledby="jf-b-help jf-t-help" @click="openAiPanel('ai-evals')">{{ readerTests?.summary?.latest ? 'Run again with AI' : 'Test with AI' }}</button>
+                  </div>
+                  <div class="jf-test-row" v-if="readerTests?.summary?.canRun !== false">
+                    <div><h3 id="jf-t-earn">Does every section earn its place?</h3><p>Leaves one section out at a time and runs the test cases.</p></div>
+                    <button type="button" id="jf-b-earn" class="btn btn-line btn-sm" aria-labelledby="jf-b-earn jf-t-earn" @click="openAiPanel('ai-ablate')">Test with AI</button>
+                  </div>
+                </template>
+                <div class="jf-test-row">
+                  <div><h3 id="jf-t-risk">Second opinion on risk</h3><p>AI explains what the local checks find in its files.</p></div>
+                  <button type="button" id="jf-b-risk" class="btn btn-line btn-sm" aria-labelledby="jf-b-risk jf-t-risk" @click="openAiPanel('ai-explain')">Check with AI</button>
+                </div>
+                <div class="jf-test-row">
+                  <div><h3 id="jf-t-trace">Test a prompt or trace</h3><p>Checks the folders on disk, then one request or an OpenCode trace.</p></div>
+                  <button type="button" id="jf-b-trace" class="btn btn-line btn-sm" aria-labelledby="jf-b-trace jf-t-trace" @click="openAiDiagnosis()">Open</button>
+                </div>
+                <div class="jf-test-row" v-if="refCopy.state === 'on'">
+                  <div><h3 id="jf-t-port">Check agent compatibility</h3><p>Finds what may work differently in another agent.</p></div>
+                  <button type="button" id="jf-b-port" class="btn btn-line btn-sm" aria-labelledby="jf-b-port jf-t-port" @click="openAiPanel('ai-port')">Open</button>
                 </div>
               </section>
-              <section v-if="refCopy" aria-labelledby="jf-similar-h">
+              <section v-if="refCopy" class="jf-reader-card" aria-labelledby="jf-similar-h">
                 <h2 class="sm-cap" id="jf-similar-h">Similar skills</h2>
                 <template v-if="readerSimilar">
-                  <p v-for="other in readerSimilar.rows" :key="other.name" class="jf-reader-hint"><a :href="other.href" translate="no">{{ other.name }}</a> · {{ other.why }}</p>
+                  <p v-for="other in readerSimilar.rows" :key="other.name" class="jf-reader-similar"><a :href="other.href" translate="no">{{ other.name }}</a> <span class="jf-reader-hint">· {{ other.why }}</span></p>
+                  <p v-if="readerSimilar.rows.length" class="jf-reader-hint">A text match on this computer, not a confirmed overlap. The same pairs appear in Quality.</p>
                   <p v-if="!readerSimilar.rows.length" class="jf-reader-hint">No text matches among your skills.</p>
                   <p v-if="readerSimilar.partial" class="jf-reader-hint">The check stopped early, so there may be more.</p>
                 </template>
@@ -402,15 +427,16 @@
                   <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find more with AI</button>
                 </div>
               </section>
-              <section>
+              <section class="jf-reader-card">
                 <h2 class="sm-cap">History</h2>
                 <p v-if="skillHistoryError" class="state-note err">{{ skillHistoryError }} <button type="button" class="sm-btn" @click="loadSkillHistory()">Retry</button></p>
-                <ul v-if="skillHistory.length" class="hist"><li v-for="(h, i) in skillHistory" :key="i">{{ h.action }}<small>{{ fmtDate(h.at) }}</small></li></ul>
+                <ul v-if="skillHistory.length" class="jf-reader-history"><li v-for="(h, i) in skillHistory" :key="i"><span>{{ historyWhat(h) }}</span><time :datetime="h.at" :title="fmtDate(h.at)">{{ shortDate(h.at) }}</time></li></ul>
                 <p v-else-if="!skillHistoryError">No recorded library changes.</p>
                 <p v-if="readerSnapshots.length">{{ plural(readerSnapshots.length, 'saved file snapshot') }} in {{ agentOf(refCopy.scope).name }}.</p>
                 <p v-else-if="readerSnapshotsError">Couldn't read file snapshots. <button type="button" class="link" @click="loadReaderSnapshots()">Retry</button></p>
                 <a href="#/trash">Open history and snapshots</a>
               </section>
+              <div class="jf-reader-card">
               <div class="jf-reader-actions">
                 <button type="button" class="sm-btn sm-btn--quiet" v-if="shareTargets.length" @click="openShare()"><ic name="share" cls="i-s"></ic>Add to agent</button>
                 <button type="button" class="sm-btn sm-btn--quiet" :disabled="!readerTrashCopies.length || busy" @click="openTrash()"><ic name="trash" cls="i-s"></ic>Move to Trash</button>
@@ -432,6 +458,7 @@
                 </div>
               </details></div>
               <details><summary>Permanent removal</summary><p class="sub">Deletes selected copies without trash or Undo.</p><button type="button" class="btn btn-danger btn-sm" @click="openPermanentDelete()">Delete permanently</button></details>
+              </div>
             </aside>
           </div>
         </div>

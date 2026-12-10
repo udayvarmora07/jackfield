@@ -313,7 +313,7 @@ async function takeStyleSnapshot(page, label) {
     const viewport = page.viewportSize();
     const sites = [
       ['skill/same-everywhere', page.locator('.jf-reader-details summary, .jf-reader-actions button, .jf-reader-details a[href="#/trash"]').filter({visible:true})],
-      ['skill/split-even', page.getByRole('button', {name:'Review a different copy', exact:true})],
+      ['skill/split-even', page.getByRole('button', {name:'Compare the copies', exact:true})],
       ['skills/same-everywhere/why', page.getByRole('button', {name:'Check again', exact:true})],
     ];
     try {
@@ -528,7 +528,7 @@ async function takeStyleSnapshot(page, label) {
           const text = document.createRange();
           text.selectNodeContents(select.parentElement.firstChild);
           const label = text.getBoundingClientRect();
-          return {right:box.right, documentRight:select.closest('article').getBoundingClientRect().right,
+          return {right:box.right, documentRight:select.closest('.jf-reader-heading').getBoundingClientRect().right,
             height:box.height, left:box.left, top:box.top, bottom:box.bottom,
             labelRight:label.right, labelTop:label.top, labelBottom:label.bottom};
         });
@@ -793,7 +793,7 @@ async function takeStyleSnapshot(page, label) {
       ]);
       await page.getByRole('heading', {name:'Testing', exact:true}).waitFor();
       // The library-only tests are not offered for an agent's own copy.
-      assert.equal(await page.getByRole('button', {name:'Does it help?', exact:true}).count(), 0);
+      assert.equal(await page.getByRole('button', {name:/with AI Does it help\?$/}).count(), 0);
       const panel = page.locator('.jf-ai-panel');
       const shorten = page.getByRole('button', {name:'Shorten with AI', exact:true});
       await shorten.click();
@@ -807,7 +807,7 @@ async function takeStyleSnapshot(page, label) {
       await page.keyboard.press('Escape');
       await panel.waitFor({state:'detached'});
       assert(await shorten.evaluate(element => element === document.activeElement));
-      await page.getByRole('button', {name:'Second opinion on risk', exact:true}).click();
+      await page.getByRole('button', {name:/ Second opinion on risk$/}).click();
       await panel.getByRole('heading', {name:'Explain risk findings', exact:true}).waitFor();
       await page.waitForFunction(() => document.getElementById('ai-exn')?.value === 'sole-copy');
       // Leaving the page closes the panel.
@@ -816,7 +816,7 @@ async function takeStyleSnapshot(page, label) {
       await page.goto(base + '/#/skills/library-fixture');
       // Without test cases the section says how to add them instead of offering a run.
       await page.getByText('No test cases yet.').waitFor();
-      assert.equal(await page.getByRole('button', {name:'Does it help?', exact:true}).count(), 0);
+      assert.equal(await page.getByRole('button', {name:/with AI Does it help\?$/}).count(), 0);
       fs.mkdirSync(casesDir);
       fs.writeFileSync(path.join(casesDir, 'evals.json'), JSON.stringify({evals:[{id:1, prompt:'demo',
         expected_output:'done', assertions:[{type:'contains', value:'demo'}]}]}));
@@ -829,11 +829,11 @@ async function takeStyleSnapshot(page, label) {
       assert.equal(recorded.status(), 200, await recorded.text());
       await page.reload();
       await page.waitForFunction(() => document.getElementById('jf-test-result')?.textContent.startsWith('Last run '));
-      assert.equal(await page.getByText('Out of date.').count(), 0);
+      assert.equal(await page.getByText('Out of date', {exact:true}).count(), 0);
       fs.rmSync(extraFile);
       await page.reload();
       await page.getByText('A file in the skill was added, removed or renamed after this run.').waitFor();
-      await page.getByRole('button', {name:'Does it help?', exact:true}).click();
+      await page.getByRole('button', {name:/with AI Does it help\?$/}).click();
       await panel.getByRole('heading', {name:'Does it help?', exact:true}).waitFor();
       await page.waitForFunction(() => document.getElementById('ai-evn')?.value === 'library-fixture');
       // On a phone the panel is a modal sheet over a scrim.
@@ -1863,7 +1863,10 @@ async function takeStyleSnapshot(page, label) {
     const details = page.getByRole('complementary', {name:'Details'});
     await details.getByText('This estimate covers personal skills in Claude Code.', {exact:true}).waitFor();
     assert.match(await details.innerText(), /estimated skill list space/);
-    assert.doesNotMatch(await details.innerText(), /tokens|skillListingBudgetFraction/);
+    // The load size is in tokens and lines; the list space stays a plain share, with no setting names.
+    await details.getByText(/^About [\d,]+ tokens each time it loads\. SKILL\.md has \d+ lines?\.$/).waitFor();
+    assert.doesNotMatch(await details.locator('.jf-reader-card', {hasText:'estimated skill list space'}).locator('.jf-reader-hint').innerText(), /tokens/);
+    assert.doesNotMatch(await details.innerText(), /skillListingBudgetFraction/);
   });
   await test('Skill page square uses the shared panel and restores phone focus', async () => {
     await page.setViewportSize(PHONE);
@@ -2241,7 +2244,7 @@ async function takeStyleSnapshot(page, label) {
   await test('An Undo toast stays while focused (SR-3)',async()=>{await go('skill/same-everywhere');await turnOffCodexFromReader();const undo=page.locator('.toast button').filter({hasText:'Undo'}).last();await undo.waitFor();await undo.focus();const held=await page.evaluate(()=>!!document.activeElement.closest('.toast'));assert(held);await undo.click();await page.waitForTimeout(700);assert(fs.existsSync(file('.codex')));});
   await test('Reader replacement previews before writing and ignores a repeated confirmation', async () => {
     await go('skill/majority-minor');
-    const review = page.getByRole('region', {name:'Copies differ'}).getByRole('button', {name:'Review a different copy'});
+    const review = page.getByRole('region', {name:'Copies differ'}).getByRole('button', {name:'Compare the copies'});
     const target = file('.codex', 'majority-minor'), before = fs.readFileSync(target);
     await review.click();
     const panel = page.locator('.jf-panel');
@@ -2294,7 +2297,7 @@ async function takeStyleSnapshot(page, label) {
       const compareWith = comparison.getByLabel('Compare with');
       await readCopy.selectOption({label:'Claude Code'});
       await compareWith.selectOption({label:'OpenCode'});
-      const review = comparison.getByRole('button', {name:'Review a different copy'});
+      const review = comparison.getByRole('button', {name:'Compare the copies'});
       await review.focus();
       await review.press('Enter');
       let panel = page.locator('.jf-panel');
@@ -2306,12 +2309,12 @@ async function takeStyleSnapshot(page, label) {
       const close = panel.getByRole('button', {name:'Close panel'});
       await close.focus();
       await close.press('Enter');
-      await page.waitForFunction(() => document.activeElement?.textContent.trim() === 'Review a different copy');
+      await page.waitForFunction(() => document.activeElement?.textContent.trim() === 'Compare the copies');
       assert(await review.evaluate(button => button === document.activeElement), 'closing a keyboard-opened review should restore its button');
 
       await readCopy.selectOption({label:'OpenCode'});
       await compareWith.selectOption({label:'Claude Code'});
-      await comparison.getByRole('button', {name:'Review a different copy'}).click();
+      await comparison.getByRole('button', {name:'Compare the copies'}).click();
       panel = page.locator('.jf-panel');
       await panel.locator('.jf-panel-top').getByText('OpenCode', {exact:true}).waitFor();
       await panel.getByRole('button', {name:'Compare the two versions'}).click();
@@ -2320,7 +2323,7 @@ async function takeStyleSnapshot(page, label) {
 
       await compareWith.selectOption({label:'Codex'});
       await comparison.getByRole('link', {name:'Review available changes in Needs attention'}).waitFor();
-      assert.equal(await comparison.getByRole('button', {name:'Review a different copy'}).count(), 0);
+      assert.equal(await comparison.getByRole('button', {name:'Compare the copies'}).count(), 0);
       files.forEach((file, index) => assert.deepEqual(fs.readFileSync(file), before[index]));
     } finally {
       try {
@@ -6681,7 +6684,7 @@ async function takeStyleSnapshot(page, label) {
     await chooser.selectOption(await chooser.locator('option', {hasText:/^Codex/}).getAttribute('value'));
     await page.waitForFunction(() => /[?&]copy=/.test(location.hash));
     const header = page.locator('.jf-reader-heading');
-    const edit = header.getByRole('button', {name:/^Edit\b/}).first();
+    const edit = header.getByRole('button', {name:/^Edit(?! with AI)\b/});
     assert.equal(await edit.isDisabled(), true);
     // The reason is on screen beside the repair button, not only in a hover title.
     await page.locator('.state-note.err').getByText(/can.t be edited here until it is repaired/).waitFor();

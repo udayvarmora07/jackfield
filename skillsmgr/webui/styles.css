@@ -158,12 +158,11 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
 /* The skill name is an identifier, so the reader sets it in mono like every
    other name in the product; the description beneath it is prose. */
 .doc-lead { font-size: var(--fs-lead); color: var(--ink-2); margin-top: 10px; line-height: 1.55; max-width: 68ch; }
-.doc { font-size: var(--fs-body); line-height: 1.7; color: var(--ink); margin-top: 28px; min-width: 0; max-width: 72ch; overflow-wrap: anywhere; }
+.doc { font-size: var(--type-body-lg-size); line-height: 1.7; color: var(--ink-2); margin-top: 28px; min-width: 0; max-width: 760px; overflow-wrap: anywhere; }
 .doc p { margin: 0 0 14px; }
 .doc :is(h1, h2, h3, h4, h5, h6) { margin: 28px 0 8px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
 .doc h1 { font-size: var(--fs-h3); }
-.doc h2 { font-size: var(--fs-title); padding-top: 18px; border-top: 1px solid var(--line); }
-.doc > h2:first-child { padding-top: 0; border-top: 0; }
+.doc h2 { font-size: 19px; }
 .doc h3 { font-size: var(--fs-lead); }
 .doc :is(h4, h5, h6) { font-family: var(--font-sans); font-size: var(--fs-ui); }
 .doc > :first-child { margin-top: 0; }
@@ -346,18 +345,17 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
 .rooms { align-content: start; align-items: stretch; }
 .room .pill { align-self: flex-start; }
 .note input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-.inline-note { display: none; }
-.reader-comparison { display: block; margin-top: 18px; padding: 14px 16px; border: 1px solid var(--warn-line); border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-ui); }
-.reader-comparison h2 { font-size: var(--fs-lead); }
-.reader-comparison p { margin-top: 4px; }
-.reader-comparison-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.reader-comparison { margin-top: var(--space-2); font-size: var(--type-cell-size); line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.reader-comparison-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1); }
+.reader-comparison-line .link { color: var(--accent); }
+.reader-comparison-line .link:disabled { color: var(--mute); cursor: not-allowed; }
+.reader-comparison h2 { margin: 0; font: 600 var(--type-cell-size)/1.5 var(--font-sans); color: var(--ink); }
+.reader-comparison p { margin: 0; }
+.reader-comparison-controls .jf-reader-hint { margin: 0; }
+.reader-comparison-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: var(--space-2); }
 .reader-comparison-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
-.reader-comparison-controls .btn { margin-top: 0; }
 .reader-comparison-controls .reader-compare-select { min-width: 0; width: auto; max-width: 100%; }
 @media (max-width: 1200px) {
-  .inline-note { display: block; margin-top: 22px; padding: 14px 16px; border-radius: var(--radius-md); font-size: var(--fs-ui); }
-  .inline-note.bad { background: var(--bad-soft); color: var(--bad); }
-  .inline-note.bad .btn { margin-top: 10px; }
   .margin .note.bad { display: none; }
 }
 

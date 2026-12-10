@@ -23,12 +23,13 @@ function savedLibraryDownload() {
 
 const trashKey = (scope, path) => JSON.stringify([scope, path]);
 
-function historyLabel(entry) {
+/* `bare` leaves the skill's name out, for its own page. */
+function historyLabel(entry, bare = false) {
   const labels = { create: "Created", add: "Added", edit: "Edited", import: "Loaded",
     trash: "Moved to Trash", restore: "Restored", enable: "Turned on", disable: "Turned off",
     purge: "Deleted permanently" };
-  if (entry.action.startsWith("restore --snapshot")) return "Restored a saved version of " + entry.name;
-  return Object.hasOwn(labels, entry.action) ? labels[entry.action] + " · " + entry.name : "";
+  if (entry.action.startsWith("restore --snapshot")) return "Restored a saved version" + (bare ? "" : " of " + entry.name);
+  return Object.hasOwn(labels, entry.action) ? labels[entry.action] + (bare ? "" : " · " + entry.name) : "";
 }
 
 Jack.feature({
@@ -122,6 +123,7 @@ Jack.feature({
         },
       });
     },
+    historyWhat(entry) { return historyLabel(entry, true) || entry.action; },
     openPermanentDelete() {
       const skill = this.skill;
       if (!skill) return;
