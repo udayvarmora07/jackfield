@@ -104,6 +104,7 @@ Results are files, never rows:
     grading.json
     timing.json
 <workspace>/iteration-N/benchmark.json
+<workspace>/iteration-N/skill-files.json   (added 2026-12-10)
 ```
 
 Workspace placement:

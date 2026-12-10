@@ -308,7 +308,7 @@ and the run workspace path). Eval findings never change `valid` or the exit
 code. `--evals-run FILE` scores runs from a JSON file
 (`{iteration, runs:[{case, variant, output, duration_ms?, tokens?, action_trace?}]}`, or a bare
 run list) and records `outputs/output.txt`, `grading.json`, `timing.json`, and
-`benchmark.json` in the iteration workspace; it requires exactly one target and
+`benchmark.json` and `skill-files.json` in the iteration workspace; it requires exactly one target and
 a valid case file. `--workspace DIR` overrides the workspace location (default
 `<data>/evals/<name>-workspace`; with `--path`, `<DIR>-workspace` only when
 `DIR` is outside the store's `skills/` tree, since a sibling workspace inside

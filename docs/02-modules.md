@@ -948,6 +948,7 @@ rollback handles interruptions and preserves an unrecoverable backup for repair.
 Workspace checks cover lexical and resolved containment, including symlink
 aliases beneath the managed `skills/` tree. It writes `outputs/output.txt`,
 `grading.json`, `timing.json` per variant and a per-iteration `benchmark.json`
+and `skill-files.json` (the skill's file names then)
 through atomic sibling-temp writes. Bounds: `MAX_CASES = 100`, `MAX_EVALS_FILE_BYTES = 1_000_000`,
 `MAX_CASE_TEXT = 20000`, `MAX_OUTPUT_TEXT = 200000`, `MAX_RUNS = 400`,
 `MAX_PATTERN_LENGTH = 200`, `MAX_REGEX_INPUT = 50000`. `EVAL_POLICY` records
