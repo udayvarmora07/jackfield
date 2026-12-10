@@ -10,7 +10,7 @@ from .loader import scan_dir
 from .ai import MAX_OUTPUT_TOKENS, AiError, AiRun, untrusted_block
 from .ai_runs import save_run
 from .ai_listing import MAX_LISTED, egress, listing_from_records
-from .ai_routing import ask_prompts, normalize_prompts, route
+from .ai_routing import ask_prompts, normalize_prompts, route, usable_prompt
 from .ai_parse import answer_field, estimate_flag, items
 
 MAX_BRIEF = 10_000
@@ -165,12 +165,12 @@ def _generate(run: AiRun, listing: dict, targets: list[str], near: int) -> list[
     out, counts = [], {}
     for item in items(answer, 'prompts'):
         target, text = item.get('skill'), item.get('text')
-        if target in targets and isinstance(text, str) and text.strip() and counts.get(target, 0) < 3:
+        if target in targets and usable_prompt(text) and counts.get(target, 0) < 3:
             out.append({'text': text[:600], 'expected': target})
             counts[target] = counts.get(target, 0) + 1
     for item in items(answer, 'near_misses')[:near]:
         text = item.get('text')
-        if isinstance(text, str) and text.strip():
+        if usable_prompt(text):
             out.append({'text': text[:600], 'expected': None})
     return out
 

@@ -17,7 +17,7 @@ from unittest import mock
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import ai, ai_listing, ai_settings, ai_ask, ai_budget, ai_evals, ai_explain, ai_overlap, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
+from skillsmgr import ai, ai_listing, ai_settings, ai_ask, ai_budget, ai_draft, ai_evals, ai_explain, ai_overlap, ai_routing, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
 from skillsmgr.store import Store
 from smoke_fixtures import start_server, stop_server
 
@@ -617,6 +617,27 @@ class AiFeatureTests(unittest.TestCase):
         self._configure()
         self._eval_skill(both_pass=True)
         self.assertEqual(ai_evals.run_evals(self.store, {"name": "magic"})["verdict"], "not-needed")
+
+    def test_a_case_limit_of_zero_is_refused_rather_than_defaulted(self):
+        self._configure()
+        self._eval_skill()
+        payload = {"name": "magic", "estimate": True}
+        for bad in (0, False, ""):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ai.AiError, "max_cases must be"):
+                ai_evals.run_evals(self.store, {**payload, "max_cases": bad})
+        self.assertTrue(ai_evals.run_evals(self.store, {**payload, "max_cases": None})["cases"])
+
+    def test_a_blank_generated_prompt_is_dropped_not_fatal(self):
+        listing = {"scope": "claude-code", "entries": [{"name": "a", "description": "d"}]}
+        run = mock.Mock(estimate_only=False)
+        run.ask_json.return_value = {
+            "prompts": [{"skill": "a", "text": "   "}, {"skill": "a", "text": "\x01"},
+                        {"skill": "a", "text": "real"}],
+            "near_misses": [{"text": ""}, {"text": "near"}]}
+        routed = ai_routing.generate_prompts(run, listing, ["a"], near_misses=2)
+        for generated in (routed, ai_draft._generate(run, listing, ["a"], 2)):
+            kept = ai_routing.normalize_prompts(generated, {"a"})
+            self.assertEqual([p["text"] for p in kept], ["real", "near"])
 
     def test_eval_runner_needs_cases(self):
         self._configure()

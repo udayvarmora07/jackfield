@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — AI case limit and blank generated prompts
+
+**[NOTE]** `max_cases` of 0 (or an empty value) was silently replaced by the default in AI evals and refused by
+ablation; both now treat only an absent value as the default. Generated trigger-test prompts that were blank or
+only control characters were kept by the routing parser and then failed the whole run, after the generation call
+had been made; both prompt parsers now drop them with the same test (`ai_routing.usable_prompt`). The two parsers
+otherwise differ on purpose: a draft check returns an incomplete result where a trigger test reports an error.
+
 ## 2026-12-10 — One behaviour for tool lists and search limits
 
 **[NOTE]** Two inconsistencies deferred by the untangling review. A tool *list* passed to create was trimmed in the

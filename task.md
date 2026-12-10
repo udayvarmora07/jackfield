@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] Deferred AI items (2026-12-10): a zero `max_cases` is refused everywhere, and a blank generated prompt no longer fails a trigger test.
 - [x] Deferred inconsistencies (2026-12-10): a tool list is trimmed the same way by create and edit in every scope, and library search fails with `StoreError` like scope search.
 - [x] Windows (2026-12-10): the Skill page reader and the scope raw read ride out a document replace, and a waiting lock polls every 10 ms instead of every second. Checked with a faked platform and CI.
 - [x] A refused web request reads off its unread body before closing, so the client gets the refusal (2026-12-10; the cause of a Windows CI failure).

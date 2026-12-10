@@ -21,10 +21,19 @@ BATCH = 10
 NONE = "(none)"
 
 
+def _printable(value: str) -> str:
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", value).strip()
+
+
+def usable_prompt(text) -> bool:
+    """True for a generated prompt :func:`clean_text` will accept."""
+    return isinstance(text, str) and bool(_printable(text))
+
+
 def clean_text(value, what: str, limit: int = MAX_PROMPT_CHARS) -> str:
     if not isinstance(value, str):
         raise AiError(f"{what} must be text", "ai-input")
-    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", value).strip()
+    text = _printable(value)
     if not text:
         raise AiError(f"{what} must not be empty", "ai-input")
     return text[:limit]
@@ -91,9 +100,9 @@ def ask_prompts(run: AiRun, listing: dict, targets: list[str], per_skill: int, n
 def _parse_generated(answer, targets: list[str], names: set[str]) -> list[dict]:
     prompts = [{"text": item["text"][:MAX_PROMPT_CHARS], "expected": item["skill"]}
                for item in items(answer, "prompts")
-               if item.get("skill") in targets and isinstance(item.get("text"), str)]
+               if item.get("skill") in targets and usable_prompt(item.get("text"))]
     for item in items(answer, "near_misses"):
-        if isinstance(item.get("text"), str):
+        if usable_prompt(item.get("text")):
             better = item.get("better")
             prompts.append({"text": item["text"][:MAX_PROMPT_CHARS],
                             "expected": better if _listed_name(better, names) and better not in targets else None})

@@ -42,6 +42,12 @@ def eval_skill_dir(store, name: str) -> Path:
     return directory
 
 
+def case_limit(payload: dict):
+    """``max_cases`` as sent; only an absent or null value means the default."""
+    value = payload.get("max_cases")
+    return DEFAULT_MAX_CASES if value is None else value
+
+
 def eval_cases(skill_dir: Path, limit) -> list[dict]:
     report = evals.load_cases(skill_dir)
     if not report["present"]:
@@ -133,7 +139,7 @@ def run_evals(store, payload: dict) -> dict:
     name = payload.get("name")
     trials = trial_count(payload.get("trials"))
     skill_dir = eval_skill_dir(store, name)
-    cases = eval_cases(skill_dir, payload.get("max_cases") or DEFAULT_MAX_CASES)
+    cases = eval_cases(skill_dir, case_limit(payload))
     body = (skill_dir / "SKILL.md").read_text(encoding="utf-8", errors="replace") \
         if (skill_dir / "SKILL.md").is_file() else ""
     if not body:
