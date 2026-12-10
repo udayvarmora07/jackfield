@@ -877,13 +877,23 @@ def remove_skill(scope_id: str, name: str, *, purge: bool = False) -> dict:
         return library_store().remove(name, purge=purge)
     scope = require_scope(scope_id)
     skill_dir = safe_scope_skill_path(scope, name)
-    if not skill_dir.is_dir():
-        raise SkillNotFound(f"skill '{name}' is not installed in scope '{scope_id}'")
-    if purge:
-        shutil.rmtree(skill_dir)
-        return {"name": name, "action": "purged", "scope": scope_id}
-    target = new_scope_trash_path(scope, scope_id, name)
-    move_to_recovery(scope, name, skill_dir, target, skill_dir)
+    # The writers' lock, so a removal never lands inside a create or an edit. Not
+    # scope_mutation_lock: that refuses a linked document, which may be removed.
+    with skill_lock(skill_dir):
+        if not skill_dir.is_dir():
+            raise SkillNotFound(f"skill '{name}' is not installed in scope '{scope_id}'")
+        return _discard_skill(scope, scope_id, name, skill_dir, purge)
+
+
+def _discard_skill(scope: Scope, scope_id: str, name: str, skill_dir: Path, purge: bool) -> dict:
+    try:
+        if purge:
+            shutil.rmtree(skill_dir)
+            return {"name": name, "action": "purged", "scope": scope_id}
+        target = new_scope_trash_path(scope, scope_id, name)
+        move_to_recovery(scope, name, skill_dir, target, skill_dir)
+    except OSError as exc:
+        raise StoreError(f"could not remove skill '{name}' from scope '{scope_id}': {exc}") from exc
     return {"name": name, "action": "trashed", "scope": scope_id, "trash_path": str(target)}
 
 

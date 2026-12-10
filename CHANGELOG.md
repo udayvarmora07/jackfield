@@ -58,6 +58,10 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- Deleting a skill from an agent folder now waits for any create or edit of that skill, and a folder that
+  cannot be deleted gives a clear message instead of "internal error".
+- The web API acts on `run`, `force`, `trust_confirmed`, `replace` and `clear_key` only when the value is
+  JSON `true`; before, text such as `"false"` counted as yes and could overwrite a copy or start an install.
 - An update review shows each file's changes as marked lines instead of a raw list, and an install review
   lists its risk findings and validation warnings instead of keeping them inside a collapsed raw block.
 - Opening an AI tool for another skill while its side panel is open now switches to that skill, and a

@@ -7,6 +7,15 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Delete race and loose true-or-false flags
+
+**[SPEC]** `remove_skill` holds the per-skill writers' lock and turns `OSError` into `StoreError`. The web API treats
+`run`, `force`, `trust_confirmed`, `replace` and `clear_key` as set only when they are JSON `true`.
+
+**[NOTE]** Found by fuzzing every route with malformed and concurrent requests (about 13,000): one HTTP 500 from
+concurrent deletes, and a random `run` value that started the install command. The rerun on the fix (about 15,000,
+with external commands unavailable) had no 5xx.
+
 ## 2026-12-11 — Software factory tooling
 
 **[SPEC]** `tools/factory/` holds the multi-agent working method: `FACTORY.md` (queue, builders, gates, verifier,

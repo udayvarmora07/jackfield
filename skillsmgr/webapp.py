@@ -90,7 +90,7 @@ def _install_preview_payload(data: dict, source: str, cmd_str: str,
         skills=_option_list(data.get("skills")),
         copy=bool(data.get("copy")),
         list_only=bool(data.get("list_only")),
-        trust_confirmed=bool(data.get("trust_confirmed")),
+        trust_confirmed=data.get("trust_confirmed") is True,
         description=description if isinstance(description, str) else None,
         content_hash=data.get("registry_hash") if isinstance(data.get("registry_hash"), str) else None,
     )
@@ -1046,7 +1046,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raise StoreError("from_scope must be a string")
         from_scope = raw_from_scope.strip() or "global"
         to_scopes = batch.requested_scopes(data)
-        force = bool(data.get("force"))
+        force = data.get("force") is True
         if "edit" in data:
             return WebAppHandler._sync_edited_copies(data["edit"], name, from_scope, to_scopes, force)
         return scopes.sync_skill(name, from_scope, to_scopes, force=force)
@@ -1074,7 +1074,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return
         source, runner, cmd_parts = _install_command(data)
         cmd_str = " ".join(cmd_parts)
-        if not data.get("run"):
+        if data.get("run") is not True:
             self._send_json(_install_preview_payload(data, source, cmd_str, runner))
             return
         try:

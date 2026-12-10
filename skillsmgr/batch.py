@@ -148,7 +148,7 @@ def requested_scopes(data: dict, name: str = "to_scopes") -> list[str]:
 
 def plan(operation: str, targets: list[dict], data: dict) -> dict:
     options = {
-        "force": bool(data.get("force")),
+        "force": data.get("force") is True,
         "to_scopes": sorted(set(requested_scopes(data))),
     }
     return {

@@ -186,7 +186,7 @@ def save_prompt_set(data_dir: Path, payload: dict) -> dict:
         current = read_prompt_set(data_dir, scope_id)["prompts"]
         if "expected_prompts" in payload and payload["expected_prompts"] != current:
             raise AiError("the saved prompts changed; reload and try again", "ai-conflict", 409)
-        replacing = bool(payload.get("replace"))
+        replacing = payload.get("replace") is True
         current = _merge_prompts([] if replacing else current, incoming,
                                  MAX_SAVED if replacing else MAX_PROMPTS)
         mkdir_private(path.parent)

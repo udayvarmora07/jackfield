@@ -273,7 +273,7 @@ def _kept_key(stored: dict, payload: dict, endpoint: str, fresh: bool, spec: dic
     if payload.get("api_key") not in (None, ""):
         return _validated_key(payload["api_key"])
     moved = endpoint != (stored.get("base_url") or spec["base_url"])
-    return None if fresh or moved or payload.get("clear_key") else stored.get("api_key")
+    return None if fresh or moved or payload.get("clear_key") is True else stored.get("api_key")
 
 
 def _merged_settings(stored: dict, payload: dict) -> dict:
