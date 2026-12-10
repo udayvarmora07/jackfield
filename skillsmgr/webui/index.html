@@ -93,7 +93,11 @@
     </div>
     <!-- ========== WHAT TO TRACK (#/settings/tracking) ========== -->
     <div class="page trk" v-if="route.page === 'tracking'">
-      <p class="trk-back"><a class="link" :href="route.name ? '#/settings/tracking' : '#/settings'"><span aria-hidden="true">←</span> {{ route.name ? 'What to track' : 'Settings' }}</a></p>
+      <nav class="trk-crumbs" aria-label="Breadcrumb">
+        <a href="#/advanced">Advanced</a><span aria-hidden="true">/</span><a href="#/settings">Settings</a><span aria-hidden="true">/</span>
+        <template v-if="route.name"><a href="#/settings/tracking">What to track</a><span aria-hidden="true">/</span><span aria-current="page">{{ trackPageTitle }}</span></template>
+        <span v-else aria-current="page">What to track</span>
+      </nav>
       <p v-if="trackingWarning || trackingReloadNeeded" class="state-note err" role="alert">
         {{ trackingWarning || 'Tracking settings need to be reloaded.' }}
         <button v-if="trackingReloadNeeded" type="button" class="btn btn-line btn-sm" :aria-disabled="busy ? 'true' : null" @click="reloadTracking">Reload tracking settings</button>
@@ -103,62 +107,67 @@
 
       <!-- Add other agent / Edit agent (S16): folder first, name filled from it -->
       <template v-else-if="trackFormAgent">
-        <h1 class="h1" id="h1" tabindex="-1">{{ trackFormAgent.id ? 'Edit ' + trackFormAgent.baseName : 'Add other agent' }}</h1>
-        <p class="lede">Point at the folder where the agent keeps its skills. Its files are never touched.</p>
-        <div class="trk-form-grid">
-          <form class="card trk-form" @submit.prevent="trackFormSave()" novalidate>
-            <label class="ed-label" for="trk-folder">Skills folder</label>
-            <input class="field trk-input" id="trk-folder" ref="trackFolderInput" :value="trackFormAgent.path" @input="trackPathInput($event.target.value)" placeholder="~/.kilo/skills" autocomplete="off" spellcheck="false" :aria-invalid="trackFolderState === 'invalid' ? 'true' : null" aria-describedby="trk-folder-hint">
-            <p id="trk-folder-hint" :class="['invalid', 'unavailable'].includes(trackFolderState) ? 'ed-err' : 'ed-hint'" aria-live="polite">
+        <h1 class="h1" id="h1" tabindex="-1">{{ trackPageTitle }}</h1>
+        <p class="lede">{{ trackFormAgent.id ? 'Change its folder or name. Its files are never touched.' : 'For an agent Jackfield doesn’t know yet. Start with the folder it keeps its skills in.' }}</p>
+        <form class="trk-form" @submit.prevent="trackFormSave()" novalidate>
+          <div class="trk-fields">
+            <label class="trk-label" for="trk-folder">Folder</label>
+            <p class="trk-help" id="trk-folder-help">Where this agent keeps its skills. It must be inside your home folder.</p>
+            <input class="field trk-input trk-path" id="trk-folder" ref="trackFolderInput" :value="trackFormAgent.path" @input="trackPathInput($event.target.value)" placeholder="~/.kilo/skills" autocomplete="off" spellcheck="false" :aria-invalid="trackFolderState === 'invalid' ? 'true' : null" aria-describedby="trk-folder-help trk-folder-hint">
+            <p id="trk-folder-hint" :class="['trk-check', { err: ['invalid', 'unavailable'].includes(trackFolderState) }]" aria-live="polite">
               <template v-if="trackFolderState === 'checking'">Checking…</template>
-              <template v-else-if="trackFolderState === 'unavailable'">The folder could not be checked.</template>
-              <template v-else-if="trackFolderState === 'invalid'">{{ trackFormAgent.check.problems[0].message }}</template>
-              <template v-else-if="trackFormAgent.check">{{ plural(trackFormAgent.check.preview.skill_count, 'skill') }} found in {{ trackFormAgent.check.display }}</template>
-              <template v-else>A folder inside your home folder, such as ~/.kilo/skills.</template></p>
+              <template v-else-if="trackFolderState === 'unavailable'"><ic name="close"></ic>The folder could not be checked.</template>
+              <template v-else-if="trackFolderState === 'invalid'"><ic name="close"></ic>{{ trackFormAgent.check.problems[0].message }}</template>
+              <template v-else-if="trackFolderState === 'valid'"><ic name="check"></ic>Found {{ plural(trackFormAgent.check.preview.skill_count, 'skill') }} in {{ trackFormAgent.check.display }}</template></p>
             <p v-if="trackFolderState === 'unavailable'"><button type="button" class="btn btn-line btn-sm" @click="retryTrackCheck">Check folder again</button></p>
-            <label class="ed-label" for="trk-name">Name</label>
-            <input class="field trk-input" id="trk-name" v-model="trackFormAgent.name" @input="trackFormAgent.nameTouched = true" maxlength="60" autocomplete="off" :aria-invalid="trackNameError ? 'true' : null" aria-describedby="trk-name-hint">
-            <p id="trk-name-hint" :class="trackNameError ? 'ed-err' : 'ed-hint'">{{ trackNameError || 'Shown as the column heading. Up to 40 characters.' }}</p>
+            <label class="trk-label" for="trk-name">Name</label>
+            <p class="trk-help" id="trk-name-help">Filled in from the folder. Change it to the name you know it by. Up to 40 characters.</p>
+            <input class="field trk-input" id="trk-name" v-model="trackFormAgent.name" @input="trackFormAgent.nameTouched = true" maxlength="60" autocomplete="off" :aria-invalid="trackNameError ? 'true' : null" aria-describedby="trk-name-help trk-name-hint">
+            <p id="trk-name-hint" :class="['trk-check', { err: trackNameError }]">
+              <template v-if="trackNameError"><ic name="close"></ic>{{ trackNameError }}</template>
+              <template v-else-if="trackFormAgent.name.trim()"><ic name="check"></ic>No other agent has this name</template></p>
             <details class="instance-metadata" :open="trackFormAgent.more" @toggle="trackFormAgent.more = $event.target.open">
               <summary>More options</summary>
-              <label class="ed-label" for="trk-inside">Folder inside projects <span class="trk-opt">(optional)</span></label>
-              <input class="field trk-input" id="trk-inside" v-model="trackFormAgent.projectFolder" placeholder=".kilo/skills" autocomplete="off" spellcheck="false" :aria-invalid="trackFolderInsideError ? 'true' : null" aria-describedby="trk-inside-hint">
-              <p id="trk-inside-hint" :class="trackFolderInsideError ? 'ed-err' : 'ed-hint'">{{ trackFolderInsideError || 'Where this agent keeps skills inside a project, so project folders count for it.' }}</p>
+              <label class="trk-label" for="trk-inside">Folder inside projects <span class="trk-opt">(optional)</span></label>
+              <p class="trk-help" id="trk-inside-help">Where this agent keeps skills inside a project, so project folders count for it.</p>
+              <input class="field trk-input trk-path" id="trk-inside" v-model="trackFormAgent.projectFolder" placeholder=".kilo/skills" autocomplete="off" spellcheck="false" :aria-invalid="trackFolderInsideError ? 'true' : null" aria-describedby="trk-inside-help trk-inside-hint">
+              <p id="trk-inside-hint" class="trk-check err"><template v-if="trackFolderInsideError"><ic name="close"></ic>{{ trackFolderInsideError }}</template></p>
             </details>
-            <p v-if="trackFormAgent.error || trackFormBlock" id="trk-agent-submit-hint" :class="trackFormAgent.error || trackFormChange ? 'state-note err' : 'ed-hint'" :role="trackFormAgent.error || trackFormChange ? 'alert' : null">{{ trackFormAgent.error || trackFormBlock }}</p>
-            <div class="trk-acts"><button type="button" class="btn btn-line" @click="trackFormCancel()">Cancel</button>
-              <button type="submit" class="btn btn-ink" :aria-disabled="trackFormReady ? null : 'true'" :aria-describedby="trackFormAgent.error || trackFormBlock ? 'trk-agent-submit-hint' : null" :disabled="trackFormAgent.saving">{{ trackFormAgent.saving ? 'Saving…' : trackFormAgent.id ? 'Save changes' : 'Add ' + (trackFormAgent.name.trim() || 'agent') }}</button></div>
-          </form>
+          </div>
           <aside class="card trk-will" aria-labelledby="trk-will-h">
             <h2 id="trk-will-h">What will be added</h2>
-            <p v-if="trackFolderState === 'empty'" class="sub">Type a folder to see what it holds.</p>
-            <p v-else-if="trackFolderState === 'checking'" class="sub">Checking the folder…</p>
-            <p v-else-if="trackFolderState === 'invalid'" class="sub">Shown once the folder checks out.</p>
-            <p v-else-if="trackFolderState === 'unavailable'" class="sub">Check the folder again to see what it holds.</p>
-            <template v-else>
-              <p class="trk-will-line"><logo :agent="agentMark('custom-new', trackFormAgent.name.trim() || 'New agent')" size="xs"></logo><b>{{ trackFormAgent.name.trim() || 'New agent' }}</b> · {{ plural(trackFormAgent.check.preview.skill_count, 'skill') }} found in <code translate="no">{{ trackFormAgent.check.display }}</code></p>
-              <p class="sub">{{ trackFormAgent.id ? 'Its column keeps its place in the table.' : 'A new column at the end of the Skills table.' }} Nothing on disk changes.</p>
-            </template>
+            <p class="trk-help">Nothing changes until you press {{ trackFormAgent.id ? 'Save changes' : 'Add' }}.</p>
+            <h3>In the Skills table</h3>
+            <div class="trk-box" v-if="trackFormAgent.path.trim()"><logo :agent="agentMark('custom-new', trackFormAgent.name.trim() || 'New agent')" size="xs"></logo>
+              <div><b>{{ trackFormAgent.id ? 'The same column' : 'A new column' }}: {{ trackFormAgent.name.trim() || 'New agent' }}</b><code translate="no">{{ trackFolderState === 'valid' ? trackFormAgent.check.display : trackFormAgent.path.trim() }}</code></div></div>
+            <p v-else class="trk-help">Type a folder to see what it holds.</p>
+            <h3>Skills it brings</h3>
+            <p class="trk-help">{{ trackFolderState === 'valid' ? plural(trackFormAgent.check.preview.skill_count, 'skill') : trackFolderState === 'checking' ? 'Checking the folder…' : 'Shown once the folder checks out.' }}</p>
+            <p class="trk-shield"><ic name="ok"></ic><span>Adding an agent only changes what Jackfield shows. <b>Nothing on disk changes.</b></span></p>
+            <p v-if="trackFormAgent.error || trackFormBlock" id="trk-agent-submit-hint" :class="trackFormAgent.error || trackFormChange ? 'state-note err' : 'trk-help'" :role="trackFormAgent.error || trackFormChange ? 'alert' : null">{{ trackFormAgent.error || trackFormBlock }}</p>
+            <div class="trk-submit"><button type="button" class="sm-btn" @click="trackFormCancel()">Cancel</button>
+              <button type="submit" class="sm-btn sm-btn--accent" :aria-disabled="trackFormReady ? null : 'true'" :aria-describedby="trackFormAgent.error || trackFormBlock ? 'trk-agent-submit-hint' : null" :disabled="trackFormAgent.saving">{{ trackFormAgent.saving ? 'Saving…' : trackFormAgent.id ? 'Save changes' : 'Add ' + (trackFormAgent.name.trim() || 'agent') }}</button></div>
           </aside>
-        </div>
+        </form>
       </template>
 
       <!-- Add project folder (S18) -->
       <template v-else-if="trackFormProject">
         <h1 class="h1" id="h1" tabindex="-1">Add project folder</h1>
-        <p class="lede">A project's own skill folders, such as .claude/skills, show as extra columns while it's the project shown.</p>
-        <div class="trk-form-grid">
-          <form class="card trk-form" @submit.prevent="trackFormSave()" novalidate>
-            <label class="ed-label" for="trk-project">Project folder</label>
-            <input class="field trk-input" id="trk-project" ref="trackFolderInput" :value="trackFormProject.path" @input="trackPathInput($event.target.value)" placeholder="~/work/api" autocomplete="off" spellcheck="false" :aria-invalid="trackFolderState === 'invalid' ? 'true' : null" aria-describedby="trk-project-hint">
-            <p id="trk-project-hint" :class="['invalid', 'unavailable'].includes(trackFolderState) ? 'ed-err' : 'ed-hint'" aria-live="polite">
+        <p class="lede">A project whose own skills you want to see. The Skills table shows one project at a time.</p>
+        <form class="trk-form" @submit.prevent="trackFormSave()" novalidate>
+          <div class="trk-fields">
+            <label class="trk-label" for="trk-project">Project folder</label>
+            <p class="trk-help" id="trk-project-help">The top folder of the project. It must be inside your home folder.</p>
+            <input class="field trk-input trk-path" id="trk-project" ref="trackFolderInput" :value="trackFormProject.path" @input="trackPathInput($event.target.value)" placeholder="~/work/api" autocomplete="off" spellcheck="false" :aria-invalid="trackFolderState === 'invalid' ? 'true' : null" aria-describedby="trk-project-help trk-project-hint">
+            <p id="trk-project-hint" :class="['trk-check', { err: ['invalid', 'unavailable'].includes(trackFolderState) }]" aria-live="polite">
               <template v-if="trackFolderState === 'checking'">Checking…</template>
-              <template v-else-if="trackFolderState === 'unavailable'">The folder could not be checked.</template>
-              <template v-else-if="trackFolderState === 'invalid'">{{ trackFormProject.check.problems[0].message }}</template>
-              <template v-else-if="trackFormProject.check">Found it: {{ trackFormProject.check.display }}</template>
-              <template v-else>A folder inside your home folder.</template></p>
+              <template v-else-if="trackFolderState === 'unavailable'"><ic name="close"></ic>The folder could not be checked.</template>
+              <template v-else-if="trackFolderState === 'invalid'"><ic name="close"></ic>{{ trackFormProject.check.problems[0].message }}</template>
+              <template v-else-if="trackFolderState === 'valid'"><ic name="check"></ic>{{ trackProjectFound }}</template></p>
             <p v-if="trackFolderState === 'unavailable'"><button type="button" class="btn btn-line btn-sm" @click="retryTrackCheck">Check folder again</button></p>
-            <label class="hl-row"><input type="checkbox" v-model="trackFormProject.show"> Show it in the table now</label>
+            <label class="trk-show"><input type="checkbox" class="sm-check" v-model="trackFormProject.show" aria-describedby="trk-show-help"><span>Show it in the table now</span></label>
+            <p class="trk-help trk-show-help" id="trk-show-help">You can switch projects any time from the table’s toolbar.</p>
             <section v-if="aiOn && trackFolderState === 'valid'" class="trk-ai" aria-labelledby="trk-ai-h">
               <h2 id="trk-ai-h">Before you add it, optional</h2>
               <p class="sub">Both read the folder on this computer first. Neither changes anything in it, and each shows what will be sent before it sends.</p>
@@ -167,96 +176,106 @@
                 <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-conflicts', { seed: trackFormProject.path })">Check for contradictions</button>
               </div>
             </section>
-            <p v-if="trackFormProject.error || trackFormBlock" id="trk-project-submit-hint" :class="trackFormProject.error ? 'state-note err' : 'ed-hint'" :role="trackFormProject.error ? 'alert' : null">{{ trackFormProject.error || trackFormBlock }}</p>
-            <div class="trk-acts"><button type="button" class="btn btn-line" @click="trackFormCancel()">Cancel</button>
-              <button type="submit" class="btn btn-ink" :aria-disabled="trackFormReady ? null : 'true'" :aria-describedby="trackFormProject.error || trackFormBlock ? 'trk-project-submit-hint' : null" :disabled="trackFormProject.saving">{{ trackFormProject.saving ? 'Adding…' : 'Add folder' }}</button></div>
-          </form>
+          </div>
           <aside class="card trk-will" aria-labelledby="trk-pwill-h">
-            <h2 id="trk-pwill-h">Skill folders found</h2>
-            <p v-if="trackFolderState === 'empty'" class="sub">Type a folder to see what it holds.</p>
-            <p v-else-if="trackFolderState === 'checking'" class="sub">Checking the folder…</p>
-            <p v-else-if="trackFolderState === 'invalid'" class="sub">Shown once the folder checks out.</p>
-            <p v-else-if="trackFolderState === 'unavailable'" class="sub">Check the folder again to see what it holds.</p>
-            <template v-else-if="trackFormProject.check.preview.skill_folders.length">
-              <ul class="trk-plain"><li v-for="f in trackFormProject.check.preview.skill_folders" :key="f"><code translate="no">{{ f }}</code></li></ul>
-              <p class="sub">{{ plural(trackFormProject.check.preview.skill_count, 'skill') }} in all.</p>
+            <h2 id="trk-pwill-h">What will be added</h2>
+            <p class="trk-help">Nothing changes until you press Add.</p>
+            <template v-if="trackFolderState === 'valid'">
+              <div class="trk-box"><logo :agent="agentMark('project')" size="xs"></logo><div><b translate="no">{{ trackProjectName }}</b><code translate="no">{{ trackFormProject.check.display }}</code></div></div>
+              <h3>Skill folders inside it</h3>
+              <ul v-if="trackFormProject.check.preview.skill_folders.length" class="trk-plain"><li v-for="f in trackFormProject.check.preview.skill_folders" :key="f"><code translate="no">{{ f }}</code></li></ul>
+              <p v-else class="trk-help">None yet. That’s fine: they show once the project has a skill folder.</p>
+              <p v-if="trackFormProject.show" class="trk-help">The Skills table switches to {{ trackProjectName }} straight away.</p>
             </template>
-            <p v-else class="sub">None yet. That's fine: they show once the project has a skill folder.</p>
-            <p class="sub">Its files are never touched.</p>
+            <p v-else class="trk-help">{{ trackFolderState === 'empty' ? 'Type a folder to see what it holds.' : trackFolderState === 'checking' ? 'Checking the folder…' : trackFolderState === 'unavailable' ? 'Check the folder again to see what it holds.' : 'Shown once the folder checks out.' }}</p>
+            <p class="trk-shield"><ic name="ok"></ic><span>Adding or removing a project only changes this list. <b>Its files are never touched.</b></span></p>
+            <p v-if="trackFormProject.error || trackFormBlock" id="trk-project-submit-hint" :class="trackFormProject.error ? 'state-note err' : 'trk-help'" :role="trackFormProject.error ? 'alert' : null">{{ trackFormProject.error || trackFormBlock }}</p>
+            <div class="trk-submit"><button type="button" class="sm-btn" @click="trackFormCancel()">Cancel</button>
+              <button type="submit" class="sm-btn sm-btn--accent" :aria-disabled="trackFormReady ? null : 'true'" :aria-describedby="trackFormProject.error || trackFormBlock ? 'trk-project-submit-hint' : null" :disabled="trackFormProject.saving">{{ trackFormProject.saving ? 'Adding…' : 'Add folder' }}</button></div>
           </aside>
-        </div>
+        </form>
       </template>
 
       <!-- What to track (S14) -->
       <template v-else>
         <h1 class="h1" id="h1" tabindex="-1">What to track</h1>
-        <p class="lede">{{ trackSummary }}. Choose what the app shows. Nothing on disk changes.</p>
+        <p class="lede">Choose what Jackfield shows. This only changes what you see here. <b>Nothing on disk changes.</b></p>
         <div v-if="tracking.file.state === 'broken'" class="ribbon trk-ribbon" role="alert"><ic name="warn"></ic>
           <div><b>Your tracking settings couldn't be read, so everything found is shown.</b>
             <details class="trk-more"><summary>Details</summary><p class="sub">{{ tracking.file.reason }}</p><code translate="no">{{ tracking.file.path }}</code><p class="sub">The file is kept as a copy beside it before the first new save.</p></details></div>
           <div class="ribbon-actions"><button type="button" class="btn btn-line btn-sm" :disabled="busy" @click="trackReset()">Reset to everything found</button></div></div>
-        <p v-else-if="!tracking.settings.agents.chosen" class="state-note">Every agent found is tracked. Untick any you don't use.</p>
+        <p v-else-if="!tracking.settings.agents.chosen" class="trk-first"><ic name="info"></ic><span>Every agent found is tracked. Untick any you don’t use. You can change this any time.</span></p>
 
-        <section class="card trk-sec" aria-labelledby="trk-agents-h">
-          <h2 id="trk-agents-h">Agents</h2>
-          <ul class="trk-list">
-            <li v-for="a in tracking.agents" :key="a.id" :class="['trk-row', { off: !a.tracked }]">
-              <div class="trk-line">
-                <label class="trk-choice"><input type="checkbox" :id="'trk-' + a.id" :checked="a.tracked" :disabled="trackLastAgent(a)" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = a.tracked; if (!busy) trackToggle(a, !a.tracked)" :aria-describedby="'trk-st-' + a.id">
-                  <span class="trk-name"><logo :agent="agentMark(a.id, a.name)" size="xs"></logo><b>{{ a.name }}</b></span></label>
-                <span class="trk-status" :id="'trk-st-' + a.id">{{ trackLastAgent(a) ? 'At least one agent stays tracked.' : trackStatus(a) }}</span>
-                <button type="button" class="link trk-fold" :aria-expanded="trackOpen === a.id ? 'true' : 'false'" :aria-controls="'trk-d-' + a.id" @click="trackOpen = trackOpen === a.id ? '' : a.id">Details</button>
-              </div>
-              <p v-if="trackingNotes[a.id]" class="ed-err trk-note" role="alert">{{ trackingNotes[a.id] }}</p>
-              <div v-if="trackOpen === a.id" class="trk-details" :id="'trk-d-' + a.id">
-                <p class="sub">Reads:</p>
-                <ul class="trk-plain"><li v-for="r in a.folders_read" :key="r.id + r.path">{{ r.own ? 'Its own folder' : r.name + "'s folder" }}<template v-if="!r.own && !r.tracked"> · <span class="pill off">Not tracked</span></template> <code translate="no">{{ r.path }}</code></li></ul>
-                <p v-if="a.only_here && a.only_here.count" class="sub">{{ plural(a.only_here.count, 'skill lives', 'skills live') }} only here.</p>
-                <label v-if="a.has_project_folder" class="hl-row"><input type="checkbox" role="switch" :checked="a.count_projects" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = a.count_projects; if (!busy) trackCountProjects(a, !a.count_projects)"> Count project folders for {{ a.name }}</label>
-                <p v-if="a.kind === 'custom'" class="trk-acts"><a class="btn btn-line btn-sm" :href="'#/settings/tracking/agent/' + a.id">Edit</a><button type="button" class="btn btn-line btn-sm" :disabled="busy || trackLastAgent(a)" @click="askStopTracking(a.id)">Remove</button></p>
-              </div>
-            </li>
-            <li class="trk-row trk-auto">
-              <div class="trk-line"><span class="trk-auto-mark" aria-hidden="true">·</span><span class="trk-name"><b>Shared folder</b></span>
-                <span class="trk-status">{{ tracking.shared.shown ? 'Automatic · read by ' + join(tracking.shared.read_by.map((id) => trackAgent(id)?.name || id)) + (tracking.shared.skill_count != null ? ' · ' + plural(tracking.shared.skill_count, 'skill') : '') : 'Automatic · no tracked agent reads it, so it isn\'t shown' }}</span></div>
-            </li>
-          </ul>
-          <p class="sub trk-hint">“Only here” counts skills that no other tracked agent has.</p>
-          <p><a class="btn btn-line btn-sm" href="#/settings/tracking/add-agent"><ic name="plus"></ic>Add other agent</a></p>
-          <div v-if="trackPreviewColumns.length" class="trk-preview">
-            <h3 id="trk-preview-h" class="trk-preview-h">The Skills table, as it will look</h3>
-            <p class="sub">One column per tracked agent, with the skills it holds. Stopping one shows what leaves before you confirm.</p>
-            <jf-tracking-preview :columns="trackPreviewColumns" label="Skills per tracked agent" :format-count="(n) => n == null ? '–' : String(n)"></jf-tracking-preview>
+        <div class="trk-layout">
+          <div class="trk-main">
+            <section class="card trk-sec" aria-labelledby="trk-agents-h">
+              <div class="trk-head"><h2 id="trk-agents-h">Agents</h2><span class="trk-count">{{ trackTrackedCount }} of {{ trackAgents.length }} tracked<span v-if="!tableNarrow"> · point at an agent to see its column</span></span></div>
+              <p class="trk-help trk-pad">“Only here” counts skills that no other tracked agent has.</p>
+              <div class="trk-grid trk-colhead" aria-hidden="true"><span></span><span></span><span>Agent</span><span>Skills</span><span>Only here</span><span></span></div>
+              <ul class="trk-list">
+                <li v-for="a in tracking.agents" :key="a.id" :class="['trk-row', { off: !a.tracked, hot: trackHover === a.id || trackOpen === a.id }]" @mouseenter="trackHover = a.id" @mouseleave="trackHover = ''" @focusin="trackHover = a.id" @focusout="trackHover = ''">
+                  <div class="trk-grid">
+                    <label class="trk-choice"><input type="checkbox" class="sm-check" :id="'trk-' + a.id" :checked="a.tracked" :disabled="trackLastAgent(a)" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = a.tracked; if (!busy) trackToggle(a, !a.tracked)" :aria-labelledby="'trk-nm-' + a.id" :aria-describedby="'trk-st-' + a.id + ' trk-n-' + a.id + ' trk-o-' + a.id"></label>
+                    <logo :agent="agentMark(a.id, a.name)" size="xs"></logo>
+                    <label class="trk-id" :for="'trk-' + a.id">
+                      <span class="trk-name"><b :id="'trk-nm-' + a.id">{{ a.name }}</b><span v-if="a.kind === 'custom'" class="trk-chip quiet">Custom</span><span v-if="trackIsNew(a)" class="trk-chip">New</span></span>
+                      <span class="trk-status" :id="'trk-st-' + a.id"><span :class="{ 'trk-word': a.tracked && a.folder_status === 'ok' && !trackLastAgent(a) }">{{ trackLastAgent(a) ? 'At least one agent stays tracked.' : trackStatus(a) }}</span><span v-if="a.folder_status === 'ok'" class="trk-phone-count"><span class="trk-sep" v-if="!a.tracked || trackLastAgent(a)"> · </span>{{ trackCounts(a) }}</span></span>
+                    </label>
+                    <span class="trk-num" :id="'trk-n-' + a.id">{{ a.folder_status === 'ok' && a.skill_count != null ? fmt(a.skill_count) : '–' }}<span class="sr-only"> skills</span></span>
+                    <span class="trk-num" :id="'trk-o-' + a.id">{{ a.folder_status === 'ok' && a.only_here ? fmt(a.only_here.count) : '–' }}<span class="sr-only"> only here</span></span>
+                    <button type="button" class="sm-btn sm-btn--quiet trk-fold" :id="'trk-f-' + a.id" :aria-label="'Details for ' + a.name" :aria-expanded="trackOpen === a.id ? 'true' : 'false'" :aria-controls="'trk-d-' + a.id" @click="trackPeekToggle(a.id)">Details</button>
+                  </div>
+                  <p v-if="trackingNotes[a.id]" class="ed-err trk-note" role="alert">{{ trackingNotes[a.id] }}</p>
+                  <jf-agent-peek v-if="tableNarrow && trackOpen === a.id" :agent="a" :busy="busy" :last="trackLastAgent(a)" :status="trackPeekStatus(a)" @count="trackCountProjects(a, $event)" @remove="askStopTracking(a.id)" @close="trackPeekClose"></jf-agent-peek>
+                </li>
+                <li class="trk-row trk-auto">
+                  <div class="trk-grid"><span></span><logo :agent="agentMark('agents', 'Shared folder')" size="xs"></logo>
+                    <span class="trk-id"><span class="trk-name"><b>Shared folder</b><span class="trk-chip quiet">Automatic</span></span>
+                      <span class="trk-status">{{ trackSharedLine }}</span></span>
+                    <span class="trk-num">{{ tracking.shared.shown && tracking.shared.skill_count != null ? fmt(tracking.shared.skill_count) : '–' }}<span class="sr-only"> skills</span></span>
+                    <span class="trk-num" aria-hidden="true">–</span><span></span></div>
+                </li>
+              </ul>
+              <div class="trk-foot"><a class="sm-btn" href="#/settings/tracking/add-agent"><ic name="plus"></ic>Add other agent</a><span class="trk-help trk-keys"><kbd class="sm-kbd">Space</kbd> ticks the focused agent</span></div>
+            </section>
+
+            <details v-if="tableNarrow" class="card trk-preview-phone"><summary>Preview of the Skills table</summary>
+              <jf-skills-preview :columns="tableColumns" :rows="trackPreviewRows" :total="shelfTotal"></jf-skills-preview></details>
+
+            <section class="card trk-sec" aria-labelledby="trk-proj-h">
+              <div class="trk-head"><h2 id="trk-proj-h">Project folders</h2><span class="trk-count">The table shows one at a time</span></div>
+              <fieldset class="trk-list trk-radios" v-if="tracking.projects.length"><legend class="sr-only">Showing in the table</legend>
+                <label class="trk-row trk-prow"><input type="radio" name="trk-show" value="" :checked="!tracking.showing" :aria-disabled="busy ? 'true' : null" @change="trackShowChoice($event, null)"><span></span><span class="trk-id"><span class="trk-name">None</span></span></label>
+                <div v-for="p in tracking.projects" :key="p.path" class="trk-row">
+                  <div class="trk-prow"><input type="radio" name="trk-show" :id="'trk-p-' + p.path" :value="p.path" :checked="tracking.showing === p.path" :disabled="p.status !== 'ok'" :aria-disabled="busy ? 'true' : null" :aria-labelledby="'trk-pn-' + p.path" :aria-describedby="'trk-ps-' + p.path" @change="trackShowChoice($event, p.path)">
+                    <logo :agent="agentMark('project')" size="xs"></logo>
+                    <label class="trk-id" :for="'trk-p-' + p.path"><span class="trk-name"><code translate="no" :id="'trk-pn-' + p.path">{{ p.path }}</code><span v-if="tracking.showing === p.path" class="trk-chip">Showing</span></span>
+                      <span class="trk-status" :id="'trk-ps-' + p.path">{{ trackProjectLine(p) }}</span></label>
+                    <button type="button" class="sm-btn sm-btn--quiet" :disabled="busy" @click="trackRemoveProject(p.path)" :aria-label="'Remove ' + p.path">Remove</button></div>
+                  <p v-if="trackingNotes[p.path]" class="ed-err trk-note" role="alert">{{ trackingNotes[p.path] }}</p>
+                </div>
+              </fieldset>
+              <p v-else class="trk-help trk-pad">No project folders yet.</p>
+              <div class="trk-foot"><a class="sm-btn" href="#/settings/tracking/add-project"><ic name="plus"></ic>Add project folder</a><span class="trk-help">Removing one never touches its files.</span></div>
+            </section>
+
+            <section class="card trk-sec" aria-labelledby="trk-groups-h">
+              <div class="trk-head"><h2 id="trk-groups-h">Tool groups</h2><span class="trk-count">Off hides a group’s tools in Advanced and search. AI assist off hides every AI action on every page.</span></div>
+              <ul class="trk-list">
+                <li v-for="g in trackGroups" :key="g.id" class="trk-row">
+                  <label class="trk-prow trk-group"><input type="checkbox" class="sm-check" role="switch" :checked="toolGroupsOn[g.key]" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = toolGroupsOn[g.key]; if (!busy) trackGroup(g, !toolGroupsOn[g.key])"><span class="trk-id"><span class="trk-name"><b>{{ g.name }}</b></span><span class="trk-status">{{ g.text }}</span></span></label>
+                  <p v-if="trackingNotes[g.id]" class="ed-err trk-note" role="alert">{{ trackingNotes[g.id] }}</p>
+                </li>
+              </ul>
+              <div class="trk-foot"><span class="trk-help">Its settings are kept, so switching it back on restores everything.</span></div>
+            </section>
           </div>
-        </section>
 
-        <section class="card trk-sec" aria-labelledby="trk-proj-h">
-          <h2 id="trk-proj-h">Project folders</h2>
-          <p class="sub">One project is shown in the table at a time.</p>
-          <fieldset class="trk-list trk-radios" v-if="tracking.projects.length"><legend class="sr-only">Showing in the table</legend>
-            <label class="trk-row trk-line"><input type="radio" name="trk-show" value="" :checked="!tracking.showing" :aria-disabled="busy ? 'true' : null" @change="trackShowChoice($event, null)"><span class="trk-name">None</span></label>
-            <div v-for="p in tracking.projects" :key="p.path" class="trk-row">
-              <div class="trk-line"><label class="trk-choice"><input type="radio" name="trk-show" :id="'trk-p-' + p.path" :value="p.path" :checked="tracking.showing === p.path" :disabled="p.status !== 'ok'" :aria-disabled="busy ? 'true' : null" @change="trackShowChoice($event, p.path)">
-                <span class="trk-name"><code translate="no">{{ p.path }}</code></span></label>
-                <span class="trk-status">{{ p.status !== 'ok' ? 'Folder not found' : tracking.showing === p.path ? 'Showing in the table' : p.skill_folders && p.skill_folders.length ? plural(p.skill_count || 0, 'skill') : 'No skill folders yet' }}</span>
-                <button type="button" class="link" :disabled="busy" @click="trackRemoveProject(p.path)" :aria-label="'Remove ' + p.path">Remove</button></div>
-              <p v-if="trackingNotes[p.path]" class="ed-err trk-note" role="alert">{{ trackingNotes[p.path] }}</p>
-            </div>
-          </fieldset>
-          <p v-else class="sub">No project folders yet.</p>
-          <p><a class="btn btn-line btn-sm" href="#/settings/tracking/add-project"><ic name="plus"></ic>Add project folder</a></p>
-        </section>
-
-        <section class="card trk-sec" aria-labelledby="trk-groups-h">
-          <h2 id="trk-groups-h">Tool groups</h2>
-          <p class="sub">Switched-off groups leave Tools and search. Their settings are kept.</p>
-          <ul class="trk-list">
-            <li v-for="g in trackGroups" :key="g.id" class="trk-row">
-              <label class="trk-line"><input type="checkbox" role="switch" :checked="toolGroupsOn[g.key]" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = toolGroupsOn[g.key]; if (!busy) trackGroup(g, !toolGroupsOn[g.key])"><span class="trk-name"><b>{{ g.name }}</b></span><span class="trk-status">{{ g.text }}</span></label>
-              <p v-if="trackingNotes[g.id]" class="ed-err trk-note" role="alert">{{ trackingNotes[g.id] }}</p>
-            </li>
-          </ul>
-        </section>
+          <aside v-if="!tableNarrow" class="card trk-panel" aria-label="What the Skills table shows">
+            <jf-skills-preview :columns="tableColumns" :rows="trackPreviewRows" :total="shelfTotal" :highlight="trackHover || trackOpen"></jf-skills-preview>
+            <jf-agent-peek v-if="trackAgent(trackOpen)" :agent="trackAgent(trackOpen)" :busy="busy" :last="trackLastAgent(trackAgent(trackOpen))" :status="trackPeekStatus(trackAgent(trackOpen))" @count="trackCountProjects(trackAgent(trackOpen), $event)" @remove="askStopTracking(trackOpen)" @close="trackPeekClose"></jf-agent-peek>
+          </aside>
+        </div>
       </template>
     </div>
 
@@ -563,7 +582,7 @@
         <p v-for="(line, i) in dialog.lines" :key="i">{{ i === 0 && dialog.strong ? line + " " : line }}<b v-if="i === 0 && dialog.strong">{{ dialog.strong }}</b></p>
         <jf-tracking-preview v-if="dialog.columns?.length" :columns="dialog.columns" :format-count="fmt"
           :label="'Table after the change: the ' + dialog.columnsAgent + ' column leaves'"></jf-tracking-preview>
-        <p v-if="dialog.preview" class="trk-preview num">{{ dialog.preview }}</p>
+        <p v-if="dialog.preview" class="trk-dialog-preview num">{{ dialog.preview }}</p>
         <details v-if="dialog.names && dialog.names.length" class="trk-more"><summary>{{ dialog.namesLabel }}</summary><ul class="trk-names"><li v-for="n in dialog.names" :key="n" translate="no">{{ n }}</li><li v-if="dialog.namesMore">and {{ dialog.namesMore }} more</li></ul></details>
         <p v-if="dialog.safe" class="trk-safe"><b>{{ dialog.safe }}</b></p>
         <ai-diagnostic v-if="dialog.diagnosis" :ai-available="aiOn" @test-description="openDialogDrawer({ tool: 'ai-trigger', heading: 'Test this description', target: dialog.diagnosis.record, focusId: 'diag-test-description' })" :copy="dialog.diagnosis" :agent-label="agentOf(dialog.diagnosis.scope).name" :records="records" :editable="canEdit" @repair="repairAiDiagnosis($event)"></ai-diagnostic>

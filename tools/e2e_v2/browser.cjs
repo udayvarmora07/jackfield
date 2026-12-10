@@ -3044,7 +3044,8 @@ async function takeStyleSnapshot(page, label) {
       await folder.waitFor();
       assert.equal(await page.locator('.trk-ai').count(), 0);
       await folder.fill(project);
-      await page.locator('#trk-project-hint').getByText(`Found it: ~/${path.basename(project)}`, {exact:true}).waitFor();
+      await page.locator('#trk-project-hint', {hasText:/^Found /}).waitFor();
+      await page.locator('.trk-box code', {hasText:`~/${path.basename(project)}`}).waitFor();
       const optional = page.locator('.trk-ai');
       await optional.getByRole('heading', {name:'Before you add it, optional'}).waitFor();
       await optional.getByRole('button', {name:'Suggest which skills this project needs'}).click();
@@ -3058,7 +3059,8 @@ async function takeStyleSnapshot(page, label) {
       assert.equal(await page.getByRole('button', {name:'Suggest from a project', exact:true}).count(), 0);
       await go('settings/tracking/add-project');
       await page.locator('#trk-project').fill(project);
-      await page.locator('#trk-project-hint').getByText(`Found it: ~/${path.basename(project)}`, {exact:true}).waitFor();
+      await page.locator('#trk-project-hint', {hasText:/^Found /}).waitFor();
+      await page.locator('.trk-box code', {hasText:`~/${path.basename(project)}`}).waitFor();
       assert.equal(await page.locator('.trk-ai').count(), 0);
       await page.locator('.trk-form').getByRole('button', {name:'Cancel', exact:true}).click();
     } finally {
@@ -5269,19 +5271,18 @@ async function takeStyleSnapshot(page, label) {
     const report = await (await context.request.get(base+'/api/tracking')).json();
     const tracked = report.agents.filter(a => a.tracked && a.folder_status === 'ok');
     assert(tracked.length >= 2);
-    const preview = page.locator('.trk-preview');
+    const preview = page.locator('.trk-panel .trk-preview');
     await preview.waitFor();
     for (const a of tracked) {
-      const status = await page.locator('#trk-st-' + a.id).innerText();
-      assert(status.includes(a.skill_count + (a.skill_count === 1 ? ' skill' : ' skills')), status);
-      if (a.only_here) assert(status.includes(a.only_here.count + ' only here'), status);
+      assert.match((await page.locator('#trk-n-' + a.id).textContent()).trim(), new RegExp('^' + a.skill_count + '( skills)?$'));
+      if (a.only_here) assert.match((await page.locator('#trk-o-' + a.id).textContent()).trim(), new RegExp('^' + a.only_here.count + '( only here)?$'));
     }
     assert.equal(await page.getByText('“Only here” counts skills that no other tracked agent has.', {exact:true}).count(), 1);
-    // The preview lists the same columns and counts (the table shows at desktop width).
-    const heads = (await preview.locator('.trk-mini-t thead th').allInnerTexts()).map(t => t.trim());
-    const counts = (await preview.locator('.trk-mini-t tbody td').allInnerTexts()).map(t => t.trim());
-    assert.deepEqual(heads, tracked.map(a => a.name));
-    assert.deepEqual(counts, tracked.map(a => String(a.skill_count)));
+    // The preview has the Skills table's own columns and a few real rows.
+    const heads = (await preview.locator('thead th').allTextContents()).slice(1).map(t => t.trim());
+    for (const a of tracked) assert(heads.includes(a.name), heads.join());
+    const rows = await preview.locator('tbody th').allInnerTexts();
+    assert(rows.length >= 1 && rows.length <= 6, String(rows.length));
   });
   await test('A square says whether its copy panel is open, not “pressed”, so it is not confused with On or Off', async () => {
     await go('skills');
@@ -5312,20 +5313,21 @@ async function takeStyleSnapshot(page, label) {
     await folder.fill('/etc');
     await page.locator('#trk-folder-hint',{hasText:'Pick a folder inside your home folder.'}).waitFor();
     await folder.fill('~/.kilo/skills');
-    await page.locator('#trk-folder-hint',{hasText:'1 skill found in ~/.kilo/skills'}).waitFor();
+    await page.locator('#trk-folder-hint',{hasText:'Found 1 skill in ~/.kilo/skills'}).waitFor();
     assert.equal(await page.locator('#trk-name').inputValue(),'Kilo');
-    await page.getByText('A new column at the end of the Skills table. Nothing on disk changes.', {exact:true}).waitFor();
+    await page.getByText('A new column: Kilo', {exact:true}).waitFor();
     await page.getByRole('button',{name:'Add Kilo',exact:true}).click();
     await page.locator('.toast',{hasText:'Added Kilo.'}).waitFor();
     assert.equal(new URL(page.url()).hash,'#/settings/tracking');
-    assert.match(await page.locator('#trk-st-custom-kilo').innerText(),/Tracked · 1 skill/);
+    assert.match(await page.locator('#trk-st-custom-kilo').innerText(),/^Tracked/);
+    assert.match((await page.locator('#trk-n-custom-kilo').textContent()).trim(),/^1\b/);
     await go('skills');
     const welcome = page.getByRole('button', {name:'Show my skills'});
     if (await welcome.isVisible()) await welcome.click();
     assert((await page.locator('.jf-grid thead th').allInnerTexts()).some(t=>t.includes('Kilo')));
     await go('settings/tracking');
-    await page.locator('.trk-row',{hasText:'Kilo'}).getByRole('button',{name:'Details'}).click();
-    await page.locator('.trk-row',{hasText:'Kilo'}).getByRole('button',{name:'Remove'}).click();
+    await page.getByRole('button',{name:'Details for Kilo'}).click();
+    await page.locator('#trk-d-custom-kilo').getByRole('button',{name:'Remove'}).click();
     assert.match(await page.locator('.dlg').innerText(),/Remove Kilo\?[\s\S]*Nothing on disk changes/);
     await page.locator('.dlg-f').getByRole('button',{name:'Remove Kilo',exact:true}).click();
     await page.locator('.toast',{hasText:'Removed Kilo. Its folder is unchanged.'}).waitFor();
@@ -5365,7 +5367,7 @@ async function takeStyleSnapshot(page, label) {
                 await retry.waitFor();
                 await page.unroute(checkEndpoint, failCheck);
                 await retry.click();
-                await hint.getByText('1 skill found in ~/.kilo/skills', {exact:true}).waitFor();
+                await hint.getByText('Found 1 skill in ~/.kilo/skills', {exact:true}).waitFor();
                 await page.waitForFunction(el => el === document.activeElement, await folder.elementHandle());
                 assert.equal(await folder.inputValue(), '~/.kilo/skills');
                 await page.waitForFunction(el => !el.hasAttribute('aria-disabled'), await add.elementHandle());
@@ -5384,12 +5386,12 @@ async function takeStyleSnapshot(page, label) {
             assert.equal(writes, 0);
             if (kind === 'agent') await page.locator('#trk-name').fill('Kilo');
             await folder.fill(kind === 'agent' ? '~/.kilo/skills' : project);
-            await hint.getByText(kind === 'agent' ? '1 skill found in ~/.kilo/skills' : `Found it: ~/${path.basename(project)}`, {exact:true}).waitFor();
+            await hint.getByText(kind === 'agent' ? 'Found 1 skill in ~/.kilo/skills' : 'Found the folder. It has no skill folders yet.', {exact:true}).waitFor();
             await page.waitForFunction(el => !el.hasAttribute('aria-disabled'), await add.elementHandle());
             assert.equal(await form.getByText('Fix the folder to continue.', {exact:true}).count(), 0);
             assert.equal(await page.getByText('Shown once the folder checks out.', {exact:true}).count(), 0);
             assert.notDeepEqual(await appearance(add), unavailable);
-            if (kind === 'project') await page.getByText("None yet. That's fine: they show once the project has a skill folder.", {exact:true}).waitFor();
+            if (kind === 'project') await page.getByText('None yet. That’s fine: they show once the project has a skill folder.', {exact:true}).waitFor();
           } finally { await page.unroute(endpoint, count); }
         }
       }

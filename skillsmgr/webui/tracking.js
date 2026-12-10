@@ -18,6 +18,7 @@ const { plural } = Model;
 const TRACK_GROUPS = Model.toolGroups.map((group) => ({ id: group.trackingId, key: group.key,
   name: group.trackingName, text: group.trackingText }));
 const TRACK_RESERVED = ["shared folder", "global", "your library"];
+const PREVIEW_ROWS = 6;
 const trackClone = (value) => JSON.parse(JSON.stringify(value));
 function trackingReport(report) {
   if (!Number.isInteger(report?.revision) || !report.settings?.agents || !report.settings.projects ||
@@ -28,20 +29,60 @@ function trackingReport(report) {
   return markRaw(report);
 }
 const trackSlug = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "agent";
+
+/* "Claude Code's folder", but the Shared folder already says what it is. */
+const folderOwner = (name) => /folder$/i.test(name) ? name : name + "’s folder";
+
+Jack.register((app) => {
+  app.component("jf-skills-preview", {
+    props: { columns: Array, rows: Array, total: Number, highlight: String },
+    methods: { plural },
+    template: `<div class="trk-preview">
+      <p class="trk-cap">The Skills table, as it will look</p>
+      <h2>{{ plural(total, 'skill') }} in {{ plural(columns.length, 'column') }}</h2>
+      <template v-if="columns.length && rows.length">
+        <p class="trk-help">A few rows, so you can see each column.</p>
+        <div class="trk-mini-wrap">
+          <table class="trk-mini-t" aria-label="Preview of the Skills table">
+            <thead><tr><th scope="col">Skill</th><th v-for="column in columns" :key="column.id" scope="col" :title="column.name" :class="{ hl: column.id === highlight }"><logo :agent="column" size="xs"></logo><span class="sr-only">{{ column.name }}</span></th></tr></thead>
+            <tbody><tr v-for="row in rows" :key="row.name"><th scope="row" translate="no">{{ row.name }}</th>
+              <td v-for="(column, i) in columns" :key="column.id" :class="{ hl: column.id === highlight }"><span :class="row.has[i] ? 'trk-dot' : 'trk-dash'" aria-hidden="true"></span><span class="sr-only">{{ row.has[i] ? 'Has it' : 'Not here' }}</span></td></tr></tbody>
+          </table>
+        </div>
+      </template>
+    </div>`,
+  });
+  app.component("jf-agent-peek", {
+    props: { agent: Object, busy: Boolean, last: Boolean, status: String },
+    emits: ["count", "remove", "close"],
+    computed: {
+      also() { return this.agent.folders_read.filter((read) => !read.own); },
+      mark() { return Model.agentMark(this.agent.id, this.agent.name); },
+    },
+    methods: { folderOwner },
+    template: `<div class="trk-details" :id="'trk-d-' + agent.id" @keydown.esc.stop="$emit('close')">
+      <div class="trk-peek-head"><logo :agent="mark" size="xs"></logo><h3 tabindex="-1">{{ agent.name }}</h3>
+        <button type="button" class="sm-btn sm-btn--quiet" @click="$emit('close')" :aria-label="'Close details for ' + agent.name">Close</button></div>
+      <dl>
+        <dt>Folder</dt><dd><code translate="no">{{ agent.folder }}</code></dd>
+        <template v-if="agent.project_folder"><dt>In projects</dt><dd><code translate="no">{{ agent.project_folder }}</code></dd></template>
+        <dt>Skills</dt><dd>{{ status }}</dd>
+        <template v-if="also.length"><dt>Also reads</dt><dd><ul class="trk-plain"><li v-for="read in also" :key="read.id + read.path">{{ folderOwner(read.name) }}<template v-if="!read.tracked"> · <span class="pill off">Not tracked</span></template> <code translate="no">{{ read.path }}</code></li></ul></dd></template>
+      </dl>
+      <label v-if="agent.has_project_folder" class="hl-row"><input type="checkbox" class="sm-check" role="switch" :checked="agent.count_projects" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = agent.count_projects; if (!busy) $emit('count', !agent.count_projects)"> Count project folders for {{ agent.name }}</label>
+      <p v-if="agent.kind === 'custom'" class="trk-acts"><a class="sm-btn" :href="'#/settings/tracking/agent/' + agent.id">Edit</a><button type="button" class="sm-btn sm-btn--quiet" :disabled="busy || last" @click="$emit('remove')">Remove</button></p>
+    </div>`,
+  });
+});
 Jack.feature({
   data() {
-    return { tracking: null, trackingError: "", trackingNotes: {}, trackingWarning: "", trackingReloadNeeded: false, trackOpen: "", trackBrokenSeen: false,
+    return { tracking: null, trackingError: "", trackingNotes: {}, trackingWarning: "", trackingReloadNeeded: false, trackOpen: "", trackHover: "", trackBrokenSeen: false,
       trackForm: null, trackCheckSeq: 0, trackSeq: 0 };
   },
   computed: {
     trackGroups() { return TRACK_GROUPS; },
     trackAgents() { return this.tracking ? this.tracking.agents : []; },
     trackTrackedCount() { return this.trackAgents.filter((a) => a.tracked).length; },
-    trackSummary() {
-      const t = this.tracking; if (!t) return "";
-      const s = t.summary;
-      return `Tracking ${s.agents_tracked} of ${plural(s.agents_total, "agent")} · ${plural(s.project_folders, "project folder")} · ${s.tool_groups_on} of ${TRACK_GROUPS.length} tool groups on`;
-    },
     trackSettingsLine() {
       const t = this.tracking; if (!t) return "";
       const s = t.summary;
@@ -54,10 +95,44 @@ Jack.feature({
     /* AI actions beside a skill appear only while "AI assist" is tracked. */
     aiOn() { return !!(this.tracking && !this.trackingError && this.toolGroupsOn.ai); },
     aiOnSkillPage() { return !!(this.refCopy && this.aiOn); },
-    /* The Skills table's agent columns as they stand now: one per tracked agent, with its count. */
-    trackPreviewColumns() {
-      return this.trackAgents.filter((a) => a.tracked && a.folder_status === "ok")
-        .map((a) => ({ id: a.id, name: a.name, count: a.skill_count, leaving: false }));
+    /* A few real rows of the Skills table: one for each column where there is
+     * one to show, then the most widely held skills. */
+    trackPreviewRows() {
+      const columns = this.tableColumns;
+      const rows = this.tableRows.map((row) => ({ name: row.name,
+        has: columns.map((column) => row.cells[column.id].status !== "missing") }));
+      const spread = (row) => row.has.filter(Boolean).length;
+      const picked = new Set();
+      columns.forEach((_, i) => {
+        if (picked.size >= PREVIEW_ROWS || [...picked].some((row) => row.has[i])) return;
+        const found = rows.find((row) => row.has[i] && spread(row) === 1) || rows.find((row) => row.has[i]);
+        if (found) picked.add(found);
+      });
+      for (const row of [...rows].sort((a, b) => spread(b) - spread(a))) {
+        if (picked.size >= PREVIEW_ROWS) break;
+        picked.add(row);
+      }
+      return [...picked].sort((a, b) => spread(b) - spread(a) || a.name.localeCompare(b.name));
+    },
+    trackPageTitle() {
+      if (this.route.name === "add-project") return "Add project folder";
+      const form = this.trackFormAgent;
+      return form?.id ? "Edit " + form.baseName : "Add other agent";
+    },
+    trackSharedLine() {
+      const shared = this.tracking.shared;
+      if (!shared.shown) return "Hidden: no tracked agent reads it.";
+      const names = shared.read_by.map((id) => this.trackAgent(id)?.name || id);
+      return `Shown because ${Model.join(names)} ${names.length === 1 ? "reads" : "read"} it.`;
+    },
+    trackProjectName() {
+      return String(this.trackForm?.check?.display || "").split("/").filter(Boolean).pop() || "this project";
+    },
+    trackProjectFound() {
+      const preview = this.trackFormProject.check.preview;
+      return preview.skill_folders.length
+        ? `Found ${plural(preview.skill_count, "skill")} in ${plural(preview.skill_folders.length, "skill folder")}`
+        : "Found the folder. It has no skill folders yet.";
     },
     trackNewlyFound() { return this.tracking && this.tracking.newly_found.length ? this.tracking.newly_found[0] : null; },
     trackShowing() {
@@ -257,14 +332,35 @@ Jack.feature({
       return true;
     },
     trackStatus(a) {
-      if (a.folder_status === "missing") return a.kind === "custom" ? "Folder missing: not shown in the table" : "Not found: nothing to show yet";
+      if (a.folder_status === "missing") return a.kind === "custom" ? "Folder missing: not shown in the table" : "Not found on this computer";
       if (a.folder_status === "not-a-folder") return "That path isn't a folder: not shown in the table";
       if (a.folder_status === "unreadable") return "Its folder can't be read";
       if (a.folder_status === "outside-home") return "Its folder is outside your home folder: not shown";
-      const n = a.skill_count == null ? "" : " · " + plural(a.skill_count, "skill");
-      /* Only here is shown up front (board ATA-05): it is what stopping would hide. */
-      const only = a.tracked && a.only_here ? ` · ${a.only_here.count} only here` : "";
-      return (a.tracked ? "Tracked" : "Found") + n + only + (a.tracked ? "" : " · Not tracked");
+      return a.tracked ? "Tracked" : "Not tracked";
+    },
+    /* The two number columns as words, for narrow screens and the details. */
+    trackCounts(a) {
+      const skills = a.skill_count == null ? "" : plural(a.skill_count, "skill");
+      const only = a.tracked && a.only_here ? `${a.only_here.count} only here` : "";
+      return [skills, only].filter(Boolean).join(" · ");
+    },
+    trackPeekStatus(a) { return a.folder_status === "ok" ? this.trackCounts(a) : this.trackStatus(a); },
+    trackIsNew(a) { return !a.tracked && this.tracking.newly_found.some((found) => found.id === a.id); },
+    trackProjectLine(p) {
+      if (p.status !== "ok") return "Folder not found. It may have moved.";
+      if (!p.skill_folders?.length) return "No skill folders yet";
+      return `Found ${Model.join(p.skill_folders)} · ${plural(p.skill_count || 0, "skill")}`;
+    },
+    async trackPeekToggle(id) {
+      this.trackOpen = this.trackOpen === id ? "" : id;
+      if (!this.trackOpen) return;
+      await this.$nextTick();
+      document.getElementById("trk-d-" + id)?.querySelector("h3")?.focus();
+    },
+    trackPeekClose() {
+      const id = this.trackOpen;
+      this.trackOpen = "";
+      this.$nextTick(() => document.getElementById("trk-f-" + id)?.focus());
     },
     trackLastAgent(a) { return a.tracked && this.trackTrackedCount <= 1; },
     trackToggle(a, on) {

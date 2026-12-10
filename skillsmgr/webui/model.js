@@ -616,20 +616,20 @@
   });
 
   const toolGroups = [
-    { key: "add", trackingId: "add-skills", trackingName: "Add skills", trackingText: "Install skills, make profiles and templates, or update a copy from a folder.", label: "Add and organize", items: [
+    { key: "add", trackingId: "add-skills", trackingName: "Add skills", trackingText: "Install, Skill copies, Profiles, Templates and Update from folder.", label: "Add and organize", items: [
       { id: "install", name: "Install", text: "Bring skills in from the skills.sh registry, a package command or a local folder.", commandLabel: "Install" },
       { id: "instances", name: "Skill copies", text: "Select exact copies to manage files, tags and profiles." },
       { id: "profiles", name: "Profiles", text: "Save named sets of skills and switch them on together.", commandLabel: "Profiles" },
       { id: "templates", name: "Templates", text: "Keep starting documents for new skills.", commandLabel: "Templates" },
       { id: "source-update", name: "Update from folder", text: "Replace one exact copy with a newer folder, after a full review." },
     ] },
-    { key: "inspect", trackingId: "check-setup", trackingName: "Check my setup", trackingText: "Run quality checks, see where agents look, and diagnose library problems.", label: "Inspect and maintain", items: [
+    { key: "inspect", trackingId: "check-setup", trackingName: "Check my setup", trackingText: "Quality, Where agents look and Doctor.", label: "Inspect and maintain", items: [
       { id: "quality", name: "Quality", text: "Find broken documents, weak descriptions and copies that drifted apart.", commandLabel: "Quality and validation" },
       { id: "workspaces", name: "Where agents look", text: "See where each agent looks for skills and which folders exist.", commandLabel: "Where agents look" },
       { id: "doctor", name: "Doctor", text: "Check the library index and skill folders for problems." },
       { id: "settings", name: "Settings", text: "Theme, text size, number format, your AI service, the security scanner and index maintenance.", commandLabel: "Settings and index maintenance" },
     ] },
-    { key: "ai", trackingId: "ai-assist", trackingName: "AI assist", trackingText: "Write, test, shorten and check skills with your AI service.", label: "AI assist (your own key)", items: [
+    { key: "ai", trackingId: "ai-assist", trackingName: "AI assist", trackingText: "AI actions on skill pages, in the editor, New skill, Needs attention and reviews.", label: "AI assist (your own key)", items: [
       { id: "ai-settings", name: "Connection", text: "Choose an AI service, set spending caps, and test that it answers.", commandLabel: "AI connection" },
       { id: "ai-ask", name: "Ask your library", text: "Ask which of your skills fits a task, in plain words. Only names and descriptions are sent.", commandLabel: "AI ask your library" },
       { id: "ai-draft", name: "Draft a skill", text: "Turn a brief into a skill, then validate and test it against the skills already in a scope.", commandLabel: "Draft a skill" },
