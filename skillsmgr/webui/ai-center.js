@@ -9,23 +9,53 @@
   const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
   const HANDOFF = window.JackfieldPrefs.keys.aiTarget;
   /* The connection fields, shared by Settings and the inline "Connect an AI service" form. They are never on screen together. */
-const CONNECT_FIELDS = `<div class="tp-set" v-if="settings">
-            <div class="tp-set-row"><label for="ai-prov"><b>Provider</b><small>Anthropic, any OpenAI-compatible service, or a model running on this computer.</small></label>
-              <select id="ai-prov" class="field" v-model="form.provider" @change="pickProvider()"><option value="">Choose…</option><option v-for="p in settings.providers" :key="p.id" :value="p.id">{{ p.label }}</option></select></div>
-            <div class="tp-set-row" v-if="form.provider"><label for="ai-model"><b>Model</b><small>The exact model id your provider uses.</small></label>
-              <span><input id="ai-model" class="field" v-model.trim="form.model" list="ai-models" autocomplete="off" spellcheck="false"><datalist id="ai-models"><option v-for="m in (provider && provider.suggested_models) || []" :key="m" :value="m"></option></datalist></span></div>
-            <div class="tp-set-row" v-if="form.provider"><label for="ai-base"><b>Endpoint</b><small>Must be https, or http on this computer only.</small></label>
-              <input id="ai-base" class="field tp-mono" v-model.trim="form.base_url" autocomplete="off" spellcheck="false"></div>
-            <div class="tp-set-row" v-if="form.provider && (!provider || provider.needs_key || form.provider==='custom')"><label for="ai-key"><b>API key</b>
-                <small v-if="settings.key_source==='settings' && settings.provider===form.provider">A key ending {{ settings.key_hint }} is stored. {{ connectionEndpointChanged ? 'Saving a different endpoint removes it.' : 'Leave blank to keep it.' }}</small>
-                <small v-else-if="settings.key_source && settings.key_source.startsWith('env:') && settings.provider===form.provider">Using {{ settings.key_source.slice(4) }} from the environment; it takes precedence.</small>
-                <small v-else-if="provider && provider.env.length">Or set {{ provider.env.join(' / ') }} before starting the app, and leave this blank.</small></label>
-              <input id="ai-key" class="field tp-mono" type="password" v-model="form.api_key" autocomplete="off" spellcheck="false" placeholder="Paste key"></div>
-            <div class="tp-set-row"><label for="ai-run"><b>Cap per run</b><small>Input tokens one test may send. A run that would exceed it is refused before anything is sent.</small></label>
-              <span class="ai-cap"><input id="ai-run" class="field num" type="number" min="1000" step="1000" v-model="form.max_run_tokens" aria-describedby="ai-run-v"><small id="ai-run-v" class="tp-fine">{{ fmt(form.max_run_tokens) }} tokens</small></span></div>
-            <div class="tp-set-row"><label for="ai-day"><b>Cap per day</b><small>Today so far: {{ fmt(usage && usage.input_tokens) }} input tokens in {{ fmt(usage && usage.calls) }} calls.</small></label>
-              <span class="ai-cap"><input id="ai-day" class="field num" type="number" min="1000" step="1000" v-model="form.max_day_tokens" aria-describedby="ai-day-v"><small id="ai-day-v" class="tp-fine">{{ fmt(form.max_day_tokens) }} tokens</small></span></div>
+const CONNECT_FIELDS = `<div class="ai-conn" v-if="settings">
+            <div class="ai-fields">
+              <div class="ai-field"><label for="ai-prov">Provider</label>
+                <select id="ai-prov" class="field" v-model="form.provider" @change="pickProvider()"><option value="">Choose…</option><option v-for="p in settings.providers" :key="p.id" :value="p.id">{{ p.label }}</option></select></div>
+              <div class="ai-field" v-if="form.provider"><label for="ai-model">Model</label>
+                <input id="ai-model" class="field" v-model.trim="form.model" list="ai-models" autocomplete="off" spellcheck="false"><datalist id="ai-models"><option v-for="m in (provider && provider.suggested_models) || []" :key="m" :value="m"></option></datalist></div>
+              <div class="ai-field" v-if="form.provider"><label for="ai-base">Endpoint</label>
+                <input id="ai-base" class="field tp-mono" v-model.trim="form.base_url" autocomplete="off" spellcheck="false" aria-describedby="ai-base-v">
+                <small id="ai-base-v">Must be https, or http on this computer only.</small></div>
+              <div class="ai-field" v-if="form.provider && (!provider || provider.needs_key || form.provider==='custom')"><label for="ai-key">API key</label>
+                <input id="ai-key" class="field tp-mono" type="password" v-model="form.api_key" autocomplete="off" spellcheck="false" placeholder="Paste key" aria-describedby="ai-key-v">
+                <small id="ai-key-v"><template v-if="settings.key_source==='settings' && settings.provider===form.provider">A key ending {{ settings.key_hint }} is stored. {{ connectionEndpointChanged ? 'Saving a different endpoint removes it.' : 'Leave blank to keep it.' }}</template>
+                  <template v-else-if="settings.key_source && settings.key_source.startsWith('env:') && settings.provider===form.provider">Using {{ settings.key_source.slice(4) }} from the environment; it takes precedence.</template>
+                  <template v-else-if="provider && provider.env.length">Or set {{ provider.env.join(' / ') }} before starting the app, and leave this blank.</template></small></div>
+            </div>
+            <div class="ai-fields ai-caps">
+              <div class="ai-field"><label for="ai-run">Cap per run</label>
+                <input id="ai-run" class="field num" inputmode="numeric" autocomplete="off" :value="capText(form.max_run_tokens)" @change="form.max_run_tokens = capValue($event.target.value)" aria-describedby="ai-run-v">
+                <small id="ai-run-v">Input tokens one test may send. A run that would exceed it is refused before anything is sent.</small></div>
+              <div class="ai-field"><label for="ai-day">Cap per day</label>
+                <input id="ai-day" class="field num" inputmode="numeric" autocomplete="off" :value="capText(form.max_day_tokens)" @change="form.max_day_tokens = capValue($event.target.value)" aria-describedby="ai-day-v">
+                <small id="ai-day-v">Today so far: {{ fmt(usage && usage.input_tokens) }} input tokens in {{ fmt(usage && usage.calls) }} calls.</small></div>
+            </div>
+            <progress v-if="usage && settings.max_day_tokens" class="ai-meter" :max="settings.max_day_tokens" :value="usage.input_tokens || 0" aria-label="Today’s input tokens against the daily cap"></progress>
           </div>`;
+
+/* Saved runs: a section of its own on the AI pages, a disclosure inside the AI service card in Settings. */
+const PAST_RUNS = `<div class="tp-acts"><p class="tp-fine">Latest 20 saved runs across AI tools.</p>
+          <button type="button" class="btn btn-line btn-sm" :disabled="historyBusy" @click="loadRuns()">Refresh past runs</button></div>
+        <p v-if="historyError" class="v2-tool-error" role="alert">{{ historyError }}</p>
+        <p v-if="historyBusy" class="tp-fine" role="status">Loading past runs…</p>
+        <p v-else-if="!pastRuns.length" class="tp-empty">No saved runs yet.</p>
+        <ul class="tp-rows"><li v-for="r in pastRuns" :key="r.run_id" class="v2-tool-row">
+          <span class="tp-row-main"><strong>{{ r.kind }}<span v-if="r.status==='disconnected'" class="pill off ai-partial">Partial run</span></strong><small>{{ [r.started, r.model, r.scope, r.name].filter(Boolean).join(', ') }}</small></span>
+          <button type="button" class="btn btn-line btn-sm" :disabled="historyBusy" :aria-label="'View run ' + r.run_id" @click="openRun(r.run_id)">View</button>
+        </li></ul>
+        <div v-if="pastRun" aria-live="polite"><h3>Saved run details</h3><p class="tp-fine">Saved model output, shown as text. Results are estimates.</p>
+          <pre class="ai-run-text tp-mono" tabindex="0" aria-label="Saved run details">{{ runText(pastRun) }}</pre></div>`;
+
+const LEAVES = `<ul class="tp-fine ai-list">
+            <li>Nothing, until you run a test. Each test shows exactly what it will send and its token estimate first.</li>
+            <li>The trigger test sends skill names, descriptions and test prompts. Improving a description also sends the start of that one skill's body.</li>
+            <li>A local provider (Ollama, LM Studio) keeps everything on this computer.</li>
+            <li>{{ settings ? settings.storage : '' }} It is never shown again, logged or exported.</li>
+          </ul>`;
+
+const NO_LOGIN = `<p class="ai-warn" role="note"><span><b>This app has no login.</b> It relies on listening only on this computer, so any program you run can reach it and could spend this key up to your caps. Keep the caps low.</span></p>`;
 
 const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
 
@@ -237,6 +267,15 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       toolItem(id) { return window.SkillsV2Model.toolItem(id); },
       pct,
       fmt(n) { return n == null ? "–" : window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
+      /* The caps read as "300,000 tokens". Only whole numbers, grouped the way
+       * they are shown, are read back: anything else stays as typed and is refused. */
+      capText(value) { return Number.isInteger(value) ? this.fmt(value) + " tokens" : String(value ?? ""); },
+      capValue(text) {
+        const group = this.fmt(1000).replace(/\d/g, "");
+        let digits = String(text).replace(/tokens/i, "").replace(/\s/g, "");
+        if (group.trim()) digits = digits.split(group).join("");
+        return /^\d+$/.test(digits) ? Number(digits) : String(text);
+      },
       relationTone(r) { return { "same-purpose": "bad", overlapping: "warn", uncertain: "note", distinct: "ok" }[r] || "off"; },
       relationLabel(r) { return { "same-purpose": "Same purpose", overlapping: "Overlapping", uncertain: "Uncertain: depends on order", distinct: "Distinct", unknown: "No clear answer" }[r] || r; },
       actionLabel(a) { return { merge: "Merge them", "narrow-descriptions": "Sharpen both descriptions", "keep-both": "Keep both as they are", review: "Answers disagreed: review yourself" }[a] || a; },
@@ -524,6 +563,10 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       },
       async save() {
         this.clearConnectionResult();
+        if (![this.form.max_run_tokens, this.form.max_day_tokens].every(Number.isInteger)) {
+          this.error = "Enter each cap as a whole number of tokens.";
+          return;
+        }
         const body = { provider: this.form.provider, model: this.form.model, base_url: this.form.base_url,
           max_run_tokens: Number(this.form.max_run_tokens), max_day_tokens: Number(this.form.max_day_tokens) };
         if (this.form.api_key) body.api_key = this.form.api_key;
@@ -649,7 +692,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
             <span class="pill">{{ actionsHidden ? 'Hidden' : connectionStatus }}</span></header>
           <template v-if="section">
             <p class="tp-fine">AI actions appear next to the features they help: on a skill’s page, in the editor, in New skill, in Needs attention and in reviews. Each one shows what it will send first.</p>
-            <label class="hl-row"><input type="checkbox" role="switch" aria-describedby="ai-show-hint" :checked="actionsShown" :disabled="!actionsReady" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = actionsShown; if (!busy) $emit('toggle-actions', !actionsShown)"> Show AI actions</label>
+            <label class="hl-row"><input type="checkbox" class="sm-check" role="switch" aria-describedby="ai-show-hint" :checked="actionsShown" :disabled="!actionsReady" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = actionsShown; if (!busy) $emit('toggle-actions', !actionsShown)"> Show AI actions</label>
             <p id="ai-show-hint" class="tp-fine">This is the AI assist group in What to track. Off hides every AI button on every page. The connection, caps and past runs below are kept and stay visible.</p>
           </template>
           <template v-if="actionsHidden">
@@ -658,23 +701,23 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           </template>
           <template v-else>
           ${CONNECT_FIELDS}
-          <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !form.provider || !form.model" @click="save()">Save</button>
-            <button class="btn btn-line" :disabled="busy || !configured || connectionDirty" @click="testConnection()">Test connection</button>
-            <button class="btn btn-line" v-if="settings && settings.key_source==='settings'" :disabled="busy" @click="clearKey()">Remove stored key</button>
-            <button class="btn btn-line" v-if="settings && settings.provider" :disabled="busy" @click="turnOff()">Turn AI off</button></div>
+          <p v-if="connection" class="ai-status" role="status"><span v-if="connection.ok" class="pill">Works</span> {{ connection.ok ? 'Connection test passed' : 'The model answered, but not with the expected JSON; try a stronger model' }} · {{ connection.run.model }} · {{ fmt(connection.run.input_tokens) }} tokens in.</p>
+          <div class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" :disabled="busy || !form.provider || !form.model" @click="save()">Save</button>
+            <button type="button" class="sm-btn" :disabled="busy || !configured || connectionDirty" @click="testConnection()">Test connection</button>
+            <button type="button" class="sm-btn" v-if="settings && settings.key_source==='settings'" :disabled="busy" @click="clearKey()">Remove stored key</button>
+            <button type="button" class="sm-btn" v-if="settings && settings.provider" :disabled="busy" @click="turnOff()">Turn AI off</button></div>
           <p v-if="connectionDirty" class="tp-fine">Save changes before testing.</p>
-          <p v-if="connection" class="tp-fine" role="status">{{ connection.ok ? 'Connection test passed' : 'The model answered, but not with the expected JSON; try a stronger model' }} · {{ connection.run.model }} · {{ fmt(connection.run.input_tokens) }} tokens in.</p>
+          <p class="tp-fine">Test sends one small request that asks for <code>{"ok": true}</code> as JSON. Turn AI off forgets the provider and any stored key; Show AI actions only hides the buttons.</p>
+          </template>
+          ${NO_LOGIN}
+          <template v-if="section">
+            <details class="ai-more"><summary>Past AI runs on this computer ({{ pastRuns.length }})</summary>${PAST_RUNS}</details>
+            <details class="ai-more"><summary>What leaves this computer</summary>${LEAVES}</details>
           </template>
         </section>
-        <section class="card tp-panel" aria-labelledby="ai-priv-h">
+        <section v-if="!section" class="card tp-panel" aria-labelledby="ai-priv-h">
           <h2 id="ai-priv-h">What leaves this computer</h2>
-          <p class="ai-warn" role="note"><ic name="warn"></ic><span><b>This app has no login.</b> It relies on listening only on this computer, so any program you run can reach it and could spend this key up to your caps. Keep the caps low.</span></p>
-          <ul class="tp-fine ai-list">
-            <li>Nothing, until you run a test. Each test shows exactly what it will send and its token estimate first.</li>
-            <li>The trigger test sends skill names, descriptions and test prompts. Improving a description also sends the start of that one skill's body.</li>
-            <li>A local provider (Ollama, LM Studio) keeps everything on this computer.</li>
-            <li>{{ settings ? settings.storage : '' }} It is never shown again, logged or exported.</li>
-          </ul>
+          ${LEAVES}
         </section>
       </template>
 
@@ -1205,19 +1248,9 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
         </section>
       </template>
 
-      <section class="card tp-panel" aria-labelledby="ai-history-h" v-if="!compact && (configured || pastRuns.length || historyError)">
-        <header class="tp-panel-h"><h2 id="ai-history-h">Past runs</h2>
-          <button class="btn btn-line btn-sm" :disabled="historyBusy" @click="loadRuns()">Refresh past runs</button></header>
-        <p class="tp-fine">Latest 20 saved runs across AI tools.</p>
-        <p v-if="historyError" class="v2-tool-error" role="alert">{{ historyError }}</p>
-        <p v-if="historyBusy" class="tp-fine" role="status">Loading past runs…</p>
-        <p v-else-if="!pastRuns.length" class="tp-empty">No saved runs yet.</p>
-        <ul class="tp-rows"><li v-for="r in pastRuns" :key="r.run_id" class="v2-tool-row">
-          <span class="tp-row-main"><strong>{{ r.kind }}<span v-if="r.status==='disconnected'" class="pill off ai-partial">Partial run</span></strong><small>{{ [r.started, r.model, r.scope, r.name].filter(Boolean).join(', ') }}</small></span>
-          <button class="btn btn-line btn-sm" :disabled="historyBusy" :aria-label="'View run ' + r.run_id" @click="openRun(r.run_id)">View</button>
-        </li></ul>
-        <div v-if="pastRun" aria-live="polite"><h3>Saved run details</h3><p class="tp-fine">Saved model output, shown as text. Results are estimates.</p>
-          <pre class="ai-run-text tp-mono" tabindex="0" aria-label="Saved run details">{{ runText(pastRun) }}</pre></div>
+      <section class="card tp-panel" aria-labelledby="ai-history-h" v-if="!compact && !section && (configured || pastRuns.length || historyError)">
+        <h2 id="ai-history-h">Past runs</h2>
+        ${PAST_RUNS}
       </section>
     </div>`,
   };

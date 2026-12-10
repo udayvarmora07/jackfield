@@ -398,12 +398,10 @@
 /* Prose inside tool cards keeps a readable measure and avoids one-word lines. */
 .tp-panel p, .tp-panel li, .tp-set-row small, .tp-fine { max-width: 76ch; }
 .v2-tools .pill .i { width: 14px; height: 14px; }
-.ai-cap { display: grid; gap: 4px; }
-.ai-cap .field { font-family: var(--font-mono); }
-.ai-cap small { font-family: var(--font-mono); }
-.ai-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn); max-width: 76ch; }
+.ai-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); border-inline-start: 3px solid var(--warn); background: var(--raise); color: var(--ink-2); max-width: 76ch; }
 .ai-warn .i { color: var(--warn); margin-top: 2px; }
-.ai-warn b { color: var(--warn); }
+.ai-warn b { color: var(--ink); }
+.tp-panel .ai-warn { max-width: none; }
 /* AI pages before a model is connected: the real three-step sequence, so the
    page says how the tool works instead of standing empty. */
 .ai-steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px 24px; margin: 0; padding: 0; }
@@ -427,4 +425,31 @@
   .v2-tools.page .tp-pick-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); min-width: 0; }
   .v2-tools.page .tp-toolbar .seg, .v2-tools.page .tp-tabs, .v2-tools.page .seg { flex-wrap: wrap; overflow-x: visible; }
   .v2-tools.page .seg button { max-width: 100%; height: auto; white-space: normal; }
+}
+
+/* Settings: selects and buttons start at the middle of the card. */
+.tp-track { gap: 4px; }
+.tp-track h2 { margin: 0; }
+.ai-center .tp-set-row, .tp-panel[aria-labelledby="tp-ap-h"] .tp-set-row, .tp-panel[aria-labelledby="tp-sc-h"] .tp-set-row, .tp-panel[aria-labelledby="tp-ix-h"] .tp-set-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tp-panel[aria-labelledby="tp-ix-h"] .tp-set-row > .btn { justify-self: start; }
+.ai-conn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.ai-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; align-items: start; }
+.ai-caps { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.ai-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.ai-field label { font-size: var(--fs-small); font-weight: 650; color: var(--ink); }
+.ai-field .field { width: 100%; font-weight: 400; }
+.ai-field small { color: var(--mute); font-size: var(--fs-small); }
+.ai-meter { appearance: none; width: 100%; height: 12px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--raise); overflow: hidden; }
+.ai-meter::-webkit-progress-bar { background: var(--raise); }
+.ai-meter::-webkit-progress-value { background: var(--ink-2); }
+.ai-meter::-moz-progress-bar { background: var(--ink-2); }
+.ai-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--fs-ui); }
+.ai-more { border-top: 1px solid var(--line-subtle); padding-top: 12px; }
+.ai-more > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-ui); }
+.ai-more[open] > :not(summary) { margin-top: 12px; }
+@media (max-width: 600px) {
+  .ai-center .tp-set-row, .tp-panel[aria-labelledby="tp-ap-h"] .tp-set-row, .tp-panel[aria-labelledby="tp-sc-h"] .tp-set-row, .tp-panel[aria-labelledby="tp-ix-h"] .tp-set-row { grid-template-columns: minmax(0, 1fr); }
+  .ai-more > summary, .tp-track a, .ai-center .sm-btn { min-height: var(--touch); }
+  .ai-more > summary { display: list-item; line-height: var(--touch); }
+  .tp-track a { display: inline-flex; align-items: center; }
 }

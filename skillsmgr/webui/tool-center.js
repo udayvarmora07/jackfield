@@ -1390,11 +1390,10 @@ ${scanPanel('(review.inspection||{}).external_scan')}
       <template v-else-if="page==='settings'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Appearance and scanning are stored in this browser only.</p>
-        <section class="card tp-panel" aria-labelledby="tp-track-h">
+        <section class="card tp-panel tp-track" aria-labelledby="tp-track-h">
           <h2 id="tp-track-h">What to track</h2>
-          <div class="tp-set">
-            <div class="tp-set-row"><span><b>Agents, project folders and tool groups</b><small>{{trackingLine || 'Choose which agents, project folders and tool groups the app shows.'}}</small></span><a class="btn btn-line" href="#/settings/tracking">What to track</a></div>
-          </div>
+          <p>{{trackingLine || 'Choose which agents, project folders and tool groups the app shows.'}}</p>
+          <p><a class="tp-link" href="#/settings/tracking">What to track</a></p>
         </section>
         <section class="card tp-panel" aria-labelledby="tp-ap-h">
           <h2 id="tp-ap-h">Appearance</h2>
@@ -1405,7 +1404,6 @@ ${scanPanel('(review.inspection||{}).external_scan')}
           </div>
           <p class="tp-fine">Reduced motion is {{reducedMotion?'on':'off'}} in your OS; animations follow it automatically.</p>
         </section>
-        <ai-center page="ai-settings" tool-name="AI service" :section="true" :actions-shown="aiOn" :actions-ready="trackingReady!==false&&!trackingError" :records="records" :scopes="scopes" @toggle-actions="$emit('tool-group','ai',$event)" @changed="$emit('changed')"></ai-center>
         <section class="card tp-panel" aria-labelledby="tp-sc-h">
           <h2 id="tp-sc-h">Security scanner</h2>
           <p class="tp-fine">Optionally run NVIDIA SkillSpector on a skill while you review a registry fetch or an update. Its findings are shown beside the review and never block or allow anything. It must be installed separately (<code>uv tool install skillspector</code>).</p>
@@ -1422,6 +1420,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
             <div class="tp-set-row"><span><b>Rebuild index</b><small>Delete the index and read every folder again.</small></span><button class="btn btn-line" :disabled="busy" @click="maintain('rebuild')">Rebuild index</button></div>
           </div>
         </section>
+        <ai-center page="ai-settings" tool-name="AI service" :section="true" :actions-shown="aiOn" :actions-ready="trackingReady!==false&&!trackingError" :records="records" :scopes="scopes" @toggle-actions="$emit('tool-group','ai',$event)" @changed="$emit('changed')"></ai-center>
       </template>
 
       <template v-else-if="page==='source-update'">

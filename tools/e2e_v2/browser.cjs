@@ -3439,7 +3439,8 @@ async function takeStyleSnapshot(page, label) {
       assert.equal(await page.locator('#ai-prov').count(), 0, 'the connection form is not offered while hidden');
       assert.equal(await page.getByRole('button', {name:'Test connection', exact:true}).count(), 0);
       assert.match(await page.locator('#ai-kept-line').innerText(), /Kept while AI actions are hidden|No AI service is connected/);
-      await page.getByRole('heading', {name:'What leaves this computer', exact:true}).waitFor();
+      await page.locator('.ai-more > summary', {hasText:'What leaves this computer'}).waitFor();
+      await page.getByText('This app has no login.', {exact:true}).waitFor();
       // The switch turns the AI assist group back on and brings the connection form back.
       await show.click();
       await page.locator('#ai-prov').waitFor();
