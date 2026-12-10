@@ -57,7 +57,7 @@
       busy:false,error:'',result:null,found:null,foundOp:'',templateSaved:'',createdName:'',sequence:0,readTokens:{},loading:{},qualityEnvelope:null, tab:'registry', source:'',op:'browse',view:'all-time',stale:false, pageNo:0,review:null,trust:false,registryGeneration:0,
       runnerPreview:'',runnerPlan:null,runnerPlanError:'',runnerGeneration:0,runner:'npx',runnerScope:'global',agents:'',filter:'',copy:false,listOnly:false,files:[],reviewedFiles:[],folderReviewed:false,folderTrust:false,folderDocuments:[],
       catalog:null,profile:{name:'',description:'',skills:'',targets:'',nativeOff:''},profileBase:null,profilePreview:null,plan:null,reviewedPlan:null,planTargets:[],
-      templates:null,templateName:'',templateBody:'',templatePreview:null,creating:false,skill:{name:'',description:'',category:'',version:'',license:'',compatibility:'',allowed_tools:'',body:'',scope:'global'},
+      templates:null,templateName:'',templateBody:'',templatePreview:null,templateSizes:{},templateNew:false,creating:false,skill:{name:'',description:'',category:'',version:'',license:'',compatibility:'',allowed_tools:'',body:'',scope:'global'},
       quality:null,severity:'all',search:'',report:null,reportKind:'',validateTarget:'',validationName:'',validationScope:'global',windowSize:'claude',project:'',projectRoots:[],projectCatalog:null,workspace:null,consumer:'',
       doctorReport:null,doctorDetailsOpen:false,
       documentBaseline:null,baselineRaw:null,baselineError:'',baselineMessage:'',baselineSaving:false,discoveryName:'',
@@ -136,6 +136,7 @@
       profileNames(){return this.profile.skills.split(',').map(x=>x.trim()).filter(Boolean);},
       pickableNames(){const q=this.profileFilter.trim().toLowerCase();return this.skillNames.filter(n=>!q||n.includes(q));},
       missingProfileNames(){return this.profileNames.filter(n=>!this.skillNames.includes(n));},
+      templateLines(){return String(this.templatePreview?.body||'').replace(/\r?\n$/,'').split(/\r?\n/);},
       reviewName(){const r=this.review?.registry||{};return r.slug||String(r.id||'').split('/').pop()||'skill';},
       riskCount(){const risk=this.review?.inspection?.risk;return risk?(risk.findings||[]).length:null;},
       riskLabel(){const n=this.riskCount;return n===null?'Risk not checked':n?this.plural(n,'risk finding'):'Nothing risky found';},
@@ -218,7 +219,7 @@
           });
         }
         if (page === 'profiles') this.loadCatalog();
-        if (page === 'templates') this.loadTemplates();
+        if (page === 'templates') { this.loadTemplates(); this.pickTemplate(''); }
         if (page === 'quality') {
           this.loadProjectRoots();
           this.loadQuality();
@@ -395,18 +396,26 @@
       this.$emit('changed')})},
       loadTemplates(){this.read('/api/templates','templates')},
       async readTemplate(name){this.templatePreview=null;
-      await this.read('/api/templates/'+enc(name),'templatePreview')},
+      const read=await this.read('/api/templates/'+enc(name),'templatePreview');
+      if(read)this.templateSizes={...this.templateSizes,[name]:this.templateLines.length};},
+      /* An empty name picks the built-in default, which exists only in the app. */
+      pickTemplate(name){this.templateNew=false;this.creating=false;this.templateSaved='';this.createdName='';
+      return name?this.readTemplate(name):this.builtInTemplate();},
+      startTemplate(body){this.templateNew=true;this.creating=false;this.templateSaved='';if(body!==undefined)this.templateBody=body;},
       async saveTemplate(){const name=this.templateName.trim();this.templateSaved='';
       await this.task(async()=>{await post('/api/templates',{name,body:this.templateBody||null});
-      this.templateSaved=name;this.loadTemplates()})},
-      builtInTemplate(){this.templatePreview={name:'Built-in default',body:'---\nname: {name}\ndescription: A concise one-line summary of what this skill does.\nmetadata:\n  category: uncategorized\n---\n\n# {name}\n\nExplain what the skill does, when it should be invoked, and how it behaves.\n'}},
+      this.templateName='';this.templateBody='';this.loadTemplates();await this.pickTemplate(name);this.templateSaved=name;})},
+      /* Retire any read still in flight, so it cannot replace the built-in text. */
+      builtInTemplate(){this.readTokens.templatePreview=(this.readTokens.templatePreview||0)+1;this.loading.templatePreview=false;
+      this.templatePreview={name:'Default',builtin:true,body:'---\nname: {name}\ndescription: A concise one-line summary of what this skill does.\nmetadata:\n  category: uncategorized\n---\n\n# {name}\n\nExplain what the skill does, when it should be invoked, and how it behaves.\n'}},
       useTemplate(){if(!this.templatePreview)return;
       this.skill.body=this.templatePreview.body.replace(/^---\s*\r?\n[\s\S]*?\r?\n---\s*(?:\r?\n|$)/,'');
       this.creating=true},
       async createSkill(){await this.task(async()=>{const p={...this.skill};
       delete p.scope;
       for(const k of Object.keys(p))if(!p[k])delete p[k];
-      this.result=await post('/api/skills?scope='+enc(this.skill.scope),p);
+      await post('/api/skills?scope='+enc(this.skill.scope),p);
+      this.createdName=p.name;this.creating=false;
       this.$emit('changed')})},
       projectQuery(){return this.project.trim()?'&project='+enc(this.project.trim()):'';},
       changeProject(value){this.project=value;this.sequence++;this.loading={};this.error='';this.quality=null;this.qualityEnvelope=null;this.workspace=null;this.report=null;this.baselineMessage='';},
@@ -556,7 +565,7 @@
     <section :class="['v2-tools', page==='recovery-extra'?'':'page', {'v2-tools-wide': page==='instances'||page==='workspaces'}]" :aria-busy="busy">
       <div :class="['v2-tool-layout', {'v2-tool-layout-solo': page==='recovery-extra'}]">
         <nav v-if="page!=='recovery-extra'" ref="toolNav" class="v2-tool-nav" aria-label="Tools navigation">
-          <a class="v2-tool-nav-home" href="#/advanced"><span aria-hidden="true">←</span> All tools</a>
+          <a class="v2-tool-nav-home" href="#/advanced"><span aria-hidden="true">‹</span> All tools</a>
           <div class="v2-tool-nav-scroll">
           <div v-for="g in (trackingReady && !trackingError ? navGroups : [])" :key="g.key" class="v2-tool-nav-group" role="group" :aria-labelledby="'tp-nav-' + g.key">
             <p class="v2-tool-nav-label" :id="'tp-nav-' + g.key">{{g.label}}</p>
@@ -865,42 +874,49 @@ ${scanPanel('(review.inspection||{}).external_scan')}
 
       <template v-else-if="page==='templates'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">Starting documents for new skills. Saving a template does not create a skill.</p>
-        <div class="tp-split">
-          <section class="tp-list" aria-labelledby="tp-tl-h">
-            <div class="tp-sec-h"><h2 id="tp-tl-h">Available templates</h2><span class="tp-count" v-if="templates">{{(templates.templates||[]).length ? (templates.templates||[]).length + ' saved, plus the built-in default' : 'Built-in default only'}}</span></div>
-            <template v-if="templates">
-              <ul class="tp-rows tp-pick-rows">
-                <li v-for="n in templates.templates" :key="n"><button type="button" :class="{on: templatePreview && templatePreview.name===n}" @click="readTemplate(n)">{{n}}</button></li>
-                <li><button type="button" class="tp-builtin" :class="{on: templatePreview && templatePreview.name==='Built-in default'}" @click="builtInTemplate()">Built-in default</button></li>
-              </ul>
-            </template>
-            <p v-else class="tp-acts"><button class="btn btn-soft" @click="loadTemplates">Retry templates</button></p>
-          </section>
-          <div>
-            <section v-if="templatePreview" class="card tp-panel" aria-labelledby="tp-tp-h">
-              <header class="tp-panel-h"><div><h2 id="tp-tp-h" class="tp-mono">{{templatePreview.name}}</h2></div><button class="btn btn-ink btn-sm" @click="useTemplate">Use template</button></header>
-              <pre class="tp-doc">{{templatePreview.body}}</pre>
+        <p class="lede">Starting layouts for new skills. New skill offers your templates plus the built-in default, which can’t be changed.</p>
+        <div class="tp-split tp-split-narrow">
+          <div class="tp-side">
+            <section class="card tp-picklist" aria-labelledby="tp-tl-h">
+              <h2 id="tp-tl-h" class="sr-only">Available templates</h2>
+              <h3>Built in</h3>
+              <button type="button" :aria-pressed="!templateNew && !!templatePreview?.builtin" @click="pickTemplate('')"><b>Default</b><small>Header and one paragraph</small></button>
+              <h3>Yours</h3>
+              <template v-if="templates">
+                <p v-if="!(templates.templates||[]).length" class="tp-fine">None yet.</p>
+                <button v-for="n in templates.templates" :key="n" type="button" :aria-pressed="!templateNew && !templatePreview?.builtin && templatePreview?.name===n" @click="pickTemplate(n)"><b>{{n}}</b><small>Yours<template v-if="templateSizes[n]"> · {{plural(templateSizes[n],'line')}}</template></small></button>
+              </template>
+              <p v-else class="tp-acts"><button type="button" class="sm-btn" @click="loadTemplates"><ic name="refresh"></ic> Retry templates</button></p>
             </section>
-            <p v-else class="tp-empty tp-pane-empty">Choose a template to read it, then start a skill from it.</p>
+            <button type="button" class="sm-btn tp-block-btn" @click="startTemplate()">New template</button>
+          </div>
+          <div class="tp-main">
+            <form v-if="templateNew" class="card tp-panel" @submit.prevent="saveTemplate" aria-labelledby="tp-nt-h">
+              <h2 id="tp-nt-h">New template</h2>
+              <div class="tp-field"><label for="tp-nt-name">Name</label><input id="tp-nt-name" class="field" v-model="templateName" required aria-describedby="tp-nt-name-hint"><span id="tp-nt-name-hint" class="sm-hint">Lowercase letters, numbers and dashes.</span></div>
+              <div class="tp-field"><label for="tp-nt-body">Text</label><textarea id="tp-nt-body" class="field tp-area" v-model="templateBody" rows="10" aria-describedby="tp-nt-body-hint"></textarea><span id="tp-nt-body-hint" class="sm-hint">Leave it empty to start from the default layout.</span></div>
+              <div class="tp-acts"><button class="sm-btn sm-btn--accent" :disabled="busy">Save template</button><button type="button" class="sm-btn" @click="templateNew=false">Cancel</button></div>
+            </form>
+            <section v-else-if="templatePreview" class="card tp-panel" aria-labelledby="tp-tp-h">
+              <div><h2 id="tp-tp-h">{{templatePreview.name}}</h2><p class="sm-hint">{{templatePreview.builtin ? 'Built in. It can’t be changed.' : 'Yours.'}}</p></div>
+              <p v-if="templateSaved" class="tp-done" role="status">Saved <b>{{templateSaved}}</b>. New skill now offers it.</p>
+              <p v-if="createdName" class="tp-done" role="status">Created <b>{{createdName}}</b>. <a :href="'#/skills/' + encodeURIComponent(createdName)">Open it</a></p>
+              <pre class="tp-doc tp-numbered" tabindex="0" aria-label="Template text"><span v-for="(line,i) in templateLines" :key="i">{{line}}</span></pre>
+              <div class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" @click="useTemplate">Use for a new skill</button><button type="button" class="sm-btn" @click="startTemplate(templatePreview.body)">Copy into a new template</button></div>
+            </section>
+            <p v-else class="tp-empty">Choose a template to read it, then start a skill from it.</p>
+            <form v-if="creating" class="card tp-panel" @submit.prevent="createSkill" aria-labelledby="tp-cs-h">
+              <h2 id="tp-cs-h">Create skill from template</h2>
+              <p class="tp-fine">Template frontmatter is dropped from the body; fill in the details below and replace any placeholders.</p>
+              <div class="tp-grid2">
+                <label v-for="(label, field) in fieldLabels" :key="field" :class="['tp-field',{'tp-wide':field==='description'}]">{{label}} <input class="field" v-model="skill[field]" :required="field==='name'||field==='description'"></label>
+                <label class="tp-field">Save to <select class="field" aria-label="Target scope" v-model="skill.scope"><option value="global">{{scopeLabel('global')}}</option><option v-for="s in scopes.filter(s=>s.writable && s.id!=='global')" :key="s.id" :value="s.id">{{scopeLabel(s.id)}}</option></select></label>
+              </div>
+              <label class="tp-field">Instructions <textarea class="field tp-area" v-model="skill.body" rows="12"></textarea></label>
+              <div class="tp-acts"><button class="sm-btn sm-btn--accent" :disabled="busy">Create skill</button><button type="button" class="sm-btn" @click="creating=false">Cancel</button></div>
+            </form>
           </div>
         </div>
-        <form v-if="creating" class="card tp-panel" @submit.prevent="createSkill" aria-labelledby="tp-cs-h">
-          <h2 id="tp-cs-h">Create skill from template</h2>
-          <p class="tp-fine">Template frontmatter is dropped from the body; fill in the details below and replace any placeholders.</p>
-          <div class="tp-grid2">
-            <label v-for="(label, field) in fieldLabels" :key="field" :class="['tp-field',{'tp-wide':field==='description'}]">{{label}} <input class="field" v-model="skill[field]" :required="field==='name'||field==='description'"></label>
-            <label class="tp-field">Save to <select class="field" aria-label="Target scope" v-model="skill.scope"><option value="global">{{scopeLabel('global')}}</option><option v-for="s in scopes.filter(s=>s.writable && s.id!=='global')" :key="s.id" :value="s.id">{{scopeLabel(s.id)}}</option></select></label>
-          </div>
-          <label class="tp-field">Instructions <textarea class="field tp-area" v-model="skill.body" rows="12"></textarea></label>
-          <div class="tp-acts"><button class="btn btn-ink" :disabled="busy">Create skill</button><button type="button" class="btn btn-soft" @click="creating=false">Cancel</button></div>
-        </form>
-        <form class="card tp-panel" @submit.prevent="saveTemplate" aria-labelledby="tp-nt-h">
-          <h2 id="tp-nt-h">New template</h2>
-          <label class="tp-field">Name <input class="field" v-model="templateName" required placeholder="e.g. runbook"></label>
-          <label class="tp-field">Document body <textarea class="field tp-area" v-model="templateBody" rows="8" placeholder="# Title&#10;&#10;## When to use&#10;&#10;## Steps"></textarea></label>
-          <div class="tp-acts"><button class="btn btn-line" :disabled="busy">Save template</button></div>
-        </form>
       </template>
 
       <template v-else-if="page==='quality'">

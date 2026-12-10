@@ -4152,12 +4152,15 @@ async function takeStyleSnapshot(page, label) {
   });
   await test('V2 Templates creates a real stored template and a skill with metadata',async()=>{
     await go('tools/templates');
+    // The built-in default is chosen on arrival; the new-template form opens from its button.
+    await page.getByRole('heading',{name:'Default',exact:true}).waitFor();
+    await page.getByRole('button',{name:'New template',exact:true}).click();
     const form=page.locator('form').filter({has:page.getByRole('heading',{name:'New template',exact:true})});
     await form.getByLabel('Name',{exact:true}).fill('v2-browser-template');
-    await form.getByLabel('Document body',{exact:true}).fill('# Browser template\n\nUse this fixture for checks.');
+    await form.getByLabel('Text',{exact:true}).fill('# Browser template\n\nUse this fixture for checks.');
     await form.getByRole('button',{name:'Save template',exact:true}).click();
-    await page.getByRole('button',{name:'v2-browser-template',exact:true}).click();
-    await page.getByRole('button',{name:'Use template',exact:true}).click();
+    await page.getByRole('button',{name:/^v2-browser-template/}).click();
+    await page.getByRole('button',{name:'Use for a new skill',exact:true}).click();
     const create=page.locator('form').filter({has:page.getByRole('heading',{name:'Create skill from template',exact:true})});
     await create.getByLabel('Name',{exact:true}).fill('v2-browser-created');
     await create.getByLabel('Description',{exact:true}).fill('Use when running v2 browser verification.');

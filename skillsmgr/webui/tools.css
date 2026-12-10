@@ -18,8 +18,8 @@
 .v2-tool-nav-group { display: grid; gap: 2px; }
 .v2-tool-nav a { display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--radius-sm); color: var(--ink-2); font-size: var(--fs-small); text-decoration: none; }
 .v2-tool-nav a:hover { background: var(--raise); color: var(--ink); }
-.v2-tool-nav a[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-panel); }
-.v2-tool-nav .v2-tool-nav-home { flex: none; gap: 6px; color: var(--mute); font-size: var(--fs-small); margin-bottom: 4px; }
+.v2-tool-nav a[aria-current="page"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.v2-tool-nav .v2-tool-nav-home { flex: none; gap: 8px; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
 .v2-tool-nav-label { padding: 14px 10px 4px; color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
 
 /* Type */
@@ -127,10 +127,6 @@
 .tp-list .v2-tool-row { padding: 12px; margin: 0 -12px; border-radius: var(--radius-sm); border-bottom: 0; flex-wrap: wrap; }
 .tp-list .v2-tool-row:hover, .tp-list .v2-tool-row.on { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .tp-list .v2-tool-row .tp-acts { gap: 6px; }
-.tp-pick-rows li button { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: none; text-align: left; font: 500 14px var(--font-sans); color: var(--ink-2); }
-.tp-pick-rows li button:hover { background: var(--raise); color: var(--ink); }
-.tp-pick-rows li button.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
-.tp-pane-empty { min-height: 160px; justify-content: center; }
 .v2-tools pre.tp-doc { max-height: 480px; background: var(--surface); }
 .tp-pick { display: grid; gap: 12px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); min-width: 0; }
 .tp-pick legend { display: flex; gap: 12px; align-items: baseline; padding: 0 6px; color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; }
@@ -187,6 +183,26 @@
 .tp-checks-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-ui); }
 .v2-tools .tp-trust { color: var(--ink); }
 .tp-done { font-size: var(--fs-ui); }
+/* A narrow list of things to pick beside the chosen one. */
+.tp-split.tp-split-narrow { grid-template-columns: 260px minmax(0, 1fr); gap: 16px; }
+.tp-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.tp-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
+.tp-main > .tp-panel { margin: 0; }
+.tp-picklist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 8px; }
+.v2-tools .tp-picklist h3 { margin: 6px 12px 2px; color: var(--mute); font-size: var(--fs-small); font-weight: 600; }
+.tp-picklist button { display: grid; gap: 2px; width: 100%; min-height: var(--touch); padding: 8px 12px; border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.tp-picklist button:hover { background: var(--raise); }
+.tp-picklist button[aria-pressed="true"] { background: var(--accent-soft); }
+.tp-picklist button[aria-pressed="true"] b { color: var(--accent); }
+.tp-picklist b { font-size: var(--fs-ui); font-weight: 600; }
+.tp-picklist small { color: var(--ink-2); font-size: var(--fs-small); }
+.tp-picklist .tp-fine, .tp-picklist .tp-acts { padding: 0 12px 6px; }
+.tp-block-btn { width: 100%; }
+.v2-tools pre.tp-numbered { counter-reset: line; margin: 0; padding: 12px 0; background: var(--raise); }
+.tp-numbered span { display: block; counter-increment: line; padding: 0 16px 0 58px; text-indent: -42px; }
+.tp-numbered span::before { content: counter(line); display: inline-block; width: 30px; margin-right: 12px; text-align: right; text-indent: 0; color: var(--text-faint); user-select: none; }
+@media (max-width: 1000px) { .tp-split.tp-split-narrow { grid-template-columns: minmax(0, 1fr); } }
+
 /* Compact tables; on phones each row stacks. */
 .tp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
 .tp-table th { padding: 8px 10px; text-align: left; color: var(--mute); font-size: var(--fs-small); font-weight: 600; border-bottom: 1px solid var(--line); }
