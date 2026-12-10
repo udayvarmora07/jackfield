@@ -832,7 +832,6 @@
 .trk-ai h2 { margin: 0 0 var(--space-1); font-size: var(--type-body-lg-size); }
 .trk-ai .sub { margin: 0 0 var(--space-3); }
 .trk-ai ~ .trk-acts { margin-top: var(--space-4); }
-.tp-acts-pair { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
 .dlg.has-drawer .ai-diagnosis { min-width: 0; }
 .diag-desc { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--raise); color: var(--ink-2); overflow-wrap: anywhere; }
 .ed-ai { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-2) 0 0; }
