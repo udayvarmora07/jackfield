@@ -242,6 +242,7 @@
           this.loadCatalog();
           this.primeBodies();
           this.loadSkillHistory();
+          this.loadReaderEvals();
           this.showRouteScreen();
           return true;
         } catch (e) {

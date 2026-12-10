@@ -8,7 +8,7 @@ const Jack = window.Jackfield;
 const { api, post, enc } = Domain;
 const Router = Jack.router;
 const { markRaw } = Vue;
-const { join, homePath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter } = Model;
+const { join, homePath, BROKEN_WHY, documentPreview, renderDoc, stripFrontmatter, testSummary } = Model;
 const { TABLE_WORDS, tableChoice, tableKey, columnScopes, tableWritable, tableSource } = Jack.table;
 
 /* Document reads an explicit Retry has replaced. A superseded read may still
@@ -18,7 +18,8 @@ Jack.feature({
   data() {
     return { historyGen: 0, readCopyPath: "", readCopyScope: "", readCopyName: "", skillHistoryError: "", skillHistory: [],
       bodies: {}, bodyInflight: {}, bodyErrors: {}, highlight: true, compareWith: "", leadOpen: false,
-      readerResult: null, readerGeneration: 0, readerSnapshots: [], readerSnapshotsError: "", readerSnapshotsGeneration: 0 };
+      readerResult: null, readerGeneration: 0, readerSnapshots: [], readerSnapshotsError: "", readerSnapshotsGeneration: 0,
+      readerEvals: null, readerEvalsGeneration: 0 };
   },
   computed: {
     /* A description longer than about four reader lines is folded so the
@@ -93,6 +94,11 @@ Jack.feature({
     readerFileName() {
       return this.readerView?.filename || (this.refCopy?.record.disabled ? "SKILL.md.disabled" : "SKILL.md");
     },
+    /* Test cases and results belong to library skills, as the eval runner does. */
+    readerEvalsKey() {
+      return this.aiOnSkillPage && this.refCopy.scope === "global" ? this.bodyKey(this.refCopy) : "";
+    },
+    readerTests() { return this.readerEvals && this.readerEvals.key === this.readerEvalsKey ? this.readerEvals : null; },
     readerSnapshotsKey() {
       const c = this.refCopy;
       return !this.route.screen && this.readerUniqueScope && this.bodyFetchable(c) && !c.readOnly
@@ -143,6 +149,9 @@ Jack.feature({
     },
     readerKey() { this.loadReaderView(); },
     readerSnapshotsKey() { this.loadReaderSnapshots(); },
+    readerEvalsKey() { this.loadReaderEvals(); },
+    /* A run in the side panel saves a new result. */
+    aiPanel(tool) { if (!tool) this.loadReaderEvals(); },
     skill(s) { if (!s && this.edit) this.edit = null; if (s) this.ensureBodies(s.copies); },
     /* Add to another agent: look up the free facts for each agent as it is ticked, and
      * close the AI drawer if the agent it explains is unticked. */
@@ -224,6 +233,18 @@ Jack.feature({
       const percent = 100 * listing.entry_chars / listing.budget_chars;
       if (percent < 0.1) return "Less than 0.1% of the estimated skill list space.";
       return `About ${this.fmt(Number(percent.toFixed(1)))}% of the estimated skill list space.`;
+    },
+
+    async loadReaderEvals() {
+      const gen = ++this.readerEvalsGeneration;
+      const key = this.readerEvalsKey;
+      if (!key) { this.readerEvals = null; return; }
+      try {
+        const answer = await post("/api/validate", { name: this.refCopy.name, scope: "global", evals: true });
+        if (gen === this.readerEvalsGeneration) this.readerEvals = { key, summary: testSummary(answer.evals) };
+      } catch (error) {
+        if (gen === this.readerEvalsGeneration) this.readerEvals = { key, error: this.friendly(error.message) };
+      }
     },
 
     async loadReaderSnapshots() {

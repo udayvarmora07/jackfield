@@ -17,10 +17,10 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .atomic_io import atomic_write_text, mutation_lock
-from .file_reads import FileTooLarge, read_regular_file
+from .file_reads import FileTooLarge, read_regular_file, read_regular_file_with_stat
 from .path_safety import contained_path
 from .names import validate_skill_name
-from .clock import now_iso
+from .clock import iso, now_iso
 
 ITERATION_PREFIX = "iteration-"
 EVALS_DIRNAME = "evals"
@@ -47,6 +47,8 @@ MAX_CASE_TEXT = 20000
 MAX_OUTPUT_TEXT = 200000
 MAX_RUNS = 400
 MAX_EVALS_FILE_BYTES = 1_000_000
+MAX_BENCHMARK_BYTES = 1_000_000
+MAX_CHANGE_SCAN_FILES = 5000
 MAX_PATTERN_LENGTH = 200
 MAX_REGEX_INPUT = 50_000
 MAX_SLUG_LENGTH = 48
@@ -661,6 +663,66 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
         "runs": scored["runs"],
         "policy": EVAL_POLICY,
     }
+
+
+def verdict(bench: dict) -> str:
+    """What one benchmark says about the skill compared with no skill."""
+    variants = bench.get("variants") or {}
+    with_rate = (variants.get(DEFAULT_VARIANT) or {}).get("pass_rate")
+    without = (variants.get(BASELINE_VARIANT) or {}).get("pass_rate")
+    if with_rate is None or without is None:
+        return "ungraded"
+    if without >= 1.0 and with_rate >= 1.0:
+        return "not-needed"
+    if with_rate > without:
+        return "helps"
+    return "no-gain" if with_rate == without else "hurts"
+
+
+def _newest_change(skill_dir: Path) -> float:
+    """The latest change to the skill's own files; hidden and cache entries do not count."""
+    newest, seen = 0.0, 0
+    for folder, directories, files in os.walk(skill_dir):
+        directories[:] = [d for d in directories if not d.startswith(".") and d != "__pycache__"]
+        for name in (n for n in files if not n.startswith(".")):
+            try:
+                newest = max(newest, os.lstat(os.path.join(folder, name)).st_mtime)
+            except OSError:
+                continue
+            seen += 1
+            if seen >= MAX_CHANGE_SCAN_FILES:
+                return newest
+    return newest
+
+
+def _score(variants: dict, variant: str) -> tuple[float | None, int]:
+    """One variant's pass rate and graded case count."""
+    bucket = variants.get(variant) or {}
+    rate = bucket.get("pass_rate")
+    return rate if isinstance(rate, (int, float)) else None, int(bucket.get("graded") or 0)
+
+
+def latest_result(workspace: Path, skill_dir: Path) -> dict | None:
+    """The newest recorded iteration, or None when there is none that can be read."""
+    number = next_iteration(workspace) - 1
+    if number < 1:
+        return None
+    try:
+        raw, info = read_regular_file_with_stat(
+            iteration_dir(workspace, number) / BENCHMARK_FILENAME, MAX_BENCHMARK_BYTES, follow_symlinks=False)
+        bench = json.loads(raw)
+        variants = bench["variants"]
+        rate, graded = _score(variants, DEFAULT_VARIANT)
+        baseline, baseline_graded = _score(variants, BASELINE_VARIANT)
+        said = verdict(bench)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    changed = _newest_change(skill_dir)
+    stale = changed > info.st_mtime
+    return {"iteration": number, "finished": iso(info.st_mtime), "cases": graded,
+            "with_skill_pass_rate": rate, "without_skill_pass_rate": baseline,
+            "without_skill_cases": baseline_graded, "verdict": said,
+            "changed_since": stale, "changed_at": iso(changed) if stale else None}
 
 
 def eval_report(skill_dir: Path, workspace: Path, name: str, *, runs=None, iteration: int = 1) -> dict:

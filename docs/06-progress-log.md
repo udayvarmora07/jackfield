@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — The skill page shows the last test result
+
+**[NOTE]** The approved AI-in-context design (`designs/ai-in-context.md`, data sources decided 2026-11-30) had one
+piece that was never built. `POST /api/validate` with `evals: true` now adds a read-only `latest` block for a
+library skill, read from the newest iteration in the skill's eval folder; `changed_since` is true when a file in
+the skill is newer than that result (hidden and `__pycache__` entries do not count). The Testing section words the
+result, marks it "Out of date", and without usable test cases says how to add them instead of offering a run. Two
+fields beyond the design's list were needed to word it: `without_skill_cases` and `changed_at`. A result with
+several trials reports its newest trial only. No new route, command or Store method.
+
 ## 2026-12-10 — Outdated status notes corrected
 
 **[NOTE]** The security report and the threat model still called `SEC-10` open although `docs/13` records it fixed,

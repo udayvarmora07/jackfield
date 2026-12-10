@@ -147,6 +147,13 @@ def _registry_install_result(store: Store, data: dict) -> dict | None:
     return install.read_registry(install.registry_client(store), operation, params, allow_stale)
 
 
+def _library_latest(data: dict, workspace: Path, skill_dir: Path) -> dict:
+    """The last recorded result, for a library skill only: eval records are kept by library name."""
+    if data.get("runs") or str(data.get("scope", "global")).strip() != "global":
+        return {}
+    return {"latest": evals.latest_result(workspace, skill_dir)}
+
+
 def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
                       payload: dict) -> dict:
     """Add the advisory eval harness block on request.
@@ -156,9 +163,10 @@ def _validate_payload(store: Store, data: dict, name: str, skill_dir: Path,
     if not (data.get("evals") or data.get("runs")):
         return payload
     workspace = evals.workspace_for(store.data_dir, name)
-    payload["evals"] = evals.eval_report(
+    report = evals.eval_report(
         skill_dir, workspace, name, runs=data.get("runs") or None, iteration=data.get("iteration", 1)
     )
+    payload["evals"] = {**report, **_library_latest(data, workspace, skill_dir)}
     return payload
 
 

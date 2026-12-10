@@ -511,6 +511,27 @@
     const from = Math.max(0, at - 1);
     return lines.map((l) => (from > 0 ? "…\n" : "") + (l.slice(from, from + count).join("\n") || "(no more text)"));
   }
+  /* The "Does it help?" lines on a skill page, from the eval answer of /api/validate.
+   * `canRun` is false when the folder has no usable test cases. */
+  const EVAL_VERDICTS = { helps: "The skill helped.", "not-needed": "It passes without the skill too, so the skill may no longer be needed.",
+    "no-gain": "No difference with the skill.", hurts: "Worse with the skill." };
+  function testResultText(latest) {
+    if (latest.with_skill_pass_rate === null) return "The last run had nothing to grade.";
+    const passed = (rate, total) => `${Math.round(rate * total)} of ${plural(total, "case")}`;
+    let text = `With the skill, ${passed(latest.with_skill_pass_rate, latest.cases)} passed`;
+    if (latest.without_skill_pass_rate !== null) text += `; without it, ${passed(latest.without_skill_pass_rate, latest.without_skill_cases)}`;
+    return [text + ".", EVAL_VERDICTS[latest.verdict]].filter(Boolean).join(" ");
+  }
+  function testSummary(evals) {
+    if (!evals.present) return { canRun: false, latest: null,
+      text: "No test cases yet. To compare runs with and without this skill, add them to evals/evals.json in its folder." };
+    const broken = evals.issues.find((issue) => issue.level === "error");
+    if (broken || !evals.cases.length) return { canRun: false, latest: null,
+      text: "The test cases in evals/evals.json can’t be used" + (broken ? `: ${broken.message}` : ": it lists none.") };
+    const latest = evals.latest || null;
+    return { canRun: true, latest,
+      text: latest ? testResultText(latest) : `${plural(evals.cases.length, "test case")}. No saved result yet.` };
+  }
   function renderDoc(src, marks) {
     return D.renderMarkdown(src, { liveLinks: false, marks });
   }
@@ -787,6 +808,6 @@
     agentMark, scopeName, placeName, scopeMethods, settingBlocks, plural, join, words, homePath, BATCH_LIMIT, build, BROKEN_WHY, validName, NAME_RE, MAX_NAME, MAX_DESCRIPTION, textLength,
     aiHomes, advancedDirectory, tableAgents, squareCamps, squareStatus, squareStatuses, squareLabels, rowVerdict, attentionItems,
     toolGroups: Object.freeze(toolGroups), toolAvailable, toolAlwaysAvailable, toolGroupAvailable, toolItems, toolIds, advancedGroups, toolItem: (id) => toolById.get(id),
-    diffLines, documentPreview, renderDoc, stripFrontmatter, differingExcerpts, documentBaseline, consumerDiscovery,
+    diffLines, documentPreview, renderDoc, stripFrontmatter, differingExcerpts, testSummary, documentBaseline, consumerDiscovery,
   });
 })();

@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Added
 
+- A library skill's page shows its last "Does it help?" result, marks it out of date when the skill changed
+  afterwards, and says how to add test cases when there are none.
 - What to track shows each tracked agent's skills and "only here" counts on the
   page itself, with a Skills table preview of the tracked columns, instead of
   only inside each agent's Details.

@@ -131,7 +131,7 @@ with the panel open).
     read "not tested". Add a read-only `latest` block to the existing
     `evals` answer of `POST /api/validate` (no runs given):
     `{"iteration", "finished", "cases", "with_skill_pass_rate",
-    "without_skill_pass_rate", "verdict", "changed_since"}`, or `null` when
+    "without_skill_pass_rate", "without_skill_cases", "verdict", "changed_since", "changed_at"}`, or `null` when
     no iteration exists. `changed_since` is true when any file in the skill's
     folder is newer than that `benchmark.json`; the card then says "Out of
     date" and when the skill changed, as test dashboards do with a last-run

@@ -770,6 +770,7 @@ async function takeStyleSnapshot(page, label) {
       await route.fulfill({response, json:{...await response.json(), configured:true}});
     };
     await page.route(settings, configured);
+    const casesDir = path.join(path.dirname(libraryFile('library-fixture')), 'evals');
     try {
       await write(true);
       await page.goto(base + '/#/skills/sole-copy');
@@ -801,6 +802,14 @@ async function takeStyleSnapshot(page, label) {
       await page.goto(base + '/#/advanced');
       await panel.waitFor({state:'detached'});
       await page.goto(base + '/#/skills/library-fixture');
+      // Without test cases the section says how to add them instead of offering a run.
+      await page.getByText('No test cases yet.').waitFor();
+      assert.equal(await page.getByRole('button', {name:'Does it help?', exact:true}).count(), 0);
+      fs.mkdirSync(casesDir);
+      fs.writeFileSync(path.join(casesDir, 'evals.json'), JSON.stringify({evals:[{id:1, prompt:'demo',
+        expected_output:'done', assertions:[{type:'contains', value:'demo'}]}]}));
+      await page.reload();
+      await page.getByText('1 test case. No saved result yet.').waitFor();
       await page.getByRole('button', {name:'Does it help?', exact:true}).click();
       await panel.getByRole('heading', {name:'Does it help?', exact:true}).waitFor();
       await page.waitForFunction(() => document.getElementById('ai-evn')?.value === 'library-fixture');
@@ -823,6 +832,7 @@ async function takeStyleSnapshot(page, label) {
       assert.equal(await page.getByRole('heading', {name:'Testing', exact:true}).count(), 0);
       assert.equal(await page.getByRole('button', {name:'Shorten with AI', exact:true}).count(), 0);
     } finally {
+      fs.rmSync(casesDir, {recursive:true, force:true});
       await page.unroute(settings, configured);
       const current = await (await page.request.get(endpoint)).json();
       const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});

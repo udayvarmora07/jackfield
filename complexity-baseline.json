@@ -116,7 +116,6 @@
     "skillsmgr/ai_evals.py::_observations": 3,
     "skillsmgr/ai_evals.py::_record_trials": 7,
     "skillsmgr/ai_evals.py::_require_text_cases": 4,
-    "skillsmgr/ai_evals.py::_verdict": 10,
     "skillsmgr/ai_evals.py::case_prompt": 3,
     "skillsmgr/ai_evals.py::eval_cases": 4,
     "skillsmgr/ai_evals.py::eval_skill_dir": 3,

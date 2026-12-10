@@ -882,6 +882,37 @@ class EvalRestTests(unittest.TestCase):
         self.assertTrue(str(workspace).startswith(str(Path(self._tmp.name))))
         self.assertTrue((workspace / "benchmark.json").is_file())
 
+    def test_the_last_recorded_result_is_reported_and_goes_out_of_date(self):
+        ask = {"name": "demo", "evals": True}
+        self.assertIsNone(self.post("api/validate", ask)["evals"]["latest"])
+        self.post("api/validate", {"name": "demo", "runs": [
+            {"case": 1, "variant": "with_skill", "output": "demo!"},
+            {"case": 1, "variant": "without_skill", "output": "no"}]})
+        benchmark = Path(self._tmp.name) / "evals" / "demo-workspace" / "iteration-1" / "benchmark.json"
+        for path in self.skill_dir.rglob("*"):
+            os.utime(path, (1_000, 1_000))
+        os.utime(benchmark, (2_000, 2_000))
+        (self.skill_dir / ".cache").write_text("not part of the skill", encoding="utf-8")
+
+        latest = self.post("api/validate", ask)["evals"]["latest"]
+        self.assertEqual(
+            {"iteration": 1, "finished": "1970-01-01T00:33:20Z", "cases": 1, "with_skill_pass_rate": 1.0,
+             "without_skill_pass_rate": 0.0, "without_skill_cases": 1, "verdict": "helps",
+             "changed_since": False, "changed_at": None},
+            latest)
+
+        os.utime(self.skill_dir / "SKILL.md", (3_000, 3_000))
+        latest = self.post("api/validate", ask)["evals"]["latest"]
+        self.assertEqual((True, "1970-01-01T00:50:00Z"), (latest["changed_since"], latest["changed_at"]))
+
+        benchmark.write_text("[]", encoding="utf-8")
+        self.assertIsNone(self.post("api/validate", ask)["evals"]["latest"])
+
+    def test_an_agent_copy_never_reports_the_library_record(self):
+        from skillsmgr.webapp import _library_latest
+
+        self.assertEqual({}, _library_latest({"scope": "agents"}, Path(self._tmp.name), self.skill_dir))
+
     def test_validate_rejects_unknown_case_and_bad_iteration(self):
         from urllib.error import HTTPError
 

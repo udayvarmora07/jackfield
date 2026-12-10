@@ -79,19 +79,6 @@ def case_prompt(skill_dir: Path, case: dict) -> str:
     return "".join(parts)
 
 
-def _verdict(bench: dict) -> str:
-    variants = bench.get("variants") or {}
-    with_rate = (variants.get(evals.DEFAULT_VARIANT) or {}).get("pass_rate")
-    without = (variants.get(evals.BASELINE_VARIANT) or {}).get("pass_rate")
-    if with_rate is None or without is None:
-        return "ungraded"
-    if without >= 1.0 and with_rate >= 1.0:
-        return "not-needed"
-    if with_rate > without:
-        return "helps"
-    return "no-gain" if with_rate == without else "hurts"
-
-
 def _observations(recordings: list) -> list:
     return [trial_stats.observation(run.get("case"), run.get("variant"), trial, run, run.get("tokens"))
             for trial, recording in recordings for run in recording["runs"]]
@@ -118,7 +105,7 @@ def _record_trials(store, name: str, cases: list, runs: list) -> dict:
             "iterations": [recording["iteration"] for recording in recordings],
             "results": [{k: r.get(k) for k in ("case", "variant", "graded", "passed", "total",
                                                "duration_ms", "tokens")} for r in first["runs"]],
-            "verdict": _verdict(first["benchmark"]),
+            "verdict": evals.verdict(first["benchmark"]),
             "statistics": trial_stats.summarize(_observations(numbered), evals.DEFAULT_VARIANT, evals.BASELINE_VARIANT)}
 
 

@@ -940,7 +940,10 @@ action evidence is `graded: false`. `normalize_runs()`/
 per-variant case pass rate plus the `with_skill` − `without_skill` delta;
 `record_runs()` normalizes and scores runs before writing; it rejects duplicate
 `(case, variant)` pairs, stages the complete iteration, and atomically replaces
-that iteration so failed writes cannot leave partial or stale results. Commit
+that iteration so failed writes cannot leave partial or stale results.
+`latest_result()` reads the newest iteration's benchmark for the skill page and
+flags it when a file in the skill changed afterwards; `verdict()` words the
+with/without comparison. Commit
 rollback handles interruptions and preserves an unrecoverable backup for repair.
 Workspace checks cover lexical and resolved containment, including symlink
 aliases beneath the managed `skills/` tree. It writes `outputs/output.txt`,

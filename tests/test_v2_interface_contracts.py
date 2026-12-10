@@ -352,6 +352,27 @@ class RenderSafetyTests(unittest.TestCase):
         self.assertEqual(out["shorter"][1], "…\nShared line")
         self.assertEqual(out["same"], ["", ""])  # identical text: the screen says so instead of repeating it
 
+    def test_the_testing_section_words_each_state_of_a_skill(self):
+        out = _node(HELPERS + """
+        const run={with_skill_pass_rate:5/6,cases:6,without_skill_pass_rate:0.5,without_skill_cases:6,verdict:'helps'};
+        const base={present:true,issues:[],cases:[{},{}]};
+        return {
+          none: M.testSummary({present:false,issues:[],cases:[]}),
+          broken: M.testSummary({present:true,issues:[{level:'error',message:'bad json'}],cases:[]}),
+          empty: M.testSummary({present:true,issues:[],cases:[]}),
+          unrun: M.testSummary(base),
+          run: M.testSummary({...base,latest:run}),
+          alone: M.testSummary({...base,latest:{...run,without_skill_pass_rate:null,without_skill_cases:0,verdict:'ungraded'}}),
+        };""")
+        self.assertEqual([False, False, False, True, True, True], [out[k]["canRun"] for k in
+                         ("none", "broken", "empty", "unrun", "run", "alone")])
+        self.assertIn("add them to evals/evals.json", out["none"]["text"])
+        self.assertTrue(out["broken"]["text"].endswith(": bad json"))
+        self.assertEqual("2 test cases. No saved result yet.", out["unrun"]["text"])
+        self.assertEqual("With the skill, 5 of 6 cases passed; without it, 3 of 6 cases. The skill helped.",
+                         out["run"]["text"])
+        self.assertEqual("With the skill, 5 of 6 cases passed.", out["alone"]["text"])
+
     def test_diff_reports_changes_and_survives_large_inputs(self):
         out = _node(HELPERS + """
         const small=M.diffLines(['a','b','c'],['a','x','c']).map(l=>l.t+':'+l.x);
@@ -848,7 +869,7 @@ class BodyLazyLoadTests(unittest.TestCase):
           const m=ctx.options.methods;
           const context={refreshGen:0,route:{page:'skills'},m:null,records:[],diskChanges:[],
             friendly:m.friendly,loadTracking(){},loadTrash(){},loadCatalog(){},primeBodies(){},
-            loadSkillHistory(){},showRouteScreen(){}};
+            loadSkillHistory(){},loadReaderEvals(){},showRouteScreen(){}};
           const success=await m.refresh.call(context,{});
           return {calls,success,error:context.loadError};
         """)
