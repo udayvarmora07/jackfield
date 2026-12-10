@@ -147,10 +147,12 @@ Jack.feature({
       this.applyTheme(); this.live = "Theme: " + this.themeLabel;
     },
     openHelp() {
-      this.openDialog({ title: "Keyboard shortcuts", cancel: "Close", keys: [
-        [["/"], "Search skills, actions and pages"], [["?"], "Show this list"], [["Esc"], "Close a dialog"],
-        [["Ctrl/Cmd", "K"], "Open search"],
-        [["Ctrl", "S"], "Save while editing"], [["J", "K"], "Next or previous issue in Needs attention"], [["F"], "Fix the reviewed issue"],
+      this.openDialog({ title: "Keyboard shortcuts", keys: [
+        [["/"], "Search skills, actions and pages"], [["Ctrl", "K"], "Search, from anywhere (⌘ K on a Mac)"],
+        [["?"], "Show these shortcuts"], [["Esc"], "Close search, a panel or a dialog; cancel a confirm"],
+        [["↑", "↓"], "Move through search results"], [["Enter"], "Open the highlighted result"],
+        [["Ctrl", "S"], "Save while editing (⌘ S on a Mac)"], [["J", "K"], "Needs attention: next and previous item"],
+        [["F"], "Needs attention: fix the reviewed item"],
       ] });
     },
 

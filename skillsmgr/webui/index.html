@@ -555,8 +555,9 @@
 
   <!-- dialog -->
   <div class="scrim" :class="{ 'jf-palette-backdrop': dialog && dialog.commands }" v-if="dialog" @mousedown.self="closeDialog()" @keydown="dialogKeys($event)">
-    <jf-sheet labelled-by="dlg-t" ref="dlg" :class="{ 'jf-palette-sheet': dialog.commands, 'dlg--wide': dialog.aiEdit || dialog.diagnosis, 'has-drawer': dialog.aiDrawer && aiOn }">
-      <div class="dlg-h" :class="{ 'sr-only': dialog.commands }"><h2 id="dlg-t">{{ dialog.createDiscard ? 'Discard this skill draft?' : dialog.title }}</h2></div>
+    <jf-sheet labelled-by="dlg-t" ref="dlg" :class="{ 'jf-palette-sheet': dialog.commands, 'jf-keys-sheet': dialog.keys, 'dlg--wide': dialog.aiEdit || dialog.diagnosis, 'has-drawer': dialog.aiDrawer && aiOn }">
+      <div class="dlg-h" :class="{ 'sr-only': dialog.commands }"><h2 id="dlg-t">{{ dialog.createDiscard ? 'Discard this skill draft?' : dialog.title }}</h2>
+        <button v-if="dialog.keys" type="button" class="sm-btn sm-btn--icon" aria-label="Close" @click="closeDialog()"><ic name="close"></ic></button></div>
       <div class="dlg-b" v-if="dialog.createDiscard"><p>Your draft will be lost.</p></div>
       <div v-else class="dlg-b" :class="{ 'jf-palette-body': dialog.commands }">
         <p v-for="(line, i) in dialog.lines" :key="i">{{ i === 0 && dialog.strong ? line + " " : line }}<b v-if="i === 0 && dialog.strong">{{ dialog.strong }}</b></p>
@@ -657,7 +658,10 @@
           <p class="state-note err" v-if="dialog.error" role="alert">{{dialog.error}}</p>
           <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Create</button>
         </form>
-        <ul class="keylist" v-if="dialog.keys"><li v-for="k in dialog.keys" :key="k[1]"><span><kbd v-for="x in k[0]" :key="x">{{ x }}</kbd></span>{{ k[1] }}</li></ul>
+        <template v-if="dialog.keys">
+          <ul class="keylist jf-keylist"><li v-for="k in dialog.keys" :key="k[1]"><span><kbd v-for="x in k[0]" :key="x">{{ x }}</kbd></span>{{ k[1] }}</li></ul>
+          <p class="sm-hint jf-keys-note">Esc closes</p>
+        </template>
         <div v-if="dialog.commands" class="palette jf-palette">
           <div class="jf-palette-field">
             <ic name="search"></ic><label class="sr-only" for="command-q">Search skills, actions and pages</label>
@@ -675,7 +679,7 @@
                 @click="commandGo(item)">
                 <span class="jf-result-icon"><ic :name="item.icon"></ic></span>
                 <span class="jf-result-title"><strong>{{ item.label }}</strong><small v-if="item.text">{{ item.text }}</small></span>
-                <kbd class="sm-kbd" aria-hidden="true" v-if="commandChoices[commandActive] === item">Enter</kbd>
+                <kbd class="sm-kbd" aria-hidden="true">Enter</kbd>
               </button>
             </div>
           </div>
@@ -735,7 +739,7 @@
         <button type="button" class="btn btn-line" ref="keepCreateDraft" @click="keepCreateDraft()">Keep editing</button>
         <button type="button" class="btn btn-danger" @click="discardCreateDraft()">Discard draft</button>
       </div>
-      <div class="dlg-f" v-else-if="!dialog.commands"><button type="button" :class="['btn', dialog.primaryClose ? 'btn-ink' : 'btn-line']" @click="closeDialog()">{{ dialog.cancel || 'Cancel' }}</button>
+      <div class="dlg-f" v-else-if="!dialog.commands && !dialog.keys"><button type="button" :class="['btn', dialog.primaryClose ? 'btn-ink' : 'btn-line']" @click="closeDialog()">{{ dialog.cancel || 'Cancel' }}</button>
         <button type="button" :class="['btn', dialog.danger ? 'btn-danger' : 'btn-ink']" v-if="dialog.confirm" :disabled="busy || dialog.templateLoading || (dialog.picks && !dialog.chosen.length) || (dialog.form && !!formInvalid)" @click="confirmDialog()">{{ busy ? 'Working…' : dialog.confirm }}</button></div>
       <jf-ai-panel v-if="dialog.aiDrawer && aiOn" id="dialog-drawer" class="dlg-drawer" :key="dialog.aiDrawer.tool + '|' + dialog.aiDrawer.focusId" :tool="dialog.aiDrawer.tool" :heading="dialog.aiDrawer.heading" :embedded="true"
         :target="dialog.aiDrawer.target" :seed="dialog.aiDrawer.seed" :records="records" :scopes="scopes" @close="closeAiDrawer()" @changed="refresh()"></jf-ai-panel>

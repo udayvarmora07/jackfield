@@ -6,7 +6,7 @@ window.Jackfield.register((app) => {
     computed: {
       skillName() { return this.route.page === "skill" ? this.route.name : ""; },
       title() { return this.skillName ? "There’s no skill called " + this.skillName : "Page not found"; },
-      address() { return this.route.href.slice(1, 400); },
+      address() { return this.route.href.replace(/^#\/?/, "").slice(0, 400); },
       guessHref() { return this.suggestion ? window.Jackfield.router.skillHref(this.suggestion.name) : ""; },
     },
     template: "#jf-not-found-template",

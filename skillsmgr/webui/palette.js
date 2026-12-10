@@ -87,20 +87,20 @@
       label: tool.commandLabel, text: tool.name + " · " + tool.text, path: toolHref(tool.id), icon: "tools",
     }));
     const hit = (item) => matches(normalize(item.label + " " + item.text), words);
-    const actionsFound = [...actions, ...toolActions].filter(hit);
+    const actionsFound = [...actions, ...toolActions].filter(hit).slice(0, query ? 12 : 5);
     const pageHits = pages.filter(hit);
-    const groups = [
-      { title: "Skills", items: found.slice(0, 5) },
-      { title: "Actions", items: actionsFound.slice(0, query ? 12 : 5) },
-      { title: "Pages", items: pageHits },
-    ];
     if (query && found.length) {
       const text = String(value || "").trim().slice(0, 200);
-      groups[0].items.push({
+      actionsFound.unshift({
         label: found.length === 1 ? "Show 1 match in Skills" : "Show all " + found.length + " matches in Skills",
-        path: routeHref("skills", { q: text }), icon: "search",
+        text: "Filter the Skills table by these words", path: routeHref("skills", { q: text }), icon: "search",
       });
     }
+    const groups = [
+      { title: "Skills", items: found.slice(0, 5) },
+      { title: "Actions", items: actionsFound },
+      { title: "Pages", items: pageHits },
+    ];
     return groups.filter((group) => group.items.length);
   }
 

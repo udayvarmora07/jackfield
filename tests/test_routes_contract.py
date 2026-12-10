@@ -89,7 +89,8 @@ const search=q=>P.search(q,skills,x=>x,tools,id=>id!=='hidden');
 console.log(JSON.stringify({skill:search('alpha'),hidden:search('hidden'),install:search('install'),
  guess:P.closeName('alpah', [{name:'alpha',description:''}])}));""")
         self.assertEqual(result['skill'][0]['items'][0]['path'], '#/skills/alpha%20beta')
-        self.assertEqual(result['skill'][0]['items'][1]['path'], '#/skills?q=alpha')
+        self.assertEqual([group['title'] for group in result['skill']][1], 'Actions')
+        self.assertEqual(result['skill'][1]['items'][0]['path'], '#/skills?q=alpha')
         self.assertEqual(result['hidden'], [])
         self.assertTrue(any(item['path'] == '#/advanced/install' for group in result['install'] for item in group['items']))
         self.assertEqual(result['guess']['name'], 'alpha')
@@ -107,11 +108,14 @@ console.log(JSON.stringify({code:search('CODE'),mixed:search('code review'),
         code = result['code'][0]['items']
         self.assertEqual([item['label'] for item in code[:5]],
                          ['Code-first', 'decode-helper', 'description-hit', 'unrelated-0', 'unrelated-1'])
-        self.assertEqual(code[-1]['label'], 'Show all 11 matches in Skills')
-        self.assertEqual(code[-1]['path'], '#/skills?q=CODE')
+        # "Show all" is an action, listed under Actions as on the search board.
+        show_all = result['code'][1]['items'][0]
+        self.assertEqual(result['code'][1]['title'], 'Actions')
+        self.assertEqual(show_all['label'], 'Show all 11 matches in Skills')
+        self.assertEqual(show_all['path'], '#/skills?q=CODE')
         mixed = result['mixed'][0]['items']
-        self.assertEqual([item['label'] for item in mixed],
-                         ['description-hit', 'mixed', 'Show all 2 matches in Skills'])
+        self.assertEqual([item['label'] for item in mixed], ['description-hit', 'mixed'])
+        self.assertEqual(result['mixed'][1]['items'][0]['label'], 'Show all 2 matches in Skills')
         self.assertEqual(result['category'][0]['items'][0]['label'], 'category-hit')
         self.assertEqual([item['label'] for item in result['empty'][0]['items']],
                          ['unrelated-0', 'unrelated-1', 'unrelated-2', 'unrelated-3', 'unrelated-4'])
