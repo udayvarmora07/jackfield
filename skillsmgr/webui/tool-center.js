@@ -86,6 +86,26 @@
     return { ...change, label: 'Changed', tone: 'ok', note: counted ? `+${added} −${removed}` : (change.explanation || ''),
       said: change.path + ' changes' + (counted ? ` (${plural(added, 'line')} added, ${removed} removed)` : '') };
   };
+  /* Plain words for the common findings: label, sentence, action. Anything else shows its own title. */
+  const FINDING_WORDS = {
+    'unreadable-document': ['Can’t read', 'Jackfield can’t read this file cleanly, so agents may skip it.', 'Fix it'],
+    validation: ['Invalid', 'It has errors against the skill format.', 'Fix it'],
+    'activation-description': ['Description', 'Its description is short, vague or says nothing about when to use it, so agents may pick it less often.', 'Improve it'],
+    'divergent-name': ['Different', 'Its copies don’t match each other.', 'Compare copies'],
+    'same-name-identical': ['Same', 'Its copies are identical.'],
+    'near-duplicate': ['Overlap'], 'exact-document-duplicate': ['Duplicate'], 'exact-instruction-duplicate': ['Duplicate'],
+    'broken-reference': ['Missing file', 'It points to a file that isn’t in the folder.'],
+    'context-over-limit': ['Large', 'It is over a documented length limit, so it costs more each time it loads.', 'Shorten it'],
+  };
+  const SEVERITY_WORDS = { error: ['Problem', 'bad'], warning: ['Warning', 'warn'], info: ['Tip', 'ok'] };
+  const findingRow = (finding) => {
+    const copies = finding.instances || [];
+    const names = [...new Set(copies.map((copy) => copy.name))];
+    const [fallback, tone] = SEVERITY_WORDS[finding.severity] || ['Note', 'off'];
+    const [label, say, action] = FINDING_WORDS[finding.category] || [];
+    return { finding, tone, copies, label: label || fallback, say: (names.length && say) || finding.title,
+      action: action || 'Open the skill', who: names.slice(0, 2).join(', ') + (names.length > 2 ? ' and more' : '') };
+  };
   /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
   const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
   const alwaysAvailable = window.SkillsV2Model.toolAlwaysAvailable;
@@ -105,7 +125,7 @@
       doctorReport:null,doctorDetailsOpen:false,
       documentBaseline:null,baselineRaw:null,baselineError:'',baselineMessage:'',baselineSaving:false,discoveryName:'',
       systemDark:matchMedia('(prefers-color-scheme: dark)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, prefs:Prefs.choices,preferenceLabels:PREFERENCE_LABELS,
-      profileFilter:'',profileExtra:'',chosen:'',sourceName:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('historyName',''),externalScan:SCAN_MODES.includes(stored('externalScan','off'))?stored('externalScan','off'):'off',historyScope:stored('historyScope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
+      profileFilter:'',profileExtra:'',chosen:'',sourceName:'',checkName:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('historyName',''),externalScan:SCAN_MODES.includes(stored('externalScan','off'))?stored('externalScan','off'):'off',historyScope:stored('historyScope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
     };
        },
     computed:{
@@ -164,14 +184,18 @@
       qualitySections() {
         const sections = [];
         if (this.quality) {
-          sections.push(['tp-document-changes', 'Document changes']);
-          if (this.claudeListing) sections.push(['tp-cl-h', 'Claude Code listing']);
           sections.push(['tp-findings', 'Findings']);
+          if (this.claudeListing) sections.push(['tp-cl-h', 'Claude Code listing']);
+          sections.push(['tp-document-changes', 'Document changes']);
         }
         return [...sections, ['tp-diagnostics', 'Diagnostics']];
       },
+      findingRows(){return this.shownFindings.map(findingRow);},
+      largestSkills(){return (this.quality?.largest_instances||[]).slice(0,3);},
+      nameVerdict(){const n=this.checkName.trim();if(!n)return null;
+        return window.SkillsV2Model.validName(n)?{ok:true,text:'That name works.'}:{ok:false,text:'Use up to 64 lowercase letters, numbers and single dashes, like release-notes.'};},
       fieldLabels(){return {name:'Name',description:'Description',...window.SkillsV2Model.metadataFields};},
-      severityNames(){return {all:'All',error:'Errors',warning:'Warnings',info:'Info'};},
+      severityNames(){return {all:'All',error:'Problems',warning:'Warnings',info:'Tips'};},
       severityCounts(){const c={all:0};for(const f of (this.quality&&this.quality.findings)||[]){c.all++;c[f.severity]=(c[f.severity]||0)+1;}return c;},
       skillNames(){return [...new Set(this.records.map(r=>r.name).filter(Boolean))].sort();},
       discoveryOptions(){const q=this.discoveryName.toLowerCase();return this.skillNames.filter(name=>name.toLowerCase().includes(q)).slice(0,200);},
@@ -515,6 +539,7 @@
       recordFor(i){const found=this.records.filter(r=>r.name===i.name&&r.scope===i.scope&&(!(i.physical_path||i.path)||(r.physical_path||r.path)===(i.physical_path||i.path)));
       return found.length===1?found[0]:null},
       /* The AI step for one copy a finding names: none with AI off or for a copy that can't be changed. */
+      copyPlace(row){return row.copies.length===1?this.scopeLabel(row.copies[0].scope):this.plural(row.copies.length,'copy','copies');},
       findingAi(finding,instance){const fix=this.aiOn&&FINDING_AI[finding.category];
       const r=fix?this.recordFor(instance):null;
       if(!r||!this.scopes.some(s=>s.id===r.scope&&s.writable))return null;
@@ -1019,11 +1044,119 @@ ${scanPanel('(review.inspection||{}).external_scan')}
 
       <template v-else-if="page==='quality'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">What the files say about your skills: broken documents, weak descriptions, copies that drifted apart. It does not certify safety or which copy an agent loads.</p>
-        <section-jumps v-if="quality" :sections="qualitySections"></section-jumps>
-        ${projectPicker('loadQuality')}
+        <p class="lede">Everything that could stop a skill from working well, in one list: broken documents, weak descriptions, copies that drifted apart and skills that don’t fit in an agent’s list. It does not certify safety or which copy an agent loads.</p>
         <template v-if="quality">
           <p v-if="qualityEnvelope&&qualityEnvelope.project" class="tp-fine" role="status">Project checked: <span class="tp-mono">{{ qualityEnvelope.project.path }}</span></p>
+          <section class="card tp-panel tp-findings-card" aria-labelledby="tp-findings">
+            <h2 id="tp-findings" class="tp-findings-title" tabindex="-1">Findings</h2>
+            <div class="tp-toolbar">
+              <div class="tp-chips" role="group" aria-label="Severity">
+                <button v-for="s in ['all','error','warning','info']" :key="s" type="button" :aria-pressed="severity===s ? 'true' : 'false'" @click="severity=s">{{severityNames[s]}} <b>{{severityCounts[s]||0}}</b></button>
+              </div>
+              <input id="tp-q" class="field tp-filter" v-model="search" type="search" autocomplete="off" aria-label="Filter by skill or words" placeholder="Filter by skill or words">
+            </div>
+          <div v-if="(quality.degraded||[]).length" class="tp-partial" role="note"><ic name="info"></ic><b>Partial evidence.</b> <span v-for="(item,i) in quality.degraded" :key="i">{{human(item.section||item)}}: {{item.reason||'unavailable'}}. </span></div>
+            <p class="tp-count" role="status">{{ fmtN(findings.length) }} matching {{ findings.length === 1 ? "finding" : "findings" }}<template v-if="findings.length > shownFindings.length">, showing the first {{ fmtN(shownFindings.length) }}</template></p>
+            <ul class="tp-findings">
+              <li v-for="(row,idx) in findingRows" :key="row.finding.id ? row.finding.id+'|'+row.finding.title : idx">
+                <span :class="['pill', row.tone]"><span class="sr-only">{{human(row.finding.severity)}}: </span>{{row.label}}</span>
+                <div class="tp-f-main">
+                  <p v-if="row.copies.length"><strong>{{row.who}}</strong> <span class="tp-count">· {{copyPlace(row)}}</span></p>
+                  <p>{{row.say}}</p>
+                </div>
+                <span v-if="row.copies.length" class="tp-f-acts">
+                  <template v-if="row.copies.length===1"><button v-for="ai in [findingAi(row.finding,row.copies[0])].filter(Boolean)" :key="ai.tool" type="button" class="sm-btn" @click="$emit('open-ai',ai.tool,ai.record)">{{ai.label}}</button></template>
+                  <button type="button" class="tp-link" @click="inspectInstance(row.copies[0])">{{row.action}}</button>
+                </span>
+                <details class="tp-more">
+                  <summary>Details<span class="sr-only"> of {{row.finding.title}}</span></summary>
+                  <div class="tp-f-b">
+                    <p><b>{{row.finding.title}}</b></p>
+                    <p v-if="row.finding.explanation">{{row.finding.explanation}}</p>
+                    <p v-if="row.finding.recommendation" class="tp-rec"><b>Suggested:</b> {{row.finding.recommendation}}</p>
+                    <p v-if="row.finding.confidence" class="tp-fine">Confidence: {{human(row.finding.confidence)}}</p>
+                    <ul class="tp-rows"><li v-for="i in row.finding.instances" :key="i.scope+':'+(i.path||i.physical_path)" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{i.name}}</strong><small>{{scopeLabel(i.scope)}} · <span class="tp-mono">{{i.path||i.physical_path}}</span></small></span><span class="tp-acts"><template v-if="row.copies.length>1"><button v-for="ai in [findingAi(row.finding,i)].filter(Boolean)" :key="ai.tool" type="button" class="sm-btn" @click="$emit('open-ai',ai.tool,ai.record)">{{ai.label}}</button></template><button type="button" class="sm-btn" @click="inspectInstance(i)">Open</button></span></li></ul>
+                    <ul class="tp-rows" v-if="row.finding.category==='codex-config-dead-entry'"><li v-for="e in (row.finding.evidence&&row.finding.evidence.entries)||[]" :key="e.index" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{e.path}}</strong><small>{{human(e.problem)}}<template v-if="e.suggested_path"> · use <span class="tp-mono">{{e.suggested_path}}</span></template></small></span></li></ul>
+                    <details class="tp-more"><summary>Finding evidence</summary><pre role="region" tabindex="0" :aria-label="'Evidence for '+row.finding.title">{{pretty(row.finding.evidence)}}</pre></details>
+                  </div>
+                </details>
+              </li>
+            </ul>
+            <div class="more-row" v-if="findings.length > findingsShown"><button type="button" class="sm-btn" @click="findingsShown += 50">Show {{ Math.min(50, findings.length - findingsShown) }} more of {{ fmtN(findings.length - findingsShown) }} remaining</button></div>
+            <p v-if="!findings.length" class="tp-empty">{{severityCounts.all ? 'No findings match these filters.' : 'No findings in this report.'}}</p>
+          <details v-if="unavailableSignals.length" class="tp-more evidence-limits">
+            <summary>{{unavailableSignals.length}} kinds of evidence are unavailable</summary>
+            <p v-for="(signal,i) in unavailableSignals" :key="i">{{human(signal.signal)}} — {{signal.explanation}} <span v-if="signal.count>1">({{signal.count}} instances)</span></p>
+            <p v-if="hasApmSignals"><a class="link" href="https://microsoft.github.io/apm/reference/cli/audit/" target="_blank" rel="noopener noreferrer">Audit the project with Microsoft APM</a></p>
+          </details>
+          </section>
+          <section v-if="claudeListing" class="card tp-panel claude-listing" aria-labelledby="tp-cl-h">
+            <header class="tp-panel-h">
+              <div><h2 id="tp-cl-h" tabindex="-1">What Claude Code sees</h2><p>The skill listing Claude Code builds from the copies this report observed.</p></div>
+              <span class="tp-acts"><span :class="['pill', listingVerdict(claudeListing).tone]">{{ listingVerdict(claudeListing).text }}</span><span v-if="claudeListing.confidence==='partial'" class="pill off">Partial</span></span>
+            </header>
+            <p v-if="(claudeListing.partial_reasons||[]).length" class="claude-flags"><span v-for="(reason,i) in claudeListing.partial_reasons" :key="i" class="claude-reason">{{ reason }}</span></p>
+            <div class="meter">
+              <div class="ml"><span>{{ fmtN(claudeListing.listing_chars) }} of ~{{ fmtN(claudeListing.budget.budget_chars_estimate) }} characters</span><b class="num">{{ listingPct(claudeListing) }}%</b></div>
+              <div class="track" role="img" :aria-label="listingAria(claudeListing)"><i :class="{warn: listingOver(claudeListing)}" :style="{width: listingFill(claudeListing)}"></i></div>
+            </div>
+            <p class="tp-fine">{{ claudeListing.budget.assumption }}</p>
+            <p v-if="aiOn && listingOver(claudeListing)"><button type="button" class="btn btn-line btn-sm" @click="$emit('open-ai','ai-budget')">Fit with AI</button></p>
+            <p v-if="Number(claudeListing.chars_to_free)>0" class="claude-free"><b>Free about {{ fmtN(claudeListing.chars_to_free) }} characters.</b> Switching descriptions to name-only removes their text from the listing.</p>
+            <details v-if="((claudeListing.name_only_candidates||{}).candidates||[]).length || ((claudeListing.over_cap||{}).count||0) > 0" class="tp-more claude-lists">
+              <summary>Skills to shorten or show by name only</summary>
+            <div v-if="((claudeListing.name_only_candidates||{}).candidates||[]).length">
+              <div class="tp-sec-h"><h3>Name-only candidates</h3><span class="tp-count num">{{ fmtN(claudeListing.name_only_candidates.total) }} total</span></div>
+              <p class="tp-fine">Ranked by description size only. Claude Code drops descriptions starting with the skills you use least, which this tool can't see.</p>
+              <ul class="tp-rows">
+                <li v-for="c in claudeListing.name_only_candidates.candidates" :key="(c.path||'')+c.name" class="v2-tool-row claude-cand">
+                  <span class="tp-row-main"><strong class="tp-mono">{{ c.name }}</strong><small>{{ fmtN(c.description_chars) }} description characters · frees {{ fmtN(c.freed_chars) }} characters</small></span>
+                  <span class="claude-snippet"><code>{{ listingSnippet(c.name) }}</code><button type="button" class="btn btn-soft btn-sm" @click="copyListingSnippet(c.name)">Copy</button></span>
+                </li>
+              </ul>
+              <p v-if="claudeListing.name_only_candidates.omitted" class="tp-fine">{{ fmtN(claudeListing.name_only_candidates.omitted) }} more candidates not shown.</p>
+            </div>
+            <div v-if="((claudeListing.over_cap||{}).count||0) > 0">
+              <div class="tp-sec-h"><h3>Descriptions cut per skill</h3><span class="tp-count num">{{ fmtN(claudeListing.over_cap.count) }}</span></div>
+              <p class="tp-fine">Descriptions longer than {{ fmtN(claudeListing.over_cap.max_description_chars || claudeListing.max_description_chars) }} characters are cut even within budget.</p>
+              <p class="tp-mono tp-fine">{{ (claudeListing.over_cap.names||[]).join(', ') }}<span v-if="claudeListing.over_cap.omitted"> and {{ fmtN(claudeListing.over_cap.omitted) }} more</span></p>
+            </div>
+            </details>
+            <details class="tp-more claude-excluded">
+              <summary>What this estimate leaves out</summary>
+              <ul class="tp-rows"><li v-for="(count,key) in (claudeListing.excluded||{})" :key="key" class="v2-tool-row"><span>{{ listingExcludedLabel(key) }}</span><span class="tp-count num">{{ fmtN(count) }}</span></li></ul>
+              <p class="tp-fine">{{ fmtN(claudeListing.instances_observed) }} instances observed, {{ fmtN(claudeListing.listed_skills) }} entries listed.</p>
+            </details>
+          </section>
+          <p v-else class="tp-empty">No Claude Code skills were observed in this report, so the listing budget is not estimated.</p>
+          <div class="tp-cards">
+            <section class="card tp-mini" aria-labelledby="tp-s1">
+              <h2 id="tp-s1" class="tp-eyebrow">Doctor</h2>
+              <p class="tp-big">{{qualityEnvelope && qualityEnvelope.ok===true ? 'The library index matches the files.' : qualityEnvelope && qualityEnvelope.ok===false ? 'The library index needs attention.' : 'Open Doctor for the index checks.'}}</p>
+              <a class="tp-link" href="#/advanced/doctor">Open Doctor</a>
+            </section>
+            <section class="card tp-mini" aria-labelledby="tp-s2">
+              <h2 id="tp-s2" class="tp-eyebrow">Check a name</h2>
+              <input class="field" v-model="checkName" aria-label="Skill name to check" autocomplete="off" spellcheck="false" placeholder="release-notes">
+              <p v-if="nameVerdict" :class="['tp-verdict', {bad: !nameVerdict.ok}]" role="status">{{nameVerdict.text}}</p>
+            </section>
+            <section class="card tp-mini" aria-labelledby="tp-s3">
+              <h2 id="tp-s3" class="tp-eyebrow">Largest skills</h2>
+              <ol v-if="largestSkills.length" class="tp-largest"><li v-for="(s,i) in largestSkills" :key="i"><button type="button" class="tp-link" @click="inspectInstance(s)">{{s.name}}</button> · {{scopeLabel(s.scope)}} · about {{fmtN(s.tokens)}} tokens</li></ol>
+              <p v-else>No sizes in this report.</p>
+              <p>Counted only when a skill loads.</p>
+            </section>
+          </div>
+        </template>
+        <p v-else-if="loading.qualityEnvelope" class="tp-empty" role="status">Reading hygiene evidence…</p>
+        <p v-else class="tp-empty">Hygiene evidence is unavailable. <button type="button" class="sm-btn" @click="loadQuality">Retry</button></p>
+        <details class="tp-more tp-options">
+          <summary>Project, document changes and more checks<span v-if="documentComparison.changed_count" class="tp-count"> · {{fmtN(documentComparison.changed_count)}} changed</span></summary>
+          <div class="tp-options-body">
+            <section-jumps v-if="quality" :sections="qualitySections"></section-jumps>
+            ${projectPicker('loadQuality')}
+            <p><button type="button" class="sm-btn" @click="loadQuality">Refresh</button></p>
+            <template v-if="quality">
           <section class="card tp-panel document-changes" aria-labelledby="tp-document-changes">
             <header class="tp-panel-h"><div><h2 id="tp-document-changes" tabindex="-1">Skill document changes</h2><p>Compare observed primary documents with a baseline you save in this browser.</p></div><span v-if="documentComparison.changed_count" class="pill warn">{{fmtN(documentComparison.changed_count)}} changed</span></header>
             <p class="tp-fine">Covers primary SKILL.md text only. Scripts, references, settings, activation changes and selected-project-only listing entries are outside this comparison. A match does not certify safety.</p>
@@ -1049,120 +1182,38 @@ ${scanPanel('(review.inspection||{}).external_scan')}
             </div>
             <p class="tp-fine">Saving keeps only opaque context and instance identifiers, document hashes and a timestamp in this browser's storage for this server address. It retains unobserved entries, sends nothing and changes no skill files. The browser baseline can be edited or cleared and is advisory; scans are not atomic or guaranteed exhaustive.</p>
           </section>
-          <section v-if="claudeListing" class="card tp-panel claude-listing" aria-labelledby="tp-cl-h">
-            <header class="tp-panel-h">
-              <div><h2 id="tp-cl-h" tabindex="-1">What Claude Code sees</h2><p>The skill listing Claude Code builds from the copies this report observed.</p></div>
-              <span class="tp-acts"><span :class="['pill', listingVerdict(claudeListing).tone]">{{ listingVerdict(claudeListing).text }}</span><span v-if="claudeListing.confidence==='partial'" class="pill off">Partial</span></span>
-            </header>
-            <p v-if="(claudeListing.partial_reasons||[]).length" class="claude-flags"><span v-for="(reason,i) in claudeListing.partial_reasons" :key="i" class="claude-reason">{{ reason }}</span></p>
-            <div class="meter">
-              <div class="ml"><span>{{ fmtN(claudeListing.listing_chars) }} of ~{{ fmtN(claudeListing.budget.budget_chars_estimate) }} characters</span><b class="num">{{ listingPct(claudeListing) }}%</b></div>
-              <div class="track" role="img" :aria-label="listingAria(claudeListing)"><i :class="{warn: listingOver(claudeListing)}" :style="{width: listingFill(claudeListing)}"></i></div>
+            </template>
+            <h2 id="tp-diagnostics" class="tp-diagnostics-title" tabindex="-1">Diagnostics</h2>
+            <div class="tp-cards">
+            <section class="card tp-mini" aria-labelledby="tp-d1">
+              <h3 id="tp-d1">Validate a copy</h3><p>Check one document against the skill format.</p>
+              <label class="sr-only" for="tp-validate-filter">Filter copies</label><input id="tp-validate-filter" class="field" type="search" v-model="copyFilter" placeholder="Filter by skill or agent" autocomplete="off">
+              <select class="field" aria-label="Instance to validate" v-model="validateTarget"><option value="">{{ copyFilter ? 'Choose one of ' + fmtN(copyChoices.length) + (copyChoices.length === 200 ? '+' : '') + ' matches' : 'Choose a copy' }}</option><option v-for="c in copyChoices" :key="c.i" :value="String(c.i)">{{c.r.name}} ({{scopeLabel(c.r.scope)}})</option></select>
+              <button class="btn btn-line btn-sm" :disabled="validateTarget===''||busy" @click="validate">Validate</button>
+              <details class="tp-more"><summary>By name and scope</summary><form class="tp-stack" @submit.prevent="validateNamed"><label class="tp-field">Skill name<input class="field" v-model="validationName" required></label><label class="tp-field">Validation scope<select class="field" aria-label="Validation scope" v-model="validationScope"><option v-for="s in scopes" :key="s.id" :value="s.id">{{scopeLabel(s.id)}}</option></select></label><button class="btn btn-soft btn-sm" :disabled="busy">Validate named skill</button></form></details>
+            </section>
+            <section class="card tp-mini" aria-labelledby="tp-d2">
+              <h3 id="tp-d2">Doctor</h3><p>Compare the index with the files on disk and list anything out of step.</p>
+              <button class="btn btn-line btn-sm" @click="showReport('doctor')">Run doctor</button>
+            </section>
+            <section class="card tp-mini" aria-labelledby="tp-d3">
+              <h3 id="tp-d3">Context use</h3><p>Estimate how much of a model's window your skills would take if read in full.</p>
+              <select class="field" aria-label="Context window" v-model="windowSize"><option value="claude">Claude</option><option value="claude-haiku">Claude Haiku</option><option value="gpt-5.6">GPT-5.6</option><option value="gpt-5">GPT-5</option><option value="gpt-4o">GPT-4o</option><option value="gemini">Gemini</option><option value="gemini-2m">Gemini 2M</option></select>
+              <button class="btn btn-line btn-sm" @click="showReport('stats')">Statistics</button>
+            </section>
             </div>
-            <p class="tp-fine">{{ claudeListing.budget.assumption }}</p>
-            <p v-if="aiOn && listingOver(claudeListing)"><button type="button" class="btn btn-line btn-sm" @click="$emit('open-ai','ai-budget')">Fit with AI</button></p>
-            <p v-if="Number(claudeListing.chars_to_free)>0" class="claude-free"><b>Free about {{ fmtN(claudeListing.chars_to_free) }} characters.</b> Switching descriptions to name-only removes their text from the listing.</p>
-            <div v-if="((claudeListing.name_only_candidates||{}).candidates||[]).length">
-              <div class="tp-sec-h"><h3>Name-only candidates</h3><span class="tp-count num">{{ fmtN(claudeListing.name_only_candidates.total) }} total</span></div>
-              <p class="tp-fine">Ranked by description size only. Claude Code drops descriptions starting with the skills you use least, which this tool can't see.</p>
-              <ul class="tp-rows">
-                <li v-for="c in claudeListing.name_only_candidates.candidates" :key="(c.path||'')+c.name" class="v2-tool-row claude-cand">
-                  <span class="tp-row-main"><strong class="tp-mono">{{ c.name }}</strong><small>{{ fmtN(c.description_chars) }} description characters · frees {{ fmtN(c.freed_chars) }} characters</small></span>
-                  <span class="claude-snippet"><code>{{ listingSnippet(c.name) }}</code><button type="button" class="btn btn-soft btn-sm" @click="copyListingSnippet(c.name)">Copy</button></span>
-                </li>
-              </ul>
-              <p v-if="claudeListing.name_only_candidates.omitted" class="tp-fine">{{ fmtN(claudeListing.name_only_candidates.omitted) }} more candidates not shown.</p>
-            </div>
-            <div v-if="((claudeListing.over_cap||{}).count||0) > 0">
-              <div class="tp-sec-h"><h3>Descriptions cut per skill</h3><span class="tp-count num">{{ fmtN(claudeListing.over_cap.count) }}</span></div>
-              <p class="tp-fine">Descriptions longer than {{ fmtN(claudeListing.over_cap.max_description_chars || claudeListing.max_description_chars) }} characters are cut even within budget.</p>
-              <p class="tp-mono tp-fine">{{ (claudeListing.over_cap.names||[]).join(', ') }}<span v-if="claudeListing.over_cap.omitted"> and {{ fmtN(claudeListing.over_cap.omitted) }} more</span></p>
-            </div>
-            <details class="tp-more claude-excluded">
-              <summary>What this estimate leaves out</summary>
-              <ul class="tp-rows"><li v-for="(count,key) in (claudeListing.excluded||{})" :key="key" class="v2-tool-row"><span>{{ listingExcludedLabel(key) }}</span><span class="tp-count num">{{ fmtN(count) }}</span></li></ul>
-              <p class="tp-fine">{{ fmtN(claudeListing.instances_observed) }} instances observed, {{ fmtN(claudeListing.listed_skills) }} entries listed.</p>
-            </details>
-          </section>
-          <p v-else class="tp-empty">No Claude Code skills were observed in this report, so the listing budget is not estimated.</p>
-          <h2 id="tp-findings" class="tp-findings-title" tabindex="-1">Findings</h2>
-          <div class="tp-toolbar">
-            <div class="seg" role="group" aria-label="Severity">
-              <button v-for="s in ['all','error','warning','info']" :key="s" type="button" :aria-pressed="severity===s" @click="severity=s">{{severityNames[s]}} <span class="n">{{severityCounts[s]||0}}</span></button>
-            </div>
-            <label class="sr-only" for="tp-q">Search findings</label>
-            <input id="tp-q" class="field tp-filter" v-model="search" type="search" placeholder="Search findings">
-            <button type="button" class="btn btn-soft btn-sm" @click="loadQuality">Refresh</button>
-          </div>
-          <div v-if="(quality.degraded||[]).length" class="tp-partial" role="note"><ic name="info"></ic><b>Partial evidence.</b> <span v-for="(item,i) in quality.degraded" :key="i">{{human(item.section||item)}}: {{item.reason||'unavailable'}}. </span></div>
-          <p class="tp-count" role="status">{{ fmtN(findings.length) }} matching {{ findings.length === 1 ? "finding" : "findings" }}<template v-if="findings.length > shownFindings.length">, showing the first {{ fmtN(shownFindings.length) }}</template></p>
-          <ul class="tp-findings">
-            <li v-for="(f,idx) in shownFindings" :key="f.id ? f.id+'|'+f.title : idx">
-              <details>
-                <summary><span :class="['tp-sev', sevTone(f.severity)]" :title="human(f.severity)"><ic :name="sevIcon(f.severity)"></ic><span class="sr-only">{{human(f.severity)}}:</span></span><span class="tp-f-t">{{f.title}}</span><span class="tp-count" v-if="(f.instances||[]).length">{{f.instances.length}} {{f.instances.length===1?'copy':'copies'}}</span></summary>
-                <div class="tp-f-b">
-                  <p v-if="f.explanation">{{f.explanation}}</p>
-                  <p v-if="f.recommendation" class="tp-rec"><b>Suggested:</b> {{f.recommendation}}</p>
-                  <p v-if="f.confidence" class="tp-fine">Confidence: {{human(f.confidence)}}</p>
-                  <ul class="tp-rows"><li v-for="i in f.instances" :key="i.scope+':'+(i.path||i.physical_path)" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{i.name}}</strong><small>{{scopeLabel(i.scope)}} · <span class="tp-mono">{{i.path||i.physical_path}}</span></small></span><span class="tp-acts"><button v-for="ai in [findingAi(f,i)].filter(Boolean)" :key="ai.tool" type="button" class="btn btn-line btn-sm" @click="$emit('open-ai',ai.tool,ai.record)">{{ai.label}}</button><button class="btn btn-line btn-sm" @click="inspectInstance(i)">Open</button></span></li></ul>
-                  <ul class="tp-rows" v-if="f.category==='codex-config-dead-entry'"><li v-for="e in (f.evidence&&f.evidence.entries)||[]" :key="e.index" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{e.path}}</strong><small>{{human(e.problem)}}<template v-if="e.suggested_path"> · use <span class="tp-mono">{{e.suggested_path}}</span></template></small></span></li></ul>
-                  <details class="tp-more"><summary>Finding evidence</summary><pre role="region" tabindex="0" :aria-label="'Evidence for '+f.title">{{pretty(f.evidence)}}</pre></details>
-                </div>
-              </details>
-            </li>
-          </ul>
-          <div class="more-row" v-if="findings.length > findingsShown"><button type="button" class="btn btn-line" @click="findingsShown += 50">Show {{ Math.min(50, findings.length - findingsShown) }} more of {{ fmtN(findings.length - findingsShown) }} remaining</button></div>
-          <p v-if="!findings.length" class="tp-empty">{{severityCounts.all ? 'No findings match these filters.' : 'No findings in this report.'}}</p>
-          <details v-if="unavailableSignals.length" class="tp-more evidence-limits">
-            <summary>{{unavailableSignals.length}} kinds of evidence are unavailable</summary>
-            <p v-for="(signal,i) in unavailableSignals" :key="i">{{human(signal.signal)}} — {{signal.explanation}} <span v-if="signal.count>1">({{signal.count}} instances)</span></p>
-            <p v-if="hasApmSignals"><a class="link" href="https://microsoft.github.io/apm/reference/cli/audit/" target="_blank" rel="noopener noreferrer">Audit the project with Microsoft APM</a></p>
-          </details>
-        </template>
-        <p v-else-if="loading.qualityEnvelope" class="tp-empty" role="status">Reading hygiene evidence…</p>
-        <p v-else class="tp-empty">Hygiene evidence is unavailable. <button type="button" class="btn btn-soft btn-sm" @click="loadQuality">Retry</button></p>
-
-        <h2 id="tp-diagnostics" class="tp-diagnostics-title tp-gap" tabindex="-1">Diagnostics</h2>
-        <div class="tp-cards">
-          <section class="card tp-mini" aria-labelledby="tp-d1">
-            <h3 id="tp-d1">Validate a copy</h3><p>Check one document against the skill format.</p>
-            <label class="sr-only" for="tp-validate-filter">Filter copies</label><input id="tp-validate-filter" class="field" type="search" v-model="copyFilter" placeholder="Filter by skill or agent" autocomplete="off">
-            <select class="field" aria-label="Instance to validate" v-model="validateTarget"><option value="">{{ copyFilter ? 'Choose one of ' + fmtN(copyChoices.length) + (copyChoices.length === 200 ? '+' : '') + ' matches' : 'Choose a copy' }}</option><option v-for="c in copyChoices" :key="c.i" :value="String(c.i)">{{c.r.name}} ({{scopeLabel(c.r.scope)}})</option></select>
-            <button class="btn btn-line btn-sm" :disabled="validateTarget===''||busy" @click="validate">Validate</button>
-            <details class="tp-more"><summary>By name and scope</summary><form class="tp-stack" @submit.prevent="validateNamed"><label class="tp-field">Skill name<input class="field" v-model="validationName" required></label><label class="tp-field">Validation scope<select class="field" aria-label="Validation scope" v-model="validationScope"><option v-for="s in scopes" :key="s.id" :value="s.id">{{scopeLabel(s.id)}}</option></select></label><button class="btn btn-soft btn-sm" :disabled="busy">Validate named skill</button></form></details>
-          </section>
-          <section class="card tp-mini" aria-labelledby="tp-d2">
-            <h3 id="tp-d2">Doctor</h3><p>Compare the index with the files on disk and list anything out of step.</p>
-            <button class="btn btn-line btn-sm" @click="showReport('doctor')">Run doctor</button>
-          </section>
-          <section class="card tp-mini" aria-labelledby="tp-d3">
-            <h3 id="tp-d3">Context use</h3><p>Estimate how much of a model's window your skills would take if read in full.</p>
-            <select class="field" aria-label="Context window" v-model="windowSize"><option value="claude">Claude</option><option value="claude-haiku">Claude Haiku</option><option value="gpt-5.6">GPT-5.6</option><option value="gpt-5">GPT-5</option><option value="gpt-4o">GPT-4o</option><option value="gemini">Gemini</option><option value="gemini-2m">Gemini 2M</option></select>
-            <button class="btn btn-line btn-sm" @click="showReport('stats')">Statistics</button>
-          </section>
-        </div>
-        <section v-if="report" class="card tp-panel" aria-live="polite" aria-labelledby="tp-rep-h">
-          <header class="tp-panel-h"><div><h2 id="tp-rep-h">{{reportTitle}}</h2></div>
-            <span v-if="reportKind==='validate'" :class="['pill', report.valid?'ok':'bad']">{{report.valid?'Valid':'Validation issues found'}}</span>
-            <span v-if="reportKind==='doctor'" :class="['pill', report.ok===true?'ok':report.ok===false?'warn':'off']">Index consistency: {{report.ok===true?'No issues reported':report.ok===false?'Attention needed':'See details'}}</span></header>
-          <template v-if="reportKind==='stats'">
-            <div class="tp-stats"><div><b class="num">{{fmtN(report.all_total)}}</b><small>copies observed</small></div><div><b class="num">{{fmtN(report.all_tokens)}}</b><small>estimated tokens</small></div><div><b class="num">{{report.window_tokens ? (Math.round(1000*report.all_tokens/report.window_tokens)/10)+'%' : '—'}}</b><small>of the {{report.window}} window</small></div></div>
-            <p class="tp-fine">{{report.has_tiktoken?'Counted from the text.':'Estimated from text length.'}} The available space can vary.</p>
-            <ul class="tp-rows"><li v-for="s in report.scopes||[]" :key="s.id" class="v2-tool-row"><span>{{scopeLabel(s.id)}}</span><span class="tp-count num">{{fmtN(s.count)}} {{s.count===1?'skill':'skills'}} · {{fmtN(s.tokens)}} tokens</span></li></ul>
-            <h3 v-if="(report.largest||[]).length" class="tp-eyebrow tp-gap">Largest</h3>
-            <ul class="tp-rows"><li v-for="(r,i) in report.largest||[]" :key="i" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{r.name}}</strong><small>{{scopeLabel(r.scope)}} · {{fmtN(r.tokens)}} tokens</small></span><button class="btn btn-line btn-sm" @click="inspectInstance(r)">Open</button></li></ul>
-          </template>
-          <p v-if="report.degraded && report.degraded.length" class="tp-fine">Incomplete evidence: {{report.degraded.map(d=>human(d.section||d)).join(', ')}}.</p>
-          <ul v-if="(report.issues||[]).length" class="tp-rows"><li v-for="(issue,i) in report.issues" :key="i" class="v2-tool-row"><span><span :class="['tp-sev', sevTone(issue.level||issue.severity)]"><ic :name="sevIcon(issue.level||issue.severity)"></ic></span> {{human(issue.level||issue.severity)}} · {{issue.message||issue}}</span></li></ul>
-          <div v-if="reportKind==='doctor'">
-            <div v-for="(value,key) in report" :key="key" v-show="Array.isArray(value) && value.length" class="tp-doctor">
-              <h3>{{human(key)}} <span class="tp-count">{{Array.isArray(value)?value.length:''}}</span></h3>
-              <p v-for="(row,i) in value" :key="i" class="tp-mono tp-fine">{{typeof row==='object'?pretty(row):row}}</p>
-            </div>
-            <p class="tp-fine"><a href="#/settings">Index maintenance</a> rebuilds the index from the files.</p>
-          </div>
-          <details class="tp-more"><summary>Report details</summary><pre>{{pretty(report)}}</pre></details>
-        </section>
+          <section v-if="report" class="card tp-panel" aria-live="polite" aria-labelledby="tp-rep-h">
+            <header class="tp-panel-h"><div><h2 id="tp-rep-h">{{reportTitle}}</h2></div>
+              <span v-if="reportKind==='validate'" :class="['pill', report.valid?'ok':'bad']">{{report.valid?'Valid':'Validation issues found'}}</span>
+              <span v-if="reportKind==='doctor'" :class="['pill', report.ok===true?'ok':report.ok===false?'warn':'off']">Index consistency: {{report.ok===true?'No issues reported':report.ok===false?'Attention needed':'See details'}}</span></header>
+            <template v-if="reportKind==='stats'">
+              <div class="tp-stats"><div><b class="num">{{fmtN(report.all_total)}}</b><small>copies observed</small></div><div><b class="num">{{fmtN(report.all_tokens)}}</b><small>estimated tokens</small></div><div><b class="num">{{report.window_tokens ? (Math.round(1000*report.all_tokens/report.window_tokens)/10)+'%' : '—'}}</b><small>of the {{report.window}} window</small></div></div>
+              <p class="tp-fine">{{report.has_tiktoken?'Counted from the text.':'Estimated from text length.'}} The available space can vary.</p>
+              <ul class="tp-rows"><li v-for="s in report.scopes||[]" :key="s.id" class="v2-tool-row"><span>{{scopeLabel(s.id)}}</span><span class="tp-count num">{{fmtN(s.count)}} {{s.count===1?'skill':'skills'}} · {{fmtN(s.tokens)}} tokens</span></li></ul>
+              <h3 v-if="(report.largest||[]).length" class="tp-eyebrow tp-gap">Largest</h3>
+              <ul class="tp-rows"><li v-for="(r,i) in report.largest||[]" :key="i" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{r.name}}</strong><small>{{scopeLabel(r.scope)}} · {{fmtN(r.tokens)}} tokens</small></span><button class="btn btn-line btn-sm" @click="inspectInstance(r)">Open</button></li></ul>
+              </div>
+        </details>
       </template>
 
       <template v-else-if="page==='workspaces'">

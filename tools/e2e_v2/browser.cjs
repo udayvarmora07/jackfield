@@ -421,14 +421,9 @@ async function takeStyleSnapshot(page, label) {
       await go('trash');
       await checkPreferences(reduced => checkDisclosure(page.locator('summary').filter({hasText:'History and text snapshots'}), reduced));
       await go('tools/quality');
-      await checkPreferences(async reduced => {
-        const finding = page.locator('.tp-findings > li > details > summary').first();
-        await finding.waitFor();
-        assert.equal(await finding.evaluate(element => getComputedStyle(element, '::before').content), 'none');
-        await checkDisclosure(page.locator('.v2-tool-nav-group > summary').last(), reduced);
-      });
-      await go('settings');
-      await checkPreferences(reduced => checkDisclosure(page.locator('.v2-tool-nav-group > summary').first(), reduced));
+      await checkPreferences(reduced => checkDisclosure(page.locator('.tp-findings > li > details > summary').first(), reduced));
+      await go('advanced/instances');
+      await checkPreferences(reduced => checkDisclosure(page.locator('summary', {hasText:'More filters'}), reduced));
     } finally {
       await page.emulateMedia({colorScheme:null, reducedMotion:null});
       // System Light and explicit Light use different header icons.
@@ -4363,6 +4358,7 @@ async function takeStyleSnapshot(page, label) {
     fs.mkdirSync(project);
     fs.writeFileSync(path.join(project,'apm.yml'),'name: browser-fixture\nversion: 1.0.0\n');
     await go('tools/quality');
+    await page.locator('summary', {hasText:'Project, document changes and more checks'}).click();
     await page.getByLabel('Project path',{exact:true}).fill(project);
     await page.getByRole('button',{name:'Inspect project',exact:true}).click();
     const evidence=page.locator('.evidence-limits');
@@ -4407,6 +4403,7 @@ async function takeStyleSnapshot(page, label) {
     await page.route(stats, estimated);
     try {
       await go('advanced/quality');
+      await page.locator('summary', {hasText:'Project, document changes and more checks'}).click();
       await page.getByText('Jackfield could not finish all checks. The saved baseline cannot be updated.').waitFor();
       assert(await page.getByRole('button', {name:'Save browser baseline'}).isDisabled());
       await page.getByRole('button', {name:'Statistics', exact:true}).click();
@@ -4985,11 +4982,10 @@ async function takeStyleSnapshot(page, label) {
       ]);
       const panel = page.locator('.jf-ai-panel');
       const row = async (name, title) => {
-        await page.getByLabel('Search findings', {exact:true}).fill(name);
+        await page.getByLabel('Filter by skill or words', {exact:true}).fill(name);
         const finding = page.locator('.tp-findings > li').filter({hasText:title});
         await finding.locator('summary').first().waitFor();
         assert.equal(await finding.locator('details').first().getAttribute('open'), null, name + ' starts closed');
-        await finding.locator('summary').first().click();
         return finding;
       };
       for (const name of long) {
@@ -5006,7 +5002,7 @@ async function takeStyleSnapshot(page, label) {
       await write(false);
       await page.reload();
       const off = await row(weak, weak + ' has activation-description evidence');
-      await off.getByRole('button', {name:'Open', exact:true}).waitFor();
+      await off.getByRole('button', {name:'Improve it', exact:true}).waitFor();
       assert.equal(await off.getByRole('button', {name:'Improve with AI', exact:true}).count(), 0);
     } finally {
       await page.unroute(settings, configured);
@@ -5157,6 +5153,7 @@ async function takeStyleSnapshot(page, label) {
     await page.setViewportSize({width:320,height:780});
     await go('tools/quality');
     const url = page.url();
+    await page.locator('summary', {hasText:'Project, document changes and more checks'}).click();
     const jumps = page.getByRole('group', {name:'On this page'});
     for (const [label, id] of [['Findings', 'tp-findings'], ['Diagnostics', 'tp-diagnostics']]) {
       await jumps.getByRole('button', {name:label, exact:true}).press('Enter');
