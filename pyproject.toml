@@ -5,7 +5,7 @@
 # decide those bytes. `requirements-build.txt` pins and hashes the outer
 # toolchain that drives this backend. PEP 518 cannot carry hashes for the
 # isolated build backend itself, so it is pinned by exact version here.
-requires = ["setuptools==84.0.0"]
+requires = ["setuptools==84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.ruff]

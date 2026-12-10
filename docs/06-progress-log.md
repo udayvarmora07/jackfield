@@ -7,6 +7,11 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Build backend pin
+
+**[SPEC]** The build pins `setuptools==84.1.0`. 84.0.0 has GHSA-xmj3-9gf7-h52w (low; Windows legacy wheel install,
+a path this project does not run). A hash-checked build and `check_package_data.py` passed with the new pin.
+
 ## 2026-12-11 — Delete race and loose true-or-false flags
 
 **[SPEC]** `remove_skill` holds the per-skill writers' lock and turns `OSError` into `StoreError`. The web API treats
