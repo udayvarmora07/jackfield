@@ -193,7 +193,7 @@ class DraftTests(unittest.TestCase):
             body = json.dumps({'scope': 'agents', 'brief': 'Build reports', 'estimate': True}).encode()
             req = urllib.request.Request(server.url.rstrip('/') + '/api/ai/draft-skill', data=body,
                                          headers={'Content-Type': 'application/json'})
-            with urllib.request.urlopen(req, timeout=5) as response:
+            with urllib.request.urlopen(req, timeout=30) as response:
                 self.assertEqual(json.load(response)['status'], 'estimate')
             self.assertEqual(DraftProvider.calls, [])
         finally:

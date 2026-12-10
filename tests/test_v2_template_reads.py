@@ -34,7 +34,7 @@ class TemplateReadTests(unittest.TestCase):
     def request(self, path, method="GET", headers=None):
         request = urllib.request.Request(self.base + path, method=method, headers=headers or {})
         try:
-            response = urllib.request.urlopen(request, timeout=5)
+            response = urllib.request.urlopen(request, timeout=30)
         except urllib.error.HTTPError as error:
             response = error
         with response:

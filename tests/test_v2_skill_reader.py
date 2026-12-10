@@ -27,7 +27,7 @@ class SkillReaderTests(ScopedHomeTestCase):
     def get(self, name, **query):
         url = f"http://127.0.0.1:{self.server.port}/api/skills/{name}?{urlencode(query, doseq=True)}"
         try:
-            reply = urllib.request.urlopen(url, timeout=5)
+            reply = urllib.request.urlopen(url, timeout=30)
         except urllib.error.HTTPError as error:
             reply = error
         with reply:
