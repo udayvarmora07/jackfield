@@ -230,6 +230,7 @@
 
 /* Doctor's named checks. */
 .tp-doctor-list > li { padding-bottom: 14px; }
+@media (max-width: 600px) { .tp-doctor-list .tp-link { display: inline-flex; align-items: center; min-height: var(--touch); } }
 .tp-doctor-list .tp-link, .tp-doctor-card > .tp-fine a { color: var(--accent); }
 
 /* Where agents look. */
@@ -308,7 +309,7 @@
   .tp-set-row > .btn { justify-self: start; }
   .tp-dl { grid-template-columns: 1fr; gap: 2px; }
   .tp-dl dd { margin-bottom: 8px; }
-  .tp-findings > li { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .tp-panel .tp-findings > li, .tp-findings > li { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
   .tp-findings > li > details { grid-column: 1; }
   .tp-f-acts { justify-content: flex-start; }
   .tp-quick .tp-check { margin-left: 0; }

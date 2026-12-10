@@ -1228,6 +1228,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
           </div>
         </template>
         <p v-else-if="loading.qualityEnvelope" class="tp-empty" role="status">Reading hygiene evidence…</p>
+        <p v-else-if="project && !error" class="tp-empty">This folder has not been read yet. Choose Inspect project below.</p>
         <p v-else class="tp-empty">Hygiene evidence is unavailable. <button type="button" class="sm-btn" @click="loadQuality">Retry</button></p>
         <details class="tp-more tp-options">
           <summary>Project, document changes and more checks<span v-if="documentComparison.changed_count" class="tp-count"> · {{fmtN(documentComparison.changed_count)}} changed</span></summary>
