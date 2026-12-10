@@ -4807,6 +4807,62 @@ async function takeStyleSnapshot(page, label) {
       }
     }
   });
+  await test('Install and update reviews offer AI only while AI assist is on', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async settings => {
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:settings});
+      assert.equal(response.status(), 200, await response.text());
+    };
+    const before = await read();
+    const name = 'ai-switch-review';
+    const created = await page.request.post(base + '/api/skills',
+      {headers:{Origin:base}, data:{name, description:'Use this to check the review switch.', body:'Old step.'}});
+    assert.equal(created.status(), 201, await created.text());
+    const upload = fs.mkdtempSync(path.join(home, 'ai-switch-'));
+    const candidate = path.join(upload, name);
+    fs.mkdirSync(candidate);
+    fs.writeFileSync(path.join(candidate, 'SKILL.md'),
+      `---\nname: ${name}\ndescription: Use this to check the review switch.\n---\nNew step.\n`);
+    // The install review is synthetic; no registry is contacted.
+    const match = url => url.pathname === '/api/install';
+    const intercept = route => route.fulfill({json:{review_id:'switch-fixture-review',
+      registry:{id:'fixture/switch/skill', registry_hash:'switch-hash'}, inspection:{}}});
+    await page.route(match, intercept);
+    try {
+      for (const on of [false, true]) {
+        const current = await read();
+        await write({...current.settings, revision:current.revision,
+          tool_groups:{...current.settings.tool_groups, 'ai-assist':on}});
+        const expected = on ? 1 : 0;
+
+        await go('advanced/install');
+        await page.getByText('Have an exact skill ID?', {exact:true}).click();
+        await page.getByLabel('Skill ID', {exact:true}).fill('fixture/switch/skill');
+        await page.getByRole('button', {name:'Fetch for review', exact:true}).click();
+        const review = page.getByRole('region', {name:'Review before installing'});
+        await review.getByText('switch-fixture-review', {exact:true}).waitFor();
+        assert.equal(await review.getByRole('heading', {name:/^Explain with AI/}).count(), expected, `install review, AI ${on}`);
+
+        await go('advanced/source-update');
+        const copy = page.getByRole('combobox', {name:'Exact instance', exact:true});
+        const option = copy.locator('option', {hasText:name}).first();
+        await option.waitFor({state:'attached'});
+        await copy.selectOption(await option.getAttribute('value'));
+        await page.getByLabel('Candidate folder', {exact:true}).setInputFiles(candidate);
+        await page.getByRole('button', {name:'Review candidate', exact:true}).click();
+        const update = page.getByRole('region', {name:'Review candidate'});
+        await update.getByRole('heading', {name:/^Changes/}).first().waitFor();
+        assert.equal(await update.getByRole('heading', {name:/^Explain with AI/}).count(), expected, `update briefing, AI ${on}`);
+        assert.equal(await update.getByText('Compare outputs with AI', {exact:true}).count(), expected, `update comparison, AI ${on}`);
+      }
+    } finally {
+      await page.unroute(match, intercept);
+      await write({...before.settings, revision:(await read()).revision});
+      await page.request.delete(base + '/api/skills/' + name + '?scope=global', {headers:{Origin:base}, data:{}});
+      fs.rmSync(upload, {recursive:true, force:true});
+    }
+  });
   await test('Advanced lists tools and retains its search after opening one',async()=>{
     await page.setViewportSize(PHONE);
     await go('advanced');
@@ -5384,8 +5440,11 @@ async function takeStyleSnapshot(page, label) {
         const undo = toast.getByRole('button', {name:'Undo',exact:true});
         await undo.waitFor();
         await page.unroute('**/api/scopes', refuseScopes);
+        // Wait for Undo's own write: the restore below needs the revision it leaves.
+        const undone = page.waitForResponse(response => response.url() === endpoint && response.request().method() === 'PUT');
         await undo.click();
-        await page.waitForFunction(async url => !(await (await fetch(url)).json()).tracked.includes('codex'), endpoint);
+        assert.equal((await undone).status(), 200);
+        assert(!(await read()).tracked.includes('codex'));
       } finally { await page.unroute('**/api/scopes', refuseScopes); }
     } finally { await write({...before.settings, revision:(await read()).revision}); }
   });
