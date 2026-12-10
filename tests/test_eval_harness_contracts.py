@@ -908,6 +908,61 @@ class EvalRestTests(unittest.TestCase):
         benchmark.write_text("[]", encoding="utf-8")
         self.assertIsNone(self.post("api/validate", ask)["evals"]["latest"])
 
+    def _record_a_run(self):
+        self.post("api/validate", {"name": "demo", "runs": [{"case": 1, "variant": "with_skill", "output": "demo!"}]})
+
+    def _out_of_date(self):
+        latest = self.post("api/validate", {"name": "demo", "evals": True})["evals"]["latest"]
+        return latest["changed_since"], latest["changed_at"]
+
+    def _old_file(self, relative):
+        """A file whose own time cannot show that it appeared after the run."""
+        path = self.skill_dir / relative
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("notes", encoding="utf-8")
+        os.utime(path, (1_000, 1_000))
+        return path
+
+    def test_a_removed_renamed_or_added_file_puts_the_result_out_of_date(self):
+        notes = self._old_file("reference/notes.md")
+        self._record_a_run()
+        self.assertEqual((False, None), self._out_of_date())
+
+        notes.unlink()
+        self.assertEqual((True, None), self._out_of_date())
+        self._old_file("reference/notes.md")
+        self.assertEqual((False, None), self._out_of_date())
+
+        moved = notes.rename(notes.with_name("moved.md"))
+        self.assertEqual((True, None), self._out_of_date())
+        moved.rename(notes)
+
+        self._old_file("reference/extra.md")
+        self.assertEqual((True, None), self._out_of_date())
+
+    def test_turning_a_skill_off_and_on_or_writing_hidden_files_is_no_change(self):
+        self._record_a_run()
+        self.store.disable("demo")
+        self.assertEqual((False, None), self._out_of_date())
+        self.store.enable("demo")
+        (self.skill_dir / ".swap").write_text("editor file", encoding="utf-8")
+        (self.skill_dir / "__pycache__").mkdir()
+        (self.skill_dir / "__pycache__" / "tool.pyc").write_bytes(b"cache")
+        self.assertEqual((False, None), self._out_of_date())
+
+    def test_a_result_with_no_readable_file_list_is_judged_by_file_times_only(self):
+        notes = self._old_file("reference/notes.md")
+        self._record_a_run()
+        notes.unlink()
+        listing = Path(self._tmp.name) / "evals" / "demo-workspace" / "iteration-1" / "skill-files.json"
+        for damaged in ("[" * 100_000, "[]", "{", '{"files": 5}', None):
+            with self.subTest(damaged=str(damaged)[:20]):
+                if damaged is None:  # a result recorded before file lists were kept
+                    listing.unlink()
+                else:
+                    listing.write_text(damaged, encoding="utf-8")
+                self.assertEqual((False, None), self._out_of_date())
+
     def test_an_agent_copy_never_reports_the_library_record(self):
         from skillsmgr.webapp import _library_latest
 

@@ -376,7 +376,7 @@
                 <p v-if="readerTests?.error" class="state-note err">Couldn't read this skill's test cases. {{ readerTests.error }} <button type="button" class="sm-btn" @click="loadReaderEvals()">Retry</button></p>
                 <template v-else-if="readerTests">
                   <p class="jf-reader-hint" id="jf-test-result"><template v-if="readerTests.summary.latest">Last run {{ fmtDate(readerTests.summary.latest.finished) }}. </template>{{ readerTests.summary.text }}</p>
-                  <p class="jf-reader-hint" v-if="readerTests.summary.latest?.changed_since"><strong>Out of date.</strong> The skill changed {{ fmtDate(readerTests.summary.latest.changed_at) }}, after this run.</p>
+                  <p class="jf-reader-hint" v-if="readerTests.summary.latest?.changed_since"><strong>Out of date.</strong> <template v-if="readerTests.summary.latest.changed_at">The skill changed {{ fmtDate(readerTests.summary.latest.changed_at) }}, after this run.</template><template v-else>A file in the skill was added, removed or renamed after this run.</template></p>
                 </template>
                 <p class="jf-reader-hint">Each test shows what will be sent before anything is.</p>
                 <div class="tp-acts">

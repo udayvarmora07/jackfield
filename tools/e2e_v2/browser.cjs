@@ -781,6 +781,8 @@ async function takeStyleSnapshot(page, label) {
     };
     await page.route(settings, configured);
     const casesDir = path.join(path.dirname(libraryFile('library-fixture')), 'evals');
+    const extraFile = path.join(path.dirname(casesDir), 'extra-notes.md');
+    const resultsDir = path.join(path.dirname(path.dirname(path.dirname(casesDir))), 'evals', 'library-fixture-workspace');
     try {
       await write(true);
       await page.goto(base + '/#/skills/sole-copy');
@@ -820,6 +822,17 @@ async function takeStyleSnapshot(page, label) {
         expected_output:'done', assertions:[{type:'contains', value:'demo'}]}]}));
       await page.reload();
       await page.getByText('1 test case. No saved result yet.').waitFor();
+      // A saved result goes out of date when a file is removed, not only when one is edited.
+      fs.writeFileSync(extraFile, 'notes');
+      const recorded = await page.request.post(base + '/api/validate', {headers:{Origin:base},
+        data:{name:'library-fixture', runs:[{case:1, variant:'with_skill', output:'demo'}]}});
+      assert.equal(recorded.status(), 200, await recorded.text());
+      await page.reload();
+      await page.waitForFunction(() => document.getElementById('jf-test-result')?.textContent.startsWith('Last run '));
+      assert.equal(await page.getByText('Out of date.').count(), 0);
+      fs.rmSync(extraFile);
+      await page.reload();
+      await page.getByText('A file in the skill was added, removed or renamed after this run.').waitFor();
       await page.getByRole('button', {name:'Does it help?', exact:true}).click();
       await panel.getByRole('heading', {name:'Does it help?', exact:true}).waitFor();
       await page.waitForFunction(() => document.getElementById('ai-evn')?.value === 'library-fixture');
@@ -843,6 +856,8 @@ async function takeStyleSnapshot(page, label) {
       assert.equal(await page.getByRole('button', {name:'Shorten with AI', exact:true}).count(), 0);
     } finally {
       fs.rmSync(casesDir, {recursive:true, force:true});
+      fs.rmSync(extraFile, {force:true});
+      fs.rmSync(resultsDir, {recursive:true, force:true});
       await page.unroute(settings, configured);
       const current = await (await page.request.get(endpoint)).json();
       const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});

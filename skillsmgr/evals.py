@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .atomic_io import atomic_write_text, mutation_lock
+from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
 from .file_reads import FileTooLarge, read_regular_file, read_regular_file_with_stat
 from .path_safety import contained_path
 from .names import validate_skill_name
@@ -31,6 +32,7 @@ OUTPUT_FILENAME = "output.txt"
 GRADING_FILENAME = "grading.json"
 TIMING_FILENAME = "timing.json"
 BENCHMARK_FILENAME = "benchmark.json"
+SKILL_FILES_FILENAME = "skill-files.json"
 
 VARIANTS = ("with_skill", "without_skill", "previous_version")
 DEFAULT_VARIANT = "with_skill"
@@ -591,8 +593,22 @@ def _restore_backup_if_needed(backup_iteration: Path | None, final_iteration: Pa
     return False
 
 
-def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object) -> dict:
-    """Write one complete iteration, replacing previous contents atomically."""
+def _write_summary(folder: Path, final: Path, benchmark: dict, skill_files: list[str] | None) -> list[str]:
+    """Write the iteration's own files into ``folder``; returns where they will be once it is ``final``."""
+    summary = {BENCHMARK_FILENAME: benchmark}
+    if skill_files is not None:
+        summary[SKILL_FILES_FILENAME] = {"files": skill_files}
+    for name, payload in summary.items():
+        _write_json(folder / name, payload)
+    return [str(final / name) for name in summary]
+
+
+def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object,
+                skill_files: list[str] | None = None) -> dict:
+    """Write one complete iteration, replacing previous contents atomically.
+
+    ``skill_files`` (from :func:`skill_file_names`) is what a later removal or rename is compared with.
+    """
     normalized = normalize_runs(cases, runs)
     slugs = case_slugs(cases)
     slug_by_id = {case.get("id"): slugs[index] for index, case in enumerate(cases)}
@@ -627,11 +643,9 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
                     "recorded_at": now_iso(),
                 })
                 written.append(str(final_target / TIMING_FILENAME))
-            benchmark_path = iteration_dir(stage_root, iteration) / BENCHMARK_FILENAME
-            _write_json(benchmark_path, scored["benchmark"])
-            written.append(str(final_iteration / BENCHMARK_FILENAME))
-
             stage_iteration = iteration_dir(stage_root, iteration)
+            written.extend(_write_summary(stage_iteration, final_iteration, scored["benchmark"], skill_files))
+
             try:
                 if final_iteration.exists() or final_iteration.is_symlink():
                     backup_root = Path(tempfile.mkdtemp(
@@ -679,20 +693,40 @@ def verdict(bench: dict) -> str:
     return "no-gain" if with_rate == without else "hurts"
 
 
-def _newest_change(skill_dir: Path) -> float:
-    """The latest change to the skill's own files; hidden and cache entries do not count."""
-    newest, seen = 0.0, 0
-    for folder, directories, files in os.walk(skill_dir):
+def _scan_skill(skill_dir: Path) -> tuple[float, list[str] | None]:
+    """The latest change to the skill's own files, and their names; hidden and cache entries do not count.
+
+    A turned-off ``SKILL.md`` is listed under its usual name, so off and on is no change.  The names
+    are ``None`` when the whole skill could not be listed.
+    """
+    newest, names, unread = 0.0, set(), []
+    for folder, directories, files in os.walk(skill_dir, onerror=unread.append):
         directories[:] = [d for d in directories if not d.startswith(".") and d != "__pycache__"]
         for name in (n for n in files if not n.startswith(".")):
+            path = os.path.join(folder, name)
             try:
-                newest = max(newest, os.lstat(os.path.join(folder, name)).st_mtime)
+                newest = max(newest, os.lstat(path).st_mtime)
             except OSError:
                 continue
-            seen += 1
-            if seen >= MAX_CHANGE_SCAN_FILES:
-                return newest
-    return newest
+            relative = Path(os.path.relpath(path, skill_dir)).as_posix()
+            names.add(ACTIVE_DOCUMENT if relative == DISABLED_DOCUMENT else relative)
+            if len(names) >= MAX_CHANGE_SCAN_FILES:
+                return newest, None
+    return newest, None if unread else sorted(names)
+
+
+def skill_file_names(skill_dir: Path) -> list[str] | None:
+    return _scan_skill(skill_dir)[1]
+
+
+def _files_differ(iteration: Path, names: list[str] | None) -> bool:
+    """Was a file added, removed or renamed since the run?  False when either list is unknown."""
+    try:
+        raw = read_regular_file(iteration / SKILL_FILES_FILENAME, MAX_BENCHMARK_BYTES, follow_symlinks=False)
+        recorded = json.loads(raw)["files"]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return False
+    return names is not None and isinstance(recorded, list) and recorded != names
 
 
 def _score(variants: dict, variant: str) -> tuple[float | None, int]:
@@ -717,12 +751,13 @@ def latest_result(workspace: Path, skill_dir: Path) -> dict | None:
         said = verdict(bench)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
-    changed = _newest_change(skill_dir)
-    stale = changed > info.st_mtime
+    changed, names = _scan_skill(skill_dir)
+    newer = changed > info.st_mtime
+    stale = newer or _files_differ(iteration_dir(workspace, number), names)
     return {"iteration": number, "finished": iso(info.st_mtime), "cases": graded,
             "with_skill_pass_rate": rate, "without_skill_pass_rate": baseline,
             "without_skill_cases": baseline_graded, "verdict": said,
-            "changed_since": stale, "changed_at": iso(changed) if stale else None}
+            "changed_since": stale, "changed_at": iso(changed) if newer else None}
 
 
 def eval_report(skill_dir: Path, workspace: Path, name: str, *, runs=None, iteration: int = 1) -> dict:
@@ -736,5 +771,5 @@ def eval_report(skill_dir: Path, workspace: Path, name: str, *, runs=None, itera
         raise ValueError(f"cannot record eval runs for '{name}': {blocking[0]['message']}")
     if not report["cases"]:
         raise ValueError(f"cannot record eval runs for '{name}': no eval cases found")
-    report["recording"] = record_runs(workspace, iteration, report["cases"], runs)
+    report["recording"] = record_runs(workspace, iteration, report["cases"], runs, skill_file_names(skill_dir))
     return report

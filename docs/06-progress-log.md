@@ -7,6 +7,17 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — A removed or renamed file puts a test result out of date
+
+**[SPEC]** Each recorded iteration also saves `skill-files.json`, the names of the skill's files at the time (for an
+AI run, as sent). A skill page marks the result "Out of date" when a file is newer than the result, as before, or when
+those names differ. Hidden and `__pycache__` entries do not count, and a turned-off `SKILL.md.disabled` counts as
+`SKILL.md`, so off and on is no change. Directory times were not used: hidden editor files and the off switch change
+them too. No new route, command or Store method.
+
+**[NOTE]** A result recorded before this change has no file list, so only file times judge it; running the test again
+adds the list.
+
 ## 2026-12-10 — Recheck: wrong-typed input and a flaky browser test
 
 **[SPEC]** A value of the wrong type is refused with a reason, wherever it comes from. Sending bad input to every

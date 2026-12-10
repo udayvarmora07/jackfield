@@ -593,6 +593,7 @@ class AiFeatureTests(unittest.TestCase):
         self.assertEqual(result["iteration"], 1)
         workspace = Path(self.store.data_dir) / "evals/magic-workspace/iteration-1"
         self.assertTrue((workspace / "benchmark.json").is_file())
+        self.assertIn("SKILL.md", json.loads((workspace / "skill-files.json").read_text(encoding="utf-8"))["files"])
         again = ai_evals.run_evals(self.store, {"name": "magic"})
         self.assertEqual(again["iteration"], 2)
 

@@ -135,7 +135,10 @@ with the panel open).
     no iteration exists. `changed_since` is true when any file in the skill's
     folder is newer than that `benchmark.json`; the card then says "Out of
     date" and when the skill changed, as test dashboards do with a last-run
-    time. Library skills only, as the eval runner is.
+    time. It is also true when the file names differ from the `skill-files.json`
+    saved beside the result (added 2026-12-10, so a removal or rename counts);
+    no time is known then, so `changed_at` is `null` and the card names the
+    change instead. Library skills only, as the eval runner is.
 - **Dropped:** "unused" skills (`hygiene.py` says usage can't be inferred), and
   a permanent "Not a problem" on an overlap item (the app has no stored
   dismissals; it has "Skip for now").

@@ -12,8 +12,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - A skill's page lists similar skills found on this computer; its "AI maintenance" box is gone and those
   actions sit under Testing.
 - New skill offers "Describe it, and AI drafts it" beside writing it yourself, and the draft fills the form.
-- A library skill's page shows its last "Does it help?" result, marks it out of date when the skill changed
-  afterwards, and says how to add test cases when there are none.
+- A library skill's page shows its last "Does it help?" result, marks it out of date when a skill file is
+  edited, added, removed or renamed afterwards, and says how to add test cases when there are none.
 - What to track shows each tracked agent's skills and "only here" counts on the
   page itself, with a Skills table preview of the tracked columns, instead of
   only inside each agent's Details.

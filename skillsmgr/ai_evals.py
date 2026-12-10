@@ -93,9 +93,9 @@ def _by_trial(cases: list, answers: list, trials: int) -> list:
     return runs
 
 
-def _record_trials(store, name: str, cases: list, runs: list) -> dict:
+def _record_trials(store, name: str, cases: list, runs: list, skill_files: list | None) -> dict:
     workspace = evals.workspace_for(store.data_dir, name)
-    numbered = [(trial, evals.record_runs(workspace, evals.next_iteration(workspace), cases, trial_runs))
+    numbered = [(trial, evals.record_runs(workspace, evals.next_iteration(workspace), cases, trial_runs, skill_files))
                  for trial, trial_runs in enumerate(runs, start=1) if trial_runs]
     if not numbered:
         raise AiError("the model returned no eval outputs", "ai-bad-output", 502)
@@ -134,11 +134,12 @@ def run_evals(store, payload: dict) -> dict:
     run = AiRun(store.data_dir, "eval-run", estimate_only=estimate_flag(payload))
     systems = {evals.DEFAULT_VARIANT: system_for(body), evals.BASELINE_VARIANT: system_for("")}
     prompts = [case_prompt(skill_dir, case) for case in cases]
+    skill_files = evals.skill_file_names(skill_dir)  # as sent, not as left after the calls
     runs = _by_trial(cases, run_trials(run, prompts, systems, trials), trials)
     result = {"kind": "eval-run", "scope": "global", "name": name, "cases": len(cases), "trials": trials,
               "calls_planned": len(cases) * 2 * trials, "egress": [_egress(run, name, len(cases), trials)]}
     if not run.estimate_only:
-        result.update(_record_trials(store, name, cases, runs))
+        result.update(_record_trials(store, name, cases, runs, skill_files))
     result["run"] = run.label()
     if not run.estimate_only:
         result["run_id"] = save_run(store.data_dir, result)
