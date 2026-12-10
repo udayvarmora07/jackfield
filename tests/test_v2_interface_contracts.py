@@ -515,7 +515,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         const C=ctx.options.computed;
         const pair=(a,b,similarity,tokens=[])=>({category:'near-duplicate',instances:[{name:a},{name:b}],
           evidence:{similarity,shared_description_tokens:tokens}});
-        const report={findings:[pair('mine','far',0.3),pair('close','mine',0.5,['review','diff']),
+        const report={findings:[pair('mine','far',0.3),pair('close','mine',0.5,['and','for','review','the','diff']),
           pair('mine','close',0.4),pair('other','pair',0.9),{category:'oversized',instances:[{name:'mine'}]}],
           degraded:[{section:'near-duplicate'}]};
         const of=(name,hints)=>C.readerSimilar.call({attentionHints:hints,route:{name}});

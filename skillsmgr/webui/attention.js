@@ -9,6 +9,10 @@ const { join, stripFrontmatter } = Model;
 const { api } = window.SkillManagerDomain;
 const { tableKey, columnScopes, oneColumnCopy, tableWritable, tableSource, copyFileState, replacementEffect, tableChoice } = Jack.table;
 
+// Words the text-match heuristic counts that tell a reader nothing about why two skills look alike.
+const FILLER_WORDS = new Set(["an", "and", "for", "from", "in", "of", "on", "or", "that", "the", "this", "to", "use", "when", "with"]);
+const meaningful = (word) => !FILLER_WORDS.has(word);
+
 function attentionTitle(item) {
   if (item.type === "split") return item.name + " has two versions, evenly split";
   if (item.type === "unreadable") return item.agent.name + " can’t read its copy of " + item.name;
@@ -52,7 +56,7 @@ Jack.feature({
         const other = pair.find((x) => x.name !== name);
         const match = Math.round((Number(finding.evidence?.similarity) || 0) * 100);
         if (!other || found.get(other.name)?.match >= match) continue;
-        const shared = (finding.evidence?.shared_description_tokens || []).slice(0, 5).map(String);
+        const shared = (finding.evidence?.shared_description_tokens || []).map(String).filter(meaningful).slice(0, 5);
         found.set(other.name, { name: other.name, match, href: Router.skillHref(other.name),
           why: `${match}% text match` + (shared.length ? `; descriptions share ${shared.join(", ")}` : "") });
       }

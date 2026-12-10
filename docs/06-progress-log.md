@@ -7,6 +7,13 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Screenshot check of the new AI entry points
+
+**[NOTE]** Looked at the skill page, New skill and the editor at 1440 px light and 390 px dark against a temporary
+library; no console or page errors. Fixed three things it showed: "Improve with AI" under the description looked
+like loose text, it and the section buttons sat tight against the line above, and the Similar skills line named
+filler words ("and", "for") as what two descriptions share. The text-match scoring itself is unchanged.
+
 ## 2026-12-10 — Orca re-check of the Skills square (UX review finding 11)
 
 **[NOTE]** Orca 46.1 with headed Chrome in an isolated X11 and accessibility session, using a silent generic speech
