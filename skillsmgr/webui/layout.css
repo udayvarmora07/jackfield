@@ -187,9 +187,7 @@
 .jf-editor .ed-hint { text-align: start; }
 .jf-editor-places { align-content: start; gap: var(--space-2); box-shadow: var(--shadow-panel); }
 .jf-editor-places h2 { margin: 0; font: 600 var(--type-title-banner-size)/var(--type-title-banner-line) var(--font-sans); color: var(--ink); }
-@media (width >= 900px) {
-  .jf-editor-places { position: sticky; top: 10rem; max-height: calc(100vh - 11rem); overflow: auto; }
-}
+.jf-editor-places { position: sticky; top: 10rem; max-height: calc(100vh - 11rem); overflow: auto; }
 .jf-editor-place { display: flex; align-items: flex-start; gap: var(--space-2); min-height: var(--touch); padding-block: var(--space-2); border-bottom: 1px solid var(--line-subtle); }
 .jf-editor-place > span { flex: 1; min-width: 0; }
 .jf-editor-place-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
@@ -230,14 +228,13 @@
 .jf-create-files { list-style: none; margin: 0; padding: 0; }
 .jf-create-files code { color: var(--mute); font-size: var(--type-path-size); }
 .jf-create-desktop-actions { position: sticky; bottom: 0; justify-content: flex-end; padding-top: var(--space-3); border-top: 1px solid var(--line-subtle); background: var(--surface); }
-@media (width >= 900px) {
-  .jf-create-preview { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow: auto; }
-}
+.jf-create-preview { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow: auto; }
 .jf-create-preview pre { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
 .jf-create-phone-actions { display: none; }
 @media (width < 900px) {
   .jf-skill-reader, .jf-why-screen { padding-inline: var(--space-4); }
   .jf-reader-body, .jf-editor .jf-reader-body, .jf-create .jf-reader-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+  .jf-editor-places, .jf-create-preview { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 600px) {
   .jf-grid-checkbox { position: absolute; inset-block-start: var(--space-3); inset-inline-start: 0; display: inline-flex; align-items: center; justify-content: center; width: var(--touch); height: var(--touch); }
