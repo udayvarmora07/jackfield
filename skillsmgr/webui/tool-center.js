@@ -817,6 +817,10 @@
         </section>
       </template>
 
+      <template v-else-if="page.startsWith('ai-')">
+        <ai-center :page="page" :tool-name="toolName" :tool-lede="toolLede" :records="records" :scopes="scopes" :target="target" @changed="$emit('changed')" @use-draft="$emit('use-draft',$event)" @open-source-review="$emit('open-source-review',$event)" @open-record="$emit('open-record',$event)"></ai-center>
+      </template>
+
       <template v-else-if="page==='install'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
         <p class="lede">Bring a skill in from the skills.sh registry, a package command or a folder. You read it and its checks before anything is added.</p>
@@ -1292,7 +1296,19 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               <ul class="tp-rows"><li v-for="s in report.scopes||[]" :key="s.id" class="v2-tool-row"><span>{{scopeLabel(s.id)}}</span><span class="tp-count num">{{fmtN(s.count)}} {{s.count===1?'skill':'skills'}} · {{fmtN(s.tokens)}} tokens</span></li></ul>
               <h3 v-if="(report.largest||[]).length" class="tp-eyebrow tp-gap">Largest</h3>
               <ul class="tp-rows"><li v-for="(r,i) in report.largest||[]" :key="i" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{r.name}}</strong><small>{{scopeLabel(r.scope)}} · {{fmtN(r.tokens)}} tokens</small></span><button class="btn btn-line btn-sm" @click="inspectInstance(r)">Open</button></li></ul>
+            </template>
+            <p v-if="report.degraded && report.degraded.length" class="tp-fine">Incomplete evidence: {{report.degraded.map(d=>human(d.section||d)).join(', ')}}.</p>
+            <ul v-if="(report.issues||[]).length" class="tp-rows"><li v-for="(issue,i) in report.issues" :key="i" class="v2-tool-row"><span><span :class="['tp-sev', sevTone(issue.level||issue.severity)]"><ic :name="sevIcon(issue.level||issue.severity)"></ic></span> {{human(issue.level||issue.severity)}} · {{issue.message||issue}}</span></li></ul>
+            <div v-if="reportKind==='doctor'">
+              <div v-for="(value,key) in report" :key="key" v-show="Array.isArray(value) && value.length" class="tp-doctor">
+                <h3>{{human(key)}} <span class="tp-count">{{Array.isArray(value)?value.length:''}}</span></h3>
+                <p v-for="(row,i) in value" :key="i" class="tp-mono tp-fine">{{typeof row==='object'?pretty(row):row}}</p>
               </div>
+              <p class="tp-fine"><a href="#/settings">Index maintenance</a> rebuilds the index from the files.</p>
+            </div>
+            <details class="tp-more"><summary>Report details</summary><pre>{{pretty(report)}}</pre></details>
+          </section>
+          </div>
         </details>
       </template>
 

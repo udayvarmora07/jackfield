@@ -4408,6 +4408,10 @@ async function takeStyleSnapshot(page, label) {
       assert(await page.getByRole('button', {name:'Save browser baseline'}).isDisabled());
       await page.getByRole('button', {name:'Statistics', exact:true}).click();
       await page.getByText('Estimated from text length. The available space can vary.').waitFor();
+      await page.locator('summary', {hasText:'Report details'}).waitFor();
+      await page.getByRole('button', {name:'Run doctor', exact:true}).click();
+      await page.getByRole('heading', {name:/^Index consistency|^Doctor/}).first().waitFor();
+      await page.getByRole('link', {name:'Index maintenance', exact:true}).waitFor();
     } finally {
       await page.unroute(doctor, partial);
       await page.unroute(stats, estimated);
