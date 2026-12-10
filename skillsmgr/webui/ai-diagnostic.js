@@ -25,6 +25,42 @@
     return [...new Set(skillEvents.map(event => event.part.state.input.id))];
   }
 
+  /* The discovery report is written for the command line: internal tier names, redacted paths and
+   * flags. Say the same facts in plain words, from its structured fields. */
+  const TIERS = [
+    [/^(project|repo|workspace|nested)/, "the project’s copy"],
+    [/^(personal|user|global|config)/, "your personal copy"],
+    [/^(enterprise|admin)/, "the copy managed for this computer"],
+    [/^(system|built-in|bundled)/, "its built-in copy"],
+    [/^(plugins|extension)/, "a copy that an add-on provides"],
+  ];
+  const STOPPED_EARLY = /^(read truncated|the nested-root search stopped|a standalone)/;
+  const NOT_CHECKED = {
+    "project-outside-managed-roots": "That folder is outside the folders Jackfield checks from this page, so nothing was checked. Leave the project path empty to check your personal folders.",
+    "missing-project": "There is no folder at that project path, so nothing was checked.",
+    "unknown-consumer": "Jackfield has no documented rules for this agent, so it doesn’t guess which copy comes first.",
+  };
+  function discoveryLines(report, name) {
+    if (NOT_CHECKED[report.resolution]) return [NOT_CHECKED[report.resolution]];
+    const agent = report.label || "This agent";
+    const entry = report.skills?.[name];
+    const tiers = report.tiers || [];
+    const skipped = tiers.some((tier) => (tier.skipped || []).some((copy) => copy.name === name));
+    const answers = {
+      resolved: () => `By ${agent}’s documented rules, it would use ${TIERS.find(([pattern]) => pattern.test(entry.winner_tier))?.[1] || "the copy in one of its skill folders"}.` +
+        (entry.shadowed?.length ? " The other copies with this name come after it." : ""),
+      ambiguous: () => `${agent} would find ${entry.candidates.length} copies named ${name} at the same level, and its rules don’t say which comes first.`,
+      "no-merge": () => `${agent} keeps skills with the same name apart, so none replaces another.`,
+      "undocumented-precedence": () => `${agent} doesn’t say which copy comes first when two share a name, so Jackfield doesn’t pick one.`,
+      "both-load-only": () => `${agent} loads a copy from a nested folder. Its rules don’t rank it against other copies.`,
+    };
+    const lines = [answers[entry?.resolution]?.() ||
+      `${agent}’s documented folders hold no copy of ${name} it can load.` + (skipped ? " The copies found are switched off or can’t be read." : "")];
+    if (report.unobservable_tiers?.length) lines.push(`${agent} also reads folders Jackfield can’t see, so a copy there could change this.`);
+    if ((report.warnings || []).some((warning) => STOPPED_EARLY.test(warning))) lines.push("Part of the check couldn’t be completed, so there may be copies it didn’t count.");
+    return lines;
+  }
+
   const AiDiagnostic = {
     props: { copy: Object, agentLabel: String, records: Array, editable: Boolean, aiAvailable: Boolean },
     emits: ["repair", "test-description"],
@@ -35,6 +71,18 @@
       inputKey() { return JSON.stringify([this.prompt.trim(), this.wanted]); },
       canRequest() { return !!this.prompt.trim(); },
       entry() { return this.report?.skills?.[this.copy.name]; },
+      discovery() { return this.report ? discoveryLines(this.report, this.copy.name) : []; },
+      /* Paths outside Jackfield's data folder arrive redacted: show the listed copy of the winning
+       * scope when there is exactly one, and nothing otherwise. */
+      winnerPath() {
+        const winner = this.entry?.winner;
+        if (!winner) return "";
+        if (winner.path && !winner.path.startsWith("<redacted")) return window.SkillsV2Model.homePath(winner.path);
+        const rows = winner.scope ? this.records.filter(row => row.name === this.copy.name && row.scope === winner.scope) : [];
+        return rows.length === 1 ? window.SkillsV2Model.homePath(rows[0].physical_path || rows[0].path || "") : "";
+      },
+      /* ~/.codex/skills is not one of Codex's documented folders, so its rules never count a copy there. */
+      codexAside() { return this.report?.consumer === "codex" && this.records.some(row => row.name === this.copy.name && row.scope === "codex"); },
       duplicates() { return this.records.filter(row => row.name === this.copy.name && row.scope === this.copy.scope).length; },
       choices() { return Object.entries(this.result?.prompts?.[0]?.choices || {}); },
     },
@@ -92,13 +140,16 @@
       <p class="tp-fine" v-if="duplicates > 1">{{ duplicates }} copies share this name in the selected scope. Simulation resolves names.</p>
       <section aria-labelledby="diag-discovery">
         <h3 id="diag-discovery">Discovery on disk</h3>
-        <label class="tp-field">Agent<select class="field" v-model="consumer" :disabled="busy" @change="report=null"><option value="">Choose an agent</option><option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.label }}</option></select></label>
-        <label class="tp-field">Project path (optional)<input class="field" maxlength="4096" v-model="project" :disabled="busy" @input="report=null"></label>
+        <div class="diag-pair">
+          <label class="tp-field">Agent<select class="field" v-model="consumer" :disabled="busy" @change="report=null"><option value="">Choose an agent</option><option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.label }}</option></select></label>
+          <label class="tp-field">Project path (optional)<input class="field" maxlength="4096" v-model="project" :disabled="busy" @input="report=null"></label>
+        </div>
         <button type="button" class="btn btn-line btn-sm" :disabled="busy || !consumer" @click="inspect()">Check discovery</button>
-        <div v-if="report" class="ai-confirm">
-          <p>{{ entry?.reason || report.reason || (report.resolution === 'project-outside-managed-roots' ? 'This project is outside the allowed folders.' : 'No instance was reported by the documented rules.') }}</p>
-          <p v-if="entry?.winner?.path">Suggested copy <code>{{ entry.winner.path }}</code></p>
-          <p v-for="(note, i) in report.warnings" :key="i" class="tp-fine">{{ note }}</p>
+        <div v-if="report" class="ai-confirm" role="status">
+          <p v-for="(line, i) in discovery" :key="i" :class="i ? 'tp-fine' : null">{{ line }}</p>
+          <p v-if="winnerPath">Suggested copy <code translate="no">{{ winnerPath }}</code></p>
+          <p v-if="codexAside" class="tp-fine">Codex doesn’t list ~/.codex/skills as one of its skill folders, so a copy there isn’t counted.</p>
+          <p class="tp-fine">No AI was used.</p>
         </div>
       </section>
       <section v-if="copy.description" aria-labelledby="diag-description">
@@ -110,7 +161,7 @@
       </section>
       <section aria-labelledby="diag-simulation">
         <h3 id="diag-simulation">Simulate a request</h3>
-        <label class="tp-field">Request<textarea class="field instance-create-body" rows="3" maxlength="600" :disabled="busy" v-model="prompt"></textarea></label>
+        <label class="tp-field">Request<textarea class="field ai-edit-field" rows="2" maxlength="600" :disabled="busy" v-model="prompt"></textarea></label>
         <label class="tp-check"><input type="checkbox" :disabled="busy" v-model="wanted"> This request should select {{ copy.name }}</label>
         <div class="tp-acts">
           <button type="button" class="btn btn-line btn-sm" :disabled="busy || !prompt.trim()" @click="request(true)">Preview simulation</button>

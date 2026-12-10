@@ -2820,7 +2820,14 @@ async function takeStyleSnapshot(page, label) {
     await dialog.getByRole('heading', {name:'Discovery on disk'}).waitFor();
     await dialog.getByText('Skill folder', {exact:true}).press('Enter');
     assert.match(await dialog.locator('.ai-diagnosis .paths code').innerText(), /majority-minor$/);
-    await dialog.getByRole('button', {name:'Cancel'}).click();
+    // The disk check answers in plain words: no tier names, redaction markers or CLI flags.
+    await dialog.getByRole('combobox', {name:/^Agent/}).selectOption('claude-code');
+    await dialog.getByRole('button', {name:'Check discovery'}).click();
+    const answer = dialog.locator('.ai-diagnosis [role=status]');
+    await answer.getByText('No AI was used.', {exact:true}).waitFor();
+    assert.match(await answer.innerText(), /By Claude Code’s documented rules, it would use your personal copy\./);
+    assert.doesNotMatch(await answer.innerText(), /redacted|--disclose|documented tier|precedence/);
+    await dialog.getByRole('button', {name:'Close'}).click();
     assert(await trigger.evaluate(element => element === document.activeElement));
   });
   await test('Why page separates observed settings from unknown runtime and rechecks disk (F6)', async () => {

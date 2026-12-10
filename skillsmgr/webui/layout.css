@@ -753,19 +753,35 @@
 /* Add to another agent: the free facts, and the AI step as a drawer inside the same dialog. */
 .share-facts { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--raise); }
 .share-facts h3 { margin: 0 0 var(--space-2); font-size: var(--type-caption-size); color: var(--mute); }
-.share-facts ul { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
+.share-facts ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+.share-facts--row { margin-inline-start: var(--space-6); font-size: var(--type-cell-size); }
 .share-facts p { margin: 0; }
 .share-line { display: block; color: var(--text-faint); font-family: var(--font-mono); overflow-wrap: anywhere; }
 .share-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
 .dlg-drawer.jf-panel { position: static; max-width: none; max-height: none; overflow: visible; border: 0; border-radius: 0; box-shadow: none; background: var(--surface); }
 @media not (width < 900px) {
-  .dlg.has-drawer { width: min(980px, 100%); display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+  .dlg.has-drawer { width: min(1002px, 100%); display: grid; grid-template-columns: minmax(0, 580px) minmax(0, 420px); grid-template-rows: auto 1fr auto; }
+  .dlg.has-drawer > .dlg-h { padding-bottom: var(--space-4); border-bottom: 1px solid var(--line-subtle); }
   .dlg.has-drawer > .dlg-drawer { grid-column: 2; grid-row: 1 / span 3; border-left: 1px solid var(--line); }
+  .dlg.has-drawer { scroll-padding-block-end: 5rem; }
+  .dlg.has-drawer .jf-drawer-foot { position: sticky; bottom: 0; background: var(--surface); }
   .dlg.has-drawer > .dlg-f { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line-subtle); }
 }
 @media (width < 900px) {
   .dlg.has-drawer > .dlg-drawer { border-top: 1px solid var(--line); }
 }
+/* The drawer as drawn: title and source, the two steps, the tool, then what it has cost today. */
+.dlg-drawer.jf-panel { display: flex; flex-direction: column; gap: var(--space-3); padding: 0; }
+.dlg-drawer > * { margin-inline: var(--space-5); }
+.dlg-drawer > .jf-drawer-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); border-bottom: 1px solid var(--line-subtle); }
+.jf-drawer-head .jf-panel-close { margin-inline-start: auto; }
+.jf-drawer-title { margin: 0; font: 600 18px/1.25 var(--font-sans); letter-spacing: -.01em; color: var(--ink); }
+.jf-ai-source { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--raise); font-size: var(--type-path-size); font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.dlg-drawer > .jf-drawer-steps { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 0; list-style: none; font-size: var(--type-caption-size); font-weight: 600; color: var(--mute); }
+.jf-drawer-steps li { display: flex; align-items: center; gap: var(--space-2); }
+.jf-drawer-steps li + li::before { content: ""; width: var(--space-5); height: 1px; background: var(--line); }
+.jf-drawer-steps li[aria-current="step"] { color: var(--ink); }
+.dlg-drawer > .jf-drawer-foot { display: grid; gap: var(--space-1); margin: auto 0 0; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--line-subtle); color: var(--mute); font-size: var(--type-caption-size); }
 .trk-ai { margin: var(--space-4) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--line-subtle); }
 .trk-ai h2 { margin: 0 0 var(--space-1); font-size: var(--type-body-lg-size); }
 .trk-ai .sub { margin: 0 0 var(--space-3); }

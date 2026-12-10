@@ -127,7 +127,8 @@ Jack.feature({
       if (!skill) return;
       this.openDialog({
         title: `Permanently delete “${skill.name}”?`, danger: true, confirm: "Delete permanently",
-        lines: ["This removes the selected copies without moving them to trash. There is no Undo or trash restore for this action."],
+        lines: ["This removes the selected copies without moving them to trash."],
+        strong: "There is no Undo or trash restore for this action.", permanent: { trash: this.readerTrashCopies.length > 0 },
         picks: skill.copies.filter(c => !c.readOnly && c.record.addressable !== false && c.state !== "link" && this.agentOf(c.scope).writable)
           .map(c => ({ id: c.scope, label: this.agentOf(c.scope).name, path: homePath(c.path) })),
         chosen: [],

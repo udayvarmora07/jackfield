@@ -510,6 +510,17 @@ Jack.feature({
       if (!list.length) return null;
       return async () => { for (const [n, scope, snap, off] of list) await this.restoreSyncText(n, scope, snap, off); };
     },
+    /* The agents' own rules quote keys in backticks: split them so each shows as code, never as HTML. */
+    inlineCode(text) {
+      const parts = String(text).split("`");
+      if (parts.length % 2 === 0) return [{ text: String(text), code: false }];
+      return parts.map((part, index) => ({ text: part, code: index % 2 === 1 })).filter((part) => part.text);
+    },
+    /* The file a dialog is about: the copy's folder, shortened, with its document. */
+    documentPath(path, disabled = false) {
+      const text = homePath(path);
+      return /\.md(\.disabled)?$/i.test(text) ? text : text.replace(/\/+$/, "") + (disabled ? "/SKILL.md.disabled" : "/SKILL.md");
+    },
     skipText(skipped) { return skipped.length ? ` ${skipped.length} could not be changed: ${skipped.map((s) => this.friendly(s.reason)).slice(0, 2).join("; ")}.` : ""; },
     reviewReaderChange(copy) {
       const place = copy && this.tableColumns.find((column) => columnScopes(column).includes(copy.scope));
@@ -549,7 +560,9 @@ Jack.feature({
     fixBad(p, undoHook) {
       if (p.fixable) return this.runSync(p.skill, p.source, p.agents, `${p.skill} was replaced in`, undoHook);
       const s = this.m.byName.get(p.skill);
-      this.openDialog({ title: p.title, lines: [p.text], how: p.how, paths: s.broken.map((c) => homePath(c.path)), cancel: "Close" });
+      /* A damaged document is repaired in its file; a refused link or folder name is repaired on the folder. */
+      const where = (c) => ["linked", "unaddressable"].includes(c.kind) ? homePath(c.path) : this.documentPath(c.path, c.record?.disabled);
+      this.openDialog({ title: p.title, lines: [p.text], how: p.how, paths: s.broken.map(where), cancel: "Close", primaryClose: true });
       return null;
     },
     /* What changes in an agent that reads this copy: found on this computer from the agent's own

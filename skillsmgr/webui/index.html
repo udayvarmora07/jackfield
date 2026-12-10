@@ -518,11 +518,11 @@
 
   <!-- dialog -->
   <div class="scrim" :class="{ 'jf-palette-backdrop': dialog && dialog.commands }" v-if="dialog" @mousedown.self="closeDialog()" @keydown="dialogKeys($event)">
-    <jf-sheet labelled-by="dlg-t" ref="dlg" :class="{ 'jf-palette-sheet': dialog.commands, 'has-drawer': dialog.aiDrawer && aiOn }">
+    <jf-sheet labelled-by="dlg-t" ref="dlg" :class="{ 'jf-palette-sheet': dialog.commands, 'dlg--wide': dialog.aiEdit || dialog.diagnosis, 'has-drawer': dialog.aiDrawer && aiOn }">
       <div class="dlg-h" :class="{ 'sr-only': dialog.commands }"><h2 id="dlg-t">{{ dialog.createDiscard ? 'Discard this skill draft?' : dialog.title }}</h2></div>
       <div class="dlg-b" v-if="dialog.createDiscard"><p>Your draft will be lost.</p></div>
       <div v-else class="dlg-b" :class="{ 'jf-palette-body': dialog.commands }">
-        <p v-for="(line, i) in dialog.lines" :key="i">{{ line }}</p>
+        <p v-for="(line, i) in dialog.lines" :key="i">{{ i === 0 && dialog.strong ? line + " " : line }}<b v-if="i === 0 && dialog.strong">{{ dialog.strong }}</b></p>
         <jf-tracking-preview v-if="dialog.columns?.length" :columns="dialog.columns" :format-count="fmt"
           :label="'Table after the change: the ' + dialog.columnsAgent + ' column leaves'"></jf-tracking-preview>
         <p v-if="dialog.preview" class="trk-preview num">{{ dialog.preview }}</p>
@@ -530,13 +530,13 @@
         <p v-if="dialog.safe" class="trk-safe"><b>{{ dialog.safe }}</b></p>
         <ai-diagnostic v-if="dialog.diagnosis" :ai-available="aiOn" @test-description="openDialogDrawer({ tool: 'ai-trigger', heading: 'Test this description', target: dialog.diagnosis.record, focusId: 'diag-test-description' })" :copy="dialog.diagnosis" :agent-label="agentOf(dialog.diagnosis.scope).name" :records="records" :editable="canEdit" @repair="repairAiDiagnosis($event)"></ai-diagnostic>
         <template v-if="dialog.aiEdit">
-          <p>{{ dialog.aiEdit.name }} in {{ agentOf(dialog.aiEdit.target.scope).name }} <code>{{ dialog.aiEdit.target.path }}</code></p>
+          <p>{{ dialog.aiEdit.name }} in {{ agentOf(dialog.aiEdit.target.scope).name }} <code translate="no">{{ documentPath(dialog.aiEdit.target.path) }}</code></p>
           <details v-if="dialog.aiEdit.selectedText" class="tp-more"><summary>Selected text</summary><pre>{{ dialog.aiEdit.selectedText }}</pre></details>
-          <p v-else>The proposal will cover the full instructions.</p>
+          <p v-else class="sm-hint">The proposal will cover the full instructions. Select text in the editor first to change only that part.</p>
           <label class="ed-label" for="ai-edit-instruction">What should change?</label>
-          <textarea class="field instance-create-body" id="ai-edit-instruction" rows="3" maxlength="4000" v-model="dialog.aiEdit.instruction" :disabled="busy"></textarea>
+          <textarea class="field ai-edit-field" id="ai-edit-instruction" rows="2" maxlength="4000" placeholder="For example: keep bug tests in the suite" v-model="dialog.aiEdit.instruction" :disabled="busy"></textarea>
           <label class="ed-label" for="ai-edit-example">Failed request or example (optional)</label>
-          <textarea class="field instance-create-body" id="ai-edit-example" rows="3" maxlength="8000" v-model="dialog.aiEdit.example" :disabled="busy"></textarea>
+          <textarea class="field ai-edit-field" id="ai-edit-example" rows="2" maxlength="8000" v-model="dialog.aiEdit.example" :disabled="busy"></textarea>
           <div class="tp-acts"><button type="button" class="btn btn-line" :disabled="busy || dialog.aiEdit.pending || !dialog.aiEdit.instruction.trim()" @click="requestAiEdit(true)">Preview AI request</button></div>
           <p v-if="dialog.aiEdit.pending" role="status">Preparing edit…</p>
           <p v-if="dialog.aiEdit.error" class="state-note err" role="alert">{{ dialog.aiEdit.error }}</p>
@@ -653,31 +653,32 @@
             <span>Open anywhere with <kbd class="sm-kbd">/</kbd> or <kbd class="sm-kbd">Ctrl K</kbd></span>
           </div>
         </div>
-        <div class="pick-list" v-if="dialog.picks"><label class="pick" v-for="p in dialog.picks" :key="p.id"><input type="checkbox" :value="p.id" v-model="dialog.chosen"><logo :agent="agentOf(p.id)" size="xs"></logo><span>{{ p.label }}<small>{{ p.path }}</small></span></label></div>
-        <template v-if="dialog.share"><template v-for="id in dialog.chosen" :key="id">
-          <section class="share-facts" v-if="dialog.shareFacts[id]?.state === 'ready'" :aria-labelledby="'share-h-' + id">
-            <h3 :id="'share-h-' + id">What changes in {{ dialog.shareFacts[id].label }}</h3>
-            <ul v-if="dialog.shareFacts[id].facts.length">
-              <li v-for="fact in dialog.shareFacts[id].facts" :key="fact.id">
-                <template v-if="fact.kind === 'frontmatter'">{{ fact.detail }}.</template>
+        <div class="pick-list" v-if="dialog.picks"><template v-for="p in dialog.picks" :key="p.id">
+          <label class="pick"><input type="checkbox" :value="p.id" v-model="dialog.chosen"><logo :agent="agentOf(p.id)" size="xs"></logo><span>{{ p.label }}<small>{{ p.path }}</small></span></label>
+          <section class="share-facts share-facts--row" v-if="dialog.share && dialog.chosen.includes(p.id) && dialog.shareFacts[p.id]?.state === 'ready'" :aria-labelledby="'share-h-' + p.id">
+            <h3 :id="'share-h-' + p.id">What changes in {{ dialog.shareFacts[p.id].label }}</h3>
+            <ul v-if="dialog.shareFacts[p.id].facts.length" role="list">
+              <li v-for="fact in dialog.shareFacts[p.id].facts" :key="fact.id">
+                <template v-if="fact.kind === 'frontmatter'"><template v-for="(part, i) in inlineCode(fact.detail)" :key="i"><code v-if="part.code" translate="no">{{ part.text }}</code><template v-else>{{ part.text }}</template></template>.</template>
                 <template v-else>It mentions <code translate="no">{{ fact.detail }}</code>.<small v-if="fact.line" class="share-line" translate="no">{{ fact.line }}</small></template>
               </li>
             </ul>
-            <p v-else>Nothing in this skill is specific to {{ dialog.shareFacts[id].label }}.</p>
-            <p class="sm-hint">Found on this computer<template v-if="dialog.shareFacts[id].source"> from {{ dialog.shareFacts[id].source }}</template>. No AI was used.</p>
-            <div class="share-ask" v-if="aiOn && dialog.shareFacts[id].facts.length">
-              <button type="button" :id="'share-explain-' + id" class="btn btn-line btn-sm" aria-controls="dialog-drawer" :aria-expanded="dialog.aiDrawer?.agent === id ? 'true' : 'false'" @click="openShareAi(id)">Explain with AI</button>
+            <p v-else>Nothing in this skill is specific to {{ dialog.shareFacts[p.id].label }}.</p>
+            <p class="sm-hint">Found on this computer<template v-if="dialog.shareFacts[p.id].source"> from {{ dialog.shareFacts[p.id].source }}</template>. No AI was used.</p>
+            <div class="share-ask" v-if="aiOn && dialog.shareFacts[p.id].facts.length">
+              <button type="button" :id="'share-explain-' + p.id" class="btn btn-line btn-sm" aria-controls="dialog-drawer" :aria-expanded="dialog.aiDrawer?.agent === p.id ? 'true' : 'false'" @click="openShareAi(p.id)">Explain with AI</button>
               <span class="sm-hint">Suggests a change for each fact. Opens beside this dialog; Add stays here.</span>
             </div>
           </section>
-        </template></template>
+        </template></div>
+        <p v-if="dialog.permanent" class="sm-hint">Nothing is ticked to start with.<template v-if="dialog.permanent.trash"> Want a way back? Use <b>Move to Trash</b> instead.</template> A library backup doesn’t include copies in agent folders.</p>
         <section class="share-facts" v-if="dialog.batchFacts && (!dialog.batchFacts.done || dialog.batchFacts.checked)" aria-labelledby="batch-facts-h">
           <h3 id="batch-facts-h">What changes in {{ dialog.batchFacts.label }}</h3>
           <div v-for="(row, index) in dialog.batchFacts.rows" :key="row.name">
             <p><strong translate="no">{{ row.name }}</strong></p>
             <ul>
               <li v-for="fact in row.facts" :key="fact.id">
-                <template v-if="fact.kind === 'frontmatter'">{{ fact.detail }}.</template>
+                <template v-if="fact.kind === 'frontmatter'"><template v-for="(part, i) in inlineCode(fact.detail)" :key="i"><code v-if="part.code" translate="no">{{ part.text }}</code><template v-else>{{ part.text }}</template></template>.</template>
                 <template v-else>It mentions <code translate="no">{{ fact.detail }}</code>.<small v-if="fact.line" class="share-line" translate="no">{{ fact.line }}</small></template>
               </li>
             </ul>
@@ -697,7 +698,7 @@
         <button type="button" class="btn btn-line" ref="keepCreateDraft" @click="keepCreateDraft()">Keep editing</button>
         <button type="button" class="btn btn-danger" @click="discardCreateDraft()">Discard draft</button>
       </div>
-      <div class="dlg-f" v-else-if="!dialog.commands"><button type="button" class="btn btn-line" @click="closeDialog()">{{ dialog.cancel || 'Cancel' }}</button>
+      <div class="dlg-f" v-else-if="!dialog.commands"><button type="button" :class="['btn', dialog.primaryClose ? 'btn-ink' : 'btn-line']" @click="closeDialog()">{{ dialog.cancel || 'Cancel' }}</button>
         <button type="button" :class="['btn', dialog.danger ? 'btn-danger' : 'btn-ink']" v-if="dialog.confirm" :disabled="busy || dialog.templateLoading || (dialog.picks && !dialog.chosen.length) || (dialog.form && !!formInvalid)" @click="confirmDialog()">{{ busy ? 'Working…' : dialog.confirm }}</button></div>
       <jf-ai-panel v-if="dialog.aiDrawer && aiOn" id="dialog-drawer" class="dlg-drawer" :key="dialog.aiDrawer.tool + '|' + dialog.aiDrawer.focusId" :tool="dialog.aiDrawer.tool" :heading="dialog.aiDrawer.heading" :embedded="true"
         :target="dialog.aiDrawer.target" :seed="dialog.aiDrawer.seed" :records="records" :scopes="scopes" @close="closeAiDrawer()" @changed="refresh()"></jf-ai-panel>

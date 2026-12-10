@@ -364,7 +364,7 @@
         const sole = !good;
         out.push({
           id: "bad:" + s.name, key: "bad", skill: s.name, agents: s.broken.map((c) => c.scope), kind: b.kind,
-          title: sole ? `No agent can read “${s.name}”` : `${name(b.scope)} can't read “${s.name}”`,
+          title: sole ? `No agent can read “${s.name}”` : `${name(b.scope)} can’t read “${s.name}”`,
           short: why[0], text: why[1], how: why[2],
           /* Only a damaged document can be replaced from a working copy; the
            * other kinds need a change on disk the app does not make. */

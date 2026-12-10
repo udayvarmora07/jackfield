@@ -142,7 +142,7 @@ Jack.feature({
     },
     openAiDiagnosis() {
       if (!this.refCopy) return;
-      this.openDialog({ title: "Why didn’t this skill run?", diagnosis: this.refCopy });
+      this.openDialog({ title: "Why didn’t this skill run?", diagnosis: this.refCopy, cancel: "Close" });
     },
     showSkillView(screen = "") {
       const href = Router.skillHref(this.route.name, screen, this.readerRouteOptions());

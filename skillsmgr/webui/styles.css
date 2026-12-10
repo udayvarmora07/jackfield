@@ -279,6 +279,10 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
 .dlg-h { padding: 22px 24px 0; } .dlg-h h2 { font-size: var(--fs-h3); font-weight: 600; letter-spacing: -.015em; }
 .dlg-b { padding: 12px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; color: var(--ink-2); }
 .dlg-b code { overflow-wrap: anywhere; }
+.dlg.dlg--wide:not(.has-drawer) { width: min(770px, 100%); }
+.dlg-b textarea.ai-edit-field { width: 100%; min-height: 0; resize: vertical; }
+.diag-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); }
+.ai-diagnosis h3 { font: 600 var(--type-cell-size)/var(--type-cell-line) var(--font-sans); color: var(--ink); }
 .dlg-f { padding: 16px 24px 22px; display: flex; justify-content: flex-end; gap: 8px; }
 .dlg-f .btn-danger { background: var(--bad); border-color: var(--bad); color: var(--surface); }
 .dlg-f .btn-danger:hover { background: var(--bad); border-color: var(--ink); }
