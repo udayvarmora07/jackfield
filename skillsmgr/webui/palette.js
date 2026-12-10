@@ -5,10 +5,10 @@
   const jack = window.Jackfield;
   const { routeHref, skillHref, toolHref } = jack.router;
   const places = [
-    { label: "Skills", path: "#/skills", text: "Find your skills and see where they live", icon: "list" },
+    { label: "Skills", path: "#/skills", text: "Find your skills and see where they live", icon: "list", tabIcon: "grid" },
     { label: "Needs attention", path: "#/attention", text: "Review differences and unreadable copies", icon: "warn" },
     { label: "Trash & backups", path: "#/trash", text: "Restore removed skills and manage backups", icon: "trash" },
-    { label: "Advanced", path: "#/advanced", text: "Install, Quality, AI assist and more", icon: "tools" },
+    { label: "Advanced", path: "#/advanced", text: "Install, Quality, AI assist and more", icon: "tools", tabIcon: "menu" },
   ];
   const pages = [...places,
     { label: "Settings", path: "#/settings", text: "Theme, text size and maintenance", icon: "tools" },

@@ -810,7 +810,7 @@
     <a v-for="place in places" class="sm-tab" :key="place.path" :href="place.path"
       :aria-current="activePlace === place.path ? 'page' : null"
       :aria-label="place.path === '#/attention' && attention ? 'Needs attention, ' + attention + (attention === 1 ? ' item' : ' items') : null">
-      <ic :name="place.icon"></ic><span>{{ place.label }}</span>
+      <ic :name="place.tabIcon || place.icon"></ic><span>{{ place.label }}</span>
       <span class="sm-nav__count" aria-hidden="true" v-if="place.path === '#/attention' && attention">{{ attention > 99 ? '99+' : attention }}</span>
     </a>
   </nav>

@@ -411,7 +411,7 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
   .top .tabs { display: none; }
   .bottomnav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
   .bottomnav a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; justify-content: center; font-size: var(--fs-caption); font-weight: 600; color: var(--mute); text-decoration: none; border-radius: var(--radius-sm); }
-  .bottomnav a[aria-current="page"] { color: var(--ink); background: var(--raise); }
+  .bottomnav a[aria-current="page"] { color: var(--ink); }
   .bottomnav .i { width: 20px; height: 20px; }
   body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .toasts { left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); transform: none; }
