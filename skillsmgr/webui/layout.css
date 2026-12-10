@@ -347,12 +347,29 @@
 .jf-skills-notices { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
 .jf-skills-notices:empty { display: none; }
 .jf-skills-notice, .jf-attention-banner { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-4) var(--space-5); border: 1px solid var(--warn-line); border-radius: var(--radius-lg); background: var(--warn-soft); color: var(--warn); }
+.jf-skills-notice[role="alert"] { margin-bottom: var(--space-4); }
+.jf-skills-notice[role="region"] { gap: var(--space-3); padding: var(--space-3) var(--space-4); color: var(--ink); }
+.jf-skills-notice > .i { flex: none; color: var(--warn-mark); }
+.jf-notice-body { flex: 1 1 300px; min-width: 0; overflow-wrap: anywhere; }
+.jf-notice-body p { margin: 0; color: var(--ink-2); }
+.jf-notice-body strong { color: var(--ink); font-weight: 600; }
+.jf-notice-body summary { color: var(--ink-2); font-size: var(--type-cell-size); }
+.jf-notice-body dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: var(--space-2) 0; font-size: var(--type-cell-size); }
+.jf-notice-body dt { color: var(--mute); }
+.jf-notice-body dd { margin: 0; color: var(--ink-2); }
+.jf-skills-notice--found { background: var(--surface); border-color: var(--line); }
+.jf-skills-notice button.sm-btn--quiet { border-color: transparent; background: transparent; color: var(--mute); }
+.jf-skills-notice button.sm-btn--accent, .jf-skills-card button.sm-btn--accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.jf-skills-notice button.sm-btn--icon { flex: none; min-width: var(--touch); }
+.jf-skills-notice--disk { background: var(--accent-soft); border-color: var(--line); }
+.jf-skills-notice.jf-skills-notice--disk > .i { color: var(--accent); }
 .jf-attention-banner button { margin-inline-start: auto; }
 .jf-skills-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
 .jf-skills-filter { flex: 1 1 240px; min-width: 0; }
 .jf-skills-phone-agent { display: none; }
 .jf-skills-content { display: flex; align-items: flex-start; gap: var(--space-6); min-width: 0; }
-.jf-skills-table-wrap { flex: 999 1 680px; min-width: 0; max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.jf-skills-main { flex: 999 1 680px; min-width: 0; max-width: 100%; }
+.jf-skills-table-wrap { min-width: 0; max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 /* When the table is wider than its column it scrolls sideways: show a soft edge where more columns wait. */
 .jf-skills-table-wrap {
   --edge: color-mix(in srgb, var(--ink) 16%, transparent);
@@ -382,20 +399,43 @@
 .jf-grid { width: 100%; border-collapse: collapse; text-align: left; }
 .jf-grid th, .jf-grid td { border-bottom: 1px solid var(--line-subtle); }
 .jf-grid th { color: var(--mute); font-size: var(--type-caption-size); font-weight: 600; }
-.jf-grid-skill { min-width: 240px; padding: var(--space-3) var(--space-5); }
+.jf-grid-skill { min-width: 240px; height: 82px; padding: 10px var(--space-5); }
 /* The skill column stays in view when the table scrolls sideways, so every row keeps its name. */
 .jf-grid thead th:first-child, .jf-grid tbody th.jf-grid-skill { position: sticky; inset-inline-start: 0; z-index: 3; background: var(--surface); box-shadow: inset -1px 0 0 var(--line-subtle); }
 .jf-grid tr.is-changed > th.jf-grid-skill { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
-.jf-grid-description { color: var(--mute); font-size: var(--type-cell-size); line-height: 1.4; }
-.jf-grid-verdict { margin-top: var(--space-1); color: var(--mute); font-size: var(--type-caption-size); }
+.jf-grid-description { color: var(--mute); font-size: var(--type-cell-size); font-weight: 400; line-height: 1.4; }
+.jf-grid-verdict { margin-top: var(--space-1); color: var(--mute); font-size: var(--type-caption-size); font-weight: 500; line-height: 1.25; }
+.jf-grid-tag { position: absolute; inset: var(--space-3) var(--space-3) auto auto; }
+.jf-grid tr.is-changed .jf-grid-skill > button { padding-inline-end: calc(var(--space-10) + var(--space-5)); }
 .jf-grid-verdict.has-attention { color: var(--warn); }
-.jf-grid-agent { min-width: 120px; padding: var(--space-3) var(--space-4); border-left: 1px solid var(--line-subtle); }
+.jf-grid-agent { min-width: 120px; padding: 10px var(--space-2) 10px 14px; border-left: 1px solid var(--line-subtle); }
+/* The column lines belong to the cells so they run unbroken from the header to the last row. */
+.jf-grid td { height: 82px; padding: 0; border-left: 1px solid var(--line-subtle); }
 .jf-skills-empty { padding: var(--space-6); color: var(--mute); overflow-wrap: anywhere; }
+.jf-skills-card { border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); overflow-wrap: anywhere; }
+.jf-skills-hero { padding: 64px var(--space-6); color: var(--ink-2); text-align: center; }
+.jf-skills-hero > svg { width: 40px; height: 40px; fill: none; stroke: var(--text-faint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.jf-skills-hero h2 { margin: var(--space-4) 0 var(--space-2); color: var(--ink); font-size: var(--type-title-panel-size); line-height: 1.25; letter-spacing: var(--type-title-panel-tracking); }
+.jf-skills-hero p { max-width: 520px; margin: 0 auto var(--space-5); font-size: var(--type-body-lg-size); line-height: var(--type-body-lg-line); }
+.jf-skills-hero p.sm-hint { margin: var(--space-4) auto 0; font-size: var(--type-cell-size); }
+.jf-skills-hero .sm-btn { padding-inline: var(--space-5); }
+.jf-hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-2); }
+.jf-looked { margin-bottom: var(--space-5); }
+.jf-looked h3 { margin: 0 0 var(--space-2); color: var(--mute); font-size: var(--type-cell-size); }
+.jf-looked ul { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-4); max-width: 560px; margin: 0 auto; padding: 0; list-style: none; color: var(--text-faint); font: var(--type-path-weight) var(--type-path-size)/var(--type-path-line) var(--font-mono); }
+.jf-no-match { padding: var(--space-5); color: var(--ink-2); }
+.jf-no-match p { margin: 0; }
+.jf-no-match strong { color: var(--ink); }
+.jf-no-match-actions, .jf-no-match-ai { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
+.jf-no-match-ai { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line-subtle); }
+.jf-scan-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--line-subtle); color: var(--ink-2); }
+.jf-scan-head h2 { margin: 0; font-size: var(--type-body-lg-size); }
+.jf-scan-body { padding: var(--space-5); color: var(--mute); }
 .jf-scan-places { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0 var(--space-3); padding: 0; list-style: none; }
 .jf-scan-places li { padding: var(--space-1) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink-2); font-size: var(--type-cell-size); }
 .jf-scan-note { margin: 0 0 var(--space-4); font-size: var(--type-cell-size); }
 .jf-skills-more { margin-top: var(--space-4); }
-.jf-skills-hint { margin-top: var(--space-3); font-size: var(--type-cell-size); }
+.jf-skills-hint { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); font-size: var(--type-cell-size); }
 .jf-status { display: inline-flex; align-items: center; gap: 9px; font: 500 var(--type-cell-size)/var(--type-cell-line) var(--font-sans); }
 .jf-status-mark { position: relative; flex: none; width: 9px; height: 9px; box-sizing: border-box; }
 .jf-status--on .jf-status-mark { border-radius: 50%; background: var(--accent); }
@@ -403,14 +443,17 @@
 .jf-status--off .jf-status-mark { border: 1.5px solid var(--mark-faint); border-radius: 50%; }
 .jf-status--settings .jf-status-mark, .jf-status--unknown .jf-status-mark { border: 1.5px dashed var(--mute); border-radius: 50%; }
 .jf-status--different, .jf-status--version-1, .jf-status--version-2 { color: var(--warn); }
-.jf-status--different .jf-status-mark, .jf-status--version-1 .jf-status-mark, .jf-status--version-2 .jf-status-mark { width: 8px; height: 8px; background: var(--warn-mark); transform: rotate(45deg); border-radius: 1.5px; }
+.jf-status--different .jf-status-mark, .jf-status--version-1 .jf-status-mark, .jf-status--version-2 .jf-status-mark { box-sizing: border-box; width: 8px; height: 8px; background: var(--warn-mark); transform: rotate(45deg); border-radius: 1.5px; }
+.jf-status--version-2 .jf-status-mark { background: transparent; border: 1.5px solid var(--warn-mark); width: 8px; height: 8px; }
+.jf-status--unknown .jf-status-mark { display: grid; place-items: center; border: 0; font: 700 var(--type-cell-size)/1 var(--font-sans); }
+.jf-status--unknown .jf-status-mark::before { content: "?"; }
 .jf-status--unreadable { color: var(--bad); }
 .jf-status--unreadable .jf-status-mark::before, .jf-status--unreadable .jf-status-mark::after { content: ''; position: absolute; left: 3.5px; top: -1px; width: 2px; height: 11px; background: var(--bad); border-radius: 1px; transform: rotate(45deg); }
 .jf-status--unreadable .jf-status-mark::after { transform: rotate(-45deg); }
 .jf-status--missing { color: var(--text-faint); }
 .jf-status--missing .jf-status-mark { height: 2px; background: var(--mark-faint); border-radius: 1px; }
 .jf-status--working .jf-status-mark { border: 1.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; }
-.jf-square { display: flex; align-items: center; width: 100%; min-height: var(--square); padding: 0 var(--space-4); border: 0; border-left: 1px solid var(--line-subtle); background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.jf-square { display: flex; align-items: center; width: 100%; min-height: var(--square); padding: 0 var(--space-4); border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
 .jf-square:hover { background: var(--raise); }
 .jf-square.is-camp { background: var(--warn-soft); }
 .jf-square.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -484,7 +527,7 @@
 }
 .jf-panel-choice, .jf-skills-footer { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .jf-panel-choice { margin-block: var(--space-4); }
-.jf-skills-footer { padding: var(--space-3) var(--space-4); }
+.jf-skills-footer { padding-block: var(--space-3); }
 .jf-skills-welcome { box-sizing: border-box; max-width: 620px; margin: var(--space-10) auto; padding: var(--space-8); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .jf-skills-welcome > p { margin: 0 0 var(--space-2); }
 .jf-skills-welcome h2 { margin: 0 0 var(--space-5); color: var(--ink); }
@@ -500,7 +543,7 @@
 .jf-welcome-tip > span { flex: 1 1 260px; }
 .jf-skills-empty .jf-welcome-tip button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .jf-grid tr.is-changed { background: var(--accent-soft); }
-.jf-grid-count { margin-inline-start: auto; }
+.jf-grid-count { margin-inline-start: auto; color: var(--mute); font-size: var(--type-cell-size); }
 .jf-panel-scrim { position: fixed; inset: 0; z-index: 19; background: color-mix(in srgb, var(--ink) 34%, transparent); }
 :root[data-theme="dark"] .jf-panel-scrim { background: color-mix(in srgb, var(--bg) 76%, transparent); }
 .sm-root .jf-attention-banner a.sm-btn--dark, .sm-root .jf-skills-title-row > a { color: var(--bg); }
@@ -524,9 +567,19 @@
 .jf-toolbar-choices button { min-height: var(--touch); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); text-align: start; white-space: nowrap; cursor: pointer; }
 .jf-toolbar-choices button:hover, .jf-toolbar-choices button[aria-pressed="true"] { background: var(--raise); }
 .jf-project-picker { position: relative; }
-.jf-project-picker > summary { cursor: pointer; }
-.jf-project-choices { display: grid; gap: var(--space-1); position: absolute; z-index: 4; min-width: 12rem; max-width: min(20rem, 85vw); max-height: 50vh; overflow: auto; padding: var(--space-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-panel); }
-.jf-project-choices > * { justify-content: start; text-align: start; overflow-wrap: anywhere; }
+.jf-project-picker > summary { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.jf-project-picker > summary::before { content: none; }
+.jf-project-choices { display: grid; gap: var(--space-1); position: absolute; z-index: 4; min-width: 16rem; max-width: min(20rem, 85vw); max-height: 50vh; overflow: auto; padding: var(--space-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-panel); }
+.jf-project-choices > p { margin: 0; padding: var(--space-2) var(--space-2) var(--space-1); color: var(--mute); font-size: var(--type-caption-size); font-weight: 600; }
+.jf-project-choices > :is(button, a) { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); text-align: start; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
+.jf-project-choices > :is(button:hover:not(:disabled), a:hover) { background: var(--raise); }
+.jf-project-choices > button:disabled { color: var(--text-faint); cursor: not-allowed; }
+.jf-project-choices > a { border-top: 1px solid var(--line-subtle); }
+.jf-project-choices > a ~ a { border-top: 0; }
+.jf-project-choices .i { flex: none; color: var(--accent); visibility: hidden; }
+.jf-project-choices [aria-pressed="true"] .i { visibility: visible; }
+.jf-project-choices button > span { min-width: 0; }
+.jf-project-choices small { display: block; color: var(--text-faint); font: var(--type-path-weight) var(--type-path-size)/var(--type-path-line) var(--font-mono); }
 .jf-skills-title-row > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-3); flex: 1; }
 .jf-skills-title-row > a, .jf-skills-notice button, .jf-attention-banner button, .jf-skills-empty button, .jf-skills-more, .jf-skills-phone-agent { min-height: var(--touch); }
 .jf-skills-title-row > a { display: inline-flex; align-items: center; padding: 0 var(--space-4); border-radius: var(--radius-sm); background: var(--ink); color: var(--bg); font-weight: 600; text-decoration: none; }
@@ -546,7 +599,9 @@
 .jf-grid-menu > div { display: grid; gap: var(--space-1); min-width: 180px; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-panel); }
 .jf-grid-menu > div button { min-height: var(--touch); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
 .jf-grid-menu > div button:hover { background: var(--raise); }
-.jf-skills-more, .jf-skills-hint { margin-left: var(--space-4); }
+.jf-menu-head { display: grid; gap: 2px; margin: 0; padding: var(--space-2) var(--space-2) var(--space-3); border-bottom: 1px solid var(--line-subtle); color: var(--ink); font-size: var(--type-body-size); text-align: start; }
+.jf-menu-head small { color: var(--mute); font-size: var(--type-cell-size); font-weight: 400; }
+.jf-skills-more { margin-left: var(--space-4); }
 .jf-mobile-create { display: none; }
 .jf-skills-screen { padding-top: var(--space-10); }
 #app .jf-skills-title-row > a { min-height: var(--control-page); border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
@@ -555,16 +610,17 @@
 .jf-grid-agent { position: relative; }
 .jf-grid-agent > .jf-agent { display: grid; gap: var(--space-1); align-items: start; width: 100%; }
 .jf-grid-agent .jf-agent-text { display: block; min-width: 0; }
-.jf-grid-agent .jf-agent-name, .jf-grid-agent .jf-agent-path, .jf-grid-description {
+.jf-grid-agent .jf-agent-path, .jf-grid-description {
   display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.jf-grid-agent .jf-agent-name { color: var(--ink); }
 .jf-grid-menu { position: absolute; inset: var(--space-1) var(--space-1) auto auto; z-index: 2; }
 .jf-grid-menu > div { position: absolute; inset: 100% 0 auto auto; }
 .jf-grid-skill { position: relative; }
-.jf-grid-skill input { position: absolute; inset: var(--space-3) auto auto var(--space-2); accent-color: var(--accent); }
+.jf-grid-skill input { position: absolute; inset: 13px auto auto var(--space-2); accent-color: var(--accent); }
 .jf-grid-skill button, .jf-grid-skill .jf-grid-description, .jf-grid-skill .jf-grid-verdict { margin-inline-start: var(--space-5); }
 .jf-grid-skill button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - var(--space-5)); }
-.jf-grid td > .jf-square { min-height: 5.15rem; }
+.jf-grid td > .jf-square { min-height: 81px; height: 100%; }
 @media (max-width: 600px) {
   /* The two header buttons look and behave the same on every page: search and New skill, borderless.
    * Theme lives in Settings and in the search palette ("Switch theme"). */

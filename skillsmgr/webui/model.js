@@ -200,6 +200,17 @@
     return skills;
   }
 
+  /* The approved boards' column order: the best-known agents, then other and custom
+   * agents, then the Shared folder, then the project. */
+  const COLUMN_ORDER = ["claude-code", "codex", "opencode", "cursor"];
+  function columnRank(agent) {
+    if (agent.kind === "project") return 7;
+    if (agent.id === "agents") return 6;
+    if (String(agent.id).startsWith("custom-")) return 5;
+    const known = COLUMN_ORDER.indexOf(agent.id);
+    return known < 0 ? 4 : known;
+  }
+
   /* A project may expose several agent-specific folders in one column. */
   function tableAgents(agents) {
     const result = [];
@@ -213,7 +224,7 @@
       }
       project.scopes.push(agent.id);
     }
-    return result;
+    return result.sort((a, b) => columnRank(a) - columnRank(b));
   }
 
   const scopeIds = (agent) => typeof agent === "string" ? [agent] : (agent.scopes || [agent.id]);

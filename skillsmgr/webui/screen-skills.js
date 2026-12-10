@@ -30,6 +30,7 @@ window.Jackfield.register((app) => {
       attentionDetail: String,
       sheetViewport: Boolean,
       aiAvailable: Boolean,
+      lookedIn: { type: Array, default: () => [] },
     },
     emits: ["select", "open-skill", "close-panel", "manage-agents", "first-launch-done",
       "refresh", "view-change", "tracking-action", "batch", "ask-ai"],
@@ -79,6 +80,11 @@ window.Jackfield.register((app) => {
         return this.agents.find((agent) => agent.id === this.batchPlace) || this.currentAgent;
       },
       sheet() { return this.sheetViewport && !!this.panel; },
+      /* The Shared folder and the project are places, not agents. */
+      agentTotal() { return this.agents.filter((agent) => agent.kind !== "shared" && agent.kind !== "project").length; },
+      topNotices() { return this.trackingNotices.filter((notice) => notice.key !== "found"); },
+      foundNotices() { return this.trackingNotices.filter((notice) => notice.key === "found"); },
+      showingName() { return this.showing ? this.showing.split("/").filter(Boolean).at(-1) : "None"; },
     },
     watch: {
       query() { this.resetGrid(); this.viewChange(); },
@@ -136,6 +142,7 @@ window.Jackfield.register((app) => {
     },
     methods: {
       plural(n, one, many) { return window.SkillsV2Model.plural(n, one, many); },
+      markOf(notice) { return window.SkillsV2Model.agentMark(notice.id, notice.name); },
       setViewport(media) { this.narrow = media.matches; },
       compareRows(a, b) {
         const alphabetical = a.name.localeCompare(b.name);
@@ -308,27 +315,46 @@ window.Jackfield.register((app) => {
     template: `<section class="jf-skills-screen" aria-labelledby="h1">
       <div :inert="sheet">
         <div class="jf-skills-title-row">
-          <div><h1 id="h1" ref="heading" tabindex="-1">Skills</h1><span v-if="loaded" class="jf-skills-subtitle">{{ rows.length }}{{ narrow ? '' : ' skills' }} in {{ agents.length }} places</span></div>
+          <div><h1 id="h1" ref="heading" tabindex="-1">Skills</h1><span v-if="loaded" class="jf-skills-subtitle">{{ !agents.length && agentsFound ? 'No agents are tracked' : rows.length + (narrow ? '' : ' skills') + ' in ' + agents.length + ' places' }}</span></div>
           <a class="sm-btn sm-btn--page" href="#/new"><ic name="plus" cls="i-s"></ic>New skill</a>
         </div>
         <div class="jf-skills-notices">
-          <div v-for="notice in trackingNotices" :key="notice.key" class="jf-skills-notice" role="region" :aria-label="notice.title">
-            <div><strong>{{ notice.title }}</strong><p v-if="notice.text">{{ notice.text }}</p></div>
-            <button v-for="action in notice.actions" :key="action.action" type="button" class="sm-btn"
-              @click="$emit('tracking-action', action)">{{ action.label }}</button>
+          <div v-for="notice in topNotices" :key="notice.key" class="jf-skills-notice" :class="'jf-skills-notice--' + notice.key" role="region" :aria-label="notice.title">
+            <ic :name="notice.key === 'disk' ? 'refresh' : 'warn'"></ic>
+            <div class="jf-notice-body"><p><strong>{{ notice.title }}</strong> <span v-if="notice.text">{{ notice.text }}</span></p>
+              <details v-if="notice.details"><summary>Details</summary>
+                <dl><dt>File</dt><dd><code translate="no">{{ notice.details.file }}</code></dd><template v-if="notice.details.reason"><dt>Reason</dt><dd>{{ notice.details.reason }}</dd></template></dl>
+                <p class="sm-hint">The file is kept as a copy beside it before the first new save.</p>
+              </details>
+            </div>
+            <template v-for="action in notice.actions" :key="action.action">
+              <button v-if="action.action === 'dismiss-broken'" type="button" class="sm-btn sm-btn--icon sm-btn--quiet" aria-label="Dismiss" @click="$emit('tracking-action', action)"><ic name="close"></ic></button>
+              <button v-else type="button" class="sm-btn" :class="{ 'sm-btn--accent': notice.key === 'disk' }" @click="$emit('tracking-action', action)">{{ action.label }}</button>
+            </template>
           </div>
         </div>
         <div v-if="error" class="jf-skills-notice" role="alert">{{ error }}
           <button type="button" class="sm-btn" :disabled="loading" @click="$emit('refresh')">Try again</button>
         </div>
-        <div v-if="!loaded && loading" class="jf-skills-empty jf-skills-scanning" aria-busy="true">
-          <div role="status"><h2>Looking for your agents…</h2><p>Checking the usual skill folder of each coding agent. This takes a few seconds.</p></div>
-          <ul class="jf-scan-places" aria-label="Where Jackfield is looking"><li v-for="name in scanPlaces" :key="name">{{ name }}</li></ul>
-          <p class="jf-scan-note">Only reading. Nothing on disk changes.</p>
-          <jf-placeholder></jf-placeholder>
+        <jf-attention-banner v-if="loaded && !firstLaunch && agents.length" :count="attentionCount" :detail="attentionDetail" :pressed="onlyAttention" @toggle="onlyAttention = !onlyAttention"></jf-attention-banner>
+        <div class="jf-skills-notices">
+          <div v-for="notice in foundNotices" :key="notice.key" class="jf-skills-notice jf-skills-notice--found" role="region" :aria-label="notice.title">
+            <span class="jf-agent-mark sm-ag" :data-a="markOf(notice).mark" aria-hidden="true">{{ markOf(notice).initials }}</span>
+            <div class="jf-notice-body"><p><strong>{{ notice.title }}</strong> <span>{{ notice.text }}</span></p></div>
+            <button v-for="(action, index) in notice.actions" :key="action.action" type="button" class="sm-btn" :class="{ 'sm-btn--quiet': index }"
+              @click="$emit('tracking-action', action)">{{ action.label }}</button>
+          </div>
         </div>
+        <section v-if="!loaded && loading" class="jf-skills-card jf-skills-scanning" aria-busy="true">
+          <div role="status" class="jf-scan-head"><span class="sm-ring" aria-hidden="true"></span><h2>Looking for your agents…</h2></div>
+          <div class="jf-scan-body"><p>Checking the usual skill folder of each coding agent. This takes a few seconds.</p>
+            <ul class="jf-scan-places" aria-label="Where Jackfield is looking"><li v-for="name in scanPlaces" :key="name">{{ name }}</li></ul>
+            <p class="jf-scan-note">Only reading. Nothing on disk changes.</p>
+            <jf-placeholder></jf-placeholder>
+          </div>
+        </section>
         <section v-else-if="loaded && firstLaunch" class="jf-skills-empty jf-skills-welcome">
-          <p>Welcome to Jackfield</p><h2>Found {{ plural(agents.length, 'agent') }} and {{ plural(rows.length, 'skill') }}</h2>
+          <p>Welcome to Jackfield</p><h2>Found {{ plural(agentTotal, 'agent') }} and {{ plural(rows.length, 'skill') }}</h2>
           <div v-for="agent in agents" :key="agent.id" class="jf-welcome-agent">
             <jf-agent :agent="{...agent, path: ''}"></jf-agent><span>{{ plural(agent.count, 'skill') }}</span>
             <span class="jf-welcome-path" :title="agent.path">{{ agent.path }}</span>
@@ -337,15 +363,23 @@ window.Jackfield.register((app) => {
             <button type="button" class="sm-btn sm-btn--accent" @click="$emit('first-launch-done')">Show my skills</button>
           </div>
         </section>
-        <section v-else-if="loaded && !agents.length" class="jf-skills-empty">
-          <h2>{{ agentsFound ? 'No agents are tracked.' : 'No agent skills found yet' }}</h2>
-          <p>{{ agentsFound ? 'Choose the agents whose skills you want to see here.' : 'Jackfield looked for skill folders used by your coding agents.' }}</p>
-          <button v-if="agentsFound" type="button" class="sm-btn" @click="$emit('manage-agents')">Choose agents</button>
-          <template v-else><a href="#/settings/tracking/add-agent" class="sm-btn">Add a folder</a>
-            <button type="button" class="sm-btn" @click="$emit('refresh')">Look again</button></template>
+        <section v-else-if="loaded && !agents.length" class="jf-skills-card jf-skills-hero">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16" stroke-dasharray="2 2.4"/></svg>
+          <template v-if="agentsFound">
+            <h2>No agents are tracked.</h2>
+            <p>Pick the agents you use and their skills come back to this table. Every skill file is still on disk.</p>
+            <button type="button" class="sm-btn sm-btn--accent sm-btn--page" @click="$emit('manage-agents')">Choose agents</button>
+            <p class="sm-hint">This happens when the tracking settings were edited by hand, or when every tracked agent’s folder is gone.</p>
+          </template>
+          <template v-else>
+            <h2>No agent skills found yet</h2>
+            <p>Jackfield looked in the usual places and found no skill folders. If your agent keeps skills somewhere else, add that folder.</p>
+            <div v-if="lookedIn.length" class="jf-looked"><h3>Where we looked</h3><ul><li v-for="folder in lookedIn" :key="folder" translate="no">{{ folder }}</li></ul></div>
+            <div class="jf-hero-actions"><a href="#/settings/tracking/add-agent" class="sm-btn sm-btn--accent sm-btn--page">Add a folder</a>
+              <button type="button" class="sm-btn sm-btn--page" @click="$emit('refresh')">Look again</button></div>
+          </template>
         </section>
         <template v-else-if="loaded">
-          <jf-attention-banner :count="attentionCount" :detail="attentionDetail" :pressed="onlyAttention" @toggle="onlyAttention = !onlyAttention"></jf-attention-banner>
           <div v-if="narrow" class="jf-skills-toolbar jf-skills-phone-tools">
             <label class="jf-skills-phone-agent">Showing
               <select ref="phonePlace" class="sm-btn" aria-label="Showing place" :value="currentAgent?.id" @change="selectPlace">
@@ -374,17 +408,18 @@ window.Jackfield.register((app) => {
             </details>
             <details v-if="projects.length" ref="projectPicker" class="jf-project-picker"
               @keydown.esc.stop="closeProjectPicker(true)">
-              <summary class="sm-btn">Project: {{ showing ? showing.split('/').filter(Boolean).at(-1) : 'None' }}</summary>
+              <summary class="sm-btn"><span class="jf-agent-mark sm-ag" data-a="PJ" aria-hidden="true"></span>Project: {{ showingName }}<svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
               <div class="jf-project-choices">
-                <button class="sm-btn" type="button" :disabled="busy" :aria-pressed="!showing" @click="showProject('')">None</button>
-                <button v-for="project in projects" :key="project.path" class="sm-btn" type="button"
+                <p aria-hidden="true">Show in the table</p>
+                <button type="button" :disabled="busy" :aria-pressed="!showing" @click="showProject('')"><ic name="check"></ic><span>None</span></button>
+                <button v-for="project in projects" :key="project.path" type="button"
                   :disabled="busy || project.status !== 'ok'" :aria-pressed="showing === project.path"
-                  @click="showProject(project.path)">{{ project.path }}{{ project.status === 'ok' ? '' : ' (folder unavailable)' }}</button>
-                <a class="sm-btn" href="#/settings/tracking/add-project">Add project folder</a>
-                <a class="sm-btn" href="#/settings/tracking">Manage project folders</a>
+                  @click="showProject(project.path)"><ic name="check"></ic><span>{{ project.path.split('/').filter(Boolean).at(-1) }}<small translate="no">{{ project.path }}{{ project.status === 'ok' ? '' : ' (folder unavailable)' }}</small></span></button>
+                <a href="#/settings/tracking/add-project">Add project folder</a>
+                <a href="#/settings/tracking">Manage project folders</a>
               </div>
             </details>
-            <span class="jf-grid-count" aria-live="polite">Showing {{ visibleRows.length }} of {{ filtered.length }}</span>
+            <span class="jf-grid-count" aria-live="polite">Showing {{ visibleRows.length }} of {{ rows.length }}</span>
             <button type="button" class="sm-btn" :disabled="loading" @click="$emit('refresh')">{{ loading ? 'Refreshing…' : 'Refresh files' }}</button>
             <button v-if="narrow && attentionCount" type="button" class="sm-btn" :aria-pressed="onlyAttention" @click="onlyAttention = !onlyAttention">Show only these</button>
           </div>
@@ -402,13 +437,16 @@ window.Jackfield.register((app) => {
         </template>
       </div>
       <div class="jf-skills-content" :class="{ 'has-panel': !!panel }" v-if="loaded && !firstLaunch && agents.length">
-        <div class="jf-skills-table-wrap" :inert="sheet">
+        <div class="jf-skills-main" :inert="sheet">
+        <div class="jf-skills-table-wrap">
           <p v-if="aiAvailable && filtered.length && readsLikeQuestion" class="jf-skills-ask">That reads like a question. <button type="button" class="sm-btn" @click="$emit('ask-ai', query.trim())">Ask AI which skill fits</button></p>
-          <div v-if="!rows.length" class="jf-skills-empty"><h2>No skills yet</h2><p>Create a skill or add one from a folder.</p><a href="#/advanced/install">Add from source</a></div>
-          <div v-else-if="!filtered.length" class="jf-skills-empty">
-            <p>No skills match this filter.</p><button type="button" class="sm-btn" @click="clearFilters">Clear filters</button>
-            <p v-if="aiAvailable && query.trim()"><button type="button" class="sm-btn" @click="$emit('ask-ai', query.trim())">Ask AI which skill fits</button></p>
-            <p v-if="closeName">Did you mean <button type="button" class="sm-btn" @click="useFilter(closeName.name)">{{ closeName.name }}</button>?</p>
+          <div v-if="!rows.length" class="jf-skills-empty jf-skills-hero"><h2>No skills yet</h2><p>Create a skill or add one from a folder.</p><a class="sm-btn sm-btn--page" href="#/advanced/install">Add from source</a></div>
+          <div v-else-if="!filtered.length" class="jf-skills-empty jf-no-match">
+            <p><strong>No skills match this filter.</strong> Try fewer words, or clear the filter.</p>
+            <div class="jf-no-match-actions"><button type="button" class="sm-btn" @click="clearFilters">Clear filters</button>
+              <p v-if="closeName">Did you mean <button type="button" class="sm-btn" @click="useFilter(closeName.name)">{{ closeName.name }}</button>?</p></div>
+            <div v-if="aiAvailable && query.trim()" class="jf-no-match-ai"><button type="button" class="sm-btn" @click="$emit('ask-ai', query.trim())">Ask AI which skill fits</button>
+              <span class="sm-hint">Sends your words and each skill’s name and short description. Never a skill’s text.</span></div>
           </div>
           <table v-else class="jf-grid" role="grid" aria-label="Skills table" :style="{ '--jf-grid-places': columns.length }"
             :aria-rowcount="filtered.length + (narrow ? 0 : 1)" :aria-colcount="columns.length + 1">
@@ -422,6 +460,7 @@ window.Jackfield.register((app) => {
                     @focus="focusRow = -1; focusCol = ai + 1" @keydown="keyGrid($event, null, agent, -1, ai + 1)"
                     @click="menu = menu === agent.id ? null : agent.id"><svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                   <div v-if="menu === agent.id">
+                    <p class="jf-menu-head"><strong>{{ agent.name }}</strong><small>{{ plural(agent.count, 'skill') }}</small></p>
                     <p v-if="agent.kind === 'shared'">{{ sharedReaderText }}</p>
                     <template v-else-if="agent.kind !== 'project'">
                       <button type="button" :disabled="busy || !agent.canStop" @click="trackingAction('stop', agent.id)">Stop tracking {{ agent.name }}…</button>
@@ -441,6 +480,7 @@ window.Jackfield.register((app) => {
                 <button type="button" :tabindex="focusRow === ri && focusCol === 0 ? 0 : -1" :data-grid-row="ri" data-grid-col="0"
                   :aria-keyshortcuts="'Shift+Space'" @focus="focusRow = ri; focusCol = 0" @keydown="keyGrid($event, row, null, ri, 0)"
                   @click="narrow && currentAgent ? choose(row, currentAgent, $event.currentTarget) : $emit('open-skill', row.name)">{{ row.name }}</button>
+                <span v-if="changedRows.includes(row.name)" class="sm-tag jf-grid-tag">Changed</span>
                 <span class="jf-grid-description">{{ row.description }}</span><span class="jf-grid-verdict" :class="{ 'has-attention': row.attention }">{{ row.verdict }}</span>
               </th>
               <td v-for="(agent, ai) in columns" :key="agent.id" class="jf-grid-phone-current">
@@ -455,7 +495,12 @@ window.Jackfield.register((app) => {
             </tr></tbody>
           </table>
           <button v-if="visibleRows.length < filtered.length" type="button" class="jf-skills-more sm-btn" @click="limit += 50">Show 50 more</button>
-          <p v-if="rows.length" class="jf-skills-hint">↑ ↓ ← → move between squares · Space turn on or off · Enter open · Shift+Space select row · / search</p>
+        </div>
+          <p v-if="filtered.length" class="jf-skills-hint">
+            <span><kbd class="sm-kbd">↑</kbd> <kbd class="sm-kbd">↓</kbd> <kbd class="sm-kbd">←</kbd> <kbd class="sm-kbd">→</kbd> move between squares</span>
+            <span><kbd class="sm-kbd">Space</kbd> turn on or off</span><span><kbd class="sm-kbd">Enter</kbd> open</span>
+            <span><kbd class="sm-kbd">Shift</kbd> <kbd class="sm-kbd">Space</kbd> select row</span><span><kbd class="sm-kbd">/</kbd> search</span>
+          </p>
           <footer class="jf-skills-footer"><a v-if="!narrow" href="#/settings/tracking">Manage agents</a></footer>
         </div>
         <div v-if="sheet" class="jf-panel-scrim" aria-hidden="true" @click.self="closePanel"></div>

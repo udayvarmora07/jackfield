@@ -96,6 +96,40 @@ function panelWords(selection) {
 
 const statusIsSplit = (status) => status === "version-1" || status === "version-2";
 
+const skillCount = (n) => n === 1 ? "one skill" : n + " skills";
+// Long lists of places are counted so the banner stays one short sentence.
+const NAMED_PLACES = 3;
+
+function differClause(items) {
+  const byPlace = new Map();
+  for (const item of items) byPlace.set(item.agent.name, (byPlace.get(item.agent.name) || 0) + 1);
+  const places = [...byPlace.keys()], counts = new Set(byPlace.values());
+  if (places.length > NAMED_PLACES) return places.length + " places have different copies";
+  if (places.length === 1) return places[0] + " has a different copy of " + skillCount(byPlace.get(places[0]));
+  if (counts.size === 1) return join(places) + " each have a different copy of " + skillCount([...counts][0]);
+  return join(places) + " have different copies";
+}
+
+function unreadableClause(items) {
+  if (items.length > 1) return items.length + " copies can’t be read";
+  const { agent, name } = items[0];
+  return sharedColumn(agent) || agent.kind === "project" ? "the copy of " + name + " in " + agent.name + " can’t be read"
+    : agent.name + " can’t read its copy of " + name;
+}
+
+function attentionSentence(problems) {
+  const of = (type) => problems.filter((item) => item.type === type);
+  const differ = of("different"), split = of("split"), unreadable = of("unreadable"), clauses = [];
+  if (differ.length) clauses.push(differClause(differ));
+  if (split.length) clauses.push(split.length === 1 ? split[0].name + " has two versions, evenly split"
+    : split.length + " skills have two evenly split versions");
+  if (unreadable.length) clauses.push(unreadableClause(unreadable));
+  if (!clauses.length) return "";
+  const last = clauses.pop();
+  const text = clauses.length ? clauses.join(", ") + ", and " + last : last;
+  return (text.startsWith("the ") ? "The" + text.slice(3) : text) + ".";
+}
+
 Jack.table = { TABLE_WORDS, tableKey, columnScopes, oneColumnCopy, tableWritable, tableSource, copyFileState, replacementEffect, tableChoice };
 
 Jack.feature({
@@ -125,12 +159,7 @@ Jack.feature({
     },
     tableProblems() { return Model.attentionItems(this.shelfSkills, this.tableColumns, null, this.tableStatuses); },
     tableProblemNames() { return new Set(this.tableProblems.map((item) => item.name)); },
-    tableAttentionDetail() {
-      return this.tableProblems.slice(0, 3).map((item) => {
-        if (item.type === "split") return `${item.name}: two versions`;
-        return `${item.agent.name}: ${item.name} ${item.type === "unreadable" ? "can’t be read" : "differs"}`;
-      }).join(" · ");
-    },
+    tableAttentionDetail() { return attentionSentence(this.tableProblems); },
     tableRows() {
       const columns = this.tableColumns, statusByRow = this.tableStatuses, problems = this.tableProblemNames;
       return this.shelfSkills.map((row) => {
@@ -221,7 +250,7 @@ Jack.feature({
     tableNotices() {
       const result = [];
       if (this.diskChanges.length) result.push({ key: "disk", title: this.plural(this.diskChanges.length, "skill changed") +
-        " on disk since this page loaded.", actions: [{ label: "Refresh", action: "refresh" }] });
+        " on disk", text: "since this page loaded.", actions: [{ label: "Refresh", action: "refresh" }] });
       return result.concat(this.trackNotices);
     },
   },

@@ -44,6 +44,7 @@
       :tracking-notices="tableNotices" :first-launch="m && tableColumns.length && !tableFirstSeen && !route.selected && !route.search && !route.agent && !route.only && !route.screen"
       :shared-readers="tracking?.shared?.read_by?.map(id => trackAgent(id)?.name || id)"
       :agents-found="!!tracking?.agents.some((agent) => agent.folder_status === 'ok')"
+      :looked-in="tracking ? [...new Set([...tracking.agents.map((agent) => agent.folder), tracking.shared?.folder].filter(Boolean))] : []"
       :ai-available="aiOn" @ask-ai="openAiPanel('ai-ask', { seed: $event })"
       :busy="busy" :projects="tracking?.projects || []" :showing="tracking?.showing || ''" :changed-rows="changedRows"
       :attention-count="tableProblemNames.size" :attention-detail="tableAttentionDetail" :sheet-viewport="tableNarrow"

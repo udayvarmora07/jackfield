@@ -67,7 +67,8 @@ Jack.feature({
     trackNotices() {
       const result = [];
       if (this.tracking?.file.state === "broken" && !this.trackBrokenSeen) result.push({
-        key: "broken", title: "Your tracking settings couldn’t be read.", text: "Everything found is shown.",
+        key: "broken", title: "Your tracking settings couldn’t be read, so everything found is shown.",
+        details: { file: this.tracking.file.path, reason: this.tracking.file.reason },
         actions: [{ label: "Open What to track", action: "manage" }, { label: "Dismiss", action: "dismiss-broken" }],
       });
       if (this.trackShowing && this.trackShowing.status !== "ok") result.push({
@@ -75,7 +76,8 @@ Jack.feature({
         actions: [{ label: "Choose another", action: "manage" }, { label: "Remove", action: "remove-project", path: this.trackShowing.path }],
       });
       if (this.trackNewlyFound) result.push({
-        key: "found", title: "Found " + this.trackNewlyFound.name + (this.trackNewlyFound.skill_count != null
+        key: "found", id: this.trackNewlyFound.id, name: this.trackNewlyFound.name,
+        title: "Found " + this.trackNewlyFound.name + (this.trackNewlyFound.skill_count != null
           ? " (" + plural(this.trackNewlyFound.skill_count, "skill") + ")" : "") + ".", text: "Track it?",
         actions: [{ label: "Track", action: "track-found" }, { label: "Not now", action: "found-later" }],
       });
