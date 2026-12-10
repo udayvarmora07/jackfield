@@ -14,6 +14,7 @@
 - [x] Deferred inconsistencies (2026-12-10): a tool list is trimmed the same way by create and edit in every scope, and library search fails with `StoreError` like scope search.
 - [x] Windows (2026-12-10): the Skill page reader and the scope raw read ride out a document replace, and a waiting lock polls every 10 ms instead of every second. Checked with a faked platform and CI.
 - [x] A refused web request reads off its unread body before closing, so the client gets the refusal (2026-12-10; the cause of a Windows CI failure).
+- [x] Software factory tooling (2026-12-11): `tools/factory/` with the loop, verifier brief, gate runner and test proof. See `docs/06-progress-log.md`.
 - [x] Readable reviews (2026-12-10): update diffs show as lines and install risk findings are listed on the page. See `docs/06-progress-log.md`.
 - [x] Dependency pins (2026-12-10): setup-node 7.2.0 and action-gh-release 3.0.5, in place of Dependabot pull requests 24 and 25. See `docs/06-progress-log.md`.
 - [x] UX review round 3, findings 22–31 (2026-12-09): an unreadable skill says why it cannot be edited and what its first lines should be; Shorten with AI opens with its folder chosen and says an unusable AI answer in plain words, in view; the tool sidebar, Advanced's Settings card, the Different version cards, the phone header and the Undo bar's dismiss button are consistent. Browser check and a person's phone check pending.

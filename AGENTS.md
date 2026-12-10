@@ -57,6 +57,7 @@ data-preservation rules and specific human/release approval gates below.
 | How sessions should load context | `@docs/07-context-strategy.md` |
 | Fast session re-anchor (common tasks, gotchas) | `@docs/SESSION-CONTEXT.md` |
 | Review stale guidance on request | `tools/context-sweep/SKILL.md` |
+| Build with several agents: roles, gates, verifier | `tools/factory/FACTORY.md` |
 
 ## Current behavior and task scope
 

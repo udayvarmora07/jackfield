@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Software factory tooling
+
+**[SPEC]** `tools/factory/` holds the multi-agent working method: `FACTORY.md` (queue, builders, gates, verifier,
+integrator, and what stays with the maintainer), `VERIFIER.md`, `gates.py` (one `FACTORY_GATES:` verdict line; a gate
+that cannot run is never green) and `prove.py` (removes a change in a throwaway worktree to show its test fails).
+
+**[NOTE]** Modelled on `addyosmani/factory` (MIT). Its cloud routines and issue labels are not installed.
+
 ## 2026-12-10 — Readable install and update reviews
 
 **[SPEC]** Found while comparing the app with the design artifact. The update review rendered each file's unified
