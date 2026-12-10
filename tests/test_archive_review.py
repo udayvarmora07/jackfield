@@ -5,6 +5,7 @@ import threading
 import urllib.request
 import urllib.error
 import unittest
+import zipfile
 from pathlib import Path
 
 from skillsmgr.store import Store, StoreError
@@ -44,6 +45,15 @@ class ArchiveReviewTests(unittest.TestCase):
         with self.assertRaises(StoreError):
             self.target.import_(self.archive, force=False, plan_id=plan['plan_id'])
         self.assertIn('keep me', self.target.get('demo')['body'])
+
+    def test_a_name_the_disk_cannot_hold_is_a_clean_error(self):
+        archive = self.root / 'long.zip'
+        with zipfile.ZipFile(archive, 'w') as zipped:
+            zipped.writestr('skills/' + 'x' * 300 + '/SKILL.md', 'text')
+            zipped.writestr('manifest.json', '{}')
+        with self.assertRaisesRegex(StoreError, 'invalid archive'):  # the OS words the reason
+            self.target.import_(archive)
+        self.assertEqual(list(self.target.skills_dir.iterdir()), [])
 
     def test_full_mode_bound_to_plan(self):
         plan = self.target.import_(self.archive, full=True, preview=True)

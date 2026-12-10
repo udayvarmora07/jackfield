@@ -58,6 +58,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- Importing an archive with a file name too long for the disk now gives an "invalid archive" message instead
+  of a Python error.
 - Deleting a skill from an agent folder now waits for any create or edit of that skill, and a folder that
   cannot be deleted gives a clear message instead of "internal error".
 - The web API acts on `run`, `force`, `trust_confirmed`, `replace` and `clear_key` only when the value is

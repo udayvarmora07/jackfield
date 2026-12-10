@@ -16,6 +16,9 @@ older archives remain indexed by @docs/archive/README.md. The live queue is
 concurrent deletes, and a random `run` value that started the install command. The rerun on the fix (about 15,000,
 with external commands unavailable) had no 5xx.
 
+**[NOTE]** About 4,000 hostile and damaged archive imports found one raw `OSError` (a 300-character name in a zip),
+now a clean `StoreError`. None wrote outside the data folder or changed an existing skill.
+
 ## 2026-12-11 — Software factory tooling
 
 **[SPEC]** `tools/factory/` holds the multi-agent working method: `FACTORY.md` (queue, builders, gates, verifier,

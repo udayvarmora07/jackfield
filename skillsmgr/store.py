@@ -15,7 +15,6 @@ import threading
 import time
 import zipfile
 import zlib
-import gzip
 from contextlib import ExitStack, closing, contextmanager, nullcontext
 from functools import partial, wraps
 from pathlib import Path
@@ -1580,9 +1579,9 @@ class Store:
             archive_input, archive_hash = archive_plan.review_archive_input(archive, tmp, preview, plan_id)
             try:
                 archive_plan.extract_import_archive(archive_input, tmp)
-            except (tarfile.TarError, zipfile.BadZipFile, EOFError, zlib.error, gzip.BadGzipFile, NotImplementedError, UnicodeError) as exc:
-                # Truncated gzip/tar raises EOFError, zlib.error or BadGzipFile,
-                # not TarError.
+            except (tarfile.TarError, zipfile.BadZipFile, EOFError, zlib.error, OSError, NotImplementedError, UnicodeError) as exc:
+                # Truncated gzip/tar raises EOFError, zlib.error or BadGzipFile
+                # (an OSError), not TarError; so does a name the disk cannot hold.
                 raise StoreError(f"invalid archive: {exc}") from exc
             manifest_path = tmp / "manifest.json"
             try:
