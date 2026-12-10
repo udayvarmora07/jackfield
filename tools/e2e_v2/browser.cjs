@@ -2843,7 +2843,9 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('heading', {name:/Claude Code.s own settings turn this skill off/}).waitFor();
       const checks = page.getByRole('region', {name:'Checks in each place'});
       const loaded = checks.getByRole('row').filter({hasText:'Actually loaded'});
-      assert.equal(await loaded.getByRole('cell', {name:'Unknown', exact:true}).count(), 4);
+      // Claude Code and OpenCode failed a step, so "loaded" is not asked there; the others stay unknown.
+      assert.equal(await loaded.getByRole('cell', {name:'Unknown', exact:true}).count(), 2);
+      assert.equal(await loaded.getByRole('cell', {name:'Not checked yet', exact:true}).count(), 2);
       assert(await checks.evaluate(element => element.scrollWidth <= element.clientWidth));
       assert.deepEqual(await loaded.locator('.jf-why-place').allInnerTexts(),
         ['Claude Code','Codex','OpenCode','Shared folder']);

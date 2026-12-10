@@ -9,10 +9,10 @@
   const blocks = window.SkillsV2Model.settingBlocks;
   const permits = new Set(["on", "enabled", "allow", "ask"]);
   const rows = [
-    { id: "found", label: "Found", help: "There is a skill folder with a skill file." },
+    { id: "found", label: "Found", help: "There is a {name} folder with a SKILL.md." },
     { id: "readable", label: "Readable", help: "The file is plain text with a name and description." },
-    { id: "on", label: "Switched on", help: "The skill file is switched on in this folder." },
-    { id: "settings", label: "Settings allow it", help: "The settings we can read do not turn the skill off." },
+    { id: "on", label: "Switched on", help: "Not turned off in Jackfield." },
+    { id: "settings", label: "Settings allow it", help: "The agent’s own settings don’t turn it off." },
     { id: "loaded", label: "Actually loaded", help: "The agent really picked it up." },
   ];
   const legend = [
@@ -89,7 +89,7 @@
     if (!copies.length) {
       const observed = scope.exists && scope.availability === "writable";
       const missing = observed && !doctorFound(report, name, scope);
-      return [missing ? fail("No copy here") : unknown, skipped, skipped, skipped, unknown];
+      return [missing ? fail("No copy here") : unknown, skipped, skipped, skipped, missing ? skipped : unknown];
     }
     const checked = copies.map((copy) => copyChecks(copy, scope));
     const checks = [];
@@ -97,7 +97,8 @@
       const previous = checks.at(-1)?.state;
       checks.push(previous === "fail" || previous === "skip" ? skipped : mergedCell(checked, step));
     }
-    return [...checks, unknown];
+    /* A copy that failed a step is not expected to load, so there is nothing left to ask. */
+    return [...checks, checks.some((cell) => cell.state === "fail") ? skipped : unknown];
   }
 
   function checkedPlaces(name, scopes, records, project, reports) {
@@ -110,13 +111,13 @@
     return placesIn(scopes).map((scope) => {
       const agent = window.SkillsV2Model.agentMark(scope.id, scope.label);
       const report = reports.get(discoveryQuery(scope, project, name));
-      return { ...agent, path: scope.path,
+      return { ...agent, path: window.SkillsV2Model.homePath(scope.path || ""),
         hasCopies: (byScope.get(scope.id) || []).length > 0,
         checks: placeChecks(byScope.get(scope.id) || [], scope, report, name) };
     });
   }
 
-  function nextStep(places) {
+  function nextStep(places, name) {
     // A missing copy in another place does not explain a problem with a copy
     // that exists. Keep each place's first failing check, but show real copy
     // failures before optional availability in another place.
@@ -132,7 +133,7 @@
         { title: place.name + "’s copy can’t be read", text: "Open the skill page to compare copies and see how to repair the file." },
         { title: "The file is switched off in " + place.name, text: "Open the skill page and use the square for this place to turn it on." },
         { title: place.name + "’s own settings turn this skill off",
-          text: "The file is readable and switched on. Review the setting that turns it off, then check again." },
+          text: `The file is fine and switched on, but ${place.name}’s own settings switch ${name} off. This page never changes agent settings files, so this one is yours to edit.` },
       ];
       return { ...suggestions[failed], place, path, skillLink: failed < 3 };
     }
@@ -148,7 +149,7 @@
       computed: {
         observations() { return { name: this.name, scopes: this.scopes, records: this.records, project: this.project }; },
         places() { return checkedPlaces(this.name, this.scopes, this.records, this.project, this.reports); },
-        next() { return this.error ? null : nextStep(this.places); },
+        next() { return this.error ? null : nextStep(this.places, this.name); },
         href() { return this.readerHref || Jack.router.skillHref(this.name); },
         pending() { return this.busy || this.checking || this.waitingForInventory; },
         status() {
@@ -195,6 +196,8 @@
           this.checking = false;
           this.checked = true;
         },
+        /* Shortened for reading; the copy button still copies the whole path. */
+        shown(path) { return window.SkillsV2Model.homePath(path); },
         async copySettingsPath() {
           const path = this.next?.path;
           if (!path || this.pending) return;
@@ -222,7 +225,7 @@
           <div class="jf-why-next-copy">
             <h2 id="jf-why-next-title">{{ next.title }}</h2>
             <p>{{ next.text }}</p>
-            <code v-if="next.path" class="sm-mono" translate="no">{{ next.path }}</code>
+            <code v-if="next.path" class="sm-mono" translate="no">{{ shown(next.path) }}</code>
             <p v-if="copyStatus" role="status">{{ copyStatus }}</p>
           </div>
           <div class="jf-why-actions">
@@ -243,7 +246,7 @@
               <th v-for="place in places" :key="place.id" scope="col" role="columnheader"><jf-agent :agent="place"></jf-agent></th>
             </tr></thead>
             <tbody role="rowgroup"><tr v-for="(row, index) in rows" :key="row.id" role="row">
-              <th scope="row" role="rowheader"><b>{{ row.label }}</b><small>{{ row.help }}</small></th>
+              <th scope="row" role="rowheader"><b>{{ row.label }}</b><small>{{ row.help.replace("{name}", name) }}</small></th>
               <td v-for="place in places" :key="place.id" role="cell">
                 <span class="jf-why-place" aria-hidden="true">{{ place.name }}</span>
                 <span :class="['sm-chk', 'is-' + place.checks[index].state]">
