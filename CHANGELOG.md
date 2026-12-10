@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Added
 
+- The Quality page's findings for a long skill and a weak description offer "Shorten with AI" and
+  "Improve with AI" for that copy.
 - "Make these match" lists what the target agent does not document before you confirm (found on this
   computer, first 20 skills), with "Explain with AI" for each skill when AI assist is on.
 - "Improve with AI" beside a skill's description, and "Test this description" in the editor.
@@ -54,6 +56,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- Opening an AI tool for another skill while its side panel is open now switches to that skill, and a
+  Quality finding no longer starts open because another one was open in its place.
 - A value of the wrong type is refused with a reason instead of "internal error": the AI provider, a tag
   operation, the folder of an update, a damaged AI settings or tracking file, and a model answer that is
   nested too deeply or cites something that is not a file name.

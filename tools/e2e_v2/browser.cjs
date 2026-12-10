@@ -4878,6 +4878,71 @@ async function takeStyleSnapshot(page, label) {
       fs.rmSync(upload, {recursive:true, force:true});
     }
   });
+  await test('Quality rows offer the matching AI step for the skill they name', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async enabled => {
+      const current = await read();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings,
+        revision:current.revision, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert.equal(response.status(), 200, await response.text());
+    };
+    const before = await read();
+    // The tools show their forms only once a model is connected.
+    const settings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const long = ['quality-long-one', 'quality-long-two'];
+    const weak = 'quality-weak';
+    await page.route(settings, configured);
+    try {
+      for (const name of [...long, weak]) {
+        const created = await page.request.post(base + '/api/skills', {headers:{Origin:base}, data:{name,
+          description:name === weak ? 'Notes.' : 'Use this when checking the Quality page rows for ' + name + '.',
+          body:name === weak ? 'A short step.' : 'A step.\n'.repeat(600)}});
+        assert.equal(created.status(), 201, await created.text());
+      }
+      await write(true);
+      await page.goto(base + '/#/advanced/quality');
+      await Promise.all([
+        page.waitForResponse(response => new URL(response.url()).pathname === '/api/tracking'),
+        page.reload(),
+      ]);
+      const panel = page.locator('.jf-ai-panel');
+      const row = async (name, title) => {
+        await page.getByLabel('Search findings', {exact:true}).fill(name);
+        const finding = page.locator('.tp-findings > li').filter({hasText:title});
+        await finding.locator('summary').first().waitFor();
+        assert.equal(await finding.locator('details').first().getAttribute('open'), null, name + ' starts closed');
+        await finding.locator('summary').first().click();
+        return finding;
+      };
+      for (const name of long) {
+        // The panel stays open for the second skill and must change to it.
+        const finding = await row(name, name + ' exceeds a documented body limit');
+        await finding.getByRole('button', {name:'Shorten with AI', exact:true}).click();
+        await panel.getByRole('heading', {name:'Shorten a skill', exact:true}).waitFor();
+        await page.waitForFunction(skill => document.getElementById('ai-concise-name')?.value === skill, name);
+      }
+      const finding = await row(weak, weak + ' has activation-description evidence');
+      await finding.getByRole('button', {name:'Improve with AI', exact:true}).click();
+      await panel.getByRole('heading', {name:'Improve a description', exact:true}).waitFor();
+      await page.waitForFunction(skill => document.getElementById('ai-name')?.value === skill, weak);
+      await write(false);
+      await page.reload();
+      const off = await row(weak, weak + ' has activation-description evidence');
+      await off.getByRole('button', {name:'Open', exact:true}).waitFor();
+      assert.equal(await off.getByRole('button', {name:'Improve with AI', exact:true}).count(), 0);
+    } finally {
+      await page.unroute(settings, configured);
+      await write(before.settings.tool_groups['ai-assist']);
+      for (const name of [...long, weak]) {
+        await page.request.delete(base + '/api/skills/' + name + '?scope=global', {headers:{Origin:base}, data:{}});
+      }
+    }
+  });
   await test('Advanced lists tools and retains its search after opening one',async()=>{
     await page.setViewportSize(PHONE);
     await go('advanced');

@@ -28,7 +28,7 @@
       :groups-on="toolGroupsOn" :tracking-ready="!!tracking" :tracking-error="trackingError"
       @retry-tracking="loadTracking()" v-model:query="advancedQuery"></jf-advanced-screen>
     <tool-center v-else-if="route.page === 'tools'" :groups-on="toolGroupsOn" :tracking-line="trackSettingsLine"
-      :tracking-ready="!!tracking" :tracking-error="trackingError" @retry-tracking="loadTracking()" @tool-group="trackGroupByKey" @open-ai="openAiPanel($event)"
+      :tracking-ready="!!tracking" :tracking-error="trackingError" @retry-tracking="loadTracking()" @tool-group="trackGroupByKey" @open-ai="(tool, target) => openAiPanel(tool, { target })"
       :theme="theme" :size="textSize" :locale="formatLocale" :page="route.tool" :records="records" :scopes="scopes" :target="toolTarget" :source-review-handoff="sourceReviewHandoff" :attention-count="tableProblems.length"
       @changed="refresh()" @inspect="openRecord($event)" @open-record="openRecord($event)" @preference="preferencesChanged()"
       @use-draft="useDraft($event)" @open-source-review="openConciseReview($event)" @source-review-consumed="sourceReviewConsumed($event)">
@@ -511,7 +511,7 @@
   </main>
   <div v-if="aiPanel && !aiPanelInColumn && aiOn" id="jf-ai-dock" class="jf-ai-dock-host" :inert="!!dialog">
     <div v-if="tableNarrow" class="jf-panel-scrim" aria-hidden="true" @click="closeAiPanel()"></div>
-    <jf-ai-panel class="jf-ai-dock" :key="aiPanel" :tool="aiPanel" :target="toolTarget" :seed="aiSeed" :records="records" :scopes="scopes"
+    <jf-ai-panel class="jf-ai-dock" :key="aiPanelKey" :tool="aiPanel" :target="toolTarget" :seed="aiSeed" :records="records" :scopes="scopes"
       :modal="tableNarrow" :fill-description="route.screen === 'edit' && !!edit" :description-unsaved="editDescUnsaved" :field-description="edit ? edit.desc : ''" @close="closeAiPanel()" @changed="refresh()" @open-source-review="openConciseReview($event)"
       @open-record="openRecord($event)" @use-draft="useDraft($event)" @use-description="useEditedDescription($event)"></jf-ai-panel>
   </div>

@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Quality findings offer their AI step
+
+**[SPEC]** A `context-over-limit` finding offers "Shorten with AI" and an `activation-description` finding
+"Improve with AI", for each copy that can be changed, only while AI assist is on. Nothing is sent until the usual
+preview is confirmed. Two faults this exposed are fixed: the dock now reopens for a different skill or request (the
+tool reads its skill once), and findings are keyed by their id, so a filtered list no longer shows a row already open.
+
+**[NOTE]** Board `TA-41` also draws a list of risky patterns. It is not built: only reviews and the second-opinion
+tool run the risk scan, so listing risks for every installed skill needs a new check and the maintainer's decision.
+
 ## 2026-12-10 — Very deeply nested JSON everywhere it is read
 
 **[SPEC]** Python's JSON reader raises `RecursionError`, not `ValueError`, on very deep nesting. Sixteen reads caught

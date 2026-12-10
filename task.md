@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] Quality findings for a long skill and a weak description offer their AI step (2026-12-10).
 - [x] A removed or renamed skill file puts its saved test result out of date (2026-12-10).
 - [x] Very deeply nested JSON is refused with a reason wherever it is read (2026-12-10).
 - [x] Recheck (2026-12-10): wrong-typed input from requests, saved files and model answers is refused with a reason; the flaky browser test is fixed; the install and update reviews are checked with AI off.

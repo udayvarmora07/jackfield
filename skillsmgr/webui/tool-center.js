@@ -46,6 +46,9 @@
   /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
   const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
   const alwaysAvailable = window.SkillsV2Model.toolAlwaysAvailable;
+  /* The Quality findings an AI tool can act on. */
+  const FINDING_AI = {'context-over-limit':{tool:'ai-concise',label:'Shorten with AI'},
+    'activation-description':{tool:'ai-improve',label:'Improve with AI'}};
 
   const ToolCenter = {
     props: {theme:String, size:String, locale:String, page:String, records:{type:Array,default:()=>[]}, scopes:{type:Array,default:()=>[]}, target:Object, sourceReviewHandoff:Object, attentionCount:{type:Number,default:0}, groupsOn:{type:Object,default:()=>({})}, trackingLine:{type:String,default:''}, trackingReady:{type:Boolean,default:true}, trackingError:String},
@@ -401,8 +404,15 @@
           this.baselineRaw=raw;this.documentBaseline=baseline;this.baselineError='';this.baselineMessage='Browser baseline saved. Unobserved entries from this context were retained.';
         });},
       async forgetDocumentBaseline(){await this.baselineTransaction(()=>{localStorage.removeItem(BASELINE_KEY);this.documentBaseline=null;this.baselineRaw=null;this.baselineError='';this.baselineMessage='Browser baseline forgotten.';});},
-      inspectInstance(i){const found=this.records.filter(r=>r.name===i.name&&r.scope===i.scope&&(!(i.physical_path||i.path)||(r.physical_path||r.path)===(i.physical_path||i.path)));
-      const r=found.length===1?found[0]:null;
+      recordFor(i){const found=this.records.filter(r=>r.name===i.name&&r.scope===i.scope&&(!(i.physical_path||i.path)||(r.physical_path||r.path)===(i.physical_path||i.path)));
+      return found.length===1?found[0]:null},
+      /* The AI step for one copy a finding names: none with AI off or for a copy that can't be changed. */
+      findingAi(finding,instance){const fix=this.aiOn&&FINDING_AI[finding.category];
+      const r=fix?this.recordFor(instance):null;
+      if(!r||!this.scopes.some(s=>s.id===r.scope&&s.writable))return null;
+      const seen=window.SkillManagerDomain.observeRecord(r);
+      return seen.readOnly||seen.linkEscape||seen.notAddressable||seen.malformedDocument?null:{...fix,record:r}},
+      inspectInstance(i){const r=this.recordFor(i);
       if(r)this.$emit('inspect',r);
       else this.error='This exact instance is not in the current inventory. Refresh and try again.'},
       async showReport(kind){this.reportKind=kind;
@@ -901,14 +911,14 @@ ${scanPanel('(review.inspection||{}).external_scan')}
           <div v-if="(quality.degraded||[]).length" class="tp-partial" role="note"><ic name="info"></ic><b>Partial evidence.</b> <span v-for="(item,i) in quality.degraded" :key="i">{{human(item.section||item)}}: {{item.reason||'unavailable'}}. </span></div>
           <p class="tp-count" role="status">{{ fmtN(findings.length) }} matching {{ findings.length === 1 ? "finding" : "findings" }}<template v-if="findings.length > shownFindings.length">, showing the first {{ fmtN(shownFindings.length) }}</template></p>
           <ul class="tp-findings">
-            <li v-for="(f,idx) in shownFindings" :key="idx">
+            <li v-for="(f,idx) in shownFindings" :key="f.id ? f.id+'|'+f.title : idx">
               <details>
                 <summary><span :class="['tp-sev', sevTone(f.severity)]" :title="human(f.severity)"><ic :name="sevIcon(f.severity)"></ic><span class="sr-only">{{human(f.severity)}}:</span></span><span class="tp-f-t">{{f.title}}</span><span class="tp-count" v-if="(f.instances||[]).length">{{f.instances.length}} {{f.instances.length===1?'copy':'copies'}}</span></summary>
                 <div class="tp-f-b">
                   <p v-if="f.explanation">{{f.explanation}}</p>
                   <p v-if="f.recommendation" class="tp-rec"><b>Suggested:</b> {{f.recommendation}}</p>
                   <p v-if="f.confidence" class="tp-fine">Confidence: {{human(f.confidence)}}</p>
-                  <ul class="tp-rows"><li v-for="i in f.instances" :key="i.scope+':'+(i.path||i.physical_path)" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{i.name}}</strong><small>{{scopeLabel(i.scope)}} · <span class="tp-mono">{{i.path||i.physical_path}}</span></small></span><button class="btn btn-line btn-sm" @click="inspectInstance(i)">Open</button></li></ul>
+                  <ul class="tp-rows"><li v-for="i in f.instances" :key="i.scope+':'+(i.path||i.physical_path)" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{i.name}}</strong><small>{{scopeLabel(i.scope)}} · <span class="tp-mono">{{i.path||i.physical_path}}</span></small></span><span class="tp-acts"><button v-for="ai in [findingAi(f,i)].filter(Boolean)" :key="ai.tool" type="button" class="btn btn-line btn-sm" @click="$emit('open-ai',ai.tool,ai.record)">{{ai.label}}</button><button class="btn btn-line btn-sm" @click="inspectInstance(i)">Open</button></span></li></ul>
                   <ul class="tp-rows" v-if="f.category==='codex-config-dead-entry'"><li v-for="e in (f.evidence&&f.evidence.entries)||[]" :key="e.index" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{e.path}}</strong><small>{{human(e.problem)}}<template v-if="e.suggested_path"> · use <span class="tp-mono">{{e.suggested_path}}</span></template></small></span></li></ul>
                   <details class="tp-more"><summary>Finding evidence</summary><pre role="region" tabindex="0" :aria-label="'Evidence for '+f.title">{{pretty(f.evidence)}}</pre></details>
                 </div>

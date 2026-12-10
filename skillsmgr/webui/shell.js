@@ -13,7 +13,7 @@ const { plural, join, words, renderDoc, toolItems } = Model;
 
 Jack.feature({
   data() {
-    return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null, aiPanel: "", aiPanelOpener: null, aiSeed: "",
+    return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null, aiPanel: "", aiPanelKey: "", aiPanelOpener: null, aiSeed: "",
       commandQuery: "", commandActive: 0, advancedQuery: "", theme: Prefs.get("theme"), textSize: Prefs.get("textSize"), formatLocale: Prefs.get("locale") };
   },
   watch: {
@@ -72,6 +72,8 @@ Jack.feature({
       this.toolTarget = chosen ? markRaw(chosen) : null;
       this.aiSeed = seed;
       this.aiPanel = tool;
+      /* The tool reads its skill once, so another skill or request opens it afresh. */
+      this.aiPanelKey = JSON.stringify([tool, chosen && [chosen.scope, chosen.name, chosen.physical_path || chosen.path], seed]);
     },
     closeAiPanel() {
       if (!this.aiPanel) return;
