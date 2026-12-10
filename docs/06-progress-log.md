@@ -7,6 +7,12 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Readable install and update reviews
+
+**[SPEC]** Found while comparing the app with the design artifact. The update review rendered each file's unified
+diff (a list of lines) with interpolation, so it appeared as a JSON array. The install review's risk findings and
+validation warnings were only inside the collapsed raw JSON. Both are now listed on the page; the raw block stays.
+
 ## 2026-12-10 — Compare two copies on Skill copies
 
 **[SPEC]** Selecting exactly two copies of one skill offers "Compare". It shows the existing document comparison

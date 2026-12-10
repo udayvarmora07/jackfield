@@ -186,6 +186,11 @@
 .tp-issue { padding-left: 12px; border-left: 3px solid var(--line); font-size: var(--fs-ui); }
 .tp-issue.bad { border-left-color: var(--bad); color: var(--bad); }
 .tp-issue.warn { border-left-color: var(--warn-line); color: var(--warn); }
+.tp-issue .tp-mono { overflow-wrap: anywhere; }
+.tp-diff span { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tp-diff .meta { color: var(--ink-2); }
+.tp-diff .add { background: var(--accent-soft); }
+.tp-diff .del { background: var(--bad-soft); }
 
 /* Status line + errors */
 .v2-tool-status { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--mute); font-size: var(--fs-small); font-weight: 600; }

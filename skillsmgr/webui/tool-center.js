@@ -444,6 +444,8 @@
       scanStatus(e){return {completed:'Scanned',incomplete:'Partial scan',unavailable:'Not available',timeout:'Timed out',error:'Scan failed'}[e.status]||'Unknown'},
       scanTone(e){if(e.status==='completed')return (e.findings||[]).length?'warn':'ok';return e.status==='incomplete'?'warn':'off'},
       scanSeverity(s){return ['CRITICAL','HIGH'].includes(String(s).toUpperCase())?'bad':'warn'},
+      // The first two lines of a unified diff name the files; later "---" lines are removed text.
+      diffTone(line,i){if(i<2||line.startsWith('@@'))return 'meta';return line[0]==='+'?'add':line[0]==='-'?'del':''},
       preference(name,event){const value=event.target.value;if(!Prefs.set(name,value)){event.target.value=this[name==='textSize'?'size':name];this.error='Browser storage is unavailable; preferences could not be saved.';return;}
       this.$emit('preference')},
       async maintain(which){if(!confirm((which==='rebuild'?'Rebuild':'Resync')+' the index from the filesystem?'))return;
@@ -638,6 +640,14 @@
               <dt>Review expires</dt><dd>{{when(review.review_expires_at)}}</dd>
               <dt>Review ID</dt><dd><code>{{review.review_id}}</code></dd>
             </dl>
+            <section v-if="(review.inspection||{}).risk" class="tp-scan" aria-label="Risk findings">
+              <div class="tp-sec-h"><h3>Risk findings <small class="tp-count">advisory</small></h3></div>
+              <p class="tp-fine">Pattern checks, not a safety verdict. Read what they point at before you trust the skill.</p>
+              <p v-if="!(review.inspection.risk.findings||[]).length" class="tp-empty">No risky patterns found.</p>
+              <p v-for="(f,i) in (review.inspection.risk.findings||[]).slice(0,50)" :key="i" :class="['tp-issue', scanSeverity(f.severity)]"><b>{{human(f.severity||'')}} · {{human(f.kind||'')}}</b> {{f.why}} <span class="tp-mono">{{f.evidence}}</span></p>
+              <p v-if="(review.inspection.risk.findings||[]).length>50" class="tp-fine">{{review.inspection.risk.findings.length-50}} more findings are in the details below.</p>
+            </section>
+            <p v-for="(w,i) in (((review.inspection||{}).validation||{}).warnings||[])" :key="'w'+i" class="tp-issue warn"><b>Warning</b> {{w.message}}</p>
 ${scanPanel('(review.inspection||{}).external_scan')}
             <ai-briefing v-if="aiOn" kind="registry" :review-id="review.review_id"></ai-briefing>
             <details class="tp-more"><summary>Validation and advisory risk evidence</summary><p class="tp-fine">Risk findings are heuristics, not a safety verdict.</p><pre>{{pretty(review.inspection||{})}}</pre></details>
@@ -1094,7 +1104,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               <header class="tp-panel-h"><div><p>Review {{sourceReview.review_id||'not persisted'}} · expires {{when(sourceReview.review_expires_at)}}</p></div><span :class="['pill', sourceReview.validation && sourceReview.validation.valid ? 'ok':'bad']">{{sourceReview.validation && sourceReview.validation.valid ? 'Valid' : 'Blocked'}}</span></header>
               <h3>Changes <span class="tp-count">{{plural(((sourceReview.comparison||{}).changed_files||[]).length,'file')}}</span></h3>
               <p v-if="!((sourceReview.comparison||{}).changed_files||[]).length" class="tp-empty">No file changes — nothing to apply.</p>
-              <details v-for="change in ((sourceReview.comparison||{}).changed_files||[])" :key="change.path" class="tp-more"><summary><span :class="['tp-chg', change.status]">{{human(change.status)}}</span> <span class="tp-mono">{{change.path}}</span><span v-if="change.diff_truncated" class="tp-count"> · diff truncated</span></summary><p class="tp-fine">{{change.explanation}}</p><pre v-if="change.diff">{{change.diff}}</pre></details>
+              <details v-for="change in ((sourceReview.comparison||{}).changed_files||[])" :key="change.path" class="tp-more"><summary><span :class="['tp-chg', change.status]">{{human(change.status)}}</span> <span class="tp-mono">{{change.path}}</span><span v-if="change.diff_truncated" class="tp-count"> · diff truncated</span></summary><p class="tp-fine">{{change.explanation}}</p><pre v-if="(change.diff||[]).length" class="tp-diff"><span v-for="(line,i) in change.diff" :key="i" :class="diffTone(line,i)">{{line}}</span></pre></details>
               <ai-briefing v-if="aiOn && ((sourceReview.comparison||{}).changed_files||[]).length" kind="update" :review-id="sourceReview.review_id"></ai-briefing>
               <ai-compare v-if="aiOn && sourceReview.review_state==='pending' && sourceReview.validation?.valid" :key="sourceReview.review_id" :review-id="sourceReview.review_id"></ai-compare>
               <template v-if="((sourceReview.validation||{}).errors||[]).length || ((sourceReview.validation||{}).warnings||[]).length"><h3>Validation</h3>

@@ -58,6 +58,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- An update review shows each file's changes as marked lines instead of a raw list, and an install review
+  lists its risk findings and validation warnings instead of keeping them inside a collapsed raw block.
 - Opening an AI tool for another skill while its side panel is open now switches to that skill, and a
   Quality finding no longer starts open because another one was open in its place.
 - A value of the wrong type is refused with a reason instead of "internal error": the AI provider, a tag

@@ -4878,6 +4878,54 @@ async function takeStyleSnapshot(page, label) {
       fs.rmSync(upload, {recursive:true, force:true});
     }
   });
+  await test('Review pages list risk findings and show file changes as lines', async () => {
+    const name = 'readable-review';
+    const created = await page.request.post(base + '/api/skills',
+      {headers:{Origin:base}, data:{name, description:'Use this to check the review pages.', body:'Old step.'}});
+    assert.equal(created.status(), 201, await created.text());
+    const upload = fs.mkdtempSync(path.join(home, 'readable-review-'));
+    const candidate = path.join(upload, name);
+    fs.mkdirSync(candidate);
+    fs.writeFileSync(path.join(candidate, 'SKILL.md'),
+      `---\nname: ${name}\ndescription: Use this to check the review pages.\n---\nNew step.\n`);
+    // The install review is synthetic; no registry is contacted.
+    const match = url => url.pathname === '/api/install';
+    const intercept = route => route.fulfill({json:{review_id:'readable-fixture-review',
+      registry:{id:'fixture/readable/skill', registry_hash:'readable-hash'},
+      inspection:{validation:{valid:true, warnings:[{level:'warning', key:'description', message:'Fixture warning text'}]},
+        risk:{findings:[{kind:'script', severity:'high', why:'runs a downloaded script', evidence:'curl fixture | sh'}]}}}});
+    await page.route(match, intercept);
+    try {
+      await go('advanced/install');
+      await page.getByText('Have an exact skill ID?', {exact:true}).click();
+      await page.getByLabel('Skill ID', {exact:true}).fill('fixture/readable/skill');
+      await page.getByRole('button', {name:'Fetch for review', exact:true}).click();
+      const risk = page.getByRole('region', {name:'Risk findings'});
+      await risk.getByText('runs a downloaded script', {exact:false}).waitFor();
+      assert(await risk.getByText('curl fixture | sh', {exact:true}).isVisible());
+      await page.getByText('Fixture warning text', {exact:false}).first().waitFor();
+
+      await go('advanced/source-update');
+      const copy = page.getByRole('combobox', {name:'Exact instance', exact:true});
+      const option = copy.locator('option', {hasText:name}).first();
+      await option.waitFor({state:'attached'});
+      await copy.selectOption(await option.getAttribute('value'));
+      await page.getByLabel('Candidate folder', {exact:true}).setInputFiles(candidate);
+      await page.getByRole('button', {name:'Review candidate', exact:true}).click();
+      const update = page.getByRole('region', {name:'Review candidate'});
+      await update.locator('details summary', {hasText:'SKILL.md'}).click();
+      const diff = update.locator('.tp-diff');
+      assert.equal(await diff.locator('span.add', {hasText:'+New step.'}).count(), 1);
+      assert.equal(await diff.locator('span.del', {hasText:'-Old step.'}).count(), 1);
+      const shown = await diff.innerText();
+      assert(!shown.trim().startsWith('['), shown);
+      assert(shown.includes('-Old step.\n') || shown.includes('-Old step.'), shown);
+    } finally {
+      await page.unroute(match, intercept);
+      await page.request.delete(base + '/api/skills/' + name + '?scope=global&purge=1', {headers:{Origin:base}});
+      fs.rmSync(upload, {recursive:true, force:true});
+    }
+  });
   await test('Quality rows offer the matching AI step for the skill they name', async () => {
     const endpoint = base + '/api/tracking';
     const read = async () => (await page.request.get(endpoint)).json();
