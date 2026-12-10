@@ -260,7 +260,8 @@ class _CrossProcessLock:
             while True:
                 try:
                     handle.seek(0)
-                    _msvcrt.locking(handle.fileno(), _msvcrt.LK_NBLCK if not blocking else _msvcrt.LK_LOCK, 1)
+                    # Also when blocking: LK_LOCK sleeps a whole second per retry.
+                    _msvcrt.locking(handle.fileno(), _msvcrt.LK_NBLCK, 1)
                     break
                 except OSError:
                     if not blocking:

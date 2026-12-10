@@ -93,6 +93,25 @@ def document_path(skill_dir: Path) -> Path | None:
 WINDOWS_READ_ATTEMPTS = 10
 
 
+def read_through_replace(read):
+    """``read()``, retried on Windows while a replace hides or refuses the file.
+
+    *read* returns ``None`` when it finds no document. The last attempt's
+    result or ``PermissionError`` reaches the caller.
+    """
+    attempts = WINDOWS_READ_ATTEMPTS if IS_WINDOWS else 1
+    for attempt in range(1, attempts + 1):
+        try:
+            result = read()
+        except PermissionError:
+            if attempt == attempts:
+                raise
+        else:
+            if result is not None or attempt == attempts:
+                return result
+        time.sleep(WINDOWS_RETRY_DELAY)
+
+
 def document_text(skill_dir: Path, *, lossy: bool = True) -> str:
     """The document's text, or ``""`` when absent or unreadable.
 

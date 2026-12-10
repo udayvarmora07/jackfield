@@ -46,6 +46,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- Windows: opening a skill while it is being saved no longer reports it as
+  unreadable, and waiting for another Jackfield process no longer sleeps in
+  one-second steps.
 - The web UI no longer resets the connection when it refuses a request without
   reading its body, so the client receives the error instead of a network failure
   (seen mostly on Windows).

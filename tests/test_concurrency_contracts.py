@@ -199,8 +199,13 @@ class ConcurrencyContractTests(unittest.TestCase):
                 headers=headers,
                 method=method,
             )
-            with urllib.request.urlopen(req, timeout=5) as response:
-                return response.status, response.read()
+            # This checks complete documents, not latency: a loaded Windows
+            # runner once took over 5 s for one request.
+            try:
+                with urllib.request.urlopen(req, timeout=30) as response:
+                    return response.status, response.read()
+            except TimeoutError as exc:
+                raise TimeoutError(f"{method} {path} got no answer in 30 s") from exc
 
         def writer(value):
             try:

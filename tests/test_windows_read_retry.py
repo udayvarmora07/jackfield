@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import documents, loader
+from skillsmgr import atomic_io, documents, loader
 from skillsmgr.errors import SkillNotFound
 
 
@@ -92,6 +92,42 @@ class WindowsReadRetryTests(unittest.TestCase):
         with mock.patch.object(documents, "IS_WINDOWS", False), \
                 mock.patch.object(Path, "is_file", lambda p: False):
             self.assertEqual(documents.document_text(self.skill), "")
+
+
+    def test_the_reader_and_raw_read_helper_ride_out_a_replace(self):
+        cases = (
+            ("refused", [PermissionError(13, "delete pending")] * 3 + ["text"], "text"),
+            ("hidden", [None] * 3 + ["text"], "text"),
+            ("absent", [None] * documents.WINDOWS_READ_ATTEMPTS, None),
+        )
+        for label, outcomes, expected in cases:
+            with self.subTest(label), mock.patch.object(documents, "IS_WINDOWS", True), \
+                    mock.patch.object(documents, "WINDOWS_RETRY_DELAY", 0):
+                read = mock.Mock(side_effect=outcomes)
+                self.assertEqual(documents.read_through_replace(read), expected)
+                self.assertEqual(read.call_count, len(outcomes))
+
+    def test_the_replace_retry_is_bounded_and_windows_only(self):
+        for windows, calls in ((True, documents.WINDOWS_READ_ATTEMPTS), (False, 1)):
+            with self.subTest(windows=windows), mock.patch.object(documents, "IS_WINDOWS", windows), \
+                    mock.patch.object(documents, "WINDOWS_RETRY_DELAY", 0):
+                read = mock.Mock(side_effect=PermissionError(13, "denied"))
+                with self.assertRaises(PermissionError):
+                    documents.read_through_replace(read)
+                self.assertEqual(read.call_count, calls)
+
+
+class WindowsLockWaitTests(unittest.TestCase):
+    def test_a_waiting_lock_never_uses_the_one_second_crt_retry(self):
+        msvcrt = mock.Mock(LK_NBLCK=2, LK_LOCK=1, LK_UNLCK=0)
+        msvcrt.locking.side_effect = [OSError(13, "held"), OSError(13, "held"), None, None]
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(atomic_io, "_fcntl", None), \
+                mock.patch.object(atomic_io, "_msvcrt", msvcrt), \
+                mock.patch.object(atomic_io, "_lock_file_path", lambda path: Path(tmp) / "x.lock"):
+            with atomic_io._CrossProcessLock(Path(tmp) / "alpha"):
+                pass
+        self.assertEqual([c.args[1] for c in msvcrt.locking.call_args_list], [2, 2, 2, 0])
 
 
 if __name__ == "__main__":

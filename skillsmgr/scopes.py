@@ -30,6 +30,7 @@ from .documents import (
     has_document,
     read_skill_text,
     read_skill_text_strict,
+    read_through_replace,
     reject_conflicting_documents,
     require_enabled_document,
     skill_lock,
@@ -753,10 +754,15 @@ def get_raw(scope_id: str, name: str) -> str:
     else:
         scope = require_scope(scope_id)
         p, _link = _scope_read_dir(scope, name)
-    document = document_path(p)
-    if document is not None:
-        return read_skill_text(document)[0]
-    raise SkillNotFound(f"skill '{name}' has no SKILL.md in scope '{scope_id}'")
+
+    def read() -> str | None:
+        document = document_path(p)
+        return None if document is None else read_skill_text(document)[0]
+
+    text = read_through_replace(read)
+    if text is None:
+        raise SkillNotFound(f"skill '{name}' has no SKILL.md in scope '{scope_id}'")
+    return text
 
 
 def find_skill(name: str, scope_id: str = "all") -> dict:

@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Windows: reads during a replace, and lock waits
+
+**[NOTE]** The raw and list readers already retried a document that Windows reports as "delete pending"; the Skill
+page reader (`skill_reader.read_skill_view`) and the scope raw read did not. Both now use
+`documents.read_through_replace` (about 100 ms, Windows only). A waiting cross-process lock now polls every 10 ms
+with `LK_NBLCK`: `LK_LOCK` sleeps a whole second between retries, so a short wait on another process could cost
+seconds and the 60 s deadline was only checked every ten. The concurrent HTTP test timed out once on a Windows
+runner (run 48486043966, passed on rerun) with a 5 s limit; the cause is not known. Its limit is now 30 s and a
+timeout names the request. Not reproduced on a Windows machine: both fixes are tested with a faked platform.
+
 ## 2026-12-10 — A refused request no longer loses its answer
 
 **[NOTE]** The Windows CI failure in `test_post_near_miss_paths_stay_unrouted` (`WinError 10053`, run

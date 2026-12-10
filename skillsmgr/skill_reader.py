@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from . import paths, scopes
-from .documents import DISABLED_DOCUMENT, document_path
+from .documents import DISABLED_DOCUMENT, document_path, read_through_replace
 from .errors import SkillNotFound, StoreError
 from .file_reads import FileTooLarge, file_revision, read_regular_file_with_stat
 from .frontmatter import MAX_DOCUMENT_CHARS, FrontmatterError, parse_frontmatter
@@ -24,6 +24,15 @@ def _read_document(folder: Path, document: Path) -> tuple[bytes, os.stat_result]
     if file_revision(before) != file_revision(opened) or folder.resolve(strict=True) != folder:
         raise OSError("skill folder or document moved")
     return raw, opened
+
+
+def _selected_document(folder: Path) -> tuple[Path, os.stat_result, bytes, os.stat_result] | None:
+    document = document_path(folder)
+    if document is None:
+        return None
+    folder_info = folder.stat(follow_symlinks=False)
+    raw, opened = _read_document(folder, document)
+    return document, folder_info, raw, opened
 
 
 def _supporting_files(folder: Path) -> tuple[list[dict], bool]:
@@ -46,11 +55,10 @@ def read_skill_view(scope: str, name: str, target_path: str) -> dict:
     """Text and body come from the same read."""
     folder = scopes.reader_directory(scope, name, target_path)
     try:
-        document = document_path(folder)
-        if document is None:
+        found = read_through_replace(lambda: _selected_document(folder))
+        if found is None:
             raise SkillNotFound("The selected skill folder has no readable skill document.")
-        folder_info = folder.stat(follow_symlinks=False)
-        raw, opened = _read_document(folder, document)
+        document, folder_info, raw, opened = found
         text = raw.decode("utf-8")
     except FileTooLarge:
         raise StoreError("This skill document exceeds the reader size limit.") from None
