@@ -651,10 +651,15 @@
     sections: Object.freeze(sections.map(([heading, items]) => Object.freeze({ label: heading, items: Object.freeze(items) }))),
   });
   const toolsById = (...ids) => ids.map((id) => toolById.get(id));
+  /* The Advanced page words some tools differently from the command palette. */
+  const listed = (id, text, keywords = "") => Object.freeze({ ...toolById.get(id), text, keywords });
   const advancedGroups = Object.freeze([
     advancedGroup("add", "Add skills", "Bring in skills from outside, or start from a pattern.", [
-      ["", [toolById.get("install"), Object.freeze({ ...toolById.get("templates"), text: "Starting layouts for new skills. Add your own." }),
-        Object.freeze({ ...toolById.get("profiles"), text: "Named sets of skills you can turn on together." }), toolById.get("source-update"), toolById.get("instances")]],
+      ["", [listed("install", "From the skills.sh registry, a package command or a folder."),
+        listed("templates", "Starting layouts for new skills. Add your own."),
+        listed("profiles", "Named sets of skills you can turn on together."),
+        toolById.get("source-update"),
+        listed("instances", "Every copy on disk. Select several and act on them at once.")]],
     ]),
     advancedGroup("inspect", "Check my setup", "Find out what’s wrong and why.", [
       ["", toolsById("quality", "workspaces", "doctor")],
@@ -667,7 +672,7 @@
       ["Find conflicts", toolsById("ai-conflicts", "ai-overlap", "ai-explain")],
     ]),
     advancedGroup("settings", "Settings", "Manage Jackfield and choose what it shows.", [
-      ["", [...toolsById("settings"), trackingTool]],
+      ["", [listed("settings", "Theme, text size, number format, index maintenance and the AI service.", "security scanner"), trackingTool]],
     ]),
   ]);
   /* The Advanced directory lists every group except AI assist: each AI action sits next to what it helps, and
