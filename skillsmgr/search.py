@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import re
 
+from .errors import StoreError
+
 __all__ = ["compile_wildcard", "score_match", "rank_results"]
 
 MAX_SEARCH_LENGTH = 200
@@ -41,13 +43,17 @@ class WildcardPattern:
         return self._full.fullmatch(text) is not None
 
 
+class SearchLimitError(StoreError, ValueError):
+    """A query past the matcher's bounds."""
+
+
 def compile_wildcard(pattern: str) -> WildcardPattern:
     if len(pattern) > MAX_SEARCH_LENGTH:
-        raise ValueError(f"search query too long (max {MAX_SEARCH_LENGTH} characters)")
+        raise SearchLimitError(f"search query too long (max {MAX_SEARCH_LENGTH} characters)")
     # Repeated stars mean the same as one; collapse before applying the cap.
     pattern = re.sub(r"\*+", "*", pattern)
     if pattern.count("*") > MAX_WILDCARD_STARS:
-        raise ValueError(
+        raise SearchLimitError(
             f"wildcard pattern has too many '*' (max {MAX_WILDCARD_STARS})"
         )
     return WildcardPattern(pattern.split("*"))

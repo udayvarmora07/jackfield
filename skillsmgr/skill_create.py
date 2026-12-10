@@ -19,20 +19,25 @@ def new_skill_fields(name: str, description: str, compatibility: str | None) -> 
     return name, description
 
 
+def _tools_value(value):
+    """Trim a tool string, or each entry of a tool list (blank entries drop out)."""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (list, tuple)):
+        return [str(tool).strip() for tool in value if str(tool).strip()]
+    return value
+
+
 def new_skill_document(
     name: str, description: str, *, license=None, category=None, compatibility=None,
-    version=None, allowed_tools=None, metadata_extra=None, body=None, normalize_tools=False,
+    version=None, allowed_tools=None, metadata_extra=None, body=None,
 ) -> str:
     data = {"name": name, "description": description}
     for key, value in (("license", license), ("compatibility", compatibility), ("version", version)):
         if value:
             data[key] = value
     if allowed_tools:
-        if isinstance(allowed_tools, str):
-            allowed_tools = allowed_tools.strip()
-        elif normalize_tools and isinstance(allowed_tools, (list, tuple)):
-            allowed_tools = [tool.strip() for tool in allowed_tools if str(tool).strip()]
-        data["allowed-tools"] = allowed_tools
+        data["allowed-tools"] = _tools_value(allowed_tools)
     metadata = dict(metadata_extra or {})
     if category:
         metadata["category"] = category
@@ -76,7 +81,7 @@ def edited_skill_text(
         "license": license,
         "compatibility": compatibility,
         "version": version,
-        "allowed-tools": allowed_tools.strip() if allowed_tools is not None else None,
+        "allowed-tools": _tools_value(allowed_tools),
     }
     changed = _apply_values(data, {key: value for key, value in updates.items() if value is not None})
     changed |= _apply_metadata(data, category, metadata_extra)

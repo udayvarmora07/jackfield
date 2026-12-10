@@ -1063,7 +1063,7 @@ class Store:
         # BUG-1: a first-ever mutation on a fresh data dir has no schema.
         self._init_db()
 
-        content = new_skill_document(name, description, normalize_tools=True, **fields)
+        content = new_skill_document(name, description, **fields)
 
         history_id: int | None = None
         try:

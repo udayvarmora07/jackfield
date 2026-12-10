@@ -296,6 +296,15 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
             ["good", "locked"],
         )
 
+    def test_a_tool_list_is_written_the_same_way_in_every_scope(self):
+        for scope_id in ("global", "agents"):
+            with self.subTest(scope=scope_id):
+                scopes.create_skill(scope_id, "tooled", "Tools",
+                                    allowed_tools=[" Read ", "", "Edit"])
+                self.assertIn("allowed-tools: [Read, Edit]\n", scopes.get_raw(scope_id, "tooled"))
+                scopes.edit_skill(scope_id, "tooled", allowed_tools=(" Bash", " "))
+                self.assertIn("allowed-tools: [Bash]\n", scopes.get_raw(scope_id, "tooled"))
+
     def test_global_scope_has_one_identity_across_every_view(self):
         other = Path(self._tmp.name) / "other-data"
         injected = scopes.Store(data_dir=other)

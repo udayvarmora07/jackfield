@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — One behaviour for tool lists and search limits
+
+**[NOTE]** Two inconsistencies deferred by the untangling review. A tool *list* passed to create was trimmed in the
+library and written untrimmed (blank entries and all) in agent folders, and passing a list to edit raised
+`AttributeError`; create and edit now trim it the same way everywhere. The CLI and the web API only ever send a
+string, so this affects direct Python callers. `Store.search` raised `ValueError` past the query bounds where scope
+search raised `StoreError`; both now raise `search.SearchLimitError`, which is both.
+
 ## 2026-12-10 — Windows: reads during a replace, and lock waits
 
 **[NOTE]** The raw and list readers already retried a document that Windows reports as "delete pending"; the Skill

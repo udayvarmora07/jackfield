@@ -92,7 +92,7 @@ class WildcardComplexityTests(SearchContractCase):
         self.add_global_fixtures()
         for query in ("x" * 201, "*a" * 11):
             with self.subTest(query=query):
-                with self.assertRaises((ValueError, StoreError)) as store_error:
+                with self.assertRaises(StoreError) as store_error:
                     self.store.search(query)
                 self.assertNotIn("Traceback", str(store_error.exception))
                 with self.assertRaises(StoreError) as scope_error:

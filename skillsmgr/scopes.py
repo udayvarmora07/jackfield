@@ -1512,12 +1512,7 @@ def search_ranked(
     else:
         pool = scan_scope(scope_id)
 
-    # The matcher raises ValueError for bounded wildcard violations; callers
-    # expect StoreError.
-    try:
-        ranked = rank_results(pool, term) if term else [(r, 0) for r in pool]
-    except ValueError as exc:
-        raise StoreError(str(exc)) from exc
+    ranked = rank_results(pool, term) if term else [(r, 0) for r in pool]
     ranked.sort(key=lambda p: (-p[1], p[0]["name"].lower()))
     # Store.search omits body from global rows; keep that shape.
     for record, _score in ranked:
