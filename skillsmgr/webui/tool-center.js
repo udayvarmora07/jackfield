@@ -17,6 +17,7 @@
     ['transaction_artifacts', 'Unfinished transaction files'],
     ['temporary_files', 'Leftover temporary files'],
     ['stale_snapshots', 'Leftover recovery snapshots'],
+    ['incomplete_transactions', 'Unfinished transactions'],
   ];
   const reportedCount = (value) => Number.isInteger(value) && value >= 0 ? value : null;
   const projectPicker=(action)=>`
@@ -132,6 +133,61 @@
     }
     return [...rows.values()];
   });
+  /* Doctor's named checks. Each reads only what the report returned. */
+  const notChecked = (title) => ({ title, pill: 'Not checked', tone: 'off', text: 'This check was not in the report.' });
+  const fine = (title, text) => ({ title, pill: 'Fine', tone: 'ok', text });
+  const listCheck = (report, [title, keys, okText, kind]) => {
+    if (!keys.some((key) => Array.isArray(report[key]))) return notChecked(title);
+    const found = DOCTOR_INDEX_CHECKS.filter(([key]) => keys.includes(key) && report[key]?.length);
+    const count = found.reduce((sum, [key]) => sum + report[key].length, 0);
+    if (!count) return fine(title, okText);
+    const text = found.map(([key, label]) => `${label}: ${report[key].length}`).join('. ') + '.';
+    if (kind === 'problem') return { title, text, tone: 'bad', pill: plural(count, 'problem'), link: ['#/advanced/quality', 'Open Quality'] };
+    return { title, text, tone: 'warn', kind, pill: count + ' to tidy', link: ['#/settings', 'Index maintenance in Settings'] };
+  };
+  const DOCTOR_LISTS = [
+    ['Library index matches the skill folders', ['orphan_dirs', 'stale_rows', 'filesystem_index_drift'], 'The library index agrees with the skill folders.', 'tidy'],
+    ['No unfinished changes', ['transaction_artifacts', 'incomplete_transactions', 'temporary_files', 'stale_snapshots'], 'Nothing was left half-done by an earlier change.', 'tidy'],
+    ['Library documents can be read', ['undecodable_documents', 'conflicting_documents'], 'No unreadable or doubled library document was reported.', 'problem'],
+  ];
+  const databaseCheck = (report) => typeof report.db_integrity !== 'string' || report.db_integrity === 'ok' ? []
+    : [{ title: 'Index database is intact', text: 'The index database reported: ' + report.db_integrity, tone: 'bad', pill: '1 problem', link: ['#/settings', 'Index maintenance in Settings'] }];
+  const folderCheck = (summary) => {
+    const title = 'Skill folders were listed';
+    if (summary.locations === null) return notChecked(title);
+    const repeated = summary.duplicates ? ` ${plural(summary.duplicates, 'name')} found in more than one folder.` : '';
+    return fine(title, plural(summary.locations, 'location') + ' reported.' + repeated);
+  };
+  const skillCheck = (summary) => {
+    const title = 'Skill documents and settings';
+    if (summary.findings === null) return notChecked(title);
+    if (!summary.findings) return fine(title, 'No findings in the evidence checked.');
+    const text = [plural(summary.findings, 'finding'), summary.errors && plural(summary.errors, 'error'), summary.warnings && plural(summary.warnings, 'warning')].filter(Boolean).join(' · ');
+    const flagged = (summary.errors || 0) + (summary.warnings || 0);
+    return { title, text, tone: flagged ? 'warn' : 'ok', pill: flagged ? flagged + ' to review' : 'Tips only', link: ['#/advanced/quality', 'Open Quality'] };
+  };
+  const copiesCheck = (report, attention) => {
+    const title = 'Each skill’s copies match';
+    const link = attention ? ['#/attention', 'Review Needs attention'] : null;
+    const counts = report.hygiene?.category_counts;
+    if (!counts) return { ...notChecked(title), link };
+    const split = counts['divergent-name'] || 0;
+    if (!split) return { ...fine(title, 'No skill with differing copies was reported.'), link };
+    return { title, link, tone: 'warn', pill: split + ' to review', text: plural(split, 'skill') + (split === 1 ? ' has' : ' have') + ' copies with different text.' };
+  };
+  const unavailableCheck = (summary) => !summary.unavailable ? []
+    : [{ title: 'Information not available', tone: 'off', pill: 'Unknown', text: plural(summary.unavailable, 'item') + ' could not be checked, including information about usage and loading.' }];
+  const doctorChecks = (report, summary, attention) => [
+    ...databaseCheck(report), ...DOCTOR_LISTS.map((check) => listCheck(report, check)),
+    folderCheck(summary), skillCheck(summary), copiesCheck(report, attention), ...unavailableCheck(summary)];
+  const doctorHeadline = (checks, partial) => {
+    const count = (test) => checks.filter(test).length;
+    const problems = count((c) => c.tone === 'bad'), tidy = count((c) => c.kind === 'tidy' && c.tone === 'warn');
+    const review = count((c) => c.kind !== 'tidy' && c.tone === 'warn');
+    const parts = [problems && plural(problems, 'problem'), tidy && tidy + ' to tidy', review && review + ' to review'].filter(Boolean);
+    if (parts.length) return parts.join(', ');
+    return partial ? 'No problems found in what could be checked' : 'No problems found';
+  };
   /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
   const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
   const alwaysAvailable = window.SkillsV2Model.toolAlwaysAvailable;
@@ -195,17 +251,20 @@
             r.ok === false ? {text:'Index needs attention', tone:'warn'} : {text:'Index check unavailable', tone:'off'},
           partial: typeof r.ok !== 'boolean' || locations === null || findings === null ||
             h?.partial === true || Boolean(r.hygiene?.degraded?.length),
-          indexIssues: DOCTOR_INDEX_CHECKS.filter(([key]) => Array.isArray(r[key]) && r[key].length)
-            .map(([key, label]) => ({label, count:r[key].length})),
-          librarySkills: reportedCount(r.skills_on_disk),
           locations,
           duplicates: locations !== null && Array.isArray(r.duplicates) ? r.duplicates.length : null,
-          observed: reportedCount(h?.physical_instances),
           findings,
           errors: reportedCount(h?.errors),
           warnings: reportedCount(h?.warnings),
           unavailable: reportedCount(h?.unavailable),
         };
+      },
+      checks() {
+        return this.doctorSummary ? doctorChecks(this.doctorReport, this.doctorSummary, this.attentionCount) : [];
+      },
+      doctorTitle() {
+        if (this.doctorSummary) return doctorHeadline(this.checks, this.doctorSummary.partial);
+        return this.loading.doctorReport ? 'Checking local setup…' : 'Not run yet';
       },
       qualitySections() {
         const sections = [];
@@ -732,44 +791,30 @@
       </template>
       <template v-else-if="page==='doctor'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">Compare your library index with the files on disk and check the skill documents and settings Jackfield can read.</p>
-        <div class="tp-acts">
-          <button type="button" class="btn btn-ink" :aria-disabled="loading.doctorReport || null" @click="loadDoctor">{{error ? 'Try again' : doctorReport ? 'Run again' : 'Run Doctor'}}</button>
-          <p v-if="loading.doctorReport" class="tp-fine" role="status">Checking local setup…</p>
-        </div>
-        <p v-if="error" class="v2-tool-error" role="alert">Could not run Doctor. {{error}}</p>
+        <p class="lede">Check the library index and skill folders for problems: its index, its own data, and the skill documents and settings Jackfield can read. It changes nothing.</p>
         <p class="sr-only" role="status"><template v-if="doctorSummary">Doctor results ready. {{doctorSummary.index.text}}.<template v-if="doctorSummary.partial"> Some checks could not be completed.</template></template></p>
-
-        <section v-if="doctorSummary" class="card tp-panel" aria-labelledby="tp-doctor-h">
+        <section class="card tp-panel tp-doctor-card" :aria-label="doctorSummary ? 'Doctor results' : 'Doctor'">
           <header class="tp-panel-h">
-            <h2 id="tp-doctor-h">Doctor results</h2>
-            <span :class="['pill', doctorSummary.index.tone]">{{doctorSummary.index.text}}</span>
+            <h2>{{doctorTitle}}</h2>
+            <button type="button" :class="['sm-btn', {'sm-btn--accent': !doctorReport}]" :aria-disabled="loading.doctorReport || null" @click="loadDoctor">{{error ? 'Try again' : doctorReport ? 'Run again' : 'Run Doctor'}}</button>
           </header>
-          <p v-if="doctorSummary.partial" class="tp-fine">Some checks could not be completed. The report shows the evidence that was available.</p>
-          <dl class="tp-dl">
-            <template v-if="doctorSummary.librarySkills !== null"><dt>Library on disk</dt><dd>{{plural(doctorSummary.librarySkills, 'skill')}}</dd></template>
-            <template v-if="doctorSummary.locations !== null"><dt>Skill locations</dt><dd>{{plural(doctorSummary.locations, 'location')}} reported<span v-if="doctorSummary.duplicates !== null"> · {{plural(doctorSummary.duplicates, 'name')}} found in more than one location</span></dd></template>
-            <template v-if="doctorSummary.observed !== null"><dt>Skill copies observed</dt><dd>{{fmtN(doctorSummary.observed)}}</dd></template>
-            <template v-if="doctorSummary.findings !== null">
-              <dt>Skill checks</dt><dd>{{doctorSummary.findings === 0 ? 'No findings in the evidence checked' : plural(doctorSummary.findings, 'finding')}}<span v-if="doctorSummary.errors"> · {{plural(doctorSummary.errors, 'error')}}</span><span v-if="doctorSummary.warnings"> · {{plural(doctorSummary.warnings, 'warning')}}</span></dd>
-            </template>
-            <template v-if="doctorSummary.unavailable"><dt>Information not available</dt><dd>{{plural(doctorSummary.unavailable, 'item')}} could not be checked, including information about usage and loading.</dd></template>
-          </dl>
-          <p class="tp-fine">The index result covers the library index only. Skill checks count findings across copies and settings; the Skills table counts affected skill names, while Needs attention counts specific copy problems and split versions.</p>
-          <p v-if="attentionCount" class="tp-fine"><a href="#/attention">Review Needs attention</a></p>
-          <ul v-if="doctorSummary.indexIssues.length" class="tp-rows">
-            <li v-for="issue in doctorSummary.indexIssues" :key="issue.label" class="v2-tool-row"><span>{{issue.label}}</span><b class="num">{{fmtN(issue.count)}}</b></li>
-          </ul>
-          <p v-if="doctorReport.repair?.length" class="tp-fine">Open <a href="#/settings">Settings</a> to review index maintenance.</p>
-          <details class="tp-more" @toggle="doctorDetailsOpen = $event.target.open">
-            <summary>Full report</summary>
-            <pre v-if="doctorDetailsOpen" role="region" tabindex="0" aria-label="Raw Doctor evidence">{{pretty(doctorReport)}}</pre>
-          </details>
+          <p class="tp-fine">Nothing is changed: Doctor only reports. To rebuild the index, use <a href="#/settings">Settings → Index maintenance</a>.</p>
+          <p v-if="error" class="v2-tool-error" role="alert">Could not run Doctor. {{error}}</p>
+          <template v-if="doctorSummary">
+            <p v-if="doctorSummary.partial" class="tp-fine">Some checks could not be completed. The report shows the evidence that was available.</p>
+            <ul class="tp-findings tp-doctor-list">
+              <li v-for="check in checks" :key="check.title">
+                <span :class="['pill', check.tone]">{{check.pill}}</span>
+                <div class="tp-f-main"><p><strong>{{check.title}}</strong></p><p>{{check.text}}</p><p v-if="check.link"><a class="tp-link" :href="check.link[0]">{{check.link[1]}}</a></p></div>
+              </li>
+            </ul>
+            <p class="tp-fine">The index result covers the library index only. Skill checks count findings across copies and settings; the Skills table counts affected skill names, while Needs attention counts specific copy problems and split versions.</p>
+            <details class="tp-more" @toggle="doctorDetailsOpen = $event.target.open">
+              <summary>Details: the full report</summary>
+              <pre v-if="doctorDetailsOpen" role="region" tabindex="0" aria-label="Raw Doctor evidence">{{pretty(doctorReport)}}</pre>
+            </details>
+          </template>
         </section>
-      </template>
-
-      <template v-else-if="page.startsWith('ai-')">
-        <ai-center :page="page" :tool-name="toolName" :tool-lede="toolLede" :records="records" :scopes="scopes" :target="target" @changed="$emit('changed')" @use-draft="$emit('use-draft',$event)" @open-source-review="$emit('open-source-review',$event)" @open-record="$emit('open-record',$event)"></ai-center>
       </template>
 
       <template v-else-if="page==='install'">

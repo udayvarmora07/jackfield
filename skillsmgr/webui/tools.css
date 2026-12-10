@@ -139,7 +139,7 @@
 .tp-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .tp-toolbar .tp-filter { flex: 1 1 200px; }
 .tp-findings { list-style: none; margin: 0; padding: 0; }
-.tp-findings > li { display: grid; grid-template-columns: 138px minmax(0, 1fr) auto; align-items: start; column-gap: 16px; max-width: none; padding: 14px 0 6px; border-top: 1px solid var(--line); }
+.tp-panel .tp-findings > li, .tp-findings > li { display: grid; grid-template-columns: 138px minmax(0, 1fr) auto; align-items: start; column-gap: 16px; max-width: none; padding: 14px 0 6px; border-top: 1px solid var(--line); }
 .tp-findings > li > .pill { justify-self: start; }
 .tp-findings > li > details { grid-column: 2 / -1; min-width: 0; }
 .tp-findings > li > details > summary { font-size: var(--fs-small); color: var(--mute); }
@@ -227,6 +227,10 @@
 .tp-path { color: var(--mute); overflow-wrap: anywhere; min-width: 0; }
 .tp-file { cursor: pointer; }
 .tp-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Doctor's named checks. */
+.tp-doctor-list > li { padding-bottom: 14px; }
+.tp-doctor-list .tp-link, .tp-doctor-card > .tp-fine a { color: var(--accent); }
 
 /* Where agents look. */
 .tp-where-head { margin: 24px 0 8px; }

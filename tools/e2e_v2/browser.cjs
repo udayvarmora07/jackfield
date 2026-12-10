@@ -5136,7 +5136,7 @@ async function takeStyleSnapshot(page, label) {
       const response=page.waitForResponse(r=>r.url()===base+'/api/doctor?scope=all&hygiene=1' && r.request().method()==='GET');
       await page.getByRole('button',{name:'Run Doctor',exact:true}).click();
       assert.equal((await response).status(),200);
-      await page.getByRole('heading',{name:'Doctor results',exact:true}).waitFor();
+      await page.getByRole('region',{name:'Doctor results'}).getByRole('heading').waitFor();
       const report = page.getByRole('region',{name:'Doctor results'});
       assert.match(await report.innerText(), /index result covers the library index only/i);
       assert.match(await report.innerText(), /Skills table counts affected skill names/);
