@@ -12,12 +12,12 @@ window.Jackfield.register((app) => {
   const emptyForm = () => ({ name: "", description: "", body: layouts[0].body, template: "", layout: "Blank" });
 
   app.component("jf-new-skill", {
-    props: { agents: Array, scopes: Array, records: Array, template: String, friendly: Function, loading: Boolean, inventoryError: String, refreshInventory: Function },
-    emits: ["created", "ai"],
+    props: { agents: Array, scopes: Array, records: Array, template: String, friendly: Function, loading: Boolean, inventoryError: String, refreshInventory: Function, aiOn: Boolean, draftOpen: Boolean },
+    emits: ["created", "ai", "describe", "write"],
     data: () => ({ form: emptyForm(), selected: [], baseline: "", templates: [], templateGeneration: 0,
       templateLoading: false, previewGeneration: 0, previewTimer: null, preview: null, previewError: "",
       writing: false, checkingPlaces: false, outcomes: new Map(), removedWarnings: new Map(), submitError: "", placeStatus: "", finished: false,
-      starterBody: layouts[0].body, pendingStarter: null }),
+      starterBody: layouts[0].body, pendingStarter: null, pendingDraft: null }),
     computed: {
       name() { return this.form.name.trim(); },
       dirty() { return !this.finished && !!this.baseline && this.draftKey() !== this.baseline; },
@@ -48,7 +48,7 @@ window.Jackfield.register((app) => {
         return { name: this.name, description: this.form.description.trim(), body: this.form.body.replaceAll("{name}", this.name) };
       },
       payloadKey() { return this.payload ? JSON.stringify(this.payload) : ""; },
-      ready() { return !this.loading && !this.inventoryError && !this.writing && !this.checkingPlaces && !this.pendingStarter && this.targets.length > 0 && this.preview?.key === this.payloadKey; },
+      ready() { return !this.loading && !this.inventoryError && !this.writing && !this.checkingPlaces && !this.pendingStarter && !this.pendingDraft && this.targets.length > 0 && this.preview?.key === this.payloadKey; },
       submitLabel() {
         if (this.writing) return "Creating…";
         const count = this.targets.length;
@@ -83,6 +83,28 @@ window.Jackfield.register((app) => {
             await this.readTemplate(this.template, pristine);
           }
         } catch { if (generation === this.templateGeneration) this.submitError = "Stored templates couldn’t be read."; }
+      },
+      writeMyself() {
+        this.$emit("write");
+        this.$nextTick(() => this.$refs.name.focus());
+      },
+      /* A draft from the AI panel fills this form; typed text is replaced only after a yes. */
+      takeDraft(draft) {
+        if (this.form.name || this.form.description || this.form.body !== this.starterBody) {
+          this.pendingDraft = draft;
+          this.$nextTick(() => this.$refs.keepTyped.focus());
+        } else this.applyDraft(draft);
+      },
+      keepTyped() {
+        this.pendingDraft = null;
+        this.$nextTick(() => this.$refs.name.focus());
+      },
+      applyDraft(draft) {
+        this.templateGeneration++;
+        this.templateLoading = false;
+        this.pendingStarter = this.pendingDraft = null;
+        Object.assign(this.form, { name: draft.name, description: draft.description, body: draft.body, template: "", layout: "" });
+        this.$nextTick(() => this.$refs.name.focus());
       },
       chooseStarter(starter) {
         this.templateGeneration++;
@@ -238,6 +260,17 @@ window.Jackfield.register((app) => {
       <div class="jf-reader-body">
         <form id="jf-create-form" class="jf-reader-document" @submit.prevent="create">
           <fieldset :disabled="writing">
+            <div v-if="aiOn" class="jf-create-start" role="group" aria-label="How do you want to start?">
+              <button type="button" class="sm-btn" :aria-pressed="!draftOpen" @click="writeMyself">
+                <strong>Write it yourself</strong><small>Start from the default text or a stored template.</small></button>
+              <button type="button" class="sm-btn" :aria-pressed="draftOpen" :disabled="loading || !!inventoryError" @click="$emit('describe')">
+                <strong>Describe it, and AI drafts it</strong><small>You check the draft before anything is created.</small></button>
+            </div>
+            <div v-if="pendingDraft" class="jf-create-confirm" role="group" aria-label="Use the AI draft?">
+              <p>Replace what you typed with the AI draft?</p>
+              <button ref="keepTyped" type="button" class="sm-btn sm-btn--accent" @click="keepTyped">Keep what I typed</button>
+              <button type="button" class="sm-btn" @click="applyDraft(pendingDraft)">Use the draft</button>
+            </div>
             <label class="sm-label" for="nf-name">Name</label>
             <p class="sm-hint" id="jf-create-name-hint">The folder name every agent sees, like <b>explain-code</b>.</p>
             <input class="field" ref="name" id="nf-name" v-model="form.name" autocomplete="off" spellcheck="false"

@@ -839,6 +839,67 @@ async function takeStyleSnapshot(page, label) {
       assert(response.ok());
     }
   });
+  await test('New skill offers an AI draft as an equal choice and puts it in the form', async () => {
+    const endpoint = base + '/api/tracking';
+    const settings = url => url.pathname === '/api/ai/settings';
+    const draftUrl = url => url.pathname === '/api/ai/draft-skill';
+    const original = (await (await page.request.get(endpoint)).json()).settings;
+    const write = async enabled => {
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert(response.ok());
+    };
+    const configured = async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), configured:true}});
+    };
+    const drafted = async route => {
+      const {estimate, scope} = route.request().postDataJSON();
+      const run = {model:'mock-model', estimated_input_tokens:100};
+      await route.fulfill({json: estimate
+        ? {kind:'draft-skill', status:'estimate', scope, draft:null, egress:['The brief goes to the mock service.'], run}
+        : {kind:'draft-skill', status:'verified', scope, run, validation:{valid:true, issues:[]},
+          draft:{name:'release-notes', description:'Use when writing release notes.', body:'# release-notes\n\nList merged changes.'}}});
+    };
+    await page.route(settings, configured);
+    await page.route(draftUrl, drafted);
+    try {
+      await write(true);
+      await go('skills');
+      await Promise.all([
+        page.waitForResponse(response => new URL(response.url()).pathname === '/api/tracking'),
+        page.reload(),
+      ]);
+      await page.evaluate(() => { location.hash = '#/new'; });
+      const create = page.locator('.jf-create');
+      const name = create.getByLabel('Name', {exact:true});
+      const describe = create.getByRole('button', {name:/Describe it, and AI drafts it/});
+      await name.fill('typed-by-me');
+      await describe.click();
+      const panel = page.locator('.jf-ai-panel');
+      await panel.locator('#ai-draft-brief').fill('Write release notes.');
+      assert.equal(await describe.getAttribute('aria-pressed'), 'true');
+      await panel.getByRole('button', {name:'Check what will be sent'}).click();
+      await panel.getByRole('button', {name:'Send and verify draft'}).click();
+      await panel.getByRole('button', {name:'Use this draft in New skill'}).click();
+      await panel.waitFor({state:'detached'});
+      // Typed text stays until the person says to replace it, and no dialog opens over the page.
+      assert.equal(await name.inputValue(), 'typed-by-me');
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      await create.getByRole('button', {name:'Use the draft', exact:true}).click();
+      assert.equal(await name.inputValue(), 'release-notes');
+      assert.match(await create.getByLabel('Instructions', {exact:true}).inputValue(), /List merged changes/);
+      await create.getByRole('button', {name:'Cancel', exact:true}).click();
+      await page.getByRole('dialog', {name:/Discard/}).getByRole('button', {name:/Discard/}).click();
+      await page.waitForURL(url => url.hash === '#/skills');
+    } finally {
+      await page.unroute(settings, configured);
+      await page.unroute(draftUrl, drafted);
+      const current = await (await page.request.get(endpoint)).json();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
+      assert(response.ok());
+    }
+  });
   await test('AI dock opens from the Skills filter and the tool pages, and follows AI assist', async () => {
     const endpoint = base + '/api/tracking';
     const original = (await (await page.request.get(endpoint)).json()).settings;

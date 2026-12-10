@@ -173,6 +173,9 @@
 .jf-create #nf-name { width: 100%; }
 .jf-create-rules { list-style: none; padding: 0; color: var(--mute); }
 .jf-create-rules li { display: flex; align-items: center; gap: var(--space-2); }
+.jf-create-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); margin-block-end: var(--space-4); }
+.jf-create-start .sm-btn { display: grid; justify-items: start; align-content: start; gap: var(--space-1); height: auto; min-height: var(--touch); padding-block: var(--space-3); text-align: start; white-space: normal; }
+.jf-create-start small { font-size: var(--type-cell-size); font-weight: 400; }
 .jf-create-layouts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .jf-create-layouts .sm-btn { min-height: var(--touch); }
 .jf-create-template { display: grid; gap: var(--space-1); margin-block: var(--space-3); }

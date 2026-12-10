@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] New skill offers an AI draft beside writing it yourself; the draft fills the page's form (2026-12-10).
 - [x] A library skill's page shows its last test result and when it is out of date (2026-12-10).
 - [x] `webui --host ::1` starts on IPv6 loopback (2026-12-10). The default stays `127.0.0.1`.
 - [x] Deferred AI items (2026-12-10): a zero `max_cases` is refused everywhere, and a blank generated prompt no longer fails a trigger test.

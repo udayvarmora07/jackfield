@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — New skill offers an AI draft as an equal choice
+
+**[NOTE]** While AI assist is on, the New skill page opens with two choices: "Write it yourself" and "Describe it,
+and AI drafts it". The second opens the existing Draft a skill panel; a verified draft fills the page's own form
+instead of opening the old dialog, and replaces typed text only after a yes. Board TA-36 drew the brief inside the
+page; it uses the side panel, following the later rule that a page gets the dock. The "Create with AI or add
+metadata" button stays for the metadata fields.
+
 ## 2026-12-10 — The skill page shows the last test result
 
 **[NOTE]** The approved AI-in-context design (`designs/ai-in-context.md`, data sources decided 2026-11-30) had one

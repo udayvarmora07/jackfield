@@ -262,7 +262,8 @@
     <!-- ========== SKILLS ========== -->
     <jf-new-skill v-else-if="route.screen === 'new'" :key="route.template" ref="newSkill" :agents="createTargets" :scopes="scopes"
       :records="records" :template="route.template || ''" :friendly="friendly" :loading="loading" :inventory-error="loadError"
-      :refresh-inventory="refresh" @created="newSkillCreated($event)" @ai="openCreate($event)"></jf-new-skill>
+      :refresh-inventory="refresh" :ai-on="aiOn" :draft-open="aiPanel === 'ai-draft'" @created="newSkillCreated($event)" @ai="openCreate($event)"
+      @describe="openAiPanel('ai-draft')" @write="closeAiPanel()"></jf-new-skill>
     <!-- ========== SKILL (notebook) ========== -->
     <div v-else-if="route.page === 'skill'">
       <jf-not-found v-if="!skill && !edit" :route="route" :places="m.infos.length" :suggestion="missingSuggestion"></jf-not-found>

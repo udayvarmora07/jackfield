@@ -213,6 +213,12 @@ Jack.feature({
     },
     useDraft(draft) {
       if (!draft || typeof draft !== "object") return;
+      /* On the New skill page the draft lands in its form. A draft with metadata needs the dialog's fields. */
+      if (this.route.screen === "new" && this.$refs.newSkill && !Object.values(metadataOf(draft)).some(Boolean)) {
+        this.closeAiPanel();
+        this.$refs.newSkill.takeDraft(draft);
+        return;
+      }
       this.openCreate({
         scope: draft.scope, name: draft.name, description: draft.description, body: draft.body, ...metadataOf(draft),
       });
