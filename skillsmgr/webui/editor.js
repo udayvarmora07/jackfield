@@ -125,6 +125,11 @@ Jack.feature({
       if (!e || this.busy || !this.aiOn) return;
       this.openAiPanel("ai-improve", { target: { scope: e.copy.scope, name: e.name } });
     },
+    openTestDescription() {
+      const e = this.edit;
+      if (!e || this.busy || !this.aiOn) return;
+      this.openAiPanel("ai-trigger", { target: { scope: e.copy.scope, name: e.name } });
+    },
     useEditedDescription(text) {
       const e = this.edit;
       if (!e || typeof text !== "string" || !text.trim()) return;

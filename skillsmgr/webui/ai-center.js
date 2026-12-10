@@ -685,6 +685,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
         <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
         <p class="lede">Simulate which skill your configured model selects for a request, using an observed list of skill names and descriptions.</p>
         <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
+        <p v-if="descriptionUnsaved" class="tp-issue warn" role="note">The description in the editor has changes that are not saved. This test uses the saved description.</p>
         <section class="card tp-panel" aria-labelledby="ai-tt-h">
           <h2 id="ai-tt-h">Set up</h2>
           <div class="tp-set">

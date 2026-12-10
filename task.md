@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] "Improve with AI" on a skill's page and "Test this description" in the editor (2026-12-10).
 - [x] The skill page lists similar skills, and the "AI maintenance" box is gone (2026-12-10).
 - [x] New skill offers an AI draft beside writing it yourself; the draft fills the page's form (2026-12-10).
 - [x] A library skill's page shows its last test result and when it is out of date (2026-12-10).

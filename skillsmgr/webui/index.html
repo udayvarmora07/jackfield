@@ -287,6 +287,7 @@
         <div :inert="tableSheetOpen">
           <p id="doc-lead" class="jf-reader-lead doc-lead" :class="{ clamped: leadLong && !leadOpen }">{{ refCopy?.description || skill.description || (refCopy?.state === 'broken' ? 'Description unknown: this copy can’t be read.' : 'No description yet.') }}</p>
           <button type="button" class="link lead-more" v-if="leadLong" :aria-expanded="leadOpen" aria-controls="doc-lead" @click="leadOpen = !leadOpen">{{ leadOpen ? 'Show less' : 'Show the whole description' }}</button>
+          <button type="button" id="jf-improve-desc" class="sm-btn sm-btn--quiet" v-if="aiOnSkillPage && refCopy.state !== 'broken' && !refCopy.readOnly" @click="openAiPanel('ai-improve')">Improve with AI</button>
           <p v-if="readerPlaces.length" class="jf-reader-verdict">{{ readerVerdict }}</p>
           <section v-if="readerPlaces.length" class="jf-reader-places" aria-label="This skill in each place" ref="readerPlaces">
             <div v-for="place in readerPlaces" :key="place.id" :data-place="place.id">
@@ -459,6 +460,7 @@
                 <p class="ed-err" id="ed-err" v-if="editError"><ic name="bad" cls="i-s"></ic>{{ editError }}</p>
                 <p class="ed-hint num" v-else>{{ descCount }} / {{ descMax }}</p>
                 <p class="ed-ai" v-if="aiOn"><button type="button" id="ed-improve" class="btn btn-line btn-sm" :disabled="busy" :aria-controls="aiPanel && !aiPanelInColumn ? 'jf-ai-dock' : null" @click="openImproveWithAi()">Improve with AI</button>
+                  <button type="button" id="ed-test-desc" class="btn btn-line btn-sm" :disabled="busy" :aria-controls="aiPanel && !aiPanelInColumn ? 'jf-ai-dock' : null" @click="openTestDescription()">Test this description</button>
                   <span class="sm-hint">Proposes rewrites and tests each one. Choosing one fills this field; nothing is saved until you save.</span></p>
                 <details class="instance-metadata"><summary>Additional metadata</summary><div class="instance-fields"><label v-for="(label, field) in metadataFields" :key="field">{{ label }}<input class="field" v-model="edit.metadata[field]" :disabled="busy"></label></div></details>
                 <h2 class="ed-label">Content</h2>

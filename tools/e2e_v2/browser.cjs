@@ -3123,12 +3123,24 @@ async function takeStyleSnapshot(page, label) {
       await go('skill/same-everywhere');
       const welcome = page.getByRole('button', {name:'Show my skills'});
       if (await welcome.isVisible()) await welcome.click();
+      // The skill page offers the same step beside its description.
+      await page.locator('#jf-improve-desc').click();
+      await page.locator('.jf-ai-panel').getByRole('heading', {name:'Improve a description', exact:true}).waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('.jf-ai-panel').waitFor({state:'detached'});
       await page.getByRole('button', {name:'Edit', exact:true}).click();
       const field = page.locator('#ed-desc');
       await field.waitFor();
       const saved = await field.inputValue();
       // With unsaved changes in the field the panel says its proposals ignore them.
       await field.fill(saved + ' (draft)');
+      // The trigger test opens beside the editor and says it reads the saved text.
+      await page.locator('#ed-test-desc').click();
+      const testing = page.locator('.jf-ai-dock-host');
+      await testing.getByRole('heading', {name:'Trigger test', exact:true}).waitFor();
+      await testing.getByText('This test uses the saved description.', {exact:false}).waitFor();
+      await page.keyboard.press('Escape');
+      await testing.waitFor({state:'detached'});
       await page.locator('#ed-improve').click();
       const dock = page.locator('.jf-ai-dock-host');
       await dock.getByRole('heading', {name:'Improve a description', exact:true}).waitFor();

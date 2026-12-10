@@ -7,6 +7,13 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — The two remaining description buttons
+
+**[NOTE]** Checked the AI-in-context placement table against the app. Added the two missing entries: "Improve with
+AI" beside the description on a skill's page, and "Test this description" under the editor's description, which
+says it tests the saved text when the field has unsaved changes. Two placements have nothing to attach to, because
+the Quality report carries no long-skill or risk finding: "Shorten" and "Second opinion" on a Quality row.
+
 ## 2026-12-10 — Similar skills replaces the "AI maintenance" box
 
 **[NOTE]** The skill page now lists other skills whose names and descriptions read alike, from the same local report
