@@ -281,7 +281,7 @@ def load(data_dir: Path) -> tuple[dict, str, str | None]:
         return default_document(), "broken", f"It couldn't be read ({getattr(exc, 'strerror', None) or exc})."
     try:
         parsed = json.loads(raw)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         return default_document(), "broken", f"It isn't valid JSON (line {getattr(exc, 'lineno', '?')})."
     try:
         return normalize(parsed, strict=False), "ok", None

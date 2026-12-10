@@ -116,7 +116,7 @@ def porting_notes(data_dir: Path, payload: dict) -> dict:
 
 def _notes(answer, facts: list[dict]) -> dict:
     """Model notes that explain a listed fact; anything else is dropped and counted."""
-    ids = {f["id"] for f in facts}
+    ids = [f["id"] for f in facts]  # a list: a "fact" that is not text matches nothing
     raw = items(answer, "notes")
     notes = [{"fact": n["fact"], "explanation": clip(n.get("explanation"), 400),
               "suggestion": clip(n.get("suggestion"), 400)}

@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] Recheck (2026-12-10): wrong-typed input from requests, saved files and model answers is refused with a reason; the flaky browser test is fixed; the install and update reviews are checked with AI off.
 - [x] "Improve with AI" on a skill's page and "Test this description" in the editor (2026-12-10).
 - [x] The skill page lists similar skills, and the "AI maintenance" box is gone (2026-12-10).
 - [x] New skill offers an AI draft beside writing it yourself; the draft fills the page's form (2026-12-10).

@@ -72,7 +72,8 @@ def _opinion(item: dict, findings: list[dict], texts: dict[str, str]) -> tuple[d
     if not isinstance(index, int) or not 0 <= index < len(findings) or item.get("opinion") not in OPINIONS:
         return None, False
     opinion, path, quote = item["opinion"], item.get("file"), squash(item.get("quote"))
-    cited = path in texts and quote_in(quote, squash(texts[path]), 6)
+    # A list, not the dict: a "file" that is an object or array then just matches nothing.
+    cited = path in list(texts) and quote_in(quote, squash(texts[path]), 6)
     demoted = opinion == "likely-false-positive" and not cited
     row = opinion_row(index, findings[index], "unclear" if demoted else opinion, item.get("why"))
     if cited:

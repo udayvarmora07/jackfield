@@ -7,6 +7,21 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Recheck: wrong-typed input and a flaky browser test
+
+**[SPEC]** A value of the wrong type is refused with a reason, wherever it comes from. Sending bad input to every
+web route, to requests that follow an earlier step, to saved state files and to the AI features (with a fake model)
+found these answering "internal error": a non-text AI provider, tag operation or update target path; an AI settings
+file with a wrong-typed value; a non-text skill name or fact in a model's answer; a settings or tracking file, or a model answer, nested too deeply to read; and a
+model citing a file name that is not text. A wrong-typed value in the AI settings file is refused by name, like a
+file that is not JSON, so no default quietly replaces a spending cap or an endpoint.
+`tests/test_wrong_typed_input.py` fails on the old code and passes now.
+
+**[NOTE]** The browser flake of this morning (409, then about ten later failures) came from
+`waitForFunction` with an `async` predicate, which Playwright 1.61 treats as met at once, so the test's restore
+raced Undo's write. It now waits for that response, and a test keeps async predicates out of the suite. The
+install and update reviews are now checked in the browser with AI assist off and on.
+
 ## 2026-12-10 — Acceptance check of AI in context
 
 **[SPEC]** With AI assist off, no page, dialog or review offers an AI action. A sweep of every page and the 23 tool

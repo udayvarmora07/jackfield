@@ -96,19 +96,28 @@ UNTRUSTED_RULE = (
 )
 
 
-def extract_json(text: str):
-    if not isinstance(text, str):
-        raise AiError("the model returned no text", "ai-bad-output", 502)
+def _first_json(text: str):
+    """The first object or array in ``text``, or None."""
     decoder = json.JSONDecoder()
     for index, char in enumerate(text):
         if char in "{[":
             try:
-                value, _end = decoder.raw_decode(text, index)
+                return decoder.raw_decode(text, index)[0]
             except ValueError:
                 continue
-            return value
-    raise AiError("the model's answer was not JSON; try again or choose a stronger model",
-                  "ai-bad-output", 502)
+            except RecursionError:
+                break  # too deeply nested to read; retrying inside it would only repeat this
+    return None
+
+
+def extract_json(text: str):
+    if not isinstance(text, str):
+        raise AiError("the model returned no text", "ai-bad-output", 502)
+    value = _first_json(text)
+    if value is None:
+        raise AiError("the model's answer was not JSON; try again or choose a stronger model",
+                      "ai-bad-output", 502)
+    return value
 
 
 class AiRun:

@@ -90,20 +90,33 @@ def _settings_path(data_dir: Path) -> Path:
     return ai_dir(data_dir) / "settings.json"
 
 
+#: Refused by name rather than read as unset: a default must not quietly replace a cap or an endpoint.
+_STORED_TYPES = {"provider": str, "model": str, "base_url": str, "api_key": str,
+                 "max_run_tokens": (int, float), "max_day_tokens": (int, float)}
+
+
+def _typed_settings(data, path: Path) -> dict:
+    if not isinstance(data, dict):
+        return {}
+    wrong = [key for key, kind in _STORED_TYPES.items() if not isinstance(data.get(key), (kind, type(None)))]
+    if wrong:
+        raise AiError(f"AI settings have the wrong kind of value for {', '.join(wrong)}; fix or delete {path}",
+                      "ai-settings")
+    return data
+
+
 def _read_settings(data_dir: Path) -> dict:
     path = _settings_path(data_dir)
     try:
-        raw = path.read_text(encoding="utf-8")
+        data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
     except OSError as exc:
         raise AiError(f"cannot read AI settings: {exc.strerror or exc}", "ai-settings") from None
-    try:
-        data = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise AiError("AI settings file is not valid JSON; fix or delete "
                       f"{path}", "ai-settings") from None
-    return data if isinstance(data, dict) else {}
+    return _typed_settings(data, path)
 
 
 def _write_settings(data_dir: Path, data: dict) -> None:
@@ -265,7 +278,7 @@ def _kept_key(stored: dict, payload: dict, endpoint: str, fresh: bool, spec: dic
 
 def _merged_settings(stored: dict, payload: dict) -> dict:
     provider = payload.get("provider", stored.get("provider"))
-    if provider not in PROVIDERS:
+    if provider not in list(PROVIDERS):  # a list, so an object or array is refused, not a crash
         raise AiError(f"unknown provider {provider!r}; choose one of "
                       + ", ".join(PROVIDERS), "ai-settings")
     spec = PROVIDERS[provider]

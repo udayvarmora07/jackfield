@@ -146,7 +146,7 @@ def enrich_rows(rows: list[dict], catalog: dict | None = None, *, data_dir: str 
 
 
 def update_tags(data_dir: str | Path, names: list[str], operation: str, values: list[str]) -> dict:
-    if operation not in {"add", "remove", "replace"}:
+    if operation not in ("add", "remove", "replace"):
         raise CatalogError("tag operation must be add, remove, or replace")
     clean_names: set[str] = set()
     for name in names:

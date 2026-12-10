@@ -214,7 +214,7 @@ def _scope_store(data_dir: Path, scope: str):
 def _resolved(path: str | Path) -> Path:
     try:
         return Path(path).expanduser().resolve(strict=True)
-    except (OSError, RuntimeError, ValueError) as exc:
+    except (OSError, RuntimeError, TypeError, ValueError) as exc:
         raise SourceUpdateError("target-mismatch", "target path is not an observed directory") from exc
 
 

@@ -76,7 +76,7 @@ def _shorten(run: AiRun, chosen: list[dict]) -> dict:
     out = {}
     for item in items(answer, "shortened"):
         name, text = item.get("name"), item.get("description")
-        if name in limits and isinstance(text, str):
+        if name in list(limits) and isinstance(text, str):  # a list: a non-text name matches nothing
             text = re.sub(r"\s+", " ", text).strip()
             if 20 <= len(text) < len(limits[name]["current"]) and len(text) <= limits[name]["target"] + 40:
                 out[name] = text
