@@ -62,7 +62,7 @@ Jackfield name and mark. Their project sources are in `branding/jackfield/`.
   all 160 Chromium scenarios in CSS coverage mode against `24d3e8c`. Orca
   completed the F2 and T1 speech spot checks on Linux. New skill retry,
   tracking recovery, tracking form feedback and backup review were fixed.
-  Settings and What to track still have material design differences. S9,
+  The Settings and What to track design differences were fixed on 2026-12-09. S9,
   physical-device checks and the maintainer's five-task walkthrough remain
   open. [UX review](ux-review.md)
 

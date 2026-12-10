@@ -7,6 +7,12 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Outdated status notes corrected
+
+**[NOTE]** The security report and the threat model still called `SEC-10` open although `docs/13` records it fixed,
+and the redesign build notes still listed design differences in Settings and What to track that were fixed on
+2026-12-09. Documentation only.
+
 ## 2026-12-10 — `--host ::1` starts
 
 **[NOTE]** The loopback policy accepted `::1` and the refusal message offered it, but the server only opened IPv4
@@ -3446,7 +3452,7 @@ The suite now normalises two platform differences before any test runs
 
 **[?] Open items.** On Windows a reader that races an in-flight document
 replace can get a transient `PermissionError`; the writer now retries, readers
-do not. The external-scanner hook is not exercised against a fake tool on
+do not (reader retry added 2026-12-10). The external-scanner hook is not exercised against a fake tool on
 Windows. A `macos-latest` leg can sit queued and be cancelled; that is runner
 capacity, not a test result.
 
