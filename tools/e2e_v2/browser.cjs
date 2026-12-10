@@ -4199,7 +4199,7 @@ async function takeStyleSnapshot(page, label) {
     assert(!fs.existsSync(path.join(home,'.claude/settings.local.json')));
   });
   await test('V2 Workspace evidence and settings persist through navigation',async()=>{
-    await go('tools/workspaces');await page.getByLabel('Project path',{exact:true}).fill(root);await page.getByRole('button',{name:'Inspect project',exact:true}).click();
+    await go('tools/workspaces');await page.locator('summary', {hasText:'Enter a folder path'}).click();await page.getByLabel('Project path',{exact:true}).fill(root);await page.getByRole('button',{name:'Inspect project',exact:true}).click();
     await page.getByText(/Status: Outside managed roots/).waitFor();
     await go('tools/settings');await page.getByLabel('Theme',{exact:true}).selectOption('dark');
     await page.locator('.themebtn:visible').first().click();

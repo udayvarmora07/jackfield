@@ -106,6 +106,32 @@
     return { finding, tone, copies, label: label || fallback, say: (names.length && say) || finding.title,
       action: action || 'Open the skill', who: names.slice(0, 2).join(', ') + (names.length > 2 ? ' and more' : '') };
   };
+  /* One folder an agent reads, from its recorded rules and what is already loaded. */
+  const onDisk = (exists) => exists === true ? ['ok', 'Exists'] : exists === false ? ['off', 'Not there'] : ['off', 'Not checked'];
+  const scopeFolder = (root, scopes) => {
+    const found = scopes.find((s) => s.id === root.scope);
+    return { key: root.scope, path: found ? window.SkillsV2Model.homePath(found.path) : root.scope, kind: 'Your folder',
+      disk: onDisk(found?.exists), skills: found?.exists ? found.count : undefined };
+  };
+  const projectFolder = (relative, project) => {
+    const roots = project?.skills_roots || [];
+    if (!relative || !roots.length) return null;
+    const found = roots.find((r) => String(r.path).replace(/\\/g, '/').endsWith('/' + relative));
+    return { key: relative, path: project.name + '/' + relative, kind: 'Project ' + project.name, disk: onDisk(found?.exists) };
+  };
+  const agentFolder = (root, scopes, project) => {
+    if (root.scope) return scopeFolder(root, scopes);
+    if (root.absolute_path) return { key: root.absolute_path, path: root.absolute_path, kind: 'System folder', disk: onDisk() };
+    return projectFolder(root.relative_path, project);
+  };
+  const agentFolders = (adapters, scopes, project) => adapters.flatMap((adapter) => {
+    const rows = new Map();
+    for (const root of adapter.candidate_roots || []) {
+      const row = agentFolder(root, scopes, project);
+      if (row) rows.set(row.key, { ...row, agent: adapter.id, label: adapter.label });
+    }
+    return [...rows.values()];
+  });
   /* Settings holds the switches that turn a group back on, and recovery must stay reachable. */
   const SEVERITY = {error:'bad',warning:'warn',info:'info',unavailable:'off'};
   const alwaysAvailable = window.SkillsV2Model.toolAlwaysAvailable;
@@ -190,6 +216,12 @@
         }
         return [...sections, ['tp-diagnostics', 'Diagnostics']];
       },
+      folderRows(){
+        const w=this.workspace;if(!w)return [];
+        const name=String(this.project||w.project?.path||'').split(/[\\/]/).filter(Boolean).pop()||'folder';
+        return agentFolders(w.adapters||[],this.scopes||[],{...w.project,name});
+      },
+      projectChoices(){const current=this.project.trim();return [...new Set([...this.projectRoots,...(current?[current]:[])])];},
       findingRows(){return this.shownFindings.map(findingRow);},
       largestSkills(){return (this.quality?.largest_instances||[]).slice(0,3);},
       nameVerdict(){const n=this.checkName.trim();if(!n)return null;
@@ -569,6 +601,8 @@
       await this.task(async()=>{this.reportKind='validate';this.report=null;
       await this.read('/api/validate','report',{name:r.name,scope:r.scope})})},
       async validateNamed(){if(!this.validationName.trim())return;await this.task(async()=>{this.reportKind='validate';this.report=null;await this.read('/api/validate','report',{name:this.validationName.trim(),scope:this.validationScope});});},
+      pickProject(path){this.changeProject(path);return this.loadWorkspace();},
+      markFor(id,label){return window.SkillsV2Model.agentMark(id,label).mark;},
       async loadWorkspace(){if(this.loading.workspace)return;this.workspace=null;this.report=null;const workspace=await this.read('/api/workspaces'+(this.project.trim()?'?project='+enc(this.project.trim()):''),'workspace');if(workspace)this.projectRoots=workspace.managed_roots||[];},
       async explain(){this.reportKind='consumer';
       this.report=null;
@@ -1218,10 +1252,38 @@ ${scanPanel('(review.inspection||{}).external_scan')}
 
       <template v-else-if="page==='workspaces'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">Where each agent looks for skills, and what a given project folder adds. This is declared evidence — which copy an agent actually loads stays unknown.</p>
-        <p v-if="aiOn"><button type="button" class="btn btn-line btn-sm" @click="$emit('open-ai','ai-conflicts')">Check for contradictions</button></p>
-        ${projectPicker('loadWorkspace')}
+        <p class="lede">Every folder each agent reads skills from, for you and for one project at a time, and whether that folder is really there. This page only reads.</p>
+        <div class="tp-acts tp-where-head">
+          <label for="tp-where-project"><b>Project folder</b></label>
+          <select id="tp-where-project" class="field" :value="project.trim()" :disabled="loading.workspace" @change="pickProject($event.target.value)"><option value="">No project</option><option v-for="path in projectChoices" :key="path" :value="path">{{homePath(path)}}</option></select>
+          <button v-if="aiOn" type="button" class="sm-btn" @click="$emit('open-ai','ai-conflicts')">Check for contradictions</button>
+        </div>
+        <details class="tp-more"><summary>Enter a folder path</summary>
+          ${projectPicker('loadWorkspace')}
+        </details>
         <template v-if="workspace">
+          <section v-if="(workspace.project||{}).path || (workspace.project||{}).status!=='not-requested'" class="card tp-panel" aria-labelledby="tp-po-h">
+            <header class="tp-panel-h"><div><h2 id="tp-po-h">Project</h2><p class="tp-mono">{{(workspace.project||{}).path||'No path requested'}}</p></div><span :class="['pill', projectTone]">Status: {{human((workspace.project||{}).status)}}</span></header>
+            <ul class="tp-rows"><li v-for="root in ((workspace.project||{}).skills_roots||[])" :key="root.path" class="v2-tool-row"><span class="tp-mono">{{root.path}}</span><span :class="['pill', root.exists?'ok':'off']">{{root.exists?'Found':'Not present'}}</span></li></ul>
+          </section>
+          <table v-if="folderRows.length" class="tp-table tp-boxed tp-rowcards tp-where" role="table" aria-label="Folders each agent reads">
+            <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Agent</th><th role="columnheader" scope="col">Looks in</th><th role="columnheader" scope="col">Kind</th><th role="columnheader" scope="col">On disk</th><th role="columnheader" scope="col">Skills</th><th role="columnheader" scope="col">Actually loaded</th></tr></thead>
+            <tbody role="rowgroup"><tr role="row" v-for="row in folderRows" :key="row.agent+'|'+row.key">
+              <td role="cell"><span class="agm" :data-a="markFor(row.agent,row.label)" aria-hidden="true"></span> <b>{{row.label}}</b></td>
+              <td role="cell"><code class="tp-mono">{{row.path}}</code></td>
+              <td role="cell">{{row.kind}}</td>
+              <td role="cell"><span :class="['pill', row.disk[0]]">{{row.disk[1]}}</span></td>
+              <td role="cell" class="num"><span class="tp-cell-label">Skills: </span>{{row.skills ?? '—'}}</td>
+              <td role="cell"><span class="tp-cell-label">Actually loaded: </span><span class="pill off">Unknown</span></td>
+            </tr></tbody>
+          </table>
+          <div class="card tp-mini"><h2 class="tp-eyebrow">Why “Unknown”?</h2><p class="tp-big">Only the agent itself knows which skills it loaded in a session. Jackfield reads folders and settings, so it says what it saw and never guesses the rest.</p></div>
+        </template>
+        <p v-else-if="!loading.workspace" class="tp-acts"><button type="button" class="sm-btn" @click="loadWorkspace">Retry workspaces</button></p>
+        <details class="tp-more tp-options">
+          <summary>Details: the rules Jackfield follows for each agent</summary>
+          <div class="tp-options-body">
+            <template v-if="workspace">
           <section class="card tp-panel discovery-evidence" aria-labelledby="tp-discovery-h">
             <header><h2 id="tp-discovery-h">Skill discovery evidence</h2><p class="tp-fine">Compare an inventoried skill with each consumer's recorded folder rules. Matching a root does not prove the consumer loads it.</p></header>
             <label class="tp-field" for="tp-discovery-name">Skill name<input id="tp-discovery-name" class="field tp-mono" v-model.trim="discoveryName" list="tp-discovery-names" autocomplete="off" spellcheck="false" placeholder="Choose an inventoried skill"></label>
@@ -1236,34 +1298,31 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               </li></ul>
             </template>
           </section>
-          <section v-if="(workspace.project||{}).path || (workspace.project||{}).status!=='not-requested'" class="card tp-panel" aria-labelledby="tp-po-h">
-            <header class="tp-panel-h"><div><h2 id="tp-po-h">Project</h2><p class="tp-mono">{{(workspace.project||{}).path||'No path requested'}}</p></div><span :class="['pill', projectTone]">Status: {{human((workspace.project||{}).status)}}</span></header>
-            <ul class="tp-rows"><li v-for="root in ((workspace.project||{}).skills_roots||[])" :key="root.path" class="v2-tool-row"><span class="tp-mono">{{root.path}}</span><span :class="['pill', root.exists?'ok':'off']">{{root.exists?'Found':'Not present'}}</span></li></ul>
-          </section>
           <section class="tp-sec" aria-labelledby="tp-ad-h">
             <div class="tp-sec-h"><h2 id="tp-ad-h">Agents and their skill folders</h2></div>
             <ul class="tp-rows">
               <li v-for="adapter in workspace.adapters||[]" :key="adapter.id" class="tp-adapter">
                 <div class="v2-tool-row">
                   <span class="tp-row-main"><strong>{{adapter.label}}</strong><small v-if="adapter.reload">Picks up changes: {{adapter.reload}}</small></span>
-                  <span class="tp-acts"><span v-if="adapter.status==='verified'" class="pill ok"><ic name="ok"></ic>Verified</span><span :class="['pill', precedenceTone(adapter)]" :title="(adapter.precedence||{}).notes"><ic :name="precedenceTone(adapter)==='ok'?'ok':'info'"></ic>{{precedenceLabel(adapter)}}</span><button class="btn btn-line btn-sm" @click="consumer=adapter.id;explain()">Explain</button></span>
+                  <span class="tp-acts"><span v-if="adapter.status==='verified'" class="pill ok"><ic name="ok"></ic>Verified</span><span :class="['pill', precedenceTone(adapter)]" :title="(adapter.precedence||{}).notes"><ic :name="precedenceTone(adapter)==='ok'?'ok':'info'"></ic>{{precedenceLabel(adapter)}}</span><button type="button" class="sm-btn" @click="consumer=adapter.id;explain()">Explain</button></span>
                 </div>
                 <details class="tp-more"><summary>Folders and notes</summary><p v-if="(adapter.precedence||{}).notes" class="tp-fine">{{(adapter.precedence||{}).notes}}</p><p v-for="(root,i) in adapter.candidate_roots" :key="i" class="tp-mono tp-fine">{{root.absolute_path||root.relative_path||root.scope||'unknown'}}</p></details>
               </li>
             </ul>
           </section>
-        </template>
-        <p v-else class="tp-acts"><button class="btn btn-soft" @click="loadWorkspace">Retry workspaces</button></p>
-        <form class="tp-inline tp-gap" @submit.prevent="explain">
-          <label class="tp-field">Consumer to explain <select class="field" v-model="consumer" required><option value="" disabled>Choose an agent</option><option v-for="a in (workspace&&workspace.adapters)||[]" :key="a.id" :value="a.id">{{a.label}}</option></select></label>
-          <button class="btn btn-soft" :disabled="!consumer">Explain consumer</button>
-        </form>
-        <section v-if="report" class="card tp-panel" aria-live="polite" aria-labelledby="tp-wr-h">
-          <header class="tp-panel-h"><div><h2 id="tp-wr-h">{{reportTitle}}</h2><p v-if="report.explain && report.explain.resolution">Resolution: {{human(report.explain.resolution)}}</p></div></header>
-          <p v-if="report.degraded && report.degraded.length" class="tp-fine">Incomplete evidence: {{report.degraded.map(d=>human(d.section||d)).join(', ')}}.</p>
-          <p v-for="(issue,i) in (report.issues||[])" :key="i">{{human(issue.level||issue.severity)}} · {{issue.message||issue}}</p>
-          <details class="tp-more" open><summary>Report details</summary><pre>{{pretty(report)}}</pre></details>
-        </section>
+            </template>
+          <form class="tp-inline tp-gap" @submit.prevent="explain">
+            <label class="tp-field">Consumer to explain <select class="field" v-model="consumer" required><option value="" disabled>Choose an agent</option><option v-for="a in (workspace&&workspace.adapters)||[]" :key="a.id" :value="a.id">{{a.label}}</option></select></label>
+            <button class="btn btn-soft" :disabled="!consumer">Explain consumer</button>
+          </form>
+          <section v-if="report" class="card tp-panel" aria-live="polite" aria-labelledby="tp-wr-h">
+            <header class="tp-panel-h"><div><h2 id="tp-wr-h">{{reportTitle}}</h2><p v-if="report.explain && report.explain.resolution">Resolution: {{human(report.explain.resolution)}}</p></div></header>
+            <p v-if="report.degraded && report.degraded.length" class="tp-fine">Incomplete evidence: {{report.degraded.map(d=>human(d.section||d)).join(', ')}}.</p>
+            <p v-for="(issue,i) in (report.issues||[])" :key="i">{{human(issue.level||issue.severity)}} · {{issue.message||issue}}</p>
+            <details class="tp-more" open><summary>Report details</summary><pre>{{pretty(report)}}</pre></details>
+          </section>
+          </div>
+        </details>
       </template>
 
       <template v-else-if="page==='settings'">
