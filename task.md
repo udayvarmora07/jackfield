@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] The skill page lists similar skills, and the "AI maintenance" box is gone (2026-12-10).
 - [x] New skill offers an AI draft beside writing it yourself; the draft fills the page's form (2026-12-10).
 - [x] A library skill's page shows its last test result and when it is out of date (2026-12-10).
 - [x] `webui --host ::1` starts on IPv6 loopback (2026-12-10). The default stays `127.0.0.1`.

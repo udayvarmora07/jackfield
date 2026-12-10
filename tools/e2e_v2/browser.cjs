@@ -2789,7 +2789,6 @@ async function takeStyleSnapshot(page, label) {
     await page.getByText('Folder locations and source updates', {exact:true}).click();
     const codex = page.locator('.folder-paths > div').filter({has:page.getByText('Codex', {exact:true})});
     assert.equal(await codex.locator('code').innerText(), path.dirname(file('.codex', 'majority-minor')));
-    await page.getByText('AI maintenance', {exact:true}).click();
     const trigger = page.getByRole('button', {name:'Test a prompt or trace'});
     await trigger.click();
     const dialog = page.getByRole('dialog', {name:/^Why didn.t this skill run\?$/});
@@ -2846,7 +2845,6 @@ async function takeStyleSnapshot(page, label) {
   });
   await test('Porting notes and risk findings run with AI off', async () => {
     await go('skill/sole-copy');
-    await page.getByText('AI maintenance', {exact:true}).click();
     await page.getByRole('button', {name:'Check agent compatibility'}).click();
     const skill = page.getByLabel('Skill', {exact:true});
     await skill.waitFor();
@@ -2985,7 +2983,6 @@ async function takeStyleSnapshot(page, label) {
       await go('skill/majority-minor');
       const welcome = page.getByRole('button', {name:'Show my skills'});
       if (await welcome.isVisible()) await welcome.click();
-      await page.getByText('AI maintenance', {exact:true}).click();
       const trigger = page.getByRole('button', {name:'Test a prompt or trace'});
       await trigger.click();
       const dialog = page.getByRole('dialog', {name:/^Why didn.t this skill run\?$/});
@@ -3376,8 +3373,8 @@ async function takeStyleSnapshot(page, label) {
       await go('skill/same-everywhere');
       const welcome = page.getByRole('button', {name:'Show my skills'});
       if (await welcome.isVisible()) await welcome.click();
-      await page.getByText('AI maintenance', {exact:true}).click();
-      await page.getByRole('button', {name:'Check for overlap', exact:true}).click();
+      await page.getByRole('heading', {name:'Similar skills', exact:true}).waitFor();
+      await page.getByRole('button', {name:'Ask AI to judge', exact:true}).click();
       await page.locator('.jf-ai-panel').getByRole('heading', {name:'Overlap check', exact:true}).waitFor();
       assert.equal(await page.locator('.jf-ai-panel select[aria-label="First skill"]').inputValue(), 'same-everywhere');
       // With AI assist off there is no map, but Settings keeps the AI service visible (board TA-39):

@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Similar skills replaces the "AI maintenance" box
+
+**[NOTE]** The skill page now lists other skills whose names and descriptions read alike, from the same local report
+Needs attention reads (no model call), with "Ask AI to judge" and "Find more with AI" while AI assist is on. The old
+"AI maintenance" box is gone, as the AI-in-context design asked: "Test a prompt or trace" and "Check agent
+compatibility" moved into Testing; collection overlap is under Needs attention and profile suggestions on Profiles.
+With AI assist off these actions are hidden; Add to agent still shows the porting facts.
+
 ## 2026-12-10 — New skill offers an AI draft as an equal choice
 
 **[NOTE]** While AI assist is on, the New skill page opens with two choices: "Write it yourself" and "Describe it,

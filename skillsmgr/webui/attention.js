@@ -25,7 +25,7 @@ Jack.feature({
     attentionHintKey() { this.loadAttentionHints(); },
   },
   data() {
-    return { attentionSkipped: [], attentionFixed: [], attentionChoice: null, attentionCompare: "", attentionError: "", attentionHints: null };
+    return { attentionSkipped: [], attentionFixed: [], attentionChoice: null, attentionCompare: "", attentionError: "", attentionHints: null, attentionHintsError: false };
   },
   computed: {
     attentionItems() {
@@ -37,7 +37,28 @@ Jack.feature({
     },
     /* Things worth a look rather than fixing, found on this computer with no AI: pairs of skills whose
      * names and descriptions read alike, and Claude Code's skill list running past its estimated budget. */
-    attentionHintKey() { return this.route.page === "inbox" && this.checkedAt ? String(this.checkedAt) : ""; },
+    attentionHintKey() {
+      const wanted = this.route.page === "inbox" || (this.route.page === "skill" && !this.route.screen);
+      return wanted && this.checkedAt ? String(this.checkedAt) : "";
+    },
+    /* Other skills whose text reads like the one on the page, from the same report. */
+    readerSimilar() {
+      const report = this.attentionHints;
+      if (!report) return null;
+      const name = this.route.name, found = new Map();
+      for (const finding of report.findings || []) {
+        const pair = finding.instances || [];
+        if (finding.category !== "near-duplicate" || pair.length !== 2 || !pair.some((x) => x.name === name)) continue;
+        const other = pair.find((x) => x.name !== name);
+        const match = Math.round((Number(finding.evidence?.similarity) || 0) * 100);
+        if (!other || found.get(other.name)?.match >= match) continue;
+        const shared = (finding.evidence?.shared_description_tokens || []).slice(0, 5).map(String);
+        found.set(other.name, { name: other.name, match, href: Router.skillHref(other.name),
+          why: `${match}% text match` + (shared.length ? `; descriptions share ${shared.join(", ")}` : "") });
+      }
+      return { rows: [...found.values()].sort((a, b) => b.match - a.match),
+        partial: (report.degraded || []).some((x) => x.section === "near-duplicate") };
+    },
     attentionLooks() {
       const report = this.attentionHints;
       if (!report) return [];
@@ -183,10 +204,14 @@ Jack.feature({
       if (!key) return;
       try {
         const envelope = await api("/api/doctor?scope=all&hygiene=1");
-        if (key === this.attentionHintKey) this.attentionHints = envelope.hygiene || null;
+        if (key !== this.attentionHintKey) return;
+        this.attentionHints = envelope.hygiene || null;
+        this.attentionHintsError = !this.attentionHints;
       } catch (error) {
         /* The hints are extras: without them the list shows only what needs fixing. */
-        if (key === this.attentionHintKey) this.attentionHints = null;
+        if (key !== this.attentionHintKey) return;
+        this.attentionHints = null;
+        this.attentionHintsError = true;
       }
     },
     /* The free evidence for one "worth a look" item, and the AI step that goes with it. */

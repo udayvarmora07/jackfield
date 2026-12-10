@@ -510,6 +510,24 @@ class BodyLazyLoadTests(unittest.TestCase):
             + BODY_CONTEXT_JS +
             f"return (async()=>{{{body}}})();")
 
+    def test_similar_skills_list_each_other_skill_once_with_its_closest_match(self):
+        out = self._app("""
+        const C=ctx.options.computed;
+        const pair=(a,b,similarity,tokens=[])=>({category:'near-duplicate',instances:[{name:a},{name:b}],
+          evidence:{similarity,shared_description_tokens:tokens}});
+        const report={findings:[pair('mine','far',0.3),pair('close','mine',0.5,['review','diff']),
+          pair('mine','close',0.4),pair('other','pair',0.9),{category:'oversized',instances:[{name:'mine'}]}],
+          degraded:[{section:'near-duplicate'}]};
+        const of=(name,hints)=>C.readerSimilar.call({attentionHints:hints,route:{name}});
+        return {mine:of('mine',report),none:of('mine',{findings:[]}),unread:of('mine',null),
+          keys:['inbox','skill','skills'].map(page=>C.attentionHintKey.call({route:{page},checkedAt:7}))};""")
+        self.assertEqual(["close", "far"], [row["name"] for row in out["mine"]["rows"]])
+        self.assertEqual("50% text match; descriptions share review, diff", out["mine"]["rows"][0]["why"])
+        self.assertTrue(out["mine"]["partial"])
+        self.assertEqual({"rows": [], "partial": False}, out["none"])
+        self.assertIsNone(out["unread"])
+        self.assertEqual(["7", "7", ""], out["keys"])
+
     def test_a_copy_without_a_body_is_not_an_empty_document(self):
         out = _node(HELPERS + """
         const strip=(r)=>{const c={...r};delete c.body;return c;};

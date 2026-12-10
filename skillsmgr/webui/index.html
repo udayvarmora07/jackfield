@@ -383,6 +383,22 @@
                   <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global' && readerTests?.summary?.canRun !== false" @click="openAiPanel('ai-evals')">Does it help?</button>
                   <button type="button" class="btn btn-line btn-sm" v-if="refCopy.scope === 'global' && readerTests?.summary?.canRun !== false" @click="openAiPanel('ai-ablate')">Does it still earn its place?</button>
                   <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-explain')">Second opinion on risk</button>
+                  <button type="button" class="btn btn-line btn-sm" @click="openAiDiagnosis()">Test a prompt or trace</button>
+                  <button type="button" class="btn btn-line btn-sm" v-if="refCopy.state === 'on'" @click="openAiPanel('ai-port')">Check agent compatibility</button>
+                </div>
+              </section>
+              <section v-if="refCopy" aria-labelledby="jf-similar-h">
+                <h2 class="sm-cap" id="jf-similar-h">Similar skills</h2>
+                <template v-if="readerSimilar">
+                  <p v-for="other in readerSimilar.rows" :key="other.name" class="jf-reader-hint"><a :href="other.href" translate="no">{{ other.name }}</a> · {{ other.why }}</p>
+                  <p v-if="!readerSimilar.rows.length" class="jf-reader-hint">No text matches among your skills.</p>
+                  <p v-if="readerSimilar.partial" class="jf-reader-hint">The check stopped early, so there may be more.</p>
+                </template>
+                <p v-else-if="attentionHintsError" class="jf-reader-hint">Couldn't check for similar skills.</p>
+                <p v-else class="jf-reader-hint">Checking…</p>
+                <div class="tp-acts" v-if="aiOnSkillPage">
+                  <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-overlap')">Ask AI to judge</button>
+                  <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find more with AI</button>
                 </div>
               </section>
               <section>
@@ -413,9 +429,6 @@
                   <code v-if="c.record.path || c.path" translate="no">{{ c.record.path || c.path }}</code>
                   <button type="button" class="btn btn-line btn-sm" v-if="!c.readOnly && c.record.addressable !== false && agentOf(c.scope).writable && c.state !== 'link'" @click="openSource(c.record)">Review local update</button>
                 </div>
-              </details></div>
-              <div v-if="refCopy"><details class="paths"><summary>AI maintenance</summary>
-                <div class="tp-acts"><button type="button" class="btn btn-line btn-sm" @click="openAiDiagnosis()">Test a prompt or trace</button><button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find related skills</button><button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-overlap')">Check for overlap</button><button type="button" class="btn btn-line btn-sm" v-if="refCopy.state === 'on'" @click="openAiPanel('ai-port')">Check agent compatibility</button><a class="tp-link" href="#/advanced/ai-overlap">Check collection overlap</a><a class="tp-link" href="#/advanced/ai-profile">Suggest a project profile</a></div>
               </details></div>
               <details><summary>Permanent removal</summary><p class="sub">Deletes selected copies without trash or Undo.</p><button type="button" class="btn btn-danger btn-sm" @click="openPermanentDelete()">Delete permanently</button></details>
             </aside>

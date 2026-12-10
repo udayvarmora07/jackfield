@@ -680,7 +680,7 @@
     ["Edit with AI, Improve with AI", [["A skill’s editor"]]],
     ["Shorten, trigger test, Does it help?, Does it earn its place?", [["A skill’s page: Size and Testing"]]],
     ["Ask your library", [["Skills, when the filter finds nothing", "#/skills"]]],
-    ["Overlap check", [["Needs attention", "#/attention"], ["A skill’s page: Check for overlap"]]],
+    ["Overlap check", [["Needs attention", "#/attention"], ["A skill’s page: Similar skills"]]],
     ["Fit the listing budget", [["Quality", "#/advanced/quality"], ["Needs attention", "#/attention"]]],
     ["Explain risk findings", [["Quality", "#/advanced/quality"], ["A skill’s page"]]],
     ["Suggest a profile", [["Profiles", "#/advanced/profiles"], ["Add project", "#/settings/tracking/add-project"]]],

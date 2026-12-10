@@ -1008,16 +1008,17 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   folders. A partial result lists each confirmed write, keeps those files and
   requires checking uncertain destinations before another attempt.
 - “Why isn’t it running?” shows what the app observed on disk and in settings.
-  Agent runtime loading stays Unknown. Prompt simulations and trace review are
-  available under the reader’s AI maintenance disclosure. While AI assist is
-  tracked, the reader also shows Shorten with AI under Size and a Testing
-  section (trigger test, Does it help?, Does it still earn its place?, Second
-  opinion on risk); the middle two are offered for library copies only.
+  Agent runtime loading stays Unknown. While AI assist is tracked, the reader
+  shows Shorten with AI under Size and a Testing section (trigger test, Does it
+  help?, Does it still earn its place?, Second opinion on risk, Test a prompt or
+  trace, Check agent compatibility); the middle two are offered for library
+  copies only, show the last saved result and need usable cases. Similar skills
+  lists local text matches and, with AI assist, offers to judge them.
   Each opens the existing tool in the AI side panel beside the skill, with the
   skill chosen. The panel keeps the page address, takes focus, closes on Escape
   or when the page changes, and returns focus to the button; the tools keep
-  their connection check, preview and review. With AI assist off, the
-  disclosure's buttons open the tool's Advanced page instead. On other pages
+  their connection check, preview and review. With AI assist off, the reader's
+  AI actions are hidden. On other pages
   the same panel is a dock (the page moves aside above 900px; below it a modal
   sheet): Skills offers "Ask AI which skill fits" when a filter finds nothing
   or reads like a question, Quality offers "Fit with AI" when over the listing
