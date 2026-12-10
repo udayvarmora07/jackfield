@@ -560,6 +560,29 @@ Jack.feature({
         }
       }
     },
+    /* The same facts before "Make these match": one agent, several skills, read one at a time. */
+    async loadBatchFacts(d) {
+      const batch = d.batchFacts;
+      for (const item of batch.pending) {
+        try {
+          const r = await post("/api/ai/porting-notes", { scope: item.scope, name: item.name, target: batch.agent, local_only: true });
+          if (this.dialog !== d) return;
+          batch.checked += 1;
+          if (r.facts?.length) batch.rows.push({ name: item.name, record: item.record, facts: r.facts });
+        } catch (error) {
+          if (this.dialog !== d) return;
+          batch.failed += 1;
+          // An agent with no key list refuses every skill: stop asking and show no section.
+          if (!batch.checked && batch.failed === 3) break;
+        }
+      }
+      batch.done = true;
+    },
+    openBatchAi(index) {
+      const d = this.dialog, row = d?.batchFacts?.rows[index];
+      if (!row || !this.aiOn) return;
+      d.aiDrawer = { tool: "ai-port", heading: "Explain the changes", target: row.record, seed: d.batchFacts.agent, agent: "", focusId: "batch-explain-" + index };
+    },
     /* The AI step opens as a drawer inside this same dialog, so there is still one dialog and its own buttons stay in view. */
     openShareAi(id) {
       const d = this.dialog;

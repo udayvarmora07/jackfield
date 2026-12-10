@@ -9,6 +9,8 @@ const Router = Jack.router;
 const { join, validName } = Model;
 
 const TABLE_WORDS = Model.squareLabels;
+// "Make these match" can cover hundreds of skills; the agent-specific facts are checked for the first few.
+const BATCH_FACTS_LIMIT = 20;
 const tableKey = (name, id) => name + ":" + id;
 const columnScopes = (column) => column.scopes || [column.id];
 const oneColumnCopy = (row, column) => {
@@ -401,12 +403,15 @@ Jack.feature({
       const effects = choices.filter((choice) => changesFileState(choice.source, choice.copy));
       this.openDialog({ title: "Make these match in " + agent.name + "?", names: choices.map((choice) =>
         choice.row.name + (changesFileState(choice.source, choice.copy) ? " — skill file will be " + copyFileState(choice.source) : "")),
-        namesLabel: "See all " + choices.length + " skills", confirm: "Make these match",
-        lines: [choices.length + " copies will match their reference versions. Existing folders go to Trash.",
+        namesLabel: "See " + this.plural(choices.length, "skill"), confirm: "Make these match",
+        lines: [this.plural(choices.length, "copy will match its reference version", "copies will match their reference versions") + ". Existing folders go to Trash.",
           ...(effects.length ? ["The list shows the on/off state for " + this.plural(effects.length, "new or changed skill file") + "."] : []),
           ...(choices.length < names.length ? ["Only rows with an eligible reference and destination are included."] : [])],
         onConfirm: () => this.change("copy", { sources: choices.map((s) => s.source), originals, scopes: columnScopes(agent),
-          keys: choices.map((s) => tableKey(s.row.name, id)), message: this.plural(choices.length, "copy", "copies") + " changed in " + agent.name + "." }) });
+          keys: choices.map((s) => tableKey(s.row.name, id)), message: this.plural(choices.length, "copy", "copies") + " changed in " + agent.name + "." }),
+        batchFacts: { agent: id, label: agent.name, total: choices.length, checked: 0, failed: 0, done: false, rows: [],
+          pending: choices.slice(0, BATCH_FACTS_LIMIT).map((s) => ({ name: s.row.name, scope: s.source.scope, record: Vue.markRaw(s.source.record) })) } });
+      this.loadBatchFacts(this.dialog);
     },
   },
 });

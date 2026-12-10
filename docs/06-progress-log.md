@@ -7,6 +7,18 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Acceptance check of AI in context
+
+**[SPEC]** With AI assist off, no page, dialog or review offers an AI action. A sweep of every page and the 23 tool
+pages found "Edit with AI" in the editor and "Create with AI" on New skill; reading the code found the same gap in
+the install review, the update review and the Needs attention comparison. All five now follow the switch. Needs
+attention's AI button is no longer primary. "Make these match" now lists what the target agent does not document
+before you confirm, for the first 20 skills, with "Explain with AI" in the dialog drawer.
+
+**[NOTE]** Checked in Chrome with AI on and off: the Make these match dialog (also its drawer) and the Needs
+attention comparison. Not checked: a live model run, and the install and update reviews were not opened with AI off
+(a source-level test guards their switch). The same dialog no longer says "1 copies".
+
 ## 2026-12-10 — Screenshot check of the new AI entry points
 
 **[NOTE]** Looked at the skill page, New skill and the editor at 1440 px light and 390 px dark against a temporary

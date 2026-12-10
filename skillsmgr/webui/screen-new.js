@@ -311,7 +311,7 @@ window.Jackfield.register((app) => {
             </div>
             <textarea class="sm-textarea sm-textarea--file" ref="body" id="nf-body" rows="8" v-model="form.body" :disabled="templateLoading"></textarea>
             <button type="button" class="sm-btn sm-btn--quiet" :disabled="loading || !!inventoryError"
-              @click="$emit('ai', { name: form.name, description: form.description, body: form.body, scope: selected[0] })">Create with AI or add metadata<svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+              @click="$emit('ai', { name: form.name, description: form.description, body: form.body, scope: selected[0] })">{{ aiOn ? 'Create with AI or add metadata' : 'Add metadata' }}<svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
           </fieldset>
         </form>
         <aside class="jf-reader-details jf-create-preview" aria-label="What will be created">

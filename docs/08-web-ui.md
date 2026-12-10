@@ -1017,8 +1017,8 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   Each opens the existing tool in the AI side panel beside the skill, with the
   skill chosen. The panel keeps the page address, takes focus, closes on Escape
   or when the page changes, and returns focus to the button; the tools keep
-  their connection check, preview and review. With AI assist off, the reader's
-  AI actions are hidden. On other pages
+  their connection check, preview and review. With AI assist off, no page,
+  dialog or review offers an AI action; Settings keeps the switch. On other pages
   the same panel is a dock (the page moves aside above 900px; below it a modal
   sheet): Skills offers "Ask AI which skill fits" when a filter finds nothing
   or reads like a question, Quality offers "Fit with AI" when over the listing
@@ -1026,7 +1026,8 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   takes the AI step as a drawer inside itself instead: Add to another agent
   lists what changes in each ticked agent (`POST /api/ai/porting-notes` with
   `local_only`, no AI), and "Explain with AI" opens `jf-ai-panel` with
-  `embedded` beside it. Escape closes the drawer, then the dialog. The Why
+  `embedded` beside it. Make these match lists the same facts for its one
+  target agent (first 20 skills). Escape closes the drawer, then the dialog. The Why
   didn't it run dialog opens the trigger test the same way ("Test this
   description"). Profiles ("Suggest from a project") and Add project (two
   optional steps once the folder checks out) open the dock with the folder

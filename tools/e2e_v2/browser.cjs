@@ -749,6 +749,16 @@ async function takeStyleSnapshot(page, label) {
       ]);
       await page.getByRole('button', {name:'Edit', exact:true}).waitFor();
       assert.equal(await action.count(), 0);
+      // The editor and New skill offer no AI either while the switch is off.
+      await page.getByRole('button', {name:'Edit', exact:true}).click();
+      await page.locator('.ed-area').waitFor();
+      assert.equal(await action.count(), 0);
+      await page.goto(base + '/#/new');
+      await page.getByRole('button', {name:'Add metadata', exact:true}).click();
+      const create = page.getByRole('dialog', {name:'New skill'});
+      await create.waitFor();
+      assert.equal(await create.getByText('Create with AI', {exact:true}).count(), 0);
+      await page.keyboard.press('Escape');
     } finally {
       const current = await (await page.request.get(endpoint)).json();
       const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings, tool_groups:original.tool_groups}});
@@ -3937,7 +3947,7 @@ async function takeStyleSnapshot(page, label) {
     try {
       for (const [i, filename] of additions.entries()) {
         fs.mkdirSync(path.dirname(filename));
-        fs.writeFileSync(filename, `---\nname: ${name}\ndescription: Exercise partial sync.\n---\n${i === 1 ? secondBefore : 'Reference.'}\n`);
+        fs.writeFileSync(filename, `---\nname: ${name}\ndescription: Exercise partial sync.\nallowed-tools: Read\n---\n${i === 1 ? secondBefore : 'Reference.'}\n`);
       }
       const secondBytes = fs.readFileSync(additions[1]);
       await page.route(endpoint, async route => {
@@ -3958,7 +3968,17 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('checkbox', {name:`Select ${name}`}).check();
       await page.getByLabel('Destination').selectOption('codex');
       await page.getByRole('button', {name:'Make these match in Codex'}).click();
-      await page.getByRole('dialog').getByRole('button', {name:'Make these match',exact:true}).click();
+      // Before confirming, the dialog says what the target agent does not document, and AI is a drawer inside it.
+      const confirm = page.getByRole('dialog');
+      await confirm.getByRole('heading', {name:'What changes in Codex'}).waitFor();
+      await confirm.getByText('does not document the `allowed-tools` key').waitFor();
+      const explain = confirm.getByRole('button', {name:`Explain with AI: ${name}`});
+      await explain.click();
+      await page.locator('#dialog-drawer').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('#dialog-drawer').waitFor({state:'detached'});
+      assert(await explain.evaluate(element => element === document.activeElement));
+      await confirm.getByRole('button', {name:'Make these match',exact:true}).click();
       const toast = page.locator('.toast').filter({hasText:'1 copies changed. 1 could not be changed.'});
       await toast.waitFor();
       assert.notDeepEqual(fs.readFileSync(target), before);

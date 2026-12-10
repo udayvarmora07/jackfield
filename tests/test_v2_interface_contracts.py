@@ -510,6 +510,16 @@ class BodyLazyLoadTests(unittest.TestCase):
             + BODY_CONTEXT_JS +
             f"return (async()=>{{{body}}})();")
 
+    def test_review_time_ai_pieces_follow_the_ai_assist_switch(self):
+        # These show only inside a review or comparison, where a page sweep with AI off does not reach them.
+        found = 0
+        for name, tag in (("tool-center.js", "ai-briefing"), ("tool-center.js", "ai-compare"), ("ui-doc.js", "ai-copy-brief")):
+            source = (ROOT / "skillsmgr" / "webui" / name).read_text(encoding="utf-8")
+            for element in re.findall(rf"<{tag}\s[^>]*>", source):
+                found += 1
+                self.assertRegex(element, r'v-if="ai(On|Available)\b', name)
+        self.assertEqual(4, found)
+
     def test_similar_skills_list_each_other_skill_once_with_its_closest_match(self):
         out = self._app("""
         const C=ctx.options.computed;

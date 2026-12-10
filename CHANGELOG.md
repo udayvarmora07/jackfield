@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Added
 
+- "Make these match" lists what the target agent does not document before you confirm (found on this
+  computer, first 20 skills), with "Explain with AI" for each skill when AI assist is on.
 - "Improve with AI" beside a skill's description, and "Test this description" in the editor.
 - A skill's page lists similar skills found on this computer; its "AI maintenance" box is gone and those
   actions sit under Testing.
@@ -52,6 +54,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- With AI assist off, the editor, New skill, the install and update reviews and the Needs attention
+  comparison no longer offer AI actions, and Needs attention's AI button is no longer the main button.
 - `webui --host ::1` starts instead of failing with an address family error.
 - Windows: opening a skill while it is being saved no longer reports it as
   unreadable, and waiting for another Jackfield process no longer sleeps in

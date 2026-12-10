@@ -8,6 +8,7 @@ window.Jackfield.register((app) => {
       fromLabel: { type: String, required: true },
       toLabel: { type: String, required: true },
       reload: { type: Function, required: true },
+      aiAvailable: { type: Boolean, default: false },
     },
     data() { return { unified: false, retrying: false }; },
     computed: {
@@ -63,7 +64,7 @@ window.Jackfield.register((app) => {
           </li>
         </ul>
         <p v-if="preview.omitted" class="compare-status">Showing the first {{ preview.rows.length }} rows. {{ preview.omitted }} more rows omitted.</p>
-        <ai-copy-brief :rows="preview.rows" :from-label="fromLabel" :to-label="toLabel"></ai-copy-brief>
+        <ai-copy-brief v-if="aiAvailable" :rows="preview.rows" :from-label="fromLabel" :to-label="toLabel"></ai-copy-brief>
       </template>
     </section>`,
   });

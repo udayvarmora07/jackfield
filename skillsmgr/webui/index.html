@@ -471,7 +471,7 @@
                   </div>
                   <span class="ed-tools" role="group" aria-label="Markdown formatting" v-if="edit.tab === 'write'">
                     <button type="button" aria-label="Heading" title="Heading" @click="insertText('## ')">H</button><button type="button" title="Bullet list" @click="insertText('- ')">Bullet list</button><button type="button" title="Numbered list" @click="insertText('1. ')">Numbered list</button><button type="button" aria-label="Bold" title="Bold" @click="wrapText('**')"><b>B</b></button></span>
-                  <button type="button" class="btn btn-line btn-sm" v-if="edit.tab === 'write'" :disabled="busy || !edit.copy.hash" @click="openAiEdit()">Edit with AI</button>
+                  <button type="button" class="btn btn-line btn-sm" v-if="aiOn && edit.tab === 'write'" :disabled="busy || !edit.copy.hash" @click="openAiEdit()">Edit with AI</button>
                 </div>
                 <template v-if="edit.tab === 'write'"><label class="sr-only" for="ed-body">Instructions</label><textarea class="ed-area" id="ed-body" ref="edbody" spellcheck="true" v-model="edit.body" :disabled="busy"></textarea></template>
                 <div class="doc" style="margin-top:20px" v-else v-html="renderDoc(edit.body)"></div>
@@ -583,7 +583,7 @@
           <p :class="formErrors.desc ? 'ed-err' : 'ed-hint'" id="legacy-nf-dhint" style="text-align:left">{{ formErrors.desc || 'Start with “Use this when…”.' }}</p>
           <label class="ed-label" for="legacy-nf-scope">Create it in</label>
           <select class="field" id="legacy-nf-scope" v-model="dialog.form.scope" style="width:100%"><option v-for="a in createTargets" :key="a.id" :value="a.id">{{ a.name }}</option></select>
-          <details v-if="dialog.author" class="instance-metadata">
+          <details v-if="dialog.author && aiOn" class="instance-metadata">
             <summary>Create with AI</summary>
             <label class="ed-label" for="legacy-nf-brief">What should the skill do?</label>
             <textarea class="field instance-create-body" id="legacy-nf-brief" rows="3" maxlength="10000" v-model="dialog.author.brief"></textarea>
@@ -671,6 +671,27 @@
             </div>
           </section>
         </template></template>
+        <section class="share-facts" v-if="dialog.batchFacts && (!dialog.batchFacts.done || dialog.batchFacts.checked)" aria-labelledby="batch-facts-h">
+          <h3 id="batch-facts-h">What changes in {{ dialog.batchFacts.label }}</h3>
+          <div v-for="(row, index) in dialog.batchFacts.rows" :key="row.name">
+            <p><strong translate="no">{{ row.name }}</strong></p>
+            <ul>
+              <li v-for="fact in row.facts" :key="fact.id">
+                <template v-if="fact.kind === 'frontmatter'">{{ fact.detail }}.</template>
+                <template v-else>It mentions <code translate="no">{{ fact.detail }}</code>.<small v-if="fact.line" class="share-line" translate="no">{{ fact.line }}</small></template>
+              </li>
+            </ul>
+            <div class="share-ask" v-if="aiOn">
+              <button type="button" :id="'batch-explain-' + index" class="btn btn-line btn-sm" aria-controls="dialog-drawer" :aria-label="'Explain with AI: ' + row.name"
+                :aria-expanded="dialog.aiDrawer?.focusId === 'batch-explain-' + index ? 'true' : 'false'" @click="openBatchAi(index)">Explain with AI</button>
+            </div>
+          </div>
+          <p v-if="!dialog.batchFacts.done" role="status">Checking {{ plural(dialog.batchFacts.pending.length, 'skill') }}…</p>
+          <template v-else>
+            <p v-if="!dialog.batchFacts.rows.length">Nothing in the skills checked is specific to {{ dialog.batchFacts.label }}.</p>
+            <p class="sm-hint">Found on this computer. No AI was used.<template v-if="dialog.batchFacts.total > dialog.batchFacts.pending.length"> Checked the first {{ dialog.batchFacts.pending.length }} of {{ dialog.batchFacts.total }} skills.</template><template v-if="dialog.batchFacts.failed"> {{ plural(dialog.batchFacts.failed, 'skill') }} couldn’t be checked.</template></p>
+          </template>
+        </section>
       </div>
       <div class="dlg-f" v-if="dialog.createDiscard">
         <button type="button" class="btn btn-line" ref="keepCreateDraft" @click="keepCreateDraft()">Keep editing</button>
@@ -678,7 +699,7 @@
       </div>
       <div class="dlg-f" v-else-if="!dialog.commands"><button type="button" class="btn btn-line" @click="closeDialog()">{{ dialog.cancel || 'Cancel' }}</button>
         <button type="button" :class="['btn', dialog.danger ? 'btn-danger' : 'btn-ink']" v-if="dialog.confirm" :disabled="busy || dialog.templateLoading || (dialog.picks && !dialog.chosen.length) || (dialog.form && !!formInvalid)" @click="confirmDialog()">{{ busy ? 'Working…' : dialog.confirm }}</button></div>
-      <jf-ai-panel v-if="dialog.aiDrawer && aiOn" id="dialog-drawer" class="dlg-drawer" :key="dialog.aiDrawer.tool + '|' + dialog.aiDrawer.seed" :tool="dialog.aiDrawer.tool" :heading="dialog.aiDrawer.heading" :embedded="true"
+      <jf-ai-panel v-if="dialog.aiDrawer && aiOn" id="dialog-drawer" class="dlg-drawer" :key="dialog.aiDrawer.tool + '|' + dialog.aiDrawer.focusId" :tool="dialog.aiDrawer.tool" :heading="dialog.aiDrawer.heading" :embedded="true"
         :target="dialog.aiDrawer.target" :seed="dialog.aiDrawer.seed" :records="records" :scopes="scopes" @close="closeAiDrawer()" @changed="refresh()"></jf-ai-panel>
     </jf-sheet>
   </div>

@@ -105,7 +105,7 @@ window.Jackfield.register((app) => {
               <li v-for="line in detail.look.evidence" :key="line">{{ line }}</li>
             </ul>
             <p class="sm-hint">Found on this computer from the files. No AI was used.</p>
-            <button v-if="aiAvailable && detail.look.ask" type="button" class="sm-btn sm-btn--primary jf-attention-ask"
+            <button v-if="aiAvailable && detail.look.ask" type="button" class="sm-btn jf-attention-ask"
               :disabled="disabled" @click="$emit('ask-ai', detail.look.ask)">{{ detail.look.ask.label }}</button>
             <div class="jf-attention-actions">
               <button v-if="!detail.skipped" type="button" class="sm-btn" :disabled="disabled" @click="$emit('skip')">Skip for now</button>
@@ -141,7 +141,7 @@ window.Jackfield.register((app) => {
                   <option v-for="pair in detail.comparePairs" :key="pair.id" :value="pair.id">{{ pair.label }}</option>
                 </select>
               </label>
-              <copy-comparison v-if="detail.comparisonEvidence" :evidence="detail.comparisonEvidence"
+              <copy-comparison v-if="detail.comparisonEvidence" :evidence="detail.comparisonEvidence" :ai-available="aiAvailable"
                 from-label="Current target" to-label="Selected version" :reload="() => $emit('retry-comparison')"></copy-comparison>
               <div v-if="detail.readError" class="jf-attention-error">
                 <p role="alert">{{ detail.readError }}</p>
