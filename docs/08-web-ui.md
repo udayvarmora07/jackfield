@@ -879,7 +879,10 @@ the skill document text, not supporting files. The skill reader shows its
 selected path and reports when an explicitly selected copy disappears. Its
 replacement review uses the exact reading and comparison copies when the
 square can address both. Other pairs remain available to read and compare,
-with a link to Needs attention for supported replacement reviews.
+with a link to Needs attention for supported replacement reviews. On Skill
+copies, selecting two copies of one skill offers **Compare**, the same view with
+its AI explanation; changing the selection closes it, and writing still goes
+through the page's reviewed actions.
 
 In Trash & backups, **Review restore** shows the selected agent trash entry's scope,
 saved time, copy number where needed, and the saved folder path before sending

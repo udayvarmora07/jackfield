@@ -429,6 +429,7 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
 .instance-bar { margin: 16px 0; color: var(--mute); font-size: var(--fs-small); }
 .instance-selection { padding: 16px; background: var(--raise); border-radius: var(--radius-md); margin: 16px 0; }
 .instance-selection .instance-actions { margin-top: 12px; }
+.v2-instances .copy-compare { margin: 16px 0; }
 .instance-list { padding: 0 24px; }
 .instance-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--line); }
 .instance-row:last-child { border: 0; }

@@ -6,9 +6,9 @@
   const exact = (r) => ({ name: r.name, scope: r.scope, path: r.path || r.physical_path || "", physical_path: r.physical_path || r.path || "" });
 
   const LibraryTools = {
-    props: { records: Array, scopes: Array, catalog: Object },
+    props: { records: Array, scopes: Array, catalog: Object, compareEvidence: Function, readCopies: Function, aiAvailable: Boolean },
     emits: ["changed", "catalog-changed", "inspect", "source", "removed"],
-    data() { return { selected: [], cap: 200, busy: false, error: "", result: null, notice: "", operation: "", frozen: [], excluded: [], plan: null, reviewed: null, targets: [], force: false, tags: "", tagOperation: "add", profile: "", profileChoice: "", profileBase: null, opener: null, sequence: 0, query: "", scopeFilter: "all", tagFilter: "" }; },
+    data() { return { comparing: null, selected: [], cap: 200, busy: false, error: "", result: null, notice: "", operation: "", frozen: [], excluded: [], plan: null, reviewed: null, targets: [], force: false, tags: "", tagOperation: "add", profile: "", profileChoice: "", profileBase: null, opener: null, sequence: 0, query: "", scopeFilter: "all", tagFilter: "" }; },
     computed: {
       rows() {
         const seen = new Set(), query = this.query.trim().toLowerCase();
@@ -24,11 +24,23 @@
       shown() { return this.rows.slice(0, this.cap); },
       selectedRows() { const ids = new Set(this.selected); return (this.records || []).filter(r => ids.has(key(r))); },
       hidden() { const ids = new Set(this.rows.map(key)); return this.selected.filter(id => !ids.has(id)).length; },
+      /* Two selected copies of one skill can be read side by side. */
+      comparable() {
+        const copies = [...new Map(this.selectedRows.map(r => [key(r), r])).values()];
+        return copies.length === 2 && copies[0].name === copies[1].name ? copies.map(exact) : null;
+      },
+      comparison() { return this.comparing ? this.compareEvidence(this.comparing) : null; },
       writableScopes() { return (this.scopes || []).filter(s => s.writable); },
       syncAmbiguous() { return this.operation === "sync" && new Set(this.frozen.map(r => r.name)).size !== this.frozen.length; },
     },
+    watch: { selected() { this.comparing = null; } },
     methods: {
       ...window.SkillsV2Model.scopeMethods,
+      compare() {
+        this.comparing = this.comparable;
+        this.readCopies(this.comparing);
+        this.$nextTick(() => this.$el.querySelector(".copy-compare h3")?.focus());
+      },
       key,
       readOnly(r) { return window.SkillManagerDomain.observeRecord(r).readOnly; },
       writable(r) { const observed=window.SkillManagerDomain.observeRecord(r);return r.addressable !== false && !observed.linkEscape && !observed.readOnly && this.writableScopes.some(s => s.id === r.scope); },
@@ -101,7 +113,8 @@
         <div class="instance-filters"><label>Find a skill<input class="field" type="search" v-model="query"></label><label>Location<select class="field" v-model="scopeFilter"><option value="all">All locations</option><option v-for="scope in scopes" :key="scope.id" :value="scope.id">{{scopeLabel(scope.id)}}</option></select></label><label>Tag<select aria-label="Tag" class="field" v-model="tagFilter"><option value="">All tags</option><option value="__untagged">Untagged</option><option v-for="tag in tagOptions" :key="tag" :value="'tag:' + tag">{{tag}}</option></select></label></div>
         <p class="state-note" v-if="notice" role="status">{{notice}}</p>
         <div class="instance-bar"><button type="button" class="btn btn-line btn-sm" @click="selectShown">Select shown copies</button><span>{{ shown.length }} of {{ rows.length === 1 ? '1 copy' : rows.length + ' copies' }} shown</span></div>
-        <div class="instance-selection" v-if="selected.length"><b>{{ plural(selected.length, 'exact copy', 'exact copies') }} selected</b><span v-if="hidden">, {{ hidden }} hidden by filters</span><div class="instance-actions"><button class="btn btn-line btn-sm" v-for="op in ['enable','disable','sync','remove','tags','profile']" :key="op" @click="begin(op)">{{ {enable:'Enable',disable:'Disable',sync:'Sync',remove:'Move to trash',tags:'Edit tags',profile:'Save as profile'}[op] }}</button><button class="btn btn-soft btn-sm" @click="selected=[]">Clear selection</button></div></div>
+        <div class="instance-selection" v-if="selected.length"><b>{{ plural(selected.length, 'exact copy', 'exact copies') }} selected</b><span v-if="hidden">, {{ hidden }} hidden by filters</span><div class="instance-actions"><button type="button" class="btn btn-line btn-sm" v-if="comparable" @click="compare">Compare</button><button class="btn btn-line btn-sm" v-for="op in ['enable','disable','sync','remove','tags','profile']" :key="op" @click="begin(op)">{{ {enable:'Enable',disable:'Disable',sync:'Sync',remove:'Move to trash',tags:'Edit tags',profile:'Save as profile'}[op] }}</button><button class="btn btn-soft btn-sm" @click="selected=[]">Clear selection</button></div></div>
+        <copy-comparison v-if="comparison" :evidence="comparison" from-label="First copy" to-label="Second copy" :reload="() => readCopies(comparing, true)" :ai-available="aiAvailable"></copy-comparison>
         <div class="instance-results card" v-if="result" role="status"><h2 class="h2">Batch results</h2><p>{{ result.partial || result.partial_failure ? 'Some targets failed. Successful changes remain in place.' : 'The operation finished. Review each target below.' }}</p><ul><li v-for="(r,i) in result.results || []" :key="i"><b>{{ r.name || r.target?.name }} · {{ r.scope || r.target?.scope }}</b> — {{ r.result === 'already-set' ? 'Already set; no change' : r.status }}<span v-if="r.error"> · {{ r.error }}</span><span v-if="r.result && r.result !== 'already-set'"> · {{ typeof r.result === 'string' ? r.result : JSON.stringify(r.result) }}</span></li></ul><button class="btn btn-line btn-sm" @click="result=null">Dismiss results</button></div>
         <div class="instance-list card"><article class="instance-row" v-for="r in shown" :key="key(r)"><label><input type="checkbox" :value="key(r)" v-model="selected" :disabled="!selectable(r) || !writable(r)"><span><b>{{r.name}}</b><small>{{scopeLabel(r.scope)}}<span v-if="readOnly(r)"> · linked copy is read-only</span><span v-else-if="!writable(r)"> · file writes unavailable</span></small><code>{{r.physical_path || r.path}}</code><span class="instance-tags"><span v-for="tag in tagsFor(r)" :key="tag">{{tag}}</span></span></span></label><div class="instance-actions"><span class="pill">{{fileState(r)}}</span><span class="pill bad" v-if="needsReview(r)">Document needs review</span><button type="button" class="btn btn-line btn-sm" @click="$emit('inspect',r)">Open</button><button type="button" class="btn btn-line btn-sm" :disabled="!writable(r)" @click="$emit('source',r)">Review update</button></div></article><p class="state-note" v-if="!rows.length">No exact copies match these filters.</p></div>
         <button class="btn btn-line" v-if="rows.length>shown.length" @click="cap+=200">Show {{Math.min(200,rows.length-shown.length)}} more copies</button>

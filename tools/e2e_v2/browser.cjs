@@ -4943,6 +4943,51 @@ async function takeStyleSnapshot(page, label) {
       }
     }
   });
+  await test('Skill copies compares two copies of one skill side by side', async () => {
+    const endpoint = base + '/api/tracking';
+    const read = async () => (await page.request.get(endpoint)).json();
+    const write = async enabled => {
+      const current = await read();
+      const response = await page.request.put(endpoint, {headers:{Origin:base}, data:{...current.settings,
+        revision:current.revision, tool_groups:{...current.settings.tool_groups, 'ai-assist':enabled}}});
+      assert.equal(response.status(), 200, await response.text());
+    };
+    const before = await read();
+    const name = 'compare-copies';
+    const places = ['global', 'claude-code'];
+    try {
+      for (const scope of places) {
+        const created = await page.request.post(base + '/api/skills?scope=' + scope, {headers:{Origin:base}, data:{name,
+          description:'Use this to compare two copies.', body:'Shared step.\nOnly in ' + scope + '.'}});
+        assert.equal(created.status(), 201, await created.text());
+      }
+      for (const on of [true, false]) {
+        await write(on);
+        await page.goto(base + '/#/advanced/instances');
+        await Promise.all([
+          page.waitForResponse(response => new URL(response.url()).pathname === '/api/tracking'),
+          page.reload(),
+        ]);
+        await page.getByLabel('Find a skill').fill(name);
+        const boxes = page.locator('.instance-row').filter({hasText:name}).getByRole('checkbox');
+        const compare = page.getByRole('button', {name:'Compare', exact:true});
+        await boxes.nth(0).check();
+        assert.equal(await compare.count(), 0, 'one copy has nothing to compare with');
+        await boxes.nth(1).check();
+        await compare.click();
+        const view = page.getByRole('region', {name:'Document comparison'});
+        for (const scope of places) await view.getByText('Only in ' + scope + '.').waitFor();
+        assert.equal(await view.getByText('Explain changes with AI').count(), on ? 1 : 0, `AI ${on}`);
+        await boxes.nth(1).uncheck();
+        await view.waitFor({state:'detached'});
+      }
+    } finally {
+      await write(before.settings.tool_groups['ai-assist']);
+      for (const scope of places) {
+        await page.request.delete(base + '/api/skills/' + name + '?scope=' + scope + '&purge=1', {headers:{Origin:base}, data:{}});
+      }
+    }
+  });
   await test('Advanced lists tools and retains its search after opening one',async()=>{
     await page.setViewportSize(PHONE);
     await go('advanced');

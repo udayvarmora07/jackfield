@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Added
 
+- On Skill copies, select two copies of one skill and choose "Compare" to read them side by side, with
+  "Explain changes with AI" while AI assist is on.
 - The Quality page's findings for a long skill and a weak description offer "Shorten with AI" and
   "Improve with AI" for that copy.
 - "Make these match" lists what the target agent does not document before you confirm (found on this

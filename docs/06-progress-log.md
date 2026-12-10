@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Compare two copies on Skill copies
+
+**[SPEC]** Selecting exactly two copies of one skill offers "Compare". It shows the existing document comparison
+(`SKILL.md` only) with "Explain changes with AI" while AI assist is on, and closes when the selection changes. Copies
+the page can't select (linked or read-only) can't be compared from here. No new route, command or Store method.
+
+**[NOTE]** Board `TA-45` also draws "Use this version everywhere" buttons; the page's reviewed Sync already does that.
+Three tests that still waited only 5 seconds for an HTTP answer now wait 30, as the two that timed out on loaded
+Windows runners already do. Those two were slow requests rather than hangs, and had been raised after failing.
+
 ## 2026-12-10 — Quality findings offer their AI step
 
 **[SPEC]** A `context-over-limit` finding offers "Shorten with AI" and an `activation-description` finding

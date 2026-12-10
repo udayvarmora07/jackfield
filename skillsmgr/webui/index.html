@@ -36,7 +36,7 @@
         <p class="state-note err" role="alert" v-if="catalogError">Tags and profiles are unavailable: {{catalogError}} <button class="btn btn-line btn-sm" @click="loadCatalog()">Retry</button></p>
         <p v-if="loadError" class="state-note err" role="alert">Could not read skill copies: {{loadError}} <button type="button" class="btn btn-line btn-sm" @click="refresh()">Try again</button></p>
         <p v-else-if="!m" class="state-note" role="status">Reading skill copies…</p>
-        <library-tools v-else :records="records" :scopes="scopes" :catalog="catalog" @changed="refresh()" @catalog-changed="catalogChanged($event)" @inspect="openRecord($event)" @source="openSource($event)" @removed="removedBatch($event)"></library-tools>
+        <library-tools v-else :records="records" :scopes="scopes" :catalog="catalog" :compare-evidence="copyRowsEvidence" :read-copies="readCopyRows" :ai-available="aiOn" @changed="refresh()" @catalog-changed="catalogChanged($event)" @inspect="openRecord($event)" @source="openSource($event)" @removed="removedBatch($event)"></library-tools>
       </template>
     </tool-center>
     <jf-skills-screen v-else-if="route.page === 'skills' && route.screen !== 'new'" :rows="tableRows" :agents="tableColumns"

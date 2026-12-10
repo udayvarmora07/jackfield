@@ -431,6 +431,13 @@ Jack.feature({
       if (this.tableHero && this.tableMode) return this.ensureBodies(this.tableComparisonCopies);
       return undefined;
     },
+    /* Skill copies names inventory rows; documents are read through the model's copies. */
+    copiesFor(rows) {
+      const all = this.modelCopies();
+      return rows.map((row) => all.find((c) => c.scope === row.scope && c.name === row.name && c.path === row.physical_path));
+    },
+    copyRowsEvidence(rows) { const pair = this.copiesFor(rows); return pair.every(Boolean) ? this.comparisonEvidence(pair) : null; },
+    readCopyRows(rows, fresh = false) { return this.ensureBodies(this.copiesFor(rows), { fresh }); },
     comparisonEvidence(pair) {
       if (!pair) return null;
       const copies = pair.map((copy) => ({
