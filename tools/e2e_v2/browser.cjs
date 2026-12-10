@@ -4429,18 +4429,20 @@ async function takeStyleSnapshot(page, label) {
       await go('advanced');
       await page.getByRole('link',{name:/^Skill copies/}).click();
       await page.getByRole('heading',{name:'Skill copies',exact:true}).waitFor();
-      await page.getByLabel('Find a skill').fill(name);
+      await page.getByLabel('Filter by name, agent or tag').fill(name);
       const rows = page.locator('.instance-row').filter({hasText:name});
       assert.equal(await rows.count(),2);
+      await page.locator('summary', {hasText:'More filters'}).click();
       await page.getByLabel('Tag',{exact:true}).selectOption('__untagged');
       assert.equal(await rows.count(),2);
       await page.getByLabel('Tag',{exact:true}).selectOption('');
       const linked = rows.filter({hasText:'linked copy is read-only'}), writable = rows.filter({hasNotText:'linked copy is read-only'});
       assert(await linked.getByRole('checkbox').isDisabled());
-      assert(await linked.getByRole('button',{name:'Review update'}).isDisabled());
+      assert.equal(await page.getByRole('button',{name:'Review update'}).count(),0);
       assert(await writable.getByRole('checkbox').isEnabled());
       await writable.getByRole('checkbox').check();
-      await page.getByRole('button',{name:'Edit tags'}).click();
+      await page.getByRole('button',{name:'Review update',exact:true}).waitFor();
+      await page.getByRole('button',{name:'Tags…',exact:true}).click();
       await page.getByLabel('Tags, separated by commas').fill('browser-tag, __untagged');
       await page.getByRole('button',{name:'Update tags'}).click();
       await page.locator('.instance-tags').getByText('browser-tag',{exact:true}).first().waitFor();
@@ -4451,7 +4453,7 @@ async function takeStyleSnapshot(page, label) {
       await page.getByLabel('Tag',{exact:true}).selectOption('__untagged');
       assert.equal(await rows.count(),0);
       await page.getByLabel('Tag',{exact:true}).selectOption('');
-      await page.getByRole('button',{name:'Save as profile'}).click();
+      await page.getByRole('button',{name:'Save as profile…'}).click();
       let profilePosts = 0;
       const countProfilePost = request => { if (request.url().endsWith('/api/catalog/profiles') && request.method() === 'POST') profilePosts++; };
       page.on('request', countProfilePost);
@@ -4466,7 +4468,7 @@ async function takeStyleSnapshot(page, label) {
       assert.equal((await saved).status(),200);
       const catalog = await (await page.request.get(base+'/api/catalog')).json();
       assert(catalog.profiles['browser-profile'].skills.includes(name));
-      await page.getByRole('button',{name:'Save as profile'}).click();
+      await page.getByRole('button',{name:'Save as profile…'}).click();
       assert.equal(await page.getByLabel('Choose a profile').locator('option[value="browser-profile"]').count(),1);
       await page.getByLabel('Choose a profile').selectOption('browser-existing');
       const merged = page.waitForResponse(r => r.url().endsWith('/api/catalog/profiles') && r.request().method() === 'POST');
@@ -4477,7 +4479,7 @@ async function takeStyleSnapshot(page, label) {
       assert.deepEqual(afterMerge.native,{off:['sole-copy']});
       assert.deepEqual(afterMerge.skills.sort(),[name,'sole-copy'].sort());
       assert.deepEqual(afterMerge.targets.sort(),['agents','claude-code'].sort());
-      await page.getByRole('button',{name:'Save as profile'}).click();
+      await page.getByRole('button',{name:'Save as profile…'}).click();
       await page.getByLabel('Choose a profile').selectOption('browser-existing');
       const changed = await page.request.post(base+'/api/catalog/profiles',{data:{...afterMerge,name:'browser-existing',description:'Changed elsewhere',expected_profile:afterMerge}});
       assert(changed.ok(),await changed.text());
@@ -4487,10 +4489,10 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('dialog').getByRole('alert').waitFor();
       assert.equal((await (await page.request.get(base+'/api/catalog')).json()).profiles['browser-existing'].description,'Changed elsewhere');
       await page.getByRole('dialog').getByRole('button',{name:'Cancel'}).click();
-      await page.getByRole('button',{name:'Move to trash',exact:true}).click();
-      const dialog = page.getByRole('dialog',{name:'Review moving to trash'});
+      await page.getByRole('button',{name:'Move to Trash…',exact:true}).click();
+      const dialog = page.getByRole('dialog',{name:'Move 1 copy to Trash?'});
       await dialog.getByText(/cop(?:y|ies) reviewed/).waitFor();
-      await dialog.getByRole('button',{name:'Move to trash'}).click();
+      await dialog.getByRole('button',{name:'Move to Trash',exact:true}).click();
       const undo = page.locator('.toast').getByRole('button',{name:'Undo'}).last();
       await undo.waitFor();
       assert(!fs.existsSync(owner));
@@ -4513,7 +4515,7 @@ async function takeStyleSnapshot(page, label) {
       await requested;
       const copy = page.locator('.instance-row').filter({hasText:'sole-copy'}).first();
       await copy.getByRole('checkbox').check();
-      await page.getByRole('button',{name:'Save as profile'}).click();
+      await page.getByRole('button',{name:'Save as profile…'}).click();
       await page.getByLabel('Profile name').fill('stale-read-profile');
       const saved = page.waitForResponse(r => r.url().endsWith('/api/catalog/profiles') && r.request().method() === 'POST');
       await page.getByRole('button',{name:'Save profile',exact:true}).click();
@@ -5039,7 +5041,7 @@ async function takeStyleSnapshot(page, label) {
           page.waitForResponse(response => new URL(response.url()).pathname === '/api/tracking'),
           page.reload(),
         ]);
-        await page.getByLabel('Find a skill').fill(name);
+        await page.getByLabel('Filter by name, agent or tag').fill(name);
         const boxes = page.locator('.instance-row').filter({hasText:name}).getByRole('checkbox');
         const compare = page.getByRole('button', {name:'Compare', exact:true});
         await boxes.nth(0).check();
@@ -5182,7 +5184,7 @@ async function takeStyleSnapshot(page, label) {
             if (route.endsWith('profiles')) await tool.getByRole('button',{name:'New profile',exact:true}).click();
             if (route.endsWith('instances')) {
               await tool.locator('.instance-row input:not(:disabled)').first().check();
-              await tool.getByRole('button',{name:'Sync',exact:true}).click();
+              await tool.getByRole('button',{name:'Copy to…',exact:true}).click();
             }
             const controls = tool.locator('button, select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), textarea, label:has(input[type=checkbox]), label:has(input[type=radio])');
             let checked = 0;
@@ -6635,11 +6637,11 @@ async function takeStyleSnapshot(page, label) {
           }
           if (route === 'advanced/instances') {
             await page.locator('.instance-row input:not(:disabled)').first().check();
-            for (const operation of ['Enable','Disable','Sync','Move to trash','Edit tags','Save as profile']) {
+            for (const operation of ['Turn on','Turn off…','Copy to…','Move to Trash…','Tags…','Save as profile…']) {
               await page.getByRole('button',{name:operation,exact:true}).click();
               const dialog = page.locator('.instance-dialog[open]');
               await dialog.waitFor();
-              if (snapshotDir && ['Enable', 'Disable', 'Move to trash'].includes(operation)) {
+              if (snapshotDir && ['Turn on', 'Turn off…', 'Move to Trash…'].includes(operation)) {
                 // These dialogs start a real asynchronous preview on open.
                 await dialog.getByText(/reviewed\. The selected copies/).waitFor();
               }

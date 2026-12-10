@@ -219,6 +219,12 @@
 .tp-file { cursor: pointer; }
 .tp-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Count chips used as filters. */
+.tp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-chips button { min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-2); font: 500 var(--fs-small)/1 var(--font-sans); cursor: pointer; }
+.tp-chips button b { margin-inline-start: 4px; font-weight: 700; color: var(--ink); }
+.tp-chips button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
+
 /* Compact tables; on phones each row stacks. */
 .tp-table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); }
 .tp-table th { padding: 8px 10px; text-align: left; color: var(--mute); font-size: var(--fs-small); font-weight: 600; border-bottom: 1px solid var(--line); }

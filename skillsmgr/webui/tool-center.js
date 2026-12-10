@@ -668,7 +668,7 @@
       </template>
       <template v-else-if="page==='instances'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">{{toolLede}}</p>
+        <p class="lede">Every copy of every skill, one row per folder on disk. Select several to turn them on or off, copy them, tag them or move them to Trash in one go, after one preview. Moving to Trash can be undone.</p>
         <slot name="instances"></slot>
       </template>
       <template v-else-if="page==='doctor'">
