@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — Orca re-check of the Skills square (UX review finding 11)
+
+**[NOTE]** Orca 46.1 with headed Chrome in an isolated X11 and accessibility session, using a silent generic speech
+module (no audio). A closed square reads "demo-skill in Codex: On collapsed push button", an open one "… On
+expanded push button"; neither says "pressed". Space then announced Working and Off. Also observed: Escape closes
+the copy panel only while focus is inside it, not from the table square, which matches the written keyboard model;
+left unchanged. Physical phone screen readers remain unchecked.
+
 ## 2026-12-10 — The two remaining description buttons
 
 **[NOTE]** Checked the AI-in-context placement table against the app. Added the two missing entries: "Improve with
