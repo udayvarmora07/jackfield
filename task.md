@@ -1,5 +1,6 @@
 # Task Checklist — Skills Manager
 
+- [x] A refused web request reads off its unread body before closing, so the client gets the refusal (2026-12-10; the cause of a Windows CI failure).
 - [x] Dependency pins (2026-12-10): setup-node 7.2.0 and action-gh-release 3.0.5, in place of Dependabot pull requests 24 and 25. See `docs/06-progress-log.md`.
 - [x] UX review round 3, findings 22–31 (2026-12-09): an unreadable skill says why it cannot be edited and what its first lines should be; Shorten with AI opens with its folder chosen and says an unusable AI answer in plain words, in view; the tool sidebar, Advanced's Settings card, the Different version cards, the phone header and the Undo bar's dismiss button are consistent. Browser check and a person's phone check pending.
 - [x] Propagate system light/dark changes to the open wireframe board without reloading its state. Boards with a dark-theme prop follow it; static boards A03 and ATA-02 have no dark-theme prop.

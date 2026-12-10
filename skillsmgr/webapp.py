@@ -14,6 +14,7 @@ import subprocess  # nosec B404 - only the allowlisted installer and trusted ope
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -410,6 +411,8 @@ def _trash_rows(store, qs: dict[str, list[str]]) -> list[dict]:
 _UNIMPLEMENTED_PAGING_PARAMS = ("page", "per_page", "perpage", "cursor",
                                 "before", "after", "start", "skip", "first")
 MAX_PAGE_LIMIT = 500
+# How long to keep reading a refused request's body before closing anyway.
+DRAIN_SECONDS = 5.0
 
 
 def _require_installed(record: dict, name: str) -> None:
@@ -494,6 +497,7 @@ def _is_bare_purge(target: str, qs: dict[str, list[str]], body: dict) -> bool:
 
 class WebAppHandler(BaseHTTPRequestHandler):
     server_version = "skillsmgr-webui"
+    _body_read = False
 
     @property
     def store(self) -> Store:
@@ -612,7 +616,34 @@ class WebAppHandler(BaseHTTPRequestHandler):
             # unconsumed bytes become the next request.
             self.close_connection = True
             raise RequestError(413, "request body too large")
+        self._body_read = True
         return self.rfile.read(length) if length else b""
+
+    def _discard_unread_body(self) -> None:
+        """Read off a body no handler read, once the reply has gone out.
+
+        Closing a socket with unread input resets the connection, which can
+        reach the client before a refusal does (WinError 10053 on Windows).
+        Bounded in size and time; an over-limit body stays unread.
+        """
+        if self._body_read:
+            return
+        try:
+            remaining = int(self.headers.get("Content-Length") or "0")
+        except ValueError:
+            return
+        if remaining > MAX_UPLOAD_BYTES:
+            return
+        deadline = time.monotonic() + DRAIN_SECONDS
+        try:
+            while remaining > 0 and (left := deadline - time.monotonic()) > 0:
+                self.connection.settimeout(left)
+                chunk = self.rfile.read1(min(remaining, 64 * 1024))
+                if not chunk:
+                    return
+                remaining -= len(chunk)
+        except OSError:
+            return
 
     def _body_json(self) -> dict:
         raw = self._read_body()
@@ -622,12 +653,15 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
 
     def _serve(self, *steps) -> None:
+        self._body_read = False
         try:
             self._validate_request()
             for step in steps:
                 step()
         except Exception as exc:
             self._handle_exception(exc)
+        finally:
+            self._discard_unread_body()
 
     def do_GET(self):
         self._serve(self._get)

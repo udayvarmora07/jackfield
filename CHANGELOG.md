@@ -46,6 +46,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- The web UI no longer resets the connection when it refuses a request without
+  reading its body, so the client receives the error instead of a network failure
+  (seen mostly on Windows).
 - UX review round 3 (ten findings): a skill the app cannot read now says why Edit is off and
   what the top of the file should look like, shows "Description unknown" instead of "No
   description yet", and a typed edit address explains itself; Shorten with AI opens with the

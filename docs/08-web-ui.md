@@ -493,7 +493,10 @@ same defect in smaller clothes. Query strings are parsed with
 at all — without it `parse_qs` drops the pair and the two look identical.
 History requires `limit >= 1`; an explicitly blank `window` is invalid.
 An over-limit declared Content-Length receives `413` immediately and the
-connection is closed without draining its body.
+connection is closed without draining its body. Every other body that no handler
+read (an unknown endpoint, a refused media type or `Host`) is read and discarded
+after the reply, for at most `DRAIN_SECONDS`: closing a socket with unread input
+resets the connection, and the client can lose the refusal.
 
 `to_scopes` is validated the same way on every route that takes it.
 `/api/sync` validated nothing: `to_scopes: [123]` answered `200` and reflected

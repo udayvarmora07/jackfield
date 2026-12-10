@@ -7,6 +7,17 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-10 — A refused request no longer loses its answer
+
+**[NOTE]** The Windows CI failure in `test_post_near_miss_paths_stay_unrouted` (`WinError 10053`, run
+48305532503) was a server fault, not a flaky test. A request refused before its body was read (404, 415, 403)
+was answered and then closed with input still waiting, which resets the connection; the client could get a network
+error instead of the refusal. Reproduced on Linux with a 4 MB body: 20 of 20 attempts ended in
+`BrokenPipeError`, and all 20 receive the answer with the fix. The handler now discards the unread body after
+replying, up to the upload limit and `DRAIN_SECONDS` (5 s); an over-limit body still gets `413` and is not read.
+Two regression tests fail on the previous code. The original Windows case sent a very small body and depends on
+timing, so one green Windows run does not prove it gone.
+
 ## 2026-12-10 — Dependency pins: setup-node 7.2.0, action-gh-release 3.0.5
 
 **[NOTE]** Replaces Dependabot pull requests 24 and 25, which changed the pins but left the version comments

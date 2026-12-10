@@ -11,12 +11,15 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import socket
 import tempfile
 import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
+from skillsmgr import webapp
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
 from smoke_fixtures import start_server_thread
@@ -294,6 +297,32 @@ class RouteTableTestCase(unittest.TestCase):
                 self.assertEqual(status, 404, f"POST {path} status")
                 payload = self.assert_json_shape(raw, "dict", ("code", "error"), f"POST {path}")
                 self.assertEqual(payload["code"], "unknown_endpoint", f"POST {path} code")
+
+    def test_a_refusal_arrives_when_a_large_body_goes_unread(self):
+        """Closing on unread input reset the connection ahead of the answer."""
+        own = f"127.0.0.1:{self.port}"
+        body = b"x" * 4_000_000
+        for method, path, host, ctype, status in (
+            ("POST", "/api/installx", own, "application/json", 404),
+            ("POST", "/api/install", own, "text/plain", 415),
+            ("POST", "/api/install", "attacker.example", "application/json", 403),
+            ("PUT", "/api/nowhere", own, "application/json", 404),
+        ):
+            with self.subTest(method=method, path=path, status=status):
+                got, _, _ = self.raw_request(
+                    method, path, {"Host": host, "Content-Type": ctype}, body)
+                self.assertEqual(got, status)
+
+    def test_a_body_that_never_arrives_does_not_hold_the_connection(self):
+        head = (f"POST /api/installx HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\n"
+                "Content-Type: application/json\r\nContent-Length: 1000\r\n\r\n")
+        with mock.patch.object(webapp, "DRAIN_SECONDS", 0.2):
+            with socket.create_connection(("127.0.0.1", self.port), timeout=10) as client:
+                client.sendall(head.encode("ascii"))
+                reply = b""
+                while chunk := client.recv(65536):
+                    reply += chunk
+        self.assertIn(b" 404 ", reply.split(b"\r\n", 1)[0])
 
     def test_post_success_shapes(self):
         """The success bodies, which the error tables above cannot reach."""
