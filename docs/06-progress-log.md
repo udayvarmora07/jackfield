@@ -9,8 +9,14 @@ older archives remain indexed by @docs/archive/README.md. The live queue is
 
 ## 2026-12-11 — Sync reports a folder it could not open
 
-**[SPEC]** A default `sync` left a locked or looping agent folder out without a word, and naming one stopped with a
-permission error before Python 3.14. Both now appear under `skipped`; naming only such folders is still an error.
+**[SPEC]** A default `sync` left a locked or looping agent folder out without a word, and naming one behind a locked
+parent stopped with a permission error before Python 3.14. Such folders, project ones included, now appear under
+`skipped`. Naming only a folder that cannot be reached (locked parent or loop) is still an error; naming a folder that
+is itself locked is skipped, as before. A folder that cannot be entered now counts as read-only.
+
+**[NOTE]** The first version of this test synced from the repository folder and wrote its `demo` skill into the
+repository's own `.claude/skills` and `.agents/skills`. Both copies were removed; the test now runs in a temporary
+project. The review of that version failed it: two named targets that used to succeed had begun to fail.
 
 ## 2026-12-11 — Locked folders, checked position by position
 

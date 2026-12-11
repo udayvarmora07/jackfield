@@ -347,13 +347,24 @@ def known_scopes(*, include_project_aliases: bool = False) -> list[Scope]:
     return scopes
 
 
+def _unopened_project_scopes() -> list[str]:
+    """Ids of project skill folders that are there but cannot be opened, so are not listed as scopes."""
+    overlay = active_scope_overlay()
+    view = overlay.view() if overlay is not None else None
+    _scopes, specs, project = _overlaid_scopes(base_agent_scopes(), view)
+    return [project_scope_id(label) for label, rel, _recursive, consumer in specs
+            if project is not None and (view is None or view.counts_project(consumer))
+            and not os.path.isdir(project / rel) and root_discovery.cannot_open(project / rel)]
+
+
 def _untracked_reason(scope_id: str) -> str | None:
     overlay = active_scope_overlay()
     return overlay.view().untracked_message(scope_id) if overlay is not None else None
 
 
 def _unknown_skip_reason(scope_id: str) -> str:
-    return _untracked_reason(scope_id) or "unknown scope"
+    unopened = dict.fromkeys(_unopened_project_scopes(), "the folder could not be opened")
+    return unopened.get(scope_id, _untracked_reason(scope_id) or "unknown scope")
 
 
 def unknown_scope_error(scope_id: str) -> StoreError:
@@ -1280,22 +1291,25 @@ def _rollback_sync_stage(stage: Path, dest: Path, backup: Path, force: bool) -> 
 def _default_sync_scopes() -> list[str]:
     """Every writable agent folder, and any that cannot be opened so it is reported, not dropped."""
     ids = [d["id"] for d in list_scopes() if d["id"] != "global" and d["availability"] == "writable"]
-    return ids + [s.id for s in known_scopes()
-                  if s.id != "global" and s.id not in ids and root_discovery.cannot_open(s.base)]
+    unopened = [s.id for s in known_scopes()
+                if s.id != "global" and s.id not in ids and root_discovery.cannot_open(s.base)]
+    return ids + unopened + _unopened_project_scopes()
 
 
 def _refuse_root(scope: Scope, asked: bool, skipped: list[dict], failures: list[tuple[str, str]]) -> bool:
     """Record why a target folder cannot take a copy.
 
-    A folder the caller named that cannot be opened also counts as a failure.
+    A folder the caller named that cannot even be reached (a locked parent, a
+    loop) also counts as a failure; a locked folder itself is only skipped.
     """
-    if root_discovery.cannot_open(scope.base):
+    # ``writable`` is always declared True; availability is what the filesystem
+    # allows (SCOPE-8). A writable folder stays writable even if it cannot be listed.
+    state = root_discovery.availability(scope)
+    if state != "writable" and root_discovery.cannot_open(scope.base):
         reason = "the folder could not be opened"
-        if asked:
+        if asked and state == "missing":
             failures.append((scope.id, reason))
-    elif root_discovery.availability(scope) == "read-only":
-        # ``writable`` is always declared True; availability is what the
-        # filesystem allows (SCOPE-8).
+    elif state == "read-only":
         reason = "read-only root (cannot be written)"
     else:
         return False

@@ -52,7 +52,7 @@ def availability(scope) -> str:
         return "unsupported"
     if not os.path.isdir(scope.base):
         return "missing"
-    if not scope.writable or not os.access(scope.base, os.W_OK):
+    if not scope.writable or not os.access(scope.base, os.W_OK | os.X_OK):
         return "read-only"
     return "writable"
 

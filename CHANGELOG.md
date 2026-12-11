@@ -68,10 +68,10 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - Turning a copy off or on now changes the copy you selected when two subfolders hold a skill of the same name.
   Before, it could change the other one.
 - A locked folder or a link loop no longer stops commands or the effective-skills report, or hides the skills
-  beside it.
-- `sync` now lists an agent folder it could not open under "skipped", instead of leaving it out silently or
-  stopping with a permission error. The report says a folder
-  could not be opened, and over the web it no longer reads a project skill whose document links out of the project.
+  beside it. The report says a folder could not be opened, and over the web it no longer reads a project
+  skill whose document links out of the project.
+- `sync` now lists a locked or looping agent or project folder under "skipped" instead of leaving it out
+  silently, and one such folder no longer stops the rest with a permission error.
 - An AI service that reports zero or negative token counts no longer lowers the day's total that your token
   cap is checked against.
 - The web interface matches the design boards more closely: the Skills table, panels, search and phone list;

@@ -104,6 +104,36 @@ class LockedSyncTargetTests(ExplainCase):
         self.assertEqual(json.loads(out)["synced"], ["gemini"])
         self.assertIn("could not be opened", self.skipped(out)["claude-code"])
 
+    def test_naming_a_folder_that_is_itself_locked_is_a_skip(self):
+        code, out, err = self.sync("home/.claude/skills", "claude-code")
+        self.assertEqual(code, 0, err)
+        self.assertIn("could not be opened", self.skipped(out)["claude-code"])
+
+    def test_a_writable_folder_that_cannot_be_listed_still_takes_the_copy(self):
+        folder = self.home / ".claude/skills"
+        folder.chmod(0o300)
+        self.addCleanup(folder.chmod, 0o700)
+        code, out, err = self.invoke(["sync", "demo", "--json", "--to", "claude-code"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["synced"], ["claude-code"])
+
+    def test_a_folder_that_cannot_be_entered_does_not_stop_the_others(self):
+        folder = self.home / ".claude/skills"
+        folder.chmod(0o600)
+        self.addCleanup(folder.chmod, 0o700)
+        code, out, err = self.invoke(["sync", "demo", "--json", "--to", "gemini", "--to", "claude-code"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["synced"], ["gemini"])
+
+    def test_a_project_folder_that_cannot_be_opened_is_named(self):
+        (self.project / ".claude/skills").mkdir(parents=True)
+        for targets in ((), ("project-claude",)):
+            with self.subTest(targets=targets):
+                code, out, err = self.sync("project/.claude", *targets)
+                self.assertEqual(code, 0, err)
+                self.assertIn("could not be opened", self.skipped(out)["project-claude"])
+                (self.project / ".claude").chmod(0o700)
+
     def test_naming_only_a_locked_folder_is_a_clean_failure(self):
         code, _out, err = self.sync("home/.claude", "claude-code")
         self.assertNotEqual(code, 0)
