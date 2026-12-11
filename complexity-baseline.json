@@ -9,7 +9,7 @@
     "skillsmgr/agents.py::home_skill_folders": 4,
     "skillsmgr/agents.py::reload_note": 1,
     "skillsmgr/ai.py::AiRun.__init__": 1,
-    "skillsmgr/ai.py::AiRun._account": 3,
+    "skillsmgr/ai.py::AiRun._account": 2,
     "skillsmgr/ai.py::AiRun._admit": 2,
     "skillsmgr/ai.py::AiRun._check_disconnected": 5,
     "skillsmgr/ai.py::AiRun._on_retry": 1,

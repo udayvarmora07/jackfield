@@ -60,6 +60,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- An AI service that reports zero or negative token counts no longer lowers the day's total that your token
+  cap is checked against.
 - The web interface matches the design boards more closely: the Skills table, panels, search and phone list;
   a skill's page, editor, New skill and its dialogs; every Advanced tool; Settings, What to track, Needs
   attention and Trash & backups.

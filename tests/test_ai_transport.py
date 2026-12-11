@@ -89,6 +89,16 @@ class TransportBase(unittest.TestCase):
         return run, run.ask_json("Reply with JSON only.", "Return it.", **kwargs)
 
 
+class UsageCountTests(TransportBase):
+    def test_a_reported_zero_or_negative_count_does_not_lower_the_total(self):
+        self.configure()
+        for reported in (0, -5000, True, None):
+            run = ai.AiRun(self.data, "test")
+            with self.subTest(reported=reported):
+                run._account({"input_tokens": reported, "output_tokens": reported}, 120, "sent")
+                self.assertEqual((run.input_tokens, run.output_tokens), (120, 0))
+
+
 class RetryTests(TransportBase):
     def test_overloaded_then_success_is_retried_once(self):
         self.configure(provider="anthropic")

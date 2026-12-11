@@ -227,8 +227,9 @@ class AiRun:
         return text
 
     def _account(self, usage: dict, estimate: int, sent: str) -> None:
-        used_in = usage.get("input_tokens") if isinstance(usage.get("input_tokens"), int) else estimate
-        used_out = usage.get("output_tokens") if isinstance(usage.get("output_tokens"), int) else 0
+        # A request always has input, so zero or less is not a count and must not lower the day's total.
+        used_in = ai_transport.positive_int(usage.get("input_tokens")) or estimate
+        used_out = ai_transport.positive_int(usage.get("output_tokens"))
         cached = ai_transport.positive_int(usage.get("cached_input_tokens"))
         self.input_tokens += used_in
         self.output_tokens += used_out
