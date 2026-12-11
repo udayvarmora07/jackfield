@@ -34,6 +34,14 @@ ROOT = Path(__file__).resolve().parent.parent
 #: The modules the setup pack scoped first: filesystem containment, the web
 #: boundary, agent scopes and the store.
 MODULES = ("path_safety", "web_security", "scopes", "store")
+#: Tests that inspect the package's source text rather than its behaviour.
+#: mutmut rewrites the mutated module with trampolines and renamed copies of
+#: every function, so these cannot pass inside a mutation run; they still run
+#: in every ordinary test run.
+SOURCE_SHAPE_TESTS = (
+    "tests/test_wrong_typed_input.py::EveryJsonReadTests::test_too_deep_nesting_is_handled_wherever_json_is_read",
+    "tests/test_docs_consistency.py::DocumentationConsistencyTests::test_repository_docs_match_current_source_contracts",
+)
 STAT_KEYS = ("killed", "survived", "total", "no_tests", "skipped", "suspicious", "timeout", "segfault")
 
 
@@ -63,6 +71,7 @@ def mutmut_config(module: str, top_level: list[str]) -> str:
         "pytest_add_cli_args_test_selection=tests/",
         "pytest_add_cli_args=-q",
         "  -p no:cacheprovider",
+        *(f"  --deselect={test}" for test in SOURCE_SHAPE_TESTS),
         "also_copy=",
         *(f"  {entry}" for entry in extra),
     ]
