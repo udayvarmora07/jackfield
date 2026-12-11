@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import agents
 from . import paths
+from . import root_discovery
 from . import scopes
 from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
 from .errors import StoreError
@@ -516,13 +517,8 @@ def _scan_root_once(root: Path, budget: dict) -> bool:
 
 
 def _note_unopened(root: Path, budget: dict) -> None:
-    """Warn about a folder that is there but cannot be listed: locked, or a link loop."""
-    try:
-        with os.scandir(root):
-            pass
-    except (FileNotFoundError, NotADirectoryError):
-        pass
-    except OSError:
+    """Warn about a folder that is there but cannot be listed."""
+    if root_discovery.cannot_open(root):
         budget["unopened"] = True
 
 

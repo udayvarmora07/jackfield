@@ -1277,6 +1277,32 @@ def _rollback_sync_stage(stage: Path, dest: Path, backup: Path, force: bool) -> 
     shutil.rmtree(stage, ignore_errors=True)
 
 
+def _default_sync_scopes() -> list[str]:
+    """Every writable agent folder, and any that cannot be opened so it is reported, not dropped."""
+    ids = [d["id"] for d in list_scopes() if d["id"] != "global" and d["availability"] == "writable"]
+    return ids + [s.id for s in known_scopes()
+                  if s.id != "global" and s.id not in ids and root_discovery.cannot_open(s.base)]
+
+
+def _refuse_root(scope: Scope, asked: bool, skipped: list[dict], failures: list[tuple[str, str]]) -> bool:
+    """Record why a target folder cannot take a copy.
+
+    A folder the caller named that cannot be opened also counts as a failure.
+    """
+    if root_discovery.cannot_open(scope.base):
+        reason = "the folder could not be opened"
+        if asked:
+            failures.append((scope.id, reason))
+    elif root_discovery.availability(scope) == "read-only":
+        # ``writable`` is always declared True; availability is what the
+        # filesystem allows (SCOPE-8).
+        reason = "read-only root (cannot be written)"
+    else:
+        return False
+    skipped.append({"scope": scope.id, "reason": reason})
+    return True
+
+
 def sync_skill(
     name: str,
     from_scope: str,
@@ -1299,15 +1325,11 @@ def sync_skill(
     # every target. Refuse before touching any (STORE-3).
     reject_conflicting_documents(src_dir, name, scope_id=from_scope)
 
+    asked = to_scopes is not None
     if to_scopes is None:
-        if from_scope == "global":
-            to_scopes = [
-                d["id"]
-                for d in list_scopes()
-                if d["id"] != "global" and d["availability"] == "writable"
-            ]
-        else:
+        if from_scope != "global":
             raise StoreError("to_scopes is required when from_scope is not global")
+        to_scopes = _default_sync_scopes()
 
     synced: list[str] = []
     skipped: list[dict] = []
@@ -1328,10 +1350,7 @@ def sync_skill(
             skipped.append({"scope": sid, "reason": "same physical root as another target"})
             continue
         target_roots.add(root_key)
-        if root_discovery.availability(scope) == "read-only":
-            # ``writable`` is always declared True; availability is what the
-            # filesystem allows (SCOPE-8).
-            skipped.append({"scope": sid, "reason": "read-only root (cannot be written)"})
+        if _refuse_root(scope, asked, skipped, failures):
             continue
         dest = safe_scope_skill_path(scope, name)
         if dest.resolve() == src_dir.resolve():

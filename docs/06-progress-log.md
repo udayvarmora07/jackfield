@@ -7,6 +7,11 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Sync reports a folder it could not open
+
+**[SPEC]** A default `sync` left a locked or looping agent folder out without a word, and naming one stopped with a
+permission error before Python 3.14. Both now appear under `skipped`; naming only such folders is still an error.
+
 ## 2026-12-11 — Locked folders, checked position by position
 
 **[SPEC]** A third review found no new breakage but showed the claim above was too broad: a locked folder in the home

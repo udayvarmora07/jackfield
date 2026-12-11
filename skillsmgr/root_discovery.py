@@ -36,6 +36,17 @@ def home_label(path: str | PurePath, home: str | PurePath | None) -> str:
     return "~/" + relative.as_posix() if relative.parts else "~"
 
 
+def cannot_open(folder: Path) -> bool:
+    """Something is there but cannot be listed (locked, or a link loop); ``isdir`` calls that absent."""
+    try:
+        with os.scandir(folder):
+            return False
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
+
+
 def availability(scope) -> str:
     if not scope.supported:
         return "unsupported"

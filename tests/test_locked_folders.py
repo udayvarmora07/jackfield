@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import unittest
 
@@ -64,6 +65,49 @@ class LockedPlaceTests(ExplainCase):
                 folder = self.lock(place)
                 self.assertIn("could not be opened", " ".join(self.explain("claude-code")["warnings"]))
                 folder.chmod(0o700)
+
+
+@LOCKABLE
+class LockedSyncTargetTests(ExplainCase):
+    def setUp(self):
+        super().setUp()
+        # A default sync also writes the project folders of the working directory: never the repository's.
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.project)
+        (self.home / ".gemini/skills").mkdir(parents=True)
+        (self.home / ".claude/skills").mkdir(parents=True)
+        code, _out, err = self.invoke(["create", "demo", "--description", "Demo", "--body", "x"])
+        self.assertEqual(code, 0, err)
+
+    def sync(self, place: str, *targets: str):
+        folder = self.base / place
+        folder.chmod(0)
+        self.addCleanup(folder.chmod, 0o700)
+        argv = ["sync", "demo", "--json"]
+        return self.invoke(argv + [part for target in targets for part in ("--to", target)])
+
+    def skipped(self, out: str) -> dict:
+        return {row["scope"]: row["reason"] for row in json.loads(out)["skipped"]}
+
+    def test_a_default_sync_names_the_folder_it_could_not_open(self):
+        for place in ("home/.claude", "home/.claude/skills"):
+            with self.subTest(place=place):
+                code, out, err = self.sync(place)
+                self.assertEqual(code, 0, err)
+                self.assertEqual(json.loads(out)["synced"], ["gemini"] if place == "home/.claude" else [])
+                self.assertIn("could not be opened", self.skipped(out)["claude-code"])
+                (self.base / place).chmod(0o700)
+
+    def test_a_named_locked_folder_does_not_stop_the_others(self):
+        code, out, err = self.sync("home/.claude", "gemini", "claude-code")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["synced"], ["gemini"])
+        self.assertIn("could not be opened", self.skipped(out)["claude-code"])
+
+    def test_naming_only_a_locked_folder_is_a_clean_failure(self):
+        code, _out, err = self.sync("home/.claude", "claude-code")
+        self.assertNotEqual(code, 0)
+        self.assertIn("could not be opened", err)
 
 
 @unittest.skipUnless(hasattr(os, "symlink") and os.name != "nt", "needs POSIX symlinks")

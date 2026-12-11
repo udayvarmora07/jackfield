@@ -1561,7 +1561,7 @@
     "skillsmgr/scopes.py::search_ranked": 10,
     "skillsmgr/scopes.py::stamp_global_row": 3,
     "skillsmgr/scopes.py::stamp_row_tokens": 3,
-    "skillsmgr/scopes.py::sync_skill": 26,
+    "skillsmgr/scopes.py::sync_skill": 24,
     "skillsmgr/scopes.py::toggle_skill": 4,
     "skillsmgr/scopes.py::unknown_scope_error": 2,
     "skillsmgr/scopes.py::working_directory": 2,
