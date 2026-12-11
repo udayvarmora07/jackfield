@@ -8,6 +8,9 @@ and §11). Docs-only change: no code, no locked-constraint changes.
 **Baseline:** `main` at `667fabb`
 **Execution backlog:** `/home/uday-varmora/jackfield/TODO.md`
 
+**Current queue (2026-12-11):** [task.md](task.md) is the only live queue.
+This plan is a historical record. Do not queue work from it.
+
 ## Executive summary
 
 `jackfield` already has a valuable functional core: a dependency-free

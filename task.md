@@ -1,5 +1,8 @@
 # Task Checklist — Skills Manager
 
+- [x] Add the `/gate-fast`, `/verify`, `/ship-check` and `/office-hours`
+  commands, and point `PLAN.md` and `TODO.md` at this file as the only live
+  queue (2026-12-11).
 - [x] Restore a trashed skill in the CLI's selected agent scope for both restore
   commands. Preserve any same-named Library copy.
 - [x] Roll back a failed Library enable or disable. Stage Add from folder and

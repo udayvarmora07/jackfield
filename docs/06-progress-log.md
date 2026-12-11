@@ -7,6 +7,19 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Factory commands and one live queue
+
+**[SPEC]** `.claude/commands/` adds `/gate-fast`, `/verify`, `/ship-check` and
+`/office-hours`. Each calls the existing `tools/factory/gates.py`,
+`tools/factory/prove.py` or `tools/factory/VERIFIER.md` and quotes their
+verdict lines verbatim. `PLAN.md` and `TODO.md` now point to @task.md as the
+only live queue; their Milestone 11 "start here" line is historical.
+
+**[NOTE]** Adapted from the 2026-12-11 setup pack in
+`~/reports/jackfield-ai-factory-setup-2026-12-11/`. Its Tier-0 CI items
+(security-fast, coverage gate, job timeouts and Dependabot) are separate draft
+pull requests because they change `.github/`.
+
 ## 2026-12-11 — Feature audit and recovery fixes
 
 **[SPEC]** Scoped CLI Trash restores now address the selected agent. Failed

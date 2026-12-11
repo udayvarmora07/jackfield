@@ -11,7 +11,8 @@ remaining decisions. This file retains the original milestones and verdicts.
 **Research annex (2026-09-09):** loop-engineering probes plus a 200+-source
 web survey, distilled into per-item verdicts in the Milestone 4 note, the
 Deferred section, and the new Milestone 11 queue. Docs-only change: no
-code, no locked-constraint changes. New sessions start at Milestone 11.
+code, no locked-constraint changes. Milestone 11 was the queue at that time;
+new sessions now start from task.md.
 **Final-verdict round (2026-09-10):** all 14 blockers re-probed hermetically
 (4 probe agents, stdlib only, zero product-code changes) and re-surveyed
 (8-family workflow, 309 quoted URL entries / 194 unique sources, plus 3
