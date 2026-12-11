@@ -123,6 +123,11 @@ class PeerLinkReadTests(PeerLinkCase):
 
         self.assertEqual("body", detail["body"].strip())
         self.assertTrue(detail["link_followed"])
+        # A followed link is shown, never edited through (SCOPE-2).
+        self.assertIs(detail["read_only"], True)
+        self.assertEqual("demo", detail["name"])
+        self.assertEqual(str(target.resolve()), detail["linked_to"])
+        self.assertEqual(str((self.home / ".agents" / "skills").resolve()), detail["link_target_root"])
         self.assertEqual(str(link), detail["path"])
         self.assertIn("Demo skill", raw)
         self.assertEqual(DOCUMENT.encode("utf-8"), (target / "SKILL.md").read_bytes())
