@@ -26,11 +26,14 @@ EXPECTED_FIRST_PARTY_SHAS = {
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
     "actions/download-artifact": "9000827ccba6bdab643e8b6fd33ac0654aef8333",
     "actions/attest-build-provenance": "4d101475d8b20a2381f78447822ac1eab6504dd8",
+    # One SHA for every sub-action (init, analyze, upload-sarif).
+    "github/codeql-action": "819595899d1cfe1cc8699600736abce75d59edb3",
 }
 
-# The dash is optional: ``uses:`` may sit on the line after ``- name:``.
+# The dash is optional: ``uses:`` may sit on the line after ``- name:``. A
+# sub-action path (``github/codeql-action/init``) is keyed by its repository.
 _FIRST_PARTY_PIN_RE = re.compile(
-    r"^\s*(?:-\s+)?uses:\s+(actions/[A-Za-z0-9_.-]+)@([^\s#]+)"
+    r"^\s*(?:-\s+)?uses:\s+((?:actions|github)/[A-Za-z0-9_.-]+)(?:/[^\s@#]+)?@([^\s#]+)"
 )
 
 
@@ -51,7 +54,9 @@ def _unreviewed_first_party_pins(workflow: Path) -> list[tuple[str, str]]:
 
 class WorkflowHardeningTests(unittest.TestCase):
     def test_every_first_party_action_is_pinned_to_its_reviewed_sha(self):
-        for workflow in (WORKFLOWS / "ci.yml", WORKFLOWS / "release.yml"):
+        workflows = sorted(WORKFLOWS.glob("*.yml"))
+        self.assertGreaterEqual({w.name for w in workflows}, {"ci.yml", "release.yml"})
+        for workflow in workflows:
             with self.subTest(workflow=workflow.name):
                 self.assertTrue(_first_party_pins(workflow.read_text(encoding="utf-8")))
                 self.assertEqual(_unreviewed_first_party_pins(workflow), [])
