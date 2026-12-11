@@ -72,10 +72,23 @@ Disposable static-analysis environment:
 
 ```bash
 python3 -m venv /tmp/skillsmgr-analysis
-/tmp/skillsmgr-analysis/bin/python -m pip install ruff==0.16.8 bandit==1.9.4
+/tmp/skillsmgr-analysis/bin/python -m pip install --require-hashes -r requirements-security.txt
+/tmp/skillsmgr-analysis/bin/python -m pip install ruff==0.16.8
 /tmp/skillsmgr-analysis/bin/ruff check
 /tmp/skillsmgr-analysis/bin/bandit -r skillsmgr -q
+/tmp/skillsmgr-analysis/bin/pip-audit --strict --require-hashes --disable-pip -r requirements-build.txt
+gitleaks git --redact --no-banner .   # gitleaks 8.30.1; reads .gitleaks.toml and .gitleaksignore
 ```
+
+CI runs Bandit, pip-audit and a full-history gitleaks scan in the
+`security-fast` job. Add a gitleaks allowlist entry only for a reviewed fake
+value, with a comment naming the test that uses it. Pin any other reviewed
+false positive by its exact fingerprint in `.gitleaksignore`. Rotate a real
+secret instead of allowlisting it.
+
+Optional local hooks run the fast gates and a staged gitleaks scan before
+each commit: `uvx pre-commit install`. They call the same repository scripts
+as CI.
 
 Ruff and Bandit are disposable developer/CI tools, not runtime dependencies.
 Ruff checks the whole repository (scope and rules in `pyproject.toml`) and is
