@@ -20,14 +20,22 @@
   [#38](https://github.com/udayvarmora07/jackfield/pull/38) weekly mutmut on
   four modules. Item 12's new-project golden gate does not apply: Jackfield
   does not generate projects; its held-out split is in #37.
-- [ ] Turn surviving mutants into tests or recorded reasons, module by
-  module (2026-12-12). `path_safety`: 219 of 286 killed by the existing
-  suite; [#42](https://github.com/udayvarmora07/jackfield/pull/42) kills
-  eight more, including a symlink escape through a multi-part name and a
-  world-writable ancestor. `web_security`: 137 of 189;
-  [#43](https://github.com/udayvarmora07/jackfield/pull/43) kills 30 more,
-  and the other 22 are equivalent. `scopes` and `store` remain; the weekly
-  `mutation.yml` run lists their survivors.
+- [x] First pass on surviving mutants, all four modules (2026-12-12):
+  `path_safety` [#42](https://github.com/udayvarmora07/jackfield/pull/42),
+  `web_security` [#43](https://github.com/udayvarmora07/jackfield/pull/43),
+  `scopes` [#46](https://github.com/udayvarmora07/jackfield/pull/46) and
+  `store` [#47](https://github.com/udayvarmora07/jackfield/pull/47) add
+  tests that kill the survivors with behavioural effect (a symlink escape
+  through a multi-part name, a world-writable ancestor, a link read becoming
+  editable, a symlinked recovery origin, enable leaving the index flag set,
+  a failed create leaving a row). [#45](https://github.com/udayvarmora07/jackfield/pull/45)
+  let the `scopes` and `store` jobs start at all.
+- [ ] Keep triaging the weekly `mutation.yml` survivor lists. Remaining
+  survivors are mostly response-field and message mutations in `get_skill`,
+  `find_duplicates`, `sync_skill`, `export` and the doctor report.
+- [ ] Keep lowering `typecheck-baseline.json` (227 errors after
+  [#44](https://github.com/udayvarmora07/jackfield/pull/44)); the rest are
+  mostly Optional narrowing mypy cannot follow.
 - [x] Start the pack's Tier 2 items (2026-12-12, on the maintainer's
   request): [#39](https://github.com/udayvarmora07/jackfield/pull/39)
   gradual mypy with a per-file ratchet (253 errors in 60 of 122 files at
