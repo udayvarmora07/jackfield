@@ -1,5 +1,8 @@
 # Task Checklist — Skills Manager
 
+- [x] Sync reports inaccessible home and project agent folders (2026-12-11).
+  Reviewed after the final compatibility fixes and verified in
+  [CI](https://github.com/udayvarmora07/jackfield/actions/runs/48721768403).
 - [x] Skill copies compares two selected copies of one skill (2026-12-10).
 - [x] Quality findings for a long skill and a weak description offer their AI step (2026-12-10).
 - [x] A removed or renamed skill file puts its saved test result out of date (2026-12-10).
@@ -104,7 +107,9 @@ records, not additional live work.
   the AI service settings sit in Settings, and Advanced shows a "Looking for the
   AI tools?" map. The old `#/advanced/ai-*` pages still open. Checked against
   the design's five rules and placement table (2026-12-10) and the gaps fixed.
-  Remaining: the maintainer's own look, and a run against a live model.
+  A smoke run exercised the AI web API with synthetic skills and a local
+  Ollama model on 2026-12-11. Results and rejected answers are in
+  @docs/06-progress-log.md. The maintainer's review remains open.
 - [x] Design every remaining page on the canvas (Round 7, 2026-11-30, canvas
   v62): the 23 Advanced tool pages, the full directory, Help, Backups and
   Empty trash, light and dark. Record: `ui-progress.md` → Round 7. Not yet
@@ -173,8 +178,9 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [ ] Maintainer review of S9. Confirm any future change to the approved page
   widths during design acceptance.
 - [x] Q12 closed (2026-12-11): the centred confirmation matches board TA-05, and Skill copies now offers Undo.
-- [ ] Remaining open questions Q6–Q7, Q9 and Q11 in
-  @docs/redesign-build/09-open-questions-and-risks.md.
+- [ ] Remaining open questions Q6, Q9 and Q11 in
+  @docs/redesign-build/09-open-questions-and-risks.md. The maintainer
+  deferred Q7, the public design-system artifact rename, on 2026-12-11.
   Q9 source preparation verified the tracked v58 boards, briefs and Phase 0
   design-system imports. A separate private preview mounted all 50 v58
   boards using the archived canvas runtime and bundled fonts. Some
@@ -236,7 +242,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   [Review and walkthrough](docs/redesign-build/ux-review.md) records the keyboard Undo fix,
   the New skill retry fix, design differences and open acceptance checks.
   New skill also rechecks a failed destination if its configured folder moves.
-  The browser runner allows nine minutes for the complete suite.
+  The browser runner allows fifteen minutes for the complete suite.
   The follow-up adds keyboard focus fixes for tracking, comparison and the
   first-launch welcome, plus the phone Undo bar width correction.
   The editor retains keyboard focus during Save and restores the reader

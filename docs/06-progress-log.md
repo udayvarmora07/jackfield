@@ -11,12 +11,19 @@ older archives remain indexed by @docs/archive/README.md. The live queue is
 
 **[SPEC]** A default `sync` left a locked or looping agent folder out without a word, and naming one behind a locked
 parent stopped with a permission error before Python 3.14. Such folders, project ones included, now appear under
-`skipped`. Naming only a folder that cannot be reached (locked parent or loop) is still an error; naming a folder that
-is itself locked is skipped, as before. A folder that cannot be entered now counts as read-only.
+`skipped` in a default sync. Naming only an unreachable home agent folder still returns an error. An unreachable
+project folder or a home agent folder that is itself locked is skipped when named. A folder that cannot be entered
+now counts as read-only.
 
 **[NOTE]** The first version of this test synced from the repository folder and wrote its `demo` skill into the
 repository's own `.claude/skills` and `.agents/skills`. Both copies were removed; the test now runs in a temporary
 project. The review of that version failed it: two named targets that used to succeed had begun to fail.
+
+**[NOTE]** A follow-up review of the final sync changes found no new issues. All 17
+[CI jobs on `758749d`](https://github.com/udayvarmora07/jackfield/actions/runs/48721768403) passed.
+An additional CLI check with temporary home and project folders verified how default and named sync report symlink loops.
+The task list now records the sync fix and the local Ollama smoke run with synthetic skills below.
+The maintainer deferred the public design-system artifact rename (Q7).
 
 ## 2026-12-11 — Locked folders, checked position by position
 
