@@ -187,8 +187,10 @@ request (the `e2e` job in
 lockfile in `tools/e2e_deps` with `npm ci --ignore-scripts` and drives the
 runner's own Chrome; locally use
 `NODE_PATH=tools/e2e_deps/node_modules python3 tools/e2e_v2/run.py --output-dir <private dir>`.
-The runner also accepts `--browser firefox` for local checks with the
-Playwright-managed Firefox build. Setup is in
+The runner also accepts `--browser firefox` with the Playwright-managed
+Firefox build. `firefox-e2e.yml` runs the full suite that way weekly and on
+pull requests that change `tools/e2e_v2` or `tools/e2e_deps` (192/192 passed
+locally on 2026-12-12). Setup is in
 @docs/32-continuation-verification-2026-11-06.md. The runner reports the
 engine and version with its results.
 

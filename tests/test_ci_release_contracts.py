@@ -187,6 +187,14 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("'wcag22aa'", suite)
         self.assertIn("assert.deepEqual(found, [], 'axe-core violations", suite)
 
+    def test_firefox_runs_the_same_suite_weekly_and_when_e2e_tooling_changes(self):
+        text = _workflow_text("firefox-e2e.yml")
+        self.assertRegex(text, r"(?m)^  schedule:\n    - cron: ")
+        self.assertIn("      - tools/e2e_v2/**", text)
+        self.assertIn("npm ci --ignore-scripts", text)
+        self.assertIn("playwright install --with-deps firefox", text)
+        self.assertIn("tools/e2e_v2/run.py --browser firefox", text)
+
     def test_ci_browser_job_runs_harness_and_both_frontend_syntax_checks(self):
         text = _workflow_text("ci.yml")
         browser = text.split("\n  browser:", 1)[1].split("\n  e2e:", 1)[0]
