@@ -1,5 +1,17 @@
 # Task Checklist — Skills Manager
 
+- [ ] Review and merge the setup pack's Tier-0 CI drafts (2026-12-11):
+  [#26](https://github.com/udayvarmora07/jackfield/pull/26) security-fast
+  job and optional pre-commit hooks,
+  [#27](https://github.com/udayvarmora07/jackfield/pull/27) coverage gate at
+  88%, [#28](https://github.com/udayvarmora07/jackfield/pull/28) job timeouts,
+  Dependabot pip and npm, and the PR template. They merge in any order.
+- [ ] Maintainer decision on the pack's Tier 1 and 2 items after Tier 0
+  lands (2026-12-11): CodeQL or Semgrep, a CycloneDX SBOM in releases,
+  Hypothesis property tests and weekly mutmut (both add test-only
+  dependencies to a stdlib-only suite), axe-core in `tools/e2e_v2`, OpenSSF
+  Scorecard, a frozen golden set of past issues, a perf gate with an A/A
+  control, gradual type checking, and a Firefox CI rotation.
 - [ ] Maintainer decision on setup-pack patterns that change the product
   (2026-12-11): a vendored guidance pack with stdlib BM25 search; license,
   runtime and last-verified metadata plus curation criteria for templates; an
