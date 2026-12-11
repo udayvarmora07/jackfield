@@ -277,7 +277,7 @@ def working_directory() -> Path:
 
 def _aliases_known_scope(candidate: Path, scopes: list[Scope]) -> bool:
     physical = candidate.resolve()
-    return any(physical == scope.base.resolve() for scope in scopes if scope.base.exists())
+    return any(physical == Path(os.path.realpath(scope.base)) for scope in scopes if os.path.exists(scope.base))
 
 
 def _home_scope(home: Path, row: tuple[str, str, str, bool, str]) -> Scope:
@@ -400,7 +400,7 @@ def list_scopes(
         by_scope["global"] = []
     out: list[dict] = []
     for s in root_discovery.unique_physical_scopes(known_scopes()):
-        exists = s.base.is_dir()
+        exists = os.path.isdir(s.base)
         availability = root_discovery.availability(s)
         if not exists and not include_missing and s.id != "global":
             continue
@@ -589,7 +589,7 @@ def _merged_scope_ids(*, include_missing: bool = False) -> list[str]:
     """Visit the same roots as ``list_scopes()`` without a preliminary scan."""
     ids: list[str] = []
     for scope in root_discovery.unique_physical_scopes(known_scopes()):
-        if not scope.base.is_dir() and not include_missing and scope.id != "global":
+        if not os.path.isdir(scope.base) and not include_missing and scope.id != "global":
             continue
         ids.append(scope.id)
     return ids

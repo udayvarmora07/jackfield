@@ -10,7 +10,8 @@ from .agents import AGENTS
 
 
 def resolved_root(scope) -> Path:
-    return scope.base.expanduser().resolve()
+    # realpath, unlike Path.resolve before 3.13, does not raise for a link loop.
+    return Path(os.path.realpath(scope.base.expanduser()))
 
 
 def unique_physical_scopes(scopes: list) -> list:
@@ -38,7 +39,7 @@ def home_label(path: str | PurePath, home: str | PurePath | None) -> str:
 def availability(scope) -> str:
     if not scope.supported:
         return "unsupported"
-    if not scope.base.is_dir():
+    if not os.path.isdir(scope.base):
         return "missing"
     if not scope.writable or not os.access(scope.base, os.W_OK):
         return "read-only"

@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Locked folders, checked position by position
+
+**[SPEC]** A third review found no new breakage but showed the claim above was too broad: a locked folder in the home
+directory still stopped `list`, `search` and `doctor`, one link into a locked folder hid its neighbours, the warning
+was often missing, and a nested project document linking outside was still read over HTTP. All predate this work.
+Discovery now uses `os.path` checks, which do not raise before Python 3.14, and `tests/test_locked_folders.py` locks
+one place at a time.
+
 ## 2026-12-11 — Second review failed the fixes; fixed
 
 **[SPEC]** A second independent review found that a locked folder or link loop in a folder the report does read still

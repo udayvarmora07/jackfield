@@ -451,7 +451,7 @@ def scan_dir(
     else:
         try:
             candidates = (_diagnostic_flat_candidates(root, collector) if collector is not None else
-                          sorted(path for path in root.iterdir() if path.is_dir()))
+                          sorted(path for path in root.iterdir() if os.path.isdir(path)))
         except OSError:
             _scan_degraded(collector, "scope directory enumeration failed")
             return entries

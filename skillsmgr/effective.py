@@ -505,7 +505,7 @@ def _physical(path: Path | str | None) -> Path | None:
 
 
 def _scan_root_once(root: Path, budget: dict) -> bool:
-    _is_dir(root, budget)  # notes a folder that cannot be opened, for the report's warnings
+    _note_unopened(root, budget)
     physical = _physical(root)
     if physical is None:
         return True
@@ -515,14 +515,15 @@ def _scan_root_once(root: Path, budget: dict) -> bool:
     return True
 
 
-def _is_dir(path: Path, budget: dict | None = None) -> bool:
-    """``Path.is_dir`` that never raises: before 3.14 a locked parent does."""
+def _note_unopened(root: Path, budget: dict) -> None:
+    """Warn about a folder that is there but cannot be listed: locked, or a link loop."""
     try:
-        return path.is_dir()
-    except (OSError, RuntimeError):
-        if budget is not None:
-            budget["unopened"] = True
-        return False
+        with os.scandir(root):
+            pass
+    except (FileNotFoundError, NotADirectoryError):
+        pass
+    except OSError:
+        budget["unopened"] = True
 
 
 def _contains(root: Path, candidate: Path) -> bool:
@@ -587,7 +588,7 @@ def _bounded_walk(root: Path, rel: str, budget: dict) -> list[Path]:
 
 def _nested_roots(project: Path | None, rel: str, budget: dict) -> list[Path]:
     """*budget* is the caller's shared diagnostic budget, updated in place."""
-    if project is None or not _is_dir(project) or not rel:
+    if project is None or not os.path.isdir(project) or not rel:
         return []
     return _bounded_walk(project, rel, budget)
 
@@ -630,7 +631,7 @@ def _scan_records(root: Path, recursive: bool, stop_at_skill: bool, link_roots: 
 def _read_root(root: Path | None, *, tier: str, recursive: bool = False,
                scope: str | None = None, stop_at_skill: bool = False,
                link_roots: tuple[Path, ...] = ()) -> list[dict]:
-    if root is None or not _is_dir(root):
+    if root is None or not os.path.isdir(root):
         return []
     instances = []
     for record in _scan_records(root, recursive, stop_at_skill, link_roots):
@@ -729,7 +730,7 @@ def _tier_report(tier: dict) -> dict:
         "label": tier["label"],
         "roots": [str(root) for root in tier["roots"]],
         "aliases": list(tier.get("aliases") or []),
-        "exists": any(_is_dir(root) for root in tier["roots"]),
+        "exists": any(os.path.isdir(root) for root in tier["roots"]),
         "path_known": tier["path_known"],
         "recursive": tier["recursive"],
         "note": tier["note"],
@@ -752,7 +753,7 @@ def _withheld(records: list[dict], root_spec: dict, project: Path | None, budget
         return records
     for record in records:
         document = Path(str(record.get("path"))) / (DISABLED_DOCUMENT if record.get("disabled") else ACTIVE_DOCUMENT)
-        if document.is_symlink() and not under_any(readable, document):
+        if os.path.islink(document) and not under_any(readable, document):
             record.update(link_escape=True, description="", decode_error=None)
     return records
 
@@ -1014,7 +1015,8 @@ def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list
         if remaining <= 0:
             budget["truncated"] = True
             break
-        found = _read_root(root, tier="nested", link_roots=budget.get("link_roots", ()))[:remaining]
+        found = _withheld(_read_root(root, tier="nested", link_roots=budget.get("link_roots", ())),
+                          config, project, budget)[:remaining]
         budget["instances"] += len(found)
         for instance in found:
             loadable, _skipped = _classify([instance])
