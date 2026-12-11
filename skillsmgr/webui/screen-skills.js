@@ -354,7 +354,7 @@ window.Jackfield.register((app) => {
           </div>
         </section>
         <section v-else-if="loaded && firstLaunch" class="jf-skills-empty jf-skills-welcome">
-          <p>Welcome to Jackfield</p><h2>Found {{ plural(agentTotal, 'agent') }} and {{ plural(rows.length, 'skill') }}</h2>
+          <p>Welcome to Jackfield</p><h2>Found <template v-if="agentTotal">{{ plural(agentTotal, 'agent') }} and </template>{{ plural(rows.length, 'skill') }}</h2>
           <div v-for="agent in agents" :key="agent.id" class="jf-welcome-agent">
             <jf-agent :agent="{...agent, path: ''}"></jf-agent><span>{{ plural(agent.count, 'skill') }}</span>
             <span class="jf-welcome-path" :title="agent.path">{{ agent.path }}</span>

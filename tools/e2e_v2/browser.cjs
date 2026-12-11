@@ -448,7 +448,8 @@ async function takeStyleSnapshot(page, label) {
         assert.equal(await welcome.locator('.jf-skills-scanning').getAttribute('aria-busy'), 'true');
         assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
         release();
-        await welcome.getByRole('heading', {name:/Found 4 agents and \d+ skills/}).waitFor({timeout:5000});
+        // The Shared folder is listed with its path but is a place, not a fourth agent.
+        await welcome.getByRole('heading', {name:/Found 3 agents and \d+ skills/}).waitFor({timeout:5000});
         const paths = await welcome.locator('.jf-welcome-path').allTextContents();
         assert.equal(paths.length, 4);
         assert(paths.every(path => path.trim().length > 0));
