@@ -1,5 +1,10 @@
 # START HERE: Skills Manager UI redesign handoff
 
+> **Historical record, not current (note added 2026-12-11).** The redesign has since been built and the product is
+> named Jackfield. Statements below such as "the build has not started", design system version 11 and 14 screens
+> describe 2026-11-26. For the current app and design, use the code in `skillsmgr/webui/`, the boards in
+> `designs/final/` and `docs/redesign-build/`. `decisions.md` is still the best record of why.
+
 This folder holds the complete design record of the Skills Manager web UI redesign, packaged on 2026-11-26. It is written for an AI assistant or a teammate who opens the folder cold. A person can open `index.html` for the same story as one page.
 
 ## What the project is
