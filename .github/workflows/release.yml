@@ -11,7 +11,8 @@ name: Release
 # cf430e030ddbb5b0abf93d22962f4752f3646cd9, download-artifact@v8.0.2 =
 # 9000827ccba6bdab643e8b6fd33ac0654aef8333, and
 # attest-build-provenance@v4.2.2 = 4d101475d8b20a2381f78447822ac1eab6504dd8 —
-# reviewed 2026-11-07 (all node24; SHAs cross-checked with git ls-remote);
+# reviewed 2026-11-07; attest-sbom@v4.1.0 =
+# c604332985a26aa8cf1bdc465b92731239ec6b9e, reviewed 2026-12-11 (all node24; SHAs cross-checked with git ls-remote);
 # re-verify SHAs before changing them. A version tag starts publication.
 # A manual run builds and verifies the candidate through the same checks.
 # TestPyPI must succeed before PyPI Trusted Publishing (OIDC) runs in the
@@ -68,6 +69,17 @@ jobs:
         run: python3 -m build --no-isolation --wheel --sdist --outdir dist
       - name: Verify package data on the exact artifacts
         run: python3 check_package_data.py --dist-dir dist
+      - name: Write the CycloneDX SBOM for the exact artifacts
+        # Kept out of dist/ so the PyPI upload sees only the wheel and sdist.
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" \
+            python3 tools/sbom.py --dist-dir dist --out sbom/skill-control-plane.cdx.json
+      - name: Upload the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — 2026-11-07 reviewed
+        with:
+          name: sbom
+          path: sbom/skill-control-plane.cdx.json
+          if-no-files-found: error
       - name: Upload release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — 2026-11-07 reviewed
         with:
@@ -132,6 +144,16 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2 — 2026-11-07 reviewed
         with:
           subject-path: "dist/*"
+      - name: Download the SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
+        with:
+          name: sbom
+          path: sbom
+      - name: Attest the SBOM for the same artifacts
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0 — 2026-12-11 reviewed
+        with:
+          subject-path: "dist/*"
+          sbom-path: sbom/skill-control-plane.cdx.json
 
   publish-testpypi:
     name: publish to TestPyPI
@@ -188,12 +210,18 @@ jobs:
         with:
           name: dist
           path: dist
+      - name: Download the SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
+        with:
+          name: sbom
+          path: sbom
       - name: Create GitHub Release with the exact artifacts
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5 — 2026-12-10 reviewed
         with:
           files: |
             dist/*.whl
             dist/*.tar.gz
+            sbom/skill-control-plane.cdx.json
           fail_on_unmatched_files: true
   postpublish-verify:
     name: verify both published PyPI downloads
