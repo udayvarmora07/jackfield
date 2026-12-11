@@ -19,7 +19,7 @@ Jack.feature({
     return { historyGen: 0, readCopyPath: "", readCopyScope: "", readCopyName: "", skillHistoryError: "", skillHistory: [],
       bodies: {}, bodyInflight: {}, bodyErrors: {}, highlight: true, compareWith: "", leadOpen: false,
       readerResult: null, readerGeneration: 0, readerSnapshots: [], readerSnapshotsError: "", readerSnapshotsGeneration: 0,
-      readerEvals: null, readerEvalsGeneration: 0, readerSize: null };
+      readerEvals: null, readerEvalsGeneration: 0, readerSize: null, readerRisk: null };
   },
   computed: {
     /* A description longer than about four reader lines is folded so the
@@ -84,6 +84,9 @@ Jack.feature({
       const copy = this.refCopy;
       return !this.route.screen && this.bodyFetchable(copy) && copy.path && copy.hash
         ? JSON.stringify([this.bodyKey(copy), copy.record.path, copy.record.disabled]) : "";
+    },
+    readerChecks() {
+      return this.readerSizeKey && this.readerRisk?.key === this.readerSizeKey ? this.readerRisk : null;
     },
     readerView() {
       return this.readerResult?.key === this.readerKey ? this.readerResult?.document : null;
@@ -162,7 +165,7 @@ Jack.feature({
     },
     readerKey() { this.loadReaderView(); },
     readerSnapshotsKey() { this.loadReaderSnapshots(); },
-    readerSizeKey() { this.loadReaderSize(); },
+    readerSizeKey() { this.loadReaderSize(); this.loadReaderRisk(); },
     readerEvalsKey() { this.loadReaderEvals(); },
     /* A run in the side panel saves a new result. */
     aiPanel(tool) { if (!tool) this.loadReaderEvals(); },
@@ -250,6 +253,18 @@ Jack.feature({
       const what = listing.listing === "name-only" ? "Only its name is listed, taking" : "Its description takes";
       const amount = percent < 0.1 ? "less than 0.1%" : `about ${this.fmt(Number(percent.toFixed(1)))}%`;
       return `${what} ${amount} of the estimated skill list space.`;
+    },
+    /* The local risk scan only: no model is asked and nothing leaves this computer. */
+    async loadReaderRisk() {
+      const key = this.readerSizeKey;
+      if (!key) return;
+      const { name, scope } = this.refCopy;
+      let risk;
+      try {
+        const answer = await post("/api/ai/explain-findings", { scope, name, local_only: true });
+        risk = { key, findings: answer.findings, total: answer.findings_total };
+      } catch { risk = { key, failed: true }; }
+      if (key === this.readerSizeKey) this.readerRisk = risk;
     },
     async loadReaderSize() {
       const key = this.readerSizeKey;

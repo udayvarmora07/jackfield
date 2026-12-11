@@ -447,6 +447,18 @@
                   <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find more with AI</button>
                 </div>
               </section>
+              <section v-if="refCopy" class="jf-reader-card" aria-labelledby="jf-checks-h">
+                <h2 class="sm-cap" id="jf-checks-h">Checks</h2>
+                <template v-if="readerChecks && !readerChecks.failed">
+                  <p><span :class="['pill', readerChecks.total ? 'bad' : 'ok']">{{ readerChecks.total ? 'Risky' : 'Nothing risky found' }}</span></p>
+                  <p v-for="(finding, i) in readerChecks.findings.slice(0, 3)" :key="i" class="jf-reader-risk">{{ finding.why }} <code translate="no">{{ finding.evidence }}</code></p>
+                  <p v-if="readerChecks.total > 3" class="jf-reader-hint">{{ plural(readerChecks.total - 3, 'more finding') }} not shown.</p>
+                  <p class="jf-reader-hint">A pattern scan on this computer, not a guarantee. No AI was used.</p>
+                </template>
+                <p v-else-if="readerChecks" class="jf-reader-hint">Couldn't check this copy.</p>
+                <p v-else-if="readerSizeKey" class="jf-reader-hint">Checking…</p>
+                <p v-else class="jf-reader-hint">Not checked: this copy can't be picked out by its folder and name.</p>
+              </section>
               <section class="jf-reader-card">
                 <h2 class="sm-cap">History</h2>
                 <p v-if="skillHistoryError" class="state-note err">{{ skillHistoryError }} <button type="button" class="sm-btn" @click="loadSkillHistory()">Retry</button></p>
