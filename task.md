@@ -1,6 +1,6 @@
 # Task Checklist — Skills Manager
 
-- [ ] Review and merge the setup pack's Tier-0 CI drafts (2026-12-11):
+- [x] Review and merge the setup pack's Tier-0 CI drafts (2026-12-11):
   [#26](https://github.com/udayvarmora07/jackfield/pull/26) security-fast
   job and optional pre-commit hooks,
   [#27](https://github.com/udayvarmora07/jackfield/pull/27) coverage gate at
