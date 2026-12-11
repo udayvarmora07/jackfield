@@ -88,6 +88,13 @@ Jack.feature({
     readerChecks() {
       return this.readerSizeKey && this.readerRisk?.key === this.readerSizeKey ? this.readerRisk : null;
     },
+    /* "Nothing found" is only said when every listed file was read. */
+    readerVerdict() {
+      const checks = this.readerChecks;
+      if (checks?.findings?.some((finding) => finding.severity !== "low")) return { tone: "bad", text: "Risky" };
+      if (checks?.total) return { tone: "warn", text: "Worth a look" };
+      return checks?.unread === 0 ? { tone: "ok", text: "Nothing risky found" } : { tone: "warn", text: "Partly checked" };
+    },
     readerView() {
       return this.readerResult?.key === this.readerKey ? this.readerResult?.document : null;
     },
@@ -262,7 +269,7 @@ Jack.feature({
       let risk;
       try {
         const answer = await post("/api/ai/explain-findings", { scope, name, local_only: true });
-        risk = { key, findings: answer.findings, total: answer.findings_total };
+        risk = { key, findings: answer.findings, total: answer.findings_total, unread: answer.files_unread };
       } catch { risk = { key, failed: true }; }
       if (key === this.readerSizeKey) this.readerRisk = risk;
     },

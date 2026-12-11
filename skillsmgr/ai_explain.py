@@ -22,7 +22,7 @@ from .ai import AiRun, untrusted_block
 from .ai_runs import save_run
 from .ai_listing import skill_record
 from .ai_parse import OPINIONS, estimate_flag, items, opinion_row, quote_in, squash
-from .risk import risk_file_listing, risk_scan
+from .risk import risk_file_listing, risk_scan, risk_unread
 
 MAX_FINDINGS = 30
 MAX_BODY_CHARS = 20_000
@@ -104,6 +104,7 @@ def explain_findings(data_dir: Path, payload: dict) -> dict:
     findings = findings[:MAX_FINDINGS]
     result = {"kind": "explain-findings", "scope": scope_id, "name": name,
               "findings": findings, "findings_total": total, "findings_shown": len(findings),
+              "files_unread": risk_unread(record.get("path"), files),
               "policy": "Opinions are advice beside each finding; no severity is changed and no finding is hidden."}
     if payload.get("local_only") is True:
         return {**result, "clean": not bool(findings), "local_only": True}

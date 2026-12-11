@@ -3982,6 +3982,12 @@ async function takeStyleSnapshot(page, label) {
       assert.match(await checks.locator('code').first().innerText(), /curl/);
       await go('skill/jf-checks-clean');
       await checks.getByText('Nothing risky found', {exact:true}).waitFor();
+      // A script the scan cannot read must not be reported as clean.
+      fs.writeFileSync(path.join(home, '.claude/skills/jf-checks-clean/go'), '#!/bin/sh\n');
+      await go('skills');
+      await go('skill/jf-checks-clean');
+      await checks.getByText('Partly checked', {exact:true}).waitFor();
+      await checks.getByText(/^1 file not read/).waitFor();
       assert.equal(await checks.getByText('Risky', {exact:true}).count(), 0);
       assert(sent.length >= 2 && sent.every(body => body.local_only === true), 'only the local scan is requested');
     } finally {

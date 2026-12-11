@@ -16,13 +16,14 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .documents import DOCUMENT_NAMES
 from .sidecar_binding import MANAGER_SIDECARS
 from .file_reads import (
     FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_child_file,
     read_regular_file,
 )
 
-__all__ = ["MAX_RISK_FINDINGS", "SCRIPT_SCAN_POLICY", "risk_file_listing", "risk_scan"]
+__all__ = ["MAX_RISK_FINDINGS", "SCRIPT_SCAN_POLICY", "risk_file_listing", "risk_scan", "risk_unread"]
 
 SCRIPT_SCAN_POLICY = (
     "advisory-only: text-pattern matches are heuristic signals, not proof "
@@ -565,6 +566,25 @@ def _scannable_text(entry: dict) -> str:
         return ""
     text = _entry_text(entry)
     return text if len(text) <= MAX_SCANNED_SCRIPT_CHARS else ""
+
+
+def _was_read(entry: dict) -> bool:
+    if entry.get("truncated") or entry.get("incomplete"):
+        return False
+    if _entry_path(entry) in DOCUMENT_NAMES or entry.get("size") == 0:
+        return True
+    return bool(_scannable_text(entry))
+
+
+def risk_unread(root: str | None, entries: list[dict]) -> int | None:
+    """Listed files whose text the scan did not read; None when the folder was not listed.
+
+    :func:`risk_file_listing` answers ``[]`` for a linked or missing folder, which
+    must not read as "there is nothing else in it".
+    """
+    if not root or not Path(root).expanduser().is_dir() or Path(root).expanduser().is_symlink():
+        return None
+    return sum(not _was_read(entry) for entry in entries)
 
 
 def _script_texts(entries: list[dict]) -> list[tuple[str, str]]:

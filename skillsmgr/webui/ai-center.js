@@ -915,6 +915,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
             <strong>{{ f.severity }} · {{ f.kind }}: {{ f.why }}</strong><small class="tp-mono">{{ f.evidence }}</small>
             <small v-if="opinionFor(i)"><span :class="['pill', opinionLabel(opinionFor(i).opinion)[0]]">{{ opinionLabel(opinionFor(i).opinion)[1] }}</span> {{ opinionFor(i).why }}<template v-if="opinionFor(i).quote"> · quotes <span class="tp-mono">{{ opinionFor(i).file }}</span>: “{{ opinionFor(i).quote }}”</template></small></span></li></ul>
           <p v-if="explained.findings_total > explained.findings_shown" class="tp-fine">Showing the first {{ explained.findings_shown }} of {{ explained.findings_total }} findings.</p>
+          <p v-if="explained.files_unread !== 0" class="tp-fine">{{ explained.files_unread === null ? 'Only the instructions were scanned: the folder’s files could not be listed.' : explained.files_unread + ' file(s) were not read by this scan.' }}</p>
           <template v-if="!explained.clean && !explained.opinions">
             <p v-if="!configured" class="tp-fine">For an optional second opinion, <a href="#/settings">connect a model</a>.</p>
             <div v-else-if="!previewCurrent('explain')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('explain')">Preview AI request</button></div>
