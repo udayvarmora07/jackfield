@@ -625,3 +625,44 @@ class TestFrontmatterSearchUnits(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StoreMutationGapTests(IsolatedStoreTestCase):
+    """Behaviour the first mutation run on store.py showed no test pinning (2026-12-12)."""
+
+    def _index_row(self, name):
+        import sqlite3
+
+        conn = sqlite3.connect(self.store.db_path)
+        try:
+            return conn.execute("SELECT disabled FROM skills WHERE name = ?", (name,)).fetchone()
+        finally:
+            conn.close()
+
+    def test_enable_clears_the_index_flag_and_both_toggles_are_in_history(self):
+        self.store.create("toggled", "A skill that is switched off and on")
+        self.store.disable("toggled")
+        self.assertEqual(self._index_row("toggled"), (1,))
+        self.store.enable("toggled")
+        self.assertEqual(self._index_row("toggled"), (0,))
+        actions = [entry["action"] for entry in self.store.history("toggled")]
+        self.assertIn("disable", actions)
+        self.assertIn("enable", actions)
+        self.assertLess(actions.index("enable"), actions.index("disable"), "newest first")
+
+    def test_a_failed_create_leaves_no_index_row_and_no_folder(self):
+        import sqlite3
+        from unittest import mock
+
+        with mock.patch.object(Store, "_commit_history", side_effect=sqlite3.OperationalError("disk I/O error")):
+            with self.assertRaises(Exception):
+                self.store.create("half-made", "Creation fails after the index row")
+        self.assertIsNone(self._index_row("half-made"))
+        self.assertFalse((self.store.skills_dir / "half-made").exists())
+
+    def test_export_creates_missing_parent_folders_for_its_destination(self):
+        self.store.create("exported", "A skill to export")
+        dest = Path(self._tmp.name) / "out" / "nested" / "library.tar.gz"
+        written = self.store.export(dest=dest)
+        self.assertEqual(Path(written), dest.resolve())
+        self.assertTrue(dest.is_file())
