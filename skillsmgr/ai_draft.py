@@ -162,7 +162,8 @@ def _generate(run: AiRun, listing: dict, targets: list[str], near: int) -> list[
     if run.estimate_only:
         return ([{'text': 'x ' * 300, 'expected': n} for n in targets for _ in range(3)]
                 + [{'text': 'x ' * 300, 'expected': None} for _ in range(near)])
-    out, counts = [], {}
+    out: list = []
+    counts: dict = {}
     for item in items(answer, 'prompts'):
         target, text = item.get('skill'), item.get('text')
         if target in targets and usable_prompt(text) and counts.get(target, 0) < 3:
@@ -176,7 +177,7 @@ def _generate(run: AiRun, listing: dict, targets: list[str], near: int) -> list[
 
 
 def _steals(prompts: list[dict], before: dict, after: dict, name: str) -> list[dict]:
-    stolen = {}
+    stolen: dict = {}
     for prompt in prompts:
         old, new = before.get(prompt['id']), after.get(prompt['id'])
         if old and new and old[0] == prompt['expected'] and new[0] == name:

@@ -28,7 +28,8 @@ def _section_row(heading: str, line: int, text: str) -> dict:
 
 
 def _sections(body: str) -> list[dict]:
-    sections, chunk = [], []
+    sections: list = []
+    chunk: list = []
     heading, start = 'Preamble', 1
     for number, (line, in_code) in enumerate(lines_with_code_state(body.splitlines(keepends=True)), 1):
         title = None if in_code else HEADING.match(line.rstrip('\r\n'))

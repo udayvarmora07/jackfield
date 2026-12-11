@@ -688,7 +688,7 @@ def _agent_folder_problems(path: Path, document: dict, view: TrackingView, ignor
 
 def _project_folder_problems(path: Path, document: dict, ignore: str | None) -> list[dict]:
     if _real(path) == _real(scopes.working_directory()) and path.is_dir():
-        problems = []
+        problems: list = []
     else:
         problems, _status = _folder_problems(path)
     if problems:

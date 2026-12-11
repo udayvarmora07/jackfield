@@ -102,7 +102,7 @@ def rules(text: str) -> list[dict]:
 
 
 def stances(text: str) -> dict:
-    out = {}
+    out: dict = {}
     facets = {facet: options for facet, options in _FACET_RE.items()
               if facet not in _FACET_CONTEXT or _FACET_CONTEXT[facet].search(text)}
     for clause in _CLAUSE.split(text):
@@ -238,7 +238,7 @@ def _choice_pairs(items: list, limits: list) -> list:
         if item["directive"]:
             for facet in item["stances"]:
                 by_facet.setdefault(facet, []).append(position)
-    found = {}
+    found: dict = {}
     for facet, positions in by_facet.items():
         if len(positions) > MAX_FACET_LINES:
             limits.append(f"{facet}: only the first {MAX_FACET_LINES} lines naming an option were compared")
@@ -265,7 +265,7 @@ def _polarity_pairs(items: list, limits: list) -> list:
     common = {token for token, positions in index.items() if len(positions) > _COMMON_TOKEN}
     if common:
         limits.append(f"{len(common)} words appear on more than {_COMMON_TOKEN} instruction lines and are not used to pair lines")
-    found = {}
+    found: dict = {}
     for right, b in enumerate(items):
         if not b["strong"]:
             continue
@@ -417,7 +417,8 @@ def stale_references(sources: list, project: Path | None) -> list:
     """
     if project is None:
         return []
-    found, facts = [], {}
+    found: list = []
+    facts: dict = {}
     for source in sources:
         if source.get("layer") != "project":
             continue
