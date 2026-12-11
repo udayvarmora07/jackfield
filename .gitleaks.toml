@@ -1,0 +1,19 @@
+# Gitleaks configuration for the CI security-fast job.
+# Each allowlist entry names one reviewed fake value and the test that uses it.
+# Do not allowlist by path. Rotate a real secret; never allowlist it.
+title = "jackfield gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake credentials that tests use to prove redaction"
+regexTarget = "match"
+regexes = [
+  # tests/test_ai_features.py and tests/test_ai_transport.py: SECRET is asserted
+  # absent from every saved artifact and log (assertNotIn(SECRET, ...)).
+  '''sk-test-0123456789abcdefSECRET''',
+  # tools/e2e_v2/browser.cjs: the settings form test types this value and checks
+  # the request body.
+  '''synthetic-key-1234''',
+]
