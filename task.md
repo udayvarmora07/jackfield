@@ -172,7 +172,8 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
   name ("This project · .claude"); the Paper screens keep one "This project".
 - [ ] Maintainer review of S9. Confirm any future change to the approved page
   widths during design acceptance.
-- [ ] Remaining open questions Q6–Q7, Q9 and Q11–Q12 in
+- [x] Q12 closed (2026-12-11): the centred confirmation matches board TA-05, and Skill copies now offers Undo.
+- [ ] Remaining open questions Q6–Q7, Q9 and Q11 in
   @docs/redesign-build/09-open-questions-and-risks.md.
   Q9 source preparation verified the tracked v58 boards, briefs and Phase 0
   design-system imports. A separate private preview mounted all 50 v58
@@ -423,6 +424,8 @@ Approved design: `design-brief.md` / `ux-brief.md` "Feature: Agent tracking"
   verify support before adding more native trace formats. See the gated fidelity
   study below. The research report also tracks capture automation, executable
   bundles, and managed publishing as separate follow-ons.
+  Discovery (not triggering) is now checked offline for four installed agents:
+  `tools/native_discovery.py`, results in @docs/41-ai-fidelity-study-2026-11-09.md.
 
 ## AI across every feature: second research pass (2026-11-22)
 

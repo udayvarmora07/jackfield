@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Discovery checked against installed agents; copies Undo
+
+**[SPEC]** `tools/native_discovery.py` (docs/41) compared four installed agents with the effective report offline and
+found three faults, now fixed with tests: the nested-root walk matched any folder named `skills`; links into other
+skill folders were reported as invalid documents; Codex and OpenCode subfolders were missed. Skill copies now offers
+Undo after turning copies on or off, as board TA-05 draws it.
+
+**[NOTE]** Q12 is closed: TA-05 draws a centred confirmation, which the app already used. Whether to count Codex's
+undocumented `.codex` folders is left to the maintainer; the report warns and says Codex 0.175.0 loads them.
+
 ## 2026-12-11 — CI failures after the push
 
 **[SPEC]** CI's browser harness did not recognise the redesigned empty Skills page (`.jf-skills-hero`); it now does, and

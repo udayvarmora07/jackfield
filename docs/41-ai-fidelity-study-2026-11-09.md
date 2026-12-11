@@ -98,3 +98,21 @@ This starts three provider calls; results, model availability and costs can
 differ. The simulator and native calls use separate processes, and its CLI
 adapter sends the `_route` prompt but does not impose the product HTTP
 transport's output-token limit. Inspect local managed settings before running.
+
+## Offline discovery check (2026-12-11)
+
+**[SPEC]** `python3 tools/native_discovery.py` compares the skills each installed agent lists with Jackfield's
+effective report. It runs each agent with a throwaway home, no credentials and an empty network namespace, so no
+model is reached. This checks discovery only. It says nothing about whether a model chooses a skill, which still
+needs the attended study above.
+
+| Agent (version checked) | How its list is read | Observed |
+|---|---|---|
+| Claude Code 2.1.340 | `skills` in the first `stream-json` event | No subfolders; follows linked folders |
+| Codex 0.175.0 | `codex debug prompt-input` | Searches subfolders, inside skills too; follows links; also loads `~/.codex/skills` and a project `.codex/skills` |
+| Command Code 1.96.1 | `commandcode skills list` | Agrees with the existing rules |
+| OpenCode 2.5.1 | `GET /api/skill` on its own server, inside the namespace | Searches subfolders but not inside a skill; follows links |
+
+**[NOTE]** Two gaps are deliberate. A link that points outside every skill folder is reported as `linked` and not
+opened. The Codex `.codex` folders are not in OpenAI's documentation, so they are warned about and not counted.
+Cursor and Gemini were not installed and are unchecked.

@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Added
 
+- Turning copies on or off from Skill copies can be undone; copies that already were on or off stay as they were.
 - A skill's page has a "Checks" card with what the local risk scan found in the copy you are reading. No
   model is asked.
 - On Skill copies, select two copies of one skill and choose "Compare" to read them side by side, with
@@ -60,6 +61,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- The effective-skills report no longer says Claude Code or Cursor load every project folder named `skills`.
+- It now counts a skill linked from one skill folder into another, calls a link elsewhere "linked" instead of an
+  invalid document, and searches subfolders for Codex and OpenCode as those agents do.
 - An AI service that reports zero or negative token counts no longer lowers the day's total that your token
   cap is checked against.
 - The web interface matches the design boards more closely: the Skills table, panels, search and phone list;

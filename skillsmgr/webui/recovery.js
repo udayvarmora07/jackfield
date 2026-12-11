@@ -6,7 +6,7 @@ const Domain = window.SkillManagerDomain;
 const Model = window.SkillsV2Model;
 const Jack = window.Jackfield;
 const Prefs = window.JackfieldPrefs;
-const { api, post, enc } = Domain;
+const { api, post, enc, batchPlan } = Domain;
 const Router = Jack.router;
 const { plural, join, homePath } = Model;
 const { tableKey, columnScopes } = Jack.table;
@@ -266,6 +266,16 @@ Jack.feature({
       if (!entries.length) return;
       this.toast(`${plural(entries.length, "copy", "copies")} moved to the trash.`, {
         undo: async () => { for (const e of entries) await this.restoreTrashed(e.name, e.scope, e.trash_path); },
+      });
+    },
+    switchedBatch({ operation, copies }) {
+      const off = operation === "disable";
+      this.toast(`Turned ${off ? "off" : "on"} ${plural(copies.length, "copy", "copies")}.`, {
+        undo: async () => {
+          const back = await batchPlan({ operation: off ? "enable" : "disable", targets: copies, to_scopes: [], force: false });
+          const failed = ((await back.execute()).results || []).find((row) => row.status !== "ok");
+          if (failed) throw new Error(failed.error || "Some copies could not be changed back.");
+        },
       });
     },
     openPurge() {

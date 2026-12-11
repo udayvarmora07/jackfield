@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from . import agents
 from . import paths
 from . import scopes
 from .documents import ACTIVE_DOCUMENT
@@ -96,7 +97,7 @@ CONSUMERS: dict[str, dict] = {
                 "label": "REPO (.agents/skills, CWD to repo root)",
                 "roots": ({"rel": ".agents/skills", "recursive": True},),
             },
-            {"id": "user", "label": "USER ($HOME/.agents/skills)", "roots": ({"scope": "agents"},)},
+            {"id": "user", "label": "USER ($HOME/.agents/skills)", "roots": ({"scope": "agents", "recursive": True},)},
             {"id": "admin", "label": "ADMIN (/etc/codex/skills)", "roots": ({"path": "/etc/codex/skills"},)},
             {
                 "id": "system",
@@ -113,7 +114,9 @@ CONSUMERS: dict[str, dict] = {
         "facade_warning": (
             "the facade scope id 'codex' (~/.codex/skills) is compatibility-only and "
             "is NOT a documented Codex skills root; anything found there is reported "
-            "as a facade-only observation, never as a REPO/USER/ADMIN win"
+            "as a facade-only observation, never as a REPO/USER/ADMIN win. "
+            "codex-cli 0.175.0 does load it, and a project .codex/skills folder "
+            "(checked offline 2026-12-11), so those skills can appear in Codex"
         ),
     },
     "cursor": {
@@ -145,6 +148,7 @@ CONSUMERS: dict[str, dict] = {
         "label": "OpenCode",
         "source": "https://opencode.ai/docs/skills/",
         "policy": "ordered",
+        "stop_at_skill": True,
         "tiers": (
             {
                 "id": "config",
@@ -154,12 +158,12 @@ CONSUMERS: dict[str, dict] = {
                 "source, but this diagnostic does not read opencode.json, so a "
                 "lower-tier winner is provisional",
             },
-            {"id": "project", "label": "Project (.opencode/skills)", "roots": ({"rel": ".opencode/skills"},)},
-            {"id": "user", "label": "User (~/.config/opencode/skills)", "roots": ({"scope": "opencode"},)},
+            {"id": "project", "label": "Project (.opencode/skills)", "roots": ({"rel": ".opencode/skills", "recursive": True},)},
+            {"id": "user", "label": "User (~/.config/opencode/skills)", "roots": ({"scope": "opencode", "recursive": True},)},
             {
                 "id": "agents-compat",
                 "label": "Agents compatibility (.agents/skills)",
-                "roots": ({"rel": ".agents/skills"}, {"scope": "agents"}),
+                "roots": ({"rel": ".agents/skills", "recursive": True}, {"scope": "agents", "recursive": True}),
                 "note": "the documented .agents/skills source does not say whether that "
                 "means the project or the home copy, so both are one tier and a clash "
                 "between them is reported as ambiguous",
@@ -167,7 +171,7 @@ CONSUMERS: dict[str, dict] = {
             {
                 "id": "claude-compat",
                 "label": "Claude compatibility (.claude/skills)",
-                "roots": ({"rel": ".claude/skills"}, {"scope": "claude-code"}),
+                "roots": ({"rel": ".claude/skills", "recursive": True}, {"scope": "claude-code", "recursive": True}),
                 "note": "the documented .claude/skills source does not say whether that "
                 "means the project or the home copy, so both are one tier and a clash "
                 "between them is reported as ambiguous",
@@ -561,7 +565,7 @@ def _bounded_walk(root: Path, rel: str, budget: dict) -> list[Path]:
             except OSError:
                 continue
             child = Path(entry.path)
-            if child.name == wanted.name and child != root / rel:
+            if child.parts[-len(wanted.parts):] == wanted.parts and child != root / rel:
                 found.append(child)
                 if len(found) >= MAX_ROOTS:
                     return sorted(found)
@@ -577,12 +581,37 @@ def _nested_roots(project: Path | None, rel: str, budget: dict) -> list[Path]:
     return _bounded_walk(project, rel, budget)
 
 
+def _link_roots(project: Path | None, allowed: list[Path]) -> tuple[Path, ...]:
+    """Folders a linked skill may point into and still be read (SCOPE-2).
+
+    The managed agent roots, and the project's own skill folders when they stay
+    inside the project: a project must not widen what gets read elsewhere.
+    """
+    bases = [scope.base for scope in scopes.known_scopes() + scopes.builtin_agent_scopes() if scope.id != "global"]
+    if project is not None:
+        inside = project.resolve()
+        own = [project / agent.project_dir / "skills" for agent in agents.AGENTS.values() if agent.project_dir]
+        bases += [base for base in own if base.resolve().is_relative_to(inside)]
+    found = [base.resolve() for base in bases if base.is_dir()]
+    return tuple(dict.fromkeys(base for base in found if not allowed or under_any(allowed, base)))
+
+
+def _scan_records(root: Path, recursive: bool, stop_at_skill: bool, link_roots: tuple[Path, ...]) -> list[dict]:
+    records = scan_dir(root, recursive=recursive, stop_at_skill=stop_at_skill, link_roots=link_roots)
+    if recursive and not stop_at_skill:
+        # A walk of every subfolder does not enter links; a flat scan sees the top-level ones.
+        flat = scan_dir(root, annotate_paths=True, link_roots=link_roots)
+        records += [item for item in flat if (root / str(item.get("name", ""))).is_symlink()]
+    return records
+
+
 def _read_root(root: Path | None, *, tier: str, recursive: bool = False,
-               scope: str | None = None, stop_at_skill: bool = False) -> list[dict]:
+               scope: str | None = None, stop_at_skill: bool = False,
+               link_roots: tuple[Path, ...] = ()) -> list[dict]:
     if root is None or not root.is_dir():
         return []
     instances = []
-    for record in scan_dir(root, recursive=recursive, stop_at_skill=stop_at_skill):
+    for record in _scan_records(root, recursive, stop_at_skill, link_roots):
         instance = dict(record)
         instance.setdefault("path", str(root / str(record.get("name", ""))))
         instance["root"] = str(root)
@@ -614,7 +643,8 @@ def _read_standalone_skill(root: Path, tier: str, scope: str | None, budget: dic
 
 
 def _observe_tier_root(root, tier, scope, budget, *, recursive, stop_at_skill, standalone_document):
-    records = _read_root(root, tier=tier, scope=scope, recursive=recursive, stop_at_skill=stop_at_skill)
+    records = _read_root(root, tier=tier, scope=scope, recursive=recursive, stop_at_skill=stop_at_skill,
+                         link_roots=budget.get("link_roots", ()))
     if standalone_document:
         standalone = _read_standalone_skill(root, tier, scope, budget)
         if standalone is not None:
@@ -622,28 +652,34 @@ def _observe_tier_root(root, tier, scope, budget, *, recursive, stop_at_skill, s
     return records
 
 
+#: Flag, state and reason a copy is not loadable, in the order they decide.
+_SKIPS = (
+    ("disabled", "disabled", "disabled (SKILL.md.disabled is not loadable as SKILL.md)"),
+    ("link_escape", "linked",
+     "linked outside the skill folders Jackfield reads, so it was not opened; the agent may still load it"),
+    ("malformed", "invalid", "invalid document (frontmatter or encoding)"),
+)
+
+
+def _skip(instance: dict) -> tuple[str, str] | None:
+    return next(((state, reason) for flag, state, reason in _SKIPS if instance.get(flag)), None)
+
+
 def _classify(instances: list[dict]) -> tuple[list[dict], list[dict]]:
     loadable: list[dict] = []
     skipped: list[dict] = []
     for instance in instances:
-        reason = None
-        if instance.get("disabled"):
-            reason = "disabled (SKILL.md.disabled is not loadable as SKILL.md)"
-        elif instance.get("malformed"):
-            reason = "invalid document (frontmatter or encoding)"
-        if reason is None:
+        skip = _skip(instance)
+        if skip is None:
             loadable.append(instance)
         else:
-            skipped.append(dict(instance, skipped_reason=reason))
+            skipped.append(dict(instance, skipped_reason=skip[1]))
     return loadable, skipped
 
 
 def _instance_state(instance: dict) -> str:
-    if instance.get("disabled"):
-        return "disabled"
-    if instance.get("malformed"):
-        return "invalid"
-    return "loadable"
+    skip = _skip(instance)
+    return skip[0] if skip else "loadable"
 
 
 def _public_instance(instance: dict) -> dict:
@@ -739,6 +775,12 @@ def _skipped_names(tiers: list[dict]) -> set[str]:
         for item in tier["skipped"]
         if item.get("name")
     }
+
+
+def _skipped_note(tiers: list[dict], name: str) -> str:
+    if any(item.get("link_escape") for tier in tiers for item in tier["skipped"] if item.get("name") == name):
+        return " (a linked copy was not opened; the agent may still load it)"
+    return " (only disabled or invalid copies were found)"
 
 
 def _resolve_ordered(skill: str, tiers: list[dict]) -> dict:
@@ -913,7 +955,7 @@ def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list
         if remaining <= 0:
             budget["truncated"] = True
             break
-        found = _read_root(root, tier="nested")[:remaining]
+        found = _read_root(root, tier="nested", link_roots=budget.get("link_roots", ()))[:remaining]
         budget["instances"] += len(found)
         for instance in found:
             loadable, _skipped = _classify([instance])
@@ -1017,6 +1059,7 @@ def explain(consumer: str, project: str | Path | None = None, *,
 
     budget = {
         "allowed_roots": allowed,
+        "link_roots": _link_roots(resolved_project, allowed),
         "instances": 0,
         "truncated": False,
         "entries": 0,
@@ -1067,7 +1110,7 @@ def explain(consumer: str, project: str | Path | None = None, *,
                 "winner is elected",
             })
         elif entry["resolution"] == "no-instances" and name in _skipped_names(tiers):
-            entry["reason"] += " (only disabled or invalid copies were found)"
+            entry["reason"] += _skipped_note(tiers, name)
         skills[name] = entry
 
     warnings = _facade_warnings(spec, budget)

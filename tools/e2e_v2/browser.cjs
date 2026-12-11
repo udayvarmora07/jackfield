@@ -4458,6 +4458,35 @@ async function takeStyleSnapshot(page, label) {
       await page.unroute(stats, estimated);
     }
   });
+  await test('Turning copies off in Skill copies offers Undo for the ones it changed', async () => {
+    const name = 'jf-switch-copies';
+    const files = [['claude-code', '.claude'], ['agents', '.agents']].map(([scope, dir]) => ({scope, folder:path.join(home, dir, 'skills', name)}));
+    for (const {scope} of files) {
+      const created = await page.request.post(base+'/api/skills?scope='+scope, {data:{name, description:'Undo fixture.', body:'# Undo\n'}});
+      assert(created.ok(), await created.text());
+    }
+    const [on, wasOff] = files;
+    const off = await page.request.post(base+'/api/skills/'+name+'/disable?scope='+wasOff.scope, {data:{}, headers:{Origin:base}});
+    assert(off.ok(), await off.text());
+    const reads = folder => fs.existsSync(path.join(folder, 'SKILL.md'));
+    try {
+      await go('advanced/instances');
+      await page.getByLabel('Filter by name, agent or tag').fill(name);
+      for (const box of await page.locator('.instance-row').filter({hasText:name}).getByRole('checkbox').all()) await box.check();
+      await page.getByRole('button', {name:'Turn off…', exact:true}).click();
+      const dialog = page.getByRole('dialog', {name:'Turn off 2 copies?'});
+      await dialog.getByText('Esc cancels. You can undo afterwards.', {exact:true}).waitFor();
+      await dialog.getByRole('button', {name:'Turn off 2 copies', exact:true}).click();
+      await page.getByText('Turned off 1 copy.', {exact:true}).waitFor();
+      assert.equal(reads(on.folder), false);
+      await page.getByRole('button', {name:'Undo', exact:true}).click();
+      await page.locator('span').filter({hasText:/^Undone$/}).waitFor();
+      assert.equal(reads(on.folder), true);
+      assert.equal(reads(wasOff.folder), false, 'a copy that was already off must stay off');
+    } finally {
+      for (const {folder} of files) fs.rmSync(folder, {recursive:true, force:true});
+    }
+  });
   await test('Skill copies restores exact selection, tags and profiles', async () => {
     const name = 'constructor';
     const created = await page.request.post(base+'/api/skills?scope=agents', {data:{name,description:'Exact copies browser fixture.',body:'# Owner\n'}});

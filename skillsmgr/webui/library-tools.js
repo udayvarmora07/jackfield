@@ -39,7 +39,7 @@
 
   const LibraryTools = {
     props: { records: Array, scopes: Array, catalog: Object, compareEvidence: Function, readCopies: Function, aiAvailable: Boolean },
-    emits: ["changed", "catalog-changed", "inspect", "source", "removed"],
+    emits: ["changed", "catalog-changed", "inspect", "source", "removed", "switched"],
     data() { return { comparing: null, selected: [], cap: 200, busy: false, error: "", result: null, notice: "", operation: "", frozen: [], excluded: [], plan: null, reviewed: null, targets: [], force: false, tags: "", tagOperation: "add", profile: "", profileChoice: "", profileBase: null, opener: null, sequence: 0, query: "", scopeFilter: "all", tagFilter: "", stateFilter: "all" }; },
     computed: {
       copies() {
@@ -138,12 +138,19 @@
         catch (e) { if (seq === this.sequence) this.error = e.message; }
         finally { if (seq === this.sequence) this.busy = false; }
       },
+      /* Results are in the order of the reviewed copies. Undo must leave a copy
+       * that was already on or off as it was. */
+      offerUndo(results) {
+        if (this.operation === "remove") return this.$emit("removed", results.filter(r => r.trash_path));
+        const copies = this.frozen.filter((_, i) => results[i]?.status === "ok" && results[i].result !== "already-set");
+        if (["enable", "disable"].includes(this.operation) && copies.length) this.$emit("switched", { operation: this.operation, copies });
+      },
       async execute() {
         if (this.busy || !this.plan?.plan_id || !this.reviewed) return;
         this.busy = true; this.error = "";
         try {
           this.result = await this.reviewed.execute();
-          if (this.operation === "remove") this.$emit("removed", (this.result.results || []).filter(r => r.trash_path));
+          this.offerUndo(this.result.results || []);
           this.selected = []; this.$refs.review.close(); this.$emit("changed");
         } catch (e) { this.error = e.message; this.plan = null; this.reviewed = null; }
         finally { this.busy = false; }
@@ -223,7 +230,7 @@
           <p class="state-note" v-if="excluded.length">{{plural(excluded.length, 'selected copy', 'selected copies')}} {{excluded.length === 1 ? 'is' : 'are'}} excluded because file writes are unavailable. Tags and profile metadata can still be changed for those names.</p><ul class="instance-targets" v-if="excluded.length"><li v-for="r in excluded" :key="key(r)">{{r.name}} · {{scopeLabel(r.scope)}}<code>{{r.physical_path}}</code></li></ul><p class="state-note" v-if="!frozen.length">No selected copies support this operation.</p>
           <p class="state-note" v-if="busy" role="status">Working…</p><p class="state-note err" v-if="error" role="alert">{{error}}</p><button type="button" class="sm-btn" v-if="!plan && frozen.length && !busy && switching" @click="preview">Review again</button><p class="tp-fine" v-if="plan">{{plural(plan.target_count, 'copy', 'copies')}} reviewed. The selected copies, places and options are fixed for this review, but file contents may change before you apply it. Each place can succeed or fail independently.</p>
           <div class="instance-actions"><button type="button" class="sm-btn" :disabled="busy" @click="close">Cancel</button><button type="button" v-if="operation==='tags'" class="sm-btn sm-btn--dark" :disabled="busy||!tags.trim()" @click="updateTags">Update tags</button><button type="button" v-else-if="operation==='profile'" class="sm-btn sm-btn--dark" :disabled="busy||(!profileChoice && !profile.trim())" @click="saveProfile">Save profile</button><button type="button" v-else class="sm-btn sm-btn--dark" :disabled="busy||!plan?.plan_id" @click="execute">{{confirmLabel}}</button></div>
-          <p class="tp-fine instance-esc">Esc cancels.<template v-if="operation==='remove'"> You can undo afterwards.</template></p>
+          <p class="tp-fine instance-esc">Esc cancels.<template v-if="switching"> You can undo afterwards.</template></p>
         </dialog>
       </section>`,
   };
