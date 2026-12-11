@@ -158,10 +158,10 @@ def main():
                 return server.wait()
             browser_env['BROWSER_TEST_BASE'] = url
             browser_env['BROWSER_TEST_PYTHON'] = sys.executable
-            # Hosted full runs have reached the former 360-second deadline;
-            # use the existing bounded allowance for instrumented runs for both.
+            # A hang guard, not a speed budget. Hosted full runs have outgrown
+            # 360 and then 540 seconds as scenarios were added.
             result = subprocess.run([node_executable(), str(Path(__file__).with_name('browser.cjs'))],
-                                    cwd=REPO, env=browser_env, timeout=540)
+                                    cwd=REPO, env=browser_env, timeout=900)
             return result.returncode
         except KeyboardInterrupt:
             return 130

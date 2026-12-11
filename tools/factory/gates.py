@@ -4,10 +4,11 @@
     python3 tools/factory/gates.py fast|full|deep [--out DIR]
 
 fast: static checks and smoke tests (about a minute).
-full: fast, the unit tests on this interpreter and the browser suite.
+full: fast, the unit tests on this interpreter, the browser harness and the browser suite.
 deep: full, and the unit tests on every other supported interpreter.
 
-CI also builds the package and runs check_package_data.py; no level here does.
+CI also builds the package (check_package_data.py), runs the Hurl HTTP contracts and
+the security checks, and uses three operating systems; no level here does.
 
 The last line is ``FACTORY_GATES: level=... status=GREEN|RED|MISCONFIGURED ...``.
 Exit status is 0 for GREEN, 1 for RED and 2 for MISCONFIGURED: a required gate
@@ -79,6 +80,7 @@ def plan(level: str, out: Path, repo: Path = REPO) -> list[tuple[str, list[str] 
     unit = ["-m", "unittest", "discover", "-s", "tests"]
     current = "%d.%d" % sys.version_info[:2]
     steps.append((f"unit-{current}", [sys.executable, *unit], {}, ""))
+    steps.append(("harness", [sys.executable, "browser_harness.py"], {}, ""))
     steps.append(("browser", *_browser_gate(out, repo)))
     if level == "deep":
         for version in (item for item in SUPPORTED if item != current):

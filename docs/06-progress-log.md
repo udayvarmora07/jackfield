@@ -7,6 +7,12 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — CI failures after the push
+
+**[SPEC]** CI's browser harness did not recognise the redesigned empty Skills page (`.jf-skills-hero`); it now does, and
+`gates.py full` runs the harness. The browser suite's hang guard is fifteen minutes: on CI, 185 of 189 tests had passed
+with none failing when nine ran out.
+
 ## 2026-12-11 — First run against a real local model
 
 **[NOTE]** The AI features ran against `qwen2.5:0.5b` on a local Ollama: settings, connection test, risk second

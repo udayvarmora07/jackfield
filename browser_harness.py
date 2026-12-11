@@ -182,7 +182,7 @@ function getJson(path) { return new Promise((resolve, reject) => { const req=htt
     const text = heading ? heading.innerText.trim() : '';
     const rooms = document.querySelectorAll('.jf-grid tbody tr').length;
     const welcome = document.querySelector('.jf-skills-welcome');
-    const emptyHome = [...document.querySelectorAll('.jf-skills-empty h2')].find(el => /No agent skills found yet|No agents are tracked/.test(el.innerText));
+    const emptyHome = [...document.querySelectorAll('.jf-skills-empty h2, .jf-skills-hero h2')].find(el => /No agent skills found yet|No agents are tracked/.test(el.innerText));
     const alert = document.querySelector('[role="alert"]');
     const attention = document.querySelector('.jf-attention-banner .sm-banner__title');
     const attentionMatch = attention && attention.innerText.match(/^\\s*(\\d+)\\s+skills?\\s+needs?\\s+your attention/i);
