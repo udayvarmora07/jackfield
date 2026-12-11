@@ -805,11 +805,11 @@
 .jf-trash-rows { margin: 0; padding: 0; list-style: none; }
 .jf-trash-row { display: grid; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); }
 .jf-trash-row + .jf-trash-row { border-top: 1px solid var(--line-subtle); }
-.jf-trash-entry { grid-template-columns: minmax(0, 1fr) minmax(120px, 150px) 90px auto; grid-template-areas: "name origin time action"; }
+.jf-trash-entry { grid-template-columns: minmax(0, 1fr) minmax(120px, 170px) minmax(90px, max-content) auto; grid-template-areas: "name origin time action"; }
 .jf-trash-entry-name { grid-area: name; min-width: 0; }
 .jf-trash-entry-name > * { display: block; }
 .jf-trash-entry-origin { grid-area: origin; min-width: 0; }
-.jf-trash-entry-time { grid-area: time; }
+.jf-trash-entry-time { grid-area: time; white-space: nowrap; }
 .jf-trash-entry-action { grid-area: action; justify-self: end; }
 .jf-trash-recent { grid-template-columns: minmax(0, 1fr) auto; }
 .jf-trash-message, .jf-trash-note, .jf-trash-error { margin: 0; padding: var(--space-3) var(--space-5); }
@@ -829,7 +829,6 @@
 .jf-trash-backup-option p { margin: var(--space-1) 0 var(--space-3); }
 .jf-trash-backup-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .jf-trash-backup-option > .jf-trash-backup-buttons { margin-top: auto; }
-.jf-trash-download-icon { transform: rotate(90deg); }
 .jf-trash-file { max-width: 100%; }
 .jf-trash-backup-review { margin-top: var(--space-4); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .jf-trash-backup-review h3 { margin: 0 0 var(--space-2); font-size: var(--type-body-lg-size); }
@@ -838,8 +837,17 @@
 .jf-trash-plan, .jf-trash-preview-button, .jf-trash-backup-review > p + div { margin-top: var(--space-3); }
 .jf-trash-backup-review ul { padding-inline-start: var(--space-5); }
 .jf-trash-backup-review .jf-trash-backup-buttons { margin-top: var(--space-3); }
-.jf-trash-plan-entries li + li { margin-top: var(--space-2); }
-.jf-trash-plan-entries li > span { display: block; }
+.jf-trash-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-2) 0 var(--space-3); }
+.jf-trash-tiles > div { padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.jf-trash-tiles dt { font-size: 12px; font-weight: 600; color: var(--mute); }
+.jf-trash-tiles dd { display: grid; margin: 0; font-size: 13px; color: var(--mute); }
+.jf-trash-tiles b { font-size: 28px; line-height: 1.3; color: var(--ink); }
+.jf-trash-table { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.jf-trash-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.jf-trash-table th, .jf-trash-table td { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; overflow-wrap: anywhere; border-top: 1px solid var(--line-subtle); }
+.jf-trash-table thead th { border-top: 0; font-size: 12px; color: var(--mute); }
+.jf-trash-replace { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.jf-trash-plan > .sm-hint:last-child { margin-top: var(--space-3); }
 .jf-trash-backup-error { margin-top: var(--space-2); color: var(--bad); }
 .jf-trash-more { padding: var(--space-4); }
 .jf-trash-more > summary { cursor: pointer; font-weight: 600; }
@@ -851,7 +859,8 @@
   .jf-trash-card-header, .jf-trash-row, .jf-trash-message, .jf-trash-note, .jf-trash-error, .jf-trash-backups { padding-inline: var(--space-4); }
   .jf-trash-entry { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name name" "origin action" "time action"; gap: var(--space-1) var(--space-2); }
   .jf-trash-recent { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); }
-  .jf-trash-screen .sm-btn, .jf-trash-restored a, .jf-trash-review-options label, .jf-trash-screen summary { min-height: var(--touch); }
+  .jf-trash-screen .sm-btn, .jf-trash-restored a, .jf-trash-review-options label, .jf-trash-replace, .jf-trash-screen summary { min-height: var(--touch); }
+  .jf-trash-tiles { grid-template-columns: minmax(0, 1fr); }
   .jf-trash-more .field, .jf-trash-more button, .jf-trash-more a { min-height: var(--touch); }
   .jf-trash-more a { display: inline-flex; align-items: center; }
 }

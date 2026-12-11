@@ -28,6 +28,23 @@ window.Jackfield.register((app) => {
         return "";
       },
       hasPlanChanges() { return archiveImportHasChanges(this.importPlan); },
+      /* The preview says what is new, what is already here and what is left out.
+       * It does not say whether a copy that is already here differs. */
+      planCounts() {
+        const entries = Array.isArray(this.importPlan?.entries) ? this.importPlan.entries : [];
+        const count = (test) => entries.filter(test).length;
+        const here = (entry) => entry?.action === "skip" && entry.reason === "already exists";
+        return { add: count((e) => e?.action === "add"), replace: count((e) => e?.action === "replace"), here: count(here),
+          out: count((e) => e?.action === "skip" && !here(e)), library: entries.every((e) => e?.action === "skip" || e?.place === "library") };
+      },
+      applyLabel() {
+        const { add, replace, library } = this.planCounts;
+        if (!this.hasPlanChanges) return "Load backup";
+        const noun = (n) => (library ? (n === 1 ? "skill" : "skills") : (n === 1 ? "item" : "items"));
+        if (!replace) return `Add ${add} ${noun(add)}`;
+        if (!add) return `Replace ${replace} ${noun(replace)}`;
+        return `Add ${add} and replace ${replace} ${noun(replace)}`;
+      },
       hasReplacements() { return Array.isArray(this.importPlan?.entries) && this.importPlan.entries.some((entry) => entry?.action === "replace"); },
       nextTrashCount() { return Math.min(PAGE_SIZE, this.rows.length - this.trashLimit); },
       nextRecentCount() { return Math.min(PAGE_SIZE, this.recent.length - this.recentLimit); },
@@ -46,6 +63,11 @@ window.Jackfield.register((app) => {
         this.dropDepth = 0;
         const files = event.dataTransfer.files;
         if (!this.disabled && files.length) this.$emit("pick-import", files);
+      },
+      /* A different answer is a different change, so it is reviewed again. */
+      replaceInPlan(value) {
+        this.$emit("set-force", value);
+        this.$emit("preview");
       },
       cancelPlan() {
         this.$emit("cancel-preview");
@@ -80,13 +102,13 @@ window.Jackfield.register((app) => {
             <li v-for="row in rows.slice(0, trashLimit)" :key="row.id" tabindex="-1" class="jf-trash-row jf-trash-entry">
               <span class="jf-trash-entry-name"><strong translate="no">{{ row.name }}</strong><span v-if="row.detail" class="sm-hint">{{ row.detail }}</span></span>
               <span class="jf-trash-entry-origin">
-                <jf-agent v-if="row.agent" :agent="{ ...row.agent, name: 'From ' + row.scopeLabel, path: '' }"></jf-agent>
+                <jf-agent v-if="row.agent" :agent="{ ...row.agent, name: row.origin, path: '' }"></jf-agent>
                 <span v-else>From {{ row.scopeLabel }}</span>
               </span>
-              <span class="sm-hint jf-trash-entry-time">{{ row.when }}</span>
+              <span class="sm-hint jf-trash-entry-time" :title="row.when">{{ row.shortWhen || row.when }}</span>
               <button type="button" class="sm-btn jf-trash-entry-action" :disabled="disabled || trashLoading || row.canRestore === false"
                 :aria-label="row.restoreLabel || ('Restore ' + row.name + ' in ' + row.scopeLabel)" @click="$emit('restore', row.id)">
-                <ic name="undo" cls="i-s"></ic>Restore
+                <ic name="restore" cls="i-s"></ic>Restore
               </button>
             </li>
           </ul>
@@ -127,7 +149,7 @@ window.Jackfield.register((app) => {
               <p v-if="exportError" class="jf-trash-backup-error" role="alert">{{ exportError }}</p>
               <div class="jf-trash-backup-buttons">
                 <button type="button" class="sm-btn sm-btn--accent" :disabled="disabled" @click="$emit('download', false)">
-                  <ic name="arrow" cls="i-s jf-trash-download-icon"></ic>Download backup
+                  <ic name="download" cls="i-s"></ic>Download backup
                 </button>
                 <button type="button" class="sm-btn" :disabled="disabled" @click="$emit('download', true)">Download full archive</button>
               </div>
@@ -149,7 +171,7 @@ window.Jackfield.register((app) => {
           <div v-if="importFileName || importError || importResult" class="jf-trash-backup-review">
             <template v-if="importFileName">
               <div class="jf-trash-review-options">
-                <label><input class="sm-checkbox" type="checkbox" :checked="importForce" :disabled="disabled" @change="$emit('set-force', $event.target.checked)">Replace matching entries</label>
+                <label v-if="!importPlan"><input class="sm-checkbox" type="checkbox" :checked="importForce" :disabled="disabled" @change="$emit('set-force', $event.target.checked)">Replace matching entries</label>
                 <label><input class="sm-checkbox" type="checkbox" :checked="importFull" :disabled="disabled" @change="$emit('set-full', $event.target.checked)">Include library trash, templates, and catalog metadata</label>
               </div>
               <p v-if="importPending" class="sm-hint" role="status">{{ importPlan ? 'Loading backup…' : 'Reading backup for preview…' }}</p>
@@ -157,18 +179,29 @@ window.Jackfield.register((app) => {
               <section v-else aria-labelledby="jf-trash-plan-heading" class="jf-trash-plan">
                 <h3 id="jf-trash-plan-heading" ref="planHeading" tabindex="-1">Backup preview</h3>
                 <p v-if="!hasPlanChanges" class="sm-hint">No entries will change.</p>
-                <ul v-if="importPlan.entries.length" class="jf-trash-plan-entries">
-                  <li v-for="(entry, index) in importPlan.entries" :key="index">
-                    <strong translate="no">{{ entry.name }}</strong>
-                    <span>{{ actions[entry.action] }} · {{ places[entry.place] }}</span>
-                    <span v-if="entry.reason" class="sm-hint">{{ entry.reason }}</span>
-                  </li>
-                </ul>
+                <dl class="jf-trash-tiles">
+                  <div><dt>Added</dt><dd><b>{{ planCounts.add }}</b><span>not here now</span></dd></div>
+                  <div v-if="importForce"><dt>Replaced</dt><dd><b>{{ planCounts.replace }}</b><span>overwritten by the backup’s copy</span></dd></div>
+                  <div v-else><dt>Already here</dt><dd><b>{{ planCounts.here }}</b><span>kept as they are unless you tick below</span></dd></div>
+                  <div><dt>Left out</dt><dd><b>{{ planCounts.out }}</b><span>{{ planCounts.out ? 'the table says why' : 'nothing is refused' }}</span></dd></div>
+                </dl>
+                <div v-if="importPlan.entries.length" class="jf-trash-table" tabindex="0" role="group" aria-label="What each entry does">
+                  <table>
+                    <thead><tr><th scope="col">Name</th><th scope="col">Where</th><th scope="col">What happens</th></tr></thead>
+                    <tbody><tr v-for="(entry, index) in importPlan.entries" :key="index">
+                      <th scope="row" translate="no">{{ entry.name }}</th>
+                      <td>{{ places[entry.place] }}</td>
+                      <td>{{ actions[entry.action] }}<template v-if="entry.reason"> · <span class="sm-hint">{{ entry.reason }}</span></template></td>
+                    </tr></tbody>
+                  </table>
+                </div>
+                <label v-if="importForce || planCounts.here" class="jf-trash-replace"><input class="sm-checkbox" type="checkbox" :checked="importForce" :disabled="disabled" @change="replaceInPlan($event.target.checked)">{{ importForce ? 'Replace matching entries with the backup’s copies' : 'Replace these ' + planCounts.here + ' with the backup’s copies' }}</label>
                 <p v-if="hasReplacements" id="jf-trash-replace-warning" class="sm-hint">Items marked Replace overwrite matching entries. The replaced entries do not go to Trash.</p>
                 <div class="jf-trash-backup-buttons">
-                  <button type="button" class="sm-btn sm-btn--accent" :disabled="disabled || !hasPlanChanges" :aria-describedby="hasReplacements ? 'jf-trash-replace-warning' : null" @click="$emit('apply')">Load backup</button>
-                  <button type="button" class="sm-btn" :disabled="disabled" @click="cancelPlan">Cancel preview</button>
+                  <button type="button" class="sm-btn sm-btn--accent" :disabled="disabled || !hasPlanChanges" :aria-describedby="hasReplacements ? 'jf-trash-replace-warning' : null" @click="$emit('apply')">{{ applyLabel }}</button>
+                  <button type="button" class="sm-btn" :disabled="disabled" @click="cancelPlan">Cancel</button>
                 </div>
+                <p class="sm-hint">Only your Jackfield library changes. Agent folders don’t, until you copy skills to them from the Skills table.</p>
               </section>
             </template>
             <p v-if="importError" class="jf-trash-backup-error" role="alert">{{ importError }}</p>

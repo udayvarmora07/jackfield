@@ -585,6 +585,11 @@
         <p v-if="dialog.preview" class="trk-dialog-preview num">{{ dialog.preview }}</p>
         <details v-if="dialog.names && dialog.names.length" class="trk-more"><summary>{{ dialog.namesLabel }}</summary><ul class="trk-names"><li v-for="n in dialog.names" :key="n" translate="no">{{ n }}</li><li v-if="dialog.namesMore">and {{ dialog.namesMore }} more</li></ul></details>
         <p v-if="dialog.safe" class="trk-safe"><b>{{ dialog.safe }}</b></p>
+        <template v-if="dialog.offerDownload">
+          <p class="dlg-wayback">Want a way back? <button type="button" class="link" :disabled="busy" @click="exportBackup(true)">Download everything first</button>; that backup includes the library trash.</p>
+          <p v-if="exportPending" class="dlg-wayback" role="status">Preparing backup…</p>
+          <p v-if="exportError" class="state-note err" role="alert">{{ exportError }}</p>
+        </template>
         <ai-diagnostic v-if="dialog.diagnosis" :ai-available="aiOn" @test-description="openDialogDrawer({ tool: 'ai-trigger', heading: 'Test this description', target: dialog.diagnosis.record, focusId: 'diag-test-description' })" :copy="dialog.diagnosis" :agent-label="agentOf(dialog.diagnosis.scope).name" :records="records" :editable="canEdit" @repair="repairAiDiagnosis($event)"></ai-diagnostic>
         <template v-if="dialog.aiEdit">
           <p>{{ dialog.aiEdit.name }} in {{ agentOf(dialog.aiEdit.target.scope).name }} <code translate="no">{{ documentPath(dialog.aiEdit.target.path) }}</code></p>

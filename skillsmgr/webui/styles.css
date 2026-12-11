@@ -258,8 +258,11 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
 .compare-line.gap, .compare-context .after { display: none; }
 .compare-error { display: grid; justify-items: start; gap: 8px; padding: 12px; background: var(--bad-soft); color: var(--bad); font-size: var(--fs-ui); }
 .compare-error ul { padding-inline-start: 16px; margin: 0; overflow-wrap: anywhere; }
-.recovery-entry { border-block-start: 1px solid var(--line); margin: 14px 0 0; }
-.recovery-entry > div { display: grid; gap: 4px; padding: 8px 0; border-block-end: 1px solid var(--line); }
+.recovery-entry { margin: 14px 0 0; }
+.recovery-entry > div { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: 4px 12px; padding: 6px 0; align-items: baseline; }
+.dlg-wayback { color: var(--mute); font-size: var(--fs-small); }
+.dlg-wayback .link { color: var(--accent); }
+@media (max-width: 600px) { .dlg-wayback .link { min-height: var(--touch); } }
 @container copy-compare (min-width: 28rem) {
   .copy-compare .compare-layout { display: inline-flex; }
   .compare-identities, .compare-lines:not(.unified) .compare-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

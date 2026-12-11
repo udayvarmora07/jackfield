@@ -3529,8 +3529,8 @@ async function takeStyleSnapshot(page, label) {
       await backup.getByLabel('Include library trash, templates, and catalog metadata').check();
       await backup.getByRole('button',{name:'Preview backup'}).click();
       const preview = backup.getByRole('region',{name:'Backup preview'});
-      await preview.getByText('Add · Catalog').waitFor();
-      assert(await preview.getByRole('button',{name:'Load backup',exact:true}).isEnabled());
+      await preview.getByRole('row').filter({hasText:'Catalog'}).filter({hasText:'Add'}).first().waitFor();
+      assert(await preview.getByRole('button',{name:/^(Add|Replace) \d+/}).isEnabled());
     } finally {
       if (savedCatalog) fs.writeFileSync(catalog,savedCatalog);
       await page.evaluate(([key,value]) => {
@@ -3557,12 +3557,12 @@ async function takeStyleSnapshot(page, label) {
       let plan = section.getByRole('region', {name:'Backup preview'});
       await plan.waitFor();
       assert.equal(await plan.getByText(warning, {exact:true}).count(), 0);
-      await plan.getByRole('button', {name:'Cancel preview',exact:true}).click();
+      await plan.getByRole('button', {name:'Cancel',exact:true}).click();
       await section.getByLabel('Replace matching entries').check();
       await preview.click();
       plan = section.getByRole('region', {name:'Backup preview'});
       await plan.getByText(warning, {exact:true}).waitFor();
-      await plan.getByRole('button', {name:'Cancel preview',exact:true}).click();
+      await plan.getByRole('button', {name:'Cancel',exact:true}).click();
       await section.getByLabel('Replace matching entries').uncheck();
 
       let malformed = 'action', applies = 0;
@@ -3679,7 +3679,7 @@ async function takeStyleSnapshot(page, label) {
     const section = trashScreen.locator('section[aria-labelledby="rec-backup"]');
     const input = section.locator('#imp-file');
     const preview = section.getByRole('button', {name:'Preview backup', exact:true});
-    const load = section.getByRole('button', {name:'Load backup', exact:true});
+    const load = section.getByRole('button', {name:/^(Load backup|Add \d+|Replace \d+)/});
     const isImport = req => req.method() === 'PUT' && new URL(req.url()).pathname === '/api/import';
     const requests = [];
     const observe = req => { if (isImport(req)) requests.push(new URL(req.url()).searchParams); };
@@ -3689,10 +3689,10 @@ async function takeStyleSnapshot(page, label) {
       await preview.click();
       await load.waitFor();
       const plan = section.getByRole('region', {name:'Backup preview', exact:true});
-      const add = plan.getByRole('listitem').filter({has:page.getByText(name, {exact:true})});
-      const skip = plan.getByRole('listitem').filter({has:page.getByText('library-fixture', {exact:true})});
-      assert.match(await add.innerText(), /Add.*library/i);
-      assert.match(await skip.innerText(), /Skip.*library/i);
+      const add = plan.getByRole('row').filter({has:page.getByText(name, {exact:true})});
+      const skip = plan.getByRole('row').filter({has:page.getByText('library-fixture', {exact:true})});
+      assert.match(await add.innerText(), /library\s+Add/i);
+      assert.match(await skip.innerText(), /library\s+Skip/i);
       assert.equal(await plan.getByText('Items marked Replace overwrite matching entries. The replaced entries do not go to Trash.', {exact:true}).count(), 0);
       await skip.getByText('already exists', {exact:true}).waitFor();
       assert(await plan.getByRole('heading').evaluate(heading => heading === document.activeElement));
@@ -3700,7 +3700,7 @@ async function takeStyleSnapshot(page, label) {
       assert(!fs.existsSync(installed));
       assert.deepEqual(fs.readFileSync(collision), collisionBefore);
 
-      await section.getByRole('button', {name:'Cancel preview', exact:true}).click();
+      await section.getByRole('button', {name:'Cancel', exact:true}).click();
       await load.waitFor({state:'hidden'});
       assert(await preview.evaluate(button => button === document.activeElement));
       assert.equal(requests.length, 1);
@@ -6227,8 +6227,8 @@ async function takeStyleSnapshot(page, label) {
       const empty = trashList.getByRole('button', {name:'Empty library trash…', exact:true});
       await empty.click();
       const confirm = page.getByRole('dialog', {name:/Empty.*library trash/i});
-      assert.match(await confirm.innerText(), /permanent|cannot be undone/i);
-      await confirm.getByRole('button', {name:'Cancel', exact:true}).click();
+      assert.match(await confirm.innerText(), /will be deleted permanently[\s\S]*This can’t be undone[\s\S]*Download everything first/);
+      await confirm.getByRole('button', {name:'Keep them', exact:true}).click();
       await confirm.waitFor({state:'hidden'});
       assert.equal(purges, 0);
       assert(fs.existsSync(library));

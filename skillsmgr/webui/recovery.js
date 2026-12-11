@@ -22,6 +22,8 @@ function savedLibraryDownload() {
 
 
 const trashKey = (scope, path) => JSON.stringify([scope, path]);
+// The empty-trash question names this many skills, then counts the rest.
+const PURGE_NAMES = 5;
 
 /* `bare` leaves the skill's name out, for its own page. */
 function historyLabel(entry, bare = false) {
@@ -55,7 +57,9 @@ Jack.feature({
         const count = counts.get(key(row));
         const copyLabel = count > 1 ? `copy ${position} of ${count}` : "";
         return { ...row, copyLabel, id: trashKey(row.scope, row.trash_path),
-          agent: { ...Model.agentMark(row.scope, row.scopeLabel), name: row.scopeLabel },
+          agent: { ...Model.agentMark(row.scope, row.scopeLabel), name: row.scopeLabel, ...(row.scope === "global" ? { mark: "SH" } : {}) },
+          origin: "From " + (row.scope === "global" ? "your library" : row.scopeLabel),
+          shortWhen: row.trashed_at ? this.shortDay(row.trashed_at) : row.modified ? "Changed " + this.shortDay(row.modified) : "",
           detail: [copyLabel, row.size_bytes > 0 ? this.fmtSize(row.size_bytes) : ""].filter(Boolean).join(" · "),
           when: row.trashed_at ? this.fmtDate(row.trashed_at) : row.modified ? "Last changed " + this.fmtDate(row.modified) : "",
           restoreLabel: this.agentRestoreLabel({ ...row, copyLabel }),
@@ -75,7 +79,8 @@ Jack.feature({
         const date = new Date(entry.at);
         if (!Number.isFinite(date.getTime()) || date < yesterday || typeof entry.action !== "string") return [];
         const text = historyLabel(entry);
-        return text ? [{ id: entry.id || index, text, when: date >= today ? "Today" : "Yesterday" }] : [];
+        const when = date >= today ? Domain.formatDate(date, this.formatLocale, { hour: "numeric", minute: "2-digit" }) : "Yesterday";
+        return text ? [{ id: entry.id || index, text, when }] : [];
       });
     },
     recoveryLastDownload() {
@@ -89,6 +94,24 @@ Jack.feature({
     },
   },
   methods: {
+    /* "Today", "21 Nov", or with the year when it is an older one. */
+    shortDay(value) {
+      const date = new Date(value), now = new Date();
+      if (Number.isNaN(date.getTime())) return String(value);
+      if (date.toDateString() === now.toDateString()) return "Today";
+      const year = date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" };
+      return Domain.formatDate(date, this.formatLocale, { day: "numeric", month: "short", ...year });
+    },
+    purgeLines() {
+      const names = [...new Set(this.trash.map((row) => row.name))];
+      const rest = names.length - PURGE_NAMES;
+      const listed = rest > 0 ? names.slice(0, PURGE_NAMES).concat(plural(rest, "more skill")) : names;
+      const copies = this.trash.length > names.length ? ` (${this.trash.length} copies)` : "";
+      const agents = this.agentTrash.length;
+      return [`${join(listed)}${copies} will be deleted permanently.`,
+        agents ? `The ${plural(agents, "item")} in agents’ own trash ${agents === 1 ? "stays" : "stay"}.`
+          : "Agents’ own trash folders are not emptied."];
+    },
     openTrash() {
       const s = this.skill, copies = this.readerTrashCopies;
       if (!copies.length) return;
@@ -247,8 +270,9 @@ Jack.feature({
     },
     openPurge() {
       if (this.busy || this.trashLoading || this.trashError || !this.trash.length) return;
-      this.openDialog({ title: "Empty library trash?", danger: true, confirm: "Delete permanently",
-        lines: ["All copies in your library trash will be deleted permanently. This cannot be undone."],
+      this.exportError = "";
+      this.openDialog({ title: "Empty library trash?", danger: true, confirm: "Delete permanently", cancel: "Keep them",
+        lines: this.purgeLines(), safe: "This can’t be undone.", offerDownload: true,
         onConfirm: async () => {
           this.busy = true;
           try {
