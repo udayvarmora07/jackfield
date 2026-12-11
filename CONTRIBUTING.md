@@ -56,6 +56,19 @@ python3 smoke_web.py
 for f in skillsmgr/webui/*.js; do node --check "$f"; done   # if node is available
 ```
 
+CI's `coverage` job runs the unit suite under Coverage.py and fails below the
+`fail_under` floor in `.coveragerc` (88% of `skillsmgr` statements; 90%
+measured on 2026-12-11). Raise the floor only, in its own reviewed change.
+Code that tests run in a child process (`python3 -m skillsmgr ...`) is not
+recorded, so CLI entry points read lower than they are. To reproduce:
+
+```bash
+python3 -m venv /tmp/sm-coverage
+/tmp/sm-coverage/bin/python -m pip install --require-hashes -r requirements-coverage.txt
+/tmp/sm-coverage/bin/python -m coverage run -m unittest discover -s tests
+/tmp/sm-coverage/bin/python -m coverage report
+```
+
 For faster local feedback, run `python3 tools/parallel_tests.py --shards 4`.
 Pass `--python` more than once to check several interpreters. The runner
 compares collected test IDs with discovery and reports time and skips for

@@ -214,6 +214,20 @@ class CiWorkflowContractTests(unittest.TestCase):
         for expected in ("security-fast", "unit", "adversarial", "package", "docs", "browser", "xplat", "e2e", "http-contracts"):
             self.assertIn(expected, ids, f"CI is missing the {expected!r} job")
 
+    def test_ci_coverage_job_enforces_the_configured_floor(self):
+        text = _workflow_text("ci.yml")
+        job = text.split("\n  coverage:", 1)[1].split("\n  adversarial:", 1)[0]
+        self.assertIn("timeout-minutes:", job)
+        self.assertIn("pip install --require-hashes -r requirements-coverage.txt", job)
+        self.assertLess(job.index("coverage run -m unittest discover -s tests"), job.index("coverage report"))
+        self.assertNotIn("--fail-under", job)
+        config = (ROOT / ".coveragerc").read_text(encoding="utf-8")
+        self.assertRegex(config, r"(?m)^source = skillsmgr$")
+        floor = int(re.search(r"(?m)^fail_under = (\d+)$", config).group(1))
+        self.assertGreaterEqual(floor, 88, "the coverage floor only moves up")
+        lock = (ROOT / "requirements-coverage.txt").read_text(encoding="utf-8")
+        self.assertRegex(lock, r"(?m)^coverage==[0-9.]+ \\$")
+
     def test_third_party_actions_are_pinned_to_shas(self):
         for name in ("ci.yml", "release.yml"):
             pins = _third_party_pins(_workflow_text(name))
