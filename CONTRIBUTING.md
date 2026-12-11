@@ -148,6 +148,20 @@ Chrome sandbox enabled, and confines the harness's ephemeral CDP endpoint to
 loopback. When testing launcher discovery, use hermetic executable fixtures;
 do not weaken the trust checks to accommodate a local PATH layout.
 
+Mutation testing runs weekly in `mutation.yml`, never on pull requests. Each
+job mutates one module (`path_safety`, `web_security`, `scopes`, `store`) with
+mutmut from the hash-locked `requirements-mutation.txt` and lists the mutants
+no test noticed in the job summary. `tools/mutation.py` runs in a scratch copy
+with a private temporary directory, so the checkout gains no `setup.cfg` or
+`mutants/`. For each survivor, add a test or record why the change is
+harmless. To run one module locally:
+
+```bash
+python3 -m venv /tmp/sm-mutation
+/tmp/sm-mutation/bin/python -m pip install --require-hashes -r requirements-mutation.txt
+/tmp/sm-mutation/bin/python tools/mutation.py path_safety --out /tmp/sm-mutation-report
+```
+
 ## Style
 
 - Surgical changes: touch only what the task needs; no drive-by refactors.

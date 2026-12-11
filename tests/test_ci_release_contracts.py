@@ -321,6 +321,22 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("softprops/action-gh-release", checked)
 
 
+class MutationWorkflowContractTests(unittest.TestCase):
+    def test_mutation_runs_weekly_from_its_own_lock_and_never_on_pull_requests(self):
+        text = _workflow_text("mutation.yml")
+        self.assertRegex(text, r"(?m)^  schedule:\n    - cron: ")
+        self.assertNotIn("pull_request", text)
+        self.assertIn("--require-hashes -r requirements-mutation.txt", text)
+        self.assertIn("module: [path_safety, web_security, scopes, store]", text)
+        self.assertIn("tools/mutation.py \"$MODULE\"", text)
+        lock = (ROOT / "requirements-mutation.txt").read_text(encoding="utf-8")
+        self.assertRegex(lock, r"(?m)^mutmut==[0-9.]+ \\$")
+        for folder in ("skillsmgr", "tests"):
+            for path in (ROOT / folder).rglob("*.py"):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?m)^\s*(from|import) (mutmut|pytest)\b",
+                                    f"{path.relative_to(ROOT)} imports a mutation-only tool")
+
+
 class CrossPlatformContractTests(unittest.TestCase):
     def test_contained_path_enforces_nt_separators_on_all_platforms(self):
         from skillsmgr import path_safety
