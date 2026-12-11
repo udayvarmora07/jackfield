@@ -63,10 +63,13 @@ jobs:
           "$RUNNER_TEMP/security/bin/python" -m pip install --require-hashes -r requirements-security.txt
       - name: Bandit (reviewed nosec dispositions in docs/STATIC-ANALYSIS.md)
         run: '"$RUNNER_TEMP/security/bin/bandit" -r skillsmgr -q'
-      - name: pip-audit the hash-locked build and scanner toolchains
+      - name: pip-audit every hash-locked toolchain
         run: |
           "$RUNNER_TEMP/security/bin/pip-audit" --strict --require-hashes --disable-pip -r requirements-build.txt
-          "$RUNNER_TEMP/security/bin/pip-audit" --strict --require-hashes --disable-pip -r requirements-security.txt
+          for lock in requirements-*.txt; do
+            [ "$lock" = requirements-build.txt ] && continue
+            "$RUNNER_TEMP/security/bin/pip-audit" --strict --require-hashes --disable-pip -r "$lock"
+          done
       - name: Verify gitleaks and scan the full history and the checkout
         shell: bash
         run: |

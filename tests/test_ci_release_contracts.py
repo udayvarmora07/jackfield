@@ -199,6 +199,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("pip install --require-hashes -r requirements-security.txt", job)
         self.assertLess(job.index("--require-hashes -r requirements-security.txt"), job.index("bandit\" -r skillsmgr"))
         self.assertIn("pip-audit\" --strict --require-hashes --disable-pip -r requirements-build.txt", job)
+        self.assertIn("for lock in requirements-*.txt; do", job)  # every other lock, new ones included
         self.assertLess(job.index("sha256sum --check"), job.index("tar -xOzf"))
         self.assertLess(job.index("tar -xOzf"), job.index("gitleaks\" git --redact"))
         self.assertIn("gitleaks\" dir --redact", job)

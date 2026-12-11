@@ -96,7 +96,8 @@ than a copied suppression.
 
 **[SPEC] CI security-fast job (2026-12-11).** CI runs Bandit 1.9.4 and
 pip-audit 2.10.1 from the hash-locked `requirements-security.txt`. pip-audit
-checks `requirements-build.txt` and that lock. A checksum-verified gitleaks
+checks every hash-locked `requirements-*.txt` file, so a new lock is covered
+without editing the job. A checksum-verified gitleaks
 8.30.1 binary scans the full Git history and the checkout. `.gitleaks.toml`
 allowlists two reviewed fake credentials, each with the test that uses it.
 `.gitleaksignore` pins three reviewed false positives by exact fingerprint: a
