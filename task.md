@@ -6,12 +6,25 @@
   [#27](https://github.com/udayvarmora07/jackfield/pull/27) coverage gate at
   88%, [#28](https://github.com/udayvarmora07/jackfield/pull/28) job timeouts,
   Dependabot pip and npm, and the PR template. They merge in any order.
-- [ ] Maintainer decision on the pack's Tier 1 and 2 items after Tier 0
-  lands (2026-12-11): CodeQL or Semgrep, a CycloneDX SBOM in releases,
-  Hypothesis property tests and weekly mutmut (both add test-only
-  dependencies to a stdlib-only suite), axe-core in `tools/e2e_v2`, OpenSSF
-  Scorecard, a frozen golden set of past issues, a perf gate with an A/A
-  control, gradual type checking, and a Firefox CI rotation.
+- [ ] Review and merge the setup pack's Tier 1 pull requests (2026-12-11,
+  started on the maintainer's request). Each merges on its own:
+  [#33](https://github.com/udayvarmora07/jackfield/pull/33) CodeQL and OpenSSF
+  Scorecard, [#34](https://github.com/udayvarmora07/jackfield/pull/34)
+  CycloneDX SBOM attested and attached in releases,
+  [#35](https://github.com/udayvarmora07/jackfield/pull/35) axe-core on every
+  page in the browser suite plus the label-in-name fixes,
+  [#36](https://github.com/udayvarmora07/jackfield/pull/36) Hypothesis property
+  tests (PR and nightly) and pip-audit of every lock,
+  [#37](https://github.com/udayvarmora07/jackfield/pull/37) a frozen golden set
+  of 16 past fixes with a held-out split,
+  [#38](https://github.com/udayvarmora07/jackfield/pull/38) weekly mutmut on
+  four modules. Item 12's new-project golden gate does not apply: Jackfield
+  does not generate projects; its held-out split is in #37.
+- [ ] After #38 runs: turn the first week's surviving mutants into tests or
+  recorded reasons, module by module.
+- [ ] Maintainer decision on the pack's Tier 2 items (2026-12-11): a perf
+  gate with an A/A control, gradual type checking, and a Firefox CI
+  rotation. ZAP stays out of scope while the server binds loopback only.
 - [ ] Maintainer decision on setup-pack patterns that change the product
   (2026-12-11): a vendored guidance pack with stdlib BM25 search; license,
   runtime and last-verified metadata plus curation criteria for templates; an

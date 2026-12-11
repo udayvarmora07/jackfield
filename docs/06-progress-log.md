@@ -7,6 +7,26 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Setup pack Tier 1 started
+
+**[SPEC]** Six pull requests, one per item, each with its own tests and proof:
+CodeQL (Python, JavaScript, workflows; vendored bundles excluded) and OpenSSF
+Scorecard (#33); a stdlib CycloneDX 1.6 SBOM of the bundled Vue, markdown-it
+and fonts, attested and attached to releases (#34); axe-core on 22 pages at
+two widths in both themes (#35); Hypothesis property tests for the
+untrusted-input parsers (#36); a frozen golden set of 16 past fixes (#37);
+weekly mutmut on `path_safety`, `web_security`, `scopes` and `store` (#38).
+
+**[NOTE]** Findings along the way: Syft lists no components for the wheel,
+because the package's third-party code is vendored, hence the stdlib SBOM;
+axe-core's first run found WCAG 2.5.3 label-in-name on the Needs attention
+link and the New skill layout buttons, fixed in #35; the security-fast job
+audited only two of the four locks, fixed in #36; a stale local `build/`
+directory put an extra file in a locally built wheel, which the SBOM tool
+now refuses. The Hypothesis properties found no defects at 5,000 examples
+each. GitHub cancelled several macOS jobs for runner capacity; reruns are
+not code failures.
+
 ## 2026-12-11 — Adoption map for the setup pack's reference projects
 
 **[SPEC]** The shipped `jackfield-management` skill gains a "Common
