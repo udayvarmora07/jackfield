@@ -250,6 +250,12 @@ class CiWorkflowContractTests(unittest.TestCase):
         for expected in ("security-fast", "unit", "adversarial", "package", "docs", "browser", "xplat", "e2e", "http-contracts"):
             self.assertIn(expected, ids, f"CI is missing the {expected!r} job")
 
+    def test_ci_typecheck_job_runs_the_ratchet_from_its_own_lock(self):
+        job = _workflow_text("ci.yml").split("\n  typecheck:\n", 1)[1].split("\n  coverage:\n", 1)[0]
+        self.assertIn("--require-hashes -r requirements-typecheck.txt", job)
+        self.assertIn("tools/typecheck.py'", job)
+        self.assertNotIn("--update", job)
+
     def test_ci_coverage_job_enforces_the_configured_floor(self):
         text = _workflow_text("ci.yml")
         job = text.split("\n  coverage:", 1)[1].split("\n  adversarial:", 1)[0]

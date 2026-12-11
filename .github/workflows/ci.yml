@@ -112,6 +112,26 @@ jobs:
       - name: AI study evidence and no-send fixture
         run: python3 tools/verify_ai.py --evidence
 
+  typecheck:
+    name: type check ratchet (mypy, per-file baseline)
+    # Gradual typing: no file may gain mypy errors and a new file must have
+    # none (typecheck-baseline.json). mypy comes only from its own hash lock.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 — 2026-11-07 reviewed
+        with:
+          python-version: "3.12"
+      - name: Install hash-locked mypy
+        run: |
+          python3 -m venv "$RUNNER_TEMP/typecheck"
+          "$RUNNER_TEMP/typecheck/bin/python" -m pip install --require-hashes -r requirements-typecheck.txt
+      - name: mypy against the per-file baseline
+        run: '"$RUNNER_TEMP/typecheck/bin/python" tools/typecheck.py'
+
   coverage:
     name: coverage gate (skillsmgr statements, floor in .coveragerc)
     runs-on: ubuntu-latest
