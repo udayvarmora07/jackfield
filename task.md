@@ -6,8 +6,8 @@
   [#27](https://github.com/udayvarmora07/jackfield/pull/27) coverage gate at
   88%, [#28](https://github.com/udayvarmora07/jackfield/pull/28) job timeouts,
   Dependabot pip and npm, and the PR template. They merge in any order.
-- [ ] Review and merge the setup pack's Tier 1 pull requests (2026-12-11,
-  started on the maintainer's request). Each merges on its own:
+- [x] Review and merge the setup pack's Tier 1 pull requests (2026-12-11,
+  started on the maintainer's request; all six merged 2026-12-12):
   [#33](https://github.com/udayvarmora07/jackfield/pull/33) CodeQL and OpenSSF
   Scorecard, [#34](https://github.com/udayvarmora07/jackfield/pull/34)
   CycloneDX SBOM attested and attached in releases,
