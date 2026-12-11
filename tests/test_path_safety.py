@@ -411,3 +411,88 @@ class TarDataFilterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PathSafetyMutationGapTests(unittest.TestCase):
+    """Behaviour the weekly mutation run showed no test was pinning (2026-12-12)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name).resolve()
+        self.root = base / "root"
+        self.outside = base / "outside"
+        (self.outside / "x").mkdir(parents=True)
+        self.root.mkdir()
+        self.root.chmod(0o700)
+        self.addCleanup(self._tmp.cleanup)
+
+    def _escape_link(self):
+        try:
+            (self.root / "escape").symlink_to(self.outside, target_is_directory=True)
+        except OSError:
+            self.skipTest("symlinks need extra privilege here")
+
+    def test_a_part_with_a_separator_cannot_take_the_lexical_path_through_a_link(self):
+        from skillsmgr import path_safety
+
+        self._escape_link()
+        with self.assertRaisesRegex(ValueError, "escapes managed root"):
+            path_safety.contained_path(self.root, "escape/x")
+        with self.assertRaisesRegex(ValueError, "escapes managed root"):
+            path_safety.contained_entry_under(self.root, "escape/x", check_name=False)
+
+    def test_plain_names_take_the_lexical_path_without_resolving(self):
+        from unittest import mock
+        from skillsmgr import path_safety
+
+        if os.name != "posix":
+            self.skipTest("the lexical shortcut is POSIX-only")
+        (self.root / "plain").mkdir()
+        with mock.patch("os.path.realpath", side_effect=AssertionError("resolved a plain name")):
+            self.assertEqual(path_safety.contained_path_under(self.root, "plain"), self.root / "plain")
+        # A missing component is checked by resolving, by design.
+        self.assertEqual(path_safety.contained_path_under(self.root, "plain", "missing"),
+                         self.root / "plain" / "missing")
+
+    def test_a_bare_drive_and_an_empty_entry_are_refused_with_the_same_reason(self):
+        from skillsmgr import path_safety
+
+        for parts in (("C:",), ("c:skill",), ("/abs",)):
+            with self.subTest(parts=parts):
+                with self.assertRaisesRegex(ValueError, "^absolute paths are not valid below a managed root$"):
+                    path_safety.contained_path(self.root, *parts)
+        with self.assertRaisesRegex(ValueError, "^absolute paths are not valid below a managed root$"):
+            path_safety.contained_entry(self.root)
+
+    def test_a_new_trash_path_never_reuses_an_existing_entry(self):
+        from unittest import mock
+        from skillsmgr import path_safety
+
+        with mock.patch.object(path_safety, "trash_stamp", return_value="2026-12-12_00-00-00Z-1"):
+            (self.root / "demo-2026-12-12_00-00-00Z-1").mkdir()
+            with self.assertRaisesRegex(ValueError, "^could not allocate a unique trash entry; retry the removal$"):
+                path_safety.new_trash_path(self.root, "demo")
+
+    def test_a_target_in_a_later_peer_root_is_still_found(self):
+        from skillsmgr import path_safety
+
+        first, second = self.root / "first", self.root / "second"
+        first.mkdir()
+        (second / "skill").mkdir(parents=True)
+        found = path_safety.peer_target(second / "skill", (first, second))
+        self.assertEqual(found, (second, second / "skill"))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission bits")
+    def test_a_world_writable_ancestor_without_the_sticky_bit_is_refused(self):
+        from skillsmgr import path_safety
+
+        shared = self.root / "shared"
+        data = shared / "data"
+        data.mkdir(parents=True)
+        data.chmod(0o700)
+        shared.chmod(0o777)
+        self.addCleanup(shared.chmod, 0o700)
+        with self.assertRaisesRegex(ValueError, r"unsafe data root: .*shared is writable by another user"):
+            path_safety.trusted_root(data)
+        shared.chmod(0o1777)  # a sticky shared directory, like /tmp, is allowed above the root
+        self.assertEqual(path_safety.trusted_root(data), data)
