@@ -66,6 +66,37 @@ jobs:
       - name: AI study evidence and no-send fixture
         run: python3 tools/verify_ai.py --evidence
 
+  coverage:
+    name: coverage gate (skillsmgr statements, floor in .coveragerc)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 — 2026-11-07 reviewed
+        with:
+          python-version: "3.12"
+      - name: Install hash-locked coverage
+        run: |
+          python3 -m venv "$RUNNER_TEMP/coverage"
+          "$RUNNER_TEMP/coverage/bin/python" -m pip install --require-hashes -r requirements-coverage.txt
+      - name: Unit tests under coverage, then the floor
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/.coverage
+        run: |
+          "$RUNNER_TEMP/coverage/bin/python" -m coverage run -m unittest discover -s tests
+          "$RUNNER_TEMP/coverage/bin/python" -m coverage xml -o "$RUNNER_TEMP/coverage.xml"
+          "$RUNNER_TEMP/coverage/bin/python" -m coverage report
+      - name: Upload coverage XML
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — 2026-11-07 reviewed
+        with:
+          name: coverage-xml
+          path: ${{ runner.temp }}/coverage.xml
+          if-no-files-found: ignore
+          retention-days: 30
+
   adversarial:
     name: adversarial security checks
     runs-on: ubuntu-latest
