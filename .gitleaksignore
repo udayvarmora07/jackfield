@@ -1,0 +1,6 @@
+# Reviewed historical false positive: an API route constant, not a credential.
+3388b936514dc9e873d57691d8f1065d0623fc4c:skillsmgr/registry.py:generic-api-key:35
+# Reviewed false positives in the checked-out tree: SHA-256 file digests in a
+# verification manifest (keys named after tokens.py and *_native_api.py).
+.specs/evidence/combined-2026-11-06/verification.json:generic-api-key:133
+.specs/evidence/combined-2026-11-06/verification.json:generic-api-key:199

@@ -190,9 +190,28 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("if: ${{ failure() }}", http)
         self.assertIn("path: ${{ runner.temp }}/http-qa/http-*/junit.xml", http)
 
+    def test_ci_security_fast_job_verifies_its_tools_before_scanning(self):
+        text = _workflow_text("ci.yml")
+        job = text.split("\n  security-fast:", 1)[1].split("\n  unit:", 1)[0]
+        self.assertIn("timeout-minutes:", job)
+        self.assertIn("fetch-depth: 0", job)
+        self.assertNotIn("permissions:", job)
+        self.assertIn("pip install --require-hashes -r requirements-security.txt", job)
+        self.assertLess(job.index("--require-hashes -r requirements-security.txt"), job.index("bandit\" -r skillsmgr"))
+        self.assertIn("pip-audit\" --strict --require-hashes --disable-pip -r requirements-build.txt", job)
+        self.assertLess(job.index("sha256sum --check"), job.index("tar -xOzf"))
+        self.assertLess(job.index("tar -xOzf"), job.index("gitleaks\" git --redact"))
+        self.assertIn("gitleaks\" dir --redact", job)
+        lock = (ROOT / "requirements-security.txt").read_text(encoding="utf-8")
+        self.assertIn("bandit==1.9.4 \\\n", lock)
+        pins = [line for line in lock.splitlines() if re.match(r"^[a-z0-9-]+==", line)]
+        self.assertTrue(pins)
+        for line in pins:
+            self.assertTrue(line.endswith(" \\"), f"unhashed pin: {line}")
+
     def test_ci_has_separate_named_jobs(self):
         ids = set(_job_ids(_workflow_text("ci.yml")))
-        for expected in ("unit", "adversarial", "package", "docs", "browser", "xplat", "e2e", "http-contracts"):
+        for expected in ("security-fast", "unit", "adversarial", "package", "docs", "browser", "xplat", "e2e", "http-contracts"):
             self.assertIn(expected, ids, f"CI is missing the {expected!r} job")
 
     def test_third_party_actions_are_pinned_to_shas(self):
