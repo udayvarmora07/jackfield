@@ -192,6 +192,21 @@ Playwright-managed Firefox build. Setup is in
 @docs/32-continuation-verification-2026-11-06.md. The runner reports the
 engine and version with its results.
 
+**[SPEC] Automated accessibility rules (2026-12-11).** The suite runs
+axe-core 4.14.1 (exact pin in the same `tools/e2e_deps` lockfile) on 22 pages:
+every navigation place, a skill's reader, why and edit views, New skill,
+recovery and the not-found page. Each page is checked at 1280 px and 390 px
+wide, in light and dark, against the WCAG 2.0, 2.1 and 2.2 A and AA rule tags.
+Any violation fails the test. axe-core is evaluated through the debugging
+protocol, so the app's CSP is unchanged. Its first run found one rule, WCAG
+2.5.3 (label in name). The Needs attention link read as "Needs attention6"
+and the New skill layout buttons were named by title only. The link text now
+has a space before its count, and each layout button is named by its visible
+title and hint. With more than 99 items the badge shows `99+` and the name
+keeps the exact count; the fixture does not reach that case. Automated rules
+cover part of WCAG only. The screen-reader and perceptual review still require
+a person and remain unclaimed.
+
 The runner stops a browser suite that has not finished in fifteen minutes,
 including the full phone layout sweep. Individual scenario limits and performance
 budgets apply within that window.
