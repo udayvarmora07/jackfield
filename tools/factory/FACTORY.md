@@ -26,6 +26,20 @@ who does what and in which order.
 - The integrator keeps some acceptance checks that builders never see.
 - Results are quoted from the `FACTORY_GATES:` and `PROOF:` lines, not retold.
 
+## Golden set
+
+**[SPEC]** `golden/cases.json` freezes real past fixes from this repository's history.
+Each case names the fix commit, its parent, the hidden test files and the tests that fail
+without the fix (`fail_to_pass`) or pass on both sides (`pass_to_pass`). Before changing
+the model, a prompt or a rule in this file, run the agent on the dev split:
+`golden.py prepare --case ID --out DIR` gives it the broken tree and `ISSUE.md`, and
+`golden.py score --case ID --tree DIR` prints `GOLDEN: ... status=RESOLVED` or
+`UNRESOLVED`. Every fifth case is held out (`golden.py list --split held-out`). Run it only
+to confirm a change, and never adjust anything because of a held-out result.
+`golden.py verify` re-proves every case. `golden.py mine COMMIT ...` proposes new cases for
+a person to review. The issue text is the fix's own commit message, so it can say more
+about the cause than a bug report would.
+
 ## Load-bearing paths
 
 A change here gets a person's eyes and is never bundled into an unrelated change:
