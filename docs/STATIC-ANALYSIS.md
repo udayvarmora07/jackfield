@@ -94,6 +94,15 @@ test anchor here, and rerun the complete scan. Any new process, archive,
 request, SQL, or credential-handling behavior requires a fresh review rather
 than a copied suppression.
 
+**[SPEC] CI security-fast job (2026-12-11).** CI runs Bandit 1.9.4 and
+pip-audit 2.10.1 from the hash-locked `requirements-security.txt`. pip-audit
+checks `requirements-build.txt` and that lock. A checksum-verified gitleaks
+8.30.1 binary scans the full Git history and the checkout. `.gitleaks.toml`
+allowlists two reviewed fake credentials, each with the test that uses it.
+`.gitleaksignore` pins three reviewed false positives by exact fingerprint: a
+route constant in an old `registry.py` and two SHA-256 digests in a
+verification manifest. Any finding fails the job.
+
 Contributors can run both tools in a disposable environment outside the
 repository. Neither tool belongs in `[project].dependencies`, the wheel, or
 the installed CLI import path.

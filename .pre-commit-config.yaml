@@ -1,0 +1,25 @@
+# Optional local hooks that call the repository's own checks, so a commit sees
+# the same verdicts as CI. Opt in with: uvx pre-commit install
+# tools/factory/gates.py stays the single source of truth; nothing here is a
+# second gate system. History-wide gitleaks, pip-audit and coverage run in CI.
+repos:
+  - repo: local
+    hooks:
+      - id: factory-gates-fast
+        name: factory gates fast (syntax, ruff, docs, complexity, tokens, smoke)
+        entry: python3 tools/factory/gates.py fast
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: gitleaks-staged
+        name: gitleaks (staged changes)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: node-syntax
+        name: node --check web UI scripts
+        entry: bash -c 'for f in skillsmgr/webui/*.js; do node --check "$f" || exit 1; done'
+        language: system
+        pass_filenames: false
+        files: ^skillsmgr/webui/.*\.js$
