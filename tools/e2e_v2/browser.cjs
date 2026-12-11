@@ -91,6 +91,9 @@ function trackCSS(browser) {
 }
 
 const snapshotOccurrences = new Map();
+// The skill page's Checks card asks for the on-computer scan only; the server answers it without a model.
+const isLocalCheck = request => request.url().endsWith('/api/ai/explain-findings') && request.postDataJSON()?.local_only === true;
+
 async function takeStyleSnapshot(page, label) {
   const test = currentTest;
   const sample = await page.evaluate(async ({properties, fixtureRoot}) => {
@@ -3007,7 +3010,7 @@ async function takeStyleSnapshot(page, label) {
       await route.fulfill({response, json:{...await response.json(), configured:true}});
     };
     const sent = [];
-    const watch = request => { if (/\/api\/ai\/(?!settings)/.test(request.url()) && request.method() === 'POST') sent.push(request.url()); };
+    const watch = request => { if (/\/api\/ai\/(?!settings)/.test(request.url()) && request.method() === 'POST' && !isLocalCheck(request)) sent.push(request.url()); };
     await page.route(settings, configured);
     page.on('request', watch);
     try {
@@ -3346,7 +3349,7 @@ async function takeStyleSnapshot(page, label) {
       return route.fulfill({json:{...real, ...state}});
     };
     const modelCalls = [];
-    const watch = request => { if (/\/api\/ai\//.test(request.url()) && request.method() === 'POST' && !/settings/.test(request.url())) modelCalls.push(request.url()); };
+    const watch = request => { if (/\/api\/ai\//.test(request.url()) && request.method() === 'POST' && !/settings/.test(request.url()) && !isLocalCheck(request)) modelCalls.push(request.url()); };
     await page.route(settings, fake);
     page.on('request', watch);
     try {
