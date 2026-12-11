@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from skillsmgr import context
-from skillsmgr import cli, colors
+from skillsmgr import cli, colors, scopes
 from skillsmgr.store import Store
 
 
@@ -74,6 +74,28 @@ class CliGlobalStoreBindingTests(unittest.TestCase):
         code, _, _ = self.invoke(["view", "missing-skill"])
         self.assertEqual(code, cli.EXIT_ERROR)
         self.assertIs(context.ACTIVE_STORE.get(), stale_store)
+
+    def test_restore_targets_the_selected_agent_scope(self):
+        for name, command in (("first", ["restore"]), ("second", ["trash", "restore"])):
+            with self.subTest(command=command):
+                self.assertEqual(self.invoke(["create", name, "-d", "Global copy"])[0], cli.EXIT_OK)
+                self.assertEqual(self.invoke(["remove", name])[0], cli.EXIT_OK)
+                scopes.create_skill("agents", name, "Agent copy")
+                scopes.remove_skill("agents", name)
+
+                code, out, err = self.invoke([*command, name, "--scope", "agents", "--json"])
+                self.assertEqual(code, cli.EXIT_OK, err)
+                self.assertEqual(json.loads(out)["scope"], "agents")
+                self.assertEqual(scopes.get_skill("agents", name)["description"], "Agent copy")
+                self.assertFalse((Path(self.tmp.name) / "jackfield" / "skills" / name).exists())
+
+    def test_restore_rejects_unknown_scope_without_restoring_global_copy(self):
+        self.assertEqual(self.invoke(["create", "demo", "-d", "Global copy"])[0], cli.EXIT_OK)
+        self.assertEqual(self.invoke(["remove", "demo"])[0], cli.EXIT_OK)
+        code, _, err = self.invoke(["restore", "demo", "--scope", "unknown"])
+        self.assertEqual(code, cli.EXIT_ERROR)
+        self.assertIn("scope", err)
+        self.assertFalse((Path(self.tmp.name) / "jackfield" / "skills" / "demo").exists())
 
 
 if __name__ == "__main__":

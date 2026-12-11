@@ -1,5 +1,20 @@
 # Task Checklist — Skills Manager
 
+- [x] Restore a trashed skill in the CLI's selected agent scope for both restore
+  commands. Preserve any same-named Library copy.
+- [x] Roll back a failed Library enable or disable. Stage Add from folder and
+  prepare index and history together before publishing. Preserve the new files
+  if the final database commit fails, and identify the recovery action.
+- [x] Apply an AI listing-budget suggestion only to the file version used to
+  produce it. Verify that a newer edit survives in Chromium and Firefox.
+  Reject invalid proposal limits before provider calls and keep edit receipts
+  out of saved simulation runs.
+- [x] Make the browser toolbar size check compare CSS-pixel rectangles and
+  restore the viewport on failure. Verify headed 200% and 400% Chromium zoom.
+- [x] Run the four-version Linux unit matrix and the full Chromium and Firefox
+  suites separately. See @docs/65-feature-audit-2026-12-11.md for results and
+  the remaining acceptance work.
+
 - [x] Sync reports inaccessible home and project agent folders (2026-12-11).
   Reviewed after the final compatibility fixes and verified in
   [CI](https://github.com/udayvarmora07/jackfield/actions/runs/48721768403).

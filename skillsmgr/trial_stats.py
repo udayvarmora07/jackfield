@@ -157,7 +157,7 @@ def summarize(rows: list, treatment: str, baseline: str) -> dict:
         result['pass_rate'] = {treatment: round(_mean([_mean(t) for t, _ in pairs]), 4),
                                baseline: round(_mean([_mean(b) for _, b in pairs]), 4)}
         result['lift'] = round(_mean([_mean(t) - _mean(b) for t, b in pairs]), 4)
-        result['interval'] = list(_bootstrap(pairs, random.Random(_SEED)))
+        result['interval'] = list(_bootstrap(pairs, random.Random(_SEED)))  # nosec B311 - deterministic bootstrap sampling.
     result['min_detectable'] = min_detectable(pairs)
     result['verdict'], result['reason'] = _verdict(len(cases), observations, result['interval'])
     return result

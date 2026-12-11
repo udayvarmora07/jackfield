@@ -69,6 +69,12 @@ line numbers are intentionally not the identity because source lines move.
 
 ## Review policy
 
+**[NOTE] 2026-12-11 bootstrap review.** The B311 finding in
+`trial_stats.summarize` is accepted. The seeded generator resamples paired
+cases to calculate a reproducible confidence interval. Its output serves
+only the statistical report. `tests.test_trial_stats` checks repeatability
+and coverage against a known lift.
+
 **[NOTE] 2026-11-09 AI review.** Bandit 1.9.4 found two existing low-severity
 AI findings while verifying A14. `_post` now assigns the empty detail explicitly
 when reading an HTTP error body fails, preserving the HTTP-status fallback

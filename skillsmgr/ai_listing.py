@@ -57,7 +57,37 @@ def listing_from_records(records: list[dict]) -> tuple[list[dict], int, list[str
     return entries, skipped, over_cap
 
 
-def build_listing(scope_id: str) -> dict:
+def _edit_evidence(records: list[dict], entries: list[dict]) -> dict:
+    """Bind edits only to a unique writable document represented in the listing."""
+    grouped = {}
+    for record in records:
+        grouped.setdefault(record.get("name"), []).append(record)
+    evidence = {}
+    for entry in entries:
+        matches = grouped.get(entry["name"], [])
+        if len(matches) != 1:
+            continue
+        record = matches[0]
+        metadata = record.get("portable_frontmatter") or {}
+        path, digest = record.get("path"), record.get("content_hash")
+        if (record.get("read_only") or not isinstance(path, str) or not path
+                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or metadata.get("description") != record.get("description")):
+            continue
+        evidence[entry["name"]] = {"path": path, "content_hash": digest}
+    return evidence
+
+
+def _listing_result(scope_id, records, entries, skipped, over_cap, include_edit_evidence):
+    result = {"scope": scope_id, "entries": entries, "hidden": skipped, "over_cap": over_cap,
+              "chars": sum(len(e["name"]) + len(e["description"]) + 4 for e in entries)}
+    if include_edit_evidence:
+        # The global index can hold a stale description despite a fresh hash.
+        result["edit_evidence"] = _edit_evidence(records, entries)
+    return result
+
+
+def build_listing(scope_id: str, *, include_edit_evidence: bool = False) -> dict:
     if not isinstance(scope_id, str) or not scope_id or scope_id == "all":
         raise AiError("choose one agent scope to test", "ai-input")
     try:
@@ -70,8 +100,7 @@ def build_listing(scope_id: str) -> dict:
     if len(entries) > MAX_LISTED:
         raise AiError(f"this scope lists {len(entries)} skills; the trigger test supports "
                       f"at most {MAX_LISTED}", "ai-input")
-    return {"scope": scope_id, "entries": entries, "hidden": skipped, "over_cap": over_cap,
-            "chars": sum(len(e["name"]) + len(e["description"]) + 4 for e in entries)}
+    return _listing_result(scope_id, records, entries, skipped, over_cap, include_edit_evidence)
 
 
 def render_listing(entries: list[dict], overrides: dict, order_seed: int) -> str:

@@ -1295,43 +1295,51 @@ async function takeStyleSnapshot(page, label) {
     } finally { await page.unroute(list, listHandler); await page.unroute(detail, detailHandler); }
   });
   await test('Batch 2 editor touch targets and place rows remain usable', async () => {
-    for (const width of [390, 600]) {
-      await page.setViewportSize({width, height:900});
-      await go('new');
-      const place = page.locator('.jf-create .jf-editor-place').nth(1);
-      await place.waitFor();
-      const checkbox = await place.locator('input').boundingBox(), mark = await place.locator('.jf-agent-mark').boundingBox(), name = await place.locator('.jf-agent-name').boundingBox();
-      assert(Math.abs(checkbox.y - name.y) < 12 && Math.abs(mark.y - name.y) < 12, 'place controls must align with the name');
-      assert.equal(await place.locator('.jf-agent-path').evaluate(e => getComputedStyle(e).whiteSpace), 'nowrap');
-      await go('skills/sole-copy/edit');
-      const editor = page.locator('.jf-editor');
-      await editor.getByRole('heading', {name:'Save to'}).waitFor();
-      for (const element of await editor.locator('.jf-reader-title nav a, .ed-toolbar button').all()) {
-        const box = await element.boundingBox(); assert(box.width >= 44 && box.height >= 44, `small target: ${await element.innerText()}`);
+    const viewport = page.viewportSize();
+    try {
+      for (const width of [390, 600]) {
+        await page.setViewportSize({width, height:900});
+        await go('new');
+        const place = page.locator('.jf-create .jf-editor-place').nth(1);
+        await place.waitFor();
+        const checkbox = await place.locator('input').boundingBox(), mark = await place.locator('.jf-agent-mark').boundingBox(), name = await place.locator('.jf-agent-name').boundingBox();
+        assert(Math.abs(checkbox.y - name.y) < 12 && Math.abs(mark.y - name.y) < 12, 'place controls must align with the name');
+        assert.equal(await place.locator('.jf-agent-path').evaluate(e => getComputedStyle(e).whiteSpace), 'nowrap');
+        await go('skills/sole-copy/edit');
+        const editor = page.locator('.jf-editor');
+        await editor.getByRole('heading', {name:'Save to'}).waitFor();
+        for (const element of await editor.locator('.jf-reader-title nav a, .ed-toolbar button').all()) {
+          const target = await element.evaluate(node => {
+            const {width, height} = node.getBoundingClientRect();
+            return {name: node.getAttribute('aria-label') || node.textContent.trim(), width, height};
+          });
+          assert(target.width >= 44 && target.height >= 44, `small target at ${width}px: ${JSON.stringify(target)}`);
+        }
+        const row = editor.locator('.jf-editor-place').filter({hasText:'Not here'}).first();
+        const agent = await row.locator('.jf-agent').boundingBox(), status = await row.locator('.jf-status').boundingBox();
+        assert(status.x >= agent.x + agent.width || status.y >= agent.y + agent.height, 'status overlaps agent');
+        const check = row.getByRole('checkbox'); const before = await check.isChecked();
+        await row.click({position:{x:10,y:10}});
+        assert.notEqual(await check.isChecked(), before);
+        await go('skills');
+        const welcome = page.getByRole('button', {name:'Show my skills'});
+        if (await welcome.isVisible()) await welcome.click();
+        const checkLabel = page.locator('.jf-grid-checkbox').first();
+        await checkLabel.waitFor();
+        const targetBox = await checkLabel.boundingBox();
+        assert(targetBox.width >= 44 && targetBox.height >= 44);
+        const rowCheck = checkLabel.getByRole('checkbox');
+        const checked = await rowCheck.isChecked();
+        await checkLabel.click({position:{x:5,y:5}});
+        assert.notEqual(await rowCheck.isChecked(), checked);
+        await go('skills/sole-copy/why');
+        for (const link of await page.locator('.jf-why-breadcrumb a').all()) {
+          const box = await link.boundingBox(); assert(box.width >= 44 && box.height >= 44);
+        }
       }
-      const row = editor.locator('.jf-editor-place').filter({hasText:'Not here'}).first();
-      const agent = await row.locator('.jf-agent').boundingBox(), status = await row.locator('.jf-status').boundingBox();
-      assert(status.x >= agent.x + agent.width || status.y >= agent.y + agent.height, 'status overlaps agent');
-      const check = row.getByRole('checkbox'); const before = await check.isChecked();
-      await row.click({position:{x:10,y:10}});
-      assert.notEqual(await check.isChecked(), before);
-      await go('skills');
-      const welcome = page.getByRole('button', {name:'Show my skills'});
-      if (await welcome.isVisible()) await welcome.click();
-      const checkLabel = page.locator('.jf-grid-checkbox').first();
-      await checkLabel.waitFor();
-      const targetBox = await checkLabel.boundingBox();
-      assert(targetBox.width >= 44 && targetBox.height >= 44);
-      const rowCheck = checkLabel.getByRole('checkbox');
-      const checked = await rowCheck.isChecked();
-      await checkLabel.click({position:{x:5,y:5}});
-      assert.notEqual(await rowCheck.isChecked(), checked);
-      await go('skills/sole-copy/why');
-      for (const link of await page.locator('.jf-why-breadcrumb a').all()) {
-        const box = await link.boundingBox(); assert(box.width >= 44 && box.height >= 44);
-      }
+    } finally {
+      await page.setViewportSize(viewport);
     }
-    await page.setViewportSize(DESKTOP);
   });
   await test('New skill previews exact file bytes for two selected places (F4)', async () => {
     const name = 'phase-three-create';
@@ -5560,10 +5568,10 @@ async function takeStyleSnapshot(page, label) {
         if (await control.evaluate(el => el === document.activeElement)) return;
         await page.keyboard.press(direction);
       }
-      assert.fail(`Tracking control was not reachable by ${direction}`);
+      assert.fail(`${control} was not reachable by ${direction} at ${page.viewportSize().width}px`);
     };
-    const save = async (from, focus, key, checked, {refuse = false} = {}) => {
-      await reach(from);
+    const save = async (from, focus, key, checked, {refuse = false, direction = 'Tab'} = {}) => {
+      await reach(from, direction);
       let writes = 0, release;
       const ready = new Promise(resolve => { release = resolve; });
       const reply = async route => {
@@ -5611,7 +5619,9 @@ async function takeStyleSnapshot(page, label) {
         await save(count, count, 'Space', true, {refuse:true});
         const none = page.getByRole('radio', {name:'None',exact:true});
         const projectRadio = page.getByRole('radio', {name:folder,exact:true});
-        await save(none, projectRadio, 'ArrowDown', false);
+        // Desktop details follow the main controls in document order. On the
+        // phone they sit directly below the chosen agent.
+        await save(none, projectRadio, 'ArrowDown', false, {direction:width === 1440 ? 'Shift+Tab' : 'Tab'});
         const ai = page.getByRole('switch', {name:/^AI assist/});
         await save(ai, ai, 'Space', true);
       }
@@ -6217,6 +6227,37 @@ async function takeStyleSnapshot(page, label) {
     await page.keyboard.press('ArrowDown');
     assert(await palette.getAttribute('aria-activedescendant'));
     await page.keyboard.press('Escape');
+  });
+  await test('Budget proposal refuses an intervening edit', async () => {
+    const settings = url => url.pathname === '/api/ai/settings';
+    const configured = async route => { const response = await route.fetch(); await route.fulfill({response, json:{...await response.json(), configured:true}}); };
+    const budget = url => url.pathname === '/api/ai/fit-budget';
+    const name = 'same-everywhere', scope = 'codex';
+    const detail = base + '/api/skills/' + name + '?scope=' + scope;
+    const observed = await (await page.request.get(detail)).json();
+    const expected = {path:observed.path, content_hash:observed.content_hash};
+    const answer = route => route.fulfill({json:route.request().postDataJSON().estimate
+      ? {status:'estimate', listing_chars:500, budget_chars:100, chars_to_free:400, chosen:[name], source:'fixture', run:{estimated_input_tokens:100,model:'fixture'}}
+      : {scope, proposals:[{name, current:observed.description, proposed:'Shorter fixture description.', safe:true, saves_chars:10, recall_before:1, recall_after:1, expected}], safe_savings:10, chars_to_free:400, fits:false, run:{advisory:'Fixture.'}}});
+    const accept = dialog => dialog.accept();
+    await page.route(settings, configured); await page.route(budget, answer); page.on('dialog', accept);
+    try {
+      await go('advanced/ai-budget');
+      await page.locator('#ai-scope4').selectOption(scope);
+      await page.getByRole('button', {name:'Measure and check what will be sent'}).click();
+      await page.getByRole('button', {name:'Send, shorten and re-test'}).click();
+      const use = page.getByRole('button', {name:'Use shorter version'});
+      await use.waitFor();
+      const changed = await page.request.patch(detail, {headers:{Origin:base}, data:{description:'A newer fixture description.'}});
+      assert(changed.ok());
+      await use.click();
+      await page.getByText(/changed.*refresh|refresh.*changed/i).first().waitFor();
+      const after = await (await page.request.get(detail)).json();
+      assert.equal(after.description, 'A newer fixture description.');
+    } finally {
+      page.off('dialog', accept); await page.unroute(settings, configured); await page.unroute(budget, answer);
+      await page.request.patch(detail, {headers:{Origin:base}, data:{description:observed.description}});
+    }
   });
   await test('Phase 2 1000 skills paginate and filter in the browser', async () => {
     const list = /[/]api[/]skills[?]scope=all(?:&body=0)?$/;

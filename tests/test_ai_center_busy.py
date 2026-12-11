@@ -39,6 +39,30 @@ class AiCenterBusyTests(unittest.TestCase):
                              capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(out), [True, True, False])
 
+    def test_budget_save_requires_and_sends_observed_file_version(self):
+        script = SCRIPT[:SCRIPT.index("(async()=>{")] + r'''
+let calls=[];
+ctx.confirm=()=>true;
+ctx.window.SkillManagerDomain.api=async (url, opts)=>{calls.push({url,body:JSON.parse(opts.body)});return {changed:true}};
+// ai-center captures api at load time, so load it again with the recording function.
+vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
+const component=ctx.components['ai-center'], view=Object.assign(component.data(),{budget:{scope:'claude-code'},$emit:()=>{}});
+for(const [n,f] of Object.entries(component.methods))view[n]=f.bind(view);
+(async()=>{
+  await view.applyShort({name:'example',proposed:'short'});
+  const expected={path:'/tmp/example',content_hash:'a'.repeat(64)};
+  await view.applyShort({name:'example',proposed:'short',expected});
+  console.log(JSON.stringify({calls,applied:view.appliedNames}));
+})();
+'''
+        out = subprocess.run(["node", "-e", script, str(V2 / "ai-center.js")],
+                             capture_output=True, text=True, check=True).stdout
+        result = json.loads(out)
+        self.assertEqual(len(result["calls"]), 1)
+        self.assertEqual(result["calls"][0]["body"], {
+            "description": "short", "expected": {"path": "/tmp/example", "content_hash": "a" * 64}})
+        self.assertEqual(result["applied"], ["example"])
+
 
 if __name__ == "__main__":
     unittest.main()

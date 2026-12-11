@@ -602,15 +602,14 @@ def cmd_backup(args, store: Store) -> int:
     return EXIT_OK
 
 
-def cmd_restore(args, store: Store) -> int:
-    snapshot = args.snapshot
-    if snapshot:
-        scope = scope_from_args(args)
-        result = scopes.restore_snapshot(scope, args.name, snapshot)
+def _restore_trash(args, store: Store) -> int:
+    scope = scope_from_args(args)
+    if scope != "global":
+        result = scopes.restore_trashed(scope, args.name)
         if args.json:
             _print_json(result)
         else:
-            print(f"rolled back {colors.COLORS.green(result['name'])} to snapshot {snapshot} (scope: {result.get('scope', 'global')})")
+            print(f"restored {colors.COLORS.green(result['name'])} in scope {_display(scope)}")
         return EXIT_OK
     result = store.restore(args.name)
     if args.json:
@@ -621,6 +620,19 @@ def cmd_restore(args, store: Store) -> int:
             f"from {result['restored_from']}"
         )
     return EXIT_OK
+
+
+def cmd_restore(args, store: Store) -> int:
+    snapshot = args.snapshot
+    if snapshot:
+        scope = scope_from_args(args)
+        result = scopes.restore_snapshot(scope, args.name, snapshot)
+        if args.json:
+            _print_json(result)
+        else:
+            print(f"rolled back {colors.COLORS.green(result['name'])} to snapshot {snapshot} (scope: {result.get('scope', 'global')})")
+        return EXIT_OK
+    return _restore_trash(args, store)
 
 
 def _print_doctor_index_report(report: dict) -> None:

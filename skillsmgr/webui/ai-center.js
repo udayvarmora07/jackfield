@@ -326,8 +326,9 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       },
       budgetBody(estimate) { const b = { scope: this.scope, max_skills: Number(this.budgetMax), estimate }; if (String(this.budgetChars).trim()) b.budget_chars = Number(this.budgetChars); return b; },
       async applyShort(p) {
+        if (!p.expected || !p.expected.path || !p.expected.content_hash) return;
         if (!confirm("Replace the description of " + p.name + " in " + this.budget.scope + " with the shorter version? A snapshot of the current file is kept.")) return;
-        const ok = await this.guard(() => api("/api/skills/" + enc(p.name) + "?scope=" + enc(this.budget.scope), { method: "PATCH", body: JSON.stringify({ description: p.proposed }) }));
+        const ok = await this.guard(() => api("/api/skills/" + enc(p.name) + "?scope=" + enc(this.budget.scope), { method: "PATCH", body: JSON.stringify({ description: p.proposed, expected: p.expected }) }));
         if (ok) { this.appliedNames.push(p.name); this.note = "Saved " + p.name + ". The previous version is in Recovery → history."; this.$emit("changed"); }
       },
       opinionFor(i) { return ((this.explained && this.explained.opinions) || []).find((o) => o.index === i) || null; },
@@ -1171,7 +1172,8 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
             <p>{{ p.proposed }}</p>
             <p class="tp-fine">Saves {{ fmt(p.saves_chars) }} characters. Won {{ pct(p.recall_before) }} of its prompts before, {{ pct(p.recall_after) }} after.</p>
             <details class="tp-more"><summary>Current description</summary><p>{{ p.current }}</p></details>
-            <div class="tp-acts"><button class="btn" :class="p.safe ? 'btn-ink' : 'btn-line'" :disabled="busy || appliedNames.includes(p.name)" @click="applyShort(p)">{{ appliedNames.includes(p.name) ? 'Saved' : 'Use shorter version' }}</button></div>
+            <p v-if="!p.expected" class="tp-fine">This file could not be identified reliably. Refresh files and run the simulation again before editing.</p>
+            <div class="tp-acts"><button class="btn" :class="p.safe ? 'btn-ink' : 'btn-line'" :disabled="busy || !p.expected || appliedNames.includes(p.name)" @click="applyShort(p)">{{ appliedNames.includes(p.name) ? 'Saved' : 'Use shorter version' }}</button></div>
           </div>
           <p v-if="!budget.fits" class="tp-fine">Not enough to fit. Turning rarely used skills off, or name-only in Claude Code settings (see Quality → What Claude Code sees), frees more.</p>
           <p class="tp-fine">{{ budget.run.advisory }}</p>

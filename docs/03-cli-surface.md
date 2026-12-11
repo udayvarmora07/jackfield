@@ -371,7 +371,10 @@ within the byte limits in @docs/04-store-api.md.
 Alias of `export` (identical behavior).
 
 ### `restore NAME [--snapshot TS] [--scope SCOPE] [--json]`
-Restore a skill from the trash, or roll back to a retained snapshot.
+Restore a skill from the selected scope's trash, or pass `--snapshot` to roll
+back to a retained snapshot. The default scope is `global` (Library). To
+restore from an agent's trash, pass that agent's concrete scope ID. `all` and
+unknown scopes return an error for trash restore.
 
 ### `history [NAME] [--limit N] [--json]`
 Show recent history. When `NAME` is supplied, JSON output includes retained
@@ -509,8 +512,9 @@ Nothing is linked, copied or written.
 Counts and summary (skills, disabled, trash, categories, sizes). With `--scope all`, also lists per-scope counts. Category names are sanitized before printing (see *Untrusted display text*).
 
 ### `trash list [--json] | trash restore NAME [--snapshot TS] [--scope SCOPE] [--json] | trash purge [--json]`
-Manage the trash: list, restore one, purge all. Human `trash purge` reports the
-number of purged skills; `--json` preserves the structured `purged` name list.
+List or purge the Library trash, or use `trash restore` with the same scope
+and snapshot options as `restore`. Human `trash purge` reports the number of
+purged skills. `--json` preserves the structured `purged` name list.
 
 ### `templates list [--json] | templates new NAME [--body TEXT] [--json]`
 List templates; create a new template NAME (optional `--body`). Templates are files under `<data>/templates/`, used when creating skills.
@@ -554,7 +558,7 @@ violations. See @docs/ADR-003-registry-bridge-and-eval-harness.md and
 
 **[SPEC] Endpoint tiers (changed 2026-10-04).** skills.sh moved its read API
 behind Vercel-project OIDC, so every `/api/v1` request answers `401` without a
-project token — and a binary on a user's laptop cannot mint one. Three routes
+project token — and a binary on a user's laptop cannot mint one. Two routes
 remain public, and this client depends only on those:
 
 | Operation | Route | Auth |

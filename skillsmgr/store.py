@@ -629,6 +629,50 @@ def _unpack_archive(archive: Path, into: Path) -> None:
         raise StoreError(f"{what}: {exc}") from exc
 
 
+def _record_toggle(store, name: str, enable: bool) -> None:
+    conn = store._connect()
+    try:
+        with _driver_errors("toggle"):
+            conn.execute(
+                "UPDATE skills SET disabled = ?, updated_at = ? WHERE name = ?",
+                (0 if enable else 1, now_iso(), name),
+            )
+            store._commit_history(conn, name, "enable" if enable else "disable")
+    finally:
+        conn.close()
+
+
+def _publish_add(store: Store, source: Path, skill_dir: Path, name: str) -> None:
+    stage = stage_sibling(skill_dir)
+    published = False
+    try:
+        # The manager sidecars describe the source installation, not this copy.
+        shutil.copytree(source, stage, ignore=_archive.ignore_manager_sidecars)
+        # The index contains content fields only; the staging path is not stored.
+        entry = store._load_skill(stage)
+        conn = store._connect()
+        try:
+            with _driver_errors("add"):
+                store._upsert_row(conn, name, entry)
+                store._history(conn, name, "add")
+                os.replace(stage, skill_dir)
+                published = True
+                try:
+                    conn.commit()
+                except sqlite3.Error as exc:
+                    raise StoreError(
+                        f"skill '{name}' was installed at {skill_dir}, but its index and "
+                        f"history update failed: {exc}; run jackfield db resync to repair the index"
+                    ) from exc
+        finally:
+            conn.close()
+    except OSError as exc:
+        raise StoreError(f"could not install skill '{name}': {exc}") from exc
+    finally:
+        if not published:
+            shutil.rmtree(stage, ignore_errors=True)
+
+
 class Store:
     """Manages the skills directory tree and the SQLite index."""
 
@@ -1158,20 +1202,7 @@ class Store:
         if skill_dir.exists():
             raise StoreError(f"skill '{chosen}' already exists")
         self._init_db()
-        stage = stage_sibling(skill_dir)
-        try:
-            # External intake never carries manager sidecar evidence (R2/S2).
-            shutil.copytree(source, stage, ignore=_archive.ignore_manager_sidecars)
-            os.replace(stage, skill_dir)
-        except OSError as exc:
-            shutil.rmtree(stage, ignore_errors=True)
-            raise StoreError(f"could not install skill '{chosen}': {exc}") from exc
-        self._upsert_entry(chosen)
-        conn = self._connect()
-        try:
-            self._commit_history(conn, chosen, "add")
-        finally:
-            conn.close()
+        _publish_add(self, source, skill_dir, chosen)
         return {"name": chosen, "path": str(skill_dir)}
 
     def edit(
@@ -1377,16 +1408,19 @@ class Store:
         return {"name": name, "disabled": not enable}
 
     def _toggle_unlocked(self, name: str, enable: bool) -> None:
-        toggle_document(path_safety.require_safe_skill_path(self.skills_dir, name), name, enable=enable)
-        conn = self._connect()
+        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+        toggle_document(skill_dir, name, enable=enable)
         try:
-            conn.execute(
-                "UPDATE skills SET disabled = ?, updated_at = ? WHERE name = ?",
-                (0 if enable else 1, now_iso(), name),
-            )
-            self._commit_history(conn, name, "enable" if enable else "disable")
-        finally:
-            conn.close()
+            _record_toggle(self, name, enable)
+        except Exception as exc:
+            try:
+                toggle_document(skill_dir, name, enable=not enable)
+            except Exception as rollback_exc:
+                raise StoreError(
+                    f"could not roll back toggle for '{name}': {rollback_exc}; "
+                    f"original error: {exc}"
+                ) from rollback_exc
+            raise
 
     def trash_list(self) -> list[dict]:
         self._check_store_layout()

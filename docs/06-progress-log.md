@@ -7,6 +7,29 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Feature audit and recovery fixes
+
+**[SPEC]** Scoped CLI Trash restores now address the selected agent. Failed
+Library toggles try to restore the previous filename. Add prepares the history
+and index in one transaction before publishing. If the final commit fails, it
+keeps the installed files and reports where they are. An AI listing-budget
+proposal now saves against an observed path and file hash. A newer edit stops
+the save. The edit receipt stays in the live response, and an invalid proposal
+limit is rejected before any provider call.
+
+**[NOTE]** The fast gate passed all eight steps. Ten focused regression tests
+passed the first fix round. Nine raised a failure or error against the
+original source. The tenth protects publication rollback after reordering the
+transaction. The follow-up retained the live edit guard and rejected invalid
+limits with zero provider calls. Both clean package artifacts passed
+installation verification.
+The browser runner now measures the toolbar in page CSS pixels and resets
+the viewport even if its phone checks fail. The final Linux matrix collected
+2,518 tests per interpreter on Python 3.11 through 3.14. Chromium and Firefox
+each passed 191 scenarios when run separately. The test ledger records the
+earlier timeouts, research sources, platform limits and gated work in
+@docs/65-feature-audit-2026-12-11.md.
+
 ## 2026-12-11 — Sync reports a folder it could not open
 
 **[SPEC]** A default `sync` left a locked or looping agent folder out without a word, and naming one behind a locked

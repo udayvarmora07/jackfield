@@ -22,7 +22,7 @@ from skillsmgr.loader import load_skill
 from skillsmgr.scopes import known_scopes
 from skillsmgr.search import rank_results
 from skillsmgr import atomic_io, store as store_module
-from skillsmgr.store import Store, StoreError, list_snapshots, read_snapshot
+from skillsmgr.store import SkillNotFound, Store, StoreError, list_snapshots, read_snapshot
 from skillsmgr.validator import description_score, validate_skill, validate_text
 
 
@@ -64,6 +64,37 @@ class TestCreateGetList(IsolatedStoreTestCase):
 
 
 class TestEditToggle(IsolatedStoreTestCase):
+    def test_toggle_rolls_back_document_when_history_fails(self):
+        self.store.create("demo", "Demo skill")
+        skill_dir = self.store.skills_dir / "demo"
+        for enable in (False, True):
+            if enable:
+                self.store.disable("demo")
+            with mock.patch.object(self.store, "_commit_history", side_effect=StoreError("history failed")):
+                with self.assertRaisesRegex(StoreError, "history failed"):
+                    (self.store.enable if enable else self.store.disable)("demo")
+            self.assertEqual((skill_dir / "SKILL.md").is_file(), not enable)
+            self.assertEqual((skill_dir / "SKILL.md.disabled").is_file(), enable)
+            self.assertEqual(bool(self.store.get("demo")["disabled"]), enable)
+
+    def test_toggle_reports_blocked_rollback(self):
+        self.store.create("demo", "Demo skill")
+        toggle = store_module.toggle_document
+        calls = 0
+
+        def fail_rollback(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return toggle(*args, **kwargs)
+            raise StoreError("rollback blocked")
+
+        with mock.patch.object(self.store, "_commit_history", side_effect=StoreError("history failed")):
+            with mock.patch.object(store_module, "toggle_document", side_effect=fail_rollback):
+                with self.assertRaisesRegex(StoreError, "rollback blocked.*history failed"):
+                    self.store.disable("demo")
+        self.assertTrue((self.store.skills_dir / "demo" / "SKILL.md.disabled").is_file())
+
     def test_edit_preserves_unknown_client_frontmatter(self):
         source = self.make_skill_dir(
             "custom",
@@ -202,6 +233,57 @@ class TestEditToggle(IsolatedStoreTestCase):
             sorted(p.name for p in self.store.skills_dir.iterdir()), []
         )
         self.assertTrue(self.store.doctor()["ok"])
+
+
+class TestAddTransactions(IsolatedStoreTestCase):
+    def setUp(self):
+        super().setUp()
+        self.source = self.make_skill_dir("incoming", _skill_body("demo"))
+
+    def test_history_failure_leaves_no_published_skill_or_index(self):
+        with mock.patch.object(self.store, "_history", side_effect=sqlite3.OperationalError("history failed")):
+            with self.assertRaisesRegex(StoreError, "history failed"):
+                self.store.add(self.source, name="demo")
+        self.assertTrue((self.source / "SKILL.md").is_file())
+        self.assertFalse((self.store.skills_dir / "demo").exists())
+        self.assertEqual(self.store.list(), [])
+        with self.assertRaises(SkillNotFound):
+            self.store.get("demo")
+        self.assertEqual(self.store.history("demo"), [])
+        self.assertEqual(list(self.store.skills_dir.iterdir()), [])
+
+    def test_publish_failure_rolls_back_index_and_history(self):
+        with mock.patch("skillsmgr.store.os.replace", side_effect=OSError("publish failed")):
+            with self.assertRaisesRegex(StoreError, "publish failed"):
+                self.store.add(self.source, name="demo")
+        self.assertTrue((self.source / "SKILL.md").is_file())
+        self.assertFalse((self.store.skills_dir / "demo").exists())
+        self.assertEqual(self.store.list(), [])
+        with self.assertRaises(SkillNotFound):
+            self.store.get("demo")
+        self.assertEqual(self.store.history("demo"), [])
+
+    def test_commit_failure_preserves_published_skill_and_reports_repair(self):
+        connect = self.store._connect
+
+        class FailedCommit:
+            def __init__(self):
+                self.conn = connect()
+
+            def __getattr__(self, name):
+                return getattr(self.conn, name)
+
+            def commit(self):
+                raise sqlite3.OperationalError("commit failed")
+
+        with mock.patch.object(self.store, "_connect", side_effect=FailedCommit):
+            with self.assertRaisesRegex(StoreError, "was installed.*db resync"):
+                self.store.add(self.source, name="demo")
+        self.assertTrue((self.store.skills_dir / "demo" / "SKILL.md").is_file())
+        self.assertEqual(self.store.history("demo"), [])
+        self.assertEqual(self.store.list(), [])
+        self.store.resync()
+        self.assertEqual([row["name"] for row in self.store.list()], ["demo"])
 
 
 class TestTrash(IsolatedStoreTestCase):

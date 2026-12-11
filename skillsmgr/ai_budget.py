@@ -6,8 +6,8 @@ claude-code #56710); Codex truncates at 2% (codex #19679).  This feature
 measures how far over the budget a listing is, asks the model to shorten only
 the largest descriptions, and then re-runs the trigger test with and without
 the shortened versions.  A shortened description is marked ``safe`` only if
-its skill still wins at least as many of its prompts as before.  Nothing is
-written; each proposal is applied through the ordinary edit.
+its skill still wins at least as many of its prompts as before. Each proposal
+is applied through the ordinary skill edit.
 """
 from __future__ import annotations
 
@@ -103,13 +103,14 @@ def _proposals(chosen: list[dict], short: dict, before: dict, after: dict) -> li
 
 
 def fit_budget(data_dir: Path, payload: dict) -> dict:
-    listing = build_listing(payload.get("scope") or "claude-code")
+    limit = bounded_int(payload.get("max_skills", 5), 1, MAX_SKILLS,
+                        f"max_skills must be 1 to {MAX_SKILLS}")
+    listing = build_listing(payload.get("scope") or "claude-code", include_edit_evidence=True)
     budget = _budget(listing, payload)
     need = max(0, budget["listing_chars"] - budget["budget_chars"])
     result = {"kind": "fit-budget", "scope": listing["scope"], **budget, "chars_to_free": need}
     if need == 0:
         return {**result, "status": "within-budget", "proposals": []}
-    limit = bounded_int(payload.get("max_skills") or 5, 1, MAX_SKILLS, f"max_skills must be 1 to {MAX_SKILLS}")
     chosen = _choose(listing, need, limit)
     if not chosen:
         return {**result, "status": "nothing-to-shorten", "proposals": []}
@@ -130,4 +131,8 @@ def fit_budget(data_dir: Path, payload: dict) -> dict:
     result["run"] = run.label()
     if not run.estimate_only:
         result["run_id"] = save_run(data_dir, result)
+        result["proposals"] = [
+            {**proposal, "expected": listing["edit_evidence"].get(proposal["name"])}
+            for proposal in result["proposals"]
+        ]
     return result

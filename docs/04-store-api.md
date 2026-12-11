@@ -67,6 +67,10 @@ write paths, so the condition has one name wherever a user meets it.
   partitions, content and metadata hashes, observed timestamp, and provenance.
 - `search(self, term) -> list[dict]` — searches name, description, body, and category through the bounded wildcard scorer described in @docs/02-modules.md; invalid query complexity raises `ValueError`. Scope adapters use `list()` plus **one** `SELECT name, body` over the `_index_rows` read seam when they need body-aware ranking, so ranking costs no per-row document read; see the `search_all()` entry in @docs/02-modules.md. CLI global and merged searches pass their requested Store through that adapter, so `--data-dir` remains authoritative.
 - `add(self, src, name=None) -> dict` — install an existing skill directory (or SKILL.md file) from `src`; `name` overrides the destination name. Manager sidecars (`.skillsmgr-provenance.json`, `.skillsmgr-source-lock.json`) are dropped at any depth: an added folder is external intake, and that evidence describes a different install (R2). The caller's folder is not modified.
+  The index and history writes are prepared in one transaction before the copy
+  is published. If publication fails, both writes roll back. If the commit
+  fails after publication, the installed copy stays on disk and the error
+  identifies its path. `jackfield db resync` can rebuild the index entry.
 - `remove(self, name, purge=False) -> dict` — trash by default; `purge=True` deletes permanently.
 - `restore(self, name, snapshot=None, *, trash_path=None) -> dict` — restore the
   matching `trash_list()` entry, or, with no path, the copy trashed last (by trash stamp and serial; mtime only breaks ties).
@@ -80,7 +84,10 @@ write paths, so the condition has one name wherever a user meets it.
   the Store reports the problem and keeps the restored tree for review.
   A snapshot ID rolls back the document using `<data>/snapshots/global/<name>/`
   after saving the current content.
-- `disable(self, name) -> dict` / `enable(self, name) -> dict` — rename `SKILL.md` <-> `SKILL.md.disabled`; trashed skills may be disallowed until restored.
+- `disable(self, name) -> dict` / `enable(self, name) -> dict` — rename
+  `SKILL.md` and `SKILL.md.disabled` as appropriate. If the index or history
+  write fails, the Store attempts to restore the previous filename. If that
+  rollback also fails, the error identifies both failures.
 - `trash_list(self) -> list[dict]` / `purge_trash(self) -> dict` — only exact
   canonical skill names with valid timestamp suffixes are recognized in trash.
   New removal paths use a numeric serial after the UTC stamp so old Restore

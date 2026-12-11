@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 
 from skillsmgr import ai, ai_listing, ai_settings, ai_ask, ai_budget, ai_draft, ai_evals, ai_explain, ai_overlap, ai_routing, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
-from skillsmgr.store import Store
+from skillsmgr.store import Store, StoreError
 from smoke_fixtures import start_server, stop_server
 
 SECRET = "sk-test-0123456789abcdefSECRET"
@@ -470,11 +470,54 @@ class AiFeatureTests(unittest.TestCase):
         self.assertLess(len(by_name["early-words"]["proposed"]), len(by_name["early-words"]["current"]))
         self.assertEqual(result["safe_savings"], by_name["early-words"]["saves_chars"])
 
+    def test_budget_proposal_rejects_a_file_changed_after_simulation(self):
+        self._configure()
+        self._long_skills()
+        result = ai_budget.fit_budget(self.store.data_dir, {
+            "scope": "claude-code", "budget_chars": 400, "max_skills": 2})
+        proposal = next(p for p in result["proposals"] if p["name"] == "early-words")
+        evidence = proposal["expected"]
+        self.assertEqual(evidence["path"], str(self.home / ".claude/skills/early-words"))
+        self.assertRegex(evidence["content_hash"], r"^[0-9a-f]{64}$")
+        saved = ai_runs.read_run(self.store.data_dir, result["run_id"])
+        self.assertTrue(saved["proposals"])
+        self.assertTrue(all("expected" not in row for row in saved["proposals"]))
+        with context.bound_store(self.store):
+            scopes.edit_skill("claude-code", proposal["name"], description="A newer description")
+            with self.assertRaises(StoreError):
+                scopes.edit_skill("claude-code", proposal["name"], description=proposal["proposed"],
+                                  expected=(evidence["path"], evidence["content_hash"]))
+            self.assertEqual(scopes.get_skill("claude-code", proposal["name"])["description"],
+                             "A newer description")
+
+    def test_listing_edit_evidence_refuses_ambiguous_or_stale_records(self):
+        base = {"name": "example", "description": "old", "path": "/tmp/example",
+                "portable_frontmatter": {"description": "old"}, "content_hash": "a" * 64}
+        for rows in ([base, dict(base)], [dict(base, read_only=True)],
+                     [dict(base, portable_frontmatter={"description": "new"})],
+                     [dict(base, content_hash=None)]):
+            with self.subTest(rows=rows), mock.patch.object(scopes, "scan_scope", return_value=rows):
+                listing = ai_listing.build_listing("claude-code", include_edit_evidence=True)
+                self.assertEqual(listing["edit_evidence"], {})
+
     def test_fit_budget_within_measured_claude_budget_makes_no_call(self):
         self._configure()
         result = ai_budget.fit_budget(self.store.data_dir, {"scope": "claude-code"})
         self.assertEqual(result["status"], "within-budget")
         self.assertEqual(result["source"], "Claude Code settings estimate")
+        self.assertEqual(FakeProvider.calls, [])
+
+    def test_fit_budget_rejects_zero_and_false_before_sending_requests(self):
+        self._configure()
+        self._long_skills()
+        for invalid in (0, False):
+            for budget in (400, 100_000):
+                with self.subTest(max_skills=invalid, budget_chars=budget):
+                    with self.assertRaisesRegex(ai.AiError, "max_skills must be"):
+                        ai_budget.fit_budget(self.store.data_dir, {
+                            "scope": "claude-code", "budget_chars": budget,
+                            "max_skills": invalid,
+                        })
         self.assertEqual(FakeProvider.calls, [])
 
     def test_fit_budget_needs_a_budget_for_other_agents(self):
