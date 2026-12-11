@@ -7,6 +7,19 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Independent review of the discovery change failed; fixed
+
+**[SPEC]** A reviewer that had not written the change reproduced these, all fixed before anything was pushed:
+the comparison tool ran `--version` with network access; a project folder linking elsewhere could widen what the
+report read; a link loop or locked folder in another agent's project folder crashed the report (HTTP 500); a linked
+skill took its target's name and disappeared for Codex; one folder reached twice counted as two copies; over HTTP,
+links between home skill folders were called "outside"; a locked skill folder vanished for Codex and OpenCode; a
+project folder linking out of the allowed folders was read in depth over HTTP; Undo was all-or-nothing. It also
+found an older bug: turning a copy off could change the other of two same-named copies in subfolders.
+
+**[NOTE]** Left as is: the command-line report still walks a whole linked project folder without an entry limit,
+as the agents themselves do. Trash and Copy already refuse the second of two same-named copies.
+
 ## 2026-12-11 — Skill page showed raw data under the description
 
 **[SPEC]** A second computed property named `readerVerdict`, added with the Checks card, replaced the first: the skill

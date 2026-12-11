@@ -3,10 +3,12 @@
 
     python3 tools/native_discovery.py
 
-Linux only. Each agent runs with a throwaway home, no credentials and its own
-empty network namespace (``unshare -rn``), so nothing can reach a model. An
-agent that is not installed, or an unavailable namespace, is reported as
-skipped and never as agreement. Exit status is 1 when any list differs.
+Linux only. Each agent runs with a throwaway home, no credentials in its
+environment and its own empty network namespace (``unshare -rn``), so nothing
+can reach a model. Only the network is isolated: like any program you run, an
+agent can still open files and local sockets by absolute path. An agent that is
+not installed, or an unavailable namespace, is reported as skipped and never as
+agreement. Exit status is 1 when any list differs, 2 when nothing was compared.
 """
 from __future__ import annotations
 
@@ -117,8 +119,9 @@ AGENTS = {"claude-code": ("claude", _claude), "codex": ("codex", _codex),
 
 
 #: Deliberate gaps. Codex's documentation does not list its .codex folders, so
-#: Jackfield warns about them instead of counting them.
-UNCOUNTED = {"codex": ("nv-codex", "nv-projcodex")}
+#: Jackfield warns about them instead of counting them. Exact names: a disabled
+#: or inner skill listed from those folders is still a difference.
+UNCOUNTED = {"codex": {"nv-codex", "nv-codex-nested", "nv-codex-outside", "nv-projcodex", "nv-projcodex-nested"}}
 
 
 def reported(agent: str, project: Path) -> tuple[set[str], set[str]]:
@@ -139,10 +142,9 @@ def compare(agent: str, program: str, listing, project: Path, env: dict[str, str
     seen = listing(project, env)
     if seen is None:
         return "skipped (the agent returned no list)"
-    version = subprocess.run([program, "--version"], capture_output=True, text=True, env=env).stdout.split("\n")[0]
+    version = _offline([program, "--version"], project, env).split("\n")[0]
     native, (ours, linked) = set(seen), reported(agent, project)
-    known = {name for name in native - ours
-             if name in linked or name.startswith(UNCOUNTED.get(agent, ()) or ("\0",))}
+    known = (native - ours) & (linked | UNCOUNTED.get(agent, set()))
     missing, extra = native - ours - known, ours - native
     if not missing and not extra:
         return f"agrees on {len(native & ours)} skills, {len(known)} known gaps {sorted(known)} [{version}]"
@@ -153,7 +155,7 @@ def main() -> int:
     if not shutil.which("unshare") or subprocess.run(["unshare", "-rn", "true"]).returncode != 0:
         print("skipped: no network namespace, so no agent was run")
         return 2
-    differs = False
+    differs = compared = False
     with tempfile.TemporaryDirectory(prefix="jackfield-native-") as temporary:
         root = Path(temporary).resolve()
         home, project = build(root)
@@ -166,8 +168,9 @@ def main() -> int:
         for agent, (program, listing) in AGENTS.items():
             line = compare(agent, program, listing, project, env)
             differs = differs or line.startswith("DIFFERS")
+            compared = compared or not line.startswith("skipped")
             print(f"{agent}: {line}", flush=True)
-    return 1 if differs else 0
+    return 1 if differs else 0 if compared else 2
 
 
 if __name__ == "__main__":

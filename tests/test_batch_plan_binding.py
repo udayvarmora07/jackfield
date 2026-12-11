@@ -21,7 +21,7 @@ def _private(path: Path) -> Path:
     return path
 
 
-class BatchPlanBindingTests(unittest.TestCase):
+class BatchServerCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
@@ -86,6 +86,8 @@ class BatchPlanBindingTests(unittest.TestCase):
     def document(self) -> Path:
         return Path(self.store.data_dir) / "skills/demo/SKILL.md"
 
+
+class BatchPlanBindingTests(BatchServerCase):
     def test_unchanged_target_still_executes(self):
         target = self.target()
         plan = self.preview("disable", target)
@@ -224,6 +226,37 @@ class BatchPlanBindingTests(unittest.TestCase):
         status, result = self.execute("remove", target, plan)
         self.assertEqual(200, status, result)
         self.assertTrue(result["ok"], result)
+
+
+class BatchSelectedCopyTests(BatchServerCase):
+    """Subfolders can hold one name twice; a batch changes the copy it showed."""
+
+    def setUp(self):
+        super().setUp()
+        for group in ("a", "b"):
+            folder = _private(self.agents / group / "twin")
+            (folder / "SKILL.md").write_text(f"---\nname: twin\ndescription: {group}\n---\nbody\n", encoding="utf-8")
+
+    def second(self):
+        _, rows = self.request("GET", "/api/skills?scope=all&body=0")
+        row = next(r for r in rows if r["name"] == "twin" and r["path"].endswith(os.path.join("b", "twin")))
+        return {"name": "twin", "scope": row["scope"], "physical_path": row["physical_path"]}
+
+    def present(self):
+        return sorted(path.relative_to(self.agents).as_posix() for path in self.agents.rglob("SKILL.md*"))
+
+    def test_turn_off_then_on_changes_the_selected_copy(self):
+        for operation, expected in (("disable", "b/twin/SKILL.md.disabled"), ("enable", "b/twin/SKILL.md")):
+            target = self.second()
+            self.execute(operation, target, self.preview(operation, target))
+            self.assertEqual(self.present(), ["a/twin/SKILL.md", expected])
+
+    def test_trash_and_copy_refuse_it_rather_than_act_on_the_other(self):
+        for operation in ("remove", "sync"):
+            status, result = self.request("POST", "/api/batch/preview", {
+                "operation": operation, "targets": [self.second()], "to_scopes": ["claude-code"]})
+            self.assertEqual(status, 400, result)
+        self.assertEqual(self.present(), ["a/twin/SKILL.md", "b/twin/SKILL.md"])
 
 
 if __name__ == "__main__":

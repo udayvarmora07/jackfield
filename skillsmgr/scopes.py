@@ -96,6 +96,25 @@ def safe_scope_skill_path(scope: "Scope", name: str) -> Path:
         raise _refused_path_error(scope, name, exc) from exc
 
 
+def _writable_dir(scope: "Scope", name: str, folder: str | None) -> Path:
+    """The folder a writer changes.
+
+    A name addresses one folder, but subfolders can hold the same name twice.
+    *folder* is the resolved path of the copy a caller reviewed.
+    """
+    named = safe_scope_skill_path(scope, name)
+    if folder is None or os.path.realpath(named) == folder:
+        return named
+    base = root_discovery.resolved_root(scope)
+    for record in scan_agent_root(scope):
+        if record.get("name") == name and os.path.realpath(record.get("path") or "") == folder:
+            try:
+                return path_safety.contained_entry_under(base, *Path(folder).relative_to(base).parts)
+            except ValueError:
+                break
+    raise StoreError(f"the selected copy of '{name}' can't be changed from here; review it again")
+
+
 def peer_link_roots(scope: "Scope") -> tuple[Path, ...]:
     """Resolved bases of the *other* managed agent roots (SCOPE-2).
 
@@ -1210,12 +1229,12 @@ def restore_trashed(scope_id: str, name: str, trash_path: str | None = None) -> 
     return {"name": name, "scope": scope_id, "action": "restored", "path": str(skill_dir)}
 
 
-def toggle_skill(scope_id: str, name: str, *, enable: bool) -> dict:
+def toggle_skill(scope_id: str, name: str, *, enable: bool, folder: str | None = None) -> dict:
     if scope_id == "global":
         store = library_store()
         return store.enable(name) if enable else store.disable(name)
     scope = require_scope(scope_id)
-    skill_dir = safe_scope_skill_path(scope, name)
+    skill_dir = _writable_dir(scope, name, folder)
     with scope_mutation_lock(skill_dir):
         toggle_document(skill_dir, name, enable=enable, scope_id=scope_id)
     return {"name": name, "disabled": not enable, "scope": scope_id}

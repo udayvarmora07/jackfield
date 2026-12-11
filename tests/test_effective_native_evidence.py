@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import unittest
 
-from tests.test_effective_explain_contracts import ExplainCase
+from tests.test_effective_explain_contracts import ExplainCase, skill
 
 SYMLINKS = unittest.skipUnless(hasattr(os, "symlink") and os.name != "nt", "needs POSIX symlinks")
 
@@ -24,6 +25,11 @@ class NestedProjectRootTests(ExplainCase):
         report = self.explain("claude-code")
         self.assertNotIn("stray", report["skills"])
         self.assertEqual(len(report["skills"]["real"]["also_loads"]), 1)
+
+    def test_a_project_folder_named_like_the_agent_folder_is_not_itself_nested(self):
+        self.project = self.base / ".claude"
+        self.project_skill("skills", name="stray")
+        self.assertNotIn("stray", self.explain("claude-code")["skills"])
 
 
 @SYMLINKS
@@ -85,6 +91,63 @@ class LinkedInRecursiveFolderTests(ExplainCase):
             with self.subTest(consumer=consumer):
                 tier = next(item for item in self.explain(consumer)["tiers"] if item["id"] == tier_id)
                 self.assertEqual([item["state"] for item in tier["skipped"]], ["linked"])
+
+
+@SYMLINKS
+class LinkSafetyTests(ExplainCase):
+    """What the independent review of the link rules reproduced."""
+
+    def link(self, path, target):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.symlink_to(target, target_is_directory=True)
+
+    def test_a_project_folder_that_links_elsewhere_does_not_widen_what_is_read(self):
+        private = self.base / "private"
+        payroll = skill(private, "payroll", "SECRET")
+        self.link(self.project / ".agents/skills", private)
+        self.link(self.project / ".claude/skills/innocent", payroll)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.project)
+        self.assertNotIn("SECRET", json.dumps(self.explain("claude-code")))
+
+    def test_a_link_loop_in_another_agents_folder_does_not_stop_the_report(self):
+        self.project_skill(".claude/skills")
+        loop = self.project / ".gemini/skills"
+        loop.parent.mkdir()
+        loop.symlink_to(loop)
+        self.assertTrue(loadable(self.explain("claude-code"), "deploy"))
+
+    def test_a_linked_skill_keeps_the_name_of_the_link(self):
+        self.link(self.home / ".agents/skills/alias", self.home_skill(".claude/skills", name="real-name"))
+        self.assertTrue(loadable(self.explain("codex"), "alias"))
+
+    def test_one_folder_reached_twice_is_one_copy(self):
+        target = self.home_skill(".agents/skills")
+        self.link(self.home / ".gemini/skills/deploy", target)
+        self.assertEqual(self.explain("gemini")["skills"]["deploy"]["resolution"], "resolved")
+
+    def test_over_http_a_link_between_home_folders_is_still_followed(self):
+        self.link(self.home / ".claude/skills/deploy", self.home_skill(".agents/skills"))
+        self.assertTrue(loadable(self.explain("claude-code", allowed_root=[self.project]), "deploy"))
+
+    def test_over_http_a_project_folder_that_leaves_the_project_is_not_read(self):
+        skill(self.base / "elsewhere/team", "hidden", "SECRET")
+        self.link(self.project / ".opencode/skills", self.base / "elsewhere")
+        report = self.explain("opencode", allowed_root=[self.project])
+        self.assertNotIn("hidden", report["skills"])
+        self.assertIn("was not read", " ".join(report["warnings"]))
+
+
+@unittest.skipUnless(os.name != "nt" and getattr(os, "geteuid", lambda: 0)() != 0, "needs a folder this user cannot open")
+class LockedSkillTests(ExplainCase):
+    def test_a_locked_skill_folder_is_still_listed(self):
+        locked = self.home_skill(".agents/skills", name="locked")
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        for consumer, tier_id in (("codex", "user"), ("opencode", "agents-compat")):
+            with self.subTest(consumer=consumer):
+                tier = next(item for item in self.explain(consumer)["tiers"] if item["id"] == tier_id)
+                self.assertEqual([item["name"] for item in tier["skipped"]], ["locked"])
 
 
 class CodexFolderTests(ExplainCase):

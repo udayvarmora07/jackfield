@@ -176,6 +176,9 @@ def _peer_link_record(skill_dir: Path, link_roots: tuple[Path, ...]) -> dict | N
         record = load_skill(contained)
     except (SkillNotFound, OSError):
         return None
+    # Named after the link: that is the entry in this folder, and what reads address.
+    record["name"] = skill_dir.name
+    record["addressable"] = name_is_addressable(skill_dir.name)
     record["path"] = str(skill_dir)
     record["linked_to"] = str(target)
     record["link_target_root"] = str(peer_root)

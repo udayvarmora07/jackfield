@@ -182,7 +182,7 @@ def _apply(operation: str, target: dict, options: dict) -> dict:
         desired = operation == "enable"
         if target["disabled"] == (not desired):
             return {"result": "already-set"}
-        return scopes.toggle_skill(target["scope"], target["name"], enable=desired)
+        return scopes.toggle_skill(target["scope"], target["name"], enable=desired, folder=target["physical_path"])
     if operation == "remove":
         return scopes.remove_skill(target["scope"], target["name"], purge=False)
     return scopes.sync_skill(target["name"], target["scope"], options["to_scopes"], force=bool(options["force"]))

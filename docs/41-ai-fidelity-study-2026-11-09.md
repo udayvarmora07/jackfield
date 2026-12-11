@@ -102,8 +102,8 @@ transport's output-token limit. Inspect local managed settings before running.
 ## Offline discovery check (2026-12-11)
 
 **[SPEC]** `python3 tools/native_discovery.py` compares the skills each installed agent lists with Jackfield's
-effective report. It runs each agent with a throwaway home, no credentials and an empty network namespace, so no
-model is reached. This checks discovery only. It says nothing about whether a model chooses a skill, which still
+effective report. It runs each agent with a throwaway home, no credentials in its environment and an empty network
+namespace, so no model is reached. Only the network is isolated; files stay readable by absolute path. This checks discovery only. It says nothing about whether a model chooses a skill, which still
 needs the attended study above.
 
 | Agent (version checked) | How its list is read | Observed |

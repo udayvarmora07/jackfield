@@ -565,7 +565,7 @@ def _bounded_walk(root: Path, rel: str, budget: dict) -> list[Path]:
             except OSError:
                 continue
             child = Path(entry.path)
-            if child.parts[-len(wanted.parts):] == wanted.parts and child != root / rel:
+            if child.relative_to(root).parts[-len(wanted.parts):] == wanted.parts and child != root / rel:
                 found.append(child)
                 if len(found) >= MAX_ROOTS:
                     return sorted(found)
@@ -581,28 +581,39 @@ def _nested_roots(project: Path | None, rel: str, budget: dict) -> list[Path]:
     return _bounded_walk(project, rel, budget)
 
 
-def _link_roots(project: Path | None, allowed: list[Path]) -> tuple[Path, ...]:
+def _real_dir(path: Path) -> Path | None:
+    """The folder *path* leads to; a link loop or a locked parent must not stop the report."""
+    try:
+        return path.resolve(strict=True) if path.is_dir() else None
+    except (OSError, RuntimeError):
+        return None
+
+
+def _link_roots(project: Path | None) -> tuple[Path, ...]:
     """Folders a linked skill may point into and still be read (SCOPE-2).
 
-    The managed agent roots, and the project's own skill folders when they stay
-    inside the project: a project must not widen what gets read elsewhere.
+    The per-user agent folders, which the app already reads, and the project's
+    own skill folders when they stay inside the project. Project scopes are left
+    out: a project folder that links elsewhere must not widen what gets read.
     """
-    bases = [scope.base for scope in scopes.known_scopes() + scopes.builtin_agent_scopes() if scope.id != "global"]
-    if project is not None:
-        inside = project.resolve()
-        own = [project / agent.project_dir / "skills" for agent in agents.AGENTS.values() if agent.project_dir]
-        bases += [base for base in own if base.resolve().is_relative_to(inside)]
-    found = [base.resolve() for base in bases if base.is_dir()]
-    return tuple(dict.fromkeys(base for base in found if not allowed or under_any(allowed, base)))
+    managed = scopes.known_scopes() + scopes.builtin_agent_scopes()
+    found = [_real_dir(scope.base) for scope in managed if scope.id != "global" and scope.kind != "project"]
+    inside = _real_dir(project) if project is not None else None
+    if inside is not None:
+        own = (_real_dir(project / agent.project_dir / "skills") for agent in agents.AGENTS.values() if agent.project_dir)
+        found += [folder for folder in own if folder is not None and folder.is_relative_to(inside)]
+    return tuple(dict.fromkeys(folder for folder in found if folder is not None))
 
 
 def _scan_records(root: Path, recursive: bool, stop_at_skill: bool, link_roots: tuple[Path, ...]) -> list[dict]:
     records = scan_dir(root, recursive=recursive, stop_at_skill=stop_at_skill, link_roots=link_roots)
-    if recursive and not stop_at_skill:
-        # A walk of every subfolder does not enter links; a flat scan sees the top-level ones.
-        flat = scan_dir(root, annotate_paths=True, link_roots=link_roots)
-        records += [item for item in flat if (root / str(item.get("name", ""))).is_symlink()]
-    return records
+    if not recursive:
+        return records
+    # The walk neither enters links nor sees into a locked folder; a flat scan reports both.
+    seen = {_physical(item.get("path")) for item in records}
+    flat = scan_dir(root, annotate_paths=True, link_roots=link_roots)
+    return records + [item for item in flat
+                      if not item.get("document_missing") and _physical(item.get("path")) not in seen]
 
 
 def _read_root(root: Path | None, *, tier: str, recursive: bool = False,
@@ -656,7 +667,8 @@ def _observe_tier_root(root, tier, scope, budget, *, recursive, stop_at_skill, s
 _SKIPS = (
     ("disabled", "disabled", "disabled (SKILL.md.disabled is not loadable as SKILL.md)"),
     ("link_escape", "linked",
-     "linked outside the skill folders Jackfield reads, so it was not opened; the agent may still load it"),
+     "a link that was not opened: it leads outside the skill folders Jackfield reads, or to no skill; "
+     "the agent may still load it"),
     ("malformed", "invalid", "invalid document (frontmatter or encoding)"),
 )
 
@@ -715,6 +727,16 @@ def _tier_report(tier: dict) -> dict:
     }
 
 
+def _confined(roots: list[Path], root_spec: dict, project: Path | None, budget: dict) -> list[Path]:
+    """Over HTTP, drop a project folder that links out of every readable place (SEC-2, SEC-3)."""
+    if not (budget["allowed_roots"] and project is not None and root_spec.get("rel")):
+        return roots
+    readable = [project, *budget["allowed_roots"], *budget.get("link_roots", ())]
+    kept = [root for root in roots if _real_dir(root) is None or under_any(readable, root)]
+    budget["left_project"] = budget.get("left_project", False) or len(kept) < len(roots)
+    return kept
+
+
 def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
                 stop_at_skill: bool = False, standalone_document: bool = False) -> dict:
     """A root already read by a higher tier is recorded as an *alias*, not read again."""
@@ -734,6 +756,7 @@ def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
             resolved = _resolve_root(root_spec, project)
             scanned = [resolved] if resolved is not None else []
         roots.extend(scanned)
+        scanned = _confined(scanned, root_spec, project, budget)
         for root in scanned:
             if not _scan_root_once(root, budget):
                 aliases.append(str(root))
@@ -783,9 +806,19 @@ def _skipped_note(tiers: list[dict], name: str) -> str:
     return " (only disabled or invalid copies were found)"
 
 
+def _distinct(tiers: list[dict], skill: str) -> list[dict]:
+    """The loadable copies of *skill*, one per folder: two links to it are not two copies."""
+    found: dict = {}
+    for tier in tiers:
+        for item in tier["loadable"]:
+            if item.get("name") == skill:
+                found.setdefault(_physical(item.get("path")), item)
+    return list(found.values())
+
+
 def _resolve_ordered(skill: str, tiers: list[dict]) -> dict:
     for index, tier in enumerate(tiers):
-        matches = [item for item in tier["loadable"] if item.get("name") == skill]
+        matches = _distinct([tier], skill)
         if not matches:
             continue
         winner_physical = _physical(matches[0].get("path"))
@@ -822,12 +855,7 @@ def _resolve_ordered(skill: str, tiers: list[dict]) -> dict:
 
 def _resolve_without_winner(skill: str, tiers: list[dict], outcome: str,
                             reason: str) -> dict:
-    instances = [
-        _public_instance(item)
-        for tier in tiers
-        for item in tier["loadable"]
-        if item.get("name") == skill
-    ]
+    instances = [_public_instance(item) for item in _distinct(tiers, skill)]
     if not instances:
         return _no_instance(skill)
     return {
@@ -929,18 +957,18 @@ def _notes(spec: dict) -> list[str]:
     return list(value or ())
 
 
+#: Budget flag and what the report says when it is set.
+_BUDGET_WARNINGS = (
+    ("truncated", f"read truncated at {MAX_INSTANCES} instances"),
+    ("left_project", "a project skill folder links outside the allowed folders, so it was not read"),
+    ("standalone_unavailable", "a standalone Gemini SKILL.md could not be read or has unsupported frontmatter"),
+    ("walk_truncated", f"the nested-root search stopped after {MAX_WALK_ENTRIES} directory "
+                       f"entries or {MAX_WALK_DEPTH} levels"),
+)
+
+
 def _scan_warnings(budget: dict) -> list[str]:
-    warnings = []
-    if budget["truncated"]:
-        warnings.append(f"read truncated at {MAX_INSTANCES} instances")
-    if budget.get("standalone_unavailable"):
-        warnings.append("a standalone Gemini SKILL.md could not be read or has unsupported frontmatter")
-    if budget.get("walk_truncated"):
-        warnings.append(
-            f"the nested-root search stopped after {MAX_WALK_ENTRIES} directory "
-            "entries or " + str(MAX_WALK_DEPTH) + " levels"
-        )
-    return warnings
+    return [message for flag, message in _BUDGET_WARNINGS if budget.get(flag)]
 
 
 def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list[dict]]:
@@ -1059,7 +1087,7 @@ def explain(consumer: str, project: str | Path | None = None, *,
 
     budget = {
         "allowed_roots": allowed,
-        "link_roots": _link_roots(resolved_project, allowed),
+        "link_roots": _link_roots(resolved_project),
         "instances": 0,
         "truncated": False,
         "entries": 0,
