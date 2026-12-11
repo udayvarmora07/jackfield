@@ -73,6 +73,13 @@ def _third_party_pins(text: str) -> list[tuple[str, str]]:
     return pins
 
 
+def _all_workflows() -> list[str]:
+    names = sorted(p.name for p in (ROOT / ".github" / "workflows").glob("*.yml"))
+    if not names:
+        raise AssertionError("no workflows found under .github/workflows")
+    return names
+
+
 def _job_ids(text: str) -> list[str]:
     jobs_block = text.split("\n  jobs:", 1)
     scope = jobs_block[1] if len(jobs_block) == 2 else text
@@ -229,10 +236,11 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertRegex(lock, r"(?m)^coverage==[0-9.]+ \\$")
 
     def test_third_party_actions_are_pinned_to_shas(self):
-        for name in ("ci.yml", "release.yml"):
+        for name in ("ci.yml", "release.yml", "scorecard.yml"):
             pins = _third_party_pins(_workflow_text(name))
             self.assertTrue(pins, f"{name}: the pin check read no third-party action")
-            for action, ref in pins:
+        for name in _all_workflows():
+            for action, ref in _third_party_pins(_workflow_text(name)):
                 self.assertRegex(
                     ref,
                     _SHA_RE,
@@ -240,12 +248,43 @@ class CiWorkflowContractTests(unittest.TestCase):
                 )
 
     def test_every_workflow_job_has_a_timeout(self):
-        for name in ("ci.yml", "release.yml"):
+        for name in _all_workflows():
             body = _workflow_text(name).split("\njobs:\n", 1)[1]
             for job in re.split(r"(?m)^  (?=[a-z0-9_.-]+:\s*$)", body)[1:]:
                 header = job.split("\n    steps:", 1)[0]
                 self.assertRegex(header, r"(?m)^    timeout-minutes: \d+$",
                                  f"{name}: job {job.split(':', 1)[0]} has no timeout")
+
+    def test_every_action_reference_is_a_full_commit_sha(self):
+        # First-party actions (actions/*, github/*) are pinned too, so a moved
+        # tag cannot change what a security-sensitive job runs.
+        uses = re.compile(r"^\s*(?:-\s+)?uses:\s*([^\s@#]+)@([^\s#]+)")
+        for name in _all_workflows():
+            for line in _workflow_text(name).splitlines():
+                match = uses.match(line)
+                if match:
+                    self.assertRegex(match.group(2), _SHA_RE,
+                                     f"{name}: {match.group(1)} is not pinned to a commit SHA")
+
+    def test_codeql_scans_python_javascript_and_workflows_without_vendored_code(self):
+        text = _workflow_text("codeql.yml")
+        self.assertIn("language: [actions, javascript-typescript, python]", text)
+        self.assertIn("build-mode: none", text)
+        self.assertRegex(text, r"(?m)^permissions:\n  contents: read$")
+        self.assertIn("security-events: write", text)
+        config = (ROOT / ".github" / "codeql" / "codeql-config.yml").read_text(encoding="utf-8")
+        self.assertIn("- skillsmgr/webui/static/vendor", config)
+
+    def test_scorecard_job_keeps_the_shape_its_publisher_accepts(self):
+        text = _workflow_text("scorecard.yml")
+        self.assertRegex(text, r"(?m)^permissions: read-all$")
+        self.assertNotRegex(text, r"(?m)^\s+run:", "Scorecard refuses to publish from a job with run steps")
+        self.assertNotRegex(text, r"(?m)^(env|defaults):")
+        self.assertIn("publish_results: true", text)
+        allowed = {"actions/checkout", "actions/upload-artifact", "ossf/scorecard-action",
+                   "github/codeql-action/upload-sarif"}
+        used = set(re.findall(r"uses:\s*([^\s@]+)@", text))
+        self.assertLessEqual(used, allowed)
 
     def test_the_release_upload_action_is_inside_the_pin_check(self):
         # It is written as ``- name:`` then ``uses:`` on the next line.

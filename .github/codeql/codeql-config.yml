@@ -1,0 +1,9 @@
+# CodeQL configuration for .github/workflows/codeql.yml.
+#
+# The vendored, minified browser libraries are upstream bytes pinned by
+# check_package_data.py (SEC-9); findings in them cannot be fixed here and
+# would bury findings in our own code, so they are not analysed.
+name: jackfield CodeQL config
+paths-ignore:
+  - skillsmgr/webui/static/vendor
+  - tools/e2e_deps/node_modules

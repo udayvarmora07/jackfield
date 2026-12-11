@@ -1,0 +1,52 @@
+name: OpenSSF Scorecard
+
+# Supply-chain posture report (setup pack Tier 1, item 14). Scorecard
+# publishes results only from a job that meets its webapp's rules: no
+# workflow-level write permissions, env or defaults, no `run:` steps, and only
+# its allow-listed actions. Keep this job that way. Pins, reviewed 2026-12-11
+# through the GitHub API: checkout@v7.0.1 =
+# 3d3c42e5aac5ba805825da76410c181273ba90b1, scorecard-action@v2.6.0 =
+# 23f22cd43608bae7a1f1fa2603d7314dee9538a5, upload-artifact@v7.0.2 =
+# cf430e030ddbb5b0abf93d22962f4752f3646cd9, codeql-action@v4.39.6 =
+# 819595899d1cfe1cc8699600736abce75d59edb3.
+
+on:
+  branch_protection_rule:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  analysis:
+    name: scorecard analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
+        with:
+          persist-credentials: false
+      - name: Run Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0 — 2026-12-11 reviewed
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - name: Keep the SARIF report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — 2026-11-07 reviewed
+        with:
+          name: scorecard-sarif
+          path: results.sarif
+          retention-days: 30
+      - name: Upload to code scanning
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6 — 2026-12-11 reviewed
+        with:
+          sarif_file: results.sarif

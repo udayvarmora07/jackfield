@@ -106,3 +106,16 @@ verification manifest. Any finding fails the job.
 Contributors can run both tools in a disposable environment outside the
 repository. Neither tool belongs in `[project].dependencies`, the wheel, or
 the installed CLI import path.
+
+**[SPEC] CodeQL and OpenSSF Scorecard (2026-12-11).** `codeql.yml` runs
+CodeQL on Python, JavaScript and the workflow files on every push to `main`,
+on pull requests and weekly. It skips the vendored browser libraries under
+`skillsmgr/webui/static/vendor` (`.github/codeql/codeql-config.yml`), because
+their pinned upstream bytes cannot be fixed here. `scorecard.yml` runs OpenSSF
+Scorecard weekly and on pushes to `main`, keeps the SARIF report for 30 days
+and publishes the score. Both send findings to the repository's Security tab
+and do not fail on a finding. The Scorecard job must keep the shape its
+publisher accepts: no `run:` steps, no workflow-level write permission, env or
+defaults, and only its allow-listed actions;
+`tests/test_ci_release_contracts.py` checks that shape. Every `uses:` in every
+workflow is pinned to a full commit SHA, first-party actions included.
