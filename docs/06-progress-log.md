@@ -7,6 +7,25 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-12 — Setup pack Tier 1 merged, Tier 2 started, first survivors
+
+**[SPEC]** All six Tier 1 pull requests (#33-#38) are merged. Tier 2:
+gradual mypy with a per-file ratchet (#39), a list-request perf gate that
+compares a pull request with its base on the same runner after an A/A
+control (#40), and the browser suite in Firefox weekly and on e2e tooling
+changes (#41). ZAP remains out of scope while the server binds loopback
+only; `ruff format --check` is left to the maintainer.
+
+**[NOTE]** Evidence: the perf gate failed a planted 100 ms sleep in
+`scopes.list_all` at +60.4% with 1.0% A/A noise and passed an unchanged
+tree; Firefox ran the full suite 192/192. The first mutation runs found
+real gaps, now covered: a separator inside one path part could take the
+lexical shortcut through an escaping symlink if one condition changed, and
+a world-writable non-sticky ancestor of the data root was not pinned by any
+test (#42); the request policy was only exercised through HTTP (#43).
+Writing the mypy ratchet's tests found a bound default argument in its own
+baseline loader.
+
 ## 2026-12-11 — Setup pack Tier 1 started
 
 **[SPEC]** Six pull requests, one per item, each with its own tests and proof:

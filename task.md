@@ -20,11 +20,24 @@
   [#38](https://github.com/udayvarmora07/jackfield/pull/38) weekly mutmut on
   four modules. Item 12's new-project golden gate does not apply: Jackfield
   does not generate projects; its held-out split is in #37.
-- [ ] After #38 runs: turn the first week's surviving mutants into tests or
-  recorded reasons, module by module.
-- [ ] Maintainer decision on the pack's Tier 2 items (2026-12-11): a perf
-  gate with an A/A control, gradual type checking, and a Firefox CI
-  rotation. ZAP stays out of scope while the server binds loopback only.
+- [ ] Turn surviving mutants into tests or recorded reasons, module by
+  module (2026-12-12). `path_safety`: 219 of 286 killed by the existing
+  suite; [#42](https://github.com/udayvarmora07/jackfield/pull/42) kills
+  eight more, including a symlink escape through a multi-part name and a
+  world-writable ancestor. `web_security`: 137 of 189;
+  [#43](https://github.com/udayvarmora07/jackfield/pull/43) kills 30 more,
+  and the other 22 are equivalent. `scopes` and `store` remain; the weekly
+  `mutation.yml` run lists their survivors.
+- [x] Start the pack's Tier 2 items (2026-12-12, on the maintainer's
+  request): [#39](https://github.com/udayvarmora07/jackfield/pull/39)
+  gradual mypy with a per-file ratchet (253 errors in 60 of 122 files at
+  the start), [#40](https://github.com/udayvarmora07/jackfield/pull/40) a
+  list-request perf gate against the pull request's base with an A/A
+  control, [#41](https://github.com/udayvarmora07/jackfield/pull/41) the
+  browser suite in Firefox weekly and on e2e tooling changes (192/192
+  locally). ZAP stays out of scope while the server binds loopback only.
+- [ ] Maintainer decision: adopt `ruff format --check` or not. It would
+  rewrite most lines and blur `git blame`, so it is decided once.
 - [ ] Maintainer decision on setup-pack patterns that change the product
   (2026-12-11): a vendored guidance pack with stdlib BM25 search; license,
   runtime and last-verified metadata plus curation criteria for templates; an
