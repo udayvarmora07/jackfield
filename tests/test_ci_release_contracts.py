@@ -168,6 +168,18 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn('"private": true', package)
         self.assertRegex(package, r'"playwright": "\d+\.\d+\.\d+"')  # exact, not a range
 
+    def test_e2e_suite_runs_a_pinned_axe_core_on_every_page_in_both_themes(self):
+        package = (ROOT / "tools" / "e2e_deps" / "package.json").read_text(encoding="utf-8")
+        self.assertRegex(package, r'"axe-core": "\d+\.\d+\.\d+"')  # exact, not a range
+        lock = (ROOT / "tools" / "e2e_deps" / "package-lock.json").read_text(encoding="utf-8")
+        self.assertIn('"node_modules/axe-core"', lock)
+        suite = (ROOT / "tools" / "e2e_v2" / "browser.cjs").read_text(encoding="utf-8")
+        self.assertIn("require.resolve('axe-core/axe.min.js')", suite)
+        self.assertIn("for (const viewport of [DESKTOP, PHONE])", suite)
+        self.assertIn("for (const mode of ['light', 'dark'])", suite)
+        self.assertIn("'wcag22aa'", suite)
+        self.assertIn("assert.deepEqual(found, [], 'axe-core violations", suite)
+
     def test_ci_browser_job_runs_harness_and_both_frontend_syntax_checks(self):
         text = _workflow_text("ci.yml")
         browser = text.split("\n  browser:", 1)[1].split("\n  e2e:", 1)[0]

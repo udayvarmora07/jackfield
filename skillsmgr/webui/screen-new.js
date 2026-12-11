@@ -307,8 +307,8 @@ window.Jackfield.register((app) => {
             <p class="sm-label" id="jf-create-layouts-title">Start from</p>
             <p class="sm-hint">A starting layout. The preview shows it.</p>
             <div class="jf-create-cards" role="group" aria-labelledby="jf-create-layouts-title">
-              <button v-for="(layout, i) in layouts" :key="layout.title" class="sm-btn" type="button" :aria-label="layout.title" :aria-describedby="'jf-layout-' + i" :aria-pressed="form.layout === layout.title" @click="chooseStarter(layout)">
-                <svg class="jf-create-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="layout.icon"/></svg><strong>{{ layout.title }}</strong><small :id="'jf-layout-' + i">{{ layout.hint }}</small></button>
+              <button v-for="layout in layouts" :key="layout.title" class="sm-btn" type="button" :aria-pressed="form.layout === layout.title" @click="chooseStarter(layout)">
+                <svg class="jf-create-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="layout.icon"/></svg><strong>{{ layout.title }}</strong> <small>{{ layout.hint }}</small></button>
             </div>
             <label v-if="templates.length" class="jf-create-template">Stored template
               <select class="field" :value="form.template" @change="chooseStarter({ template: $event.target.value }); $event.target.value = form.template">

@@ -26,6 +26,20 @@ const styleProperties = [
   'justify-content', 'grid-template-columns', 'content', 'mask-image',
 ];
 const DESKTOP = {width: 1280, height: 900}, PHONE = {width: 390, height: 844};
+// axe-core comes from the locked tools/e2e_deps install, like Playwright. It
+// is evaluated through the debugging protocol, so the app's CSP still applies
+// to everything the app itself loads.
+const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+// Every page a person reaches from the navigation, plus a skill's views and
+// the not-found page. Each is checked at both widths in both themes.
+const AXE_ROUTES = [
+  'skills', 'skill/same-everywhere', 'skills/sole-copy/why', 'skills/sole-copy/edit', 'new',
+  'attention', 'trash', 'recovery', 'advanced', 'advanced/doctor', 'advanced/instances',
+  'advanced/install', 'advanced/source-update', 'tools', 'tools/quality', 'tools/profiles',
+  'tools/templates', 'tools/workspaces', 'tools/settings', 'settings', 'settings/tracking',
+  'unknown-fixture',
+];
 let failed = 0, browser, currentTest;
 function record(name, status, detail='') { results.push({name, status, detail}); console.log(`${status} ${name}${detail ? ': '+detail : ''}`); }
 async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.includes(process.env.BROWSER_TEST_FILTER)) return; currentTest = name; try { await fn(); record(name, 'PASS'); } catch (e) { failed++; record(name, 'FAIL', String(e.message)); } }
@@ -1206,10 +1220,10 @@ async function takeStyleSnapshot(page, label) {
     try {
       await go('new');
       const create = page.locator('.jf-create'), body = create.getByLabel('Instructions', {exact:true});
-      await create.getByRole('button', {name:'Checklist', exact:true}).click();
+      await create.getByRole('button', {name:'Checklist Boxes to tick off', exact:true}).click();
       assert.match(await body.inputValue(), /Checklist/);
       await body.fill('Keep my instructions');
-      await create.getByRole('button', {name:'Blank', exact:true}).click();
+      await create.getByRole('button', {name:'Blank Just a title', exact:true}).click();
       let guard = create.getByRole('group', {name:'Replace instructions?'});
       await guard.getByRole('button', {name:'Keep editing'}).click();
       assert.equal(await body.inputValue(), 'Keep my instructions');
@@ -1221,7 +1235,7 @@ async function takeStyleSnapshot(page, label) {
       await guard.getByRole('button', {name:'Replace instructions'}).click();
       await page.waitForFunction(() => document.querySelector('#nf-body').value === '# Stored fixture');
       await body.fill('Changed again');
-      await create.getByRole('button', {name:'Blank', exact:true}).click();
+      await create.getByRole('button', {name:'Blank Just a title', exact:true}).click();
       await guard.getByRole('button', {name:'Replace instructions'}).click();
       assert.equal(await body.inputValue(), '# {name}\n');
       const preview = url => url.pathname === '/api/skills' && url.searchParams.has('preview');
@@ -1263,7 +1277,7 @@ async function takeStyleSnapshot(page, label) {
       const guard = create.getByRole('group', {name:'Replace instructions?'});
       await guard.getByRole('button', {name:'Replace instructions'}).click();
       await requested;
-      await create.getByRole('button', {name:'Checklist', exact:true}).click();
+      await create.getByRole('button', {name:'Checklist Boxes to tick off', exact:true}).click();
       await guard.getByRole('button', {name:'Keep editing'}).click();
       release();
       await page.waitForResponse(r => new URL(r.url()).pathname === '/api/templates/slow-fixture');
@@ -1349,7 +1363,7 @@ async function takeStyleSnapshot(page, label) {
     await create.getByLabel('Name', {exact:true}).fill(' Phase THREE Create ');
     await create.getByRole('button', {name:'Use phase-three-create'}).click();
     await create.getByLabel('What it does and when to use it').fill('Use this: review café. # preserve this\nA second line.');
-    await create.getByRole('button', {name:'Checklist', exact:true}).click();
+    await create.getByRole('button', {name:'Checklist Boxes to tick off', exact:true}).click();
     await create.getByRole('checkbox', {name:/Codex/}).check();
     const preview = create.getByRole('complementary', {name:'What will be created'}).locator('pre');
     await preview.waitFor();
@@ -6932,6 +6946,36 @@ async function takeStyleSnapshot(page, label) {
         assert.equal(seen.at(-1), seen[0], route + ': the search button looks the same as on the first page');
       }
     } finally { await page.setViewportSize(DESKTOP); }
+  });
+  await test('axe-core finds no WCAG 2.2 A/AA violation on any page at desktop and phone width, light and dark', async () => {
+    const found = [];
+    try {
+      for (const viewport of [DESKTOP, PHONE]) {
+        await page.setViewportSize(viewport);
+        for (const mode of ['light', 'dark']) {
+          await page.emulateMedia({colorScheme:mode});
+          await go('skills');
+          await theme(mode);
+          for (const route of AXE_ROUTES) {
+            await go(route);
+            assert.equal(await page.locator('html').getAttribute('data-theme'), mode, route);
+            if (!await page.evaluate(() => typeof window.axe === 'object')) await page.evaluate(AXE_SOURCE);
+            const violations = await page.evaluate(async tags => {
+              const report = await window.axe.run(document, {runOnly:{type:'tag', values:tags}, resultTypes:['violations']});
+              return report.violations.map(v => ({id:v.id, impact:v.impact, targets:v.nodes.map(n => n.target.join(' '))}));
+            }, AXE_TAGS);
+            for (const v of violations) {
+              found.push(`${viewport.width}px ${mode} #/${route}: ${v.id} (${v.impact}) x${v.targets.length}: ${v.targets.slice(0, 3).join(' | ')}`);
+            }
+          }
+        }
+      }
+    } finally {
+      await page.setViewportSize(DESKTOP);
+      await page.emulateMedia({colorScheme:null});
+      await theme('light', Boolean(snapshotDir));
+    }
+    assert.deepEqual(found, [], 'axe-core violations:\n' + found.join('\n'));
   });
   await test('No uncaught page errors',async()=>assert.deepEqual(exceptions,[]));
   if (reportCSS && !failed) { await context.close(); reportCSS(); }
