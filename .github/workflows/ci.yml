@@ -140,6 +140,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  property:
+    name: property tests (Hypothesis, fixed seed)
+    # The stdlib suite stays dependency-free; Hypothesis comes only from its
+    # own hash-locked file, and only this job and the nightly run import it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 — 2026-11-07 reviewed
+        with:
+          python-version: "3.12"
+      - name: Install hash-locked Hypothesis
+        run: |
+          python3 -m venv "$RUNNER_TEMP/property"
+          "$RUNNER_TEMP/property/bin/python" -m pip install --require-hashes -r requirements-property.txt
+      - name: Property tests (ci profile)
+        env:
+          HYPOTHESIS_PROFILE: ci
+        run: '"$RUNNER_TEMP/property/bin/python" -m unittest discover -s property_tests'
+
   adversarial:
     name: adversarial security checks
     runs-on: ubuntu-latest

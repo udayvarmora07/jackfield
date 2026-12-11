@@ -209,6 +209,22 @@ class CiWorkflowContractTests(unittest.TestCase):
         for line in pins:
             self.assertTrue(line.endswith(" \\"), f"unhashed pin: {line}")
 
+    def test_property_tests_run_from_their_own_lock_and_never_enter_the_stdlib_suite(self):
+        ci = _workflow_text("ci.yml")
+        job = ci.split("\n  property:\n", 1)[1].split("\n  adversarial:\n", 1)[0]
+        self.assertIn("--require-hashes -r requirements-property.txt", job)
+        self.assertIn("HYPOTHESIS_PROFILE: ci", job)
+        self.assertIn("unittest discover -s property_tests", job)
+        nightly = _workflow_text("property-nightly.yml")
+        self.assertIn("HYPOTHESIS_PROFILE: nightly", nightly)
+        self.assertRegex(nightly, r"(?m)^  schedule:\n    - cron: ")
+        lock = (ROOT / "requirements-property.txt").read_text(encoding="utf-8")
+        self.assertRegex(lock, r"(?m)^hypothesis==[0-9.]+ \\$")
+        for folder in ("skillsmgr", "tests"):
+            for path in (ROOT / folder).rglob("*.py"):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?m)^\s*(from|import) hypothesis",
+                                    f"{path.relative_to(ROOT)} imports Hypothesis")
+
     def test_ci_has_separate_named_jobs(self):
         ids = set(_job_ids(_workflow_text("ci.yml")))
         for expected in ("security-fast", "unit", "adversarial", "package", "docs", "browser", "xplat", "e2e", "http-contracts"):

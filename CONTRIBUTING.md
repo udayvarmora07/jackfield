@@ -69,6 +69,21 @@ python3 -m venv /tmp/sm-coverage
 /tmp/sm-coverage/bin/python -m coverage report
 ```
 
+Property tests in `property_tests/` use Hypothesis to generate inputs for the
+parsers that read untrusted text: frontmatter (dump then parse round-trip, and
+no exception other than `FrontmatterError`), archive member names, path
+containment and skill paths, and search ranking. They live outside `tests/` so
+the regular suite stays stdlib-only. CI's `property` job runs them with a fixed
+seed on every push and pull request; `property-nightly.yml` runs them daily with
+random seeds and more examples. When one fails, add the shrunk input as an
+`@example` and a stdlib regression test in `tests/`, then fix the bug.
+
+```bash
+python3 -m venv /tmp/sm-property
+/tmp/sm-property/bin/python -m pip install --require-hashes -r requirements-property.txt
+HYPOTHESIS_PROFILE=ci /tmp/sm-property/bin/python -m unittest discover -s property_tests
+```
+
 For faster local feedback, run `python3 tools/parallel_tests.py --shards 4`.
 Pass `--python` more than once to check several interpreters. The runner
 compares collected test IDs with discovery and reports time and skips for
