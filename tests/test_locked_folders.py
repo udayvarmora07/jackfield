@@ -73,7 +73,9 @@ class NestedDocumentLinkTests(ExplainCase):
         document = self.project / "sub/.claude/skills/nested/SKILL.md"
         document.parent.mkdir(parents=True)
         document.symlink_to(secret)
-        self.assertNotIn("SECRET", str(self.explain("claude-code", allowed_root=[self.project])))
+        report = self.explain("claude-code", allowed_root=[self.project])
+        self.assertNotIn("SECRET", str(report))
+        self.assertIn("may still load them: nested", " ".join(report["warnings"]))
 
 
 if __name__ == "__main__":

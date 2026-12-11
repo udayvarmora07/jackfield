@@ -993,6 +993,7 @@ _BUDGET_WARNINGS = (
     ("truncated", f"read truncated at {MAX_INSTANCES} instances"),
     ("left_project", "a project skill folder links outside the allowed folders, so it was not read"),
     ("unopened", "a skill folder could not be opened, so it was not read"),
+    ("nested_links", "nested project skills that are links were not opened, though the agent may still load them: {}"),
     ("standalone_unavailable", "a standalone Gemini SKILL.md could not be read or has unsupported frontmatter"),
     ("walk_truncated", f"the nested-root search stopped after {MAX_WALK_ENTRIES} directory "
                        f"entries or {MAX_WALK_DEPTH} levels"),
@@ -1000,7 +1001,7 @@ _BUDGET_WARNINGS = (
 
 
 def _scan_warnings(budget: dict) -> list[str]:
-    return [message for flag, message in _BUDGET_WARNINGS if budget.get(flag)]
+    return [message.format(budget[flag]) for flag, message in _BUDGET_WARNINGS if budget.get(flag)]
 
 
 def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list[dict]]:
@@ -1008,6 +1009,7 @@ def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list
     if not config:
         return {}
     collected: dict[str, list[dict]] = {}
+    unread: set[str] = set()
     for root in _nested_roots(project, str(config["rel"]), budget):
         if not _scan_root_once(root, budget):
             continue
@@ -1018,12 +1020,11 @@ def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list
         found = _withheld(_read_root(root, tier="nested", link_roots=budget.get("link_roots", ())),
                           config, project, budget)[:remaining]
         budget["instances"] += len(found)
-        for instance in found:
-            loadable, _skipped = _classify([instance])
-            for item in loadable:
-                collected.setdefault(str(item["name"]), []).append(
-                    _public_instance(item)
-                )
+        loadable, skipped = _classify(found)
+        unread.update(str(item["name"]) for item in skipped if item.get("link_escape"))
+        for item in loadable:
+            collected.setdefault(str(item["name"]), []).append(_public_instance(item))
+    budget["nested_links"] = ", ".join(sorted(unread))
     return collected
 
 
