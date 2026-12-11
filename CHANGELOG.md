@@ -67,6 +67,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   through two links counts once, and a linked skill keeps the link's name.
 - Turning a copy off or on now changes the copy you selected when two subfolders hold a skill of the same name.
   Before, it could change the other one.
+- A locked folder or a link loop no longer stops commands or the effective-skills report. The report says a folder
+  could not be opened, and over the web it no longer reads a project skill whose document links out of the project.
 - An AI service that reports zero or negative token counts no longer lowers the day's total that your token
   cap is checked against.
 - The web interface matches the design boards more closely: the Skills table, panels, search and phone list;

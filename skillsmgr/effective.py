@@ -16,7 +16,7 @@ from pathlib import Path
 from . import agents
 from . import paths
 from . import scopes
-from .documents import ACTIVE_DOCUMENT
+from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
 from .errors import StoreError
 from .file_reads import read_regular_file
 from .frontmatter import parse_frontmatter
@@ -505,6 +505,7 @@ def _physical(path: Path | str | None) -> Path | None:
 
 
 def _scan_root_once(root: Path, budget: dict) -> bool:
+    _is_dir(root, budget)  # notes a folder that cannot be opened, for the report's warnings
     physical = _physical(root)
     if physical is None:
         return True
@@ -514,10 +515,20 @@ def _scan_root_once(root: Path, budget: dict) -> bool:
     return True
 
 
+def _is_dir(path: Path, budget: dict | None = None) -> bool:
+    """``Path.is_dir`` that never raises: before 3.14 a locked parent does."""
+    try:
+        return path.is_dir()
+    except (OSError, RuntimeError):
+        if budget is not None:
+            budget["unopened"] = True
+        return False
+
+
 def _contains(root: Path, candidate: Path) -> bool:
     try:
         candidate.resolve().relative_to(root.resolve())
-    except (OSError, ValueError):
+    except (OSError, RuntimeError, ValueError):
         return False
     return True
 
@@ -576,7 +587,7 @@ def _bounded_walk(root: Path, rel: str, budget: dict) -> list[Path]:
 
 def _nested_roots(project: Path | None, rel: str, budget: dict) -> list[Path]:
     """*budget* is the caller's shared diagnostic budget, updated in place."""
-    if project is None or not project.is_dir() or not rel:
+    if project is None or not _is_dir(project) or not rel:
         return []
     return _bounded_walk(project, rel, budget)
 
@@ -610,16 +621,16 @@ def _scan_records(root: Path, recursive: bool, stop_at_skill: bool, link_roots: 
     if not recursive:
         return records
     # The walk neither enters links nor sees into a locked folder; a flat scan reports both.
-    seen = {_physical(item.get("path")) for item in records}
+    seen = {(item.get("name"), _physical(item.get("path"))) for item in records}
     flat = scan_dir(root, annotate_paths=True, link_roots=link_roots)
-    return records + [item for item in flat
-                      if not item.get("document_missing") and _physical(item.get("path")) not in seen]
+    return records + [item for item in flat if not item.get("document_missing")
+                      and (item.get("name"), _physical(item.get("path"))) not in seen]
 
 
 def _read_root(root: Path | None, *, tier: str, recursive: bool = False,
                scope: str | None = None, stop_at_skill: bool = False,
                link_roots: tuple[Path, ...] = ()) -> list[dict]:
-    if root is None or not root.is_dir():
+    if root is None or not _is_dir(root):
         return []
     instances = []
     for record in _scan_records(root, recursive, stop_at_skill, link_roots):
@@ -718,7 +729,7 @@ def _tier_report(tier: dict) -> dict:
         "label": tier["label"],
         "roots": [str(root) for root in tier["roots"]],
         "aliases": list(tier.get("aliases") or []),
-        "exists": any(root.is_dir() for root in tier["roots"]),
+        "exists": any(_is_dir(root) for root in tier["roots"]),
         "path_known": tier["path_known"],
         "recursive": tier["recursive"],
         "note": tier["note"],
@@ -727,11 +738,30 @@ def _tier_report(tier: dict) -> dict:
     }
 
 
+def _readable(root_spec: dict, project: Path | None, budget: dict) -> list[Path]:
+    """Where a project root may lead over HTTP; empty when nothing is confined."""
+    if not (budget["allowed_roots"] and project is not None and root_spec.get("rel")):
+        return []
+    return [project, *budget["allowed_roots"], *budget.get("link_roots", ())]
+
+
+def _withheld(records: list[dict], root_spec: dict, project: Path | None, budget: dict) -> list[dict]:
+    """A project skill whose document links out of every readable place is named, not read (SEC-3)."""
+    readable = _readable(root_spec, project, budget)
+    if not readable:
+        return records
+    for record in records:
+        document = Path(str(record.get("path"))) / (DISABLED_DOCUMENT if record.get("disabled") else ACTIVE_DOCUMENT)
+        if document.is_symlink() and not under_any(readable, document):
+            record.update(link_escape=True, description="", decode_error=None)
+    return records
+
+
 def _confined(roots: list[Path], root_spec: dict, project: Path | None, budget: dict) -> list[Path]:
     """Over HTTP, drop a project folder that links out of every readable place (SEC-2, SEC-3)."""
-    if not (budget["allowed_roots"] and project is not None and root_spec.get("rel")):
+    readable = _readable(root_spec, project, budget)
+    if not readable:
         return roots
-    readable = [project, *budget["allowed_roots"], *budget.get("link_roots", ())]
     kept = [root for root in roots if _real_dir(root) is None or under_any(readable, root)]
     budget["left_project"] = budget.get("left_project", False) or len(kept) < len(roots)
     return kept
@@ -765,10 +795,10 @@ def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
             if remaining <= 0:
                 budget["truncated"] = True
                 break
-            found = _observe_tier_root(
+            found = _withheld(_observe_tier_root(
                 root, tier_spec["id"], root_spec.get("scope"), budget,
                 recursive=recursive, stop_at_skill=stop_at_skill, standalone_document=standalone_document,
-            )
+            ), root_spec, project, budget)
             instances.extend(found[:remaining])
             budget["instances"] += min(len(found), remaining)
     loadable, skipped = _classify(instances)
@@ -961,6 +991,7 @@ def _notes(spec: dict) -> list[str]:
 _BUDGET_WARNINGS = (
     ("truncated", f"read truncated at {MAX_INSTANCES} instances"),
     ("left_project", "a project skill folder links outside the allowed folders, so it was not read"),
+    ("unopened", "a skill folder could not be opened, so it was not read"),
     ("standalone_unavailable", "a standalone Gemini SKILL.md could not be read or has unsupported frontmatter"),
     ("walk_truncated", f"the nested-root search stopped after {MAX_WALK_ENTRIES} directory "
                        f"entries or {MAX_WALK_DEPTH} levels"),

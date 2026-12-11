@@ -272,14 +272,18 @@ Jack.feature({
       const off = operation === "disable";
       this.toast(`Turned ${off ? "off" : "on"} ${plural(copies.length, "copy", "copies")}.`, {
         undo: async () => {
-          // One plan per copy, so a copy that has since gone does not keep the others as they are.
-          const failed = [];
-          for (const copy of copies) {
-            try {
-              const back = await batchPlan({ operation: off ? "enable" : "disable", targets: [copy], to_scopes: [], force: false });
-              const row = ((await back.execute()).results || []).find((item) => item.status !== "ok");
-              if (row) failed.push(row.error || "It could not be changed back.");
-            } catch (e) { failed.push(e.message); }
+          const flip = async (targets) => {
+            const back = await batchPlan({ operation: off ? "enable" : "disable", targets, to_scopes: [], force: false });
+            return ((await back.execute()).results || []).filter((item) => item.status !== "ok")
+              .map((item) => item.error || "It could not be changed back.");
+          };
+          let failed = [];
+          try { failed = await flip(copies); }
+          catch (_) {
+            // A copy that has since gone refuses the whole plan; one at a time changes back the rest.
+            for (const copy of copies) {
+              try { failed.push(...await flip([copy])); } catch (e) { failed.push(e.message); }
+            }
           }
           if (failed.length) throw new Error(`${failed.length} of ${copies.length} could not be changed back: ${failed[0]}`);
         },

@@ -209,6 +209,7 @@ def _apply_link_read(entry: dict, skill_dir: Path, link: dict | None) -> dict:
     if link is None:
         entry["path"] = str(skill_dir)
         return entry
+    entry["name"] = Path(link["path"]).name
     entry["path"] = link["path"]
     entry["linked_to"] = link["linked_to"]
     entry["link_target_root"] = link["link_target_root"]
@@ -326,7 +327,8 @@ def _project_scopes(project: Path, specs: list, view, known: list[Scope],
         if view is not None and not view.counts_project(consumer):
             continue
         cand = project / rel
-        if cand.is_dir() and (include_project_aliases or not _aliases_known_scope(cand, known)):
+        # os.path.isdir, unlike Path.is_dir before 3.14, does not raise for a locked parent.
+        if os.path.isdir(cand) and (include_project_aliases or not _aliases_known_scope(cand, known)):
             found.append(Scope(project_scope_id(label), label, cand, "project", True, recursive, True, consumer))
     return found
 

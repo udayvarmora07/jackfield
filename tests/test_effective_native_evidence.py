@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import unittest
 
 from tests.test_effective_explain_contracts import ExplainCase, skill
@@ -148,6 +149,51 @@ class LockedSkillTests(ExplainCase):
             with self.subTest(consumer=consumer):
                 tier = next(item for item in self.explain(consumer)["tiers"] if item["id"] == tier_id)
                 self.assertEqual([item["name"] for item in tier["skipped"]], ["locked"])
+
+
+@SYMLINKS
+class SecondReviewTests(ExplainCase):
+    def link(self, path, target):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.symlink_to(target, target_is_directory=True)
+
+    def test_a_link_loop_in_a_folder_the_report_reads_does_not_stop_it(self):
+        self.home_skill(".claude/skills")
+        loop = self.project / ".claude/skills"
+        loop.parent.mkdir()
+        loop.symlink_to(loop)
+        for allowed in (None, [self.project]):
+            with self.subTest(allowed=allowed):
+                self.assertIn("deploy", self.explain("claude-code", allowed_root=allowed)["skills"])
+
+    def test_an_alias_inside_a_searched_folder_keeps_its_own_name(self):
+        self.link(self.home / ".agents/skills/alias", self.home_skill(".agents/skills", name="real"))
+        self.assertTrue({"alias", "real"} <= set(self.explain("codex")["skills"]))
+
+    def test_over_http_a_project_document_that_links_outside_is_not_read(self):
+        secret = skill(self.base / "elsewhere", "secret", "SECRET") / "SKILL.md"
+        document = self.project / ".claude/skills/innocent/SKILL.md"
+        document.parent.mkdir(parents=True)
+        document.symlink_to(secret)
+        self.assertNotIn("SECRET", json.dumps(self.explain("claude-code", allowed_root=[self.project])))
+
+
+@unittest.skipUnless(os.name != "nt" and getattr(os, "geteuid", lambda: 0)() != 0, "needs a folder this user cannot open")
+class LockedProjectTests(ExplainCase):
+    def test_a_locked_folder_the_report_reads_is_a_warning_not_a_crash(self):
+        self.home_skill(".claude/skills")
+        self.project_skill(".claude/skills", name="hidden")
+        locked = self.project / ".claude"
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.project)
+        report = self.explain("claude-code")
+        self.assertIn("deploy", report["skills"])
+        self.assertNotIn("hidden", report["skills"])
+        # Python 3.14 reports a locked folder as absent instead of raising.
+        if sys.version_info < (3, 14):
+            self.assertIn("could not be opened", " ".join(report["warnings"]))
 
 
 class CodexFolderTests(ExplainCase):

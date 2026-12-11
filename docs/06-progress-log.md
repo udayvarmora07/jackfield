@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Second review failed the fixes; fixed
+
+**[SPEC]** A second independent review found that a locked folder or link loop in a folder the report does read still
+stopped it (500 over HTTP, older than this work), and that the first fix hid aliases inside searched folders. Both
+are fixed, with: the same locked-folder crash in every command run inside such a project; a project `SKILL.md` that
+links outside being read over HTTP; a followed link's detail view carrying its target's name; and Undo using one
+plan again, going copy by copy only when that plan is refused.
+
 ## 2026-12-11 — Independent review of the discovery change failed; fixed
 
 **[SPEC]** A reviewer that had not written the change reproduced these, all fixed before anything was pushed:
