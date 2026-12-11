@@ -33,6 +33,7 @@ jobs:
   static-correctness:
     name: static correctness (ruff F rules)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
         with:
@@ -69,6 +70,7 @@ jobs:
   adversarial:
     name: adversarial security checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: unit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
@@ -118,6 +120,7 @@ jobs:
   docs:
     name: docs consistency
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: unit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
@@ -141,6 +144,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.11", "3.14"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
         with:
@@ -190,6 +194,7 @@ jobs:
   browser:
     name: browser smoke and frontend syntax
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: unit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed

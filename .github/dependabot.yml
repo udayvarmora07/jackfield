@@ -8,3 +8,20 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  # Hash-locked requirements files: a bump must carry regenerated hashes for
+  # every file it touches. The packaging gate rejects a mismatched lock.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+  # Browser test tooling only (Playwright); never shipped.
+  - package-ecosystem: npm
+    directory: /tools/e2e_deps
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
