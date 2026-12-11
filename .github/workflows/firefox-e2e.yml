@@ -1,0 +1,70 @@
+name: Browser e2e (Firefox, weekly)
+
+# Setup pack Tier 2, item 19. Every push and pull request runs the browser
+# suite in Chrome (ci.yml `e2e`); this runs the same suite weekly in the
+# Firefox build that the locked Playwright version pins, to catch
+# engine-specific breakage, and on pull requests that change the e2e tooling. Playwright downloads that Firefox build from its
+# own CDN; the lockfile fixes which build, but the download itself is not
+# hash-checked here. Synthetic fixtures only. Pins: checkout@v7.0.1 =
+# 3d3c42e5aac5ba805825da76410c181273ba90b1, setup-python@v7.1.0 =
+# 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0, setup-node@v7.2.0 =
+# 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce, upload-artifact@v7.0.2 =
+# cf430e030ddbb5b0abf93d22962f4752f3646cd9.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/firefox-e2e.yml
+      - tools/e2e_v2/**
+      - tools/e2e_deps/**
+  schedule:
+    - cron: "37 4 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firefox:
+    name: browser e2e (Firefox)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NODE_PATH: ${{ github.workspace }}/tools/e2e_deps/node_modules
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 — 2026-11-07 reviewed
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 — 2026-12-10 reviewed
+        with:
+          node-version: "22"
+      - name: Tighten the Node tool cache permissions
+        # Same reason as the e2e job in ci.yml: launcher_security rejects a
+        # world-writable Node path, so tighten the extraction instead.
+        run: |
+          target="$(command -v node)"
+          while [ -n "$target" ] && [ "$target" != "/" ] && [ -e "$target" ]; do
+            if [ -k "$target" ]; then
+              break
+            fi
+            sudo chmod go-w "$target" || true
+            target="$(dirname "$target")"
+          done
+      - name: Install the locked Playwright client (no install scripts)
+        run: npm ci --ignore-scripts --no-fund --prefix tools/e2e_deps
+      - name: Install the Firefox build this Playwright version pins
+        run: npx --prefix tools/e2e_deps playwright install --with-deps firefox
+      - name: UI end-to-end suite in Firefox
+        run: python3 tools/e2e_v2/run.py --browser firefox --output-dir "$RUNNER_TEMP/e2e-firefox"
+      - name: Upload e2e evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — 2026-11-07 reviewed
+        with:
+          name: e2e-firefox-evidence
+          path: ${{ runner.temp }}/e2e-firefox
+          if-no-files-found: ignore
+          retention-days: 7
