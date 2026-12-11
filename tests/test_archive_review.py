@@ -1,4 +1,5 @@
 """Checked archive previews bind the payload and the observed destinations."""
+import errno
 import tempfile
 import json
 import threading
@@ -7,6 +8,7 @@ import urllib.error
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from skillsmgr.store import Store, StoreError
 from skillsmgr.webapp import WebAppServer
@@ -54,6 +56,12 @@ class ArchiveReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(StoreError, 'invalid archive'):  # the OS words the reason
             self.target.import_(archive)
         self.assertEqual(list(self.target.skills_dir.iterdir()), [])
+
+    def test_a_full_disk_is_not_reported_as_a_bad_archive(self):
+        full = OSError(errno.ENOSPC, 'No space left on device')
+        with mock.patch('skillsmgr.archive_plan.extract_import_archive', side_effect=full):
+            with self.assertRaisesRegex(StoreError, 'could not unpack archive'):
+                self.target.import_(self.archive)
 
     def test_full_mode_bound_to_plan(self):
         plan = self.target.import_(self.archive, full=True, preview=True)

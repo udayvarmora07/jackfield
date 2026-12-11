@@ -11,7 +11,8 @@ who does what and in which order.
 2. **Build.** One builder per item, each in its own git worktree, with a named set of
    files it owns. Builders never share a file at the same time.
 3. **Gate.** `python3 tools/factory/gates.py fast` while building,
-   `gates.py full` before hand-off, `gates.py deep` before a push.
+   `gates.py full` before hand-off, `gates.py deep` before a push. None of them builds the package;
+   CI does.
 4. **Verify.** A separate agent follows `VERIFIER.md`. It did not write the code, reads
    the diff cold, runs the gates itself and proves each new test with `prove.py`.
 5. **Integrate.** One integrator merges one branch at a time and gates again after each.

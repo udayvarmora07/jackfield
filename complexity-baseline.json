@@ -1764,7 +1764,7 @@
     "skillsmgr/store.py::Store.export": 16,
     "skillsmgr/store.py::Store.get": 4,
     "skillsmgr/store.py::Store.history": 2,
-    "skillsmgr/store.py::Store.import_": 20,
+    "skillsmgr/store.py::Store.import_": 19,
     "skillsmgr/store.py::Store.init_db": 1,
     "skillsmgr/store.py::Store.list": 1,
     "skillsmgr/store.py::Store.purge_trash": 3,

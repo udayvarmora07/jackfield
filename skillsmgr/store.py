@@ -5,6 +5,7 @@ The filesystem is the source of truth; SQLite is a rebuildable index over it.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
@@ -612,6 +613,20 @@ def _observed_skill_path(
     if resolved_root is None:
         return path_safety.require_safe_skill_path(skills_dir, name)
     return _safe_skill_path_under(resolved_root, name)
+
+
+#: Failures of this computer rather than of the archive.
+_DISK_ERRORS = frozenset({errno.ENOSPC, errno.EACCES, errno.EPERM, errno.EROFS, getattr(errno, "EDQUOT", errno.ENOSPC)})
+
+
+def _unpack_archive(archive: Path, into: Path) -> None:
+    try:
+        archive_plan.extract_import_archive(archive, into)
+    except (tarfile.TarError, zipfile.BadZipFile, EOFError, zlib.error, OSError, NotImplementedError, UnicodeError) as exc:
+        # Truncated gzip/tar raises EOFError, zlib.error or BadGzipFile (an
+        # OSError), not TarError; so does a name the disk cannot hold.
+        what = "could not unpack archive" if getattr(exc, "errno", None) in _DISK_ERRORS else "invalid archive"
+        raise StoreError(f"{what}: {exc}") from exc
 
 
 class Store:
@@ -1577,12 +1592,7 @@ class Store:
         skipped: list[str] = []
         try:
             archive_input, archive_hash = archive_plan.review_archive_input(archive, tmp, preview, plan_id)
-            try:
-                archive_plan.extract_import_archive(archive_input, tmp)
-            except (tarfile.TarError, zipfile.BadZipFile, EOFError, zlib.error, OSError, NotImplementedError, UnicodeError) as exc:
-                # Truncated gzip/tar raises EOFError, zlib.error or BadGzipFile
-                # (an OSError), not TarError; so does a name the disk cannot hold.
-                raise StoreError(f"invalid archive: {exc}") from exc
+            _unpack_archive(archive_input, tmp)
             manifest_path = tmp / "manifest.json"
             try:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

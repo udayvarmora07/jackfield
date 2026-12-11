@@ -7,6 +7,8 @@ fast: static checks and smoke tests (about a minute).
 full: fast, the unit tests on this interpreter and the browser suite.
 deep: full, and the unit tests on every other supported interpreter.
 
+CI also builds the package and runs check_package_data.py; no level here does.
+
 The last line is ``FACTORY_GATES: level=... status=GREEN|RED|MISCONFIGURED ...``.
 Exit status is 0 for GREEN, 1 for RED and 2 for MISCONFIGURED: a required gate
 that cannot run is never reported as passing.
@@ -16,6 +18,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -48,6 +51,14 @@ def _python_for(version: str) -> str | None:
     return result.stdout.strip() or None if result.returncode == 0 else None
 
 
+def _lint_gate(repo: Path) -> tuple[list[str] | None, dict[str, str], str]:
+    """Ruff at the version CI pins, so the two cannot disagree."""
+    pinned = re.search(r'ruff-action.*?version: "([0-9.]+)"', (repo / ".github/workflows/ci.yml").read_text(encoding="utf-8"), re.S)
+    if not pinned or not shutil.which("uvx"):
+        return None, {}, "uvx or CI's Ruff version is missing"
+    return ["uvx", f"ruff@{pinned.group(1)}", "check", "--no-cache"], {}, ""
+
+
 def _browser_gate(out: Path, repo: Path) -> tuple[list[str] | None, dict[str, str], str]:
     modules = os.environ.get("NODE_PATH") or str(repo / "tools" / "e2e_deps" / "node_modules")
     if not shutil.which("node") or not Path(modules, "playwright").is_dir():
@@ -62,6 +73,7 @@ def plan(level: str, out: Path, repo: Path = REPO) -> list[tuple[str, list[str] 
     """List ``(name, command, extra environment, why it cannot run)``."""
     steps = [(name, [sys.executable, *args], {}, "") for name, args in SCRIPTS]
     steps.insert(0, ("syntax", [sys.executable, "-c", SYNTAX], {}, ""))
+    steps.insert(1, ("lint", *_lint_gate(repo)))
     if level == "fast":
         return steps
     unit = ["-m", "unittest", "discover", "-s", "tests"]

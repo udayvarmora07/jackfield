@@ -89,6 +89,24 @@ class TestProof(unittest.TestCase):
         self.assertEqual(code, 0, text)
         self.assertIn("status=PROVEN", text)
 
+    def test_a_command_that_fails_anyway_proves_nothing(self):
+        code, text = self._prove("raise SystemExit(1)")
+        self.assertEqual(code, 2, text)
+        self.assertIn("command-fails-with-the-change", text)
+
+    def test_a_command_that_cannot_start_is_misconfigured(self):
+        code, text = _quiet(prove.prove, self.repo, self.base, ["check.py"], ["no-such-program-here"])
+        self.assertEqual(code, 2, text)
+
+    def test_a_test_path_outside_the_change_is_misconfigured(self):
+        code, text = _quiet(prove.prove, self.repo, self.base, ["chekc.py"], [sys.executable, "-c", "pass"])
+        self.assertEqual(code, 2, text)
+        self.assertIn("test-path-not-in-the-change", text)
+
+    def test_a_dot_slash_test_path_is_still_kept(self):
+        code, text = _quiet(prove.prove, self.repo, self.base, ["./check.py"], [sys.executable, "-c", "pass"])
+        self.assertIn("status=VACUOUS", text)
+
     def test_a_test_that_passes_without_the_change_is_vacuous(self):
         code, text = self._prove("pass")
         self.assertEqual(code, 1, text)
