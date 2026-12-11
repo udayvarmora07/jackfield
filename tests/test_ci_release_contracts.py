@@ -265,7 +265,10 @@ class MutationWorkflowContractTests(unittest.TestCase):
         self.assertRegex(lock, r"(?m)^mutmut==[0-9.]+ \\$")
         for folder in ("skillsmgr", "tests"):
             for path in (ROOT / folder).rglob("*.py"):
-                self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?m)^\s*(from|import) (mutmut|pytest)\b",
+                text = path.read_text(encoding="utf-8")
+                if "# mutmut generated" in text:
+                    continue  # mutmut's own instrumented copy, during a mutation run
+                self.assertNotRegex(text, r"(?m)^\s*(from|import) (mutmut|pytest)\b",
                                     f"{path.relative_to(ROOT)} imports a mutation-only tool")
 
 
