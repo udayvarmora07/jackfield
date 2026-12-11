@@ -69,12 +69,14 @@ def prove(repo: Path, base: str, tests: list[str], command: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], usage="prove.py BASE --test PATH [--test PATH ...] -- COMMAND ...")
     parser.add_argument("base", help="commit the change started from")
     parser.add_argument("--test", action="append", required=True, help="test file or directory to keep")
-    parser.add_argument("command", nargs=argparse.REMAINDER, help="after --, the focused test command")
-    args = parser.parse_args(argv)
-    command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    # Split by hand: argparse.REMAINDER after a positional also swallows --test.
+    argv = sys.argv[1:] if argv is None else argv
+    cut = argv.index("--") if "--" in argv else len(argv)
+    args = parser.parse_args(argv[:cut])
+    command = argv[cut + 1:]
     if not command:
         parser.error("give the test command after --")
     return prove(Path.cwd(), args.base, args.test, command)

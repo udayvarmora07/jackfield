@@ -94,6 +94,11 @@ class TestProof(unittest.TestCase):
         self.assertEqual(code, 1, text)
         self.assertIn("status=VACUOUS", text)
 
+    def test_the_command_line_takes_the_base_the_tests_and_the_command(self):
+        with mock.patch.object(prove, "prove", return_value=0) as run:
+            prove.main(["HEAD~1", "--test", "a.py", "--test", "b", "--", "run", "--test", "kept"])
+        self.assertEqual(run.call_args.args[1:], ("HEAD~1", ["a.py", "b"], ["run", "--test", "kept"]))
+
     def test_the_callers_tree_is_left_alone(self):
         self._write("notes.txt", "uncommitted\n")
         self._prove("pass")
