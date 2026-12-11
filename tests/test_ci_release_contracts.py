@@ -483,6 +483,19 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn("attest-build-provenance", text)
         self.assertIn("test.pypi.org/legacy", text)
 
+    def test_release_writes_attests_and_attaches_an_sbom_outside_dist(self):
+        text = _workflow_text("release.yml")
+        build = text.split("\n  build:\n", 1)[1].split("\n  verify:\n", 1)[0]
+        self.assertLess(build.index("check_package_data.py --dist-dir dist"),
+                        build.index("tools/sbom.py --dist-dir dist --out sbom/"))
+        attest = text.split("\n  attest:\n", 1)[1].split("\n  publish-testpypi:\n", 1)[0]
+        self.assertIn("actions/attest-sbom@", attest)
+        self.assertIn("sbom-path: sbom/skill-control-plane.cdx.json", attest)
+        release = text.split("\n  github-release:\n", 1)[1]
+        self.assertIn("sbom/skill-control-plane.cdx.json", release)
+        # gh-action-pypi-publish uploads every file in dist/.
+        self.assertNotRegex(text, r"--out dist/")
+
     def test_release_verifies_exact_upgrade_on_each_platform_before_attesting(self):
         text = _workflow_text("release.yml")
         verify = text.split("\n  verify:\n", 1)[1].split("\n  attest:\n", 1)[0]
