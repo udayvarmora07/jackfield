@@ -544,12 +544,6 @@ Jack.feature({
       if (!list.length) return null;
       return async () => { for (const [n, scope, snap, off] of list) await this.restoreSyncText(n, scope, snap, off); };
     },
-    /* The agents' own rules quote keys in backticks: split them so each shows as code, never as HTML. */
-    inlineCode(text) {
-      const parts = String(text).split("`");
-      if (parts.length % 2 === 0) return [{ text: String(text), code: false }];
-      return parts.map((part, index) => ({ text: part, code: index % 2 === 1 })).filter((part) => part.text);
-    },
     /* The file a dialog is about: the copy's folder, shortened, with its document. */
     documentPath(path, disabled = false) {
       const text = homePath(path);

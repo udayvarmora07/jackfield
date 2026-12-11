@@ -942,7 +942,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
         <section v-if="ported" class="card tp-panel" aria-labelledby="ai-por-h" aria-live="polite">
           <header class="tp-panel-h"><div><h2 id="ai-por-h">{{ ported.name }} → {{ ported.target_label }}</h2><p v-if="ported.source">Key list from <span class="tp-mono">{{ ported.source }}</span></p></div>
             <span :class="['pill', ported.portable ? 'ok' : 'warn']">{{ ported.portable ? 'Nothing agent-specific found' : ported.facts.length + ' thing(s) to check' }}</span></header>
-          <ul v-if="ported.facts.length" class="tp-rows"><li v-for="f in ported.facts" :key="f.id" class="v2-tool-row"><span class="tp-row-main"><strong>{{ f.kind==='frontmatter' ? 'Setting' : 'Text' }}: {{ f.detail }}</strong><small v-if="f.line" class="tp-mono">{{ f.line }}</small>
+          <ul v-if="ported.facts.length" class="tp-rows"><li v-for="f in ported.facts" :key="f.id" class="v2-tool-row"><span class="tp-row-main"><strong>{{ f.kind==='frontmatter' ? 'Setting' : 'Text' }}: <jf-inline-code :text="f.detail"></jf-inline-code></strong><small v-if="f.line" class="tp-mono">{{ f.line }}</small>
             <small v-for="n in (ported.notes||[]).filter(n => n.fact===f.id)" :key="n.fact + n.suggestion">{{ n.explanation }} <b>Suggestion:</b> {{ n.suggestion }}</small></span></li></ul>
           <template v-if="!ported.portable && !ported.notes">
             <p v-if="!configured" class="tp-fine">For optional explanations, <a href="#/settings">connect a model</a>.</p>

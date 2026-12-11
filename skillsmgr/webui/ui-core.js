@@ -53,6 +53,18 @@ window.Jackfield.register((app) => {
     data: () => ({ places: window.Jackfield.palette.places }),
     template: "#jf-nav-template",
   });
+  /* The agents' own rules quote keys in backticks: show those as code, never as HTML. */
+  app.component("jf-inline-code", {
+    props: { text: String },
+    computed: {
+      parts() {
+        const parts = String(this.text).split("`");
+        if (parts.length % 2 === 0) return [{ text: String(this.text), code: false }];
+        return parts.map((part, index) => ({ text: part, code: index % 2 === 1 })).filter((part) => part.text);
+      },
+    },
+    template: '<template v-for="(part, i) in parts" :key="i"><code v-if="part.code" translate="no">{{ part.text }}</code><template v-else>{{ part.text }}</template></template>',
+  });
   app.component("jf-sheet", {
     props: ["labelledBy"],
     template: '<div class="dlg" role="dialog" aria-modal="true" :aria-labelledby="labelledBy" tabindex="-1"><slot></slot></div>',

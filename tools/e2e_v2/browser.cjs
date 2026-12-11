@@ -3997,7 +3997,8 @@ async function takeStyleSnapshot(page, label) {
       // Before confirming, the dialog says what the target agent does not document, and AI is a drawer inside it.
       const confirm = page.getByRole('dialog');
       await confirm.getByRole('heading', {name:'What changes in Codex'}).waitFor();
-      await confirm.getByText('does not document the `allowed-tools` key').waitFor();
+      await confirm.getByText('does not document the allowed-tools key').waitFor();
+      await confirm.locator('code', {hasText:/^allowed-tools$/}).first().waitFor();
       const explain = confirm.getByRole('button', {name:`Explain with AI: ${name}`});
       await explain.click();
       await page.locator('#dialog-drawer').waitFor();
