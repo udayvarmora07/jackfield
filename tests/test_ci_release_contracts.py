@@ -255,6 +255,12 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("--require-hashes -r requirements-typecheck.txt", job)
         self.assertIn("tools/typecheck.py'", job)
         self.assertNotIn("--update", job)
+    def test_ci_perf_gate_compares_pull_requests_with_their_base(self):
+        job = _workflow_text("ci.yml").split("\n  perf-gate:\n", 1)[1].split("\n  coverage:\n", 1)[0]
+        self.assertIn("if: ${{ github.event_name == 'pull_request' }}", job)
+        self.assertIn("fetch-depth: 0", job)
+        self.assertIn("BASE_SHA: ${{ github.event.pull_request.base.sha }}", job)
+        self.assertIn('benchmarks/perf_gate.py --base "$BASE_SHA"', job)
 
     def test_ci_coverage_job_enforces_the_configured_floor(self):
         text = _workflow_text("ci.yml")

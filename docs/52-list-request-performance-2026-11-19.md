@@ -97,3 +97,17 @@ source tree, and `dump` to diff the parsed response.
 **[?]** Windows and macOS: the shortcuts are POSIX-only by design and fall back
 to the old code elsewhere, but neither host was run here. Browser-side time to parse and render the JSON.
 A cold-cache first request. Real-library timing.
+
+## Regression gate (2026-12-12)
+
+**[SPEC]** CI's `perf-gate` job runs `benchmarks/perf_gate.py` on every pull
+request. On identical 1,000-record fixtures it times this request for the
+pull request's tree twice (A and A') and for its base once (B), 7 rounds in a
+rotating order. The A/A difference is the runner's noise for no change. The
+gate fails only when the slowdown exceeds both 25% and three times that
+noise; a run whose A/A noise alone exceeds 25% reports `NOISY` and passes,
+because it cannot judge. Absolute milliseconds are not compared, since they
+do not carry between runners. Locally, a planted 100 ms sleep in
+`scopes.list_all` failed the gate at +60.4% with 1.0% A/A noise, and a
+no-change comparison passed at +0.8%.
+
