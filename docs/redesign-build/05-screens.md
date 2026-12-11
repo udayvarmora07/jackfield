@@ -130,7 +130,7 @@ the user to another page.
 **[NOTE]** Both views read the current on-disk document from the selected
 folder, including same-name copies in one recursive scope. Project folders
 use the **This project** name and mark. Read copy shows the folder path for
-each project copy. **Review a different copy** opens the existing replacement
+each project copy. **Compare the copies** opens the existing replacement
 panel when it can review the exact reading and comparison copies. Otherwise
 the reader keeps the comparison visible and links to Needs attention.
 Details reports line counts for the main document and for supporting files

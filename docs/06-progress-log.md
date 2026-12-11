@@ -7,6 +7,18 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Screens matched to the design boards
+
+**[SPEC]** Presentation changes across the shared styles, the Skills table and shell, the skill pages and dialogs,
+the Advanced tools, and the upkeep screens, compared against `designs/final`. One new element needs data: the skill
+page's "Checks" card calls the existing `explain-findings` route with `local_only`. No new route, CLI command or
+Store method.
+
+**[NOTE]** Left out where the app has no data for the board: risk lists on Quality, per-folder counts and skill-name
+chips on the add forms, built-in agents' "In projects" line, "Different" against "Unchanged" backup tiles, a Help page
+and "All help" link, and Undo wording on New skill. Input borders stay darker than the boards for 3:1 contrast
+(docs/53).
+
 ## 2026-12-11 — Build backend pin
 
 **[SPEC]** The build pins `setuptools==84.1.0`. 84.0.0 has GHSA-xmj3-9gf7-h52w (low; Windows legacy wheel install,

@@ -14,6 +14,8 @@
 - [x] Deferred inconsistencies (2026-12-10): a tool list is trimmed the same way by create and edit in every scope, and library search fails with `StoreError` like scope search.
 - [x] Windows (2026-12-10): the Skill page reader and the scope raw read ride out a document replace, and a waiting lock polls every 10 ms instead of every second. Checked with a faked platform and CI.
 - [x] A refused web request reads off its unread body before closing, so the client gets the refusal (2026-12-10; the cause of a Windows CI failure).
+- [x] Screens matched to the design boards (2026-12-11). Elements that need data the app lacks are listed in
+  `docs/06-progress-log.md`.
 - [x] Build backend pin (2026-12-11): `setuptools` 84.0.0 to 84.1.0 for GHSA-xmj3-9gf7-h52w.
 - [x] Delete race and loose API flags (2026-12-11): `remove_skill` locks; only JSON `true` runs, forces, trusts, replaces or clears.
 - [x] Software factory tooling (2026-12-11): `tools/factory/` with the loop, verifier brief, gate runner and test proof. See `docs/06-progress-log.md`.

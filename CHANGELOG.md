@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Added
 
+- A skill's page has a "Checks" card with what the local risk scan found in the copy you are reading. No
+  model is asked.
 - On Skill copies, select two copies of one skill and choose "Compare" to read them side by side, with
   "Explain changes with AI" while AI assist is on.
 - The Quality page's findings for a long skill and a weak description offer "Shorten with AI" and
@@ -58,6 +60,11 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- The web interface matches the design boards more closely: the Skills table, panels, search and phone list;
+  a skill's page, editor, New skill and its dialogs; every Advanced tool; Settings, What to track, Needs
+  attention and Trash & backups.
+- "Why isn't it running?" no longer scrolls sideways, and quoted setting names show as code instead of
+  between backticks.
 - Importing an archive with a file name too long for the disk now gives an "invalid archive" message instead
   of a Python error.
 - Deleting a skill from an agent folder now waits for any create or edit of that skill, and a folder that
