@@ -30,6 +30,7 @@ jobs:
   build:
     name: build release artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -115,6 +116,7 @@ jobs:
     name: attest build provenance
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: verify
     permissions:
       contents: read
@@ -134,6 +136,7 @@ jobs:
   publish-testpypi:
     name: publish to TestPyPI
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: attest
     environment: testpypi
     permissions:
@@ -154,6 +157,7 @@ jobs:
   publish-pypi:
     name: publish to PyPI
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: publish-testpypi
     environment: release
     permissions:
@@ -173,6 +177,7 @@ jobs:
   github-release:
     name: github release with verified artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: postpublish-verify
     environment: release
     permissions:

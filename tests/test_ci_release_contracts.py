@@ -239,6 +239,14 @@ class CiWorkflowContractTests(unittest.TestCase):
                     f"{name}: third-party action {action}@{ref} is not pinned to a full commit SHA",
                 )
 
+    def test_every_workflow_job_has_a_timeout(self):
+        for name in ("ci.yml", "release.yml"):
+            body = _workflow_text(name).split("\njobs:\n", 1)[1]
+            for job in re.split(r"(?m)^  (?=[a-z0-9_.-]+:\s*$)", body)[1:]:
+                header = job.split("\n    steps:", 1)[0]
+                self.assertRegex(header, r"(?m)^    timeout-minutes: \d+$",
+                                 f"{name}: job {job.split(':', 1)[0]} has no timeout")
+
     def test_the_release_upload_action_is_inside_the_pin_check(self):
         # It is written as ``- name:`` then ``uses:`` on the next line.
         checked = dict(_third_party_pins(_workflow_text("release.yml")))
