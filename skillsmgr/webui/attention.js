@@ -87,7 +87,7 @@ Jack.feature({
       return [["To fix", this.attentionToFix], ["Worth a look", this.attentionLooksShown], ["Skipped", skipped], ["Fixed", fixed]]
         .filter(([title, items]) => items.length || (title === "To fix" && skipped.length))
         .map(([title, items]) => ({ id: title, title: title + " · " + items.length, items: items.map((item) => item.look
-          ? { id: item.id, name: item.name, status: "linked", label: item.kind === "overlap" ? "May overlap" : "Over budget" }
+          ? { id: item.id, name: item.name, status: item.kind === "overlap" ? "linked" : "different", label: item.kind === "overlap" ? "May overlap" : "Over budget" }
           : {
             id: item.id, name: item.name, agent: item.agent && { ...item.agent, path: "" },
             status: title === "Fixed" ? "on" : item.type === "split" ? "version-1" : item.type,
@@ -221,7 +221,7 @@ Jack.feature({
     /* The free evidence for one "worth a look" item, and the AI step that goes with it. */
     attentionLookDetail(item) {
       const list = (values) => (Array.isArray(values) ? values.map(String).slice(0, 8) : []);
-      const base = { id: item.id, status: "linked", fixed: false, options: [], targets: [], canFix: false, needsChoice: false, manual: "",
+      const base = { id: item.id, status: item.kind === "overlap" ? "linked" : "different", fixed: false, options: [], targets: [], canFix: false, needsChoice: false, manual: "",
         skipped: this.attentionSkipped.includes(item.id) };
       if (item.kind === "budget") {
         const { listing_chars: chars, chars_to_free: over, budget } = item.listing;

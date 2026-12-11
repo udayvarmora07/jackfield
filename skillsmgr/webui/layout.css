@@ -458,6 +458,7 @@
 .jf-status--unreadable .jf-status-mark::after { transform: rotate(-45deg); }
 .jf-status--missing { color: var(--text-faint); }
 .jf-status--missing .jf-status-mark { height: 2px; background: var(--mark-faint); border-radius: 1px; }
+.jf-status--linked .jf-status-mark { width: 8px; height: 8px; border: 1.5px solid var(--accent); border-radius: 50%; }
 .jf-status--working .jf-status-mark { border: 1.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; }
 .jf-square { display: flex; align-items: center; width: 100%; min-height: var(--square); padding: 0 var(--space-4); border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
 .jf-square:hover { background: var(--raise); }
@@ -779,7 +780,7 @@
 @media (width < 900px) {
   .jf-attention { padding-inline: var(--space-4); }
   .jf-attention-grid.has-problems { grid-template-columns: minmax(0, 1fr); }
-  .jf-attention-items { max-height: min(34vh, 20rem); }
+  .jf-attention-items { max-height: min(46vh, 23rem); }
 }
 @media (max-width: 600px) {
   .jf-attention { padding-top: var(--space-5); }

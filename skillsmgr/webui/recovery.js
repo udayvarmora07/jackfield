@@ -59,7 +59,7 @@ Jack.feature({
         return { ...row, copyLabel, id: trashKey(row.scope, row.trash_path),
           agent: { ...Model.agentMark(row.scope, row.scopeLabel), name: row.scopeLabel, ...(row.scope === "global" ? { mark: "SH" } : {}) },
           origin: "From " + (row.scope === "global" ? "your library" : row.scopeLabel),
-          shortWhen: row.trashed_at ? this.shortDay(row.trashed_at) : row.modified ? "Changed " + this.shortDay(row.modified) : "",
+          shortWhen: row.trashed_at ? this.shortDay(row.trashed_at) : row.modified ? "Changed " + this.shortDay(row.modified).replace("Today", "today") : "",
           detail: [copyLabel, row.size_bytes > 0 ? this.fmtSize(row.size_bytes) : ""].filter(Boolean).join(" · "),
           when: row.trashed_at ? this.fmtDate(row.trashed_at) : row.modified ? "Last changed " + this.fmtDate(row.modified) : "",
           restoreLabel: this.agentRestoreLabel({ ...row, copyLabel }),

@@ -641,6 +641,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .trk-more summary { cursor: pointer; color: var(--ink-2); }
 .trk-names { margin: 6px 0 0; padding-left: 18px; max-height: 12rem; overflow: auto; font-family: var(--font-sans); font-size: 13px; }
 .trk-dialog-preview { font-weight: 600; }
+.trk-names.mono { font-family: var(--font-mono); }
 .trk-safe { margin-top: 4px; }
 .trk-mini { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--raise); }
 .trk-mini-t { border-collapse: collapse; font-size: 13px; width: 100%; }

@@ -583,7 +583,7 @@
         <jf-tracking-preview v-if="dialog.columns?.length" :columns="dialog.columns" :format-count="fmt"
           :label="'Table after the change: the ' + dialog.columnsAgent + ' column leaves'"></jf-tracking-preview>
         <p v-if="dialog.preview" class="trk-dialog-preview num">{{ dialog.preview }}</p>
-        <details v-if="dialog.names && dialog.names.length" class="trk-more"><summary>{{ dialog.namesLabel }}</summary><ul class="trk-names"><li v-for="n in dialog.names" :key="n" translate="no">{{ n }}</li><li v-if="dialog.namesMore">and {{ dialog.namesMore }} more</li></ul></details>
+        <details v-if="dialog.names && dialog.names.length" class="trk-more"><summary>{{ dialog.namesLabel }}</summary><ul class="trk-names" :class="{ mono: dialog.namesMono }"><li v-for="n in dialog.names" :key="n" translate="no">{{ n }}</li><li v-if="dialog.namesMore">and {{ dialog.namesMore }} more</li></ul></details>
         <p v-if="dialog.safe" class="trk-safe"><b>{{ dialog.safe }}</b></p>
         <template v-if="dialog.offerDownload">
           <p class="dlg-wayback">Want a way back? <button type="button" class="link" :disabled="busy" @click="exportBackup(true)">Download everything first</button>; that backup includes the library trash.</p>

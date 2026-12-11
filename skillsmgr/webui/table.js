@@ -434,8 +434,10 @@ Jack.feature({
       const effects = choices.filter((choice) => changesFileState(choice.source, choice.copy));
       this.openDialog({ title: "Make these match in " + agent.name + "?", names: choices.map((choice) =>
         choice.row.name + (changesFileState(choice.source, choice.copy) ? " — skill file will be " + copyFileState(choice.source) : "")),
-        namesLabel: "See " + this.plural(choices.length, "skill"), confirm: "Make these match",
+        namesLabel: choices.length === 1 ? "See the skill" : `See all ${choices.length} skills`, namesMono: true, confirm: "Make these match",
         lines: [this.plural(choices.length, "copy will match its reference version", "copies will match their reference versions") + ". Existing folders go to Trash.",
+          `${choices.length - originals.length} new, ${originals.length} replaced.`,
+          "The reference copy is the version most places in the table hold; if none has a readable copy, your library’s copy is used.",
           ...(effects.length ? ["The list shows the on/off state for " + this.plural(effects.length, "new or changed skill file") + "."] : []),
           ...(choices.length < names.length ? ["Only rows with an eligible reference and destination are included."] : [])],
         onConfirm: () => this.change("copy", { sources: choices.map((s) => s.source), originals, scopes: columnScopes(agent),
