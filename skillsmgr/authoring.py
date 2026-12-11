@@ -27,7 +27,7 @@ def _has_deep_reference(body: str) -> bool:
         target = match.group(1).split("#", 1)[0].split("?", 1)[0]
         if not target or target.startswith(("/", "\\")) or _SCHEME_RE.match(target):
             continue
-        parts = []
+        parts: list[str] = []
         for part in target.replace("\\", "/").split("/"):
             if part in ("", "."):
                 continue
@@ -93,7 +93,7 @@ def _finding(hint: str, records: list[dict]) -> dict:
 
 def authoring_hint_findings(records: list[dict]) -> list[dict]:
     """At most three grouped findings; no filesystem access."""
-    grouped = {"missing-example": [], "missing-validation-step": [], "deep-reference-nesting": []}
+    grouped: dict[str, list[dict]] = {"missing-example": [], "missing-validation-step": [], "deep-reference-nesting": []}
     for record in records:
         if not isinstance(record, dict) or record.get("malformed"):
             continue

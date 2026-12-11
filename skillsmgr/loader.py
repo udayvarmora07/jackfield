@@ -337,7 +337,7 @@ def _diagnostic_document_dirs(
     def onerror(_exc):
         _scan_degraded(collector, "recursive directory enumeration failed")
 
-    candidates = set()
+    candidates: set[Path] = set()
     needs_rescan = False
     for directory, dirs, files in os.walk(root, onerror=onerror, followlinks=False):
         folder = Path(directory)

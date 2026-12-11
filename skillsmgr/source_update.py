@@ -643,7 +643,7 @@ def _snapshot_entries(data_dir: Path, target: dict) -> list[dict]:
 
 def _active_rollback_ids(data_dir: Path, target: dict) -> set[str]:
     root = _root(data_dir, "source-update-reviews")
-    protected = set()
+    protected: set = set()
     if not root.exists():
         return protected
     for directory in root.iterdir():

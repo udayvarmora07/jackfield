@@ -237,7 +237,7 @@ def portable_folder_hash(directory: str | Path) -> str:
         raise LockfileError("skill folder is not a readable directory")
     root = root.resolve(strict=True)
     budget = _HashBudget()
-    files = []
+    files: list = []
     _collect_portable_files(root, root, "", frozenset(), budget, files)
     digest = hashlib.sha256()
     for name, data in sorted(files, key=lambda item: item[0]):

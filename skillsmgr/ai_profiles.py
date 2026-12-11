@@ -60,7 +60,7 @@ def _open_project(project: Path, roots: list[Path]) -> int:
 
 
 def _entry_names(fd: int, state: dict) -> list[str]:
-    names = []
+    names: list = []
     with os.scandir(fd) as entries:
         for entry in entries:
             if len(names) >= MAX_PER_DIR or state['entries_scanned'] + len(names) >= MAX_ENTRIES:

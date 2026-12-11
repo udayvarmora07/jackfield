@@ -59,7 +59,7 @@ def listing_from_records(records: list[dict]) -> tuple[list[dict], int, list[str
 
 def _edit_evidence(records: list[dict], entries: list[dict]) -> dict:
     """Bind edits only to a unique writable document represented in the listing."""
-    grouped = {}
+    grouped: dict[object, list[dict]] = {}
     for record in records:
         grouped.setdefault(record.get("name"), []).append(record)
     evidence = {}

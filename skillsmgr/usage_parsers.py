@@ -242,7 +242,7 @@ def _codex_exec_events(row: dict, payload: dict, *, home: Path | None = None) ->
         return []
     roots = _known_skill_roots(home)
     events = []
-    names = set()
+    names: set[str] = set()
     for word in words[1:]:
         candidate = Path(word)
         if not _known_skill_path(candidate, roots):

@@ -159,7 +159,7 @@ def _codex_unknown_reason(reason: object) -> str:
 def _codex_unknown_metadata_block(unknown: list[tuple], missing_metadata: int) -> dict:
     reason_counts = {"linked": 0, "non_regular": 0, "oversized": 0,
                      "undecodable": 0, "unrecognized_value": 0, "unreadable": 0}
-    unknown_names = []
+    unknown_names: list[str] = []
     for record, reason in unknown:
         reason_counts[_codex_unknown_reason(reason)] += 1
         if len(unknown_names) < MAX_BRIDGE_NAMES:

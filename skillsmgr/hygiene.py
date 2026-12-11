@@ -464,7 +464,7 @@ def _jaccard(left: set[str], right: set[str]) -> float:
 
 
 def _candidate_pairs(features: list[dict], max_pairs: int) -> tuple[list[tuple[int, int]], bool]:
-    indexes = {"name": defaultdict(list), "description": defaultdict(list)}
+    indexes: dict[str, defaultdict] = {"name": defaultdict(list), "description": defaultdict(list)}
     for index, feature in enumerate(features):
         for key in indexes:
             for value in sorted(feature[key]):
@@ -819,8 +819,8 @@ def _finding_sort_key(finding: dict) -> tuple[int, int, str, str]:
 
 
 def _summary(findings: list[dict], observed_records: int, physical_count: int, logical_count: int) -> dict:
-    counts = defaultdict(int)
-    categories = defaultdict(int)
+    counts: defaultdict[str, int] = defaultdict(int)
+    categories: defaultdict[str, int] = defaultdict(int)
     for finding in findings:
         counts[finding.get("severity", "info")] += 1
         categories[finding.get("category", "unknown")] += 1
