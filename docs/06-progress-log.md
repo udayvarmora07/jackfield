@@ -7,6 +7,14 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Skill page showed raw data under the description
+
+**[SPEC]** A second computed property named `readerVerdict`, added with the Checks card, replaced the first: the skill
+page printed an object where its one-line verdict belongs. The card's property is now `readerRiskVerdict`, the browser
+test reads the sentence, and `tests/test_webui_no_duplicate_members.py` fails on any repeated member.
+
+**[NOTE]** This reached `main` with every gate and CI green. It was found by looking at screenshots.
+
 ## 2026-12-11 — Discovery checked against installed agents; copies Undo
 
 **[SPEC]** `tools/native_discovery.py` (docs/41) compared four installed agents with the effective report offline and

@@ -89,7 +89,7 @@ Jack.feature({
       return this.readerSizeKey && this.readerRisk?.key === this.readerSizeKey ? this.readerRisk : null;
     },
     /* "Nothing found" is only said when every listed file was read. */
-    readerVerdict() {
+    readerRiskVerdict() {
       const checks = this.readerChecks;
       if (checks?.findings?.some((finding) => finding.severity !== "low")) return { tone: "bad", text: "Risky" };
       if (checks?.total) return { tone: "warn", text: "Worth a look" };

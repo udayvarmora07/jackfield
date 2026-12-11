@@ -3990,6 +3990,8 @@ async function takeStyleSnapshot(page, label) {
       await go('skills');
       await go('skill/jf-checks-clean');
       await checks.getByText('Partly checked', {exact:true}).waitFor();
+      // The card must not take over the sentence under the description.
+      assert.match(await page.locator('.jf-reader-verdict').innerText(), /^[A-Z][^{}]+$/);
       await checks.getByText(/^1 file not read/).waitFor();
       assert.equal(await checks.getByText('Risky', {exact:true}).count(), 0);
       assert(sent.length >= 2 && sent.every(body => body.local_only === true), 'only the local scan is requested');
