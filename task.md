@@ -1,5 +1,14 @@
 # Task Checklist — Skills Manager
 
+- [ ] Maintainer decision on setup-pack patterns that change the product
+  (2026-12-11): a vendored guidance pack with stdlib BM25 search; license,
+  runtime and last-verified metadata plus curation criteria for templates; an
+  external link checker; JSONL run records for factory runs; a blind rubric
+  review command; a read-only plan mode in the web UI. Each needs approval
+  under the locked constraints before work starts. See
+  @docs/06-progress-log.md (2026-12-11 adoption map).
+- [x] Add a "Common rationalizations" table to the shipped
+  `jackfield-management` skill (2026-12-11).
 - [x] Add the `/gate-fast`, `/verify`, `/ship-check` and `/office-hours`
   commands, and point `PLAN.md` and `TODO.md` at this file as the only live
   queue (2026-12-11).

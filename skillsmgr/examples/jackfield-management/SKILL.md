@@ -131,6 +131,19 @@ describe a sync preview, invent `sync --dry-run`, or use sync to resolve a
 conflict. It requires the user's exact source scope, destination scopes, and
 separate approval before any invocation.
 
+## Common rationalizations
+
+Each row is a reason to skip a rule above. None of them is valid.
+
+| Thought | Why it is wrong | Do instead |
+|---|---|---|
+| "The user asked me to look into it, so applying is fine." | A request to inspect or preview is not approval of a write. | Show the evidence and ask for approval of that exact operation. |
+| "Only one copy is `active`, so that is the one the agent loads." | `active` is an observed file state; `effective_state` stays `unresolved`. | Report the observation. Use `doctor --explain` only for the named consumer. |
+| "The scan was mostly fine." | A `degraded` or unavailable signal leaves the question incomplete. | Report what was observed and stop before a dependent write. |
+| "The other scope has the same name, so it is the same skill." | Same-name copies can diverge. | Ask which exact scope and instance the user means. |
+| "A sync will settle the conflict." | `sync` writes directly and has no preview. | Get the exact source and destinations, and separate approval. |
+| "The review expired, so I will reuse the old id." | A stale or replayed review fails closed by design. | Run a fresh preview after the user confirms the target. |
+
 ## Manual opt-in installation
 
 This example ships inside the installed distribution but is **never copied into

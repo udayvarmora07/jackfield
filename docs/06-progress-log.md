@@ -7,6 +7,36 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-11 — Adoption map for the setup pack's reference projects
+
+**[SPEC]** The shipped `jackfield-management` skill gains a "Common
+rationalizations" table. Each row restates a rule the skill already gives
+(approval before writes, unresolved effective state, degraded evidence,
+same-name copies, sync without preview, stale reviews). No rule changed.
+
+**[NOTE]** Mapping of the pack's adopt list to what the repository already
+does:
+
+| Pattern | Where it already lives |
+|---|---|
+| Plant a wrong answer to test the gate | `tests/test_factory_tools.py` plants failing, missing and vacuous cases; `tools/factory/prove.py` reverts the fix |
+| Obligations block "done" | @task.md, the hostile self-review in `AGENTS.md`, `gates.py` MISCONFIGURED |
+| Fresh-context review | `tools/factory/VERIFIER.md`, `/verify` |
+| Hooks over prompts | Optional pre-commit hooks (security-fast pull request) |
+| Token-free analysis | `doctor --hygiene` listing estimates, `ai ... ` previews without `--run` |
+| Held-out evaluation | `ai improve-description` scores a held-out half |
+| Prune guidance evals show does not help | `ai ablate` keep/remove decision |
+| Least-privilege tool boundaries | Allowlisted runner argv, trusted-executable checks, loopback binding |
+| Local dead-link check | `check_docs.py` dead link and anchor checks |
+| Written assumptions, no invented metrics | `AGENTS.md` judgment boundaries, `/office-hours` |
+| Design from reality | `DESIGN.md`, design system v13 |
+| Repo map | @docs/02-modules.md, checked by `check_docs.py` symbol checks |
+
+Patterns that would change the product (vendored guidance search, template
+catalogue metadata and curation criteria, record/replay run records, a
+blind rubric review, a read-only plan mode in the UI) are listed in @task.md
+for a maintainer decision.
+
 ## 2026-12-11 — Factory commands and one live queue
 
 **[SPEC]** `.claude/commands/` adds `/gate-fast`, `/verify`, `/ship-check` and
