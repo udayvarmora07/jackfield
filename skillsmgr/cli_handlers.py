@@ -260,11 +260,11 @@ def _empty_global_hint(args, scope: str) -> None:
     try:
         populated = [s for s in scopes.list_scopes() if s["id"] != "global" and s["count"]]
     except (OSError, StoreError, ValueError):
-        print("hint: agent folders could not be checked; use `jackfield scopes` for details")
+        print("hint: agent folders could not be checked; use `sneck scopes` for details")
         return
     if populated:
         counts = ", ".join(f"{s['id']}: {s['count']}" for s in populated)
-        print(f"hint: agent folders contain skills ({_display(counts)}); use `jackfield list --scope all`")
+        print(f"hint: agent folders contain skills ({_display(counts)}); use `sneck list --scope all`")
 
 
 def _skill_fields(args) -> dict:
@@ -366,7 +366,7 @@ def cmd_remove(args, store: Store) -> int:
     elif result["action"] == "purged":
         print(f"purged {args.name}")
     else:
-        print(f"trashed {args.name} (restore with 'jackfield restore {args.name}')")
+        print(f"trashed {args.name} (restore with 'sneck restore {args.name}')")
     return EXIT_OK
 
 
@@ -803,7 +803,7 @@ def cmd_templates_list(args, store: Store) -> int:
         _print_json(names)
         return EXIT_OK
     if not names:
-        print("no templates; create one with 'jackfield templates new NAME'")
+        print("no templates; create one with 'sneck templates new NAME'")
         return EXIT_OK
     for name in names:
         print(name)

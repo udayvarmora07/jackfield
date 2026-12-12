@@ -403,7 +403,7 @@ def _duplicate_findings(records: list[dict]) -> list[dict]:
                     "effective_load": "not inferred",
                 },
                 "Compare the exact copies in the web UI Skills table, or run "
-                "`jackfield update preview NAME --scope SCOPE --from DIR` "
+                "`sneck update preview NAME --scope SCOPE --from DIR` "
                 "with one copy as the candidate. Review before applying or syncing.",
             ))
     by_hash = _groups(records, "content_hash")

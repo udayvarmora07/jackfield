@@ -163,7 +163,7 @@ def main() -> int:
         nvm = os.environ.get("NVM_DIR") or str(Path.home() / ".nvm")
         env = {"HOME": str(home), "PATH": os.environ.get("PATH", os.defpath), "TERM": "dumb", "NVM_DIR": nvm}
         os.environ["HOME"] = str(home)
-        os.environ["JACKFIELD_DATA"] = str(root / "data")
+        os.environ["SNECK_DATA"] = str(root / "data")
         sys.path.insert(0, str(REPO))
         for agent, (program, listing) in AGENTS.items():
             line = compare(agent, program, listing, project, env)

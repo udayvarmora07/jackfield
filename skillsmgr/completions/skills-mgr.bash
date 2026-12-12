@@ -86,14 +86,14 @@ _skills_mgr_complete() {
         --scope)
             case "$grammar_path" in
                 install) candidates='global project' ;;
-                list|ls|search|doctor|stats|tokens) candidates='all global claude-code codex cursor opencode gemini commandcode agents project-agents project-claude project-cursor project-opencode project-gemini project-commandcode project-skills' ;;
-                *) candidates='global claude-code codex cursor opencode gemini commandcode agents project-agents project-claude project-cursor project-opencode project-gemini project-commandcode project-skills' ;;
+                list|ls|search|doctor|stats|tokens) candidates='all global claude-code codex cursor opencode gemini commandcode agents project-claude project-agents project-claude project-cursor project-opencode project-gemini project-commandcode project-skills' ;;
+                *) candidates='global claude-code codex cursor opencode gemini commandcode agents project-claude project-agents project-claude project-cursor project-opencode project-gemini project-commandcode project-skills' ;;
             esac ;;
-        --to) candidates='global claude-code codex cursor opencode gemini commandcode agents project-agents project-claude project-cursor project-opencode project-gemini project-commandcode project-skills' ;;
+        --to) candidates='global claude-code codex cursor opencode gemini commandcode agents project-claude project-agents project-claude project-cursor project-opencode project-gemini project-commandcode project-skills' ;;
         --runner) candidates='npx pnpm yarn bunx' ;;
         --view) candidates='all-time trending hot' ;;
         --window) candidates='claude claude-haiku gpt-4o gpt-5 gpt-5.6 gemini gemini-2m' ;;
-        --from) if [[ $grammar_path == sync ]]; then candidates='global claude-code codex cursor opencode gemini commandcode agents'; else COMPREPLY=(); while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -f -- "$cur"); return; fi ;;
+        --from) if [[ $grammar_path == sync ]]; then candidates='global claude-code codex cursor opencode gemini commandcode agents project-claude'; else COMPREPLY=(); while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -f -- "$cur"); return; fi ;;
         --data-dir|--path|--project|--body-file|--dest|--workspace|--evals-run|--target-path)
             COMPREPLY=(); while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -f -- "$cur"); return ;;
         *) _skills_mgr_table ;;
@@ -101,4 +101,4 @@ _skills_mgr_complete() {
     COMPREPLY=()
     while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -W "$candidates" -- "$cur")
 }
-complete -F _skills_mgr_complete jackfield skills-mgr
+complete -F _skills_mgr_complete sneck jackfield skills-mgr

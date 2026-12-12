@@ -662,7 +662,7 @@ def _publish_add(store: Store, source: Path, skill_dir: Path, name: str) -> None
                 except sqlite3.Error as exc:
                     raise StoreError(
                         f"skill '{name}' was installed at {skill_dir}, but its index and "
-                        f"history update failed: {exc}; run jackfield db resync to repair the index"
+                        f"history update failed: {exc}; run sneck db resync to repair the index"
                     ) from exc
         finally:
             conn.close()
@@ -768,7 +768,7 @@ class Store:
             _diagnose("skill index read failed", exc)
             raise StoreError(
                 f"the skill index {self.db_path} cannot answer this read; "
-                "rebuild it with `jackfield db rebuild`"
+                "rebuild it with `sneck db rebuild`"
             ) from exc
         finally:
             conn.close()
@@ -1779,7 +1779,7 @@ class Store:
         if index_missing:
             repair.append(
                 f"the skill index {self.db_path} is missing or unusable; "
-                "rebuild it with `jackfield db rebuild` (the skills "
+                "rebuild it with `sneck db rebuild` (the skills "
                 "themselves are still on disk)"
             )
         return {

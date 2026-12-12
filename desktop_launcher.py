@@ -102,8 +102,8 @@ def open_target(url: str, *, browser: str | None, plain: bool,
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="desktop_launcher.py",
-        description="Open the Jackfield web UI in a chromeless desktop window "
-                    "(optional and unbundled; `jackfield webui` remains canonical).",
+        description="Open the Sneck web UI in a chromeless desktop window "
+                    "(optional and unbundled; `sneck webui` remains canonical).",
     )
     parser.add_argument("--host", default="127.0.0.1",
                         help="loopback host (default 127.0.0.1)")

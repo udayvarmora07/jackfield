@@ -17,7 +17,7 @@ from skillsmgr import cli
 REPO_ROOT = Path(__file__).resolve().parents[1]
 #: The example ships inside the package (audit A8), so it lives under
 #: `skillsmgr/examples/` rather than a repository-only `examples/` directory.
-EXAMPLE = REPO_ROOT / "skillsmgr/examples/jackfield-management/SKILL.md"
+EXAMPLE = REPO_ROOT / "skillsmgr/examples/sneck-management/SKILL.md"
 
 
 class ManagementSkillExampleTests(unittest.TestCase):
@@ -182,7 +182,7 @@ class ManagementSkillExampleTests(unittest.TestCase):
         blocks = re.findall(r"^```sh\n(.*?)^```", text, re.M | re.S)
         commands = [shlex.split(line) for block in blocks
                     for line in block.replace("\\\n", " ").splitlines()
-                    if line.startswith("jackfield ")]
+                    if line.startswith("sneck ")]
         self.assertTrue(commands)
         for command in commands:
             with self.subTest(command=command), contextlib.redirect_stderr(io.StringIO()):

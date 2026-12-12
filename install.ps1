@@ -1,4 +1,4 @@
-# One-command installer for Jackfield, formerly Skills Manager (PyPI: skill-control-plane), Windows.
+# One-command installer for Sneck, formerly Jackfield and Skills Manager (PyPI: skill-control-plane), Windows.
 #
 #   powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.ps1 | iex"
 #
@@ -186,7 +186,7 @@ function Remove-OwnedVenv {
 
 if ($Help) {
     @'
-Install Jackfield (the skills-mgr command; jackfield from the next release) in one step.
+Install Sneck (the skills-mgr launcher, which every release has; sneck and jackfield come with the next release) in one step.
 
   -Method M       uv, pipx or venv (default: the first one available)
   -Version V      install this PyPI release instead of the latest
@@ -277,7 +277,7 @@ switch ($Method) {
                     Fail "$Prefix is not an ordinary directory; choose another -Prefix"
                 }
                 if (-not (Test-MarkedVenv)) {
-                    if (-not (Test-LegacyVenv)) { Fail "$Prefix does not belong to Jackfield; choose another -Prefix" }
+                    if (-not (Test-LegacyVenv)) { Fail "$Prefix does not belong to Sneck; choose another -Prefix" }
                     Write-VenvOwner
                 }
             } else {
@@ -327,6 +327,8 @@ Next steps:
   skills-mgr scopes        # see every agent's skill folder this tool found
   skills-mgr doctor        # health check, changes nothing
   skills-mgr webui         # open the local web UI on 127.0.0.1
+
+The same commands also run as `sneck` once the release that renames the package is out.
 
 Docs: https://github.com/udayvarmora07/jackfield#readme
 '@ | Write-Host

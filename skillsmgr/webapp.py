@@ -1,4 +1,4 @@
-"""Local web UI backend for Jackfield (stdlib only).
+"""Local web UI backend for Sneck (stdlib only).
 
 Binds to 127.0.0.1 only: local desktop software, never a public service.
 """
@@ -1463,7 +1463,7 @@ def run(
         store = Store()
     server = WebAppServer(store, host, port)
     url = server.url
-    print(f"Jackfield web UI running at {url}")
+    print(f"Sneck web UI running at {url}")
     print("Press Ctrl+C to stop.")
     if open_browser:
         threading.Timer(0.4, _open_browser, args=(url,)).start()

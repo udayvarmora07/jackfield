@@ -675,7 +675,7 @@ def _observe_tier_root(root, tier, scope, budget, *, recursive, stop_at_skill, s
 _SKIPS = (
     ("disabled", "disabled", "disabled (SKILL.md.disabled is not loadable as SKILL.md)"),
     ("link_escape", "linked",
-     "a link that was not opened: it leads outside the skill folders Jackfield reads, or to no skill; "
+     "a link that was not opened: it leads outside the skill folders Sneck reads, or to no skill; "
      "the agent may still load it"),
     ("malformed", "invalid", "invalid document (frontmatter or encoding)"),
 )

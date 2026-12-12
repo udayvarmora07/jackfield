@@ -622,7 +622,7 @@ class RegistryClient:
             expires = cached.get("expires_epoch")
             if isinstance(expires, (int, float)) and expires > now:
                 return cached["payload"], {"cache_state": "fresh", "stale": False, "url": url}
-        headers = {"Accept": "application/json", "User-Agent": "jackfield/registry"}
+        headers = {"Accept": "application/json", "User-Agent": "sneck/registry"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         request = Request(url, headers=headers, method="GET")

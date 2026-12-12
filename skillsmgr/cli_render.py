@@ -269,7 +269,7 @@ def render_update_preview(result: dict) -> None:
     print(f"snapshot required: {'yes' if result.get('snapshot_required_before_commit') else 'no'}")
     print(f"commit allowed: {'yes' if result.get('commit_allowed') else 'no'}")
     if result.get("review_id"):
-        print(f"apply with: jackfield update apply {_display(str(target.get('name', 'NAME')))} {result['review_id']} --scope {_display(str(target.get('scope', 'global')))} --yes")
+        print(f"apply with: sneck update apply {_display(str(target.get('name', 'NAME')))} {result['review_id']} --scope {_display(str(target.get('scope', 'global')))} --yes")
 
 def render_external_scan(evidence: dict | None, indent: str = "") -> None:
     if not evidence:

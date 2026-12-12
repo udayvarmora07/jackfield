@@ -477,7 +477,7 @@ def scan_dir(
             )
         except ValueError as exc:
             # SCOPE-2: report an out-of-root link as drift rather than hiding it
-            # (``jackfield install`` symlinks unless ``--copy``). A link into a
+            # (``sneck install`` symlinks unless ``--copy``). A link into a
             # peer root is followed read-only.
             followed = _peer_link_record(child, link_roots)
             if followed is not None:

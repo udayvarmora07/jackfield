@@ -258,7 +258,7 @@ async function takeStyleSnapshot(page, label) {
     if (explicit) assert.equal(await rootElement.getAttribute('data-theme'), mode);
   }
   const file=(scope,name='same-everywhere')=>path.join(home,scope,'skills',name,'SKILL.md');
-  const libraryFile = name => path.join(root, 'data', 'jackfield', 'skills', name, 'SKILL.md');
+  const libraryFile = name => path.join(root, 'data', 'sneck', 'skills', name, 'SKILL.md');
   const seedLibraryMtime = name => {
     if (snapshotDir) fs.utimesSync(path.dirname(libraryFile(name)), fixtureTime / 1000, fixtureTime / 1000);
   };
@@ -1662,7 +1662,7 @@ async function takeStyleSnapshot(page, label) {
   await test('New skill can target the library before it has a folder', async () => {
     const scopes = url => url.pathname === '/api/scopes';
     const records = url => url.pathname === '/api/skills' && url.searchParams.get('scope') === 'all';
-    const library = path.join(root, 'data/jackfield/skills');
+    const library = path.join(root, 'data/sneck/skills');
     const absent = route => route.fulfill({json:[{id:'global', kind:'global', label:'Global', path:library,
       exists:false, writable:true, availability:'missing'}]});
     const empty = route => route.fulfill({json:[]});
@@ -3540,7 +3540,7 @@ async function takeStyleSnapshot(page, label) {
       await (await event).saveAs(saved);
       return saved;
     };
-    const catalog = path.join(root,'data','jackfield','catalog','metadata.json');
+    const catalog = path.join(root,'data','sneck','catalog','metadata.json');
     const savedCatalog = fs.existsSync(catalog) ? fs.readFileSync(catalog) : null;
     try {
       const ordinary = await download('Download backup','unchanged.tar.gz');
@@ -4227,14 +4227,14 @@ async function takeStyleSnapshot(page, label) {
     await create.getByLabel('Category',{exact:true}).fill('quality');
     await create.getByRole('button',{name:'Create skill',exact:true}).click();
     await page.waitForResponse(r=>r.url().includes('/api/skills?scope=all')).catch(()=>{});
-    const doc=path.join(root,'data/jackfield/skills/v2-browser-created/SKILL.md');
+    const doc=path.join(root,'data/sneck/skills/v2-browser-created/SKILL.md');
     assert(fs.existsSync(doc));assert.match(fs.readFileSync(doc,'utf8'),/Browser template/);assert.match(fs.readFileSync(doc,'utf8'),/category: quality/);
   });
   await test('V2 Profiles stores metadata and executes an exact enable-only plan',async()=>{
     // One member copy is off, so the plan has something to turn on.
     const off=await page.request.post(base+'/api/skills/v2-browser-created/disable?scope=global',{headers:{Origin:base},data:{}});
     assert.equal(off.status(),200,await off.text());
-    const doc=path.join(root,'data/jackfield/skills/v2-browser-created/SKILL.md');
+    const doc=path.join(root,'data/sneck/skills/v2-browser-created/SKILL.md');
     assert(!fs.existsSync(doc));
     await go('tools/profiles');await page.getByRole('button',{name:'New profile',exact:true}).click();
     const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Profile details',exact:true})});
@@ -4419,7 +4419,7 @@ async function takeStyleSnapshot(page, label) {
     await page.getByRole('button',{name:'Retry profiles',exact:true}).click();await page.locator('.tp-picklist').getByText('v2-browser-profile',{exact:true}).waitFor();
   });
   await test('V2 Quality labels APM evidence for the selected project',async()=>{
-    const project=path.join(root,'data','jackfield','apm-fixture');
+    const project=path.join(root,'data','sneck','apm-fixture');
     fs.mkdirSync(project);
     fs.writeFileSync(path.join(project,'apm.yml'),'name: browser-fixture\nversion: 1.0.0\n');
     await go('tools/quality');

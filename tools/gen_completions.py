@@ -39,7 +39,7 @@ _BASH_BODY = r"""_skills_mgr_complete() {
     COMPREPLY=()
     while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -W "$candidates" -- "$cur")
 }
-complete -F _skills_mgr_complete jackfield skills-mgr
+complete -F _skills_mgr_complete sneck jackfield skills-mgr
 """
 
 _ZSH_BODY = r"""_skills_mgr_complete() {
@@ -59,7 +59,7 @@ _ZSH_BODY = r"""_skills_mgr_complete() {
     values=(${=candidates})
     compadd -- "$values[@]"
 }
-compdef _skills_mgr_complete jackfield skills-mgr
+compdef _skills_mgr_complete sneck jackfield skills-mgr
 """
 
 _VALUES = r"""    case "$prev" in

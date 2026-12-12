@@ -180,7 +180,7 @@ class _SuggestingParser(argparse.ArgumentParser):
 def build_parser(commands) -> argparse.ArgumentParser:
     """``commands`` maps helper names to callables."""
     parser = _SuggestingParser(
-        prog="jackfield",
+        prog="sneck",
         description="Manage agentic AI skills (SKILL.md) from the command line.",
     )
     parser.add_argument(

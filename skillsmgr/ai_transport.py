@@ -109,7 +109,7 @@ def post_once(url: str, headers: dict, body: dict, timeout: float) -> dict:
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(url, data=data, method="POST",
                                      headers={**headers, "Content-Type": "application/json",
-                                              "User-Agent": "jackfield-ai/1"})
+                                              "User-Agent": "sneck-ai/1"})
     try:
         with _OPENER.open(request, timeout=timeout) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)

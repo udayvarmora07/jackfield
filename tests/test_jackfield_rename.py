@@ -119,8 +119,9 @@ class CliDataDirScopeTests(_Env):
             cli.main(["--data-dir", str(self.base / "inner"), "list"])
         self.assertNotIn("JACKFIELD_DATA", os.environ)
 
-    def test_help_names_the_jackfield_command(self):
-        self.assertEqual(cli.build_parser().prog, "jackfield")
+    def test_help_names_the_sneck_command(self):
+        # The command was renamed again in the Sneck rename; ``jackfield`` stays an alias.
+        self.assertEqual(cli.build_parser().prog, "sneck")
 
 
 class LegacyVariableTests(_Env):

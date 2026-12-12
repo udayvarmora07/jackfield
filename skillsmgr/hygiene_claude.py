@@ -383,7 +383,7 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
 
 
 _BRIDGE_SOURCE_SCOPE = "agents"
-_BRIDGE_COPY_COMMAND = "jackfield sync <name> --from agents --to claude-code"
+_BRIDGE_COPY_COMMAND = "sneck sync <name> --from agents --to claude-code"
 _BRIDGE_EXPLANATION = (
     "Claude Code documents ~/.claude/skills, project .claude/skills, managed and "
     "plugin skills, but not ~/.agents/skills, so a skill that exists only there "

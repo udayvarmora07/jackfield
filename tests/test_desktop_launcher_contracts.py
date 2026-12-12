@@ -202,11 +202,11 @@ class UnbundledBoundaryTests(unittest.TestCase):
         )
 
     def test_no_new_console_script_is_added(self):
-        # `jackfield` and its pre-rename alias `skills-mgr` are one CLI entry point.
+        # `sneck` and its earlier names `jackfield` and `skills-mgr` are one CLI entry point.
         self.assertEqual(
             self.pyproject()["project"]["scripts"],
-            {"jackfield": "skillsmgr.cli:main", "skills-mgr": "skillsmgr.cli:main"},
-            "no new console entry point: `jackfield webui` remains canonical",
+            {"sneck": "skillsmgr.cli:main", "jackfield": "skillsmgr.cli:main", "skills-mgr": "skillsmgr.cli:main"},
+            "no new console entry point: `sneck webui` remains canonical",
         )
 
     def test_project_declares_no_runtime_dependencies(self):
