@@ -414,6 +414,100 @@ class TestCustomAgents(TrackingServerCase):
         self.assertNotIn("custom-kilo", self.scope_ids())
 
 
+class TestCustomAgentOnAntigravitysFolder(TrackingServerCase):
+    """Antigravity became a built-in agent on 2026-12-13; some people had added it themselves."""
+
+    FOLDER = "~/.gemini/config/skills"
+    MINE = {"id": "custom-agy", "name": "Antigravity", "folder": FOLDER, "project_folder": None}
+
+    def setUp(self):
+        super().setUp()
+        _skill(self.home / ".gemini/config/skills", "agy-one")
+
+    def write_settings(self, *, chosen=True, tracked=("claude-code", "custom-agy")):
+        doc = tracking.default_document()
+        doc.update(revision=4, custom_agents=[dict(self.MINE)])
+        doc["agents"].update(chosen=chosen, tracked=list(tracked), seen=["claude-code", "cursor", "gemini"])
+        (self.store.data_dir / "tracking.json").write_text(json.dumps(doc), encoding="utf-8")
+
+    def columns(self):
+        return [sid for sid in self.scope_ids() if sid in ("antigravity", "custom-agy")]
+
+    def test_their_column_stays_and_is_not_doubled(self):
+        for chosen in (True, False):
+            with self.subTest(chosen=chosen):
+                self.write_settings(chosen=chosen)
+                self.assertEqual(self.columns(), ["custom-agy"])
+                self.assertIn(("custom-agy", "agy-one"), self.all_rows())
+                report = self.get("/api/tracking")
+                self.assertEqual([a["id"] for a in report["agents"] if a["folder"] == self.FOLDER], ["custom-agy"])
+                self.assertNotIn("antigravity", report["tracked"])
+                self.assertEqual(report["newly_found"], [])
+
+    def test_untracking_it_does_not_bring_the_built_in_column_back(self):
+        self.write_settings(tracked=("claude-code",))
+        self.assertEqual(self.columns(), [])
+
+    def test_other_choices_still_save_and_the_agent_can_be_edited(self):
+        self.write_settings()
+        report, doc = self.settings()
+        doc["tool_groups"]["ai-assist"] = False
+        doc["custom_agents"][0]["name"] = "Agy"
+        self.assertEqual(self.put(doc)["settings"]["custom_agents"][0]["name"], "Agy")
+        check = self.call("POST", "/api/tracking/check-folder",
+                          {"path": self.FOLDER, "purpose": "agent", "ignore_id": "custom-agy"})[1]
+        self.assertEqual((check["ok"], check["problems"]), (True, []))
+        again = self.call("POST", "/api/tracking/check-folder", {"path": self.FOLDER, "purpose": "agent"})[1]
+        self.assertIn("That's Agy's folder", again["problems"][0]["message"])
+
+    def test_its_trash_and_files_stay_usable(self):
+        self.write_settings()
+        kept = (self.home / ".gemini/config/skills/agy-one/SKILL.md").read_bytes()
+        trashed = self.home / ".gemini/config/trash/custom-agy__old-one-2026-11-01_10-10-10Z"
+        trashed.mkdir(parents=True)
+        (trashed / "SKILL.md").write_text("---\nname: old-one\ndescription: was here\n---\nBody.\n", encoding="utf-8")
+        rows = [row["name"] for row in self.get("/api/trash?scope=custom-agy")]
+        self.assertEqual(rows, ["old-one"])
+        status, body = self.call("DELETE", "/api/skills/agy-one?scope=custom-agy")
+        self.assertEqual(status, 200, body)
+        moved = [p for p in trashed.parent.glob("custom-agy__agy-one-*") if p.is_dir()]
+        self.assertEqual((moved[0] / "SKILL.md").read_bytes(), kept)
+
+    def test_removing_it_offers_the_built_in_agent(self):
+        self.write_settings()
+        report, doc = self.settings()
+        doc["custom_agents"], doc["agents"]["tracked"] = [], ["claude-code"]
+        before = {**json.loads(json.dumps(doc)), "custom_agents": [dict(self.MINE)]}
+        before["agents"]["tracked"] = ["claude-code", "custom-agy"]
+        report = self.put(doc)
+        self.assertEqual([n["id"] for n in report["newly_found"]], ["antigravity"])
+        undone = self.put({**before, "revision": report["revision"]})
+        self.assertEqual(self.columns(), ["custom-agy"])
+        report = self.put({**doc, "revision": undone["revision"]})
+        doc = report["settings"]
+        doc["agents"]["tracked"].append("antigravity")
+        self.put(doc)
+        self.assertEqual(self.columns(), ["antigravity"])
+        self.assertIn(("antigravity", "agy-one"), self.all_rows())
+
+    def test_a_new_one_is_refused_in_the_form(self):
+        check = self.call("POST", "/api/tracking/check-folder", {"path": self.FOLDER, "purpose": "agent"})[1]
+        self.assertIn("That's Antigravity's folder", check["problems"][0]["message"])
+
+    def test_without_one_the_built_in_column_appears_and_takes_writes(self):
+        self.assertEqual(self.columns(), ["antigravity"])
+        status, body = self.call("POST", "/api/skills?scope=antigravity", {"name": "made-here", "description": "d"})
+        self.assertEqual(status, 201, body)
+        self.assertTrue((self.home / ".gemini/config/skills/made-here/SKILL.md").is_file())
+        row = next(a for a in self.get("/api/tracking")["agents"] if a["id"] == "antigravity")
+        self.assertEqual([r["id"] for r in row["folders_read"]], ["antigravity", "gemini", "agents"])
+
+    def test_no_folder_means_no_column(self):
+        import shutil
+        shutil.rmtree(self.home / ".gemini/config")
+        self.assertEqual(self.columns(), [])
+
+
 class TestProjectsAndNotices(TrackingServerCase):
     def test_showing_project_supplies_project_scopes(self):
         api = self.home / "work/api"

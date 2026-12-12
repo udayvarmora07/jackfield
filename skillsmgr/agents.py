@@ -53,6 +53,9 @@ AGENTS: dict[str, Agent] = {
         reload="use /skills reload", project_dir=".gemini",
         settings=".gemini/settings.json", instructions=".gemini/GEMINI.md",
         label="Gemini CLI", home_skills=".gemini/skills"),
+    "antigravity": Agent(
+        reload="skills are reread before each turn; the terminal list needs /skills reload",
+        label="Antigravity", home_skills=".gemini/config/skills"),
     "commandcode": Agent(
         reload="live discovery and edits are documented", project_dir=".commandcode",
         recursive=True, settings=".commandcode/settings.local.json",

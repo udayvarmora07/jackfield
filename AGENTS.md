@@ -6,7 +6,7 @@
 
 ## What this is
 
-- `sneck`: a Python CLI plus a **local web UI** for managing AI coding-agent skills: list, create, view, edit, search, validate, enable/disable, trash/restore, import/export, backup/restore, templates, history, db rebuild/resync. Tracks skills across **agent scopes** (claude-code, codex, cursor, opencode, gemini, commandcode, agents, project-local) — see `@docs/08-web-ui.md`.
+- `sneck`: a Python CLI plus a **local web UI** for managing AI coding-agent skills: list, create, view, edit, search, validate, enable/disable, trash/restore, import/export, backup/restore, templates, history, db rebuild/resync. Tracks skills across **agent scopes** (claude-code, codex, cursor, opencode, gemini, antigravity, commandcode, agents, project-local) — see `@docs/08-web-ui.md`.
 - **Data model**: filesystem is the source of truth; SQLite at `<data>/skills-manager.db` is a rebuildable index only (`SCHEMA_VERSION = "1"`). Never trust SQLite over the filesystem; never hand-edit the DB.
 - Skills live at `<data>/skills/<name>/SKILL.md`; disabled skills are `SKILL.md.disabled`. The manager root `<data>` is the selected base (`$SNECK_DATA` -> `$XDG_DATA_HOME` -> `~/.local/share`) plus `/sneck`; an existing `/jackfield`, then `/skills-manager`, root is used in place when no `/sneck` exists, and `$JACKFIELD_DATA`, then `$SKILLS_MANAGER_DATA`, are still read when `$SNECK_DATA` is unset.
 - Agent scopes are read and written directly on disk. For example, `list --scope agents` reads `~/.agents/skills`, the Command Code skills directory. Use the web UI to create, edit, remove, or toggle individual agent copies. See @docs/03-cli-surface.md for commands that accept `--scope`.

@@ -1,8 +1,8 @@
 # Grok Build and Antigravity: where skills load now — 2026-12-13
 
-**Version 0.1.0**
+**Version 1.0.0**
 
-**AI manifest**: Dated, cited facts about two agents that changed: Cursor, now Grok Build, and Gemini CLI, being replaced by Antigravity. Covers the folders each one reads, which same-name copy wins, and what its maker does not say. It updates the Cursor and Gemini rows of @docs/34-agent-skill-loading-research-2026-11-07.md. The plan at the end is a proposal; no app behaviour had changed when this version was written.
+**AI manifest**: Dated, cited facts about two agents that changed: Cursor, now Grok Build, and Gemini CLI, being replaced by Antigravity. Covers the folders each one reads, which same-name copy wins, and what its maker does not say. It updates the Cursor and Gemini rows of @docs/34-agent-skill-loading-research-2026-11-07.md. It ends with what the maintainer decided and what the app does now.
 
 ## Method
 
@@ -83,24 +83,26 @@ Sources: [skills](https://antigravity.google/docs/skills), [customization discov
 
 **[NOTE]** docs/34 already recorded the same-level rule, but the `gemini` row in `skillsmgr/effective.py` said no order was recorded and reported a tie. Corrected on 2026-12-13: each level is now two steps, `.agents/skills` first.
 
-## What the app gets wrong today
+## What the app does now
+
+**[NOTE]** The maintainer answered "Yes, do all three" on 2026-12-13 to the first three items below. Item 4 is the correction described under Gemini CLI.
 
 **[SPEC]**
 
-1. It shows the name Cursor, which the product no longer uses.
-2. It does not look in `~/.gemini/config/skills`, so it misses Antigravity's main personal folder.
-3. `doctor --explain` does not know `antigravity`.
-4. It treats a Gemini CLI tie as undecided when the maker states a winner.
-5. It does not look in `~/.grok/skills`.
+1. Cursor is shown as "Grok Build". "formerly Cursor" shows in What to track, in the column's menu, in `sneck scopes` and in `doctor --explain cursor`. The scope id `cursor` and the folder `~/.cursor/skills` are unchanged.
+2. Gemini is shown as "Gemini CLI". The scope id `gemini` is unchanged.
+3. Antigravity has its own column, "Antigravity", scope id `antigravity`, for `~/.gemini/config/skills`. It appears only when that folder exists, one folder deep.
+4. For Gemini CLI, `.agents/skills` wins over `.gemini/skills` at the same level.
 
-## Proposed plan
+**[SPEC]** `doctor --explain antigravity` names a winner only where the order above is documented. It says `ambiguous` when the project's `.agents/skills` and `~/.agents/skills` both hold the skill and `~/.gemini/config/skills` does not, and when the terminal would use a copy the app does not read.
 
-**[NOTE]** Waiting for the maintainer's answer.
+**[SPEC]** No file is moved or deleted. Tracking choices, Trash, snapshots and pins are stored by scope id, so those made under `cursor` and `gemini` keep working (`tests/test_agent_renames.py`). Someone who had already added `~/.gemini/config/skills` as a custom agent keeps that column, its Trash and its snapshots, and the built-in column stays out until they remove theirs. A custom agent already named Grok Build, Gemini CLI or Antigravity does not block saving.
 
-1. Show Cursor as "Grok Build", with "formerly Cursor" where there is room. Keep the scope id `cursor` and the folder `~/.cursor/skills`.
-2. Show Gemini as "Gemini CLI". Keep the scope id `gemini`.
-3. Give Antigravity its own column for `~/.gemini/config/skills`, with the new scope id `antigravity`. Like every column, it appears only when the folder exists.
-4. Leave `~/.grok/skills` without a column for now and say so in the Grok Build details. It can be added as a custom agent today.
-5. Correct the Gemini CLI tie rule.
+## Not covered
 
-**[SPEC]** Limits for that work: no file is moved or deleted, and saved tracking choices, Trash entries and backups made under `cursor` and `gemini` keep working. A person who already added `~/.gemini/config/skills` as a custom agent, or named a custom agent "Antigravity", must not lose that column or be blocked from saving.
+**[NOTE]**
+
+- `~/.grok/skills` has no column. The Grok Build notes in `doctor --explain cursor` say it is not read. It can be added as a custom agent.
+- Until the official agent icons are wired in for every agent, Antigravity shows the neutral custom-agent mark.
+- `doctor --explain cursor` searches project subfolders for `.cursor/skills` but not for nested `.agents/skills`, which the Grok Build app also reads.
+- Antigravity's `skills.json` files, its parent-folder search and the IDE's older `~/.gemini/antigravity/skills` folder are not read.

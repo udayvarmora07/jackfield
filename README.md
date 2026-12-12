@@ -6,7 +6,7 @@
 
 **One place to inspect, sync and back up `SKILL.md` skills across your coding agents.**
 
-A local CLI and web UI for Claude Code, Codex, Grok Build (formerly Cursor), OpenCode, Gemini CLI, Command Code and anything that reads `~/.agents/skills`.
+A local CLI and web UI for Claude Code, Codex, Grok Build (formerly Cursor), OpenCode, Gemini CLI, Antigravity, Command Code and anything that reads `~/.agents/skills`.
 No account, no telemetry, no runtime dependencies.
 
 <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/claude-code.svg" width="28" height="28" alt="Claude Code" title="Claude Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/codex.svg" width="28" height="28" alt="Codex" title="Codex"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor.svg" width="28" height="28" alt="Grok Build (formerly Cursor)" title="Grok Build (formerly Cursor)"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode.svg" width="28" height="28" alt="OpenCode" title="OpenCode"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/gemini.svg" width="28" height="28" alt="Gemini CLI" title="Gemini CLI"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/commandcode.svg" width="28" height="28" alt="Command Code" title="Command Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/agents.svg" width="28" height="28" alt="Agent Skills (~/.agents/skills)" title="Agent Skills (~/.agents/skills)">
@@ -215,7 +215,8 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 | `codex` | `~/.codex/skills` | Codex |
 | `cursor` | `~/.cursor/skills` | Grok Build (formerly Cursor) |
 | `opencode` | `~/.config/opencode/skills` | OpenCode |
-| `gemini` | `~/.gemini/skills` | Gemini CLI |
+| `gemini` | `~/.gemini/skills` | Gemini CLI, and the Antigravity terminal |
+| `antigravity` | `~/.gemini/config/skills` | Antigravity |
 | `commandcode` | `~/.commandcode/skills` | Command Code |
 | `agents` | `~/.agents/skills` | Codex, Command Code, OpenCode and other tools that read the shared folder |
 | `all` | every scope above, merged | read-only combined view |

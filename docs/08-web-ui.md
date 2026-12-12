@@ -382,7 +382,7 @@ states by agent. Physical aliases are deduplicated for logical selection.
 Detail and copy actions preserve exact, scope-qualified targeting. Effective
 agent loading and precedence remain unknown.
 
-**[SPEC]** The web UI tracks skills across agent scopes — the same scopes the CLI exposes (`--scope`). Scope ids: `global` (the manager's own store), `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `commandcode`, `agents`, plus project-local scopes. `cursor` maps to `~/.cursor/skills`; `agents` maps to `~/.agents/skills`. Aggregate scope views deduplicate aliases by resolved physical path (first stable descriptor wins), while direct scope ids remain compatible. Rows whose on-disk directory name fails the canonical `NAME_RE` rule are still listed — the filesystem is the source of truth — but carry `addressable: false` and an `unaddressable` instance state, so the UI does not offer a row that would error the moment it is clicked (SCOPE-14). See @docs/ADR-002-root-consumer-effective-state.md and @docs/12-agent-root-discovery-2026-09-08.md.
+**[SPEC]** The web UI tracks skills across agent scopes — the same scopes the CLI exposes (`--scope`). Scope ids: `global` (the manager's own store), `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`, plus project-local scopes. `cursor` maps to `~/.cursor/skills` and is shown as Grok Build (its former name is in `formerly`); `antigravity` maps to `~/.gemini/config/skills`; `agents` maps to `~/.agents/skills`. Aggregate scope views deduplicate aliases by resolved physical path (first stable descriptor wins), while direct scope ids remain compatible. Rows whose on-disk directory name fails the canonical `NAME_RE` rule are still listed — the filesystem is the source of truth — but carry `addressable: false` and an `unaddressable` instance state, so the UI does not offer a row that would error the moment it is clicked (SCOPE-14). See @docs/ADR-002-root-consumer-effective-state.md and @docs/12-agent-root-discovery-2026-09-08.md.
 
 - **Scope switcher** in the topbar (`activeScope` persisted to `localStorage` as `skillsmgr-scope`; default `all`).
 - Agent scopes are read/written directly on disk (no DB index). Disable/enable renames `SKILL.md` <-> `SKILL.md.disabled` in place; remove trashes to `<scope-base>/../trash` (e.g. `~/.agents/trash`).
@@ -392,7 +392,9 @@ agent loading and precedence remain unknown.
 
 `<data>/tracking.json` says which agents, project folders and tool groups the
 **web UI** shows; it never changes a skill on disk, and the CLI never reads it
-(`--scope` is unchanged). `skillsmgr/tracking.py` owns the document; the web
+(`--scope` is unchanged). Antigravity became a built-in agent after this file
+format: when a custom agent already uses its folder, the custom agent keeps the
+column, Trash and snapshots, and the built-in one is left out until it is removed. `skillsmgr/tracking.py` owns the document; the web
 server binds a per-server `tracking.Overlay` in each request thread
 (`context.SCOPE_OVERLAY`, like the bound Store), and `scopes.known_scopes()`
 then returns the tracked view: untracked built-in agents are absent, custom

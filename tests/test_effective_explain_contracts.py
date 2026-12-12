@@ -284,6 +284,48 @@ class TestGeminiOrderAndUndocumentedConsumers(ExplainCase):
         self.assertEqual(report["skills"]["deploy"]["winner_tier"], "workspace")
         self.assertEqual(self.winner_path(report), str(workspace))
 
+    def antigravity(self):
+        return self.explain("antigravity")["skills"]["deploy"]
+
+    def test_antigravity_project_beats_its_own_home_folder(self):
+        """https://antigravity.google/docs/customization-discovery ("Which customization wins")."""
+        project = self.project_skill(".agents/skills", description="project")
+        self.home_skill(".gemini/config/skills", description="home")
+        self.home_skill(".agents/skills", description="shared")
+        entry = self.antigravity()
+        self.assertEqual((entry["resolution"], entry["winner_tier"]), ("resolved", "project"))
+        self.assertEqual(entry["winner"]["path"], str(project))
+        self.assertEqual({item["tier"] for item in entry["shadowed"]}, {"user", "user-agents"})
+
+    def test_antigravity_home_folder_beats_the_shared_folder(self):
+        own = self.home_skill(".gemini/config/skills", description="own")
+        self.home_skill(".agents/skills", description="shared")
+        entry = self.antigravity()
+        self.assertEqual((entry["resolution"], entry["winner"]["path"]), ("resolved", str(own)))
+
+    def test_antigravity_names_no_winner_where_its_maker_names_none(self):
+        self.project_skill(".agents/skills", description="project")
+        self.home_skill(".agents/skills", description="shared")
+        entry = self.antigravity()
+        self.assertEqual((entry["resolution"], entry["winner"]), ("ambiguous", None))
+        self.assertEqual({item["tier"] for item in entry["candidates"]}, {"project", "user-agents"})
+        self.assertEqual(entry["shadowed"], [])
+        self.assertIn("no order", entry["reason"])
+
+    def test_antigravity_terminal_and_app_can_load_different_copies(self):
+        self.home_skill(".gemini/skills", description="terminal")
+        self.home_skill(".gemini/config/skills", description="app")
+        self.home_skill(".agents/skills", description="shared")
+        entry = self.antigravity()
+        self.assertEqual((entry["resolution"], entry["winner"]), ("ambiguous", None))
+        self.assertEqual({item["tier"] for item in entry["candidates"]}, {"terminal", "user"})
+        self.assertEqual([item["tier"] for item in entry["shadowed"]], ["user-agents"])
+        self.assertIn("the app does not read", entry["reason"])
+
+    def test_antigravity_reads_one_folder_deep(self):
+        self.home_skill(".gemini/config/skills/group", name="nested")
+        self.assertNotIn("nested", self.explain("antigravity")["skills"])
+
     def test_undocumented_consumer_reports_no_order(self):
         self.home_skill(".cursor/skills")
         self.project_skill(".cursor/skills")

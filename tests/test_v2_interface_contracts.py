@@ -220,12 +220,12 @@ class AgentIconTests(unittest.TestCase):
         from urllib.parse import unquote
         from xml.etree import ElementTree
 
-        ids = ["claude-code", "codex", "cursor", "gemini", "opencode", "commandcode",
+        ids = ["claude-code", "codex", "cursor", "gemini", "antigravity", "opencode", "commandcode",
                "agents", "project-agents", "custom-kilo", "global", "unknown"]
         agents = _node("return " + json.dumps(ids) + ".map(id=>M.agentMark(id));")
         marks = [agent["mark"] for agent in agents]
         self.assertTrue(all(agent["initials"] for agent in agents if not agent["mark"]), agents)
-        self.assertEqual(marks, ["CC", "CX", "Cursor", "Gemini", "OC", "Command Code",
+        self.assertEqual(marks, ["CC", "CX", "Cursor", "Gemini", "Custom agent", "OC", "Command Code",
                                  "SH", "PJ", "Custom agent", None, None])
         sheet = (V2 / "system.css").read_text(encoding="utf-8")
         for mark in filter(None, marks):

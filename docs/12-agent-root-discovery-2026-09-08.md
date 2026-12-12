@@ -85,6 +85,7 @@ The compatibility facade currently exposes these ids:
 | `cursor` | `~/.cursor/skills/` | user/consumer |
 | `opencode` | `~/.config/opencode/skills/` | user/consumer |
 | `gemini` | `~/.gemini/skills/` | user/consumer |
+| `antigravity` | `~/.gemini/config/skills/` (added 2026-12-13, docs/66) | user/consumer |
 | `commandcode` | `~/.commandcode/skills/` | user/consumer |
 | `agents` | `~/.agents/skills/` | shared compatibility/user |
 | project-local ids | `.agents/skills/`, `.claude/skills/`, `skills/` below CWD | project/nested compatibility |

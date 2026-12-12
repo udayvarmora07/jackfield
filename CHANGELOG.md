@@ -20,6 +20,10 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Added
 
+- Antigravity has its own column and scope id, `antigravity`, for `~/.gemini/config/skills`. It appears only when
+  that folder exists, and `sync` without `--to` now includes it, as with every agent. If you had already added that
+  folder as a custom agent, your agent keeps its column, Trash and snapshots. `doctor --explain antigravity` names
+  a winner only where Google documents one.
 - Turning copies on or off from Skill copies can be undone; copies that already were on or off stay as they were.
 - A skill's page has a "Checks" card with what the local risk scan found in the copy you are reading. No
   model is asked.

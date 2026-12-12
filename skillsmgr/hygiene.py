@@ -630,13 +630,14 @@ def _description_findings(records: list[dict]) -> list[dict]:
     return findings
 
 
-#: ``agents`` is the shared ``~/.agents/skills`` root (docs/34).
+#: ``agents`` is the shared ``~/.agents/skills`` root (docs/34, docs/66).
 _KEY_SCOPE_CONSUMERS = {
     "claude-code": ("claude-code",),
     "codex": ("codex",),
     "gemini": ("gemini",),
+    "antigravity": ("antigravity",),
     "opencode": ("opencode",),
-    "agents": ("codex", "gemini", "opencode", "amp", "roo", "zed"),
+    "agents": ("codex", "gemini", "antigravity", "opencode", "amp", "roo", "zed"),
 }
 _KEY_SCOPE_LIMIT = 20
 

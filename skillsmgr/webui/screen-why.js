@@ -4,7 +4,7 @@
 (() => {
   const Jack = window.Jackfield;
   const Domain = window.SkillManagerDomain;
-  const consumers = new Set(["claude-code", "codex", "cursor", "opencode", "gemini", "commandcode"]);
+  const consumers = new Set(["claude-code", "codex", "cursor", "opencode", "gemini", "antigravity", "commandcode"]);
   const sourceStatuses = new Set(["ok", "missing", "unobserved"]);
   const blocks = window.SkillsV2Model.settingBlocks;
   const permits = new Set(["on", "enabled", "allow", "ask"]);

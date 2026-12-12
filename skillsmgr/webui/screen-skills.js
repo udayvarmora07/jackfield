@@ -42,7 +42,7 @@ window.Jackfield.register((app) => {
     computed: {
       /* The places a first scan reads, by name. The folder paths are not listed: the server resolves them
        * (a configured Claude directory, for one), and nothing here may claim progress the app cannot see. */
-      scanPlaces() { return ["Claude Code", "Codex", "OpenCode", "Grok Build", "Gemini CLI", "Command Code", "Shared folder"]; },
+      scanPlaces() { return ["Claude Code", "Codex", "OpenCode", "Grok Build", "Gemini CLI", "Antigravity", "Command Code", "Shared folder"]; },
       sorts: () => SORTS,
       sortLabel() { return SORTS.find((option) => option.id === this.sort)?.label; },
       filtered() {

@@ -20,7 +20,7 @@
   /* ---------- Agents ---------- */
   const AGENT_MARKS = new Map([
     ["claude-code", "CC"], ["codex", "CX"], ["opencode", "OC"], ["cursor", "Cursor"],
-    ["gemini", "Gemini"], ["commandcode", "Command Code"], ["agents", "SH"],
+    ["gemini", "Gemini"], ["antigravity", "Custom agent"], ["commandcode", "Command Code"], ["agents", "SH"],
   ]);
   const projectScope = (id) => id === "project" || String(id).startsWith("project-");
 

@@ -332,7 +332,7 @@ Jack.feature({
           { label: "Actually loaded", status: "unknown", detail: "Unknown" },
         ], what: "Check the skill and the agent’s settings, then look again." };
       }
-      if (s.status === "on" && ["cursor", "custom"].some((prefix) => s.agent.id.startsWith(prefix))) {
+      if (s.status === "on" && ["cursor", "antigravity", "custom"].some((prefix) => s.agent.id.startsWith(prefix))) {
         panel.what += " " + s.agent.name + "’s own settings aren’t checked.";
       }
       return { ...panel, primaryDisabled: this.busy };
