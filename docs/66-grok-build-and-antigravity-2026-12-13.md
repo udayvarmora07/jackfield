@@ -105,4 +105,5 @@ Sources: [skills](https://antigravity.google/docs/skills), [customization discov
 - `~/.grok/skills` has no column. The Grok Build notes in `doctor --explain cursor` say it is not read. It can be added as a custom agent.
 - Until the official agent icons are wired in for every agent, Antigravity shows the neutral custom-agent mark.
 - `doctor --explain cursor` searches project subfolders for `.cursor/skills` but not for nested `.agents/skills`, which the Grok Build app also reads.
+- What to track says Antigravity also reads Gemini CLI's folder. That is true for its terminal only; the list has no way to say so yet.
 - Antigravity's `skills.json` files, its parent-folder search and the IDE's older `~/.gemini/antigravity/skills` folder are not read.
