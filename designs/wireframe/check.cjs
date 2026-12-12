@@ -7,7 +7,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
-const page = 'file://' + path.join(__dirname, 'jackfield-wireframe.html');
+const page = 'file://' + path.join(__dirname, 'sneck-wireframe.html');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const problems = [];
 const bad = (m) => { problems.push(m); console.log('FAIL ' + m); };

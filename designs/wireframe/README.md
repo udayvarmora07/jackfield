@@ -1,10 +1,15 @@
-# Jackfield wireframe
+# Sneck wireframe
 
-`jackfield-wireframe.html` is one clickable page that walks the finalized design: every screen,
+`sneck-wireframe.html` is one clickable page that walks the finalized design: every screen,
 state, dialog and AI step, with a site map, notes per screen, an "AI actions" switch, a phone
 width, a "Lo-fi" switch and six guided demo tours. Every screen looks exactly as on the canvas:
 same colours, fonts, layout and states, because it *is* the canvas board, run live. Open it in a browser; it needs no server. It is published
 privately at https://claude.ai/artifact/JSG6pgecRf7i2NmJvLzH2z.
+
+**Not in it yet (2026-12-13):** the Round 10 and 11 boards `TA-46C`, `TA-47C` and `TA-48`…`TA-51`
+(the AI drawer on the Add to agent dialog, and the AI docks on Why didn’t it run, Profiles, Add project and
+Install review). `build.mjs` also reads only board ids without a letter after the number, so `46C`/`47C` need
+that change first. The page stops at Round 9.
 
 ## How it is made
 
@@ -17,7 +22,7 @@ that screen; a link to a replaced board opens the board that replaced it (`REPLA
 `src/views.js`, taken from the "Replaced" note inside each old board).
 
 The "Lo-fi" switch (off by default) adds `src/lofi.css` and a greyscale filter: no colour,
-shadows or motion, and hatched boxes for the logo and the agents' brand marks, with the same grid,
+shadows or motion, and hatched boxes for the logo, the face and the agents’ marks, with the same grid,
 regions, copy and states. `src/overlay.css` holds only the tour highlight and note pins.
 
 Deliberate differences from the canvas:

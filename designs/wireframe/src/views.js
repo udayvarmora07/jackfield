@@ -1,4 +1,4 @@
-/* Jackfield wireframe: what the demo shows.
+/* Sneck wireframe: what the demo shows.
  * A view is one screen of the app. Its states are boards on the canvas (designs/final/light),
  * each with the props its `data-props` tweaks accept. A Round 9 state (TA-34…45) is tagged
  * 'ai' and is hidden when the "AI actions" switch is off; its "AI off" state is tagged 'off'.
@@ -18,7 +18,7 @@ const VIEWS = [
   /* ---------------------------------------------------------------- Start */
   { id: 'first-launch', g: 'Start', t: 'First launch', refs: 'A16',
     states: [one('A16', 'Looking (plays)', { step: 'play' }), one('A16', 'Scanning', { step: 'scanning' }), one('A16', 'Found', { step: 'found' })],
-    notes: [['Shown once, while Jackfield reads each agent’s usual skill folder. Only reading; nothing on disk changes.', 'Welcome to Jackfield'],
+    notes: [['Shown once, while Sneck reads each agent’s usual skill folder. Only reading; nothing on disk changes.', 'Welcome to Sneck'],
       ['Each place fills in as it is read. Agents that aren’t on this computer say so and are left out.', 'Claude Code'],
       ['The card sits above a faded placeholder of the table, which fills in when you continue.', '']],
     data: 'Reads each agent’s documented skill folder from disk (GET /api/skills after the first scan).' },
@@ -38,14 +38,14 @@ const VIEWS = [
   { id: 'skills-states', g: 'Everyday', t: 'Skills table: more states', refs: 'A03',
     states: [one('A03', 'All four states')],
     notes: [['First launch summary, loading, no agents found and files changed on disk, drawn on one board.', '1 · First launch'],
-      ['No agents found lists where Jackfield looked and offers to add a folder.', 'No agent skills found yet']],
+      ['No agents found lists where Sneck looked and offers to add a folder.', 'No agent skills found yet']],
     data: 'Same as the Skills table.' },
 
   { id: 'side-panel', g: 'Everyday', t: 'Side panel states', refs: 'A15',
     states: [one('A15', 'Evenly split', { start: 'split', outcome: 'done' }), one('A15', 'Unknown', { start: 'unknown', outcome: 'done' }),
       one('A15', 'Working', { start: 'working', outcome: 'done' }), one('A15', 'Failed', { start: 'failed', outcome: 'failed' })],
     notes: [['Two versions in two places each: nothing is preselected; you choose.', 'Two versions'],
-      ['“Unknown” means Jackfield can’t tell whether the agent uses it; the panel says how to find out.', 'Can’t tell'],
+      ['“Unknown” means Sneck can’t tell whether the agent uses it; the panel says how to find out.', 'Can’t tell'],
       ['A change in progress keeps the panel open; a failure says what happened and that nothing changed.', '']],
     data: 'The square’s copy and its siblings from GET /api/skills/<name>.' },
 
@@ -177,7 +177,7 @@ const VIEWS = [
 
   { id: 'doctor', g: 'Advanced', t: 'Doctor', refs: 'TA-08',
     states: st('TA-08', 'state', ['not run yet', 'running', 'results', 'all fine'], ''),
-    notes: [['Checks the index, Jackfield’s own data and every tracked folder. It changes nothing.', ''],
+    notes: [['Checks the index, Sneck’s own data and every tracked folder. It changes nothing.', ''],
       ['To rebuild the index, it points to Settings → Index maintenance.', '']],
     data: 'GET /api/doctor?scope=all.' },
 
@@ -192,7 +192,7 @@ const VIEWS = [
   { id: 'tracking', g: 'Settings', t: 'What to track', refs: 'ATA-05 · ATA-06 (phone)',
     states: st('ATA-05', 'mode', ['returning', 'first-time', 'broken-file', 'loading', 'save-failed', 'changed-elsewhere'], ''),
     phone: { board: 'ATA-06', prop: 'mode', from: 'ATA-05' },
-    notes: [['Choose what Jackfield shows. This only changes what you see here; nothing on disk changes.', 'Choose what Jackfield shows'],
+    notes: [['Choose what Sneck shows. This only changes what you see here; nothing on disk changes.', 'Choose what Sneck shows'],
       ['“Only here” counts skills that no other tracked agent has.', 'Only here'],
       ['Add other agent and Add project folder open their own pages.', '']],
     data: 'GET /api/tracking; skill counts from GET /api/skills.' },
@@ -230,7 +230,7 @@ const VIEWS = [
     states: st('TA-32', 'state', ['start', 'discovery checked', 'preview simulation', 'simulated', 'error', 'closed'], ''),
     notes: [['Discovery on disk, by each agent’s documented rules: which copy wins in a project.', 'Discovery on disk'], ['Simulate a request with your model (AI); nothing is sent until you press Send.', '']], data: 'Folders on disk; the simulation through the AI service.' },
   { id: 'dlg-broken', g: 'Dialogs', t: 'Broken copy help', refs: 'TA-33', states: st('TA-33', 'state', ['not readable text', 'can’t be read', 'unusual folder name', 'closed'], ''),
-    notes: [['Opens only when Jackfield can’t fix it for you. Says what to do by hand.', 'What to do']], data: 'The broken file’s path and the parser’s error.' },
+    notes: [['Opens only when Sneck can’t fix it for you. Says what to do by hand.', 'What to do']], data: 'The broken file’s path and the parser’s error.' },
   { id: 'dlg-empty', g: 'Dialogs', t: 'Empty library trash', refs: 'TA-25', states: st('TA-25', 'state', ['confirm', 'trash', 'emptied'], ''),
     notes: [['Empties the library trash only; agents’ own trash folders are left alone. No Undo.', 'Empty library trash?']], data: 'The library trash.' },
 ];
@@ -289,7 +289,7 @@ const TOURS = [
     ['Restored.', 'dlg-restore', 'restored', ''],
   ] },
   { n: 'First launch to first fix', d: 'Scan → table → side panel → Needs attention', steps: [
-    ['On first launch Jackfield reads each agent’s usual folder. Only reading.', 'first-launch', 'Scanning', 'Welcome to Jackfield'],
+    ['On first launch Sneck reads each agent’s usual folder. Only reading.', 'first-launch', 'Scanning', 'Welcome to Sneck'],
     ['It reports what it found and offers the table.', 'first-launch', 'Found', ''],
     ['The table: one row per skill, one column per place.', 'skills', 'returning', ''],
     ['The banner leads to the first fix.', 'skills', 'found-gemini', 'Fix one by one'],
