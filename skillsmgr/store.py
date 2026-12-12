@@ -725,7 +725,7 @@ class Store:
         return StoreLayoutError(
             f"data layout is unusable: {path} exists but is not {expected}; "
             f"move it aside with `mv {path} {path}.broken` and reload, or "
-            "point JACKFIELD_DATA at another root"
+            "point SNECK_DATA at another root"
         )
 
     def _managed_layout_dirs(self) -> tuple[Path, ...]:

@@ -27,10 +27,10 @@ module directly bypasses it; on macOS or Windows run through discovery.
    ``WinError 32`` at random. Cleanup retries for up to 2 s; a handle the product genuinely leaks stays open longer than
    that and still fails the test.
 
-4. **No inherited data override.**  ``JACKFIELD_DATA`` takes precedence over
-   the pre-rename ``SKILLS_MANAGER_DATA`` that the suite sets to isolate each
-   test, so a developer's own ``JACKFIELD_DATA`` would point tests at their real
-   library.  It is cleared for the whole run; a test that needs it sets it.
+4. **No inherited data override.**  ``SNECK_DATA`` and ``JACKFIELD_DATA`` take
+   precedence over the pre-rename ``SKILLS_MANAGER_DATA`` that the suite sets to
+   isolate each test, so a developer's own value would point tests at their real
+   library.  Both are cleared for the whole run; a test that needs one sets it.
 
 5. **The checkout is not a project.**  Project scopes (``Project .claude``,
    ``Project .agents``, ...) are read from the working directory through
@@ -53,7 +53,8 @@ import unittest
 from pathlib import Path
 
 tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
-os.environ.pop("JACKFIELD_DATA", None)
+for _name in ("SNECK_DATA", "JACKFIELD_DATA"):
+    os.environ.pop(_name, None)
 
 from skillsmgr import scopes as _scopes  # noqa: E402  (after the env reset)
 

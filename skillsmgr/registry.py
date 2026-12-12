@@ -61,7 +61,7 @@ REGISTRY_REVIEW_DIRNAME = "registry-reviews"
 
 AUTH_REQUIRED_NOTE = (
     "this registry route now requires a skills.sh project token "
-    "(JACKFIELD_REGISTRY_TOKEN or VERCEL_OIDC_TOKEN); a binary cannot "
+    "(SNECK_REGISTRY_TOKEN or VERCEL_OIDC_TOKEN); a binary cannot "
     "mint one. The public catalog is still available -- use 'search' or "
     "'fetch', which need no token."
 )
@@ -485,8 +485,8 @@ def _reference(spec: str) -> dict:
         raise RegistryError(str(exc)) from exc
 
 
-# The first set variable wins; SKILLS_MANAGER_REGISTRY_TOKEN is the pre-rename name.
-_TOKEN_VARIABLES = ("JACKFIELD_REGISTRY_TOKEN", "SKILLS_MANAGER_REGISTRY_TOKEN", "VERCEL_OIDC_TOKEN")
+# The first set variable wins; JACKFIELD_ and SKILLS_MANAGER_REGISTRY_TOKEN are earlier names.
+_TOKEN_VARIABLES = ("SNECK_REGISTRY_TOKEN", "JACKFIELD_REGISTRY_TOKEN", "SKILLS_MANAGER_REGISTRY_TOKEN", "VERCEL_OIDC_TOKEN")
 
 
 def _env_token() -> str | None:

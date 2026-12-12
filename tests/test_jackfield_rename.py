@@ -30,14 +30,18 @@ class _Env(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {}, clear=False)
         patcher.start()
         self.addCleanup(patcher.stop)
-        for name in ("JACKFIELD_DATA", "SKILLS_MANAGER_DATA", "XDG_DATA_HOME"):
+        for name in ("SNECK_DATA", "JACKFIELD_DATA", "SKILLS_MANAGER_DATA", "XDG_DATA_HOME"):
             os.environ.pop(name, None)
 
 
 class DataRootSelectionTests(_Env):
-    def test_a_fresh_base_gets_a_jackfield_root(self):
+    def test_an_existing_jackfield_library_is_used_in_place(self):
+        # Since the Sneck rename a fresh base gets ``sneck``; a ``jackfield`` one stays where it is.
+        (self.base / "jackfield" / "skills").mkdir(parents=True, mode=0o700)
+        (self.base / "jackfield").chmod(0o700)
         os.environ["JACKFIELD_DATA"] = str(self.base)
         self.assertEqual(paths.data_dir(), self.base / "jackfield")
+        self.assertFalse((self.base / "sneck").exists(), "nothing may be created beside the old library")
         self.assertFalse((self.base / "skills-manager").exists())
 
     def test_an_existing_skills_manager_library_is_used_in_place(self):
@@ -50,7 +54,7 @@ class DataRootSelectionTests(_Env):
         self.assertFalse((self.base / "jackfield").exists(), "nothing may be created beside the old library")
         self.assertTrue((legacy / "skills" / "demo").is_dir(), "the old library must not move")
 
-    def test_a_jackfield_root_wins_when_both_exist(self):
+    def test_a_jackfield_root_wins_over_skills_manager_when_both_exist(self):
         for name in ("skills-manager", "jackfield"):
             (self.base / name).mkdir(mode=0o700)
         os.environ["JACKFIELD_DATA"] = str(self.base)
@@ -62,9 +66,9 @@ class DataRootSelectionTests(_Env):
         old.mkdir(mode=0o700)
         os.environ["JACKFIELD_DATA"] = str(new)
         os.environ["SKILLS_MANAGER_DATA"] = str(old)
-        self.assertEqual(paths.data_dir(), new / "jackfield")
+        self.assertEqual(paths.data_dir(), new / "sneck")
         os.environ["JACKFIELD_DATA"] = "  "
-        self.assertEqual(paths.data_dir(), old / "jackfield")
+        self.assertEqual(paths.data_dir(), old / "sneck")
 
     @unittest.skipUnless(os.name == "posix", "symlinks and permissions are POSIX here")
     def test_a_symlinked_legacy_root_is_validated_as_before_the_rename(self):
@@ -88,7 +92,7 @@ class DataRootSelectionTests(_Env):
         os.environ["JACKFIELD_DATA"] = str(self.base)
         with self.assertRaises(ValueError) as ctx:
             paths.data_dir()
-        prefix = "export JACKFIELD_DATA="
+        prefix = "export SNECK_DATA="
         hint, = (line.strip()[len(prefix):] for line in str(ctx.exception).splitlines()
                  if line.strip().startswith(prefix))
         self.assertTrue(hint.startswith("$HOME/"))
@@ -98,8 +102,8 @@ class DataRootSelectionTests(_Env):
         suggested_base = Path(os.path.expandvars(hint))
         os.environ["JACKFIELD_DATA"] = str(suggested_base)
         recovered = paths.data_dir()
-        self.assertEqual(recovered, suggested_base / "jackfield")
-        self.assertNotEqual(recovered.parent.name, "jackfield")
+        self.assertEqual(recovered, suggested_base / "sneck")
+        self.assertNotIn(recovered.parent.name, ("sneck", "jackfield"))
         self.assertNotEqual(recovered, legacy)
 
 

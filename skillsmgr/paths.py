@@ -1,8 +1,9 @@
-"""Centralized path resolution for Jackfield.
+"""Centralized path resolution for Sneck.
 
-Data base order: $JACKFIELD_DATA (or the pre-rename $SKILLS_MANAGER_DATA),
-$XDG_DATA_HOME, ~/.local/share. A pre-rename ``skills-manager`` library is used
-in place, never moved, when no ``jackfield`` one exists.
+Data base order: $SNECK_DATA (or an earlier name, $JACKFIELD_DATA then
+$SKILLS_MANAGER_DATA), $XDG_DATA_HOME, ~/.local/share. A library under an earlier
+name (``jackfield``, then ``skills-manager``) is used in place, never moved,
+copied or renamed, when no ``sneck`` one exists.
 """
 
 from __future__ import annotations
@@ -34,27 +35,42 @@ def _absolute(base: Path) -> Path:
     return base if base.is_absolute() else (Path.cwd() / base)
 
 
-DATA_ENV = "JACKFIELD_DATA"
-LEGACY_DATA_ENV = "SKILLS_MANAGER_DATA"
-MANAGER_DIR = "jackfield"
-LEGACY_MANAGER_DIR = "skills-manager"
+DATA_ENV = "SNECK_DATA"
+#: Earlier names of the data variable, newest first. They are still read.
+LEGACY_DATA_ENVS = ("JACKFIELD_DATA", "SKILLS_MANAGER_DATA")
+LEGACY_DATA_ENV = LEGACY_DATA_ENVS[-1]  # the first pre-rename name, kept for importers
+MANAGER_DIR = "sneck"
+#: Earlier names of the manager directory, newest first. An existing one is used in place.
+LEGACY_MANAGER_DIRS = ("jackfield", "skills-manager")
+LEGACY_MANAGER_DIR = LEGACY_MANAGER_DIRS[-1]  # the first pre-rename name, kept for importers
 
 
 def data_override() -> str | None:
     """The explicit data-base override, preferring the current variable name."""
-    for name in (DATA_ENV, LEGACY_DATA_ENV):
+    for name in (DATA_ENV, *LEGACY_DATA_ENVS):
         value = os.environ.get(name)
         if value and value.strip():
             return value
     return None
 
 
+def _earlier_library(base: Path) -> Path | None:
+    """The newest earlier-named library folder under ``base`` that exists, if any."""
+    for name in LEGACY_MANAGER_DIRS:
+        if os.path.lexists(base / name):
+            return base / name
+    return None
+
+
 def _manager_dir(base: Path) -> Path:
-    """Pick the manager subdirectory under ``base`` without moving any data."""
-    current, legacy = base / MANAGER_DIR, base / LEGACY_MANAGER_DIR
-    if not os.path.lexists(current) and os.path.lexists(legacy):
-        return legacy
-    return current
+    """Pick the manager subdirectory under ``base`` without moving any data.
+
+    ``sneck`` wins when it exists. Otherwise the newest earlier name that exists is
+    used where it is, so a library created as ``jackfield`` or ``skills-manager``
+    keeps working untouched.
+    """
+    current = base / MANAGER_DIR
+    return current if os.path.lexists(current) else (_earlier_library(base) or current)
 
 
 def data_dir() -> Path:
@@ -84,7 +100,7 @@ def data_dir() -> Path:
             f"  fix: this directory is only readable and writable by your user.\n"
             f"       run: chmod 700 {manager}\n"
             f"  or point the manager somewhere private, e.g.:\n"
-            f"       export JACKFIELD_DATA=$HOME/.local/jackfield-data"
+            f"       export SNECK_DATA=$HOME/.local/sneck-data"
         ) from None
 
 

@@ -204,7 +204,7 @@ def _ensure_index_for(store: Store, args) -> None:
 
 def make_store(args) -> Store:
     if args.data_dir:
-        os.environ["JACKFIELD_DATA"] = str(Path(args.data_dir).expanduser())
+        os.environ[paths.DATA_ENV] = str(Path(args.data_dir).expanduser())
     if args.color == "always":
         colors.COLORS.enabled = True
     elif args.color == "never":
