@@ -26,6 +26,18 @@ asleep face beside an empty Trash; `favicon.svg` and `logo.svg` from the kit; ac
 lost their side stripe and begin with the word Problem or Check. New contract tests: `tests/test_sneck_rename.py`.
 Open: the owner's trademark check, the PyPI and npm names, and when the package itself is renamed.
 
+**[NOTE]** Follow-up the same day, same branch. (1) The three README screenshots (`docs/images/paper-skills-light.png`,
+`-dark.png`, `-phone.png`) were retaken from the renamed app: the real app on twelve made-up skills in five agents,
+in a private home folder, driven by headless Chrome at the old sizes (1280x900 light and dark, 390x844 phone), with the
+home path in the capture shortened to `~`. They had been taken from the browser suite's fixture. The other images in
+`docs/images/` (`overview-2026-09-23-1280x900.png`, `v2-tools-2026-11-06.png`, `logo-concepts-2026-11-19.png`) are
+dated captures cited only by dated docs, so they stay as history. (2) `favicon.ico` and `apple-touch-icon.png` from the
+kit are in `skillsmgr/webui/`, linked beside the SVG favicon, served by the existing static route, and counted by
+`check_package_data.py` (its install probe) and `smoke_web.py`. There is no web manifest: this is a local tool.
+(3) The remaining coloured side lines are gone: `.ai-conflict`, `.ai-conflicts blockquote`, `.ai-warn` and `.note` are
+plain tinted boxes; the meaning stays in the words and the warning icon. `.doc blockquote` is a real quotation and is
+unchanged. No markup uses `.note` today.
+
 ## 2026-12-12 — Sneck chosen as the name; first Sneck logo (design only)
 
 **[NOTE]** No product code changed. The maintainer picked **Sneck** (a door latch) from a top ten after 431

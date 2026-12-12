@@ -184,9 +184,9 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
 .doc .md-align-right { text-align: right; }
 .doc .md-column-label { display: none; }
 .margin { display: flex; flex-direction: column; gap: 24px; padding-top: 6px; font-size: var(--fs-ui); }
-.note { border-left: 2px solid var(--line); padding-left: 16px; }
+.note { padding: 12px 16px; border-radius: var(--radius-sm); background: var(--raise); }
 .note > b { display: block; font-size: var(--fs-small); color: var(--ink-2); font-weight: 600; margin-bottom: 6px; }
-.note.warn { border-left-color: var(--warn-line); } .note.bad { border-left-color: var(--bad); } .note.ok { border-left-color: var(--accent); }
+.note.warn { background: var(--warn-soft); } .note.bad { background: var(--bad-soft); } .note.ok { background: var(--accent-soft); }
 .note.warn p { color: var(--warn); } .note.bad p { color: var(--bad); }
 .note .btn { margin-top: 10px; }
 .uses { display: flex; flex-direction: column; gap: 4px; }
