@@ -1,0 +1,179 @@
+"""tools/check_design_match.py: the design artifacts, the exported boards and the app stylesheet agree."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tools import check_design_match as cdm  # noqa: E402
+
+COPY = (
+    "design/tokens.json",
+    "skillsmgr/webui/system.css",
+    "branding/sneck/kit/svg",
+    "branding/sneck/icons/agent-marks.css",
+    "designs/current-boards.json",
+    "designs/final",
+    "designs/publish/design-system",
+    "designs/publish/canvas/project/canvas.json",
+    "designs/wireframe/src",
+)
+
+
+class CssHelpers(unittest.TestCase):
+    def test_rules_include_media_blocks_whole(self):
+        rules = cdm.css_rules("a{color:red}/* x */ @media (max-width:5px){b{top:0}c{top:1}} d,e{left:0}")
+        self.assertEqual([r[0] for r in rules], ["a", "@media (max-width:5px)", "d,e"])
+
+    def test_selector_key_unifies_theme_spelling_and_order(self):
+        a = cdm.selector_key('.x .y,:root[data-theme="dark"] .z')
+        b = cdm.selector_key(".sm-root.dark .z,.x   .y")
+        self.assertEqual(a, b)
+
+    def test_commas_inside_brackets_do_not_split(self):
+        self.assertEqual(cdm.selector_key('[data-a="a,b"],.k'), '.k,[data-a="a,b"]')
+
+    def test_compare_reports_each_kind(self):
+        d = {"a": "1", "b": "2", "c": "3"}
+        a = {"a": "1", "b": "9", "z": "3"}
+        self.assertEqual(cdm.compare_css(d, a), {"design-only": ["c"], "app-only": ["z"], "differs": ["b"]})
+
+
+class RealTree(unittest.TestCase):
+    """Runs the check on a private copy of the files it reads, so each test can break one thing."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name)
+        for rel in COPY:
+            src, dst = ROOT / rel, cls.root / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if src.is_dir():
+                shutil.copytree(src, dst)
+            else:
+                shutil.copy2(src, dst)
+        cls.manifest = json.loads((cls.root / "designs/current-boards.json").read_text(encoding="utf-8"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def board(self, side="light", index=0):
+        return self.root / "designs/final" / side / self.manifest["current"][index][side]
+
+    def broken(self, path: Path, edit):
+        """Apply edit(text) -> text to path, run the check, restore the file, return the report."""
+        original = path.read_text(encoding="utf-8")
+        try:
+            path.write_text(edit(original), encoding="utf-8")
+            return cdm.check(self.root)
+        finally:
+            path.write_text(original, encoding="utf-8")
+
+    def messages(self, report):
+        return "\n".join(report.failures)
+
+    def test_the_tree_passes_and_lists_its_gaps_by_name(self):
+        report = cdm.check(self.root)
+        self.assertEqual(report.failures, [])
+        self.assertEqual(set(report.gaps), set(cdm.KNOWN_GAPS))
+        self.assertGreater(report.checked["boards"], 100)
+
+    def test_tokens_must_match_the_repository(self):
+        path = self.root / "designs/publish/design-system/project/tokens.json"
+        report = self.broken(path, lambda t: t.replace("#205684", "#2D58D0", 1))
+        self.assertIn("tokens.json differs", self.messages(report))
+
+    def test_old_colour_in_a_current_board(self):
+        report = self.broken(self.board(), lambda t: t.replace("</style>", ".x{color:#8CAEFF}</style>", 1))
+        self.assertIn("old colour #8CAEFF", self.messages(report))
+
+    def test_old_name_in_a_current_board(self):
+        report = self.broken(self.board("dark", 3), lambda t: t.replace("<title>", "<title>Jackfield ", 1))
+        self.assertIn("old name", self.messages(report))
+
+    def test_company_logo_in_a_board(self):
+        edit = lambda t: t.replace("</style>", '[data-a="CC"]{--agi:url("data:image/svg+xml,%3Csvg%3E%3C/svg%3E")}</style>', 1)
+        report = self.broken(self.board(), edit)
+        self.assertIn("not one of the Tabler marks", self.messages(report))
+
+    def test_other_font_in_a_board(self):
+        report = self.broken(self.board(), lambda t: t.replace("</style>", "h1{font-family:Inter,sans-serif}</style>", 1))
+        self.assertIn("'Inter' is not IBM Plex", self.messages(report))
+
+    def test_other_font_link_in_a_board(self):
+        report = self.broken(self.board(), lambda t: t.replace("family=IBM+Plex+Sans", "family=Inter", 1))
+        self.assertIn("font link", self.messages(report))
+
+    def test_changed_word_in_a_board(self):
+        def edit(t):
+            i = t.index('class="sk-logo"')
+            j = t.index(' d="', i) + 4
+            return t[:j] + "M0 0" + t[j:]
+        path = next(self.root / "designs/final/light" / e["light"] for e in self.manifest["current"]
+                    if 'class="sk-logo"' in (self.root / "designs/final/light" / e["light"]).read_text(encoding="utf-8"))
+        report = self.broken(path, edit)
+        self.assertIn("the Sneck word differs", self.messages(report))
+
+    def test_changed_face_in_a_board(self):
+        board = next(e for e in self.manifest["current"] if e["id"] == "A16")
+        path = self.root / "designs/final/light" / board["light"]
+
+        def edit(t):
+            i = t.index('class="sk-face"')
+            j = t.index(' d="', i) + 4
+            return t[:j] + "M0 0" + t[j:]
+        self.assertIn("a face that is neither", self.messages(self.broken(path, edit)))
+
+    def test_a_new_css_difference_fails(self):
+        path = self.root / "designs/publish/design-system/project/components/bundle.css"
+        report = self.broken(path, lambda t: t + "\n.sm-new-thing{color:red}\n")
+        self.assertIn("differ (design-only): .sm-new-thing", self.messages(report))
+
+    def test_a_changed_shared_rule_fails(self):
+        path = self.root / "designs/publish/design-system/project/components/bundle.css"
+        report = self.broken(path, lambda t: t.replace(".sm-btn{", ".sm-btn{outline:1px solid red;", 1))
+        self.assertIn("differ (differs): .sm-btn", self.messages(report))
+
+    def test_a_closed_gap_must_leave_the_list(self):
+        bundle = self.root / "designs/publish/design-system/project/components/bundle.css"
+        system = self.root / "skillsmgr/webui/system.css"
+        report = self.broken(bundle, lambda _t: system.read_text(encoding="utf-8"))
+        text = self.messages(report)
+        for name in cdm.KNOWN_GAPS:
+            self.assertIn(f"known gap '{name}' no longer exists", text)
+
+    def test_a_board_missing_from_the_manifest(self):
+        extra = self.root / "designs/final/light/ZZ-Extra.dc.html"
+        extra.write_text("<x-dc></x-dc>", encoding="utf-8")
+        try:
+            report = cdm.check(self.root)
+        finally:
+            extra.unlink()
+        self.assertIn("ZZ-Extra.dc.html is in no group", self.messages(report))
+
+    def test_old_name_in_the_wireframe_sources(self):
+        path = self.root / "designs/wireframe/src/views.js"
+        report = self.broken(path, lambda t: t + "\n// Jackfield\n")
+        self.assertIn("views.js: old name", self.messages(report))
+
+    def test_strict_fails_on_known_gaps_and_plain_run_does_not(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cdm.main(["--root", str(self.root)]), 0)
+            self.assertEqual(cdm.main(["--root", str(self.root), "--strict"]), 1)
+        self.assertIn("KNOWN GAPS", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
