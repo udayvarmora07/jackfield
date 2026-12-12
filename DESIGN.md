@@ -7,6 +7,20 @@ component bundle, and the layout stylesheet, then the existing page styles.
 Use the wire-up and screen decisions in the
 [redesign spec](docs/61-redesign-build-spec-2026-11-27.md).
 
+## Where the design truth lives
+
+Build from these and nothing older. If the app and a board disagree, the board
+wins until the board is changed.
+
+- **Which boards are current:** [designs/current-boards.json](designs/current-boards.json)
+  (the exported boards are in `designs/final`; the live canvas has a "Start here" board).
+- **Values:** [design/tokens.json](design/tokens.json). **Components:** the design system's
+  `components/bundle.css`, which `skillsmgr/webui/system.css` follows.
+- **Name, logo, icons:** `branding/sneck/kit` and `branding/sneck/icons` (Tabler, no company logos).
+- **What the app still lacks:** [designs/SYNC-2026-12-13.md](designs/SYNC-2026-12-13.md).
+- **Check:** `python3 tools/check_design_match.py` fails when a board, the design system or the
+  tokens drift apart, and lists the known app gaps by name.
+
 ## Voice and status
 
 - Use plain verbs and say which agent or folder an action affects.

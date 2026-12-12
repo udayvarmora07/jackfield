@@ -7,6 +7,19 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-13 — Design artifacts follow Sneck (design only)
+
+**[NOTE]** Branch `claude/sneck-artifacts-ff779e`; nothing in `skillsmgr/` changed, nothing pushed. The 169
+exported boards, the design system (tokens, `bundle.css`, previews, READMEs, 13 logo files), the wireframe, a
+new "Start here" board, a canvas index, the brand kit and the Name and Logo page now show one name, logo,
+colour set, type and icon set. `designs/current-boards.json` says which boards are current;
+`designs/SYNC-2026-12-13.md` lists what the app must change and what the boards have not drawn yet. The
+wireframe artifact was republished (private; 208 states identical to the boards). The canvas, design system,
+brand kit and Name and Logo artifacts are public and were **not** changed: their new content is in
+`designs/publish/` with `SEND.md`. New check: `tools/check_design_match.py` (stdlib, with 19 tests) lists the
+app's known gaps by name and fails on anything else. Not checked: the new pages in a real browser on other
+engines; the canvas in the live canvas runtime (only a static render was viewed).
+
 ## 2026-12-13 — Jackfield → Sneck rename in the code
 
 **[NOTE]** Done on branch `claude/rename-sneck-2d0088`, cut from `main`; not pushed. The public name is now Sneck.

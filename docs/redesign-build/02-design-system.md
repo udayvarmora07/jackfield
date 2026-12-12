@@ -8,6 +8,13 @@ the logo, the status vocabulary and voice. Values are copied from the DS
 artifact's `project/tokens.json` and `README.md` on 2026-11-27. Component
 anatomy is in @docs/redesign-build/03-components.md.
 
+**[SPEC] Where the design truth lives (2026-12-13).** The design system artifact, the
+current boards (`designs/current-boards.json`), `design/tokens.json`, `branding/sneck/kit`
+and `branding/sneck/icons` are the source for the build; the board wins over the app.
+Agent marks are the nine neutral Tabler icons, not company logos. The app's remaining
+differences are listed in `designs/SYNC-2026-12-13.md` §2, and
+`python3 tools/check_design_match.py` names them on every run.
+
 ## Files the build adds or replaces
 
 **[SPEC]**
