@@ -1,9 +1,10 @@
 # Logos
 
-The Jackfield mark, copied from `branding/jackfield/kit/svg/` in the repository (direction B7, Quiet soft J, approved 2026-11-26).
+The Sneck logo, copied from `branding/sneck/kit/svg/` in the repository (the n is a door with a face; chosen 2026-12-12).
 
-- `jackfield-horizontal.svg` / `-dark.svg`: the header lockup. At least 120px wide; 30px tall (125px) in the desktop header, 29px (121px) on phones.
-- `jackfield-symbol.svg` / `-dark.svg`: the symbol, 24px and up.
-- `jackfield-symbol-small.svg` / `-dark.svg`: the small cut without the quiet cells, 16–24px (favicons, tabs).
+- `sneck-wordmark.svg` / `-dark.svg` / `-on-blue.svg`: the word. In the header it is 30px tall (115px wide) on desktop and 29px (111px wide) on phones. At least 80px wide.
+- `sneck-icon.svg` / `sneck-icon-small.svg`: the icon on its Cottage blue tile. 16px and up; the small cut under 40px. The awake face goes on the first-launch card.
+- `sneck-icon-asleep.svg` / `sneck-icon-asleep-small.svg`: the face asleep. Use it beside an empty Trash and where nothing is on.
+- `sneck-symbol*.svg`: the face without its tile, light and `-dark`, awake and asleep, with `-small` cuts. For narrow headers and places where the tile would be too heavy.
 
-Use the `-dark` files on dark grounds; they inset the light cells by one unit. Never retype the wordmark, recolour the jack or put more than one cell in blue.
+Use the `-dark` files on dark grounds. Never retype the word, recolour the letters, add shadows or a tilt, or put the face on a status square: every status needs its word. Full rules: `branding/sneck/kit/GUIDELINES.md`.

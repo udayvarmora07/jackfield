@@ -1,6 +1,6 @@
-# Jackfield design system
+# Sneck design system
 
-The look and language of Jackfield (formerly Skills Manager): a calm, plain-spoken table of truth for the skills of every AI coding agent on one computer. Built from the approved Skills table (phase 3, round 3, 2026-11-24).
+The look and language of Sneck (earlier names: Jackfield, Skills Manager): a calm, plain-spoken table of truth for the skills of every AI coding agent on one computer. Built from the approved Skills table (phase 3, round 3, 2026-11-24).
 
 ## Who it is for, and how it should feel
 
@@ -39,7 +39,7 @@ The heart of the system. Each status is a **mark + word**; colour is never the o
 | Status | Mark | Word | Text colour | When |
 |---|---|---|---|---|
 | On | filled dot, `accent` | On | `ink` | The file is there, readable, switched on, and its settings allow it. |
-| Off | ring, `mark-faint` | Off | `mute` | The file is switched off by Jackfield. |
+| Off | ring, `mark-faint` | Off | `mute` | The file is switched off by Sneck. |
 | Off in settings | dashed ring, `mute` | Off in settings | `mute` | The file is on, but the agent's own settings turn it off. Never shown as On. |
 | Different | diamond, `warn-mark` | Different | `warn` | This agent's copy differs from the others. |
 | Can't read | cross, `bad` | Can't read | `bad` | The file is damaged or not readable text. |
@@ -72,7 +72,7 @@ IBM Plex Sans for everything people read (`--font-sans`), IBM Plex Mono only for
 
 ## Iconography
 
-Thin stroke icons (2px, round joins), drawn inline, `currentColor`, 13–20px. Never a text character standing in for an icon (no ✓, ✕, ×, ▾); keyboard keys in keycaps stay as text. The logo is the Jackfield mark: a 3×3 field of jacks where the lit cells spell J and the top-right cell is the blue jack being patched in, with the "jackfield" wordmark (outlined IBM Plex Mono SemiBold). Use the files in the Logos group (horizontal lockup in the header, symbol below 120px, small symbol below 24px) and their `-dark` cuts on dark grounds; never retype the wordmark. Full rules: `branding/jackfield/kit/GUIDELINES.md` in the repository. No emoji, no illustrations.
+Real icons only: Tabler Icons 3.57.0 (MIT), outline, 2px stroke, round joins, `currentColor`, 13–20px. Never draw, trace or edit an icon, and never use a text character as one (no ✓, ✕, ×, ▾); keyboard keys in keycaps stay as text. The files and the list of icons the app uses are in `branding/sneck/icons/` in the repository. The logo is the Sneck word: the n is a door with a face, in Cottage blue on the icon tile and ink on the word. Use the files in the Logos group (the word in the header, the icon from 16px up, the small cuts under 40px, the asleep cuts for off or empty) and their `-dark` cuts on dark grounds; never retype the word. The face stays on the first-launch card and beside an empty Trash, and never on a status square. Full rules: `branding/sneck/kit/GUIDELINES.md` in the repository. No emoji, no illustrations.
 
 **Where icons go.** Icons are used only where they speed recognition:
 - **Chrome:** search, theme, help, close, chevron, the tab bar.
@@ -83,25 +83,25 @@ Thin stroke icons (2px, round joins), drawn inline, `currentColor`, 13–20px. N
 
 Everyday verbs (Turn off, Compare, Save, Create, Cancel, Skip) stay text-only, and so do the desktop navigation and section headings. Icons on everything is noise.
 
-**Agent marks.** Each place has a mark, one colour (`ink-2`), so the table stays calm. Use a 20px tile (`sm-ag`) beside a place name in tables, lists, panel headers and save-to lists, and a bare 14px mark (`agm`) inside chips, pills and history lines. Set `data-a` to the code (`CX`) or the place name (`Codex`). Marks are decorative (`aria-hidden`) because the name always sits beside them. Every list that names places shows marks, except running sentences. Marks are never in brand colour: Claude's orange is ΔE 8 from the Different diamond and would read as a warning.
+**Agent marks.** Each place has a mark, one colour (`ink-2`), so the table stays calm. Use a 20px tile (`sm-ag`) beside a place name in tables, lists, panel headers and save-to lists, and a bare 14px mark (`agm`) inside chips, pills and history lines. Set `data-a` to the code (`CX`) or the place name (`Codex`). Marks are decorative (`aria-hidden`) because the name always sits beside them. Every list that names places shows marks, except running sentences. Marks are neutral Tabler icons, never a company's logo and never in brand colour: a logo is its owner's trademark, and Claude's orange would read as the Different warning.
 
-| Place | `data-a` | Mark |
+| Place | `data-a` | Tabler icon |
 |---|---|---|
-| Claude Code | `CC` | Claude's own logo (simple-icons) |
-| Codex | `CX` | A neutral terminal icon. OpenAI asked icon libraries to remove its logo, so it is not shipped without a decision. |
-| OpenCode | `OC` | OpenCode's own logo (simple-icons) |
-| Shared folder | `SH` | A folder |
-| This project | `PJ` | Code brackets |
-| Cursor | `Cursor` | Cursor's own logo (simple-icons 16.26.0) |
-| Gemini | `Gemini` | Gemini's own logo (simple-icons 16.26.0) |
-| Command Code | `Command Code` | A neutral "command" icon; no logo source was found |
-| A custom agent | `Custom agent` | A dashed square: one neutral mark for every agent people add themselves |
+| Claude Code | `CC` | terminal |
+| Codex | `CX` | book |
+| OpenCode | `OC` | code |
+| Cursor | `Cursor` | cursor-text |
+| Gemini | `Gemini` | zodiac-gemini |
+| Command Code | `Command Code` | command |
+| Shared folder | `SH` | folder |
+| This project | `PJ` | git-branch |
+| A custom agent | `Custom agent` | square-dashed (one neutral mark for every agent people add themselves) |
 
-The logos are their owners' trademarks, used only to name each tool. Check each brand's guidelines before release. The two-letter monogram stays in the markup as the fallback text.
+The CSS is in `components/bundle.css`. The two-letter monogram stays in the markup as the fallback text.
 
 ## Components
 
-Button · Field · Keycap · StatusMark · Square · AttentionBanner · SidePanel · UndoBar · Navigation, plus five added from the approved screens on 2026-11-25: Segmented (Read / File text), Chip (short filter-like choices), Document (rendered skill and exact file text), ChecksGrid (why isn't it running, with Unknown) and Compare (Now / Suggested, choose a version). Button gained Accent, Quiet and the page size; Field gained labels, hints, multi-line text, checkboxes and live rules. Added on 2026-11-26 from the approved What to track page (v12): ListGrid (settings lists with number columns and a pending row), TablePreview (a few rows of the table inside the side panel), Sheet (the side panel on phones) and Placeholder (still loading blocks); Field gained radio rows, Chip gained tags, SidePanel gained the confirm form. Added on 2026-11-27 (v13): the statuses Version 1, Version 2, Unknown and Working; the SidePanel states Evenly split, Unknown, Working and Failed; the Jackfield lockup in Navigation. Classes live in `components/bundle.css` (`sm-*`), reading only `tokens.css` custom properties. Wrap a page in `.sm-root`.
+Button · Field · Keycap · StatusMark · Square · AttentionBanner · SidePanel · UndoBar · Navigation, plus five added from the approved screens on 2026-11-25: Segmented (Read / File text), Chip (short filter-like choices), Document (rendered skill and exact file text), ChecksGrid (why isn't it running, with Unknown) and Compare (Now / Suggested, choose a version). Button gained Accent, Quiet and the page size; Field gained labels, hints, multi-line text, checkboxes and live rules. Added on 2026-11-26 from the approved What to track page (v12): ListGrid (settings lists with number columns and a pending row), TablePreview (a few rows of the table inside the side panel), Sheet (the side panel on phones) and Placeholder (still loading blocks); Field gained radio rows, Chip gained tags, SidePanel gained the confirm form. Added on 2026-11-27 (v13): the statuses Version 1, Version 2, Unknown and Working; the SidePanel states Evenly split, Unknown, Working and Failed; the Sneck word in Navigation. Classes live in `components/bundle.css` (`sm-*`), reading only `tokens.css` custom properties. Wrap a page in `.sm-root`.
 
 ## Accessibility
 
@@ -116,7 +116,7 @@ Button · Field · Keycap · StatusMark · Square · AttentionBanner · SidePane
 
 ## Don'ts
 
-- No gradients, glows, left-border cards or emoji.
+- No gradients, glows, coloured side lines on boxes or emoji.
 - No second accent colour; `warn` and `bad` are states, not decoration.
 - No raw error codes, regular expressions or internal scope ids in the main text.
 - Don't show a green or blue "On" or "Connected" unless it was checked.
