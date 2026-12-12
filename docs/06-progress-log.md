@@ -7,6 +7,58 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-13 — Jackfield → Sneck rename in the code
+
+**[NOTE]** Done on branch `claude/rename-sneck-2d0088`, cut from `main`; not pushed. The public name is now Sneck.
+Data: a fresh base gets `<base>/sneck`; an existing `jackfield`, then `skills-manager`, library is used where
+it is and is never moved, copied or renamed. Variables are read `SNECK_*`, then `JACKFIELD_*`, then
+`SKILLS_MANAGER_*` (`_DATA`, `_AI_ENV_KEY_ENDPOINT`, `_REGISTRY_TOKEN`). `--data-dir` sets `SNECK_DATA` for one
+command only. Commands: `sneck`, with `jackfield` and `skills-mgr` as console-script aliases; completions cover
+all three. Kept as they were so old data and backups still work: the `skillsmgr` package, the PyPI name, the
+repository name and URLs, `SCHEMA_VERSION`, `skills-manager.db`, the backup manifest `app` value `skills-mgr`,
+the `.skillsmgr-*` and `.jackfield-edit` temp markers, the browser storage keys (`skillsmgr-*`,
+`jackfield-first-table`, `jackfield-last-library-backup`) and the JS globals (`window.Jackfield`,
+`JackfieldPrefs`, `JackfieldAi`). The installers say Sneck but still link `skills-mgr`, the one launcher every
+published release has. The bundled skill moved to `skillsmgr/examples/sneck-management/`. App: header word and
+phone symbol from the kit in the theme ink colour with real eye holes; awake face on the first-launch card,
+asleep face beside an empty Trash; `favicon.svg` and `logo.svg` from the kit; accent tokens now `#205684` /
+`#98C3EC` (on-accent `#FFFFFF` / `#0A1F2E`, accent-soft `#E9F1F9` / `#1F2D3A`); issue notes and tool errors
+lost their side stripe and begin with the word Problem or Check. New contract tests: `tests/test_sneck_rename.py`.
+Open: the owner's trademark check, the PyPI and npm names, and when the package itself is renamed.
+
+## 2026-12-12 — Sneck chosen as the name; first Sneck logo (design only)
+
+**[NOTE]** No product code changed. The maintainer picked **Sneck** (a door latch) from a top ten after 431
+names were screened. On that day the name was free on PyPI, npm, crates.io and Homebrew; the USPTO search
+showed one dead mark, for neck cushions. This is a screen, not clearance. The logo is a block S whose middle
+bar is a slot, lit for on and empty for off, and a word drawn from the same parts. Proposed colours: plum
+`#4B0D26`, sky `#9BD3F7`, and steel `#3484B8` for the slot on dark. IBM Plex stays as the interface type.
+The maintainer rejected that logo and its colours the same day. Three fresh directions replace it (a door whose
+nose is the latch, a snake as the s, light through an open door), shown in black. The maintainer picked the
+door. Three versions of it are on the canvas: 1A the n is the face and its gap is the nose, 1B the door in the
+doorway, 1C the door that swings open for on and shuts for off. A text reader (RapidOCR) first read 1A as
+"smeck"; after the gap was widened all three read "sneck" at 80, 60, 40 and 24 px. The
+maintainer picked 1A. Three colours are offered: pink `#FFA0CB`, green `#21B25C` and duck egg `#A3E2DA`, each
+with black and white. Yellow (Hugging Face), blue (Ghostty), red, orange and purple were left out; closeness
+was measured against the 3,477 brand colours in Simple Icons. The colours
+were then tried in captures of the running app with made-up skills (logo and tokens swapped in the browser, no
+product code changed). An AI-slop audit (unslop-ui,
+impeccable, design-taste-frontend, gemini-frontend-design, humanizer) then found stock Tailwind shades and a sage
+accent, so the colours were retaken from photos of real doors: cottage blue `#7BA7C9` (recommended), duck egg
+`#99C2C5` and mews pink `#FFBFED`. Green was dropped. The maintainer picked
+cottage blue. The kit is in `branding/sneck/`: one script builds 23 SVG and 21 PNG and ICO files, and `check.py`
+passes. The nose was widened from 40 to 48 units because the text reader saw "smeck" at large sizes; it then read
+"sneck" in 34 of 36 runs, awake and asleep. Open: the code rename.
+
+## 2026-12-12 — Logo round 2 and a name clash (design only)
+
+**[NOTE]** No product code changed. 88 new sketches were cut to three marks. The lead, D, is a rail with one
+live rung set into it: 14% soft pixels at 16 px against 40% for A1, and its one-colour version still shows the
+rung. Proposed colours: `#B87A00` on light and `#D98C0E` on dark. An earlier statement that `rung` had no
+developer-tool overlap was wrong: CalQuity/rung (PyPI `rung-cli`, since 2026-11-01) and auswm85/rung both
+install a `rung` command. 317 names were screened with `branding/rung/tools/name_screen.py`; suggestion
+Rimlatch. USPTO searches are a screen, not clearance. Open: the mark and the name.
+
 ## 2026-12-12 — Setup pack Tier 1 merged, Tier 2 started, first survivors
 
 **[SPEC]** All six Tier 1 pull requests (#33-#38) are merged. Tier 2:

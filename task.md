@@ -1,5 +1,7 @@
-# Task Checklist — Skills Manager
+# Task Checklist — Sneck
 
+- [/] Name and logo (2026-12-12): the maintainer chose **Sneck** and rejected the first Sneck logo (block S) and its colours. Of three fresh directions the maintainer picked **1, the door**. Three versions are on the canvas (1A the n is the face, 1B the door in the doorway, 1C the door that opens), files in `branding/rung/marks/sneck-doors/`, drawings in `branding/rung/fresh/door3.py`. The maintainer picked **1A**. After an AI-slop audit, three colours taken from real British doors are on the canvas (cottage blue `#7BA7C9`, duck egg `#99C2C5`, mews pink `#FFBFED`; `branding/rung/fresh/boards_colour.py`), shown in captures of the real app with made-up skills; proposed app tokens are in `branding/rung/fresh/ui_tokens.py`, and cottage blue is recommended. The maintainer picked **cottage blue**. The logo kit is built in `branding/sneck/` (`build.py`, `check.py`, `kit/GUIDELINES.md`). The code rename is done on `claude/rename-sneck-2d0088` (2026-12-13, not pushed); see the progress log.
+- [/] Sneck rename (2026-12-13): code, installers, docs, logo and cottage-blue tokens are done on `claude/rename-sneck-2d0088`. Waiting on the owner: a legal trademark check, the PyPI and npm names, whether and when to rename the package and the GitHub repository, and a phone check.
 - [x] Review and merge the setup pack's Tier-0 CI drafts (2026-12-11):
   [#26](https://github.com/udayvarmora07/jackfield/pull/26) security-fast
   job and optional pre-commit hooks,

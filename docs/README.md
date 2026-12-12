@@ -1,4 +1,4 @@
-# Docs Index — Jackfield
+# Docs Index — Sneck
 
 **Version 0.4.10**
 

@@ -1,6 +1,6 @@
 # Software factory
 
-**[SPEC]** How agents build Jackfield: a queue, separate builders, mechanical gates, an
+**[SPEC]** How agents build Sneck: a queue, separate builders, mechanical gates, an
 independent verifier and one integrator. `AGENTS.md` still governs; this file only says
 who does what and in which order.
 

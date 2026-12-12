@@ -14,9 +14,9 @@ anatomy is in @docs/redesign-build/03-components.md.
 
 | File | Role | Source |
 |---|---|---|
-| `design/tokens.json` | Token source of truth in the repo (not shipped) | DS artifact `project/tokens.json`, `name` changed to `"Jackfield"` |
+| `design/tokens.json` | Token source of truth in the repo (not shipped) | DS artifact `project/tokens.json`, `name` changed to `"Sneck"` |
 | `tools/gen_tokens.py` | Stdlib script: `tokens.json` → `tokens.css` | New |
-| `skillsmgr/webui/tokens.css` | Generated custom properties, light on `:root`, dark on `[data-theme="dark"]`, and the `@font-face` rules | Generated, committed, line 1 `/* Jackfield — generated from design/tokens.json; do not edit */` |
+| `skillsmgr/webui/tokens.css` | Generated custom properties, light on `:root`, dark on `[data-theme="dark"]`, and the `@font-face` rules | Generated, committed, line 1 `/* Sneck — generated from design/tokens.json; do not edit */` |
 | `skillsmgr/webui/system.css` | The `sm-*` component classes | DS artifact `project/components/bundle.css` (30,447 bytes, sha256 `7d5905e5…`) |
 | `skillsmgr/webui/layout.css` | Page grid, header, title rows, page widths, breakpoints | New, reads tokens only |
 | `skillsmgr/webui/styles.css`, `skillsmgr/webui/tools.css` | Live screen and tool rules using canonical tokens | Phase 7 removes unused rules and migration aliases |
@@ -46,9 +46,9 @@ the gate). `mark-faint` is for shapes only.
 | `mute` | `#666660` | `#B0B0A9` | Descriptions, counts, captions, Off words |
 | `text-faint` | `#6E6E67` | `#9A9A93` | Paths, Not here; lowest grey allowed for text |
 | `mark-faint` | `#9A9A93` | `#77776F` | Off ring, Not here dash. **Never text** |
-| `accent` | `#2D58D0` | `#8CAEFF` | The one signal: primary action, On mark, links, focus ring, selected square |
-| `on-accent` | `#FFFFFF` | `#0C1430` | Text on accent |
-| `accent-soft` | `#EDF1FC` | `#1C2540` | Selected square, pressed toggle, tip and refresh banners |
+| `accent` | `#205684` | `#98C3EC` | The one signal: primary action, On mark, links, focus ring, selected square |
+| `on-accent` | `#FFFFFF` | `#0A1F2E` | Text on accent |
+| `accent-soft` | `#E9F1F9` | `#1F2D3A` | Selected square, pressed toggle, tip and refresh banners |
 | `warn` | `#8A4700` | `#F2B866` | Different text, attention banner title |
 | `warn-mark` | `#C06A00` | `#F2A33C` | Different / Version diamonds only |
 | `warn-soft` | `#FFF7EC` | `#241B10` | Attention banner ground; `is-camp` squares |
@@ -194,12 +194,21 @@ Brand-guideline review before release is open question Q6.
 
 ## Logo
 
-**[SPEC]** Use the files in `branding/jackfield/kit/svg/` (the DS Logos group is
-a copy): horizontal lockup in the header (30px tall, 125px wide desktop; 29px /
-121px phone), the symbol below 120px wide, the small symbol below 24px; the
-`-dark` cuts on dark grounds (inline both, let `[data-theme]` pick, `.jf-l` /
-`.jf-d`). Never retype the wordmark, recolour it, or light more than one cell
-blue. Full rules: `branding/jackfield/kit/GUIDELINES.md`.
+**[SPEC]** Sneck (chosen 2026-12-12): the letter n drawn as a door with a face. Eyes open means on, eyes
+closed means off. Use the files in `branding/sneck/kit/` (rules: `branding/sneck/kit/GUIDELINES.md`).
+
+- **Header:** the wordmark (`svg/sneck-wordmark.svg`) inline, filled with `currentColor` so it takes the theme's
+  `ink`, 30px tall (111px wide on a phone). The eyes are real holes in the n, so the page shows through. Below
+  601px wide, and between 601px and 740px, the small symbol replaces the word.
+- **Awake and asleep tiles:** the awake tile marks the first-launch card ("Welcome to Sneck"); the asleep tile
+  sits beside "Trash is empty". Both are inline `<symbol>`s in `index.html`, used with `<use>`. They are
+  decoration beside words, never a status.
+- **Never** put the face on the status squares: every status keeps its dot and its word. Never retype or recolour
+  the wordmark, and never add shadows, gradients or outlines.
+- **Colour:** Cottage blue `#7BA7C9` is for the icon tile and large fields only (2.6 to 1 on white, so never text
+  or thin lines). The app's blue for marks, links and buttons is the deeper `accent` above. Values:
+  `branding/sneck/kit/colours.json`.
+- `skillsmgr/webui/logo.svg` is the theme-following wordmark and `favicon.svg` is the small tile.
 
 ## Status vocabulary
 

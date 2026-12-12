@@ -103,6 +103,6 @@ files, directory entries and permissions under the destination write lock.
 | Agents without a settings reader (Cursor, custom agents) | Square rules 7–8 cannot fire; they show On with "settings aren't checked" in the panel (Q1, decided 2026-11-27) | No (frontend rule) |
 | "Actually loaded" | Always Unknown with the fixed explanation (S6) | No |
 | Undo for a Recent changes row | Library history rows have no exact snapshot or operation identifier. The history list is read-only. Known text snapshots can be restored under History and text snapshots. | No |
-| Latest library backup date and size | Store the date and size in browser `localStorage` after Jackfield gives the download to the browser. | No |
+| Latest library backup date and size | Store the date and size in browser `localStorage` after Sneck gives the download to the browser. | No |
 | Text size and date format | Browser preferences (`preferences.js`), as today | No |
 | A cheap "has anything changed" call | Use the existing list call with `body=0`; add nothing | No; a fingerprint route would need approval |

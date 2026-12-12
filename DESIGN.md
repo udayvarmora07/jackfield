@@ -1,6 +1,6 @@
-# Jackfield design system
+# Sneck design system
 
-Jackfield uses the approved Paper design. Its canonical values live in
+Sneck uses the approved Paper design. Its canonical values live in
 [design/tokens.json](design/tokens.json). Regenerate the shipped sheet with
 `python3 tools/gen_tokens.py`. The web UI loads that sheet, the approved v13
 component bundle, and the layout stylesheet, then the existing page styles.

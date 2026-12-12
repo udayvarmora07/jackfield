@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something broken in Jackfield
+about: Something broken in Sneck
 labels: bug
 ---
 
@@ -10,7 +10,7 @@ labels: bug
 
 ```bash
 # commands run, starting with:
-export JACKFIELD_DATA=$(mktemp -d)
+export SNECK_DATA=$(mktemp -d)
 python3 -m skillsmgr init
 # ...
 ```
@@ -20,5 +20,5 @@ python3 -m skillsmgr init
 ## Environment
 
 - `python3 --version`:
-- `jackfield` version (`python3 -m skillsmgr --version` or commit):
+- `sneck` version (`python3 -m skillsmgr --version` or commit):
 - OS:

@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The project is now called Sneck. The command is `sneck`; `jackfield` and `skills-mgr` still work. A new
+  library goes in `~/.local/share/sneck`; an existing `jackfield` or `skills-manager` library stays where it is.
+  `SNECK_DATA`, `SNECK_AI_ENV_KEY_ENDPOINT` and `SNECK_REGISTRY_TOKEN` are read first, then the `JACKFIELD_*`
+  and `SKILLS_MANAGER_*` names. Backups made under any earlier name still import.
+- New logo and blue in the web UI, in light and dark. Error boxes and issue notes no longer have a coloured
+  stripe down one side; they start with the word Problem or Check.
+- The bundled management skill is now `skillsmgr/examples/sneck-management/`.
+
 ### Added
 
 - Turning copies on or off from Skill copies can be undone; copies that already were on or off stay as they were.

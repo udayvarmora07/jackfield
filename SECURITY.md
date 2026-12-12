@@ -77,9 +77,9 @@ boundary; it does not protect files already tracked by Git.
 
 ## Data-root trust boundary
 
-`JACKFIELD_DATA` and `XDG_DATA_HOME` are operator-controlled overrides,
+`SNECK_DATA` (or the earlier `JACKFIELD_DATA` / `SKILLS_MANAGER_DATA`) and `XDG_DATA_HOME` are operator-controlled overrides,
 not a sandbox boundary. `paths.data_dir()` resolves the selected base and the
-manager-owned `jackfield` directory (or a pre-rename `skills-manager` one, used in place), rejects filesystem roots, regular
+manager-owned `sneck` directory (or an earlier `jackfield` or `skills-manager` one, used in place), rejects filesystem roots, regular
 files, non-writable roots, roots owned by another user, and non-sticky
 group/other-writable directories, and fails closed instead of falling back to
 another environment value. New manager-owned directory components are created

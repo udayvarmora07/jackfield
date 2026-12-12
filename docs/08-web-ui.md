@@ -1,8 +1,8 @@
-# Web UI — Jackfield
+# Web UI — Sneck
 
 **Version 0.12.1**
 
-**AI manifest**: The GUI of Jackfield is a **local web UI** (browser frontend + Python stdlib backend). It replaces the former GTK4 GUI. This doc is the single source of truth for the web UI: how it runs, what endpoints exist, and how the frontend is structured. Do not re-read source to answer questions this doc already answers.
+**AI manifest**: The GUI of Sneck is a **local web UI** (browser frontend + Python stdlib backend). It replaces the former GTK4 GUI. This doc is the single source of truth for the web UI: how it runs, what endpoints exist, and how the frontend is structured. Do not re-read source to answer questions this doc already answers.
 
 ## 2026-11-17 compatibility follow-ups
 
@@ -366,7 +366,7 @@ python3 desktop_launcher.py --plain         # force the default browser
 python3 desktop_launcher.py --print-only    # show what would happen, exit
 ```
 
-It refuses any non-loopback `--host`, and `jackfield webui` stays the supported
+It refuses any non-loopback `--host`, and `sneck webui` stays the supported
 entry point; the launcher never replaces it. Both it and the harness resolve
 Chromium through `launcher_security.trusted_executable()`, so an unsafe PATH
 match is skipped rather than executed. The harness leaves Chrome's renderer
@@ -981,9 +981,9 @@ Trash & backups. Full archives cover manager data.
 
 **[NOTE] Frontend file map.** `index.html` hosts the shell, remaining
 in-document screens and dialogs. `app.js` is a 20-line bootstrap: it checks
-the scripts loaded, then mounts the root app that `Jackfield.compose()` builds
-and `Jackfield.install()` completes. `state.js` provides shared state and
-actions, and the feature registry (`Jackfield.feature`, `compose`,
+the scripts loaded, then mounts the root app that `Sneck.compose()` builds
+and `Sneck.install()` completes. `state.js` provides shared state and
+actions, and the feature registry (`Sneck.feature`, `compose`,
 `register`). The root app is the union of the features' data, computed,
 watch and methods, and a name defined by two features throws at start-up.
 Eight feature files own the behaviour, one per area: `table.js` (the Skills

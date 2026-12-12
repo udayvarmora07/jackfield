@@ -1,4 +1,4 @@
-# Architecture — Jackfield
+# Architecture — Sneck
 
 **Version 0.7.1**
 
@@ -7,7 +7,7 @@
 ## Repo map
 
 ```text
-jackfield/
+sneck/
   skillsmgr/
     __init__.py      # __version__ = "1.1.0"
     __main__.py      # entry: python3 -m skillsmgr -> cli.main()
@@ -183,7 +183,7 @@ jackfield/
 
 ## Data-dir resolution
 
-**[SPEC]** `data_dir()` = `$JACKFIELD_DATA` -> `$XDG_DATA_HOME` -> `~/.local/share`, then appends `jackfield`, or the pre-rename `skills-manager` when only that one exists (kept in place, never moved). `$SKILLS_MANAGER_DATA` is still read when `$JACKFIELD_DATA` is unset. The selected base and appended manager root are canonicalized and must be trusted writable directories; unsafe roots fail closed. Newly created manager components use owner-only permissions. Subdirs: `skills/`, `trash/`, `templates/`, `backups/`, `snapshots/`, and `evals/` (created lazily only when eval run results are recorded); `db_path()` = `data_dir()/skills-manager.db`.
+**[SPEC]** `data_dir()` = `$SNECK_DATA` -> `$XDG_DATA_HOME` -> `~/.local/share`, then appends `sneck`, or the newest earlier folder (`jackfield`, then `skills-manager`) when `sneck` does not exist (kept in place, never moved, copied or renamed). `$JACKFIELD_DATA`, then `$SKILLS_MANAGER_DATA`, are still read when `$SNECK_DATA` is unset. The selected base and appended manager root are canonicalized and must be trusted writable directories; unsafe roots fail closed. Newly created manager components use owner-only permissions. Subdirs: `skills/`, `trash/`, `templates/`, `backups/`, `snapshots/`, and `evals/` (created lazily only when eval run results are recorded); `db_path()` = `data_dir()/skills-manager.db`.
 
 **[NOTE]** Eval run workspaces live at `evals/<name>-workspace/iteration-N/…`, deliberately outside `skills/`, so the skill scan, `doctor` orphan detection, archive export, and the SQLite index never treat run data as skill data. See @docs/ADR-003-registry-bridge-and-eval-harness.md.
 

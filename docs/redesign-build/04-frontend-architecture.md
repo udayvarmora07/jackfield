@@ -64,7 +64,7 @@ remaining rules use canonical tokens and keep their stylesheet order.
 **[SPEC]** Load order: `preferences.js` (in `<head>`) → vendor Vue →
 markdown-it → `domain.js` → `model.js` → `state.js` → `router.js` → `ui-*.js` →
 `screen-*.js` → `palette.js` → tool bodies → `app.js`. A component file only
-calls `Jackfield.register(app => app.component(…))`; `app.js` runs the
+calls `Sneck.register(app => app.component(…))`; `app.js` runs the
 registrations after `createApp`, so order inside the `ui-`/`screen-` group does
 not matter.
 
@@ -150,7 +150,7 @@ match wins:
 | 3 | `unreadable` (Can't read) | The copy exists but cannot be read as text: broken link, unaddressable name, invalid UTF-8, read error (today's `BROKEN_WHY` cases) |
 | 4 | `version-1` / `version-2` | The readable copies split evenly between two `content_hash` values (no majority) and this copy holds the first / second |
 | 5 | `different` | A majority `content_hash` exists among readable copies in tracked places and this copy differs from it |
-| 6 | `off` | The file is switched off by Jackfield (`SKILL.md.disabled`) |
+| 6 | `off` | The file is switched off by Sneck (`SKILL.md.disabled`) |
 | 7 | `settings` (Off in settings) | Switched on, and the files declare it disabled (`disabled`, Claude Code’s `off`, OpenCode’s `deny`). A resolved `observed_setting` takes precedence over individual declarations. Conflicting OpenCode declarations are Unknown because cross-file merging is unverified. |
 | 8 | `unknown` | Switched on, but a settings source for this agent exists and could not be read or parsed (`status` not `ok`/`missing`/`unobserved`) |
 | 9 | `on` | Everything above was checked and passed |

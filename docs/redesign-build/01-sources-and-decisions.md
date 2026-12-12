@@ -14,10 +14,10 @@ questions that still need the maintainer are in
 
 | Record | Version | Notes |
 |---|---|---|
-| Design system artifact | v13, `lastChange` 2026-11-27 | Renamed to Jackfield; adds statuses Version 1, Version 2, Unknown, Working; SidePanel states Evenly split, Unknown, Working, Failed; Jackfield lockup in Navigation. Its `tokens.json` still says `"name": "Skills Manager"` (a label only; values are current) |
+| Design system artifact | v13, `lastChange` 2026-11-27 | Renamed to Sneck; adds statuses Version 1, Version 2, Unknown, Working; SidePanel states Evenly split, Unknown, Working, Failed; Sneck lockup in Navigation. Its `tokens.json` still says `"name": "Skills Manager"` (a label only; values are current) |
 | Canvas artifact | v58 | 50 approved boards: A01–A16 / D01–D16 and ATA-01…09 / ATD-01…09 |
 | `designs/final/` | Tracked v58 baseline in `4417012` | The board inventory records 50 sources, including four with normalized sample paths (ATA-07/08 and ATD-07/08). The 2026-11-27 comparison checked A01, A15, A16, ATA-01, ATA-05, D01 and ATD-09 by SHA-256. |
-| `ux-brief.md`, `design-brief.md`, `requirements.md` | 2026-11-24 + Agent tracking 2026-11-26 | Use the Jackfield name. `design-brief.md` still cites DS v11 for tracking; v13 supersedes it |
+| `ux-brief.md`, `design-brief.md`, `requirements.md` | 2026-11-24 + Agent tracking 2026-11-26 | Use the Sneck name. `design-brief.md` still cites DS v11 for tracking; v13 supersedes it |
 | `ui-progress.md` | Round 6 done | Title still says "Skills Manager" |
 | `branding/jackfield/kit/` | Committed (`8ba0bc8`) | Logo files and `GUIDELINES.md` |
 

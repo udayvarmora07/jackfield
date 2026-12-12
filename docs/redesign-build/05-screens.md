@@ -79,7 +79,7 @@ the user to another page.
 |---|---|---|---|---|---|
 | On | "Codex can use this skill." | On → Off | Turn off in Codex (Space) | "The file is renamed so Codex skips it. Nothing is deleted, and you can undo it." | `POST /api/skills/<n>/disable?scope=` |
 | Off | "Codex skips this skill." | Off → On | Turn on in Codex (Space) | "The file is renamed back…" | `POST …/enable?scope=` |
-| Off in settings | "The file is on, but Claude Code's own settings switch this skill off." | Off in settings → On | Open the settings file (Enter) | "Jackfield never changes agent settings files. Remove the line that turns it off, then refresh." | none (opens S6 / shows the path) |
+| Off in settings | "The file is on, but Claude Code's own settings switch this skill off." | Off in settings → On | Open the settings file (Enter) | "Sneck never changes agent settings files. Remove the line that turns it off, then refresh." | none (opens S6 / shows the path) |
 | Not here | "Codex doesn't have this skill yet." | Not here → On | Add to Codex (Space) | "A copy is made from Claude Code (12 lines, 1 extra file). You can undo it." | `POST /api/sync {name, from_scope, to_scopes:[codex]}` |
 | Different | "Codex has its own version. The other places share one." | Different → Same copy | Compare the two versions (Enter) | "You choose which version wins. Nothing changes until you confirm." | Compare view, then `POST /api/sync {…, force:true}` (replaced copy → Trash via `replaced_to_trash`) |
 | Can't read | "The file in Codex is damaged, so Codex may not load it." | Can't read → Readable | Preview a replacement (Enter) | "The replacement comes from Claude Code. The damaged file goes to Trash, so you can get it back." | `POST /api/sync {…, force:true}` |
@@ -247,7 +247,7 @@ keep the current selection visible.
 ## S8 · Trash & backups
 
 - **Route:** `#/trash` · **Boards:** A09/D09 · **Replaces:** Recovery.
-- **Content:** title + "Nothing Jackfield removes is gone for good until you
+- **Content:** title + "Nothing Sneck removes is gone for good until you
   empty the trash."; Trash · N (one list with origin place, Restore per row,
   Empty trash… quiet); Recent changes (Today and yesterday, from history, each
   undoable where the backend allows); Backups: Download a backup (size, last
@@ -326,7 +326,7 @@ visit. A read finishing after navigation cannot reopen the old review.
   it; when a choice is still needed the screen says "Choose a folder to continue."
   and the disabled button points at it. The field is called "Folder", not "Physical
   copy". An answer the app cannot use ("ai-bad-output") reads "The AI service
-  answered, but not with something Jackfield could use. Nothing was changed. Try
+  answered, but not with something Sneck could use. Nothing was changed. Try
   again, or choose a stronger model in Settings." with the raw reason in
   parentheses, and the message scrolls into view. The tool sidebar lists the AI
   group only while one of its pages is open; Advanced no longer needs to.
@@ -342,7 +342,7 @@ visit. A read finishing after navigation cannot reopen the old review.
   Light / Dark / Match my computer; Text size; Dates: 24 Nov 2026 / Nov 24, 2026
   / 2026-11-24, with "Saved"); AI connection (Address, Model, Status "We only say
   it works after a test answers.", Test the connection) — hidden when AI assist
-  is off; Upkeep (Re-read all skill folders; "Where Jackfield keeps its own
+  is off; Upkeep (Re-read all skill folders; "Where Sneck keeps its own
   data" + Copy the path).
 - **API:** `GET /api/ai/settings` and `POST /api/ai/settings` (save, `clear_key`), `POST /api/ai/test-connection`, Re-read =
   the existing refresh/rescan action.
@@ -380,7 +380,7 @@ description. Category and agent-name hits remain available in **Show all**.
   **Exists today** in the old look (`78cc21b`, option A); this build restyles it
   onto the system and moves its doorways to their designed places.
 - **S14 content:** breadcrumb Advanced / Settings / What to track; "Choose what
-  Jackfield shows. This only changes what you see here. Nothing on disk
+  Sneck shows. This only changes what you see here. Nothing on disk
   changes."; notices (first time, broken file + Reset to everything found,
   changed in another window + Reload); ListGrid Agents (Agent · Skills · Only
   here; "Only here" definition; Shared folder Automatic row; Add other agent;

@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/skillsmgr/webui/logo.svg" width="72" height="72" alt="">
 
-# Jackfield
+# Sneck
 
 **One place to inspect, sync and back up `SKILL.md` skills across your coding agents.**
 
@@ -29,7 +29,7 @@ No account, no telemetry, no runtime dependencies.
 
 </div>
 
-> **Names at a glance.** Jackfield was called Skills Manager until November 2026. GitHub repository: `udayvarmora07/jackfield` (old `skills-manager` links redirect). The command is `jackfield`; `skills-mgr` still works as an alias. The `skill-control-plane` distribution is available on PyPI (1.0.2); that release installs only the `skills-mgr` command, so use `skills-mgr` in the commands below until the next release ships as `jackfield`. The Python import package remains `skillsmgr`. An existing library in `~/.local/share/skills-manager` keeps working where it is.
+> **Names at a glance.** Sneck was called Jackfield until December 2026, and Skills Manager before that. GitHub repository: `udayvarmora07/jackfield` (old `skills-manager` links redirect). The command is `sneck`; `jackfield` and `skills-mgr` still work as aliases. The `skill-control-plane` distribution is available on PyPI (1.0.2); that release installs only the `skills-mgr` command, so use `skills-mgr` in the commands below until the next release ships with `sneck`. The Python import package remains `skillsmgr`. An existing library in `~/.local/share/jackfield` or `~/.local/share/skills-manager` keeps working where it is, and the older `JACKFIELD_*` and `SKILLS_MANAGER_*` variables are still read.
 
 ---
 
@@ -63,9 +63,9 @@ No account, no telemetry, no runtime dependencies.
 - **Skills fail silently.** A byte-order mark, an unquoted `:` in the frontmatter or a listing over the agent's budget can make an agent skip or truncate a skill. Nothing tells you.
 - **Mistakes are hard to undo.** A bad edit or a deleted folder has no history and no trash.
 
-Jackfield inventories copies in supported skill folders. It shows where they differ and flags what an agent may skip. Edits keep snapshots, and ordinary removals go to trash for recovery.
+Sneck inventories copies in supported skill folders. It shows where they differ and flags what an agent may skip. Edits keep snapshots, and ordinary removals go to trash for recovery.
 
-**How it relates to other tools.** [Vercel's `skills` CLI](https://github.com/vercel-labs/skills) installs and updates skills from a source into many agents. This project manages the copies you already have: it inspects them, compares them, keeps them in sync and recovers them. The two work together, and `jackfield install` can call the `skills` CLI for you.
+**How it relates to other tools.** [Vercel's `skills` CLI](https://github.com/vercel-labs/skills) installs and updates skills from a source into many agents. This project manages the copies you already have: it inspects them, compares them, keeps them in sync and recovers them. The two work together, and `sneck install` can call the `skills` CLI for you.
 
 ## Features
 
@@ -84,7 +84,7 @@ Jackfield inventories copies in supported skill folders. It shows where they dif
 
 ## Install
 
-PyPI installs the latest published version. Run `jackfield --version` and
+PyPI installs the latest published version. Run `sneck --version` and
 choose the matching GitHub tag for version-specific documentation. This guide
 also covers features in development on `main`.
 [Release history](https://github.com/udayvarmora07/jackfield/releases)
@@ -138,7 +138,7 @@ pip install skill-control-plane
 Check it works:
 
 ```bash
-jackfield --version
+sneck --version
 ```
 
 <details>
@@ -150,18 +150,18 @@ cd jackfield
 python3 -m skillsmgr --help   # nothing to install; stdlib only
 ```
 
-Anywhere this README says `jackfield`, you can use `python3 -m skillsmgr`.
+Anywhere this README says `sneck`, you can use `python3 -m skillsmgr`.
 
 </details>
 
 ## Quickstart
 
-Start by inventorying the folders and copies Jackfield can see. These
+Start by inventorying the folders and copies Sneck can see. These
 commands leave your skill files untouched.
 
 ```bash
-jackfield scopes
-jackfield list --scope all
+sneck scopes
+sneck list --scope all
 ```
 
 ### Try recovery with a sample skill
@@ -174,10 +174,10 @@ Linux and macOS:
 
 ```bash
 demo=$(mktemp -d)
-jackfield --data-dir "$demo" create demo-review -d "Reviews a sample change. Use when trying Jackfield." --body "Check the sample diff before approval."
-jackfield --data-dir "$demo" remove demo-review --trash
-jackfield --data-dir "$demo" restore demo-review
-jackfield --data-dir "$demo" view demo-review --raw
+sneck --data-dir "$demo" create demo-review -d "Reviews a sample change. Use when trying Sneck." --body "Check the sample diff before approval."
+sneck --data-dir "$demo" remove demo-review --trash
+sneck --data-dir "$demo" restore demo-review
+sneck --data-dir "$demo" view demo-review --raw
 ```
 
 Windows (PowerShell):
@@ -185,10 +185,10 @@ Windows (PowerShell):
 ```powershell
 $demo = Join-Path ([System.IO.Path]::GetTempPath()) ('skillsmgr-demo-' + [guid]::NewGuid())
 [void] [System.IO.Directory]::CreateDirectory($demo)
-jackfield --data-dir "$demo" create demo-review -d "Reviews a sample change. Use when trying Jackfield." --body "Check the sample diff before approval."
-jackfield --data-dir "$demo" remove demo-review --trash
-jackfield --data-dir "$demo" restore demo-review
-jackfield --data-dir "$demo" view demo-review --raw
+sneck --data-dir "$demo" create demo-review -d "Reviews a sample change. Use when trying Sneck." --body "Check the sample diff before approval."
+sneck --data-dir "$demo" remove demo-review --trash
+sneck --data-dir "$demo" restore demo-review
+sneck --data-dir "$demo" view demo-review --raw
 ```
 
 `--data-dir` selects the manager library for a command. Agent scopes still
@@ -199,7 +199,7 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 
 ## Core ideas in 60 seconds
 
-1. **The filesystem is the truth.** A skill is a folder holding `SKILL.md`. The manager's library lives at `~/.local/share/jackfield/skills/` by default. A SQLite file next to it is only a search index, and `jackfield db rebuild` regenerates it at any time.
+1. **The filesystem is the truth.** A skill is a folder holding `SKILL.md`. The manager's library lives at `~/.local/share/sneck/skills/` by default. A SQLite file next to it is only a search index, and `sneck db rebuild` regenerates it at any time.
 2. **Scopes are places.** `global` is the manager's own library. Every other scope is an agent's own skill folder, and the tool reads and writes it directly. See [Agent scopes](#agent-scopes).
 3. **Disabled means renamed.** Disabling turns `SKILL.md` into `SKILL.md.disabled` in place, so agents stop loading the skill and nothing is lost.
 4. **Nothing disappears.** `remove` moves a skill to trash, and `restore` brings it back. `--purge` is the only permanent delete.
@@ -210,7 +210,7 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 
 | Scope id | Folder | Read by |
 |---|---|---|
-| `global` (default) | `~/.local/share/jackfield/skills/` | the manager's own library |
+| `global` (default) | `~/.local/share/sneck/skills/` | the manager's own library |
 | `claude-code` | `~/.claude/skills` | Claude Code |
 | `codex` | `~/.codex/skills` | Codex |
 | `cursor` | `~/.cursor/skills` | Cursor |
@@ -220,16 +220,16 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 | `agents` | `~/.agents/skills` | Codex, Command Code, OpenCode and other tools that read the shared folder |
 | `all` | every scope above, merged | read-only combined view |
 
-Project-local folders (for example `<project>/.claude/skills`) appear as extra scopes when present. `jackfield scopes` lists what exists on your machine.
+Project-local folders (for example `<project>/.claude/skills`) appear as extra scopes when present. `sneck scopes` lists what exists on your machine.
 
 `list`, `view`, `search`, `doctor` and `stats` take `--scope`. `sync` copies between scopes, and `tokens` and `install` have their own `--scope` meanings. Details: [CLI reference](https://github.com/udayvarmora07/jackfield/blob/main/docs/03-cli-surface.md).
 
 ## The web UI
 
 ```bash
-jackfield webui                 # http://127.0.0.1:8765 and opens your browser
-jackfield webui --no-browser    # server only
-jackfield webui --port 9000     # another port
+sneck webui                 # http://127.0.0.1:8765 and opens your browser
+sneck webui --no-browser    # server only
+sneck webui --port 9000     # another port
 ```
 
 | Page | What you do there |
@@ -269,10 +269,10 @@ The same server is a JSON REST API for local scripts and editor extensions. Call
 <summary><b>Find and fix copies that drifted apart</b></summary>
 
 ```bash
-jackfield doctor --scope all                     # same-name skills in several places; flags differing descriptions
-jackfield doctor --hygiene --scope all           # also flags copies whose bodies differ (divergent-name)
-jackfield view deploy-staging --scope claude-code
-jackfield sync deploy-staging --from claude-code --to agents --force   # old copy is snapshotted first
+sneck doctor --scope all                     # same-name skills in several places; flags differing descriptions
+sneck doctor --hygiene --scope all           # also flags copies whose bodies differ (divergent-name)
+sneck view deploy-staging --scope claude-code
+sneck sync deploy-staging --from claude-code --to agents --force   # old copy is snapshotted first
 ```
 
 In the web UI, use **Skills** to inspect copies and **Needs attention** to review differences.
@@ -283,9 +283,9 @@ In the web UI, use **Skills** to inspect copies and **Needs attention** to revie
 <summary><b>Find out why an agent ignores a skill</b></summary>
 
 ```bash
-jackfield validate --all
-jackfield doctor --hygiene --scope all
-jackfield doctor --explain claude-code --project . --skill deploy-staging
+sneck validate --all
+sneck doctor --hygiene --scope all
+sneck doctor --explain claude-code --project . --skill deploy-staging
 ```
 
 The hygiene report covers frontmatter that agents' parsers silently drop, an estimate of the Claude Code and Codex skill listings against their budgets, files OpenCode would truncate, and `~/.agents/skills` entries Claude Code cannot see.
@@ -296,8 +296,8 @@ The hygiene report covers frontmatter that agents' parsers silently drop, an est
 <summary><b>Turn a skill off without deleting it</b></summary>
 
 ```bash
-jackfield disable deploy-staging     # SKILL.md -> SKILL.md.disabled
-jackfield enable  deploy-staging
+sneck disable deploy-staging     # SKILL.md -> SKILL.md.disabled
+sneck enable  deploy-staging
 ```
 
 On the command line `disable`/`enable` act on the manager library; turn a copy in an agent folder on or off from the web UI's Skills page.
@@ -308,12 +308,12 @@ On the command line `disable`/`enable` act on the manager library; turn a copy i
 <summary><b>Undo a removal or a bad edit</b></summary>
 
 ```bash
-jackfield remove deploy-staging      # goes to trash
-jackfield trash list
-jackfield restore deploy-staging
+sneck remove deploy-staging      # goes to trash
+sneck trash list
+sneck restore deploy-staging
 
-jackfield history deploy-staging     # lists retained snapshot ids
-jackfield restore deploy-staging --snapshot <ID>
+sneck history deploy-staging     # lists retained snapshot ids
+sneck restore deploy-staging --snapshot <ID>
 ```
 
 </details>
@@ -322,8 +322,8 @@ jackfield restore deploy-staging --snapshot <ID>
 <summary><b>Back up and move to another machine</b></summary>
 
 ```bash
-jackfield export --full --dest skills-backup.tar.gz   # skills + trash + templates
-jackfield import skills-backup.tar.gz --full          # on the other machine
+sneck export --full --dest skills-backup.tar.gz   # skills + trash + templates
+sneck import skills-backup.tar.gz --full          # on the other machine
 ```
 
 Archives are checked before anything is written: size limits, path traversal, links and a versioned manifest.
@@ -334,9 +334,9 @@ Archives are checked before anything is written: size limits, path traversal, li
 <summary><b>Update a skill safely from a folder</b></summary>
 
 ```bash
-jackfield update preview deploy-staging --from ./deploy-staging-v2   # diff + validation + risk, writes nothing
-jackfield update apply   deploy-staging <REVIEW_ID> --yes            # snapshot, then atomic swap
-jackfield update snapshots deploy-staging                            # rollback points
+sneck update preview deploy-staging --from ./deploy-staging-v2   # diff + validation + risk, writes nothing
+sneck update apply   deploy-staging <REVIEW_ID> --yes            # snapshot, then atomic swap
+sneck update snapshots deploy-staging                            # rollback points
 ```
 
 </details>
@@ -345,15 +345,15 @@ jackfield update snapshots deploy-staging                            # rollback 
 <summary><b>Install from the skills.sh registry with a review step</b></summary>
 
 ```bash
-jackfield install --search "react native"
-jackfield install --fetch vercel-labs/skills/find-skills --json        # download + review, nothing installed
-jackfield install --fetch --review <REVIEW_ID> --trust-confirmed       # commit exactly what you reviewed
+sneck install --search "react native"
+sneck install --fetch vercel-labs/skills/find-skills --json        # download + review, nothing installed
+sneck install --fetch --review <REVIEW_ID> --trust-confirmed       # commit exactly what you reviewed
 ```
 
 Or hand off to the `skills` CLI, previewing first:
 
 ```bash
-jackfield install vercel-labs/agent-skills --dry-run
+sneck install vercel-labs/agent-skills --dry-run
 ```
 
 Background and limits: [ADR-005](https://github.com/udayvarmora07/jackfield/blob/main/docs/ADR-005-registry-network-and-provenance.md).
@@ -363,7 +363,7 @@ Background and limits: [ADR-005](https://github.com/udayvarmora07/jackfield/blob
 <details>
 <summary><b>Lint skills in CI</b></summary>
 
-A copy-paste pull-request check built on `jackfield validate --path`: [docs/36-skill-ci-recipe-2026-11-08.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/36-skill-ci-recipe-2026-11-08.md).
+A copy-paste pull-request check built on `sneck validate --path`: [docs/36-skill-ci-recipe-2026-11-08.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/36-skill-ci-recipe-2026-11-08.md).
 
 </details>
 
@@ -373,8 +373,8 @@ A copy-paste pull-request check built on `jackfield validate --path`: [docs/36-s
 Put an [`evals/evals.json`](https://agentskills.io/skill-creation/evaluating-skills) inside the skill, then:
 
 ```bash
-jackfield validate deploy-staging --evals
-jackfield validate deploy-staging --evals-run runs.json   # grades with/without-skill outputs
+sneck validate deploy-staging --evals
+sneck validate deploy-staging --evals-run runs.json   # grades with/without-skill outputs
 ```
 
 Scores are written as files under the data directory. They are advisory and never block an install or edit. See [ADR-003](https://github.com/udayvarmora07/jackfield/blob/main/docs/ADR-003-registry-bridge-and-eval-harness.md).
@@ -394,7 +394,7 @@ Guard rails: environment-variable keys take precedence, and a stored key is neve
 From the CLI or CI (estimate by default; `--run` sends):
 
 ```bash
-jackfield ai trigger-test --scope claude-code --saved --json
+sneck ai trigger-test --scope claude-code --saved --json
 ```
 
 Details: [AI CLI/CI contract](https://github.com/udayvarmora07/jackfield/blob/main/docs/42-ai-cli-ci-2026-11-09.md) and [AI features research](https://github.com/udayvarmora07/jackfield/blob/main/docs/39-ai-features-research-and-catalogue-2026-11-09.md).
@@ -416,7 +416,7 @@ Network traffic happens **only** in these cases:
 
 | When | Where it goes | What is sent |
 |---|---|---|
-| You browse, search or fetch from the registry | `https://skills.sh` only; other hosts and redirects are refused | The query or skill id, plus `JACKFIELD_REGISTRY_TOKEN` / `VERCEL_OIDC_TOKEN` if you set one |
+| You browse, search or fetch from the registry | `https://skills.sh` only; other hosts and redirects are refused | The query or skill id, plus `SNECK_REGISTRY_TOKEN` / `VERCEL_OIDC_TOKEN` if you set one |
 | You run a package install (`install SOURCE` without `--dry-run`/`--preview`) | Whatever `npx`/`pnpm`/`yarn`/`bunx skills add` contacts | Decided by that tool, not by this one |
 | You turn on AI assist and run a check | The provider and endpoint you configured | The prompts, skill names and descriptions (and, for some checks, skill bodies) that the check shows you in estimate mode |
 | You opt into the SkillSpector scan (`--external-scan`) | `api.osv.dev`, from SkillSpector | Declared dependency names |
@@ -428,7 +428,7 @@ Network traffic happens **only** in these cases:
 ## How it works
 
 ```text
- jackfield (CLI)        web UI (Vue, vendored)
+ sneck (CLI)        web UI (Vue, vendored)
         │                       │  JSON over 127.0.0.1
         └───────────┬───────────┘
                     ▼
@@ -442,7 +442,7 @@ Network traffic happens **only** in these cases:
    SQLite index (rebuildable cache, never authoritative)
 ```
 
-- **Data directory:** `$JACKFIELD_DATA` → `$XDG_DATA_HOME` → `~/.local/share`, then `/jackfield` (a pre-rename `/skills-manager` is used in place; `$SKILLS_MANAGER_DATA` is still read). It holds `skills/`, `trash/`, `backups/`, `templates/`, `snapshots/` and the index. Unsafe roots (shared or world-writable) are refused. `--data-dir PATH` overrides the location for one command.
+- **Data directory:** `$SNECK_DATA` → `$XDG_DATA_HOME` → `~/.local/share`, then `/sneck` (an existing `/jackfield` or pre-rename `/skills-manager` is used in place and never moved; `$JACKFIELD_DATA` and `$SKILLS_MANAGER_DATA` are still read, in that order). It holds `skills/`, `trash/`, `backups/`, `templates/`, `snapshots/` and the index. Unsafe roots (shared or world-writable) are refused. `--data-dir PATH` overrides the location for one command.
 - **Locking:** a CLI process and a web UI process on the same data directory exclude each other through advisory file locks.
 - **Safety:** every skill name is validated before it becomes a path, and every path is checked to stay inside its root. Uploads and archives are size-bounded. Skill text is escaped everywhere it is displayed.
 
@@ -453,7 +453,7 @@ Deeper reading: [architecture](https://github.com/udayvarmora07/jackfield/blob/m
 <details>
 <summary><b>"unsafe data root: … is writable by another user"</b></summary>
 
-The data root (the base folder: `$JACKFIELD_DATA`, or `~/.local/share`
+The data root (the base folder: `$SNECK_DATA`, or `~/.local/share`
 by default) must not be writable by other users. Run the exact command the
 message prints, for example:
 
@@ -469,7 +469,7 @@ chmod 700 ~/.local/share
 The SQLite index is a cache. Rebuild it from the files:
 
 ```bash
-jackfield db resync     # or: jackfield db rebuild
+sneck db resync     # or: sneck db rebuild
 ```
 
 </details>
@@ -485,7 +485,7 @@ Use `http://127.0.0.1:<port>` or `http://localhost:<port>` with the port the ser
 <summary><b>Port 8765 is already in use</b></summary>
 
 ```bash
-jackfield webui --port 9000
+sneck webui --port 9000
 ```
 
 </details>
@@ -523,7 +523,7 @@ No, unless you use one of the opt-in features listed in [what leaves your machin
 | Know what changed in each release | [CHANGELOG.md](https://github.com/udayvarmora07/jackfield/blob/main/CHANGELOG.md) |
 | Work on the code with an AI agent | [AGENTS.md](https://github.com/udayvarmora07/jackfield/blob/main/AGENTS.md) and [docs/SESSION-CONTEXT.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/SESSION-CONTEXT.md) |
 
-An agent-facing management skill ships inside the package at `skillsmgr/examples/jackfield-management/`. Copy it into your agent's skills folder to let the agent drive this tool with preview-first, approval-gated steps.
+An agent-facing management skill ships inside the package at `skillsmgr/examples/sneck-management/`. Copy it into your agent's skills folder to let the agent drive this tool with preview-first, approval-gated steps.
 
 ## Contributing
 
