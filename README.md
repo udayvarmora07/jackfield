@@ -6,10 +6,10 @@
 
 **One place to inspect, sync and back up `SKILL.md` skills across your coding agents.**
 
-A local CLI and web UI for Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Command Code and anything that reads `~/.agents/skills`.
+A local CLI and web UI for Claude Code, Codex, Grok Build (formerly Cursor), OpenCode, Gemini CLI, Command Code and anything that reads `~/.agents/skills`.
 No account, no telemetry, no runtime dependencies.
 
-<img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/claude-code.svg" width="28" height="28" alt="Claude Code" title="Claude Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/codex.svg" width="28" height="28" alt="Codex" title="Codex"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor.svg" width="28" height="28" alt="Cursor" title="Cursor"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode.svg" width="28" height="28" alt="OpenCode" title="OpenCode"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/gemini.svg" width="28" height="28" alt="Gemini CLI" title="Gemini CLI"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/commandcode.svg" width="28" height="28" alt="Command Code" title="Command Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/agents.svg" width="28" height="28" alt="Agent Skills (~/.agents/skills)" title="Agent Skills (~/.agents/skills)">
+<img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/claude-code.svg" width="28" height="28" alt="Claude Code" title="Claude Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/codex.svg" width="28" height="28" alt="Codex" title="Codex"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor.svg" width="28" height="28" alt="Grok Build (formerly Cursor)" title="Grok Build (formerly Cursor)"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode.svg" width="28" height="28" alt="OpenCode" title="OpenCode"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/gemini.svg" width="28" height="28" alt="Gemini CLI" title="Gemini CLI"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/commandcode.svg" width="28" height="28" alt="Command Code" title="Command Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/agents.svg" width="28" height="28" alt="Agent Skills (~/.agents/skills)" title="Agent Skills (~/.agents/skills)">
 
 [![CI](https://github.com/udayvarmora07/jackfield/actions/workflows/ci.yml/badge.svg)](https://github.com/udayvarmora07/jackfield/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/skill-control-plane.svg)](https://pypi.org/project/skill-control-plane/)
@@ -213,7 +213,7 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 | `global` (default) | `~/.local/share/sneck/skills/` | the manager's own library |
 | `claude-code` | `~/.claude/skills` | Claude Code |
 | `codex` | `~/.codex/skills` | Codex |
-| `cursor` | `~/.cursor/skills` | Cursor |
+| `cursor` | `~/.cursor/skills` | Grok Build (formerly Cursor) |
 | `opencode` | `~/.config/opencode/skills` | OpenCode |
 | `gemini` | `~/.gemini/skills` | Gemini CLI |
 | `commandcode` | `~/.commandcode/skills` | Command Code |

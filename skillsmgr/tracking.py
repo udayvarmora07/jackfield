@@ -16,6 +16,7 @@ import stat
 from pathlib import Path
 
 from . import effective, paths, scopes
+from .agents import formerly
 from .atomic_io import atomic_write_text, mutation_lock
 from .clock import stamp
 from .context import active_store, bound_scope_overlay
@@ -532,7 +533,7 @@ def _known_agent_row(agent: scopes.Scope, view: TrackingView, folders: _FolderNa
     status, names = folders.count(agent.id, agent.base, recursive=agent.recursive)
     reads = _folders_read(agent.id, view.tracked, view.shared)
     return {
-        "id": agent.id, "name": agent.label, "kind": "known", "tracked": tracked,
+        "id": agent.id, "name": agent.label, "formerly": formerly(agent.id), "kind": "known", "tracked": tracked,
         **_folder_facts(status, names, display_path(agent.base)),
         "only_here": folders.only_here(agent.id) if tracked else None,
         "folders_read": reads,
@@ -743,6 +744,11 @@ def check_folder(data_dir: Path, store_skills_dir: Path, data: dict) -> dict:
 
 
 
+def _takes_label(custom: dict, before: dict | None, known_labels: dict[str, str]) -> bool:
+    """A name saved before a built-in agent took it must not block other saves."""
+    return custom["name"].lower() in known_labels and (before is None or before["name"] != custom["name"])
+
+
 def _validate_against(new: dict, current: dict, current_state: str, store_skills_dir: Path) -> None:
     known_labels = {a.label.lower(): a.label for a in known_agents()}
     known_labels.update({SHARED_LABEL.lower(): SHARED_LABEL, GLOBAL_LABEL.lower(): GLOBAL_LABEL})
@@ -752,13 +758,13 @@ def _validate_against(new: dict, current: dict, current_state: str, store_skills
     view = TrackingView(new, "ok")
     for custom in new["custom_agents"]:
         lowered = custom["name"].lower()
-        if lowered in known_labels:
-            raise StoreError(f"The name {custom['name']} is already used by {known_labels[lowered]}.")
+        before = old_customs.get(custom["id"])
+        _need(not _takes_label(custom, before, known_labels),
+              f"The name {custom['name']} is already used by {known_labels.get(lowered)}.")
         if lowered in names:
             raise StoreError(f"The name {custom['name']} is already used by another agent.")
         names[lowered] = custom["id"]
         path = expand_path(custom["folder"])
-        before = old_customs.get(custom["id"])
         changed = before is None or before["folder"] != custom["folder"]
         if changed:
             problems = _agent_folder_problems(path, {**new, "custom_agents": [

@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import paths
-from .agents import home_skill_folders
+from .agents import formerly, home_skill_folders
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
 from .frontmatter import parse_frontmatter
@@ -421,6 +421,7 @@ def list_scopes(
             {
                 "id": s.id,
                 "label": s.label,
+                "formerly": formerly(s.id),
                 "path": str(s.base),
                 "physical_root": str(root_discovery.resolved_root(s)),
                 "kind": s.kind,

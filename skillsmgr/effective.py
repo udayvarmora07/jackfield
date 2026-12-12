@@ -3,7 +3,7 @@
 Precedence rows cite sources recorded in
 ``docs/12-agent-root-discovery-2026-09-08.md`` (refreshed from
 ``docs/34-agent-skill-loading-research-2026-11-07.md``). An undocumented order
-(Cursor) or unknown consumer is reported as such, never guessed.
+(Grok Build) or unknown consumer is reported as such, never guessed.
 
 A ``disabled`` document (``SKILL.md.disabled``) is invisible to consumers.
 """
@@ -121,8 +121,8 @@ CONSUMERS: dict[str, dict] = {
         ),
     },
     "cursor": {
-        "label": "Cursor",
-        "source": "https://cursor.com/docs/skills",
+        "label": "Grok Build (formerly Cursor)",
+        "source": "https://docs.grok.com/build/agents-window/skills",
         "policy": "undocumented",
         "tiers": (
             {"id": "user", "label": "User (~/.cursor/skills)", "roots": ({"scope": "cursor"},)},
@@ -141,8 +141,10 @@ CONSUMERS: dict[str, dict] = {
             },
         ),
         "notes": (
-            "Cursor documents nested/project scoping and startup discovery but no "
+            "Grok Build documents nested/project scoping and startup discovery but no "
             "same-name order across roots, so no winner is derived",
+            "these are the app's folders; its terminal (grok) also reads ~/.grok/skills "
+            "and project .grok/skills, which are not read here",
         ),
     },
     "opencode": {

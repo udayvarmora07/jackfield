@@ -228,7 +228,7 @@
                     <label class="trk-choice"><input type="checkbox" class="sm-check" :id="'trk-' + a.id" :checked="a.tracked" :disabled="trackLastAgent(a)" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = a.tracked; if (!busy) trackToggle(a, !a.tracked)" :aria-labelledby="'trk-nm-' + a.id" :aria-describedby="'trk-st-' + a.id + ' trk-n-' + a.id + ' trk-o-' + a.id"></label>
                     <logo :agent="agentMark(a.id, a.name)" size="xs"></logo>
                     <label class="trk-id" :for="'trk-' + a.id">
-                      <span class="trk-name"><b :id="'trk-nm-' + a.id">{{ a.name }}</b><span v-if="a.kind === 'custom'" class="trk-chip quiet">Custom</span><span v-if="trackIsNew(a)" class="trk-chip">New</span></span>
+                      <span class="trk-name"><b :id="'trk-nm-' + a.id">{{ a.name }}</b><span v-if="a.formerly" class="trk-chip quiet">formerly {{ a.formerly }}</span><span v-if="a.kind === 'custom'" class="trk-chip quiet">Custom</span><span v-if="trackIsNew(a)" class="trk-chip">New</span></span>
                       <span class="trk-status" :id="'trk-st-' + a.id"><span :class="{ 'trk-word': a.tracked && a.folder_status === 'ok' && !trackLastAgent(a) }">{{ trackLastAgent(a) ? 'At least one agent stays tracked.' : trackStatus(a) }}</span><span v-if="a.folder_status === 'ok'" class="trk-phone-count"><span class="trk-sep" v-if="!a.tracked || trackLastAgent(a)"> · </span>{{ trackCounts(a) }}</span></span>
                     </label>
                     <span class="trk-num" :id="'trk-n-' + a.id">{{ a.folder_status === 'ok' && a.skill_count != null ? fmt(a.skill_count) : '–' }}<span class="sr-only"> skills</span></span>

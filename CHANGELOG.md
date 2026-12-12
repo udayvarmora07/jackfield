@@ -13,6 +13,10 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - New logo and blue in the web UI, in light and dark. Error boxes and issue notes no longer have a coloured
   stripe down one side; they start with the word Problem or Check.
 - The bundled management skill is now `skillsmgr/examples/sneck-management/`.
+- Cursor is shown as Grok Build, its name since 2026-11-30, with "formerly Cursor" where there is room. Gemini is
+  shown as Gemini CLI. The scope ids `cursor` and `gemini`, the folders and everything saved under them stay the same.
+- For Gemini CLI, `doctor --explain` names the `.agents/skills` copy as the winner over `.gemini/skills` at the
+  same level, as Google documents, instead of reporting a tie.
 
 ### Added
 

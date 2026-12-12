@@ -402,7 +402,7 @@ appears only while a tracked agent reads it, and project scopes come from
 start-up folder. So `/api/scopes`, `/api/stats`, `/api/skills`, `/api/search`,
 `/api/tokens`, batch, sync and the per-skill read/write/toggle/trash routes all
 filter or refuse on the server; an untracked agent is refused in plain words
-("Cursor isn't tracked. Track it in What to track…"). `/api/workspaces` drops
+("Grok Build isn't tracked. Track it in What to track…"). `/api/workspaces` drops
 the adapter records of untracked built-in agents. A missing file means "track
 everything found" (with the start-up folder as the one project when it holds a
 project skill folder that isn't a built-in root), which is exactly the

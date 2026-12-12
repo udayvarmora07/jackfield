@@ -42,7 +42,7 @@ window.Jackfield.register((app) => {
     computed: {
       /* The places a first scan reads, by name. The folder paths are not listed: the server resolves them
        * (a configured Claude directory, for one), and nothing here may claim progress the app cannot see. */
-      scanPlaces() { return ["Claude Code", "Codex", "OpenCode", "Cursor", "Gemini", "Command Code", "Shared folder"]; },
+      scanPlaces() { return ["Claude Code", "Codex", "OpenCode", "Grok Build", "Gemini CLI", "Command Code", "Shared folder"]; },
       sorts: () => SORTS,
       sortLabel() { return SORTS.find((option) => option.id === this.sort)?.label; },
       filtered() {
@@ -460,7 +460,7 @@ window.Jackfield.register((app) => {
                     @focus="focusRow = -1; focusCol = ai + 1" @keydown="keyGrid($event, null, agent, -1, ai + 1)"
                     @click="menu = menu === agent.id ? null : agent.id"><svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                   <div v-if="menu === agent.id">
-                    <p class="jf-menu-head"><strong>{{ agent.name }}</strong><small>{{ plural(agent.count, 'skill') }}</small></p>
+                    <p class="jf-menu-head"><strong>{{ agent.name }}</strong><small v-if="agent.formerly">formerly {{ agent.formerly }}</small><small>{{ plural(agent.count, 'skill') }}</small></p>
                     <p v-if="agent.kind === 'shared'">{{ sharedReaderText }}</p>
                     <template v-else-if="agent.kind !== 'project'">
                       <button type="button" :disabled="busy || !agent.canStop" @click="trackingAction('stop', agent.id)">Stop tracking {{ agent.name }}…</button>

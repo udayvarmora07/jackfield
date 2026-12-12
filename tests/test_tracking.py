@@ -124,6 +124,24 @@ class TestDefaultsChangeNothing(TrackingServerCase):
         self.assertEqual(report["newly_found"], [])
         self.assertFalse((self.store.data_dir / "tracking.json").exists(), "a GET must never write")
 
+    def test_renamed_agents_keep_their_ids_and_folders(self):
+        rows = {a["id"]: (a["name"], a["formerly"], a["folder"]) for a in self.get("/api/tracking")["agents"]}
+        self.assertEqual(rows["cursor"], ("Grok Build", "Cursor", "~/.cursor/skills"))
+        self.assertEqual(rows["gemini"], ("Gemini CLI", "", "~/.gemini/skills"))
+        scope = next(s for s in self.get("/api/scopes") if s["id"] == "cursor")
+        self.assertEqual((scope["label"], scope["formerly"]), ("Grok Build", "Cursor"))
+
+    def test_choices_saved_under_the_old_names_still_apply(self):
+        """A file written before the rename holds only ids."""
+        doc = tracking.default_document()
+        doc.update(revision=3)
+        doc["agents"].update(chosen=True, tracked=["cursor"], seen=["claude-code", "cursor", "gemini"], count_projects={"cursor": False})
+        (self.store.data_dir / "tracking.json").write_text(json.dumps(doc), encoding="utf-8")
+        report = self.get("/api/tracking")
+        self.assertEqual((report["file"]["state"], report["tracked"], report["newly_found"]), ("ok", ["cursor"], []))
+        self.assertIn("cursor", self.scope_ids())
+        self.assertNotIn("gemini", self.scope_ids())
+
     def test_also_reads_names_other_agents(self):
         report = self.get("/api/tracking")
         cursor = next(a for a in report["agents"] if a["id"] == "cursor")
@@ -148,7 +166,7 @@ class TestStopTracking(TrackingServerCase):
         before = sorted(p.name for p in (self.home / ".cursor/skills").iterdir())
         status, body = self.call("GET", "/api/skills?scope=cursor")
         self.assertEqual(status, 400)
-        self.assertIn("Cursor isn't tracked", body["error"])
+        self.assertIn("Grok Build isn't tracked", body["error"])
         status, body = self.call("POST", "/api/skills?scope=cursor", {"name": "new-one", "description": "x"})
         self.assertEqual(status, 400, body)
         status, body = self.call("POST", "/api/skills/alpha/disable?scope=cursor")
@@ -156,7 +174,7 @@ class TestStopTracking(TrackingServerCase):
         status, body = self.call("POST", "/api/sync", {"name": "alpha", "from_scope": "claude-code",
                                                          "to_scopes": ["cursor"]})
         self.assertEqual(body["synced"], [], body)
-        self.assertIn("Cursor isn't tracked", body["skipped"][0]["reason"])
+        self.assertIn("Grok Build isn't tracked", body["skipped"][0]["reason"])
         self.assertEqual(sorted(p.name for p in (self.home / ".cursor/skills").iterdir()), before)
 
     def test_cli_view_is_unchanged(self):
@@ -329,9 +347,24 @@ class TestCustomAgents(TrackingServerCase):
             self.assertIn(message, body["error"])
 
     def test_name_taken_in_any_case(self):
-        status, body = self.add_kilo(name="cursor")
+        status, body = self.add_kilo(name="grok build")
         self.assertEqual(status, 400)
-        self.assertIn("already used by Cursor", body["error"])
+        self.assertIn("already used by Grok Build", body["error"])
+
+    def test_names_saved_before_a_built_in_agent_took_them_keep_working(self):
+        """Grok Build and Gemini CLI became built-in labels on 2026-12-13."""
+        for name in ("Grok Build", "Gemini CLI"):
+            with self.subTest(name=name):
+                path = self.store.data_dir / "tracking.json"
+                doc = tracking.default_document()
+                doc.update(revision=1, custom_agents=[{"id": "custom-kilo", "name": name, "folder": "~/.kilo/skills"}])
+                doc["agents"].update(chosen=True, tracked=["claude-code", "custom-kilo"])
+                path.write_text(json.dumps(doc), encoding="utf-8")
+                report, doc = self.settings()
+                self.assertIn("custom-kilo", self.scope_ids())
+                doc["tool_groups"]["ai-assist"] = False
+                saved = self.put(doc)
+                self.assertEqual(saved["settings"]["custom_agents"][0]["name"], name)
 
     def test_link_out_of_home_counts_as_outside(self):
         outside = self.root / "outside-skills"
@@ -426,7 +459,7 @@ class TestProjectsAndNotices(TrackingServerCase):
             (self.home / ".kilo/skills/kilo-one/SKILL.md").chmod(0o644)
         self.track_only("claude-code")
         body = self.call("POST", "/api/tracking/check-folder", {"path": "~/.cursor/skills", "purpose": "agent"})[1]
-        self.assertIn("Track Cursor instead", body["problems"][0]["message"])
+        self.assertIn("Track Grok Build instead", body["problems"][0]["message"])
 
     def test_new_agent_notice_until_seen(self):
         # Agents found when the user first chooses count as seen: no notice.
