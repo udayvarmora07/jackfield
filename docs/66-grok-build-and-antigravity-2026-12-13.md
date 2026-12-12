@@ -81,7 +81,7 @@ Sources: [skills](https://antigravity.google/docs/skills), [customization discov
 
 **[SPEC]** The folders and the order are unchanged: built-in, extension, home, project, from lowest to highest. At the same level, `.agents/skills` beats `.gemini/skills` ([source](https://geminicli.com/docs/cli/skills/)).
 
-**[NOTE]** docs/34 already recorded the same-level rule, but the `gemini` row in `skillsmgr/effective.py` still says no order is recorded and reports a tie. That row is wrong and needs the same correction.
+**[NOTE]** docs/34 already recorded the same-level rule, but the `gemini` row in `skillsmgr/effective.py` said no order was recorded and reported a tie. Corrected on 2026-12-13: each level is now two steps, `.agents/skills` first.
 
 ## What the app gets wrong today
 

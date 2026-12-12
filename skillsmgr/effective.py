@@ -386,24 +386,24 @@ CONSUMERS: dict[str, dict] = {
     },
     "gemini": {
         "label": "Gemini CLI",
-        "source": "https://geminicli.com/docs/cli/using-agent-skills/",
+        "source": "https://geminicli.com/docs/cli/skills/",
         "policy": "ordered",
         "standalone_document": True,
         "tiers": (
             {
-                "id": "workspace",
-                "label": "Workspace",
-                "roots": ({"rel": ".gemini/skills"}, {"rel": ".agents/skills"}),
-                "note": "both workspace roots are documented with no recorded order "
-                "between them, so a same-tier tie is reported as ambiguous",
+                "id": "workspace-agents",
+                "label": "Workspace (.agents/skills)",
+                "roots": ({"rel": ".agents/skills"},),
+                "note": "within the workspace, .agents/skills takes precedence over .gemini/skills",
             },
+            {"id": "workspace", "label": "Workspace (.gemini/skills)", "roots": ({"rel": ".gemini/skills"},)},
             {
-                "id": "user",
-                "label": "User",
-                "roots": ({"scope": "gemini"}, {"scope": "agents"}),
-                "note": "the ~/.agents/skills alias is documented alongside "
-                "~/.gemini/skills with no recorded order between them",
+                "id": "user-agents",
+                "label": "User (~/.agents/skills)",
+                "roots": ({"scope": "agents"},),
+                "note": "within the user folders, ~/.agents/skills takes precedence over ~/.gemini/skills",
             },
+            {"id": "user", "label": "User (~/.gemini/skills)", "roots": ({"scope": "gemini"},)},
             {
                 "id": "extension",
                 "label": "Extension",
@@ -417,7 +417,8 @@ CONSUMERS: dict[str, dict] = {
                 "note": "bundled skills are not on the paths read here",
             },
         ),
-        "notes": "documented order, lowest to highest: built-in < extension < user < workspace",
+        "notes": "documented order, lowest to highest: built-in < extension < user < workspace; "
+        "within user and workspace, .agents/skills beats .gemini/skills",
     },
     "commandcode": {
         "label": "Command Code",

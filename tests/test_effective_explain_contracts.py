@@ -230,7 +230,7 @@ class TestClaudeTripleAndBothLoad(ExplainCase):
         self.assertIn("provisional", " ".join(report["warnings"]))
 
 
-class TestGeminiTieAndUndocumentedConsumers(ExplainCase):
+class TestGeminiOrderAndUndocumentedConsumers(ExplainCase):
     def test_standalone_gemini_skill_uses_document_name_and_location(self):
         target = self.project / ".gemini/skills/SKILL.md"
         target.parent.mkdir(parents=True)
@@ -260,15 +260,22 @@ class TestGeminiTieAndUndocumentedConsumers(ExplainCase):
         self.assertNotIn("SYNTHETIC PRIVATE DESCRIPTION", json.dumps(report))
         self.assertEqual(self.winner_path(report, "visible-standalone"), str(visible))
 
-    def test_documented_workspace_tie_is_ambiguous_not_a_guess(self):
-        self.project_skill(".gemini/skills", description="a")
-        self.project_skill(".agents/skills", description="b")
-        report = self.explain("gemini")
-        entry = report["skills"]["deploy"]
-        self.assertEqual(entry["resolution"], "ambiguous")
-        self.assertIsNone(entry["winner"])
-        self.assertEqual(len(entry["candidates"]), 2)
-        self.assertEqual(report["resolution"], "ambiguous")
+    def test_gemini_prefers_the_agents_folder_at_each_level(self):
+        """https://geminicli.com/docs/cli/skills/ ("Precedence and aliases")."""
+        for place, winner_tier in ((self.home_skill, "user-agents"), (self.project_skill, "workspace-agents")):
+            with self.subTest(tier=winner_tier):
+                gemini = place(".gemini/skills", description="a")
+                shared = place(".agents/skills", description="b")
+                report = self.explain("gemini")
+                entry = report["skills"]["deploy"]
+                self.assertEqual((entry["resolution"], entry["winner_tier"]), ("resolved", winner_tier))
+                self.assertEqual(self.winner_path(report), str(shared))
+                self.assertIn(str(gemini), [item["path"] for item in entry["shadowed"]])
+
+    def test_gemini_workspace_folder_beats_the_shared_home_folder(self):
+        workspace = self.project_skill(".gemini/skills", description="workspace")
+        self.home_skill(".agents/skills", description="home")
+        self.assertEqual(self.winner_path(self.explain("gemini")), str(workspace))
 
     def test_workspace_beats_user(self):
         workspace = self.project_skill(".gemini/skills", description="workspace")

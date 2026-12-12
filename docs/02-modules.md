@@ -543,7 +543,8 @@ six-way order (project `.commandcode/` > project `.agents/` > user
 `~/.commandcode/` > user `~/.agents/` > extras > bundled), `codex` an explicit
 no-merge policy (so `policy: "no-merge"` elects no winner and reports every
 copy), `claude-code` personal > project with nested copies both loading,
-`gemini` built-in < extension < user < workspace, and `opencode` built-in <
+`gemini` built-in < extension < user < workspace with `.agents/skills` above
+`.gemini/skills` at the same level, and `opencode` built-in <
 `.claude/skills` < `.agents/skills` < `~/.config/opencode/skills` < project
 `.opencode/skills` < explicit `skills` config (its config tier is unobservable,
 so a lower win is provisional; the earlier "no documented order" row was

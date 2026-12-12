@@ -401,7 +401,8 @@ stays `unresolved`. Consumers with a recorded precedence row: `commandcode`
 (six-way order), `codex` (explicit no-merge, so no winner is elected),
 `claude-code` (personal > project for the conflict pair, with nested copies
 reported under `also_loads` because they both load), `gemini` (built-in <
-extension < user < workspace, same-tier ties reported as `ambiguous`),
+extension < user < workspace; at the same level `.agents/skills` beats
+`.gemini/skills`),
 `opencode` (built-in < `.claude/skills` < `.agents/skills` <
 `~/.config/opencode/skills` < project `.opencode/skills` < explicit `skills`
 config; the config tier is unobservable here, so a lower win is provisional),
