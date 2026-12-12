@@ -7,6 +7,13 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-13 — Grok Build and Antigravity research
+
+**[NOTE]** Cited note added: @docs/66-grok-build-and-antigravity-2026-12-13.md. Cursor is now Grok Build and still reads
+`~/.cursor/skills`. Antigravity's personal folder is `~/.gemini/config/skills`, which the app does not scan yet. No
+behaviour changed; labels and the Antigravity column wait for the maintainer. Branch `claude/agents-grok-antigravity`,
+cut from `claude/rename-sneck-2d0088`; not pushed.
+
 ## 2026-12-13 — Jackfield → Sneck rename in the code
 
 **[NOTE]** Done on branch `claude/rename-sneck-2d0088`, cut from `main`; not pushed. The public name is now Sneck.
