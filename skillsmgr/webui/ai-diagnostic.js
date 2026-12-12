@@ -36,9 +36,9 @@
   ];
   const STOPPED_EARLY = /^(read truncated|the nested-root search stopped|a standalone)/;
   const NOT_CHECKED = {
-    "project-outside-managed-roots": "That folder is outside the folders Jackfield checks from this page, so nothing was checked. Leave the project path empty to check your personal folders.",
+    "project-outside-managed-roots": "That folder is outside the folders Sneck checks from this page, so nothing was checked. Leave the project path empty to check your personal folders.",
     "missing-project": "There is no folder at that project path, so nothing was checked.",
-    "unknown-consumer": "Jackfield has no documented rules for this agent, so it doesn’t guess which copy comes first.",
+    "unknown-consumer": "Sneck has no documented rules for this agent, so it doesn’t guess which copy comes first.",
   };
   function discoveryLines(report, name) {
     if (NOT_CHECKED[report.resolution]) return [NOT_CHECKED[report.resolution]];
@@ -51,12 +51,12 @@
         (entry.shadowed?.length ? " The other copies with this name come after it." : ""),
       ambiguous: () => `${agent} would find ${entry.candidates.length} copies named ${name} at the same level, and its rules don’t say which comes first.`,
       "no-merge": () => `${agent} keeps skills with the same name apart, so none replaces another.`,
-      "undocumented-precedence": () => `${agent} doesn’t say which copy comes first when two share a name, so Jackfield doesn’t pick one.`,
+      "undocumented-precedence": () => `${agent} doesn’t say which copy comes first when two share a name, so Sneck doesn’t pick one.`,
       "both-load-only": () => `${agent} loads a copy from a nested folder. Its rules don’t rank it against other copies.`,
     };
     const lines = [answers[entry?.resolution]?.() ||
       `${agent}’s documented folders hold no copy of ${name} it can load.` + (skipped ? " The copies found are switched off or can’t be read." : "")];
-    if (report.unobservable_tiers?.length) lines.push(`${agent} also reads folders Jackfield can’t see, so a copy there could change this.`);
+    if (report.unobservable_tiers?.length) lines.push(`${agent} also reads folders Sneck can’t see, so a copy there could change this.`);
     if ((report.warnings || []).some((warning) => STOPPED_EARLY.test(warning))) lines.push("Part of the check couldn’t be completed, so there may be copies it didn’t count.");
     return lines;
   }
@@ -72,7 +72,7 @@
       canRequest() { return !!this.prompt.trim(); },
       entry() { return this.report?.skills?.[this.copy.name]; },
       discovery() { return this.report ? discoveryLines(this.report, this.copy.name) : []; },
-      /* Paths outside Jackfield's data folder arrive redacted: show the listed copy of the winning
+      /* Paths outside Sneck's data folder arrive redacted: show the listed copy of the winning
        * scope when there is exactly one, and nothing otherwise. */
       winnerPath() {
         const winner = this.entry?.winner;

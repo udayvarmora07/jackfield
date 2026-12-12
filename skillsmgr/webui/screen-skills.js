@@ -348,13 +348,13 @@ window.Jackfield.register((app) => {
         <section v-if="!loaded && loading" class="jf-skills-card jf-skills-scanning" aria-busy="true">
           <div role="status" class="jf-scan-head"><span class="sm-ring" aria-hidden="true"></span><h2>Looking for your agents…</h2></div>
           <div class="jf-scan-body"><p>Checking the usual skill folder of each coding agent. This takes a few seconds.</p>
-            <ul class="jf-scan-places" aria-label="Where Jackfield is looking"><li v-for="name in scanPlaces" :key="name">{{ name }}</li></ul>
+            <ul class="jf-scan-places" aria-label="Where Sneck is looking"><li v-for="name in scanPlaces" :key="name">{{ name }}</li></ul>
             <p class="jf-scan-note">Only reading. Nothing on disk changes.</p>
             <jf-placeholder></jf-placeholder>
           </div>
         </section>
         <section v-else-if="loaded && firstLaunch" class="jf-skills-empty jf-skills-welcome">
-          <p>Welcome to Jackfield</p><h2>Found <template v-if="agentTotal">{{ plural(agentTotal, 'agent') }} and </template>{{ plural(rows.length, 'skill') }}</h2>
+          <svg class="jf-face" viewBox="0 0 256 256" aria-hidden="true"><use href="#sneck-awake"></use></svg><p>Welcome to Sneck</p><h2>Found <template v-if="agentTotal">{{ plural(agentTotal, 'agent') }} and </template>{{ plural(rows.length, 'skill') }}</h2>
           <div v-for="agent in agents" :key="agent.id" class="jf-welcome-agent">
             <jf-agent :agent="{...agent, path: ''}"></jf-agent><span>{{ plural(agent.count, 'skill') }}</span>
             <span class="jf-welcome-path" :title="agent.path">{{ agent.path }}</span>
@@ -373,7 +373,7 @@ window.Jackfield.register((app) => {
           </template>
           <template v-else>
             <h2>No agent skills found yet</h2>
-            <p>Jackfield looked in the usual places and found no skill folders. If your agent keeps skills somewhere else, add that folder.</p>
+            <p>Sneck looked in the usual places and found no skill folders. If your agent keeps skills somewhere else, add that folder.</p>
             <div v-if="lookedIn.length" class="jf-looked"><h3>Where we looked</h3><ul><li v-for="folder in lookedIn" :key="folder" translate="no">{{ folder }}</li></ul></div>
             <div class="jf-hero-actions"><a href="#/settings/tracking/add-agent" class="sm-btn sm-btn--accent sm-btn--page">Add a folder</a>
               <button type="button" class="sm-btn sm-btn--page" @click="$emit('refresh')">Look again</button></div>

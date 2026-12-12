@@ -2,23 +2,19 @@
    system.css, plus the table, reader and panel screens. */
 #app.sm-root { font-size: inherit; }
 
-.brand svg { display: none; flex: none; }
-.brand .brand-lockup { width: 125px; height: 30px; }
+.brand { color: var(--ink); }
+.brand svg { display: none; flex: none; fill: currentColor; }
+.brand .brand-lockup { width: 115px; height: 30px; }
 .brand .brand-symbol { width: 30px; height: 30px; }
-.brand .brand-lockup.jf-l,
-:root[data-theme="dark"] .brand .brand-lockup.jf-d { display: block; }
-:root[data-theme="dark"] .brand .brand-lockup.jf-l { display: none; }
+.brand .brand-lockup { display: block; }
 
 /* Keep the wordmark on screens with enough room for the navigation. */
 @media (min-width: 601px) and (max-width: 740px), (max-width: 359px) {
-  .brand .brand-lockup.jf-l,
-  :root[data-theme="dark"] .brand .brand-lockup.jf-d { display: none; }
-  .brand .brand-symbol.jf-l,
-  :root[data-theme="dark"] .brand .brand-symbol.jf-d { display: block; }
-  :root[data-theme="dark"] .brand .brand-symbol.jf-l { display: none; }
+  .brand .brand-lockup { display: none; }
+  .brand .brand-symbol { display: block; }
 }
 @media (min-width: 360px) and (max-width: 600px) {
-  .brand .brand-lockup { width: 121px; height: 29px; }
+  .brand .brand-lockup { width: 111px; height: 29px; }
 }
 
 .logo .agm { width: 56%; height: 56%; }
@@ -948,3 +944,10 @@
 @media (max-width: 600px) {
   #app .jf-skills-hero .sm-btn { min-height: var(--touch); }
 }
+
+/* The Sneck face: awake on the welcome card, asleep beside an empty Trash. Decoration only;
+   the words beside it carry the meaning, and it never sits on the status squares. */
+.jf-face { display: block; flex: none; width: 48px; height: 48px; }
+.jf-skills-welcome .jf-face { margin: 0 0 12px; }
+.jf-trash-message { display: flex; align-items: center; gap: 12px; }
+.jf-trash-message .jf-face { width: 40px; height: 40px; }

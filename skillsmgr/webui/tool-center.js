@@ -89,7 +89,7 @@
   };
   /* Plain words for the common findings: label, sentence, action. Anything else shows its own title. */
   const FINDING_WORDS = {
-    'unreadable-document': ['Can’t read', 'Jackfield can’t read this file cleanly, so agents may skip it.', 'Fix it'],
+    'unreadable-document': ['Can’t read', 'Sneck can’t read this file cleanly, so agents may skip it.', 'Fix it'],
     validation: ['Invalid', 'It has errors against the skill format.', 'Fix it'],
     'activation-description': ['Description', 'Its description is short, vague or says nothing about when to use it, so agents may pick it less often.', 'Improve it'],
     'divergent-name': ['Different', 'Its copies don’t match each other.', 'Compare copies'],
@@ -791,7 +791,7 @@
       </template>
       <template v-else-if="page==='doctor'">
         <h1 class="h1" id="h1" tabindex="-1">{{toolName}}</h1>
-        <p class="lede">Check the library index and skill folders for problems: its index, its own data, and the skill documents and settings Jackfield can read. It changes nothing.</p>
+        <p class="lede">Check the library index and skill folders for problems: its index, its own data, and the skill documents and settings Sneck can read. It changes nothing.</p>
         <p class="sr-only" role="status"><template v-if="doctorSummary">Doctor results ready. {{doctorSummary.index.text}}.<template v-if="doctorSummary.partial"> Some checks could not be completed.</template></template></p>
         <section class="card tp-panel tp-doctor-card" :aria-label="doctorSummary ? 'Doctor results' : 'Doctor'">
           <header class="tp-panel-h">
@@ -1257,7 +1257,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               <p v-if="documentComparison.changed_count>documentComparison.changed.length" class="tp-fine">Only the first {{documentComparison.changed.length}} changed documents are shown.</p>
               <p v-if="documentComparison.unobserved_count" class="tp-fine">{{fmtN(documentComparison.unobserved_count)}} saved entries were not observed in this scan. Their current state is unknown.</p>
             </template>
-            <p v-if="documentScan&&documentScan.partial" class="tp-fine">Jackfield could not finish all checks. The saved baseline cannot be updated.</p>
+            <p v-if="documentScan&&documentScan.partial" class="tp-fine">Sneck could not finish all checks. The saved baseline cannot be updated.</p>
             <div class="tp-acts">
               <button v-if="documentComparison.status==='other-context'" type="button" class="btn btn-line" :disabled="!canSaveDocumentBaseline" @click="saveDocumentBaseline(true)">Replace baseline for this context</button>
               <button v-else type="button" class="btn btn-line" :disabled="!canSaveDocumentBaseline" @click="saveDocumentBaseline()">{{documentBaseline?'Update baseline with this scan':'Save browser baseline'}}</button>
@@ -1339,11 +1339,11 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               <td role="cell"><span class="tp-cell-label">Actually loaded: </span><span class="pill off">Unknown</span></td>
             </tr></tbody>
           </table>
-          <div class="card tp-mini"><h2 class="tp-eyebrow">Why “Unknown”?</h2><p class="tp-big">Only the agent itself knows which skills it loaded in a session. Jackfield reads folders and settings, so it says what it saw and never guesses the rest.</p></div>
+          <div class="card tp-mini"><h2 class="tp-eyebrow">Why “Unknown”?</h2><p class="tp-big">Only the agent itself knows which skills it loaded in a session. Sneck reads folders and settings, so it says what it saw and never guesses the rest.</p></div>
         </template>
         <p v-else-if="!loading.workspace" class="tp-acts"><button type="button" class="sm-btn" @click="loadWorkspace">Retry workspaces</button></p>
         <details class="tp-more tp-options">
-          <summary>Details: the rules Jackfield follows for each agent</summary>
+          <summary>Details: the rules Sneck follows for each agent</summary>
           <div class="tp-options-body">
             <template v-if="workspace">
           <section class="card tp-panel discovery-evidence" aria-labelledby="tp-discovery-h">

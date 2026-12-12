@@ -1,4 +1,4 @@
-/* Jackfield — component classes. Reads tokens.css custom properties only. */
+/* Sneck — component classes. Reads tokens.css custom properties only. */
 .sm-root{background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:14px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .sm-root a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
 .sm-root button:focus-visible,.sm-root a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -219,7 +219,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 .sm-skel{display:block;border-radius:6px;background:var(--raise);border:1px solid var(--line-subtle)}
 
 
-/* v13 (2026-11-27): Evenly split, Unknown and Working statuses; the Jackfield lockup in Navigation. */
+/* v13 (2026-11-27): Evenly split, Unknown and Working statuses; the Sneck lockup in Navigation. */
 .is-version-1{color:var(--warn)}.is-version-1 .sm-mk{width:8px;height:8px;background:var(--warn-mark);transform:rotate(45deg);border-radius:1.5px}
 .is-version-2{color:var(--warn)}.is-version-2 .sm-mk{width:8px;height:8px;border:1.5px solid var(--warn-mark);transform:rotate(45deg);border-radius:1.5px}
 .is-unknown{color:var(--mute)}.is-unknown .sm-mk::before{content:"?";position:absolute;left:0;top:-2px;width:9px;text-align:center;font:700 12px/12px var(--font-sans);color:var(--mute)}

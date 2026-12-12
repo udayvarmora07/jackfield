@@ -1,4 +1,4 @@
-/* Jackfield — pure data model (no DOM, no network).
+/* Sneck — pure data model (no DOM, no network).
  *
  * Turns the API's observations into the vocabulary the new interface speaks:
  * agents, skills, copies, status, problems. Nothing here asserts more than the
@@ -64,9 +64,9 @@
   const BROKEN_WHY = {
     linked: ["Linked outside its folder", "This is a shortcut to a folder outside the agent's skills folder. The app does not follow it, so a write could never land somewhere unexpected.", "Copy the real folder into the skills folder instead of linking it."],
     unaddressable: ["Unusual folder name", "The app cannot address this entry using its supported skill names. Agent loading is not checked.", "Rename the folder to lowercase words joined by hyphens."],
-    invalid: ["Can't be read", "The app cannot parse this skill's document. Agent loading is not checked.", "Replace it with a working copy, or repair the top of the file by hand: it starts with a line of three dashes, then name: and description: lines, then three dashes again. Jackfield looks again when you come back."],
+    invalid: ["Can't be read", "The app cannot parse this skill's document. Agent loading is not checked.", "Replace it with a working copy, or repair the top of the file by hand: it starts with a line of three dashes, then name: and description: lines, then three dashes again. Sneck looks again when you come back."],
     undecodable: ["Not readable text", "The file is not saved as UTF-8 text. This screen offers manual repair because text Undo cannot restore its original bytes.", "Keep a copy of the original file, then open it in a text editor and save it as UTF-8."],
-    malformed: ["Can't be read", "The app cannot parse this skill's document. Agent loading is not checked.", "Replace it with a working copy, or repair the top of the file by hand: it starts with a line of three dashes, then name: and description: lines, then three dashes again. Jackfield looks again when you come back."],
+    malformed: ["Can't be read", "The app cannot parse this skill's document. Agent loading is not checked.", "Replace it with a working copy, or repair the top of the file by hand: it starts with a line of three dashes, then name: and description: lines, then three dashes again. Sneck looks again when you come back."],
   };
 
   function copyOf(record) {
@@ -657,7 +657,7 @@
   const toolIds = Object.freeze(toolItems.map((item) => item.id));
   const toolById = new Map(toolItems.map((item) => [item.id, item]));
   const trackingTool = Object.freeze({ id: "tracking", name: "What to track",
-    text: "Choose which agents, project folders and tool groups Jackfield shows." });
+    text: "Choose which agents, project folders and tool groups Sneck shows." });
   const advancedGroup = (key, label, text, sections) => Object.freeze({ key, label, text,
     sections: Object.freeze(sections.map(([heading, items]) => Object.freeze({ label: heading, items: Object.freeze(items) }))),
   });
@@ -682,7 +682,7 @@
       ["Shorten", toolsById("ai-concise", "ai-budget")],
       ["Find conflicts", toolsById("ai-conflicts", "ai-overlap", "ai-explain")],
     ]),
-    advancedGroup("settings", "Settings", "Manage Jackfield and choose what it shows.", [
+    advancedGroup("settings", "Settings", "Manage Sneck and choose what it shows.", [
       ["", [listed("settings", "Theme, text size, number format, index maintenance and the AI service.", "security scanner"), trackingTool]],
     ]),
   ]);

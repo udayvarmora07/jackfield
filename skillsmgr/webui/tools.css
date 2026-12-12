@@ -259,9 +259,15 @@
   .v2-tools.page .tp-bullets a { display: inline-flex; align-items: center; min-height: var(--touch); }
 }
 
-.tp-issue { padding-left: 12px; border-left: 3px solid var(--line); font-size: var(--fs-ui); }
-.tp-issue.bad { border-left-color: var(--bad); color: var(--bad); }
-.tp-issue.warn { border-left-color: var(--warn-line); color: var(--warn); }
+/* Issue notes and tool errors are plain tinted boxes. The word at the start says what kind of
+   note it is, so colour is never the only sign. */
+.tp-issue { padding: 8px 12px; border-radius: var(--radius-xs); background: var(--raise); font-size: var(--fs-ui); }
+.tp-issue.bad { background: var(--bad-soft); color: var(--bad); }
+.tp-issue.warn { background: var(--warn-soft); color: var(--warn); }
+.tp-issue.bad::before, .tp-issue.warn::before, .v2-tool-error::before { margin-inline-end: 6px; font-weight: 650; }
+.tp-issue.bad::before { content: "Problem:"; }
+.tp-issue.warn::before { content: "Check:"; }
+.v2-tool-error::before { content: "Problem:"; }
 .tp-issue .tp-mono { overflow-wrap: anywhere; }
 .tp-diff span { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tp-diff .meta { color: var(--ink-2); }
@@ -273,7 +279,7 @@
 .v2-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn-mark); animation: tp-pulse 1.2s ease-in-out infinite; }
 @keyframes tp-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .v2-dot { animation: none; } .tp-drop { transition: none; } }
-.v2-tool-error { margin: 0 0 20px; padding: 12px 16px; border-left: 3px solid var(--bad); border-radius: var(--radius-xs); background: var(--bad-soft); color: var(--bad); font-size: var(--fs-ui); }
+.v2-tool-error { margin: 0 0 20px; padding: 12px 16px; border-radius: var(--radius-xs); background: var(--bad-soft); color: var(--bad); font-size: var(--fs-ui); }
 .v2-tool-error p + p { margin-top: 8px; }
 
 /* Recovery page embed */

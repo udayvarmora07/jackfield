@@ -536,7 +536,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       aiErrorText(e) {
         const raw = (e && e.message) || String(e);
         if (e && e.code === "ai-bad-output") {
-          return `The AI service answered, but not with something Jackfield could use. Nothing was changed. Try again, or choose a stronger model in Settings. (${raw.charAt(0).toUpperCase() + raw.slice(1).replace(/\.$/, "")}.)`;
+          return `The AI service answered, but not with something Sneck could use. Nothing was changed. Try again, or choose a stronger model in Settings. (${raw.charAt(0).toUpperCase() + raw.slice(1).replace(/\.$/, "")}.)`;
         }
         return raw;
       },

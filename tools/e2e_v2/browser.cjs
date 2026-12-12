@@ -1164,7 +1164,7 @@ async function takeStyleSnapshot(page, label) {
         assert.deepEqual(fs.readFileSync(targetCompanion), notes);
         assert(!fs.existsSync(file('.config/opencode', name)), 'unselected place should remain empty');
 
-        const changedNotes = Buffer.from('Edited outside Jackfield after Save.\n');
+        const changedNotes = Buffer.from('Edited outside Sneck after Save.\n');
         if (changeAfterSave) fs.writeFileSync(targetCompanion, changedNotes);
         await undo.click();
         if (changeAfterSave) {
@@ -1919,7 +1919,7 @@ async function takeStyleSnapshot(page, label) {
       await panel.waitFor();
       await page.keyboard.press('Escape');
       await panel.waitFor({state:'hidden'});
-      assert(await page.getByRole('link', {name:'Jackfield home'}).isVisible());
+      assert(await page.getByRole('link', {name:'Sneck home'}).isVisible());
     } finally { await page.setViewportSize(DESKTOP); }
   });
   await test('Skill history follows navigation and ignores an older response', async () => {
@@ -2225,7 +2225,7 @@ async function takeStyleSnapshot(page, label) {
     await page.setViewportSize(PHONE);
     try {
       await openAttention();
-      assert.equal(await page.locator('a.brand').getAttribute('aria-label'), 'Jackfield home');
+      assert.equal(await page.locator('a.brand').getAttribute('aria-label'), 'Sneck home');
       const issues = await attention.getByRole('navigation', {name:'Problems'}).getByRole('button').allTextContents();
       assert(issues.length > 1);
       assert.equal(new Set(issues).size, issues.length);
@@ -3609,7 +3609,7 @@ async function takeStyleSnapshot(page, label) {
         for (const bad of ['action', 'place']) {
           malformed = bad;
           await preview.click();
-          await section.getByRole('alert').filter({hasText:'Jackfield could not read the backup preview.'}).waitFor();
+          await section.getByRole('alert').filter({hasText:'Sneck could not read the backup preview.'}).waitFor();
           assert.equal(await section.getByRole('button', {name:'Load backup',exact:true}).count(), 0);
           await section.getByText('backup-preview-safety.tar.gz', {exact:true}).waitFor();
           assert(await preview.isEnabled());
@@ -3743,7 +3743,7 @@ async function takeStyleSnapshot(page, label) {
       await load.waitFor();
       const commitResponse = () => page.waitForResponse(response => isImport(response.request()) &&
         !!new URL(response.url()).searchParams.get('plan_id'));
-      const external = Buffer.concat([original, Buffer.from('\nCreated outside Jackfield after preview.\n')]);
+      const external = Buffer.concat([original, Buffer.from('\nCreated outside Sneck after preview.\n')]);
       fs.mkdirSync(path.dirname(installed));
       fs.writeFileSync(installed, external);
       try {
@@ -4469,7 +4469,7 @@ async function takeStyleSnapshot(page, label) {
     try {
       await go('advanced/quality');
       await page.locator('summary', {hasText:'Project, document changes and more checks'}).click();
-      await page.getByText('Jackfield could not finish all checks. The saved baseline cannot be updated.').waitFor();
+      await page.getByText('Sneck could not finish all checks. The saved baseline cannot be updated.').waitFor();
       assert(await page.getByRole('button', {name:'Save browser baseline'}).isDisabled());
       await page.getByRole('button', {name:'Statistics', exact:true}).click();
       await page.getByText('Estimated from text length. The available space can vary.').waitFor();
@@ -5994,7 +5994,7 @@ async function takeStyleSnapshot(page, label) {
           try {
             if (method === 'keyboard') { await undo.focus(); await page.keyboard.press('Enter'); } else await undo.click();
             if (delayUndo) {
-              const destination = page.getByRole('link', {name:'Jackfield home'});
+              const destination = page.getByRole('link', {name:'Sneck home'});
               await destination.focus();
               releaseUndo();
               await page.getByRole('button', {name:/code-review in Codex: On/i}).waitFor();
@@ -6902,7 +6902,7 @@ async function takeStyleSnapshot(page, label) {
       await panel.getByRole('button', {name:'Send and prepare proposal', exact:true}).click();
       const alert = panel.getByRole('alert').filter({hasText:'Nothing was changed'});
       await alert.waitFor();
-      assert.match(await alert.innerText(), /not with something Jackfield could use\. Nothing was changed\. Try again, or choose a stronger model in Settings\. \(Model returned no proposed body\.\)/);
+      assert.match(await alert.innerText(), /not with something Sneck could use\. Nothing was changed\. Try again, or choose a stronger model in Settings\. \(Model returned no proposed body\.\)/);
       const box = await alert.boundingBox();
       const view = page.viewportSize();
       assert(box && box.y >= 0 && box.y + box.height <= view.height, 'the message must be on screen: ' + JSON.stringify(box));

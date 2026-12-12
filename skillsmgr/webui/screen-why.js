@@ -11,7 +11,7 @@
   const rows = [
     { id: "found", label: "Found", help: "There is a {name} folder with a SKILL.md." },
     { id: "readable", label: "Readable", help: "The file is plain text with a name and description." },
-    { id: "on", label: "Switched on", help: "Not turned off in Jackfield." },
+    { id: "on", label: "Switched on", help: "Not turned off in Sneck." },
     { id: "settings", label: "Settings allow it", help: "The agent’s own settings don’t turn it off." },
     { id: "loaded", label: "Actually loaded", help: "The agent really picked it up." },
   ];

@@ -70,7 +70,7 @@ function panelWords(selection) {
       : "The file is on, but " + name + "’s own settings switch this skill off.";
     return { ...result, line,
       after: "On", afterStatus: "on", primary: "Show the settings file", key: "Enter",
-      what: "Jackfield never changes agent settings files. Remove the line that turns it off, then refresh." };
+      what: "Sneck never changes agent settings files. Remove the line that turns it off, then refresh." };
   }
   if (status === "different" && source && copy && writable && tableWritable(copy)) {
     const line = selection.groups.length === 2 && selection.groups[1].length === 1

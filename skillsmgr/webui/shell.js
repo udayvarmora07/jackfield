@@ -134,7 +134,7 @@ Jack.feature({
 
     friendly(msg) {
       let s = String(msg || "Something went wrong.");
-      if (/invalid archive|not a gzip|ReadError|zipfile/i.test(s)) return "That file is not a backup archive. Choose a .tar.gz, .tar or .zip file made by Jackfield.";
+      if (/invalid archive|not a gzip|ReadError|zipfile/i.test(s)) return "That file is not a backup archive. Choose a .tar.gz, .tar or .zip file made by Sneck.";
       if (/not valid UTF-8/i.test(s)) return "One of the copies is not saved as UTF-8 text. Keep a copy of the original file, then open it in a text editor and save it as UTF-8 before editing it here.";
       if (/traceback|(?:UnicodeDecode|Recursion|Permission|FileNotFound|Operational)Error|\[Errno \d+\]/i.test(s)) return "The operation could not be completed. Refresh and try again; check that the skill files are readable and writable.";
       return s.replace(/(?:\/[^\s'":]+)+\/([^\s'":/]+)/g, "$1").replace(/\s*\(byte 0x[0-9a-f]+ at offset \d+\)/i, "");
@@ -178,7 +178,7 @@ Jack.feature({
     },
     updatePageTitle() {
       const missing = this.m && this.route.page === "skill" && !this.skill;
-      document.title = (missing ? "Page not found" : Router.title(this.route)) + " · Jackfield";
+      document.title = (missing ? "Page not found" : Router.title(this.route)) + " · Sneck";
     },
     changeRoute(next) {
       if (next.href === this.route.href) { Router.replace(next.href); return; }

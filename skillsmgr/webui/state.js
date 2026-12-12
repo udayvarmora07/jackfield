@@ -43,7 +43,7 @@
   const planResult = (result) => result.results || [];
   const assertResult = (result) => {
     const failure = planResult(result).find((item) => item.status !== "ok");
-    if (failure) throw new Error(failure.error || "Jackfield could not finish the change.");
+    if (failure) throw new Error(failure.error || "Sneck could not finish the change.");
   };
   function unconfirmed(message, cause) {
     return Object.assign(new Error(message, { cause }), { verify: true });
@@ -122,7 +122,7 @@
     } catch (error) {
       if (copiesMade.length) throw error;
       const failed = await restoreAvailable(app, [...recovery.values()]);
-      if (failed || executeStarted) throw unconfirmed("Jackfield couldn’t confirm which folders changed. Refresh files and check Trash for previous copies.", error);
+      if (failed || executeStarted) throw unconfirmed("Sneck couldn’t confirm which folders changed. Refresh files and check Trash for previous copies.", error);
       throw error;
     }
   }
@@ -165,7 +165,7 @@
       const out = {};
       for (const feature of features) {
         for (const [key, value] of Object.entries(feature[kind] || {})) {
-          if (key in out) throw new Error(`Jackfield: ${kind} "${key}" is defined by two features`);
+          if (key in out) throw new Error(`Sneck: ${kind} "${key}" is defined by two features`);
           out[key] = value;
         }
       }
@@ -176,7 +176,7 @@
         const out = {};
         for (const feature of features) {
           for (const [key, value] of Object.entries(feature.data ? feature.data.call(this) : {})) {
-            if (key in out) throw new Error(`Jackfield: data "${key}" is defined by two features`);
+            if (key in out) throw new Error(`Sneck: data "${key}" is defined by two features`);
             out[key] = value;
           }
         }

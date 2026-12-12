@@ -184,13 +184,13 @@ Jack.feature({
       const canFix = !!option && (this.attentionPair || [option.source]).every((copy) => this.bodyReady(copy));
       const targets = (option?.targets || []).map((target) => ({ label: target.label, path: target.path }));
       const what = option ? "The replacement comes from " + option.source.label + ". The current folders go to Trash. The replacement includes the supporting files." +
-        replacementEffect(option.source, option.targets) : "Choose the version to keep. Jackfield moves the replaced folders to Trash.";
+        replacementEffect(option.source, option.targets) : "Choose the version to keep. Sneck moves the replaced folders to Trash.";
       const manual = fixed || options.length ? "" : copy?.record.decode_error
         ? "This file cannot be read as text. Open the skill for instructions to repair the file."
-        : "Jackfield can’t safely identify the folders to replace. Open the skill to check the copies.";
+        : "Sneck can’t safely identify the folders to replace. Open the skill to check the copies.";
       return { id: item.id, title: attentionTitle(item), status: fixed ? "on" : item.type,
         label: fixed ? "Fixed" : item.type === "split" ? "Two versions" : undefined,
-        line: fixed ? "Jackfield checked the new copies." : this.attentionLine(item),
+        line: fixed ? "Sneck checked the new copies." : this.attentionLine(item),
         agent, options: item.type === "unreadable" ? [] : options, sameText,
         selectedOption: option?.id, fixLabel: option?.fixLabel || "Choose a version first", what: manual || fixed ? "" : what,
         skillHref: Router.skillHref(item.name), fixed, skipped: this.attentionSkipped.includes(item.id),

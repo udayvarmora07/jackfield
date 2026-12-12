@@ -578,11 +578,11 @@ class ReleaseClaimContractTests(unittest.TestCase):
         self.assertTrue((ROOT / "LICENSE").read_text(encoding="utf-8"))
         self.assertIn("skills-mgr =", pyproject)
         self.assertIn('include = ["skillsmgr*"]', pyproject)
-        self.assertIn('authors = [{ name = "Jackfield contributors" }]', pyproject)
+        self.assertIn('authors = [{ name = "Sneck contributors" }]', pyproject)
         self.assertNotIn('name = "skills-manager"', pyproject.split("[project.urls]", 1)[0])
 
     def test_historical_and_internal_skills_manager_names_are_not_mass_replaced(self):
-        # The Jackfield rename changed the public names only. The
+        # The Sneck rename changed the public names only. The
         # pre-rename library folder, the backup format id, the index filename and
         # the threat-model document keep their names, so existing data, backups
         # and links keep working.
