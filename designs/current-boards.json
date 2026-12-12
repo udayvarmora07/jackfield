@@ -1,0 +1,535 @@
+{
+ "rule": "Build only from the current boards and the design system. If the app and a board disagree, the board wins until the board is changed.",
+ "canvas": "Sneck (claude.ai artifact 0ce7b823-264b-45fc-9db8-a59f02f5e8d0)",
+ "current": [
+  {
+   "id": "A03",
+   "title": "3 · Skills table · states",
+   "light": "A03-Skills-States.dc.html",
+   "dark": "D03-Skills-States.dc.html"
+  },
+  {
+   "id": "A04",
+   "title": "4 · S3 Skill page",
+   "light": "A04-Skill-Page.dc.html",
+   "dark": "D04-Skill-Page.dc.html"
+  },
+  {
+   "id": "A05",
+   "title": "5 · S4 Editor",
+   "light": "A05-Editor.dc.html",
+   "dark": "D05-Editor.dc.html"
+  },
+  {
+   "id": "A06",
+   "title": "6 · S5 New skill",
+   "light": "A06-New-Skill.dc.html",
+   "dark": "D06-New-Skill.dc.html"
+  },
+  {
+   "id": "A07",
+   "title": "7 · S6 Why isn’t it running?",
+   "light": "A07-Why-Not-Running.dc.html",
+   "dark": "D07-Why-Not-Running.dc.html"
+  },
+  {
+   "id": "A08",
+   "title": "8 · S7 Needs attention",
+   "light": "A08-Needs-Attention.dc.html",
+   "dark": "D08-Needs-Attention.dc.html"
+  },
+  {
+   "id": "A09",
+   "title": "9 · S8 Trash & backups",
+   "light": "A09-Trash-Backups.dc.html",
+   "dark": "D09-Trash-Backups.dc.html"
+  },
+  {
+   "id": "A13",
+   "title": "13 · S12 Search",
+   "light": "A13-Search.dc.html",
+   "dark": "D13-Search.dc.html"
+  },
+  {
+   "id": "A14",
+   "title": "14 · S13 Not found",
+   "light": "A14-Not-Found.dc.html",
+   "dark": "D14-Not-Found.dc.html"
+  },
+  {
+   "id": "A15",
+   "title": "15 · S2 side panel: evenly split, unknown, working, failed",
+   "light": "A15-Side-Panel-States.dc.html",
+   "dark": "D15-Side-Panel-States.dc.html"
+  },
+  {
+   "id": "A16",
+   "title": "16 · S1 first launch: Looking for your agents…",
+   "light": "A16-First-Launch.dc.html",
+   "dark": "D16-First-Launch.dc.html"
+  },
+  {
+   "id": "ATA-01",
+   "title": "1 · Skills table (S1+): column menus, project picker, Found Gemini",
+   "light": "ATA-01-Skills.dc.html",
+   "dark": "ATD-01-Skills.dc.html"
+  },
+  {
+   "id": "ATA-02",
+   "title": "2 · Skills table · phone: Manage agents",
+   "light": "ATA-02-Skills-Phone.dc.html",
+   "dark": "ATD-02-Skills-Phone.dc.html"
+  },
+  {
+   "id": "ATA-03",
+   "title": "3 · S9+ Advanced: switched-off groups absent",
+   "light": "ATA-03-Advanced.dc.html",
+   "dark": "ATD-03-Advanced.dc.html"
+  },
+  {
+   "id": "ATA-05",
+   "title": "5 · S14 What to track + S15 confirm + S17 details",
+   "light": "ATA-05-What-to-track.dc.html",
+   "dark": "ATD-05-What-to-track.dc.html"
+  },
+  {
+   "id": "ATA-06",
+   "title": "6 · What to track · phone",
+   "light": "ATA-06-What-to-track-Phone.dc.html",
+   "dark": "ATD-06-What-to-track-Phone.dc.html"
+  },
+  {
+   "id": "ATA-07",
+   "title": "7 · S16 Add other agent",
+   "light": "ATA-07-Add-agent.dc.html",
+   "dark": "ATD-07-Add-agent.dc.html"
+  },
+  {
+   "id": "ATA-08",
+   "title": "8 · S18 Add project folder",
+   "light": "ATA-08-Add-project.dc.html",
+   "dark": "ATD-08-Add-project.dc.html"
+  },
+  {
+   "id": "TA-01",
+   "title": "01 · Install",
+   "light": "TA-01-Install.dc.html",
+   "dark": "TD-01-Install.dc.html"
+  },
+  {
+   "id": "TA-02",
+   "title": "02 · Templates",
+   "light": "TA-02-Templates.dc.html",
+   "dark": "TD-02-Templates.dc.html"
+  },
+  {
+   "id": "TA-03",
+   "title": "03 · Profiles",
+   "light": "TA-03-Profiles.dc.html",
+   "dark": "TD-03-Profiles.dc.html"
+  },
+  {
+   "id": "TA-04",
+   "title": "04 · Update from folder",
+   "light": "TA-04-Update-from-folder.dc.html",
+   "dark": "TD-04-Update-from-folder.dc.html"
+  },
+  {
+   "id": "TA-05",
+   "title": "05 · Skill copies (several at once)",
+   "light": "TA-05-Skill-copies.dc.html",
+   "dark": "TD-05-Skill-copies.dc.html"
+  },
+  {
+   "id": "TA-05P",
+   "title": "05 · Skill copies · phone",
+   "light": "TA-05P-Skill-copies-Phone.dc.html",
+   "dark": "TD-05P-Skill-copies-Phone.dc.html"
+  },
+  {
+   "id": "TA-06",
+   "title": "06 · Quality",
+   "light": "TA-06-Quality.dc.html",
+   "dark": "TD-06-Quality.dc.html"
+  },
+  {
+   "id": "TA-06P",
+   "title": "06 · Quality · phone",
+   "light": "TA-06P-Quality-Phone.dc.html",
+   "dark": "TD-06P-Quality-Phone.dc.html"
+  },
+  {
+   "id": "TA-07",
+   "title": "07 · Where agents look",
+   "light": "TA-07-Where-agents-look.dc.html",
+   "dark": "TD-07-Where-agents-look.dc.html"
+  },
+  {
+   "id": "TA-08",
+   "title": "08 · Doctor",
+   "light": "TA-08-Doctor.dc.html",
+   "dark": "TD-08-Doctor.dc.html"
+  },
+  {
+   "id": "TA-23",
+   "title": "23 · Help and keyboard shortcuts",
+   "light": "TA-23-Help.dc.html",
+   "dark": "TD-23-Help.dc.html"
+  },
+  {
+   "id": "TA-24",
+   "title": "24 · Backups: download and load",
+   "light": "TA-24-Backups.dc.html",
+   "dark": "TD-24-Backups.dc.html"
+  },
+  {
+   "id": "TA-25",
+   "title": "25 · Empty trash: confirm",
+   "light": "TA-25-Empty-trash.dc.html",
+   "dark": "TD-25-Empty-trash.dc.html"
+  },
+  {
+   "id": "TA-26",
+   "title": "26 · Add to another agent: choose",
+   "light": "TA-26-Add-to-agent.dc.html",
+   "dark": "TD-26-Add-to-agent.dc.html"
+  },
+  {
+   "id": "TA-27",
+   "title": "27 · Move to trash: choose",
+   "light": "TA-27-Move-to-trash.dc.html",
+   "dark": "TD-27-Move-to-trash.dc.html"
+  },
+  {
+   "id": "TA-28",
+   "title": "28 · Delete permanently: choose",
+   "light": "TA-28-Delete-permanently.dc.html",
+   "dark": "TD-28-Delete-permanently.dc.html"
+  },
+  {
+   "id": "TA-29",
+   "title": "29 · Restore from trash: confirm",
+   "light": "TA-29-Restore.dc.html",
+   "dark": "TD-29-Restore.dc.html"
+  },
+  {
+   "id": "TA-30",
+   "title": "30 · Make these match: confirm",
+   "light": "TA-30-Make-these-match.dc.html",
+   "dark": "TD-30-Make-these-match.dc.html"
+  },
+  {
+   "id": "TA-31",
+   "title": "31 · Edit with AI: review",
+   "light": "TA-31-Edit-with-AI.dc.html",
+   "dark": "TD-31-Edit-with-AI.dc.html"
+  },
+  {
+   "id": "TA-32",
+   "title": "32 · Why didn’t this skill run?: simulated",
+   "light": "TA-32-Why-didnt-it-run.dc.html",
+   "dark": "TD-32-Why-didnt-it-run.dc.html"
+  },
+  {
+   "id": "TA-33",
+   "title": "33 · Broken copy: what to do",
+   "light": "TA-33-Broken-copy-help.dc.html",
+   "dark": "TD-33-Broken-copy-help.dc.html"
+  },
+  {
+   "id": "TA-34",
+   "title": "34 · Skill page: AI next to Size, Testing, Similar skills (tweak state for every panel phase)",
+   "light": "TA-34-Skill-page-AI.dc.html",
+   "dark": "TD-34-Skill-page-AI.dc.html"
+  },
+  {
+   "id": "TA-35",
+   "title": "35 · Editor: Improve with AI by the description, Edit with AI in the toolbar",
+   "light": "TA-35-Editor-AI.dc.html",
+   "dark": "TD-35-Editor-AI.dc.html"
+  },
+  {
+   "id": "TA-36",
+   "title": "36 · New skill: write it yourself, or describe it and AI drafts it",
+   "light": "TA-36-New-skill-AI.dc.html",
+   "dark": "TD-36-New-skill-AI.dc.html"
+  },
+  {
+   "id": "TA-37",
+   "title": "37 · Skills: ask AI when the filter finds nothing",
+   "light": "TA-37-Skills-ask-AI.dc.html",
+   "dark": "TD-37-Skills-ask-AI.dc.html"
+  },
+  {
+   "id": "TA-38",
+   "title": "38 · Needs attention: budget and overlap with their AI step",
+   "light": "TA-38-Needs-attention-AI.dc.html",
+   "dark": "TD-38-Needs-attention-AI.dc.html"
+  },
+  {
+   "id": "TA-39",
+   "title": "39 · Settings: AI service (connection, limits, past runs, on/off)",
+   "light": "TA-39-Settings-AI.dc.html",
+   "dark": "TD-39-Settings-AI.dc.html"
+  },
+  {
+   "id": "TA-40",
+   "title": "40 · Advanced without the AI group, and where each AI tool went",
+   "light": "TA-40-Advanced-no-AI.dc.html",
+   "dark": "TD-40-Advanced-no-AI.dc.html"
+  },
+  {
+   "id": "TA-41",
+   "title": "41 · Quality: Fit with AI, second opinion beside findings",
+   "light": "TA-41-Quality-AI.dc.html",
+   "dark": "TD-41-Quality-AI.dc.html"
+  },
+  {
+   "id": "TA-42",
+   "title": "42 · Where agents look: lines that may disagree, AI judge",
+   "light": "TA-42-Where-agents-look-AI.dc.html",
+   "dark": "TD-42-Where-agents-look-AI.dc.html"
+  },
+  {
+   "id": "TA-43",
+   "title": "43 · Add to agent: what changes there, Explain with AI",
+   "light": "TA-43-Add-to-agent-AI.dc.html",
+   "dark": "TD-43-Add-to-agent-AI.dc.html"
+  },
+  {
+   "id": "TA-44",
+   "title": "44 · Update review: Explain with AI and Test old vs new",
+   "light": "TA-44-Update-review-AI.dc.html",
+   "dark": "TD-44-Update-review-AI.dc.html"
+  },
+  {
+   "id": "TA-45",
+   "title": "45 · Skill copies: explain the differences",
+   "light": "TA-45-Skill-copies-AI.dc.html",
+   "dark": "TD-45-Skill-copies-AI.dc.html"
+  },
+  {
+   "id": "TA-46C",
+   "title": "C · A drawer on the dialog · picked",
+   "light": "TA-46C-Add-to-agent-Drawer.dc.html",
+   "dark": "TD-46C-Add-to-agent-Drawer.dc.html"
+  },
+  {
+   "id": "TA-47C",
+   "title": "C · One object · recommended",
+   "light": "TA-47C-Add-to-agent-One-object.dc.html",
+   "dark": "TD-47C-Add-to-agent-One-object.dc.html"
+  },
+  {
+   "id": "TA-48",
+   "title": "Why didn’t it run · drawer",
+   "light": "TA-48-Why-didnt-it-run-drawer.dc.html",
+   "dark": "TD-48-Why-didnt-it-run-drawer.dc.html"
+  },
+  {
+   "id": "TA-49",
+   "title": "Profiles · suggest from a project · dock",
+   "light": "TA-49-Profiles-suggest-AI.dc.html",
+   "dark": "TD-49-Profiles-suggest-AI.dc.html"
+  },
+  {
+   "id": "TA-50",
+   "title": "Add project · two AI steps · dock",
+   "light": "TA-50-Add-project-AI.dc.html",
+   "dark": "TD-50-Add-project-AI.dc.html"
+  },
+  {
+   "id": "TA-51",
+   "title": "Install review · explain + second opinion · dock",
+   "light": "TA-51-Install-review-AI.dc.html",
+   "dark": "TD-51-Install-review-AI.dc.html"
+  }
+ ],
+ "superseded": [
+  {
+   "id": "A01",
+   "title": "1 · Skills table (hero + side panel)",
+   "light": "A01-Skills.dc.html",
+   "dark": "D01-Skills.dc.html",
+   "replacedBy": "ATA-01"
+  },
+  {
+   "id": "A02",
+   "title": "2 · Skills table · phone",
+   "light": "A02-Skills-Phone.dc.html",
+   "dark": "D02-Skills-Phone.dc.html",
+   "replacedBy": "ATA-02"
+  },
+  {
+   "id": "A10",
+   "title": "10 · S9 Advanced",
+   "light": "A10-Advanced.dc.html",
+   "dark": "D10-Advanced.dc.html",
+   "replacedBy": "TA-40"
+  },
+  {
+   "id": "A11",
+   "title": "11 · S10 Tool page template",
+   "light": "A11-Tool-Page.dc.html",
+   "dark": "D11-Tool-Page.dc.html",
+   "replacedBy": "TA-34"
+  },
+  {
+   "id": "A12",
+   "title": "12 · S11 Settings",
+   "light": "A12-Settings.dc.html",
+   "dark": "D12-Settings.dc.html",
+   "replacedBy": "TA-39"
+  },
+  {
+   "id": "ATA-04",
+   "title": "4 · S11+ Settings: What to track row",
+   "light": "ATA-04-Settings.dc.html",
+   "dark": "ATD-04-Settings.dc.html",
+   "replacedBy": "TA-39"
+  },
+  {
+   "id": "ATA-09",
+   "title": "9 · S10+ Tool page: AI assist is switched off",
+   "light": "ATA-09-Tool-off.dc.html",
+   "dark": "ATD-09-Tool-off.dc.html",
+   "replacedBy": "TA-34"
+  },
+  {
+   "id": "TA-00",
+   "title": "00 · Advanced: every tool (S9, full directory)",
+   "light": "TA-00-Advanced.dc.html",
+   "dark": "TD-00-Advanced.dc.html",
+   "replacedBy": "TA-40"
+  },
+  {
+   "id": "TA-09",
+   "title": "09 · AI connection",
+   "light": "TA-09-Connection.dc.html",
+   "dark": "TD-09-Connection.dc.html",
+   "replacedBy": "TA-39"
+  },
+  {
+   "id": "TA-10",
+   "title": "10 · Draft a skill",
+   "light": "TA-10-Draft.dc.html",
+   "dark": "TD-10-Draft.dc.html",
+   "replacedBy": "TA-36"
+  },
+  {
+   "id": "TA-11",
+   "title": "11 · Improve a description",
+   "light": "TA-11-Improve.dc.html",
+   "dark": "TD-11-Improve.dc.html",
+   "replacedBy": "TA-35"
+  },
+  {
+   "id": "TA-12",
+   "title": "12 · Suggest a profile",
+   "light": "TA-12-Suggest-profile.dc.html",
+   "dark": "TD-12-Suggest-profile.dc.html",
+   "replacedBy": "TA-03"
+  },
+  {
+   "id": "TA-13",
+   "title": "13 · Porting notes",
+   "light": "TA-13-Porting-notes.dc.html",
+   "dark": "TD-13-Porting-notes.dc.html",
+   "replacedBy": "TA-43"
+  },
+  {
+   "id": "TA-14",
+   "title": "14 · Ask your library",
+   "light": "TA-14-Ask.dc.html",
+   "dark": "TD-14-Ask.dc.html",
+   "replacedBy": "TA-37"
+  },
+  {
+   "id": "TA-15",
+   "title": "15 · Trigger test",
+   "light": "TA-15-Trigger-test.dc.html",
+   "dark": "TD-15-Trigger-test.dc.html",
+   "replacedBy": "TA-34"
+  },
+  {
+   "id": "TA-16",
+   "title": "16 · Does it help?",
+   "light": "TA-16-Does-it-help.dc.html",
+   "dark": "TD-16-Does-it-help.dc.html",
+   "replacedBy": "TA-34"
+  },
+  {
+   "id": "TA-17",
+   "title": "17 · Does it earn its place?",
+   "light": "TA-17-Earn-its-place.dc.html",
+   "dark": "TD-17-Earn-its-place.dc.html",
+   "replacedBy": "TA-34"
+  },
+  {
+   "id": "TA-18",
+   "title": "18 · Shorten a skill",
+   "light": "TA-18-Shorten.dc.html",
+   "dark": "TD-18-Shorten.dc.html",
+   "replacedBy": "TA-34"
+  },
+  {
+   "id": "TA-19",
+   "title": "19 · Fit the listing budget",
+   "light": "TA-19-Fit-budget.dc.html",
+   "dark": "TD-19-Fit-budget.dc.html",
+   "replacedBy": "TA-41"
+  },
+  {
+   "id": "TA-20",
+   "title": "20 · Contradiction check",
+   "light": "TA-20-Contradictions.dc.html",
+   "dark": "TD-20-Contradictions.dc.html",
+   "replacedBy": "TA-42"
+  },
+  {
+   "id": "TA-21",
+   "title": "21 · Overlap check",
+   "light": "TA-21-Overlap.dc.html",
+   "dark": "TD-21-Overlap.dc.html",
+   "replacedBy": "TA-38"
+  },
+  {
+   "id": "TA-22",
+   "title": "22 · Explain risk findings",
+   "light": "TA-22-Explain-risk.dc.html",
+   "dark": "TD-22-Explain-risk.dc.html",
+   "replacedBy": "TA-41"
+  }
+ ],
+ "past": [
+  {
+   "id": "TA-46A",
+   "title": "A · In place",
+   "light": "TA-46A-Add-to-agent-In-place.dc.html",
+   "dark": "TD-46A-Add-to-agent-In-place.dc.html"
+  },
+  {
+   "id": "TA-46B",
+   "title": "B · A second step",
+   "light": "TA-46B-Add-to-agent-Second-step.dc.html",
+   "dark": "TD-46B-Add-to-agent-Second-step.dc.html"
+  },
+  {
+   "id": "TA-47A",
+   "title": "A · Quiet drawer",
+   "light": "TA-47A-Add-to-agent-Quiet-drawer.dc.html",
+   "dark": "TD-47A-Add-to-agent-Quiet-drawer.dc.html"
+  },
+  {
+   "id": "TA-47B",
+   "title": "B · Margin note",
+   "light": "TA-47B-Add-to-agent-Margin-note.dc.html",
+   "dark": "TD-47B-Add-to-agent-Margin-note.dc.html"
+  }
+ ],
+ "pastRounds": [
+  "T7-Install-A-Steps.dc.html",
+  "T7-Install-B-Box.dc.html",
+  "T7-Install-C-Browse.dc.html"
+ ]
+}
