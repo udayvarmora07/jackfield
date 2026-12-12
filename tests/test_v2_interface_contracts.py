@@ -1078,7 +1078,8 @@ class ServedTests(unittest.TestCase):
         self.assertIn("text/html", ctype)
         referenced = ["/" + ref for ref in re.findall(r'\s(?:src|href)="([^"#:]+\.\w+)"', page.decode("utf-8"))]
         self.assertIn("/app.js", referenced)
-        kinds = {".js": "javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
+        kinds = {".js": "javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2",
+                 ".ico": "image/x-icon", ".png": "image/png"}
         # /v2/... are asset links saved while the interface lived at /v2/.
         for path in (*referenced, "/logo.svg", "/static/fonts/IBMPlexSans-400-latin.woff2", "/v2/app.js"):
             with self.subTest(path=path):
