@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add project · two optional AI steps · dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.sm-root{--bg:#F6F6F3;--surface:#FFFFFF;--raise:#F5F5F3;--line:#ECECE9;--line-subtle:#F3F3F1;--ink:#191917;--ink-2:#3B3B37;--mute:#666660;--text-faint:#6E6E67;--mark-faint:#9A9A93;--accent:#205684;--on-accent:#FFFFFF;--accent-soft:#E9F1F9;--warn:#8A4700;--warn-soft:#FFF7EC;--bad:#A3261A;--bad-soft:#FDEEEC;--toast:#191917;--on-toast:#FAFAF9;--shadow-panel:0 1px 2px rgba(25,25,23,.04),0 10px 28px rgba(25,25,23,.07);--shadow-toast:0 12px 32px rgba(0,0,0,.22);--font-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--radius-xs:5px;--radius-sm:9px;--control:36px;--touch:44px}
+.sm-root.dark{--bg:#121211;--surface:#1A1A19;--raise:#222220;--line:#2C2C2A;--line-subtle:#242422;--ink:#EDEDEA;--ink-2:#CFCFCA;--mute:#B0B0A9;--text-faint:#9A9A93;--mark-faint:#77776F;--accent:#98C3EC;--on-accent:#0A1F2E;--accent-soft:#1F2D3A;--warn:#F2B866;--warn-soft:#241B10;--bad:#FF9C8F;--bad-soft:#2E1714;--toast:#EDEDEA;--on-toast:#121211;--shadow-panel:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35)}
+.sm-root{min-height:100vh;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:14px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.sm-root a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+.sm-root button:focus-visible,.sm-root a:focus-visible,.sm-root select:focus-visible,.sm-root summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sm-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--control);padding:0 14px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 14px/1 var(--font-sans);cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.sm-btn:hover{border-color:var(--mark-faint)}
+.sm-btn--accent{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.sm-btn--icon{width:34px;height:34px;padding:0}
+@media (max-width:640px){.sm-btn--icon{width:var(--touch);height:var(--touch)}}
+.sm-kbd{font:500 11px/1 var(--font-mono);color:var(--mute);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--radius-xs);padding:2px 5px;background:var(--surface)}
+.sm-undo{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:16px;max-width:calc(100% - 32px);box-sizing:border-box;padding:10px 10px 10px 18px;background:var(--toast);color:var(--on-toast);border-radius:14px;box-shadow:var(--shadow-toast);font:400 14px/20px var(--font-sans)}
+.sm-undo button{height:32px;padding:0 12px;border-radius:9px;border:1px solid rgba(127,127,127,.45);background:transparent;color:var(--on-toast);font:600 13px/1 var(--font-sans);cursor:pointer}
+.sm-nav{display:flex;align-items:center;gap:32px;min-height:60px;padding:0 40px;border-bottom:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
+.sm-root .sm-nav__link{display:inline-block;color:var(--mute);text-decoration:none;font:500 14px/1 var(--font-sans);padding:22px 0 20px;border-bottom:1.5px solid transparent}
+.sm-root .sm-nav__link[aria-current="page"]{color:var(--ink);border-bottom-color:var(--ink)}
+.sm-nav__count{color:var(--warn);font-weight:600;margin-left:5px}
+.sm-search{display:flex;align-items:center;gap:10px;width:280px;max-width:100%;height:34px;padding:0 10px 0 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--mute);font:400 14px/1 var(--font-sans);cursor:pointer}
+.sm-cap{margin:0;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.sm-hint{font:400 13px/1.5 var(--font-sans);color:var(--mute)}
+.sm-main{margin:0 auto;padding:0 40px 96px;box-sizing:border-box}
+@media (max-width:640px){.sm-nav{padding:0 16px;gap:14px}.sm-main{padding:0 16px 96px}}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.step h2{margin:0 0 4px;font-size:16px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--raise);border:1px solid var(--line);font:600 12px/1 var(--font-sans);color:var(--ink-2)}
+.sm-select{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:600 14px/1 var(--font-sans);min-width:280px;max-width:100%}
+.sent{margin:0;padding:14px 16px;background:var(--raise);border:1px solid var(--line);border-radius:11px;font:400 13px/1.6 var(--font-sans);color:var(--ink-2);white-space:pre-wrap}
+.ba{flex:1 1 280px;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:14px}
+details summary{cursor:pointer;font-size:13.5px;font-weight:500;color:var(--ink-2);padding:6px 0}
+.raw{margin:8px 0 0;padding:12px 14px;background:var(--raise);border-radius:11px;font:400 12px/1.6 var(--font-mono);color:var(--ink-2);white-space:pre-wrap;overflow-x:auto}
+
+/* Icons (2026-11-25): agent marks and state icons drawn as masks so they follow the theme colour. */
+span.ag[data-a],span.sm-ag[data-a]{flex:none;width:20px;height:20px;box-sizing:border-box;font-size:0!important;line-height:0;color:var(--ink-2)}
+span.ag[data-a]::before,span.sm-ag[data-a]::before{content:"";width:12px;height:12px;background:currentColor;-webkit-mask:var(--agi) center/contain no-repeat;mask:var(--agi) center/contain no-repeat}
+
+/* Icons pass 2 (2026-11-25): agent marks by name, inline marks, state and choice icons. */
+span.ag[data-a],span.sm-ag[data-a]{display:inline-grid;place-items:center;border-radius:5px;background:var(--raise);border:1px solid var(--line)}
+span.ag[data-a],span.sm-ag[data-a]{align-content:center}
+[data-a="CC"],[data-a="Claude Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M5 7l5 5l-5 5'/%3E%3Cpath d='M12 19l7 0'/%3E%3C/svg%3E")}
+[data-a="CX"],[data-a="Codex"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0'/%3E%3Cpath d='M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0'/%3E%3Cpath d='M3 6l0 13'/%3E%3Cpath d='M12 6l0 13'/%3E%3Cpath d='M21 6l0 13'/%3E%3C/svg%3E")}
+[data-a="OC"],[data-a="OpenCode"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M7 8l-4 4l4 4'/%3E%3Cpath d='M17 8l4 4l-4 4'/%3E%3Cpath d='M14 4l-4 16'/%3E%3C/svg%3E")}
+[data-a="Cursor"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M10 12h4'/%3E%3Cpath d='M9 4a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3'/%3E%3Cpath d='M15 4a3 3 0 0 0 -3 3v10a3 3 0 0 0 3 3'/%3E%3C/svg%3E")}
+[data-a="Gemini"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M3 3a21 21 0 0 0 18 0'/%3E%3Cpath d='M3 21a21 21 0 0 1 18 0'/%3E%3Cpath d='M7 4.5l0 15'/%3E%3Cpath d='M17 4.5l0 15'/%3E%3C/svg%3E")}
+[data-a="Command Code"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10'/%3E%3C/svg%3E")}
+[data-a="SH"],[data-a="Shared folder"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2'/%3E%3C/svg%3E")}
+[data-a="PJ"],[data-a="This project"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'/%3E%3Cpath d='M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'/%3E%3Cpath d='M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0'/%3E%3Cpath d='M7 8l0 8'/%3E%3Cpath d='M9 18h6a2 2 0 0 0 2 -2v-5'/%3E%3Cpath d='M14 14l3 -3l3 3'/%3E%3C/svg%3E")}
+[data-a="Custom agent"]{--agi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='none' d='M0 0h24v24H0z' fill='none'/%3E%3Cpath d='M5 3a2 2 0 0 0 -2 2'/%3E%3Cpath d='M19 3a2 2 0 0 1 2 2'/%3E%3Cpath d='M21 19a2 2 0 0 1 -2 2'/%3E%3Cpath d='M5 21a2 2 0 0 1 -2 -2'/%3E%3Cpath d='M9 3h1'/%3E%3Cpath d='M9 21h1'/%3E%3Cpath d='M14 3h1'/%3E%3Cpath d='M14 21h1'/%3E%3Cpath d='M3 9v1'/%3E%3Cpath d='M21 9v1'/%3E%3Cpath d='M3 14v1'/%3E%3Cpath d='M21 14v1'/%3E%3C/svg%3E")}
+span.agm[data-a]{display:inline-block;flex:none;width:14px;height:14px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--agi) center/contain no-repeat;mask:var(--agi) center/contain no-repeat}
+[data-i="Light"]::before,[data-i="Dark"]::before,[data-i="Match my computer"]::before,[data-i="Blank"]::before,[data-i="Step by step"]::before,[data-i="Checklist"]::before{content:"";flex:none;width:16px;height:16px;background:currentColor;-webkit-mask:var(--ii) center/contain no-repeat;mask:var(--ii) center/contain no-repeat}
+[data-i="Light"]{--ii:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0'/%3E%3Cpath d='M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7'/%3E%3C/svg%3E")}
+[data-i="Dark"]{--ii:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008'/%3E%3C/svg%3E")}
+[data-i="Match my computer"]{--ii:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10'/%3E%3Cpath d='M7 20h10'/%3E%3Cpath d='M9 16v4'/%3E%3Cpath d='M15 16v4'/%3E%3C/svg%3E")}
+[data-i="Blank"]{--ii:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3v4a1 1 0 0 0 1 1h4'/%3E%3Cpath d='M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2'/%3E%3C/svg%3E")}
+[data-i="Step by step"]{--ii:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 6h9'/%3E%3Cpath d='M11 12h9'/%3E%3Cpath d='M12 18h8'/%3E%3Cpath d='M4 16a2 2 0 1 1 4 0c0 .591 -.5 1 -1 1.5l-3 2.5h4'/%3E%3Cpath d='M6 10v-6l-2 2'/%3E%3C/svg%3E")}
+[data-i="Checklist"]{--ii:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5.5l1.5 1.5l2.5 -2.5'/%3E%3Cpath d='M3.5 11.5l1.5 1.5l2.5 -2.5'/%3E%3Cpath d='M3.5 17.5l1.5 1.5l2.5 -2.5'/%3E%3Cpath d='M11 6l9 0'/%3E%3Cpath d='M11 12l9 0'/%3E%3Cpath d='M11 18l9 0'/%3E%3C/svg%3E")}
+.conn::before{content:"";flex:none;width:18px;height:18px;margin-top:1px;background:currentColor;-webkit-mask:var(--ci) center/contain no-repeat;mask:var(--ci) center/contain no-repeat}
+.conn.failed{--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0'/%3E%3Cpath d='M10 10l4 4m0 -4l-4 4'/%3E%3C/svg%3E")}.conn.ok{--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0'/%3E%3Cpath d='M9 12l2 2l4 -4'/%3E%3C/svg%3E")}.conn.untested{--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0'/%3E%3Cpath d='M12 9h.01'/%3E%3Cpath d='M11 12h1v4h1'/%3E%3C/svg%3E")}
+details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer}details>summary::-webkit-details-marker{display:none}details>summary::before{content:"";width:14px;height:14px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6l-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6l-6 6'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .12s}details[open]>summary::before{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){details>summary::before{transition:none}}
+.offcard{padding:24px 26px}
+.offcard h2{font-size:20px!important;letter-spacing:-.015em}
+.offmk{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--mark-faint);box-sizing:border-box;flex:none}
+.sm-undo__x{width:32px;padding:0!important;border:0!important}
+
+/* Sneck word (kit: branding/sneck/kit). */
+.sk-logo{display:block;flex:none;color:var(--ink)}
+
+/* Agent marks added in design system v12 (from ATA-01). */
+.tp-replaced{margin:20px 0 0;padding:12px 16px;border:0;background:var(--warn-soft);border-radius:12px;font-size:14px;line-height:1.5;color:var(--ink)}
+.tp-replaced strong{font-weight:600}
+@media (max-width:640px){.tp-tbl.tp-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tp-tbl.tp-cards,.tp-tbl.tp-cards tbody{display:block}
+.tp-tbl.tp-cards tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;border-top:1px solid var(--line-subtle)}
+.tp-tbl.tp-cards td{display:block;padding:0!important;border:0!important}
+.tp-tbl.tp-cards td:first-child{grid-row:1 / span 3}
+.tp-tbl.tp-cards td.tp-c-state{grid-column:3;grid-row:1}
+.tp-tbl.tp-cards td.tp-c-path{grid-column:2 / span 2;overflow-wrap:anywhere;white-space:normal}
+.tp-tbl.tp-cards td:last-child:not(.tp-c-state){grid-column:2 / span 2}
+.tp-tbl.tp-cards tr.sel{background:var(--accent-soft)}.tp-tbl.tp-cards tr.sel td{background:none!important}}
+.tp-tabs a{position:relative}
+.tp-tab-n{position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--surface);font:600 10px/16px var(--font-sans);text-align:center}
+/* Round 7 (2026-11-30): tool shell with grouped sidebar, and tool page blocks. Tokens only. */
+.tp-wrap{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;padding-top:28px}
+.tp-side{flex:0 0 216px;min-width:0;font-size:13.5px}
+.tp-side .all{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:14px}
+.tp-side h2,.tp-side .tp-side-g{margin:16px 0 4px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.tp-side h3,.tp-side .tp-side-s{margin:8px 0 2px 10px;font:500 11.5px/16px var(--font-sans);color:var(--text-faint)}
+.tp-side ul{list-style:none;margin:0;padding:0}
+.tp-side li a{display:block;padding:5px 10px;border-radius:7px;color:var(--ink-2);text-decoration:none;line-height:1.35}
+.tp-side li a:hover{background:var(--raise)}
+.tp-side li a[aria-current="page"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+.tp-content{flex:999 1 560px;min-width:0;max-width:900px}
+@media (max-width:860px){.tp-side{display:none}.tp-wrap{padding-top:8px}}
+.tp-head{padding:0 0 22px}
+.tp-head h1{margin:0;font-size:30px;line-height:1.12;font-weight:600;letter-spacing:-.02em}
+.tp-lede{margin:8px 0 0;font-size:15px;line-height:1.55;color:var(--ink-2);max-width:68ch}
+.tp-stack{display:flex;flex-direction:column;gap:16px}
+.tp-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tp-p{margin:0;font-size:14px;line-height:1.55;color:var(--ink-2)}
+.tp-mono{font-family:var(--font-mono);font-size:12.5px}
+.tp-label{display:block;margin:0 0 6px;font:600 13px/18px var(--font-sans);color:var(--ink)}
+.tp-input,.tp-area{box-sizing:border-box;width:100%;max-width:560px;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:400 14px/1.4 var(--font-sans)}
+.tp-area{height:auto;min-height:96px;padding:10px 12px;resize:vertical;line-height:1.55}
+.tp-input:focus-visible,.tp-area:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tp-seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--raise)}
+.tp-seg button{height:32px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);font:500 13.5px/1 var(--font-sans);cursor:pointer}
+.tp-seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--line)}
+.tp-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:500 13px/1 var(--font-sans);cursor:pointer}
+.tp-chip b{font-weight:600;color:var(--ink)}
+.tp-chip[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font:600 12px/1 var(--font-sans);color:var(--ink-2);white-space:nowrap}
+.pill::before{content:"";width:12px;height:12px;flex:none;background:currentColor;-webkit-mask:var(--pi) center/contain no-repeat;mask:var(--pi) center/contain no-repeat}
+.pill.ok{--pi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E");color:var(--ink)}
+.pill.warn{--pi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E");color:var(--warn)}
+.pill.bad{--pi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0'/%3E%3Cpath d='M10 10l4 4m0 -4l-4 4'/%3E%3C/svg%3E");color:var(--bad);background:var(--bad-soft);border-color:transparent}
+.pill.info{--pi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0'/%3E%3Cpath d='M12 9h.01'/%3E%3Cpath d='M11 12h1v4h1'/%3E%3C/svg%3E");color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.pill.unk{--pi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0'/%3E%3Cpath d='M12 16v.01'/%3E%3Cpath d='M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483'/%3E%3C/svg%3E");color:var(--mute);border-style:dashed}
+.pill.off{--pi:none;color:var(--mute)}
+.pill.off::before{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;background:none;-webkit-mask:none;mask:none;box-sizing:border-box}
+.tp-box{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.tp-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tp-tbl th{text-align:left;font:600 12px/16px var(--font-sans);color:var(--mute);padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surface)}
+.tp-tbl td{padding:10px 14px;border-bottom:1px solid var(--line-subtle);vertical-align:top;color:var(--ink-2)}
+.tp-tbl tr:last-child td{border-bottom:0}
+.tp-tbl td strong{color:var(--ink);font-weight:600}
+.tp-tbl tr.sel td{background:var(--accent-soft)}
+.tp-tbl input[type="checkbox"],.tp-check input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+.tp-meter{height:10px;border-radius:999px;background:var(--raise);border:1px solid var(--line);overflow:hidden;position:relative}
+.tp-meter>span{display:block;height:100%;background:var(--ink-2);border-radius:999px}
+.tp-meter.over>span{background:var(--bad)}
+.tp-meter i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.tp-code{margin:0;padding:12px 0;background:var(--raise);border:1px solid var(--line);border-radius:11px;font:400 12.5px/1.65 var(--font-mono);color:var(--ink-2);overflow-x:auto}
+.tp-code div{padding:0 14px 0 0;white-space:pre}
+.tp-code div span.ln{display:inline-block;width:38px;padding-right:12px;text-align:right;color:var(--mark-faint);user-select:none}
+.tp-code div.add{background:var(--accent-soft);color:var(--ink)}
+.tp-code div.del{background:var(--bad-soft);color:var(--ink-2);text-decoration:line-through;text-decoration-color:var(--bad)}
+.tp-code div.add span.ln::after{content:" +";color:var(--accent)}
+.tp-code div.del span.ln::after{content:" −";color:var(--bad)}
+.tp-quote{margin:0;padding:8px 12px;border-radius:9px;background:var(--raise);font:400 13px/1.55 var(--font-mono);color:var(--ink)}
+.tp-ld{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:720px){.tp-ld{grid-template-columns:minmax(0,1fr)}}
+.tp-list{display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.tp-list button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:9px 12px;border:0;border-radius:9px;background:transparent;color:var(--ink-2);text-align:left;font:400 13px/1.4 var(--font-sans);cursor:pointer}
+.tp-list button strong{color:var(--ink);font-size:14px;font-weight:600}
+.tp-list button[aria-pressed="true"]{background:var(--accent-soft)}
+.tp-list button[aria-pressed="true"] strong{color:var(--accent)}
+.tp-verdict{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.tp-verdict.good{border-color:var(--accent);background:var(--accent-soft)}
+.tp-verdict.bad{border-color:transparent;background:var(--bad-soft)}
+.tp-verdict h3{margin:0 0 2px;font-size:16px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.tp-big{font:600 28px/1 var(--font-sans);letter-spacing:-.02em;color:var(--ink)}
+.tp-stat{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);min-width:0}
+.tp-grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tp-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.tp-egress{display:flex;gap:24px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--ink-2)}
+.tp-err{margin:0;font-size:14px;color:var(--bad);display:flex;align-items:center;gap:8px}
+.tp-runs li{display:flex;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line-subtle);font-size:13px;color:var(--ink-2)}
+.tp-runs ul{list-style:none;margin:6px 0 0;padding:0}
+.tp-dlg-bg{position:fixed;inset:0;z-index:8;background:rgba(18,18,17,.42);display:flex;align-items:flex-start;justify-content:center;padding:72px 16px 16px;box-sizing:border-box;overflow:auto}
+.tp-dlg{width:100%;max-width:620px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-panel);padding:22px 24px}
+.tp-dlg h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.015em}
+.tp-bar{position:sticky;bottom:16px;z-index:4;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px 10px 16px;border-radius:14px;background:var(--toast);color:var(--on-toast);box-shadow:var(--shadow-toast);font-size:14px}
+.tp-bar .sm-btn{height:32px;background:transparent;color:var(--on-toast);border-color:rgba(127,127,127,.5)}
+.tp-bar .sm-btn--accent{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.tp-skip{position:absolute;left:-9999px}
+.tp-rule{border:0;border-top:1px solid var(--line-subtle);margin:4px 0}
+.sm-btn--primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.sm-btn[disabled]{opacity:.5;cursor:not-allowed}
+.tp-kv{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:8px 16px;margin:0;font-size:13.5px}
+.tp-kv dt{color:var(--mute)}
+.tp-kv dd{margin:0;color:var(--ink-2);min-width:0;overflow-wrap:anywhere}
+@media (max-width:560px){.tp-kv{grid-template-columns:minmax(0,1fr)}.tp-kv dd{margin-bottom:6px}}
+.tp-num{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--raise);border:1px solid var(--line);font:600 12px/1 var(--font-sans);color:var(--ink-2);box-sizing:border-box}
+.tp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Fixes after the render check (2026-11-30). */
+.sm-root.dark .tp-dlg-bg{background:rgba(0,0,0,.66)}
+.sm-root.dark .tp-dlg{border-color:var(--line);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.sm-root a.sm-btn{color:var(--ink);text-decoration:none}
+.sm-root a.sm-btn--accent{color:var(--on-accent)}
+.sm-root a.sm-btn--primary{color:var(--bg)}
+.sm-root a.sm-search{color:var(--mute);text-decoration:none}
+.pill::before{content:none}
+.pill.ok::before,.pill.warn::before,.pill.bad::before,.pill.info::before,.pill.unk::before,.pill.off::before{content:""}
+.tp-find{display:grid;grid-template-columns:minmax(0,140px) minmax(0,1fr) auto;gap:6px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line-subtle)}
+.tp-find.two{grid-template-columns:minmax(0,120px) minmax(0,1fr)}
+@media (max-width:560px){.tp-find,.tp-find.two{grid-template-columns:minmax(0,1fr)}}
+.tp-tabs{display:none}
+@media (max-width:640px){
+  .sm-nav nav[aria-label="Main"]{display:none!important}
+  .sm-nav{min-height:56px;gap:10px;flex-wrap:nowrap}
+  .sm-root a.sm-search{width:auto;flex:0 0 auto}
+  .sm-search>span:not(.sm-kbd){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .tp-tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6;height:64px;border-top:1px solid var(--line);background:var(--surface);padding:0 4px}
+  .tp-tabs a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:500 11.5px/1 var(--font-sans);color:var(--mute);text-decoration:none;min-height:44px}
+  .tp-tabs a[aria-current="page"]{color:var(--ink);font-weight:600}
+  .sm-undo,.tp-bar{bottom:80px}
+  .tp-head h1{font-size:26px}
+}
+
+/* Round 9 (2026-11-30): AI in context. One side panel for every AI action. Tokens only. */
+.ai-panel{position:fixed;top:0;right:0;bottom:0;z-index:7;width:min(460px,100%);box-sizing:border-box;display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow-panel)}
+.ai-panel__h{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px;border-bottom:1px solid var(--line-subtle)}
+.ai-panel__h h2{margin:0;font-size:18px;line-height:1.25;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.ai-panel__h p{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--mute)}
+.ai-panel__b{flex:1 1 auto;overflow:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px}
+.ai-panel__b>*{flex-shrink:0}  /* a short sheet scrolls; it never squashes its tables (found on the published wireframe) */
+.ai-panel__f{padding:12px 20px;border-top:1px solid var(--line-subtle);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ai-panel h3{margin:0 0 6px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.ai-panel .tp-kv{grid-template-columns:minmax(0,64px) minmax(0,1fr);font-size:13px}
+.ai-panel .sent{font-size:12.5px;max-height:180px;overflow:auto}
+.ai-panel .tp-verdict{padding:12px 14px}
+.ai-panel .tp-verdict h3{font-size:15px;margin:0 0 2px;color:var(--ink);letter-spacing:-.01em}
+.ai-panel .tp-tbl{font-size:13px}
+.ai-panel .tp-tbl th,.ai-panel .tp-tbl td{padding:8px 10px}
+.ai-src{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:var(--raise);font:600 11.5px/1 var(--font-sans);color:var(--ink-2);white-space:nowrap}
+.ai-busy{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink-2)}
+.ai-busy i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--ink);animation:aispin .9s linear infinite}
+@keyframes aispin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ai-busy i{animation:none;border-top-color:var(--line)}}
+.ai-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.ai-card h2{margin:0 0 8px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+.ai-line{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line-subtle)}
+.ai-line:first-of-type{border-top:0;padding-top:2px}
+.ai-line>div{flex:1 1 180px;min-width:0}
+.ai-line strong{display:block;font-size:14px;font-weight:600;color:var(--ink)}
+.ai-line span.t{display:block;font-size:13px;line-height:1.45;color:var(--ink-2);margin-top:2px}
+.sm-btn--sm{height:30px;padding:0 11px;font-size:13px}
+.ai-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:32px;align-items:start}
+@media (max-width:900px){.ai-cols{grid-template-columns:minmax(0,1fr)}}
+.ai-doc h2{margin:22px 0 8px;font-size:18px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.ai-doc p,.ai-doc li{font-size:15px;line-height:1.65;color:var(--ink-2)}
+.ai-doc ul,.ai-doc ol{margin:0;padding-left:22px}
+.ai-copies{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}
+.ai-copies li{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13.5px;color:var(--ink)}
+.ai-field-h{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.ai-field-h>div:first-child{flex:1 1 260px;min-width:0}
+.tp-wrap>.tp-content:only-child{max-width:none}
+.ai-cols{grid-template-columns:minmax(0,1fr) minmax(0,380px)}
+.ai-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.ai-choice button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink-2);text-align:left;font:400 13.5px/1.45 var(--font-sans);cursor:pointer}
+.ai-choice button strong{font-size:15px;font-weight:600;color:var(--ink)}
+.ai-choice button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
+.ai-choice button:focus-visible,.ai-panel button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ai-item{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.ai-item>div{flex:1 1 auto;min-width:0}
+.ai-item h3{margin:0 0 4px;font-size:15px;font-weight:600;color:var(--ink);letter-spacing:-.005em}
+.ai-moved li{display:flex;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line-subtle);font-size:13.5px;color:var(--ink-2)}
+.ai-moved li b{min-width:200px;color:var(--ink);font-weight:600}
+@media (max-width:640px){.ai-panel{top:auto;height:86%;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0}}
+/* The panel never covers what it talks about: on wide screens the page moves aside; narrower, a scrim dims it. */
+@media (min-width:1100px){.sm-root.has-panel .sm-main{margin-left:24px!important;margin-right:484px!important;max-width:none!important}}
+.ai-scrim{display:none}
+@media (max-width:1099px){.ai-scrim{display:block;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.32)}}
+.ai-panel .sent{max-height:180px;overflow:auto;box-shadow:inset 0 -10px 8px -8px rgba(0,0,0,.12)}
+.ai-panel .ai-scrollhint,.ai-inline .ai-scrollhint{margin:4px 0 0;font-size:12px;color:var(--mute)}
+.ai-inline{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.ai-inline .sent{font-size:12.5px;max-height:160px;overflow:auto}
+.ai-inline h3{margin:0 0 6px;font:600 12px/16px var(--font-sans);letter-spacing:.02em;color:var(--mute)}
+
+/* Round 10 (2026-12-07): the AI step in a dialog. Tokens only. */
+.dlg-pair{display:flex;align-items:stretch;justify-content:center;width:100%;max-width:1040px}
+.dlg-pair .tp-dlg{flex:0 1 580px;max-width:580px;max-height:calc(100vh - 96px);overflow:auto}
+.dlg-pair.open .tp-dlg{border-top-right-radius:0;border-bottom-right-radius:0;border-right-color:var(--line-subtle)}
+.ai-drawer{flex:0 1 440px;min-width:0;box-sizing:border-box;background:var(--raise);border:1px solid var(--line);border-left:0;border-radius:0 18px 18px 0;box-shadow:var(--shadow-panel);padding:22px 20px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:12px}
+.ai-drawer h2{margin:0;font-size:18px;line-height:1.25;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.ai-drawer .ai-inline{margin-top:0}
+@media (max-width:900px){.dlg-pair{flex-direction:column}.ai-drawer{border-left:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;max-height:none}.dlg-pair.open .tp-dlg{border-radius:18px 18px 0 0;border-right-color:var(--line)}}
+.dlg-steps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 14px;padding:0;font:600 12px/16px var(--font-sans);color:var(--mute)}
+.dlg-steps li{display:flex;align-items:center;gap:8px}
+.dlg-steps li+li::before{content:"";width:18px;height:1px;background:var(--line)}
+.dlg-steps [aria-current="step"]{color:var(--ink)}
+.dlg-steps small{font-weight:400;color:var(--mute)}
+.dlg-agent{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-top:8px}
+.dlg-facts{margin:8px 0 0 28px;padding:10px 12px;border-radius:10px;background:var(--raise)}
+.dlg-facts ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2)}
+
+/* Round 11 (2026-12-07): one dialog, one drawer. Tokens only. */
+.rp{position:relative;display:flex;align-items:stretch;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-panel);max-height:calc(100vh - 96px);overflow:hidden}
+.rp__main{box-sizing:border-box;flex:0 1 580px;width:580px;max-width:100%;min-width:0;padding:22px 24px;overflow:auto}
+.rp__main h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.015em}
+.rp__drawer{box-sizing:border-box;flex:0 1 420px;width:420px;min-width:0;border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.rp__dh{display:flex;align-items:center;gap:10px;padding:0 14px 0 20px;min-height:64px;border-bottom:1px solid var(--line-subtle)}
+.rp__dh h2{margin:0;font-size:18px;line-height:1.25;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.rp__dh .grow{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rp__db{flex:1 1 auto;overflow:auto;padding:16px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.rp__db>*{flex-shrink:0}
+.rp__db .ai-inline{margin-top:0}
+.rp__db .sent{max-height:150px}
+.rp__df{padding:10px 20px;border-top:1px solid var(--line-subtle);font-size:12.5px;line-height:1.45;color:var(--mute);display:flex;gap:6px 16px;flex-wrap:wrap;justify-content:space-between}
+.rp-facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink-2)}
+.rp-facts li{display:flex;gap:8px;align-items:flex-start}
+.rp-res{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rp-res li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line-subtle);font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.rp-res li:first-child{border-top:0;padding-top:2px}
+.rp-res strong{display:block;color:var(--ink);font-weight:600}
+.rp-res .rp-t{flex:1 1 auto;min-width:0}
+.rp-kicker{font:600 11.5px/1 var(--font-sans);letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.rp-trigger{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.dlg-steps{margin:0}
+@media (max-width:900px){.rp{flex-direction:column;overflow:auto}.rp__main{flex:0 0 auto;width:100%}.rp__drawer{flex:0 0 auto;width:100%;border-left:0;border-top:1px solid var(--line)}}
+
+/* C1 · Hierarchy: the drawer is quiet; Add stays the one filled button. */
+.rp--c1 .rp__drawer{flex-basis:380px;width:380px;background:var(--raise)}
+.rp--c1 .rp__dh{border-bottom:0;min-height:56px}
+.rp--c1 .rp__dh h2{font-size:15px}
+.rp--c1 .rp__db{padding-top:0;font-size:13px}
+
+/* C2 · Signature: the drawer is a margin note that points at the facts it explains. */
+.rp--c2{overflow:visible;max-height:none}
+.rp--c2.open{transform:translateX(-224px)}
+.rp--c2 .rp__main{overflow:visible}
+.rp-anchor{position:relative}
+.rp-anchor.on{box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
+.rp-note{position:absolute;top:-6px;left:calc(100% + 48px);width:400px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-panel);display:flex;flex-direction:column;z-index:2}
+.rp-note::before{content:"";position:absolute;left:-7px;top:26px;width:12px;height:12px;background:var(--accent-soft);border-left:1px solid var(--accent);border-bottom:1px solid var(--accent);transform:rotate(45deg)}
+.rp-note .rp__dh{min-height:56px}
+@media (max-width:900px){.rp--c2.open{transform:none}.rp-note{position:static;width:auto;margin-top:12px;box-shadow:none}.rp-note::before{display:none}}
+
+/* C3 · Craft: one object. Both headers share a row and a rule; numbers tie facts to suggestions. */
+.rp--c3 .rp__main{padding:0;display:flex;flex-direction:column}
+.rp--c3 .rp__mh{display:flex;align-items:center;min-height:64px;padding:0 24px;border-bottom:1px solid var(--line-subtle);flex:0 0 auto}
+.rp--c3 .rp__mb{padding:16px 24px 22px;overflow:auto;flex:1 1 auto}
+.rp--c3 .rp__drawer{background:var(--surface)}
+.rp-copy{flex:0 0 auto}
+</style>
+</helmet>
+<div class="sm-root {{ theme }}">
+  <header class="sm-nav">
+    <a href="ATD-01-Skills.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 600; font-size: 15px; letter-spacing: -0.01em">
+      <svg class="sk-logo" width="115" height="30" viewBox="0 -198.86 778.78 202.86" role="img" aria-label="Sneck"><g transform="translate(0 0)"><path fill="currentColor" d="M69.16 3.98Q54.1 3.98 41.18 0.99Q28.25 -1.99 18.73 -8.52Q9.22 -15.06 4.24 -25.99Q-0.73 -36.93 0.12 -52.56L40.18 -55.97Q40.75 -46.59 44.44 -40.48Q48.14 -34.38 54.67 -31.53Q61.2 -28.69 70.58 -28.69Q79.39 -28.69 85.78 -31.68Q92.17 -34.66 92.17 -41.76Q92.17 -45.45 89.9 -47.87Q87.62 -50.28 81.52 -52.41Q75.41 -54.55 63.76 -57.39Q49.27 -61.08 37.62 -64.77Q25.98 -68.47 17.74 -73.58Q9.5 -78.69 5.24 -86.22Q0.98 -93.75 0.98 -104.83Q0.98 -120.45 9.36 -131.39Q17.74 -142.33 32.51 -148.15Q47.28 -153.98 66.6 -153.98Q83.93 -153.98 98.99 -148.58Q114.05 -143.18 122.71 -130.97Q131.37 -118.75 129.1 -98.58L89.9 -94.89Q90.75 -103.13 87.62 -108.95Q84.5 -114.77 78.53 -117.76Q72.57 -120.74 64.05 -120.74Q54.39 -120.74 49.13 -117.19Q43.87 -113.64 43.87 -108.24Q43.87 -103.98 47.14 -100.99Q50.41 -98.01 57.37 -95.88Q64.33 -93.75 75.41 -91.19Q85.07 -89.2 95.58 -86.08Q106.09 -82.95 115.18 -77.7Q124.27 -72.44 129.95 -63.92Q135.64 -55.4 135.64 -42.33Q135.64 -28.41 127.97 -17.9Q120.3 -7.39 105.52 -1.7Q90.75 3.98 69.16 3.98Z"/></g><g transform="translate(149.64 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 0V-150H44V-133C56.85 -147.28 72.45 -154 89.88 -154C133.63 -154 168 -118.06 168 -69.63V0H109V-60A24 24 0 0 0 61 -60V0ZM24 -100A17 17 0 1 0 58 -100A17 17 0 1 0 24 -100ZM112 -100A17 17 0 1 0 146 -100A17 17 0 1 0 112 -100Z"/></g><g transform="translate(331.64 0)"><path fill="currentColor" d="M75.28 3.98Q53.98 3.98 39.63 -2.13Q25.28 -8.24 16.48 -18.89Q7.67 -29.55 3.84 -43.18Q0 -56.82 0 -71.88Q0 -88.07 4.12 -102.84Q8.24 -117.61 16.9 -129.12Q25.57 -140.62 39.35 -147.3Q53.13 -153.98 72.44 -153.98Q91.76 -153.98 105.54 -147.3Q119.32 -140.62 127.56 -128.69Q135.8 -116.76 138.21 -101.14Q140.62 -85.51 137.5 -67.33L44.6 -65.91Q45.74 -49.15 51.99 -40.63Q59.66 -30.11 75.57 -30.11Q82.39 -30.11 86.93 -31.82Q91.48 -33.52 94.32 -36.79Q97.16 -40.06 98.3 -44.74Q99.43 -49.43 99.15 -55.4L141.19 -53.13Q142.05 -43.75 139.35 -33.81Q136.65 -23.86 129.26 -15.34Q121.88 -6.82 108.66 -1.42Q95.45 3.98 75.28 3.98ZM45.45 -90.91 96.88 -92.05Q96.59 -96.02 96.02 -99.72Q93.75 -108.52 88.07 -113.21Q82.39 -117.9 72.44 -117.9Q61.93 -117.9 55.68 -112.5Q49.43 -107.1 46.88 -97.44Q46.02 -94.32 45.45 -90.91Z"/></g><g transform="translate(483.04 0)"><path fill="currentColor" d="M75.85 3.98Q55.68 3.98 41.19 -2.13Q26.7 -8.24 17.61 -19.03Q8.52 -29.83 4.26 -43.75Q0 -57.67 0 -73.3Q0 -89.2 4.26 -103.55Q8.52 -117.9 17.47 -129.4Q26.42 -140.91 40.77 -147.44Q55.11 -153.98 75.28 -153.98Q99.15 -153.98 113.78 -145.03Q128.41 -136.08 134.23 -121.88Q140.06 -107.67 137.5 -91.19L97.73 -88.07Q98.3 -98.3 95.6 -104.97Q92.9 -111.65 87.5 -114.91Q82.1 -118.18 74.43 -118.18Q67.61 -118.18 62.36 -115.62Q57.1 -113.07 53.55 -107.81Q50 -102.56 48.15 -94.6Q46.31 -86.65 46.31 -75.57Q46.31 -61.36 49.57 -51.14Q52.84 -40.91 59.52 -35.51Q66.19 -30.11 76.42 -30.11Q86.93 -30.11 92.33 -35.23Q97.73 -40.34 99.43 -48.15Q101.14 -55.97 100 -63.64L142.33 -61.65Q144.03 -49.15 141.19 -37.36Q138.35 -25.57 130.26 -16.19Q122.16 -6.82 108.66 -1.42Q95.17 3.98 75.85 3.98Z"/></g><g transform="translate(639.01 0)"><path fill="currentColor" d="M0 0V-198.86H44.89V-93.47Q54.55 -98.58 61.51 -105.11Q68.47 -111.65 73.3 -119.18Q78.12 -126.7 81.11 -134.52Q84.09 -142.33 86.08 -150H138.92Q135.8 -138.64 129.97 -127.98Q124.15 -117.33 115.62 -108.1Q107.1 -98.86 95.88 -91.48Q84.66 -84.09 71.02 -79.26V-76.99Q88.64 -79.83 99.86 -77.7Q111.08 -75.57 117.61 -69.74Q124.15 -63.92 127.7 -55.11Q131.25 -46.31 133.24 -35.51L139.77 0H90.06L86.93 -25Q85.8 -34.09 83.81 -42.05Q81.82 -50 76.14 -54.97Q70.45 -59.94 58.24 -59.94H44.89V0Z"/></g></svg>
+    </a>
+    <nav aria-label="Main" style="display: flex; gap: 26px; flex-wrap: wrap">
+      <a class="sm-nav__link" href="ATD-01-Skills.dc.html">Skills</a>
+      <a class="sm-nav__link" href="D08-Needs-Attention.dc.html">Needs attention<span class="sm-nav__count">3</span></a>
+      <a class="sm-nav__link" href="D09-Trash-Backups.dc.html">Trash &amp; backups</a>
+      <a class="sm-nav__link" href="TD-40-Advanced-no-AI.dc.html" aria-current="page">Advanced</a>
+    </nav>
+    <div style="flex: 1 1 auto"></div>
+    <a class="sm-search" href="D13-Search.dc.html" style="text-decoration: none"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg><span style="flex: 1; text-align: left">Search skills and actions</span><span class="sm-kbd">/</span></a>
+    <button type="button" class="sm-btn sm-btn--icon" aria-label="Switch theme" onClick="{{ toggleTheme }}"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></svg></button>
+    <a class="sm-btn sm-btn--icon" href="TD-23-Help.dc.html" aria-label="Help and keyboard shortcuts"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 16v.01"/><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"/></svg></a>
+  </header>
+  <nav class="tp-tabs" aria-label="Main">
+    <a href="ATD-01-Skills.dc.html"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/></svg>Skills</a>
+    <a href="D08-Needs-Attention.dc.html" style="text-align: center"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0"/><path d="M12 16h.01"/></svg><span class="tp-tab-n" aria-hidden="true">3</span>Needs attention<span class="tp-sr">, 3 items</span></a>
+    <a href="D09-Trash-Backups.dc.html"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>Trash &amp; backups</a>
+    <a href="TD-40-Advanced-no-AI.dc.html" aria-current="page"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></svg>Advanced</a>
+  </nav>
+
+  <main class="sm-main" style="max-width: 1240px">
+    <div class="tp-wrap">
+      <nav class="tp-side" aria-label="Tools">
+        <a class="all" href="TD-40-Advanced-no-AI.dc.html"><svg width="14" height="14" aria-hidden="true" style="transform:rotate(180deg)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6"/></svg>All tools</a>
+        <p class="tp-side-g">Add skills</p>
+        <ul>
+          <li><a href="TD-01-Install.dc.html">Install</a></li>
+          <li><a href="TD-02-Templates.dc.html">Templates</a></li>
+          <li><a href="TD-03-Profiles.dc.html">Profiles</a></li>
+          <li><a href="TD-44-Update-review-AI.dc.html">Update from folder</a></li>
+          <li><a href="TD-45-Skill-copies-AI.dc.html">Skill copies</a></li>
+        </ul>
+        <p class="tp-side-g">Check my setup</p>
+        <ul>
+          <li><a href="TD-41-Quality-AI.dc.html">Quality</a></li>
+          <li><a href="TD-42-Where-agents-look-AI.dc.html">Where agents look</a></li>
+          <li><a href="TD-08-Doctor.dc.html">Doctor</a></li>
+        </ul>
+        <p class="tp-side-g">Settings</p>
+        <ul>
+          <li><a href="TD-39-Settings-AI.dc.html">Settings</a></li>
+          <li><a href="ATD-05-What-to-track.dc.html" aria-current="page">What to track</a></li>
+        </ul>
+      </nav>
+      <div class="tp-content">
+        <div class="tp-head">
+          <nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--mute); margin-bottom: 6px"><a href="TD-40-Advanced-no-AI.dc.html" style="color: var(--mute)">Advanced</a><span aria-hidden="true">/</span><span>Settings</span></nav>
+          <h1>Add project folder</h1>
+          <p class="tp-lede">A repository whose own skills you want to see. The Skills table shows one project at a time.</p>
+        </div>
+        <div class="tp-stack"><section class="step" aria-labelledby="ap-h"><h2 id="ap-h">Project folder</h2>          <label class="tp-label" for="ap-p">The top folder of the repository. It must be inside your home folder.</label><input id="ap-p" class="tp-input tp-mono" value="~/code/api" style="max-width: none">          <div class="tp-row" style="margin-top: 12px"><button type="button" class="sm-btn sm-btn--accent">Add</button><a class="sm-btn" href="ATD-05-What-to-track.dc.html">Cancel</a><span class="sm-hint">Adding a project only changes this list. Its files are never touched.</span></div></section>          <sc-if value="{{ aiOn }}" hint-placeholder-val="{{ true }}"><section class="step" aria-labelledby="ap-a"><div class="tp-row" style="justify-content: space-between"><h2 id="ap-a" style="margin: 0">Before you add it, optional</h2><span class="ai-src">Your AI service</span></div>          <p class="tp-p" style="margin: 6px 0 10px">Both read the folder on your computer first. Neither changes anything in it.</p>          <div class="tp-row"><button type="button" class="sm-btn" onClick="{{ open_suggest }}">Suggest which skills this project needs</button><button type="button" class="sm-btn" onClick="{{ open_contra }}">Check for contradictions</button></div></section></sc-if></div>
+      </div>
+    </div>
+  </main>
+  <sc-if value="{{ is_suggest }}" hint-placeholder-val="{{ false }}">
+    <div class="ai-scrim" aria-hidden="true" onClick="{{ close }}"></div>
+    <aside class="ai-panel" aria-labelledby="pn-suggest" aria-describedby="pn-suggest-k">
+      <div class="ai-panel__h"><div style="flex: 1 1 auto; min-width: 0"><div class="tp-row" style="gap: 8px"><h2 id="pn-suggest" tabindex="-1">Which skills does it need?</h2><span class="ai-src">Your AI service</span></div><p>From the folder’s file types and layout.</p></div>
+        <button type="button" class="sm-btn sm-btn--icon" aria-label="Close (Escape)" onClick="{{ close }}"><svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>
+      <p id="pn-suggest-k" class="tp-sr">Opening moves focus here. Escape closes the panel and returns focus to the button that opened it.</p>
+      <div class="ai-panel__b">
+        <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict"><div><h3>Connect an AI service first</h3><p class="tp-p">This uses your own AI service and key. Set it up here once; every AI action on every page then uses it.</p></div></div>
+<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select></div>
+<div><label class="tp-label" for="cn-m">Model</label><input id="cn-m" class="tp-input tp-mono" value="claude-haiku-5-5" style="max-width: none"></div>
+<div><label class="tp-label" for="cn-k">API key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Sneck. A saved key stays in Sneck’s settings file on this computer.</p></div>
+<p class="sm-hint" style="margin: 0">Spending limits start at 300,000 tokens per run and 2,000,000 per day. Change them in <a href="TD-39-Settings-AI.dc.html">Settings → AI service</a>.</p></sc-if>
+        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="eg-5"><h3 id="eg-5">What will be sent</h3>
+  <p class="sm-hint" style="margin: 0 0 8px">Signal names and counts from a local scan, and skill names and descriptions. No file contents or full paths.</p>
+  <pre class="sent" tabindex="0" aria-label="Text that will be sent">Suggest which skills this project needs. Use only the skills listed.
+
+File extensions: .py (88), .toml (3)
+Manifests: pyproject.toml
+Top-level folders: app, tests
+
+Skills: 58 names and descriptions from Claude Code</pre>
+  <p class="ai-scrollhint">If the text is cut off, scroll inside the box.</p>
+  <dl class="tp-kv" style="margin-top: 10px"><dt>To</dt><dd>Anthropic (Claude) · claude-haiku-5-5</dd><dt>Size</dt><dd>About 6,100 tokens in, up to 500 out</dd><dt>Today</dt><dd>41,200 of 2,000,000 tokens used</dd></dl>
+</section></sc-if>
+        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>Looking at the project’s signals…</p><p class="sm-hint" style="margin: 0">You can keep working while it runs. Nothing changes until you choose to use the result.</p></sc-if>
+        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><p class="sm-hint" style="margin: 0">3 skills suggested from 91 entries. 0 unknown names dropped.</p><ul class="rp-res" role="list"><li><span class="rp-t"><strong class="tp-mono">test-driven-development</strong>The project has a tests folder and pytest in pyproject.toml.</span></li><li><span class="rp-t"><strong class="tp-mono">systematic-debugging</strong>A Python service with background workers.</span></li><li><span class="rp-t"><strong class="tp-mono">code-review</strong>Pull-request based, by its folder layout.</span></li></ul><p class="sm-hint" style="margin: 0">Suggestions only. Nothing is turned on. claude-haiku-5-5.</p></sc-if>
+        <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg><span>Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</span></p><p class="sm-hint" style="margin: 0">Check the service in <a href="TD-39-Settings-AI.dc.html">Settings → AI service</a>, or try again.</p></sc-if>
+        <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict bad" role="alert"><div><h3>This would go past today’s limit</h3><p class="tp-p">It needs about 54,000 tokens and 11,800 are left of your 2,000,000-token daily limit. Nothing was sent.</p></div></div><p class="sm-hint" style="margin: 0">Raise the limit in <a href="TD-39-Settings-AI.dc.html">Settings → AI service</a>, or try again tomorrow.</p></sc-if>
+
+      </div>
+      <div class="ai-panel__f">
+        <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ connect }}">Test and save</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
+        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">Send and suggest</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
+        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Stop</button><span class="sm-hint">Stop hides the result and changes nothing here. A request already sent may still be billed.</span></sc-if>
+        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><a class="sm-btn sm-btn--accent" href="TD-49-Profiles-suggest-AI.dc.html">Make a profile from these</a><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
+        <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ retry }}">Try again</button><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
+        <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
+
+      </div>
+    </aside>
+  </sc-if>  <sc-if value="{{ is_contra }}" hint-placeholder-val="{{ false }}">
+    <div class="ai-scrim" aria-hidden="true" onClick="{{ close }}"></div>
+    <aside class="ai-panel" aria-labelledby="pn-contra" aria-describedby="pn-contra-k">
+      <div class="ai-panel__h"><div style="flex: 1 1 auto; min-width: 0"><div class="tp-row" style="gap: 8px"><h2 id="pn-contra" tabindex="-1">Do its instructions conflict?</h2><span class="ai-src">Your AI service</span></div><p>2 pairs found in ~/code/api.</p></div>
+        <button type="button" class="sm-btn sm-btn--icon" aria-label="Close (Escape)" onClick="{{ close }}"><svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>
+      <p id="pn-contra-k" class="tp-sr">Opening moves focus here. Escape closes the panel and returns focus to the button that opened it.</p>
+      <div class="ai-panel__b">
+        <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict"><div><h3>Connect an AI service first</h3><p class="tp-p">This uses your own AI service and key. Set it up here once; every AI action on every page then uses it.</p></div></div>
+<div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select></div>
+<div><label class="tp-label" for="cn-m">Model</label><input id="cn-m" class="tp-input tp-mono" value="claude-haiku-5-5" style="max-width: none"></div>
+<div><label class="tp-label" for="cn-k">API key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Sneck. A saved key stays in Sneck’s settings file on this computer.</p></div>
+<p class="sm-hint" style="margin: 0">Spending limits start at 300,000 tokens per run and 2,000,000 per day. Change them in <a href="TD-39-Settings-AI.dc.html">Settings → AI service</a>.</p></sc-if>
+        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="eg-6"><h3 id="eg-6">What will be sent</h3>
+  <p class="sm-hint" style="margin: 0 0 8px">Only the two quoted lines of each pair. Never whole files.</p>
+  <pre class="sent" tabindex="0" aria-label="Text that will be sent">Do these two instructions conflict? Answer conflict, compatible or unclear, with one sentence.
+
+A (CLAUDE.md line 14): Use tabs for indentation.
+B (AGENTS.md line 22): Indent with 2 spaces.
+… 1 more pair, 2 votes each</pre>
+  <p class="ai-scrollhint">If the text is cut off, scroll inside the box.</p>
+  <dl class="tp-kv" style="margin-top: 10px"><dt>To</dt><dd>Anthropic (Claude) · claude-haiku-5-5</dd><dt>Size</dt><dd>2 pairs × 2 votes · about 600 tokens</dd><dt>Today</dt><dd>41,200 of 2,000,000 tokens used</dd></dl>
+</section></sc-if>
+        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><p class="ai-busy" role="status"><i aria-hidden="true"></i>Judging 2 pairs…</p><p class="sm-hint" style="margin: 0">You can keep working while it runs. Nothing changes until you choose to use the result.</p></sc-if>
+        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><ul class="rp-res" role="list"><li><span class="rp-t"><span class="pill bad">Conflict</span><strong style="margin-top: 6px">CLAUDE.md line 14 and AGENTS.md line 22</strong>They ask for different indentation in the same files.</span></li><li><span class="rp-t"><span class="pill ok">Compatible</span><strong style="margin-top: 6px">AGENTS.md line 40 and CLAUDE.md line 31</strong>Both say to keep commits small.</span></li></ul><p class="sm-hint" style="margin: 0">1 conflict, 1 compatible, 2 of 2 votes each. The AI can be wrong, so read each pair yourself.</p></sc-if>
+        <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg><span>Couldn’t reach your AI service: the request timed out after 60 seconds. Nothing was changed.</span></p><p class="sm-hint" style="margin: 0">Check the service in <a href="TD-39-Settings-AI.dc.html">Settings → AI service</a>, or try again.</p></sc-if>
+        <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><div class="tp-verdict bad" role="alert"><div><h3>This would go past today’s limit</h3><p class="tp-p">It needs about 54,000 tokens and 11,800 are left of your 2,000,000-token daily limit. Nothing was sent.</p></div></div><p class="sm-hint" style="margin: 0">Raise the limit in <a href="TD-39-Settings-AI.dc.html">Settings → AI service</a>, or try again tomorrow.</p></sc-if>
+
+      </div>
+      <div class="ai-panel__f">
+        <sc-if value="{{ pNot }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ connect }}">Test and save</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
+        <sc-if value="{{ pCheck }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ send }}">Send and judge</button><button type="button" class="sm-btn" onClick="{{ close }}">Cancel</button></sc-if>
+        <sc-if value="{{ pBusy }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Stop</button><span class="sm-hint">Stop hides the result and changes nothing here. A request already sent may still be billed.</span></sc-if>
+        <sc-if value="{{ pRes }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
+        <sc-if value="{{ pErr }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ retry }}">Try again</button><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
+        <sc-if value="{{ pOver }}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-btn" onClick="{{ close }}">Close</button></sc-if>
+
+      </div>
+    </aside>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": true}, "state": {"editor": "enum", "options": ["page", "suggest · check", "suggest · result", "contra · check", "contra · result", "contra · error", "AI off"], "default": "suggest · result"}, "$preview": {"width": 1440, "height": 1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = Object.assign({ dark: null, st: null, stFor: null }, {}); }
+  componentDidMount() {
+    this._key = (e) => { if (e.key === 'Escape' && this._close) { e.preventDefault(); this._close(); } };
+    if (typeof document !== 'undefined') document.addEventListener('keydown', this._key);
+  }
+  componentWillUnmount() { if (typeof document !== 'undefined') document.removeEventListener('keydown', this._key); }
+  componentDidUpdate() {
+    if (typeof document === 'undefined') return;
+    const h = document.querySelector('.ai-panel h2[tabindex]');
+    if (h && !this._open) { this._opener = document.activeElement; h.focus(); }
+    if (!h && this._open && this._opener && this._opener.isConnected) this._opener.focus();
+    this._open = !!h;
+  }
+  renderVals() {
+    const S = this.state, P = this.props;
+    const dark = S.dark === null ? !!(P.dark ?? true) : S.dark;
+    const st = (S.st && S.stFor === (P.state ?? null)) ? S.st : (P.state || 'suggest · result');
+    const go = (x, more) => this.setState(Object.assign({ st: x, stFor: P.state ?? null }, more || {}));
+    const set = (o) => this.setState(o);
+    const v = {};
+    const PANELS = ["suggest", "contra"];
+    const parts = String(st).split(' · ');
+    const which = parts.length > 1 ? parts[0] : ''; const phase = parts.length > 1 ? parts[1] : '';
+    v.aiOn = st !== 'AI off' && !String(st).startsWith('AI off');
+    v.aiOff = !v.aiOn;
+    v.pNot = phase === 'not connected'; v.pCheck = phase === 'check'; v.pBusy = phase === 'sending';
+    v.pRes = phase === 'result'; v.pErr = phase === 'error'; v.pOver = phase === 'over limit';
+    v.close = () => go('page');
+    v.panelOpen = PANELS.includes(which) && phase !== '';
+    v.send = () => go(which + ' · result');
+    v.connect = () => go(which + ' · check');
+    v.retry = () => go(which + ' · check');
+    v.dismiss = () => set({ gone: true });
+    v.open_suggest = () => go('suggest · check', { gone: false }); v.is_suggest = which === 'suggest';
+    v.open_contra = () => go('contra · check', { gone: false }); v.is_contra = which === 'contra';
+
+    v.theme = (dark ? 'dark' : 'light') + (v.panelOpen ? ' has-panel' : '');
+    this._close = v.panelOpen ? v.close : null;
+    v.toggleTheme = () => this.setState({ dark: !dark });
+    return v;
+  }
+}
+</script>
+</body>
+</html>
