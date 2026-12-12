@@ -69,6 +69,8 @@ tokens = (root / 'webui/tokens.css').read_text(encoding='utf-8')
 assert all('static/fonts/' + face.name in tokens for face in faces), 'tokens.css must load all vendored faces'
 assert tokens.count('unicode-range:') >= len(faces), 'fonts must declare their Unicode ranges'
 assert all((root / 'webui' / name).is_file() for name in ('system.css', 'layout.css')), 'Paper styles are missing'
+icons = [root / 'webui' / name for name in ('favicon.svg', 'favicon.ico', 'apple-touch-icon.png')]
+assert all(icon.is_file() and icon.stat().st_size > 0 for icon in icons), 'a browser or phone icon was not shipped'
 html = (root / 'webui/index.html').read_text(encoding='utf-8')
 scripts = re.findall(r'<script src="([^"]+)"', html)
 assert scripts and all((root / 'webui' / name).is_file() for name in scripts), 'index.html loads a script that was not shipped'

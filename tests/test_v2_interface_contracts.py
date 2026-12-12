@@ -249,8 +249,14 @@ class BrandMarkTests(unittest.TestCase):
                 root = ElementTree.parse(V2 / name).getroot()
                 self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
                 self.assertTrue(root.get("viewBox"))
-        self.assertIn('<link rel="icon" href="favicon.svg" type="image/svg+xml">',
-                      (V2 / "index.html").read_text(encoding="utf-8"))
+        page = (V2 / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<link rel="icon" href="favicon.svg" type="image/svg+xml">', page)
+        self.assertIn('<link rel="icon" href="favicon.ico" sizes="16x16 32x32">', page)
+        self.assertIn('<link rel="apple-touch-icon" href="apple-touch-icon.png">', page)
+        self.assertNotIn('rel="manifest"', page, "a local tool, not an installable app")
+        for name, magic in (("favicon.ico", b"\x00\x00\x01\x00"), ("apple-touch-icon.png", b"\x89PNG\r\n\x1a\n")):
+            with self.subTest(name=name):
+                self.assertTrue((V2 / name).read_bytes().startswith(magic))
 
 
 class RenderSafetyTests(unittest.TestCase):

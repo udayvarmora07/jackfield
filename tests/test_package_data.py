@@ -197,6 +197,8 @@ class PackageDataArchiveTests(unittest.TestCase):
         # resolves to the installed package directory.
         self.assertIn("examples/sneck-management/SKILL.md", check_package_data.INSTALL_PROBE)
         self.assertIn("webui/static/vendor/vue.global.prod.js", check_package_data.INSTALL_PROBE)
+        for icon in ("favicon.svg", "favicon.ico", "apple-touch-icon.png"):
+            self.assertIn(icon, check_package_data.INSTALL_PROBE)
 
     def test_forbidden_members_are_still_rejected(self):
         forbidden = {

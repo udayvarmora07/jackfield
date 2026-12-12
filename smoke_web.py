@@ -45,6 +45,9 @@ try:
     assert status == 200 and b"createApp" in js
     status, vue = req("GET", "/static/vendor/vue.global.prod.js")
     assert status == 200 and b"Vue" in vue
+    for icon in ("/favicon.svg", "/favicon.ico", "/apple-touch-icon.png"):
+        status, body = req("GET", icon)
+        assert status == 200 and body, icon
     print("static ok")
 
     print("== skills CRUD ==")
