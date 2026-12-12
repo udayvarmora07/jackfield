@@ -2,8 +2,8 @@
    system.css, plus the table, reader and panel screens. */
 #app.sm-root { font-size: inherit; }
 
-.brand { color: var(--ink); }
-.brand svg { display: none; flex: none; fill: currentColor; }
+/* The word takes the theme's ink, not the link colour the anchor would give it. */
+.brand svg { display: none; flex: none; color: var(--ink); fill: currentColor; }
 .brand .brand-lockup { width: 115px; height: 30px; }
 .brand .brand-symbol { width: 30px; height: 30px; }
 .brand .brand-lockup { display: block; }
@@ -950,4 +950,4 @@
 .jf-face { display: block; flex: none; width: 48px; height: 48px; }
 .jf-skills-welcome .jf-face { margin: 0 0 12px; }
 .jf-trash-message { display: flex; align-items: center; gap: 12px; }
-.jf-trash-message .jf-face { width: 40px; height: 40px; }
+.jf-trash-message .jf-face { width: 32px; height: 32px; }
