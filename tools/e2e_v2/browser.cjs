@@ -2683,7 +2683,7 @@ async function takeStyleSnapshot(page, label) {
       const undo = page.locator('.toast').getByRole('button', {name:'Undo', exact:true});
       await undo.waitFor();
       // The dismiss button is a plain cross (UX round 3, 31), not the circled minus that reads as "remove".
-      assert.equal(await page.locator('.toast').getByRole('button', {name:'Dismiss message', exact:true}).locator('svg path').getAttribute('d'), 'm6 6 12 12M18 6 6 18');
+      assert.deepEqual(await page.locator('.toast').getByRole('button', {name:'Dismiss message', exact:true}).locator('svg path').evaluateAll((paths) => paths.map((path) => path.getAttribute('d'))), ['M18 6 6 18', 'm6 6 12 12']); // Lucide x
       await attention.getByRole('region', {name:'Fixed · 1', exact:true}).locator('[data-attention-id]').waitFor();
       assert.deepEqual(fs.readFileSync(target), fs.readFileSync(file('.claude', name)));
       await undo.click();

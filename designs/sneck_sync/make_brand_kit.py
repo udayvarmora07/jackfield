@@ -8,7 +8,6 @@ changes; it rewrites the whole file.
 from __future__ import annotations
 
 import html
-import json
 import pathlib
 import re
 
