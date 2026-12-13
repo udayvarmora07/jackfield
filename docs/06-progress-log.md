@@ -7,6 +7,12 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-14 — Sealed icon files stay byte-exact on Windows
+
+- CI on `main` (run 49144835001) failed two `test_design_match` tests on the Windows runners only (Python 3.11 and 3.14): `core.autocrlf` rewrote the LF endings of the sealed agent icons and of `lucide-LICENSE.txt`, so the byte comparison in `tools/check_design_match.py` saw "an agent icon that is not one of the files".
+- `.gitattributes` now marks `branding/sneck/icons/agents/**`, `branding/sneck/icons/lucide/**` and `SHA256SUMS` as `-text`, and pins `skillsmgr/webui/static/vendor/lucide-LICENSE.txt` to `eol=lf`, as the repo already does for its other byte-checked files.
+- Reproduced with a `core.autocrlf=true` clone (2 failures), then green there and on a normal checkout: `test_design_match` OK, `check_design_match.py` 0 known gaps, `check_package_data.py` passes.
+
 ## 2026-12-13 — Pre-merge checklist path restored
 
 - `docs/PRE-MERGE-CHECKLIST.md` line 17: the rename had changed the local `.autogit` path to `/home/uday-varmora/sneck/.autogit`, a folder that does not exist. It is back to `/home/uday-varmora/jackfield/.autogit`, as on `main`; the checkout folder was not renamed.
