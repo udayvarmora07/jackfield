@@ -397,7 +397,8 @@ span.sm-ag[data-a="CX"],span.ag[data-a="CX"],span.agm[data-a="CX"],span.sm-ag[da
         </sc-if>
 
         <span style="flex: 1"></span>
-        <span style="font-size: 13px; color: var(--mute)">{{ shown }} of {{ total }}</span>
+        <span style="font-size: 13px; color: var(--mute)">Showing {{ shown }} of {{ total }}</span>
+        <button type="button" class="btn">Refresh files</button>
       </div>
 
       <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
@@ -423,10 +424,10 @@ span.sm-ag[data-a="CX"],span.ag[data-a="CX"],span.agm[data-a="CX"],span.sm-ag[da
 
                 <sc-for list="{{ rows }}" as="r" hint-placeholder-count="12">
                   <div class="row" style="grid-template-columns: {{ gridCols }}">
-                    <div style="padding: 12px 20px; min-width: 0; display: flex; flex-direction: column; justify-content: center">
+                    <div style="padding: 12px 20px; min-width: 0; display: flex; align-items: center; gap: 12px"><input type="checkbox" class="sm-checkbox" aria-label="Select {{ r.name }}"><div style="min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center">
                       <div style="display: flex; align-items: center; gap: 8px; min-width: 0"><span class="sk-name {{ r.nameCls }}" style="font-weight: 600; font-size: 14px; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.name }}</span><sc-if value="{{ r.isNew }}" hint-placeholder-val="{{ false }}"><span class="sm-tag">New</span></sc-if></div>
                       <div style="color: var(--mute); font-size: 13px; line-height: 1.4; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.desc }}</div>
-                      <div class="{{ r.vcls }}" style="font-size: 12px; margin-top: 4px; font-weight: 500">{{ r.verdict }}</div>
+                      <div class="{{ r.vcls }}" style="font-size: 12px; margin-top: 4px; font-weight: 500">{{ r.verdict }}</div></div>
                     </div>
                     <sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="7">
                       <button type="button" class="{{ c.cls }}" aria-label="{{ c.aria }}" onClick="{{ c.pick }}"><span class="mk" aria-hidden="true"></span>{{ c.label }}</button>
