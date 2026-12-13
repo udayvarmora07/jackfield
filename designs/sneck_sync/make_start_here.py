@@ -108,15 +108,15 @@ body{margin:0}
 <dt>Screens</dt><dd>This canvas. The current boards are listed here. Each has a dark twin with the same number (D, ATD or TD instead of A, ATA or TA).</dd>
 <dt>Look and parts</dt><dd>The Sneck design system: colours, type, spacing and every component. Its values equal <code>design/tokens.json</code>.</dd>
 <dt>Name and logo</dt><dd><code>branding/sneck/kit</code>. The n is a door with a face. Awake on the first-launch card, asleep beside an empty Trash, never on a status square.</dd>
-<dt>Icons</dt><dd><code>branding/sneck/icons</code>: Tabler Icons, outline. Agents get neutral Tabler marks, never a company logo.</dd>
+<dt>Icons</dt><dd><code>branding/sneck/icons</code>: each agent shows its maker’s own icon, whole; every other icon is Lucide 1.91.0, copied exactly. Nobody draws an icon.</dd>
 <dt>Colour and type</dt><dd>Accent #205684 on light, #98C3EC on dark. IBM Plex Sans and IBM Plex Mono only.</dd>
 <dt>Differences from the app</dt><dd><code>designs/SYNC-2026-12-13.md</code> lists every one, with which side is right.</dd>
 </dl>
 <div class="behind">
 <h3>The app is behind on these</h3>
 <ul>
-<li><span>Agent marks are still company logos.</span></li>
-<li><span>Icons are still drawn by hand, not Tabler.</span></li>
+<li><span>Agent icons are still the old drawn company logos.</span></li>
+<li><span>Icons are still drawn by hand, not Lucide.</span></li>
 <li><span>The phone header shows only the symbol; the boards show the word.</span></li>
 </ul>
 </div>

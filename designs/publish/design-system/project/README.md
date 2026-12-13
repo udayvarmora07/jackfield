@@ -72,7 +72,7 @@ IBM Plex Sans for everything people read (`--font-sans`), IBM Plex Mono only for
 
 ## Iconography
 
-Real icons only: Tabler Icons 3.57.0 (MIT), outline, 2px stroke, round joins, `currentColor`, 13–20px. Never draw, trace or edit an icon, and never use a text character as one (no ✓, ✕, ×, ▾); keyboard keys in keycaps stay as text. The files and the list of icons the app uses are in `branding/sneck/icons/` in the repository. The logo is the Sneck word: the n is a door with a face, in Cottage blue on the icon tile and ink on the word. Use the files in the Logos group (the word in the header, the icon from 16px up, the small cuts under 40px, the asleep cuts for off or empty) and their `-dark` cuts on dark grounds; never retype the word. The face stays on the first-launch card and beside an empty Trash, and never on a status square. Full rules: `branding/sneck/kit/GUIDELINES.md` in the repository. No emoji, no illustrations.
+Real icons only. Every interface icon is a **Lucide 1.91.0** icon (ISC licence, `lucide/LICENSE` ships with them), copied exactly, drawn with a 1.5px line, round joins, `currentColor`, 13–20px. Never draw, trace, recolour or edit an icon, never mix in another library, and never use a text character as one (no ✓, ✕, ×, ▾); keyboard keys in keycaps stay as text. The files and the list of icons the app uses are in `branding/sneck/icons/` in the repository (`icons.json` says which icon goes where). The Sneck logo and the status marks in the table (dot, ring, diamond, dash, cross) are shapes of this design system, not icons. The logo is the Sneck word: the n is a door with a face, in Cottage blue on the icon tile and ink on the word. Use the files in the Logos group (the word in the header, the icon from 16px up, the small cuts under 40px, the asleep cuts for off or empty) and their `-dark` cuts on dark grounds; never retype the word. The face stays on the first-launch card and beside an empty Trash, and never on a status square. Full rules: `branding/sneck/kit/GUIDELINES.md` in the repository. No emoji, no illustrations.
 
 **Where icons go.** Icons are used only where they speed recognition:
 - **Chrome:** search, theme, help, close, chevron, the tab bar.
@@ -83,19 +83,23 @@ Real icons only: Tabler Icons 3.57.0 (MIT), outline, 2px stroke, round joins, `c
 
 Everyday verbs (Turn off, Compare, Save, Create, Cancel, Skip) stay text-only, and so do the desktop navigation and section headings. Icons on everything is noise.
 
-**Agent marks.** Each place has a mark, one colour (`ink-2`), so the table stays calm. Use a 20px tile (`sm-ag`) beside a place name in tables, lists, panel headers and save-to lists, and a bare 14px mark (`agm`) inside chips, pills and history lines. Set `data-a` to the code (`CX`) or the place name (`Codex`). Marks are decorative (`aria-hidden`) because the name always sits beside them. Every list that names places shows marks, except running sentences. Marks are neutral Tabler icons, never a company's logo and never in brand colour: a logo is its owner's trademark, and Claude's orange would read as the Different warning.
+**Agent icons.** Each agent shows its maker's own, current icon, whole and in its own colours, at 20px or larger. No tint, no mask, no tile, border or shadow around it (the old rule "one colour, never a brand colour" is withdrawn). Use `sm-ag` beside a place name in tables, lists, panel headers and save-to lists, and `agm` inside chips, pills and history lines; both draw the picture at 20px. Set `data-a` to the code (`CX`) or the place name (`Codex`). Icons are decorative (`aria-hidden`) because the name always sits beside them. OpenCode and Cursor have a light and a dark file; the CSS picks the right one for the theme. Codex and Cursor ship as full squares, so they get rounded corners. Never put one in the Sneck logo, a favicon or marketing art, and never make it larger than the Sneck logo. Where a page names an agent icon, it also says: "Agent names and logos belong to their owners. Sneck is not made or endorsed by them." (The Help board has the line.) Permission from the makers is still to be asked before release; see `branding/sneck/icons/README.md`.
 
-| Place | `data-a` | Tabler icon |
+Shared folder, This project and A custom agent are places, not products, so they keep the small tile (`sm-ag`) with a Lucide icon.
+
+| Place | `data-a` | Shows |
 |---|---|---|
-| Claude Code | `CC` | terminal |
-| Codex | `CX` | book |
-| OpenCode | `OC` | code |
-| Cursor | `Cursor` | cursor-text |
-| Gemini | `Gemini` | zodiac-gemini |
-| Command Code | `Command Code` | command |
-| Shared folder | `SH` | folder |
-| This project | `PJ` | git-branch |
-| A custom agent | `Custom agent` | square-dashed (one neutral mark for every agent people add themselves) |
+| Claude Code | `CC` | Anthropic's icon (`agents/claude-code.svg`) |
+| Codex | `CX` | OpenAI's Codex icon (`agents/codex.png`) |
+| OpenCode | `OC` | OpenCode's own (`opencode-light.svg`, `opencode-dark.svg`) |
+| Cursor | `Cursor` | Cursor's own (`cursor.png`, `cursor-light.png`) |
+| Gemini | `Gemini` | Gemini CLI's own (`gemini-cli.png`) |
+| Command Code | `Command Code` | Command Code's own (`command-code.svg`) |
+| Shared folder | `SH` | Lucide `folder` in the tile |
+| This project | `PJ` | Lucide `folder-git-2` in the tile |
+| A custom agent | `Custom agent` | Lucide `square-dashed` in the tile (one mark for every agent people add) |
+
+Cursor is now called Grok Build and Gemini CLI is being replaced by Antigravity; the labels here stay until the owner decides (see `designs/SYNC-2026-12-13.md`).
 
 The CSS is in `components/bundle.css`. The two-letter monogram stays in the markup as the fallback text.
 

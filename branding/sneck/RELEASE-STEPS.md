@@ -18,8 +18,8 @@ Written 2026-12-13. Nothing here has been done yet. Steps marked **you** need yo
 1. **You: trademark check.** Ask a trademark lawyer about "Sneck" for software, classes 9 and 42. The search so
    far found one dead US record for neck cushions. That is a first look, not clearance. Do this first, because
    the next steps make the name public.
-2. **Agent icons: decided on 2026-12-13.** Company logos go; real Tabler icons replace them
-   (`branding/sneck/icons/`). The app has to ship with them before the release.
+2. **You: ask to use the agents' logos.** You chose the official icons on 2026-12-13. Anthropic and OpenAI say their
+   logos need permission first (`branding/sneck/icons/README.md` has the rules and the contacts).
 3. **Merge the rename** into `main` after a pull request with green checks.
 4. **You: rename the GitHub repository** to `sneck` (Settings, then General). Do it before step 6, because PyPI's
    publisher setting names the repository.

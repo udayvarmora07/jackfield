@@ -6,7 +6,7 @@ A repository check, not a product command; stdlib only. It looks at:
   1. design/tokens.json against the design system's tokens.json (they must be equal);
   2. the design system's components/bundle.css against skillsmgr/webui/system.css, rule by rule;
   3. every board listed as current in designs/current-boards.json (light and dark): no old colour, no old name,
-     no company logo, no font but IBM Plex, the Sneck word and faces equal to the kit's;
+     no icon that is not an agent's own file or an exact Lucide shape, no font but IBM Plex, the Sneck word and faces equal to the kit's;
   4. the design system, the wireframe sources, the canvas index and the manifest for the old name and for gaps.
 
 Where the app has not caught up with the design, the difference is a KNOWN GAP: it is listed by name with its size
@@ -20,9 +20,11 @@ Usage: python3 tools/check_design_match.py [--root DIR] [--strict] [--json]
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import sys
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -35,10 +37,10 @@ ALLOWED_FAMILIES = {"IBM Plex Sans", "IBM Plex Mono", "system-ui", "-apple-syste
 
 # What the app still has that the design has dropped or changed. name: (where, selector pattern, why)
 KNOWN_GAPS = {
-    "company-logo-agent-marks": ("app-only", r"\[data-a=", "system.css still draws the agents as company logos; the design uses neutral Tabler marks"),
-    "tabler-agent-marks": ("both", r"\[data-a", "the Tabler agent marks and their centring are not in system.css yet"),
+    "company-logo-agent-marks": ("app-only", r"\[data-a=", "system.css still draws the agents as company logos; the design shows each maker's own icon"),
+    "official-agent-icons": ("both", r"\[data-a", "the agents' own icons and the places' Lucide tiles are not in system.css yet"),
     "drawn-icon-masks": ("both", r"^\[data-i=|^details>summary::before$|^\.sm-chk\.is-(ok|fail) \.sm-chk__ic$",
-                         "system.css masks are drawn by hand; the design uses Tabler icons"),
+                         "system.css masks are drawn by hand; the design uses Lucide icons"),
     "jackfield-lockup-rule": ("app-only", r"\.jf-logo", "system.css still carries the drawn Jackfield lockup rules"),
     "sneck-word-rule": ("design-only", r"^\.sk-logo$", "the one-colour Sneck word rule is not in system.css yet"),
 }
@@ -145,12 +147,68 @@ def kit_paths(root: Path, name: str) -> list[str]:
     return path_data((root / "branding/sneck/kit/svg" / name).read_text(encoding="utf-8"))
 
 
-def agent_mark_urls(root: Path) -> set[str]:
-    css = (root / "branding/sneck/icons/agent-marks.css").read_text(encoding="utf-8")
-    return set(re.findall(r"--agi:(url\(.*?\))\}", css))
+def squeeze(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
 
 
-def check_board(path: Path, root: Path, marks: set[str], word: list[str], faces: list[list[str]], report: Report) -> None:
+@dataclass
+class Icons:
+    """What an icon in a board or in the design system may be: a Lucide file, or one of the agents' own files."""
+    lucide: set[str]          # the shapes inside each Lucide file, whitespace squeezed
+    lucide_paths: set[str]    # every path d of those files (for icons a script switches)
+    agents: set[bytes]        # the bytes of each file in branding/sneck/icons/agents
+    places: set[str]          # the --agi values agent-marks.css gives the three places
+
+
+def load_icons(root: Path) -> Icons:
+    base = root / "branding/sneck/icons"
+    inner = set()
+    for f in (base / "lucide").glob("*.svg"):
+        text = re.sub(r"<!--.*?-->", "", f.read_text(encoding="utf-8"), flags=re.S)
+        inner.add(squeeze(re.sub(r"\s*\n\s*", "", re.search(r"<svg[^>]*>(.*)</svg>", text, re.S).group(1)).replace(" />", "/>")))
+    css = (base / "agent-marks.css").read_text(encoding="utf-8")
+    return Icons(
+        lucide={i.replace('"', "'") for i in inner} | inner,
+        lucide_paths={d for i in inner for d in re.findall(r'\bd="([^"]+)"', i)},
+        agents={f.read_bytes() for f in (base / "agents").iterdir()},
+        places=set(re.findall(r"--agi:(url\(.*?\))\}", css)),
+    )
+
+
+MASK_URL = re.compile(r'url\("data:image/svg\+xml,([^"]*)"\)')
+AGENT_URL = re.compile(r'--agp:url\("data:image/(?:svg\+xml|png);base64,([^"]*)"\)')
+SCRIPT_ICONS = re.compile(r"const OK = '([^']*)', NO = '([^']*)', NO2 = '([^']*)', WAIT = '([^']*)';")
+
+
+def check_icons(text: str, rel: str, icons: Icons, report: Report) -> None:
+    """An agent icon must be one of the maker files; every other icon must be an exact Lucide file."""
+    report.count("icon files checked")
+    for payload in AGENT_URL.findall(text):
+        if base64.b64decode(payload) not in icons.agents:
+            report.fail(f"{rel}: an agent icon that is not one of the files in branding/sneck/icons/agents")
+            break
+    for url in re.findall(r"--agi:(url\(.*?\))\}", text):
+        if url not in icons.places:
+            report.fail(f"{rel}: a place icon (shared folder, this project, custom agent) that is not the Lucide icon in agent-marks.css")
+            break
+    for enc in MASK_URL.findall(text):
+        svg = urllib.parse.unquote(enc)
+        body = re.search(r"<svg[^>]*>(.*)</svg>", svg, re.S)
+        if not body or squeeze(body.group(1)) not in icons.lucide:
+            report.fail(f"{rel}: a drawn mask that is not an exact Lucide shape: {squeeze(svg)[:70]}")
+    for m in re.finditer(r"<svg\b([^>]*)>(.*?)</svg>", text, re.S):
+        attrs, inner = m.group(1), squeeze(m.group(2))
+        if "sk-logo" in attrs or "sk-face" in attrs or "sk-" in attrs or not inner or "{{" in inner or "class=" in inner:
+            continue
+        if inner not in icons.lucide:
+            report.fail(f"{rel}: an inline icon that is not an exact Lucide shape: {inner[:70]}")
+    for found in SCRIPT_ICONS.findall(text):
+        for d in found:
+            if d not in icons.lucide_paths:
+                report.fail(f"{rel}: a path a script switches that is not an exact Lucide path: {d[:40]}")
+
+
+def check_board(path: Path, root: Path, icons: Icons, word: list[str], faces: list[list[str]], report: Report) -> None:
     text = path.read_text(encoding="utf-8")
     rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.name
     report.count("boards")
@@ -159,10 +217,7 @@ def check_board(path: Path, root: Path, marks: set[str], word: list[str], faces:
             report.fail(f"{rel}: old colour {colour}")
     if OLD_NAME.search(text):
         report.fail(f"{rel}: old name ({OLD_NAME.search(text).group(0)})")
-    for url in re.findall(r"--agi:(url\(.*?\))\}", text):
-        if url not in marks:
-            report.fail(f"{rel}: an agent mark that is not one of the Tabler marks (a company logo?)")
-            break
+    check_icons(text, rel, icons, report)
     for fam in re.findall(r"font-family\s*:\s*([^;}\"]+)", text):
         if fam.strip().startswith("var("):
             continue
@@ -188,7 +243,7 @@ def check_boards(root: Path, report: Report) -> None:
         report.fail("designs/current-boards.json is missing")
         return
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    marks, word = agent_mark_urls(root), kit_paths(root, "sneck-wordmark.svg")
+    icons, word = load_icons(root), kit_paths(root, "sneck-wordmark.svg")
     faces = [kit_paths(root, n) for n in ("sneck-icon.svg", "sneck-icon-asleep.svg", "sneck-icon-small.svg", "sneck-icon-asleep-small.svg")]
     final = root / "designs/final"
     listed: set[str] = set()
@@ -200,7 +255,7 @@ def check_boards(root: Path, report: Report) -> None:
                 if not f.is_file():
                     report.fail(f"designs/current-boards.json lists {side}/{entry[side]}, which is not in designs/final")
                 elif group == "current":
-                    check_board(f, root, marks, word, faces, report)
+                    check_board(f, root, icons, word, faces, report)
     for side in ("light", "dark"):
         for f in sorted((final / side).glob("*.dc.html")):
             if f"{side}/{f.name}" not in listed:
@@ -236,6 +291,7 @@ def check_css(root: Path, report: Report) -> None:
 
 def check_texts(root: Path, report: Report) -> None:
     ds = root / "designs/publish/design-system/project"
+    icons = load_icons(root)
     index = ds / "design-system.json"
     if index.is_file():
         if json.loads(index.read_text(encoding="utf-8")).get("title") != "Sneck design system":
@@ -244,6 +300,8 @@ def check_texts(root: Path, report: Report) -> None:
         text = f.read_text(encoding="utf-8")
         rel = f.relative_to(root).as_posix()
         report.count("design system files")
+        if f.suffix in {".css", ".html"}:
+            check_icons(text, rel, icons, report)
         for colour in OLD_COLOURS:
             if colour.lower() in text.lower():
                 report.fail(f"{rel}: old colour {colour}")

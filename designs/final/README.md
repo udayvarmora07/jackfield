@@ -14,8 +14,8 @@ https://claude.ai/artifact/2bRpEoQ192WY2Tp7dYsXdq), for `/build`. Each file is a
 **Sneck update (2026-12-13).** The product was renamed from Jackfield to Sneck. Every file here was brought to the
 Sneck look by `designs/sneck_sync/sync_boards.py` (run it again at any time; a second run changes nothing):
 the Cottage-blue accent set (`#205684`, `#E9F1F9`; dark `#98C3EC`, `#0A1F2E`, `#1F2D3A`), the name, the Sneck word
-in the header, the awake face on the first-launch card and the asleep face beside an empty Trash, neutral
-Tabler marks for the agents (no company logos), Tabler icons, and plain tinted boxes in place of boxes with a
+in the header, the awake face on the first-launch card and the asleep face beside an empty Trash, each agent's own icon
+(no tint, no tile), Lucide 1.91.0 for every other icon, and plain tinted boxes in place of boxes with a
 thick coloured side line. The layout, order and wording of each board are unchanged. The live canvas still shows
 the earlier name until the files in `designs/publish/` are sent (`designs/publish/SEND.md`); these files are what
 will be sent, so they are ahead of the canvas. `TA`/`TD`-46A…51 are new here: they came from the canvas, which

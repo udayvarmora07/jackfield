@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the Sneck brand kit page (designs/publish/brand-kit/index.html) from branding/sneck/kit.
 
-The page is one self-contained HTML file for the "Brand Kit" artifact. It inlines the kit's SVG files and the Tabler
-icons of the agent marks, so it needs nothing from the repository when it is opened. Run it again after the kit
+The page is one self-contained HTML file for the "Brand Kit" artifact. It inlines the kit's SVG files and the Lucide
+icons of the three places, so it needs nothing from the repository when it is opened. Run it again after the kit
 changes; it rewrites the whole file.
 """
 from __future__ import annotations
@@ -34,17 +34,14 @@ def svg(name: str, width: int | None = None, label: str | None = None) -> str:
     return s
 
 
-def tabler(name: str, size: int = 20) -> str:
-    t = re.sub(r"<!--.*?-->", "", (ICONS / "tabler" / f"{name}.svg").read_text(encoding="utf-8"), flags=re.S)
-    inner = re.search(r"<svg[^>]*>(.*)</svg>", t, re.S).group(1)
-    inner = re.sub(r"\s*\n\s*", "", inner).replace('<path stroke="none" d="M0 0h24v24H0z" fill="none"/>', "")
-    return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+def lucide(name: str, size: int = 20) -> str:
+    t = re.sub(r"<!--.*?-->", "", (ICONS / "lucide" / f"{name}.svg").read_text(encoding="utf-8"), flags=re.S)
+    inner = re.sub(r"\s*\n\s*", "", re.search(r"<svg[^>]*>(.*)</svg>", t, re.S).group(1))
+    return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" '
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{inner}</svg>')
 
 
-MARKS = [("Claude Code", "terminal"), ("Codex", "book"), ("OpenCode", "code"), ("Cursor", "cursor-text"),
-         ("Gemini", "zodiac-gemini"), ("Command Code", "command"), ("Shared folder", "folder"),
-         ("This project", "git-branch"), ("A custom agent", "square-dashed")]
+PLACES = [("Shared folder", "folder"), ("This project", "folder-git-2"), ("A custom agent", "square-dashed")]
 
 FILES = [
     ("White or pale page", "svg/sneck-wordmark.svg"), ("Dark page", "svg/sneck-wordmark-dark.svg"),
@@ -85,7 +82,7 @@ def page() -> str:
 
     sizes = "".join(f'<div class="sz">{svg("sneck-icon.svg", s, "Sneck icon")}<small>{s} px</small></div>' for s in (128, 64, 48)) + \
             "".join(f'<div class="sz">{svg("sneck-icon-small.svg", s, "Sneck icon, small drawing")}<small>{s} px</small></div>' for s in (32, 24, 16))
-    marks = "".join(f'<li>{tabler(i)}<span>{html.escape(n)}</span><code>{i}</code></li>' for n, i in MARKS)
+    marks = "".join(f'<li>{lucide(i)}<span>{html.escape(n)}</span><code>{i}</code></li>' for n, i in PLACES)
     files = "".join(f"<tr><th scope=\"row\">{html.escape(w)}</th><td><code>{html.escape(f)}</code></td></tr>" for w, f in FILES)
     dont = "".join(f"<li>{html.escape(d)}</li>" for d in DONT)
 
@@ -163,9 +160,13 @@ a{color:var(--accent);text-underline-offset:3px}
 <section><h2>Type</h2>
 <p>The s, e, c and k are Bricolage Grotesque ExtraBold (SIL Open Font License 1.1), turned into outlines. The n is drawn. The word is a drawing, not a font, so never retype it. The app uses IBM Plex Sans for words and IBM Plex Mono for paths and file text, and nothing else.</p></section>
 
-<section><h2>Icons and agent marks</h2>
-<p>Every icon in the app is a Tabler icon (version 3.57.0, outline, MIT licence), 2 px stroke, one colour. The files and the list the app uses are in <code>branding/sneck/icons</code>. Nobody draws, traces or edits an icon. Each agent has a neutral mark, never a company logo:</p>
+<section><h2>Icons</h2>
+<p>Every icon in the app that is not an agent's is a Lucide icon (version 1.91.0, ISC licence), copied exactly and drawn with a 1.5 px line in the text colour. The files and the list the app uses are in <code>branding/sneck/icons</code>. Nobody draws, traces, recolours or edits an icon, and no other library is mixed in. The Sneck logo and the status marks in the Skills table (dot, ring, diamond, dash, cross) are shapes of the design system, not icons.</p>
+<p>Shared folder, This project and a custom agent are places, not products, so each is a Lucide icon in a small tile:</p>
 <ul class="marks">{marks}</ul></section>
+
+<section><h2>Agents</h2>
+<p>Each agent shows its maker’s own current icon, whole and in its own colours, at 20 px or larger, always beside the agent’s name. No tint, no tile, no border, no shadow. OpenCode and Cursor have a light and a dark file. The files are in <code>branding/sneck/icons/agents</code>, with where each came from. Wherever the app names an agent, it also says: “Agent names and logos belong to their owners. Sneck is not made or endorsed by them.” Permission from the makers is still to be asked before the public release, so this page does not show their icons.</p></section>
 
 <section><h2>In the app</h2>
 <div class="note">The face appears on the first-launch card (awake) and beside an empty Trash (asleep). It never appears on a status square, because every status needs its word.</div></section>

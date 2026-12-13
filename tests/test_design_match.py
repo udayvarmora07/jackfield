@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -20,7 +21,7 @@ COPY = (
     "design/tokens.json",
     "skillsmgr/webui/system.css",
     "branding/sneck/kit/svg",
-    "branding/sneck/icons/agent-marks.css",
+    "branding/sneck/icons",
     "designs/current-boards.json",
     "designs/final",
     "designs/publish/design-system",
@@ -102,10 +103,31 @@ class RealTree(unittest.TestCase):
         report = self.broken(self.board("dark", 3), lambda t: t.replace("<title>", "<title>Jackfield ", 1))
         self.assertIn("old name", self.messages(report))
 
-    def test_company_logo_in_a_board(self):
-        edit = lambda t: t.replace("</style>", '[data-a="CC"]{--agi:url("data:image/svg+xml,%3Csvg%3E%3C/svg%3E")}</style>', 1)
-        report = self.broken(self.board(), edit)
-        self.assertIn("not one of the Tabler marks", self.messages(report))
+    def test_changed_agent_icon_in_a_board(self):
+        def edit(t):
+            self.assertIn("--agp:url(", t)
+            i = t.index('--agp:url("data:image/svg+xml;base64,') + len('--agp:url("data:image/svg+xml;base64,')
+            return t[:i] + "AAAA" + t[i:]
+        path = next(self.root / "designs/final/light" / e["light"] for e in self.manifest["current"]
+                    if "--agp:url(" in (self.root / "designs/final/light" / e["light"]).read_text(encoding="utf-8"))
+        self.assertIn("not one of the files in branding/sneck/icons/agents", self.messages(self.broken(path, edit)))
+
+    def test_a_drawn_inline_icon_in_a_board(self):
+        edit = lambda t: t.replace("<body>", '<body><svg viewBox="0 0 24 24"><path d="M3 3l18 18"/></svg>', 1)
+        path = next(self.root / "designs/final/light" / e["light"] for e in self.manifest["current"]
+                    if "<body>" in (self.root / "designs/final/light" / e["light"]).read_text(encoding="utf-8"))
+        self.assertIn("inline icon that is not an exact Lucide shape", self.messages(self.broken(path, edit)))
+
+    def test_a_drawn_mask_in_the_design_system(self):
+        path = self.root / "designs/publish/design-system/project/components/bundle.css"
+        edit = lambda t: t + "\n.x{-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0l5 5'/%3E%3C/svg%3E\")}\n"
+        self.assertIn("a drawn mask that is not an exact Lucide shape", self.messages(self.broken(path, edit)))
+
+    def test_a_script_path_that_is_not_lucide(self):
+        path = next(self.root / "designs/final/light" / e["light"] for e in self.manifest["current"]
+                    if "const OK = '" in (self.root / "designs/final/light" / e["light"]).read_text(encoding="utf-8"))
+        edit = lambda t: re.sub(r"const OK = '[^']*'", "const OK = 'M1 1l9 9'", t, count=1)
+        self.assertIn("not an exact Lucide path", self.messages(self.broken(path, edit)))
 
     def test_other_font_in_a_board(self):
         report = self.broken(self.board(), lambda t: t.replace("</style>", "h1{font-family:Inter,sans-serif}</style>", 1))

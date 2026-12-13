@@ -16,7 +16,7 @@ wins until the board is changed.
   (the exported boards are in `designs/final`; the live canvas has a "Start here" board).
 - **Values:** [design/tokens.json](design/tokens.json). **Components:** the design system's
   `components/bundle.css`, which `skillsmgr/webui/system.css` follows.
-- **Name, logo, icons:** `branding/sneck/kit` and `branding/sneck/icons` (Tabler, no company logos).
+- **Name, logo, icons:** `branding/sneck/kit` and `branding/sneck/icons` (each agent's own icon; Lucide for the rest).
 - **What the app still lacks:** [designs/SYNC-2026-12-13.md](designs/SYNC-2026-12-13.md).
 - **Check:** `python3 tools/check_design_match.py` fails when a board, the design system or the
   tokens drift apart, and lists the known app gaps by name.
@@ -37,5 +37,6 @@ wins until the board is changed.
   [component spec](docs/redesign-build/03-components.md).
 - Use local IBM Plex Sans for interface text and IBM Plex Mono for paths,
   keycaps and exact file contents. Keep focus visible and check both themes.
-- Agent marks are monochrome and decorative. Put the agent name beside its mark.
+- Agent icons are each maker's own, whole and in their own colours, 20px or larger, with no tile or tint. Other
+  icons are Lucide, copied exactly. Both are decorative: put the agent name beside its icon.
 - Use canonical tokens for page styles.

@@ -13,7 +13,7 @@ Phase 3 of the `/uxui-workflow` (the rule of three). A new conversation picks up
 ## Sneck update (2026-12-13)
 
 The boards, the design system, the wireframe and the brand pages were brought to the name
-Sneck, the Sneck logo, the cottage-blue colours (`design/tokens.json`) and Tabler icons.
+Sneck, the Sneck logo, the cottage-blue colours (`design/tokens.json`), each agent's own icon and Lucide icons for the rest.
 The list of current boards is `designs/current-boards.json`; the differences between the boards
 and the app are `designs/SYNC-2026-12-13.md`; the files to send to the four public artifacts are
 `designs/publish/SEND.md` (not sent: the name has had no trademark check). The live canvas and

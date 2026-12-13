@@ -11,7 +11,7 @@ anatomy is in @docs/redesign-build/03-components.md.
 **[SPEC] Where the design truth lives (2026-12-13).** The design system artifact, the
 current boards (`designs/current-boards.json`), `design/tokens.json`, `branding/sneck/kit`
 and `branding/sneck/icons` are the source for the build; the board wins over the app.
-Agent marks are the nine neutral Tabler icons, not company logos. The app's remaining
+Agents show their makers' own icons and every other icon is Lucide 1.91.0 (decided 2026-12-13). The app's remaining
 differences are listed in `designs/SYNC-2026-12-13.md` §2, and
 `python3 tools/check_design_match.py` names them on every run.
 
@@ -172,32 +172,39 @@ mechanism, align the set to the DS list:
 - Everyday verbs (Turn off, Compare, Save, Create, Cancel, Skip), desktop
   navigation and headings stay text-only.
 
-## Agent marks
+## Agent icons
 
-**[SPEC]** One colour (`ink-2`), drawn by CSS mask from data URIs in
-`system.css` (`span.sm-ag[data-a]` 20px tile, `span.agm[data-a]` 14px bare
-mark). Decorative (`aria-hidden="true"`); the place name always sits beside
-them; the two-letter monogram stays as fallback text.
+**[SPEC]** Decided 2026-12-13. Each agent shows its maker's own current icon, whole and in its own colours, at 20px
+or larger, with no tint, mask, tile or border (`span.sm-ag[data-a]` and `span.agm[data-a]` both draw it at 20px).
+The old rule "one colour (`ink-2`), never brand colours" is withdrawn. Decorative (`aria-hidden="true"`); the place
+name always sits beside them; the two-letter monogram stays as fallback text. Files and sources:
+`branding/sneck/icons/agents` and its README; the CSS is `branding/sneck/icons/agent-marks.css`. OpenCode and Cursor
+have a light and a dark file. Never in the Sneck logo, a favicon or marketing art. Help and the README say: "Agent
+names and logos belong to their owners. Sneck is not made or endorsed by them." Permission from the makers is still
+to be asked before release.
 
-| Place | `data-a` | Mark | Source |
-|---|---|---|---|
-| Claude Code | `CC` | Claude logo | simple-icons 16.36.0 |
-| Codex | `CX` | Neutral terminal | Drawn (OpenAI asked icon sets to drop its logo; decisions row 45) |
-| OpenCode | `OC` | OpenCode logo | simple-icons 16.36.0 |
-| Cursor | `Cursor` | Cursor logo | simple-icons 16.26.0 (DS README) |
-| Gemini | `Gemini` | Gemini logo | simple-icons 16.26.0 (DS README) |
-| Command Code | `Command Code` | Neutral command glyph | Drawn (no logo source found) |
-| Shared folder | `SH` | Folder | Drawn |
-| This project / project folders | `PJ` | Code brackets | Drawn |
-| Custom agent | `Custom agent` | Dashed square | Drawn |
+| Place | `data-a` | Shows |
+|---|---|---|
+| Claude Code | `CC` | Anthropic's icon |
+| Codex | `CX` | OpenAI's Codex icon |
+| OpenCode | `OC` | OpenCode's own (light and dark) |
+| Cursor | `Cursor` | Cursor's own (light and dark) |
+| Gemini | `Gemini` | Gemini CLI's own |
+| Command Code | `Command Code` | Command Code's own |
+| Shared folder | `SH` | Lucide `folder`, in the small tile |
+| This project / project folders | `PJ` | Lucide `folder-git-2`, in the small tile |
+| Custom agent | `Custom agent` | Lucide `square-dashed`, in the small tile |
+
+**[SPEC]** Every other icon is Lucide 1.91.0 (ISC), copied exactly from `branding/sneck/icons/lucide` and drawn with
+a 1.5px line; never drawn, traced, recoloured or edited. The earlier sections of this file that name drawn or
+Tabler icons are superseded by this one.
 
 **[SPEC]** Today `model.js` `AGENT_ICONS` holds vendored marks; phase 0
 replaces them with the `system.css` mask rules so there is one mark source. The
 mapping from scope id to `data-a` lives in one table in `model.js`
 (`claude-code→CC`, `codex→CX`, `opencode→OC`, `cursor→Cursor`, `gemini→Gemini`,
 `commandcode→Command Code`, `agents→SH`, `project-*→PJ`, `custom-*→Custom agent`).
-Never brand colours (Claude's orange is ΔE 8 from the Different diamond).
-Brand-guideline review before release is open question Q6.
+Permission from the makers is still open (Q6) and is the owner's to ask before release.
 
 ## Logo
 
