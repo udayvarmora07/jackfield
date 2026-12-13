@@ -7,6 +7,21 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-13 — Boards and design system follow Grok Build, Gemini CLI and Antigravity
+
+**[NOTE]** Branch `claude/sneck-artifacts-ff779e`, not pushed, after the merge of `claude/agents-grok-antigravity`
+(`89ef9089`). The owner's decision on `designs/SYNC-2026-12-13.md` §4 row 7 is built and drawn: Cursor reads Grok Build
+("formerly Cursor" as a grey chip in What to track, a "Formerly" line in its details and under the name in the column
+menu), Gemini reads Gemini CLI, and Antigravity is a column (`antigravity`, `~/.gemini/config/skills`, shown only
+when the folder exists) with its own icon. `designs/sneck_sync/catch_up_agents.py` (safe to run twice, `--check`)
+draws it on 40 boards in light and dark; `sync_boards.py` and `sync_design_system.py` brought the Antigravity icon
+rule into every board and `bundle.css`; the design-system README, previews and brand kit say Grok Build. The check
+(`tools/check_design_match.py`) now also fails a current board that names an agent Cursor or Gemini, says "Found
+Gemini", or shows Gemini CLI without Antigravity. The wireframe was rebuilt (51 boards). The merged app was looked at
+on made-up skills (Skills table, column menu, What to track, Help, Search; light, dark, 390 px) and matched the
+boards. **Not drawn:** an Antigravity row in the Add to agent dialogs, and Command Code in the first-launch scan list.
+The four public artifacts are still not updated; their files are prepared (`designs/publish/SEND.md`).
+
 ## 2026-12-13 — The app matches the Sneck boards: official agent icons and Lucide
 
 **[NOTE]** Branch `claude/sneck-artifacts-ff779e`, not pushed. Following `designs/SYNC-2026-12-13.md` §2 and only

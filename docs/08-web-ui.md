@@ -1115,7 +1115,7 @@ undeclared custom properties and stray hex colours.
 ## Icons
 
 **[SPEC]** (2026-12-13) Each agent shows its maker's own icon, whole and in its own colours, with no tile around it;
-`system.css` carries the rules built from `branding/sneck/icons/agent-marks.css` (OpenCode and Cursor have a light
+`system.css` carries the rules built from `branding/sneck/icons/agent-marks.css` (OpenCode and Grok Build have a light
 and a dark file). The shared folder, a project and a custom agent keep the small tile with a Lucide icon (the `<logo>`
 component, `.logo`). Every other icon is Lucide 1.91.0 (ISC), copied exactly: `PATHS` in `ui-core.js` comes from
 `branding/sneck/icons/app-icons.json`, drawn with the app's 1.5px line; the masks in `system.css` and `styles.css`

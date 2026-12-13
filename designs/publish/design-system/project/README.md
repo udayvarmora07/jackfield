@@ -83,7 +83,7 @@ Real icons only. Every interface icon is a **Lucide 1.91.0** icon (ISC licence, 
 
 Everyday verbs (Turn off, Compare, Save, Create, Cancel, Skip) stay text-only, and so do the desktop navigation and section headings. Icons on everything is noise.
 
-**Agent icons.** Each agent shows its maker's own, current icon, whole and in its own colours, at 20px or larger. No tint, no mask, no tile, border or shadow around it (the old rule "one colour, never a brand colour" is withdrawn). Use `sm-ag` beside a place name in tables, lists, panel headers and save-to lists, and `agm` inside chips, pills and history lines; both draw the picture at 20px. Set `data-a` to the code (`CX`) or the place name (`Codex`). Icons are decorative (`aria-hidden`) because the name always sits beside them. OpenCode and Cursor have a light and a dark file; the CSS picks the right one for the theme. Codex and Cursor ship as full squares, so they get rounded corners. Never put one in the Sneck logo, a favicon or marketing art, and never make it larger than the Sneck logo. Where a page names an agent icon, it also says: "Agent names and logos belong to their owners. Sneck is not made or endorsed by them." (The Help board has the line.) Permission from the makers is still to be asked before release; see `branding/sneck/icons/README.md`.
+**Agent icons.** Each agent shows its maker's own, current icon, whole and in its own colours, at 20px or larger. No tint, no mask, no tile, border or shadow around it (the old rule "one colour, never a brand colour" is withdrawn). Use `sm-ag` beside a place name in tables, lists, panel headers and save-to lists, and `agm` inside chips, pills and history lines; both draw the picture at 20px. Set `data-a` to the code (`CX`) or the place name (`Codex`). Icons are decorative (`aria-hidden`) because the name always sits beside them. OpenCode and Grok Build (Cursor’s cube) have a light and a dark file; the CSS picks the right one for the theme. Codex and Cursor ship as full squares, so they get rounded corners. Never put one in the Sneck logo, a favicon or marketing art, and never make it larger than the Sneck logo. Where a page names an agent icon, it also says: "Agent names and logos belong to their owners. Sneck is not made or endorsed by them." (The Help board has the line.) Permission from the makers is still to be asked before release; see `branding/sneck/icons/README.md`.
 
 Shared folder, This project and A custom agent are places, not products, so they keep the small tile (`sm-ag`) with a Lucide icon.
 
@@ -92,14 +92,15 @@ Shared folder, This project and A custom agent are places, not products, so they
 | Claude Code | `CC` | Anthropic's icon (`agents/claude-code.svg`) |
 | Codex | `CX` | OpenAI's Codex icon (`agents/codex.png`) |
 | OpenCode | `OC` | OpenCode's own (`opencode-light.svg`, `opencode-dark.svg`) |
-| Cursor | `Cursor` | Cursor's own (`cursor.png`, `cursor-light.png`) |
-| Gemini | `Gemini` | Gemini CLI's own (`gemini-cli.png`) |
+| Grok Build (formerly Cursor) | `Cursor` | The cube Grok Build still shows (`cursor.png`, `cursor-light.png`) |
+| Gemini CLI | `Gemini` | Gemini CLI's own (`gemini-cli.png`) |
+| Antigravity | `Antigravity` | Antigravity's own (`antigravity.svg`) |
 | Command Code | `Command Code` | Command Code's own (`command-code.svg`) |
 | Shared folder | `SH` | Lucide `folder` in the tile |
 | This project | `PJ` | Lucide `folder-git-2` in the tile |
 | A custom agent | `Custom agent` | Lucide `square-dashed` in the tile (one mark for every agent people add) |
 
-Cursor is now called Grok Build and Gemini CLI is being replaced by Antigravity; the labels here stay until the owner decides (see `designs/SYNC-2026-12-13.md`).
+Cursor is now shown as **Grok Build** and Gemini as **Gemini CLI** (decided 2026-12-13). The scope ids (`cursor`, `gemini`) and the `data-a` keys (`Cursor`, `Gemini`) stay as they were. Antigravity is a new column (scope id `antigravity`, folder `~/.gemini/config/skills`), shown only when that folder exists. Where there is room, Grok Build says "formerly Cursor": a grey `chip quiet` in What to track, a "Formerly" line in its details, and a small line under the name in the column menu.
 
 The CSS is in `components/bundle.css`. The two-letter monogram stays in the markup as the fallback text.
 
@@ -114,7 +115,7 @@ Button · Field · Keycap · StatusMark · Square · AttentionBanner · SidePane
 - Never colour alone: every status has its word.
 - Touch targets 44px on phones; desktop controls 34–38px (see Button heights).
 - A confirm opened in the side panel or a sheet takes focus at its heading, is announced, closes with Esc, and returns focus to what opened it.
-- A confirm for a change that only alters what is shown, and has Undo, makes the action the primary ("Stop tracking Cursor") and the way back a default button ("Keep tracking").
+- A confirm for a change that only alters what is shown, and has Undo, makes the action the primary ("Stop tracking Grok Build") and the way back a default button ("Keep tracking").
 - Dialogs that guard unsaved work ("Leave without saving?") make the safe choice the accent button ("Keep editing").
 - The Undo bar uses `role="status"` so screen readers announce it.
 

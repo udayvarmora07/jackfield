@@ -204,6 +204,16 @@ def check_icons(text: str, rel: str, icons: Icons, report: Report) -> None:
                 report.fail(f"{rel}: a path a script switches that is not an exact Lucide path: {d[:40]}")
 
 
+# Names decided on 2026-12-13 (docs/66-grok-build-and-antigravity-2026-12-13.md). The icon keys `Cursor` and `Gemini`
+# stay, so only the names a person reads are checked here.
+AGENT_NAME_PATTERNS = [
+    (r"\bname: 'Cursor'", "an agent is named Cursor; the app says Grok Build"),
+    (r"\bname: 'Gemini'", "an agent is named Gemini; the app says Gemini CLI"),
+    (r"<strong[^>]*>Gemini</strong>", "an agent is named Gemini; the app says Gemini CLI"),
+    (r"\bFound Gemini\b(?! CLI)", "'Found Gemini' should say Gemini CLI"),
+]
+
+
 def check_board(path: Path, root: Path, icons: Icons, word: list[str], faces: list[list[str]], report: Report) -> None:
     text = path.read_text(encoding="utf-8")
     rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.name
@@ -231,6 +241,11 @@ def check_board(path: Path, root: Path, icons: Icons, word: list[str], faces: li
             report.fail(f"{rel}: a face that is neither kit icon (awake or asleep)")
     if "jf-logo" in text:
         report.fail(f"{rel}: the drawn Jackfield lockup (jf-logo) is still there")
+    for pattern, said in AGENT_NAME_PATTERNS:
+        if re.search(pattern, text):
+            report.fail(f"{rel}: {said}")
+    if re.search(r"\bid: 'gemini'", text) and not re.search(r"\bid: 'antigravity'", text):
+        report.fail(f"{rel}: lists the Gemini CLI column but not the Antigravity column")
 
 
 def check_boards(root: Path, report: Report) -> None:

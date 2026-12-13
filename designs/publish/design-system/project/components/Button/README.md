@@ -18,6 +18,6 @@ Buttons start an action; there are six kinds, and a screen has exactly one prima
 | The side panel's main action | `control-lg` 46px | `sm-btn--primary` |
 | Anything on a phone | at least `touch` 44px | |
 
-Confirms: when the change only alters what the app shows and has Undo (Stop tracking Cursor), the action is the primary and the way back ("Keep tracking") is a default button. When a dialog guards work that could be lost ("Leave without saving?"), the safe choice is the accent ("Keep editing").
+Confirms: when the change only alters what the app shows and has Undo (Stop tracking Grok Build), the action is the primary and the way back ("Keep tracking") is a default button. When a dialog guards work that could be lost ("Leave without saving?"), the safe choice is the accent ("Keep editing").
 
 Rules: labels start with a verb and name the agent or count when one is involved ("Save to 3 places"). Never two primaries on one screen. A disabled button says why nearby, in words ("Fix the name to continue"). When a button only moves to another page, it can be an `<a class="sm-btn">`. Standard actions carry a 15px icon left of the label (download, upload, restore, refresh, copy, plug, bin), as listed in Iconography. Everyday verbs stay text-only.

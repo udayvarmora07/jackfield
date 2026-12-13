@@ -108,6 +108,23 @@ class RealTree(unittest.TestCase):
         report = self.broken(self.board("dark", 3), lambda t: t.replace("<title>", "<title>Jackfield ", 1))
         self.assertIn("old name", self.messages(report))
 
+    def test_an_old_agent_name_in_a_current_board(self):
+        for old, new, said in (("name: 'Grok Build', formerly: 'Cursor'", "name: 'Cursor'", "the app says Grok Build"),
+                               ("name: 'Gemini CLI', mark: 'Gemini'", "name: 'Gemini', mark: 'Gemini'", "the app says Gemini CLI"),
+                               ("Found Gemini CLI (", "Found Gemini (", "should say Gemini CLI")):
+            with self.subTest(old=old):
+                path = self.board_with(old)
+                self.assertIn(said, self.messages(self.broken(path, lambda t: t.replace(old, new, 1))))
+
+    def test_a_board_with_gemini_cli_needs_the_antigravity_column(self):
+        path = self.board_with("{ id: 'antigravity'")
+        report = self.broken(path, lambda t: t.replace("{ id: 'antigravity'", "{ id: 'other'", 1))
+        self.assertIn("lists the Gemini CLI column but not the Antigravity column", self.messages(report))
+
+    def board_with(self, text):
+        return next(self.root / "designs/final/light" / e["light"] for e in self.manifest["current"]
+                    if text in (self.root / "designs/final/light" / e["light"]).read_text(encoding="utf-8"))
+
     def test_changed_agent_icon_in_a_board(self):
         def edit(t):
             self.assertIn("--agp:url(", t)

@@ -165,7 +165,7 @@ a{color:var(--accent);text-underline-offset:3px}
 <ul class="marks">{marks}</ul></section>
 
 <section><h2>Agents</h2>
-<p>Each agent shows its maker’s own current icon, whole and in its own colours, at 20 px or larger, always beside the agent’s name. No tint, no tile, no border, no shadow. OpenCode and Cursor have a light and a dark file. The files are in <code>branding/sneck/icons/agents</code>, with where each came from. Wherever the app names an agent, it also says: “Agent names and logos belong to their owners. Sneck is not made or endorsed by them.” Permission from the makers is still to be asked before the public release, so this page does not show their icons.</p></section>
+<p>Each agent shows its maker’s own current icon, whole and in its own colours, at 20 px or larger, always beside the agent’s name. No tint, no tile, no border, no shadow. OpenCode and Grok Build have a light and a dark file. The files are in <code>branding/sneck/icons/agents</code>, with where each came from. Wherever the app names an agent, it also says: “Agent names and logos belong to their owners. Sneck is not made or endorsed by them.” Permission from the makers is still to be asked before the public release, so this page does not show their icons.</p></section>
 
 <section><h2>In the app</h2>
 <div class="note">The face appears on the first-launch card (awake) and beside an empty Trash (asleep). It never appears on a status square, because every status needs its word.</div></section>

@@ -7,7 +7,9 @@ it to everyone. Never change who can see an artifact. Send nothing until the own
 When the owner says go, each save to a public artifact needs `shared_live: "public"` and the artifact's current
 `artifact_title`. If one of them has become private (`read` is `owner`), it can be sent at once.
 
-The Wireframe artifact is private. It was republished on 2026-12-13 (version `1797105663-143f`), so it is not on this list.
+The files were refreshed again after Grok Build, Gemini CLI and the Antigravity column were drawn (SYNC section 3a): boards, `canvas.json`, `Start-here.dc.html`, the design-system README, previews and `bundle.css`, and the brand kit. The names in the boards are the owner's decision of 2026-12-13, so no further wording change is waiting on anyone.
+
+The Wireframe artifact is private. It was republished on 2026-12-13 (version `1797158812-9865`), so it is not on this list.
 
 ## 1. Main canvas (slug `0ce7b823-264b-45fc-9db8-a59f02f5e8d0`)
 

@@ -8,6 +8,9 @@
   no known gaps), and the Help page is built (`#/help`). Wording differences on seven tool pages are listed in
   `designs/SYNC-2026-12-13.md` §5. Waiting on the owner:
   the trademark check and the makers' permission before anything public is sent.
+- [x] Boards, design system, wireframe and brand kit show Grok Build (formerly Cursor), Gemini CLI and the Antigravity
+  column (2026-12-13, branch `claude/sneck-artifacts-ff779e`, not pushed); `designs/SYNC-2026-12-13.md` §3a lists
+  the boards. Public artifacts still unsent.
 - [x] Record where Grok Build (formerly Cursor) and Antigravity load skills
   now, with sources and unknowns (2026-12-13):
   @docs/66-grok-build-and-antigravity-2026-12-13.md.
