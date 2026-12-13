@@ -156,6 +156,7 @@ class TestListScopes(ScopedHomeTestCase):
                 "cursor",
                 "opencode",
                 "gemini",
+                "antigravity",
                 "commandcode",
                 "agents",
             }

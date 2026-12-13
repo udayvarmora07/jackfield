@@ -164,7 +164,7 @@ or mutating the data directory.
 
 - `--color` — force color output.
 - `--no-color` — disable color output. The default is automatic terminal detection.
-- `--scope SCOPE` — scope selector on `list`, `view`, `search`, `doctor`, `stats`. Values: `global` (default; the Store + DB), `all` (aggregate commands only; `view` requires one scope), an agent scope ID (`claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `commandcode`, `agents`), or a discovered project scope. `agents` uses the shared `~/.agents/skills` root.
+- `--scope SCOPE` — scope selector on `list`, `view`, `search`, `doctor`, `stats`. Values: `global` (default; the Store + DB), `all` (aggregate commands only; `view` requires one scope), an agent scope ID (`claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`), or a discovered project scope. `agents` uses the shared `~/.agents/skills` root.
 - Existing `.gemini/skills` and `.commandcode/skills` folders in the current project appear as `project-gemini` and `project-commandcode`. Gemini inventory reads skills in immediate child folders. Command Code inventory also reads grouped skills, stopping at the first active or disabled skill document in each branch of the tree. For a Gemini `SKILL.md` directly in a Gemini or shared skills root, `doctor --explain gemini` reports a read-only file observation. Archive preview marks that root's managed inventory partial.
 
 **[NOTE]** The scope flag is a **per-command flag**, not a global flag — each scope-aware command declares its own `--scope`. `tokens` and `install` also accept `--scope` with their own semantics (see below).
@@ -401,7 +401,10 @@ stays `unresolved`. Consumers with a recorded precedence row: `commandcode`
 (six-way order), `codex` (explicit no-merge, so no winner is elected),
 `claude-code` (personal > project for the conflict pair, with nested copies
 reported under `also_loads` because they both load), `gemini` (built-in <
-extension < user < workspace, same-tier ties reported as `ambiguous`),
+extension < user < workspace; at the same level `.agents/skills` beats
+`.gemini/skills`), `antigravity` (project > `~/.gemini/config/skills`; a copy in
+`~/.gemini/skills`, which only its terminal reads, or a clash between the project and
+`~/.agents/skills` is `ambiguous`),
 `opencode` (built-in < `.claude/skills` < `.agents/skills` <
 `~/.config/opencode/skills` < project `.opencode/skills` < explicit `skills`
 config; the config tier is unobservable here, so a lower win is provisional),
@@ -532,7 +535,7 @@ manual review; another sync refuses to discard that backup.
 
 ### `scopes [--json] [--no-tokens]`
 List known skill scopes and their counts (id, label, path, kind, exists, count, tokens). `--no-tokens` omits token totals from both text and JSON output; document
-scanning and estimation still occur. Scope ids: `global`, `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `commandcode`, `agents`, plus project-local scopes when present.
+scanning and estimation still occur. Scope ids: `global`, `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`, plus project-local scopes when present.
 
 ### `tokens [NAME] [--scope SCOPE] [--text TEXT] [--window WINDOW] [--json]`
 Estimate token/context usage. `NAME` = a skill; omit to aggregate over `--scope` (default `all`). `--text` estimates raw text instead (`@path` reads a UTF-8 file; missing, unreadable or undecodable paths are errors). `--window` selects the context window (claude 1M, claude-haiku 200k, gpt-5.6 1.05M, gpt-5 400k, gpt-4o 128k, gemini 1M, gemini-2m 2M). Uses tiktoken when installed, else chars/4 heuristic.

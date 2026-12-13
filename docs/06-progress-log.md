@@ -40,6 +40,13 @@ brand kit and Name and Logo artifacts are public and were **not** changed: their
 app's known gaps by name and fails on anything else. Not checked: the new pages in a real browser on other
 engines; the canvas in the live canvas runtime (only a static render was viewed).
 
+## 2026-12-13 — Grok Build and Antigravity research
+
+**[NOTE]** Cited note added: @docs/66-grok-build-and-antigravity-2026-12-13.md. Cursor is now Grok Build and still reads
+`~/.cursor/skills`. Antigravity's personal folder is `~/.gemini/config/skills`, which the app does not scan yet. No
+behaviour changed; labels and the Antigravity column wait for the maintainer. Branch `claude/agents-grok-antigravity`,
+cut from `claude/rename-sneck-2d0088`; not pushed.
+
 ## 2026-12-13 — Jackfield → Sneck rename in the code
 
 **[NOTE]** Done on branch `claude/rename-sneck-2d0088`, cut from `main`; not pushed. The public name is now Sneck.

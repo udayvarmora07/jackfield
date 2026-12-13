@@ -20,7 +20,7 @@
   /* ---------- Agents ---------- */
   const AGENT_MARKS = new Map([
     ["claude-code", "CC"], ["codex", "CX"], ["opencode", "OC"], ["cursor", "Cursor"],
-    ["gemini", "Gemini"], ["commandcode", "Command Code"], ["agents", "SH"],
+    ["gemini", "Gemini"], ["antigravity", "Antigravity"], ["commandcode", "Command Code"], ["agents", "SH"],
   ]);
   const projectScope = (id) => id === "project" || String(id).startsWith("project-");
 
@@ -52,7 +52,7 @@
       if (s.exists === false || (kind !== "agent" && kind !== "global" && kind !== "project")) continue;
       out.push({
         id: s.id, name: scopeName(s.id, s.label, kind), kind,
-        initials: initialsOf(s.label || s.id), mark: markFor(s.id), path: homePath(s.path || ""),
+        formerly: s.formerly || "", initials: initialsOf(s.label || s.id), mark: markFor(s.id), path: homePath(s.path || ""),
         limit: WINDOW_BY_CONSUMER[s.consumer || s.id] || DEFAULT_WINDOW,
         library: kind === "global", writable: s.writable !== false && s.availability !== "read-only",
       });

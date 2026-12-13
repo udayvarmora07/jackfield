@@ -18,9 +18,17 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   the README say that agent names and logos belong to their owners and that Sneck is not made or endorsed by them.
 - A Help page (`#/help`, linked from the `?` dialog): shortcuts, what the words in the Skills table mean, and the
   version and data folder. `GET /api/stats` now includes `about` for it.
+- Cursor is shown as Grok Build, its name since 2026-11-30, with "formerly Cursor" where there is room. Gemini is
+  shown as Gemini CLI. The scope ids `cursor` and `gemini`, the folders and everything saved under them stay the same.
+- For Gemini CLI, `doctor --explain` names the `.agents/skills` copy as the winner over `.gemini/skills` at the
+  same level, as Google documents, instead of reporting a tie.
 
 ### Added
 
+- Antigravity has its own column and scope id, `antigravity`, for `~/.gemini/config/skills`. It appears only when
+  that folder exists, and `sync` without `--to` now includes it, as with every agent. If you had already added that
+  folder as a custom agent, your agent keeps its column, Trash and snapshots. `doctor --explain antigravity` names
+  a winner only where Google documents one.
 - Turning copies on or off from Skill copies can be undone; copies that already were on or off stay as they were.
 - A skill's page has a "Checks" card with what the local risk scan found in the copy you are reading. No
   model is asked.

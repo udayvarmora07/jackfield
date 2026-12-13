@@ -890,6 +890,10 @@ def _report_sync_recovery(result: dict) -> None:
             print(f"  {message} ({_display(scope)}) at {_display(path)}")
 
 
+def _scope_label(row: dict) -> str:
+    return f"{row['label']} (formerly {row['formerly']})" if row["formerly"] else row["label"]
+
+
 def cmd_scopes(args, store: Store) -> int:
     summary = scopes.list_scopes()
     if args.json:
@@ -901,10 +905,10 @@ def cmd_scopes(args, store: Store) -> int:
     show_tokens = not args.no_tokens
     if show_tokens:
         header = ["ID", "LABEL", "COUNT", "TOKENS", "PATH"]
-        table = [[s["id"], s["label"], str(s["count"]), str(s.get("tokens", 0)), _home_display(s["path"])] for s in summary]
+        table = [[s["id"], _scope_label(s), str(s["count"]), str(s.get("tokens", 0)), _home_display(s["path"])] for s in summary]
     else:
         header = ["ID", "LABEL", "COUNT", "PATH"]
-        table = [[s["id"], s["label"], str(s["count"]), _home_display(s["path"])] for s in summary]
+        table = [[s["id"], _scope_label(s), str(s["count"]), _home_display(s["path"])] for s in summary]
     print(_render_table([header] + table))
     return EXIT_OK
 

@@ -15,7 +15,7 @@ Taken from each maker on 2026-12-13.
 | Cursor | `agents/cursor.png`, `cursor-light.png` | Cursor brand pack, "App icon 2D" (https://cursor.com/brand). Cursor became Grok Build on 2026-11-30; its site still shows this cube |
 | Gemini CLI | `agents/gemini-cli.png` | https://geminicli.com. Google is replacing Gemini CLI with Antigravity |
 | Command Code | `agents/command-code.svg` | https://commandcode.ai/brand |
-| Antigravity | `agents/antigravity.svg` | https://antigravity.google/press. Kept ready; the app has no Antigravity column yet |
+| Antigravity | `agents/antigravity.svg` | https://antigravity.google/press |
 
 The PNG files were only made smaller. SVG files are byte for byte the originals.
 

@@ -60,6 +60,11 @@ DOCUMENTED_KEYS: dict[str, dict] = {
         "source": "https://geminicli.com/docs/cli/skills/",
         "keys": ("name", "description"),
     },
+    "antigravity": {
+        "label": "Antigravity",
+        "source": "https://antigravity.google/docs/skills",
+        "keys": ("name", "description"),
+    },
     "opencode": {
         "label": "OpenCode",
         "source": "https://opencode.ai/docs/skills/",

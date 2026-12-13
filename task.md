@@ -8,6 +8,15 @@
   no known gaps), and the Help page is built (`#/help`). Wording differences on seven tool pages are listed in
   `designs/SYNC-2026-12-13.md` §5. Waiting on the owner:
   the trademark check and the makers' permission before anything public is sent.
+- [x] Record where Grok Build (formerly Cursor) and Antigravity load skills
+  now, with sources and unknowns (2026-12-13):
+  @docs/66-grok-build-and-antigravity-2026-12-13.md.
+- [x] Show Cursor as Grok Build and Gemini as Gemini CLI, and give Antigravity
+  its own column (2026-12-13, maintainer: "Yes, do all three"). Scope ids
+  `cursor` and `gemini` are unchanged. On `claude/agents-grok-antigravity`,
+  cut from the Sneck rename branch; not pushed.
+- [x] Antigravity shows its official icon like the other agents (2026-12-13, when the agents branch was
+  combined with the design branch).
 - [/] Name and logo (2026-12-12): the maintainer chose **Sneck** and rejected the first Sneck logo (block S) and its colours. Of three fresh directions the maintainer picked **1, the door**. Three versions are on the canvas (1A the n is the face, 1B the door in the doorway, 1C the door that opens), files in `branding/rung/marks/sneck-doors/`, drawings in `branding/rung/fresh/door3.py`. The maintainer picked **1A**. After an AI-slop audit, three colours taken from real British doors are on the canvas (cottage blue `#7BA7C9`, duck egg `#99C2C5`, mews pink `#FFBFED`; `branding/rung/fresh/boards_colour.py`), shown in captures of the real app with made-up skills; proposed app tokens are in `branding/rung/fresh/ui_tokens.py`, and cottage blue is recommended. The maintainer picked **cottage blue**. The logo kit is built in `branding/sneck/` (`build.py`, `check.py`, `kit/GUIDELINES.md`). The code rename is done on `claude/rename-sneck-2d0088` (2026-12-13, not pushed); see the progress log.
 - [/] Sneck rename (2026-12-13): code, installers, docs, logo and cottage-blue tokens are done on `claude/rename-sneck-2d0088`. Waiting on the owner: a legal trademark check, the PyPI and npm names, whether and when to rename the package and the GitHub repository, and a phone check.
 - [x] Sneck rename follow-ups (2026-12-13): README screenshots retaken from the renamed app; `favicon.ico` and `apple-touch-icon.png` added and checked by the package checks; the last coloured side lines (`.ai-conflict`, `.ai-conflicts blockquote`, `.ai-warn`, `.note`) replaced with plain tinted boxes.

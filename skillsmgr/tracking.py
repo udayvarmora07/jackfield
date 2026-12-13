@@ -13,9 +13,11 @@ import json
 import os
 import re
 import stat
+from collections.abc import Iterable
 from pathlib import Path
 
 from . import effective, paths, scopes
+from .agents import formerly
 from .atomic_io import atomic_write_text, mutation_lock
 from .clock import stamp
 from .context import active_store, bound_scope_overlay
@@ -30,6 +32,9 @@ VERSION = 1
 TOOL_GROUPS = ("add-skills", "check-setup", "ai-assist")
 SHARED_ID = "agents"
 SHARED_LABEL = "Shared folder"
+#: Built-in agents added after this file format. Someone may already track the
+#: same folder as a custom agent, which then keeps its column, Trash and snapshots.
+LATER_AGENTS = frozenset({"antigravity"})
 MAX_FILE_BYTES = 256 * 1024
 MAX_CUSTOM_AGENTS = 50
 MAX_PROJECT_FOLDERS = 100
@@ -77,8 +82,14 @@ def expand_path(value: str) -> Path:
 
 
 
-def known_agents() -> list[scopes.Scope]:
-    return [s for s in scopes.builtin_agent_scopes() if s.kind == "agent" and s.id != SHARED_ID]
+def _built_in_scopes(customs: Iterable[dict]) -> list[scopes.Scope]:
+    """Without a later agent whose folder one of *customs* already tracks."""
+    folders = {_real(expand_path(custom["folder"])) for custom in customs}
+    return [s for s in scopes.builtin_agent_scopes() if s.id not in LATER_AGENTS or _real(s.base) not in folders]
+
+
+def known_agents(customs: Iterable[dict] = ()) -> list[scopes.Scope]:
+    return [s for s in _built_in_scopes(customs) if s.kind == "agent" and s.id != SHARED_ID]
 
 
 def _scope_labels() -> dict[str, str]:
@@ -297,7 +308,7 @@ def custom_folder_safe(folder: Path) -> bool:
     real = _real(folder)
     if real == _real(_home()):
         return False
-    if any(_real(s.base) == real for s in scopes.builtin_agent_scopes()):
+    if any(_real(s.base) == real for s in scopes.builtin_agent_scopes() if s.id not in LATER_AGENTS):
         return False
     store = active_store()
     return store is None or _real(Path(store.skills_dir)) != real
@@ -309,14 +320,15 @@ class TrackingView:
         self.document = document
         self.state = state
         agents = document["agents"]
-        known = [a.id for a in known_agents()]
         customs = document["custom_agents"] if state == "ok" else []
+        self.agents = known_agents(customs)
+        known = [a.id for a in self.agents]
         self.customs = customs
         custom_ids = [c["id"] for c in customs]
         if state != "ok" or not agents["chosen"]:
             self.tracked = set(known) | set(custom_ids)
         else:
-            self.tracked = set(agents["tracked"])
+            self.tracked = set(agents["tracked"]).intersection(known + custom_ids)
         self.count = dict(agents["count_projects"]) if state == "ok" else {}
         self.shared = any(reads_shared(a) for a in known if a in self.tracked)
         showing = document["projects"]["showing"] if state == "ok" else None
@@ -532,7 +544,7 @@ def _known_agent_row(agent: scopes.Scope, view: TrackingView, folders: _FolderNa
     status, names = folders.count(agent.id, agent.base, recursive=agent.recursive)
     reads = _folders_read(agent.id, view.tracked, view.shared)
     return {
-        "id": agent.id, "name": agent.label, "kind": "known", "tracked": tracked,
+        "id": agent.id, "name": agent.label, "formerly": formerly(agent.id), "kind": "known", "tracked": tracked,
         **_folder_facts(status, names, display_path(agent.base)),
         "only_here": folders.only_here(agent.id) if tracked else None,
         "folders_read": reads,
@@ -567,7 +579,7 @@ def _shared_row(view: TrackingView, folders: _FolderNames) -> dict:
     status, names = folders.count(SHARED_ID, base, recursive=True)
     return {
         "id": SHARED_ID, "name": SHARED_LABEL, "shown": view.shared,
-        "read_by": [a.id for a in known_agents() if a.id in view.tracked and reads_shared(a.id)],
+        "read_by": [a.id for a in view.agents if a.id in view.tracked and reads_shared(a.id)],
         **_folder_facts(status, names, display_path(base)),
         "only_here": folders.only_here(SHARED_ID) if view.shared else None,
     }
@@ -591,7 +603,7 @@ def report(data_dir: Path, store_skills_dir: Path, *, saved_document: dict | Non
     saved = state == "ok"
     view = TrackingView(document, state)
     folders = _FolderNames(view, Path(store_skills_dir))
-    agents = [_known_agent_row(agent, view, folders) for agent in known_agents()]
+    agents = [_known_agent_row(agent, view, folders) for agent in view.agents]
     agents += [_custom_agent_row(custom, view, folders) for custom in view.customs]
     project_folders = document["projects"]["folders"] if saved else ([view.showing] if view.showing else [])
     custom_specs = _project_specs(view.customs)
@@ -634,7 +646,7 @@ def _problem(code: str, message: str) -> dict:
 
 
 def _owner_of(real: Path, document: dict, ignore_id: str | None) -> tuple[str, str] | None:
-    for scope in scopes.builtin_agent_scopes():
+    for scope in _built_in_scopes(document["custom_agents"]):
         if _real(scope.base) == real:
             return scope.id, (SHARED_LABEL if scope.id == SHARED_ID else scope.label)
     for custom in document["custom_agents"]:
@@ -743,8 +755,13 @@ def check_folder(data_dir: Path, store_skills_dir: Path, data: dict) -> dict:
 
 
 
+def _takes_label(custom: dict, before: dict | None, known_labels: dict[str, str]) -> bool:
+    """A name saved before a built-in agent took it must not block other saves."""
+    return custom["name"].lower() in known_labels and (before is None or before["name"] != custom["name"])
+
+
 def _validate_against(new: dict, current: dict, current_state: str, store_skills_dir: Path) -> None:
-    known_labels = {a.label.lower(): a.label for a in known_agents()}
+    known_labels = {a.label.lower(): a.label for a in known_agents(new["custom_agents"])}
     known_labels.update({SHARED_LABEL.lower(): SHARED_LABEL, GLOBAL_LABEL.lower(): GLOBAL_LABEL})
     old_customs = {c["id"]: c for c in (current["custom_agents"] if current_state == "ok" else [])}
     names: dict[str, str] = {}
@@ -752,18 +769,16 @@ def _validate_against(new: dict, current: dict, current_state: str, store_skills
     view = TrackingView(new, "ok")
     for custom in new["custom_agents"]:
         lowered = custom["name"].lower()
-        if lowered in known_labels:
-            raise StoreError(f"The name {custom['name']} is already used by {known_labels[lowered]}.")
+        before = old_customs.get(custom["id"])
+        _need(not _takes_label(custom, before, known_labels),
+              f"The name {custom['name']} is already used by {known_labels.get(lowered)}.")
         if lowered in names:
             raise StoreError(f"The name {custom['name']} is already used by another agent.")
         names[lowered] = custom["id"]
         path = expand_path(custom["folder"])
-        before = old_customs.get(custom["id"])
         changed = before is None or before["folder"] != custom["folder"]
         if changed:
-            problems = _agent_folder_problems(path, {**new, "custom_agents": [
-                c for c in new["custom_agents"] if c["id"] != custom["id"]]}, view, custom["id"],
-                Path(store_skills_dir))
+            problems = _agent_folder_problems(path, new, view, custom["id"], Path(store_skills_dir))
             if problems:
                 raise StoreError(f"{custom['name']}: {problems[0]['message']}")
         elif not _inside_home(path):

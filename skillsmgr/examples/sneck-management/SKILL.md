@@ -56,9 +56,10 @@ sneck doctor --explain codex --project ./project --json
 ```
 
 The explain command is read-only. Its output may contain local paths; keep
-those private. For Cursor or OpenCode, report `undocumented-precedence` when
-returned. For Codex, `no-merge` means no single winner is elected. Do not
-translate either result into a guessed effective state.
+those private. For Grok Build (formerly Cursor, consumer id `cursor`) or
+OpenCode, report `undocumented-precedence` when returned. For Codex, `no-merge`
+means no single winner is elected. Do not translate either result into a
+guessed effective state.
 
 After identifying one instance, validate that exact directory (the path is
 read locally from the inventory and should not be pasted into the conversation

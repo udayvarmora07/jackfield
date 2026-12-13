@@ -6,10 +6,10 @@
 
 **One place to inspect, sync and back up `SKILL.md` skills across your coding agents.**
 
-A local CLI and web UI for Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Command Code and anything that reads `~/.agents/skills`.
+A local CLI and web UI for Claude Code, Codex, Grok Build (formerly Cursor), OpenCode, Gemini CLI, Antigravity, Command Code and anything that reads `~/.agents/skills`.
 No account, no telemetry, no runtime dependencies.
 
-<img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/claude-code.svg" width="28" height="28" alt="Claude Code" title="Claude Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/codex.png" width="28" height="28" alt="Codex" title="Codex"> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor-light.png"><img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor.png" width="28" height="28" alt="Cursor" title="Cursor"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode-dark.svg"><img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode-light.svg" width="28" height="28" alt="OpenCode" title="OpenCode"></picture> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/gemini-cli.png" width="28" height="28" alt="Gemini CLI" title="Gemini CLI"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/command-code.svg" width="28" height="28" alt="Command Code" title="Command Code">
+<img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/claude-code.svg" width="28" height="28" alt="Claude Code" title="Claude Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/codex.png" width="28" height="28" alt="Codex" title="Codex"> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor-light.png"><img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor.png" width="28" height="28" alt="Grok Build (formerly Cursor)" title="Grok Build (formerly Cursor)"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode-dark.svg"><img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode-light.svg" width="28" height="28" alt="OpenCode" title="OpenCode"></picture> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/gemini-cli.png" width="28" height="28" alt="Gemini CLI" title="Gemini CLI"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/command-code.svg" width="28" height="28" alt="Command Code" title="Command Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/antigravity.svg" width="28" height="28" alt="Antigravity" title="Antigravity">
 
 Agent names and logos belong to their owners. Sneck is not made or endorsed by them.
 
@@ -215,9 +215,10 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 | `global` (default) | `~/.local/share/sneck/skills/` | the manager's own library |
 | `claude-code` | `~/.claude/skills` | Claude Code |
 | `codex` | `~/.codex/skills` | Codex |
-| `cursor` | `~/.cursor/skills` | Cursor |
+| `cursor` | `~/.cursor/skills` | Grok Build (formerly Cursor) |
 | `opencode` | `~/.config/opencode/skills` | OpenCode |
-| `gemini` | `~/.gemini/skills` | Gemini CLI |
+| `gemini` | `~/.gemini/skills` | Gemini CLI, and the Antigravity terminal |
+| `antigravity` | `~/.gemini/config/skills` | Antigravity |
 | `commandcode` | `~/.commandcode/skills` | Command Code |
 | `agents` | `~/.agents/skills` | Codex, Command Code, OpenCode and other tools that read the shared folder |
 | `all` | every scope above, merged | read-only combined view |
