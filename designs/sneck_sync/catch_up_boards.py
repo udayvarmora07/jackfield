@@ -80,8 +80,21 @@ def editor_test(s):
     return s.replace(old, new, 1) if old in s and "Test this description" not in s else s
 
 
+# 6. Help: the line about the agents' names and logos (owner's rule, 2026-12-13)
+OWNERS = "Agent names and logos belong to their owners. Sneck is not made or endorsed by them."
+
+
+def help_owners(s):
+    if OWNERS in s:
+        return s
+    old = "No account, nothing in the cloud.</dd></dl>"
+    return s.replace(old, "No account, nothing in the cloud.</dd><dt>Names</dt><dd>" + OWNERS + "</dd></dl>", 1)
+
+
 def edit(name, s, install):
     s = skip_link(s)
+    if name in ("TA-23-Help.dc.html", "TD-23-Help.dc.html"):
+        s = help_owners(s)
     if name in ("ATA-01-Skills.dc.html", "ATD-01-Skills.dc.html"):
         s = skills_table(s)
     elif name in ("TA-39-Settings-AI.dc.html", "TD-39-Settings-AI.dc.html"):
