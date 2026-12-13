@@ -227,7 +227,7 @@ class AgentIconTests(unittest.TestCase):
         agents = _node("return " + json.dumps(ids) + ".map(id=>M.agentMark(id));")
         marks = [agent["mark"] for agent in agents]
         self.assertTrue(all(agent["initials"] for agent in agents if not agent["mark"]), agents)
-        self.assertEqual(marks, ["CC", "CX", "Cursor", "Gemini", "Custom agent", "OC", "Command Code",
+        self.assertEqual(marks, ["CC", "CX", "Cursor", "Gemini", "Antigravity", "OC", "Command Code",
                                  "SH", "PJ", "Custom agent", None, None])
         sheet = (V2 / "system.css").read_text(encoding="utf-8")
         places = {"SH", "PJ", "Custom agent"}
