@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -19,7 +20,7 @@ from tools import check_design_match as cdm  # noqa: E402
 
 COPY = (
     "design/tokens.json",
-    "skillsmgr/webui/system.css",
+    "skillsmgr/webui",
     "branding/sneck/kit/svg",
     "branding/sneck/icons",
     "designs/current-boards.json",
@@ -60,7 +61,9 @@ class RealTree(unittest.TestCase):
             src, dst = ROOT / rel, cls.root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             if src.is_dir():
-                shutil.copytree(src, dst)
+                # the check reads the app's stylesheets, scripts and page, and its Lucide notice, not the fonts or Vue
+                keep = shutil.ignore_patterns("fonts", "vue.global.prod.js", "markdown-it.umd.min.js") if rel == "skillsmgr/webui" else None
+                shutil.copytree(src, dst, ignore=keep)
             else:
                 shutil.copy2(src, dst)
         cls.manifest = json.loads((cls.root / "designs/current-boards.json").read_text(encoding="utf-8"))
@@ -84,11 +87,13 @@ class RealTree(unittest.TestCase):
     def messages(self, report):
         return "\n".join(report.failures)
 
-    def test_the_tree_passes_and_lists_its_gaps_by_name(self):
+    def test_the_tree_passes_with_no_known_gaps(self):
         report = cdm.check(self.root)
         self.assertEqual(report.failures, [])
-        self.assertEqual(set(report.gaps), set(cdm.KNOWN_GAPS))
+        self.assertEqual(cdm.KNOWN_GAPS, {})  # the app matches the design; a new gap has to be added here by name
+        self.assertEqual(report.gaps, {})
         self.assertGreater(report.checked["boards"], 100)
+        self.assertEqual(report.checked["app icons in PATHS"], 29)
 
     def test_tokens_must_match_the_repository(self):
         path = self.root / "designs/publish/design-system/project/tokens.json"
@@ -167,13 +172,31 @@ class RealTree(unittest.TestCase):
         report = self.broken(path, lambda t: t.replace(".sm-btn{", ".sm-btn{outline:1px solid red;", 1))
         self.assertIn("differ (differs): .sm-btn", self.messages(report))
 
-    def test_a_closed_gap_must_leave_the_list(self):
-        bundle = self.root / "designs/publish/design-system/project/components/bundle.css"
-        system = self.root / "skillsmgr/webui/system.css"
-        report = self.broken(bundle, lambda _t: system.read_text(encoding="utf-8"))
-        text = self.messages(report)
-        for name in cdm.KNOWN_GAPS:
-            self.assertIn(f"known gap '{name}' no longer exists", text)
+    def test_a_gap_that_no_longer_exists_must_leave_the_list(self):
+        with mock.patch.dict(cdm.KNOWN_GAPS, {"old-thing": ("both", r"\.no-such-rule", "gone")}):
+            report = cdm.check(self.root)
+        self.assertIn("known gap 'old-thing' no longer exists", self.messages(report))
+
+    def test_a_drawn_icon_in_the_app_fails(self):
+        path = self.root / "skillsmgr/webui/ui-core.js"
+        report = self.broken(path, lambda t: t.replace("<path d=\"M20 6 9 17l-5-5\"/>", "<path d=\"m5 12.5 4.5 4.5L19 7.5\"/>", 1))
+        self.assertIn("a PATHS icon that is not an exact Lucide shape", self.messages(report))
+
+    def test_a_drawn_inline_icon_in_the_app_fails(self):
+        path = self.root / "skillsmgr/webui/ui-table.js"
+        report = self.broken(path, lambda t: t.replace("<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>", "<path d=\"M5 12h14M13 6l6 6-6 6\"/>", 1))
+        self.assertIn("ui-table.js: an inline icon that is not an exact Lucide shape", self.messages(report))
+
+    def test_a_drawn_starter_layout_icon_fails(self):
+        path = self.root / "skillsmgr/webui/screen-new.js"
+        drawn = '{ title: "Blank", hint: "Just a title", icon: "<path d=\\"M6 3h8\\"/>'
+        report = self.broken(path, lambda t: t.replace('{ title: "Blank", hint: "Just a title", icon: "', drawn, 1))
+        self.assertIn("a starter-layout icon that is not an exact Lucide shape", self.messages(report))
+
+    def test_the_apps_lucide_notice_must_be_the_kits(self):
+        path = self.root / "skillsmgr/webui/static/vendor/lucide-LICENSE.txt"
+        report = self.broken(path, lambda t: t + "\nextra")
+        self.assertIn("lucide-LICENSE.txt is missing or is not the licence", self.messages(report))
 
     def test_a_board_missing_from_the_manifest(self):
         extra = self.root / "designs/final/light/ZZ-Extra.dc.html"
@@ -190,12 +213,18 @@ class RealTree(unittest.TestCase):
         self.assertIn("views.js: old name", self.messages(report))
 
     def test_strict_fails_on_known_gaps_and_plain_run_does_not(self):
+        path = self.root / "designs/publish/design-system/project/components/bundle.css"
+        original = path.read_text(encoding="utf-8")
+        gap = {"new-thing": ("design-only", r"^\.sm-new-thing$", "the app has not caught up")}
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.assertEqual(cdm.main(["--root", str(self.root)]), 0)
-            self.assertEqual(cdm.main(["--root", str(self.root), "--strict"]), 1)
+        try:
+            path.write_text(original + "\n.sm-new-thing{color:red}\n", encoding="utf-8")
+            with mock.patch.dict(cdm.KNOWN_GAPS, gap), contextlib.redirect_stdout(out):
+                self.assertEqual(cdm.main(["--root", str(self.root)]), 0)
+                self.assertEqual(cdm.main(["--root", str(self.root), "--strict"]), 1)
+        finally:
+            path.write_text(original, encoding="utf-8")
         self.assertIn("KNOWN GAPS", out.getvalue())
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -35,6 +35,8 @@ WEBUI_ROOT = Path("skillsmgr") / "webui"
 VUE_MEMBER = "skillsmgr/webui/static/vendor/vue.global.prod.js"
 MARKDOWN_MEMBER = "skillsmgr/webui/static/vendor/markdown-it.umd.min.js"
 MARKDOWN_NOTICES = "skillsmgr/webui/static/vendor/markdown-it-LICENSES.txt"
+#: Lucide 1.91.0 (ISC) icon shapes are copied into the web UI; the licence notice must travel with them.
+LUCIDE_NOTICES = "skillsmgr/webui/static/vendor/lucide-LICENSE.txt"
 MARKDOWN_SHA256 = "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e"
 EXAMPLES_ROOT = Path("skillsmgr") / "examples"
 COMPLETION_FILES = ("skills-mgr.bash", "_skills-mgr")
@@ -431,6 +433,9 @@ def inspect_archive(path: Path, project_root: Path = ROOT) -> ArchiveReport:
     notices = project_root / MARKDOWN_NOTICES
     if not notices.is_file() or files.get(MARKDOWN_NOTICES) != notices.read_bytes():
         raise AssertionError(f"{path.name}: missing or altered markdown-it license notices")
+    lucide = project_root / LUCIDE_NOTICES
+    if not lucide.is_file() or files.get(LUCIDE_NOTICES) != lucide.read_bytes():
+        raise AssertionError(f"{path.name}: missing or altered Lucide license notice")
     license_expression, license_files = verify_license_metadata(files, kind, project_root, path.name)
     example_members = verify_example_documents(files, project_root, path.name)
     return ArchiveReport(path, kind, actual, vue_size, license_expression, license_files, example_members)
@@ -542,6 +547,9 @@ def run_check(project_root: Path = ROOT, *, install: bool = False, require_build
         notices = project_root / MARKDOWN_NOTICES
         if not notices.is_file() or not notices.stat().st_size:
             raise AssertionError(f"missing or empty license notices: {MARKDOWN_NOTICES}")
+        lucide = project_root / LUCIDE_NOTICES
+        if not lucide.is_file() or b"ISC License" not in lucide.read_bytes():
+            raise AssertionError(f"missing or altered Lucide license notice: {LUCIDE_NOTICES}")
     except AssertionError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1

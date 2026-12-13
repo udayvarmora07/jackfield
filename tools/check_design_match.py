@@ -7,7 +7,8 @@ A repository check, not a product command; stdlib only. It looks at:
   2. the design system's components/bundle.css against skillsmgr/webui/system.css, rule by rule;
   3. every board listed as current in designs/current-boards.json (light and dark): no old colour, no old name,
      no icon that is not an agent's own file or an exact Lucide shape, no font but IBM Plex, the Sneck word and faces equal to the kit's;
-  4. the design system, the wireframe sources, the canvas index and the manifest for the old name and for gaps.
+  4. the app's own icons (stylesheets, templates, PATHS, starter layouts) and its Lucide licence notice;
+  5. the design system, the wireframe sources, the canvas index and the manifest for the old name and for gaps.
 
 Where the app has not caught up with the design, the difference is a KNOWN GAP: it is listed by name with its size
 on every run and does not fail the check. Each gap must still exist; when the app closes one, the check fails until
@@ -35,15 +36,9 @@ OLD_NAME = re.compile(r"jackfield|skills[ -]manager", re.IGNORECASE)
 ALLOWED_FAMILIES = {"IBM Plex Sans", "IBM Plex Mono", "system-ui", "-apple-system", "Segoe UI", "sans-serif",
                     "ui-monospace", "Menlo", "monospace"}
 
-# What the app still has that the design has dropped or changed. name: (where, selector pattern, why)
-KNOWN_GAPS = {
-    "company-logo-agent-marks": ("app-only", r"\[data-a=", "system.css still draws the agents as company logos; the design shows each maker's own icon"),
-    "official-agent-icons": ("both", r"\[data-a", "the agents' own icons and the places' Lucide tiles are not in system.css yet"),
-    "drawn-icon-masks": ("both", r"^\[data-i=|^details>summary::before$|^\.sm-chk\.is-(ok|fail) \.sm-chk__ic$",
-                         "system.css masks are drawn by hand; the design uses Lucide icons"),
-    "jackfield-lockup-rule": ("app-only", r"\.jf-logo", "system.css still carries the drawn Jackfield lockup rules"),
-    "sneck-word-rule": ("design-only", r"^\.sk-logo$", "the one-colour Sneck word rule is not in system.css yet"),
-}
+# What the app still has that the design has dropped or changed. name: (where, selector pattern, why).
+# Empty since 2026-12-13: the app draws the agents' own icons, Lucide and the Sneck word as the design does.
+KNOWN_GAPS: dict[str, tuple[str, str, str]] = {}
 
 
 @dataclass
@@ -198,7 +193,8 @@ def check_icons(text: str, rel: str, icons: Icons, report: Report) -> None:
             report.fail(f"{rel}: a drawn mask that is not an exact Lucide shape: {squeeze(svg)[:70]}")
     for m in re.finditer(r"<svg\b([^>]*)>(.*?)</svg>", text, re.S):
         attrs, inner = m.group(1), squeeze(m.group(2))
-        if "sk-logo" in attrs or "sk-face" in attrs or "sk-" in attrs or not inner or "{{" in inner or "class=" in inner:
+        if ("sk-" in attrs or "brand-" in attrs or "jf-face" in attrs or not inner or "{{" in inner or "class=" in inner
+                or inner.startswith(("<use", "<symbol", "<defs", "<g "))):
             continue
         if inner not in icons.lucide:
             report.fail(f"{rel}: an inline icon that is not an exact Lucide shape: {inner[:70]}")
@@ -289,6 +285,36 @@ def check_css(root: Path, report: Report) -> None:
     classify_css(compare_css(d, a), report)
 
 
+PATHS_BLOCK = re.compile(r"const PATHS = \{(.*?)\n\};", re.S)
+LAYOUT_ICON = re.compile(r'icon: "((?:[^"\\]|\\.)*)"')
+
+
+def check_app_icons(root: Path, report: Report) -> None:
+    """The app's own icons: the stylesheets, the templates, PATHS in ui-core.js and the starter-layout icons."""
+    icons = load_icons(root)
+    webui = root / "skillsmgr/webui"
+    for f in sorted(webui.glob("*.css")) + sorted(webui.glob("*.js")) + [webui / "index.html"]:
+        text = f.read_text(encoding="utf-8")
+        rel = f.relative_to(root).as_posix()
+        check_icons(text, rel, icons, report)
+        block = PATHS_BLOCK.search(text) if f.name == "ui-core.js" else None
+        if block:
+            values = re.findall(r"^\s+\w+: '([^']*)',$", block.group(1), re.M)
+            report.count("app icons in PATHS", len(values))
+            for value in values:
+                if squeeze(value) not in icons.lucide:
+                    report.fail(f"{rel}: a PATHS icon that is not an exact Lucide shape: {value[:70]}")
+        if f.name == "screen-new.js":
+            for raw in LAYOUT_ICON.findall(text):
+                value = json.loads('"' + raw + '"')
+                if squeeze(value) not in icons.lucide:
+                    report.fail(f"{rel}: a starter-layout icon that is not an exact Lucide shape: {value[:70]}")
+    notice = webui / "static/vendor/lucide-LICENSE.txt"
+    kit = root / "branding/sneck/icons/lucide/LICENSE"
+    if not notice.is_file() or (kit.is_file() and notice.read_bytes() != kit.read_bytes()):
+        report.fail("skillsmgr/webui/static/vendor/lucide-LICENSE.txt is missing or is not the licence in branding/sneck/icons/lucide")
+
+
 def check_texts(root: Path, report: Report) -> None:
     ds = root / "designs/publish/design-system/project"
     icons = load_icons(root)
@@ -334,6 +360,7 @@ def check(root: Path = ROOT) -> Report:
     check_tokens(root, report)
     check_css(root, report)
     check_boards(root, report)
+    check_app_icons(root, report)
     check_texts(root, report)
     return report
 

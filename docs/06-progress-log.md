@@ -7,6 +7,24 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-13 — The app matches the Sneck boards: official agent icons and Lucide
+
+**[NOTE]** Branch `claude/sneck-artifacts-ff779e`, not pushed. Following `designs/SYNC-2026-12-13.md` §2 and only
+what the boards and the design system show: `system.css` now carries the rules built from
+`branding/sneck/icons/agent-marks.css` (each agent's own icon, light and dark files for OpenCode and Cursor; the three
+places keep a Lucide icon in the small tile), the `<logo>` component draws no tile around an agent, `PATHS` in
+`ui-core.js` and every inline, mask and starter-layout icon are Lucide 1.91.0 copied from `app-icons.json` (29 icons;
+`bolt` was added for the Search action), Search shows a grid for a skill, the `.jf-logo` rules are gone, and
+`skillsmgr/webui/static/vendor/lucide-LICENSE.txt` ships as package data and is counted by `check_package_data.py`
+(the release SBOM does not list Lucide yet). The shortcuts dialog and the README carry "Agent names and logos belong
+to their owners. Sneck is not made or endorsed by them."; `docs/images/agents/*` are the official files and the three
+README screenshots were retaken. `tools/check_design_match.py` now also checks the app's own icons and ends with no
+known gaps. The boards drew what the app already had (skip link, row checkboxes, Refresh files, Settings tool
+navigation, history section, Test this description) and the wireframe was rebuilt and republished (private).
+**Not done:** the Help page (TA-23) is not built, and `skillsmgr/agents.py`, agent names and scopes were left alone
+for session `support-grok-build-and-a` (Cursor to Grok Build, Gemini CLI to Antigravity). Permission from Anthropic
+and OpenAI for their icons has not been asked.
+
 ## 2026-12-13 — Design artifacts follow Sneck (design only)
 
 **[NOTE]** Branch `claude/sneck-artifacts-ff779e`; nothing in `skillsmgr/` changed, nothing pushed. The 169

@@ -708,6 +708,7 @@
         </form>
         <template v-if="dialog.keys">
           <ul class="keylist jf-keylist"><li v-for="k in dialog.keys" :key="k[1]"><span><kbd v-for="x in k[0]" :key="x">{{ x }}</kbd></span>{{ k[1] }}</li></ul>
+          <p class="sm-hint jf-owners">Agent names and logos belong to their owners. Sneck is not made or endorsed by them.</p>
           <p class="sm-hint jf-keys-note">Esc closes</p>
         </template>
         <div v-if="dialog.commands" class="palette jf-palette">

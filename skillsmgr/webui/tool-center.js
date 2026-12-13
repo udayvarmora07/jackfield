@@ -891,7 +891,7 @@
             <template v-if="tab==='folder'">
               <label class="tp-drop">
                 <input type="file" class="sr-only" webkitdirectory directory multiple :disabled="busy" aria-label="Choose local skill folder" @change="resetFolder(Array.from($event.target.files))">
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v10H4Z"/></svg>
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
                 <b>{{ files.length ? files.length+' files selected' : 'Choose a skill folder' }}</b>
                 <small>Imported into your library (global store). Existing skills are never overwritten here.</small>
               </label>

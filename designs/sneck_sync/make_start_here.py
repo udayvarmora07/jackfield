@@ -113,11 +113,9 @@ body{margin:0}
 <dt>Differences from the app</dt><dd><code>designs/SYNC-2026-12-13.md</code> lists every one, with which side is right.</dd>
 </dl>
 <div class="behind">
-<h3>The app is behind on these</h3>
+<h3>The app is behind on this</h3>
 <ul>
-<li><span>Agent icons are still the old drawn company logos.</span></li>
-<li><span>Icons are still drawn by hand, not Lucide.</span></li>
-<li><span>The phone header shows only the symbol; the boards show the word.</span></li>
+<li><span>The Help page (TA-23) is not built; the <code>?</code> button opens only the shortcuts dialog.</span></li>
 </ul>
 </div>
 </div>

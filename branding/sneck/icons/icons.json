@@ -70,7 +70,8 @@
   "sun": "sun",
   "moon": "moon",
   "auto": "monitor",
-  "pencil": "pencil"
+  "pencil": "pencil",
+  "bolt": "zap"
  },
  "other": {
   "Light": "sun",

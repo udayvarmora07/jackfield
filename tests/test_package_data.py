@@ -51,7 +51,8 @@ class PackageDataArchiveTests(unittest.TestCase):
     def _members(self) -> dict[str, bytes]:
         expected = check_package_data.expected_webui_members()
         members = {name: (_VENDORED_VUE if name == check_package_data.VUE_MEMBER else b"asset") for name in expected}
-        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES):
+        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES,
+                     check_package_data.LUCIDE_NOTICES):
             members[name] = (_REPO_ROOT / name).read_bytes()
         for name in ("skills-mgr.bash", "_skills-mgr"):
             path = _REPO_ROOT / "skillsmgr" / "completions" / name
@@ -107,6 +108,26 @@ class PackageDataArchiveTests(unittest.TestCase):
         self.assertIn(check_package_data.VUE_MEMBER, members)
         self.assertGreaterEqual(len(members), 1)
         self.assertIn("skillsmgr/webui/index.html", members)
+
+    def test_wheel_rejects_missing_or_altered_lucide_notice(self):
+        """The icon shapes in the web UI are Lucide's (ISC): the notice must ship, byte for byte."""
+        notice = check_package_data.LUCIDE_NOTICES
+        with tempfile.TemporaryDirectory() as temp:
+            members = self._wheel_members()
+            members[notice] = b"altered"
+            with self.assertRaisesRegex(AssertionError, "Lucide license"):
+                check_package_data.inspect_archive(self._write_wheel(Path(temp), members))
+            members = self._wheel_members()
+            del members[notice]  # a missing file is caught first, by the member-set check
+            with self.assertRaisesRegex(AssertionError, "package-data mismatch.*lucide-LICENSE"):
+                check_package_data.inspect_archive(self._write_wheel(Path(temp), members))
+
+    def test_shipped_lucide_notice_is_the_one_in_the_icon_kit(self):
+        shipped = (_REPO_ROOT / check_package_data.LUCIDE_NOTICES).read_bytes()
+        kit = _REPO_ROOT / "branding" / "sneck" / "icons" / "lucide" / "LICENSE"
+        if kit.is_file():  # the kit is not part of a packaged source tree
+            self.assertEqual(shipped, kit.read_bytes())
+        self.assertIn(b"ISC License", shipped)
 
     def test_wheel_rejects_altered_markdown_vendor_files(self):
         with tempfile.TemporaryDirectory() as temp:

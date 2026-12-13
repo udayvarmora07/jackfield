@@ -85,10 +85,15 @@ OWNERS = "Agent names and logos belong to their owners. Sneck is not made or end
 
 
 def help_owners(s):
-    if OWNERS in s:
+    if s.count(OWNERS) >= 2:
         return s
     old = "No account, nothing in the cloud.</dd></dl>"
-    return s.replace(old, "No account, nothing in the cloud.</dd><dt>Names</dt><dd>" + OWNERS + "</dd></dl>", 1)
+    s = s.replace(old, "No account, nothing in the cloud.</dd><dt>Names</dt><dd>" + OWNERS + "</dd></dl>", 1)
+    # the shortcuts dialog at the bottom of the board carries the same line, as the app's does
+    for page in ("TA-23-Help.dc.html", "TD-23-Help.dc.html"):
+        link = '<p class="sm-hint" style="margin: 10px 0 0"><a href="' + page + '">All help</a>'
+        s = s.replace(link, '<p class="sm-hint" style="margin: 10px 0 0">' + OWNERS + "</p>\n        " + link, 1)
+    return s
 
 
 def edit(name, s, install):

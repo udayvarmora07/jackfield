@@ -69,7 +69,7 @@
   function skillMatch(skill, words, agentName) {
     const agents = namesOfAgents(skill, agentName);
     if (!skillMatches(skill, words, agents)) return null;
-    return { label: skill.name, path: skillHref(skill.name), text: [skill.description, agents].filter(Boolean).join(" · "), icon: "list" };
+    return { label: skill.name, path: skillHref(skill.name), text: [skill.description, agents].filter(Boolean).join(" · "), icon: "grid" };
   }
 
   function search(value, skills, agentName, tools, toolEnabled) {
@@ -93,7 +93,7 @@
       const text = String(value || "").trim().slice(0, 200);
       actionsFound.unshift({
         label: found.length === 1 ? "Show 1 match in Skills" : "Show all " + found.length + " matches in Skills",
-        text: "Filter the Skills table by these words", path: routeHref("skills", { q: text }), icon: "search",
+        text: "Filter the Skills table by these words", path: routeHref("skills", { q: text }), icon: "bolt",
       });
     }
     const groups = [

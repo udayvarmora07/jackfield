@@ -5,9 +5,9 @@ window.Jackfield.register((app) => {
   const { api, enc } = window.SkillManagerDomain;
   const { validName, homePath, stripFrontmatter, NAME_RE, MAX_NAME, MAX_DESCRIPTION, textLength } = window.SkillsV2Model;
   const layouts = [
-    { title: "Blank", hint: "Just a title", icon: "M6 3h8l4 4v14H6zM14 3v4h4", body: "# {name}\n" },
-    { title: "Step by step", hint: "A Steps list", icon: "M10 6h10M10 12h10M10 18h10M4 5h1v4M4 15h2l-2 3h2", body: "# {name}\n\n## Steps\n\n1. \n" },
-    { title: "Checklist", hint: "Boxes to tick off", icon: "M11 6h9M11 12h9M11 18h9M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17", body: "# {name}\n\n## Checklist\n\n- [ ] \n" },
+    { title: "Blank", hint: "Just a title", icon: "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/>", body: "# {name}\n" },
+    { title: "Step by step", hint: "A Steps list", icon: "<path d=\"M11 5h10\"/><path d=\"M11 12h10\"/><path d=\"M11 19h10\"/><path d=\"M4 4h1v5\"/><path d=\"M4 9h2\"/><path d=\"M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02\"/>", body: "# {name}\n\n## Steps\n\n1. \n" },
+    { title: "Checklist", hint: "Boxes to tick off", icon: "<path d=\"M13 5h8\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/>", body: "# {name}\n\n## Checklist\n\n- [ ] \n" },
   ];
   const emptyForm = () => ({ name: "", description: "", body: layouts[0].body, template: "", layout: "Blank" });
 
@@ -308,7 +308,7 @@ window.Jackfield.register((app) => {
             <p class="sm-hint">A starting layout. The preview shows it.</p>
             <div class="jf-create-cards" role="group" aria-labelledby="jf-create-layouts-title">
               <button v-for="layout in layouts" :key="layout.title" class="sm-btn" type="button" :aria-pressed="form.layout === layout.title" @click="chooseStarter(layout)">
-                <svg class="jf-create-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="layout.icon"/></svg><strong>{{ layout.title }}</strong> <small>{{ layout.hint }}</small></button>
+                <svg class="jf-create-icon" viewBox="0 0 24 24" aria-hidden="true" v-html="layout.icon"></svg><strong>{{ layout.title }}</strong> <small>{{ layout.hint }}</small></button>
             </div>
             <label v-if="templates.length" class="jf-create-template">Stored template
               <select class="field" :value="form.template" @change="chooseStarter({ template: $event.target.value }); $event.target.value = form.template">
@@ -323,7 +323,7 @@ window.Jackfield.register((app) => {
             </div>
             <textarea class="sm-textarea sm-textarea--file" ref="body" id="nf-body" rows="8" v-model="form.body" :disabled="templateLoading"></textarea>
             <button type="button" class="sm-btn sm-btn--quiet" :disabled="loading || !!inventoryError"
-              @click="$emit('ai', { name: form.name, description: form.description, body: form.body, scope: selected[0] })">{{ aiOn ? 'Create with AI or add metadata' : 'Add metadata' }}<svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+              @click="$emit('ai', { name: form.name, description: form.description, body: form.body, scope: selected[0] })">{{ aiOn ? 'Create with AI or add metadata' : 'Add metadata' }}<svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
           </fieldset>
         </form>
         <aside class="jf-reader-details jf-reader-card jf-create-preview" aria-label="What will be created">

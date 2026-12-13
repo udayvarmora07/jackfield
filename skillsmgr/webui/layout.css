@@ -210,7 +210,7 @@
 .jf-create-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-2); }
 .jf-create-cards .sm-btn { display: grid; justify-content: start; justify-items: start; align-content: start; gap: var(--space-1); height: auto; min-height: var(--touch); padding: var(--space-3); border-radius: var(--radius-lg); text-align: start; white-space: normal; }
 .jf-create-cards small { font-size: var(--type-caption-size); font-weight: 400; color: var(--mute); }
-.jf-create-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.jf-create-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .jf-create-layouts .sm-btn { min-height: var(--touch); }
 .jf-create-template { display: grid; gap: var(--space-1); margin-block: var(--space-3); }
 .jf-create-confirm { margin-block: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
@@ -313,6 +313,7 @@
 .keylist.jf-keylist { gap: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .keylist.jf-keylist li { padding: var(--space-2) var(--space-3); min-height: 38px; }
 .keylist.jf-keylist li + li { border-top: 1px solid var(--line-subtle); }
+.jf-owners { margin: var(--space-3) 0 0; }
 .jf-keys-note { margin: var(--space-3) 0 0; }
 .jf-empty { padding: var(--space-6) var(--space-4); overflow-wrap: anywhere; }
 .jf-empty p + p { margin-top: var(--space-2); }
@@ -418,7 +419,7 @@
 .jf-skills-empty { padding: var(--space-6); color: var(--mute); overflow-wrap: anywhere; }
 .jf-skills-card { border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); overflow-wrap: anywhere; }
 .jf-skills-hero { padding: 64px var(--space-6); color: var(--ink-2); text-align: center; }
-.jf-skills-hero > svg { width: 40px; height: 40px; fill: none; stroke: var(--text-faint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.jf-skills-hero > svg { width: 40px; height: 40px; fill: none; stroke: var(--text-faint); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .jf-skills-hero h2 { margin: var(--space-4) 0 var(--space-2); color: var(--ink); font-size: var(--type-title-panel-size); line-height: 1.25; letter-spacing: var(--type-title-panel-tracking); }
 .jf-skills-hero p { max-width: 520px; margin: 0 auto var(--space-5); font-size: var(--type-body-lg-size); line-height: var(--type-body-lg-line); }
 .jf-skills-hero p.sm-hint { margin: var(--space-4) auto 0; font-size: var(--type-cell-size); }
@@ -494,7 +495,7 @@
 .jf-pills { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-5); }
 .jf-pill { display: inline-flex; align-items: center; min-height: 30px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); }
 .jf-pills-arrow { display: inline-flex; color: var(--text-faint); }
-.jf-pills-arrow svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.jf-pills-arrow svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .jf-pills-arrow .sm-ring { width: 16px; height: 16px; color: var(--accent); }
 .jf-pill-after.is-working { opacity: .55; }
 .jf-pill-after.is-failed { text-decoration: line-through; }
@@ -506,7 +507,7 @@
 .jf-panel-total { margin: var(--space-3) 0 0; color: var(--ink); font-weight: 600; }
 .jf-panel-stop { margin-top: var(--space-4); }
 .jf-panel-safe { display: flex; align-items: flex-start; gap: var(--space-2); margin: var(--space-4) 0 0; color: var(--ink-2); font-size: var(--type-cell-size); line-height: 1.5; }
-.jf-panel-safe svg { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.jf-panel-safe svg { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* The panel is too narrow for one column per agent: list the places so none is cut off. */
 .jf-panel .trk-mini { overflow: visible; }
 .jf-panel .trk-mini-t { display: none; }
@@ -580,7 +581,7 @@
 .jf-toolbar-picker { position: relative; }
 .jf-toolbar-picker > summary::before { content: none; }
 .jf-toolbar-picker > summary { display: flex; align-items: center; gap: var(--space-2); }
-.jf-chevron { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.jf-chevron { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .jf-toolbar-choices { display: grid; position: absolute; z-index: 4; min-width: 100%; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-panel); }
 .jf-sort-picker .jf-toolbar-choices { right: 0; }
 .jf-toolbar-choices button { min-height: var(--touch); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); text-align: start; white-space: nowrap; cursor: pointer; }

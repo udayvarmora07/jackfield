@@ -13,6 +13,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - New logo and blue in the web UI, in light and dark. Error boxes and issue notes no longer have a coloured
   stripe down one side; they start with the word Problem or Check.
 - The bundled management skill is now `skillsmgr/examples/sneck-management/`.
+- Each agent now shows its maker's own icon, and every other icon is a Lucide 1.91.0 icon (ISC; its notice ships
+  with the package). Search shows a grid for a skill and a bolt for "Show all matches". The shortcuts dialog and
+  the README say that agent names and logos belong to their owners and that Sneck is not made or endorsed by them.
 
 ### Added
 

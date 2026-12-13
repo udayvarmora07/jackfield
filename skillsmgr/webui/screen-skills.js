@@ -364,7 +364,7 @@ window.Jackfield.register((app) => {
           </div>
         </section>
         <section v-else-if="loaded && !agents.length" class="jf-skills-card jf-skills-hero">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16" stroke-dasharray="2 2.4"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/></svg>
           <template v-if="agentsFound">
             <h2>No agents are tracked.</h2>
             <p>Pick the agents you use and their skills come back to this table. Every skill file is still on disk.</p>

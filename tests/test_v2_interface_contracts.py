@@ -213,10 +213,12 @@ class ModelProblemTests(unittest.TestCase):
 
 
 class AgentIconTests(unittest.TestCase):
-    """Approved marks are local SVG masks. The fallback keeps readable initials."""
+    """Each agent shows its maker's own icon from a local data URI; the places are Lucide masks. The fallback keeps
+    readable initials."""
 
     @unittest.skipUnless(NODE, "node is required")
-    def test_scope_ids_map_to_well_formed_local_svg_masks(self):
+    def test_scope_ids_map_to_well_formed_local_icons(self):
+        import base64
         from urllib.parse import unquote
         from xml.etree import ElementTree
 
@@ -228,15 +230,32 @@ class AgentIconTests(unittest.TestCase):
         self.assertEqual(marks, ["CC", "CX", "Cursor", "Gemini", "OC", "Command Code",
                                  "SH", "PJ", "Custom agent", None, None])
         sheet = (V2 / "system.css").read_text(encoding="utf-8")
+        places = {"SH", "PJ", "Custom agent"}
         for mark in filter(None, marks):
-            match = re.search(r'\[data-a="' + re.escape(mark) +
-                              r'"\]\{--agi:url\("data:image/svg\+xml,([^"]+)"', sheet)
-            self.assertIsNotNone(match, mark)
-            svg = ElementTree.fromstring(unquote(match[1]))
-            self.assertEqual(svg.tag, "{http://www.w3.org/2000/svg}svg")
-            self.assertEqual(len(svg.get("viewBox").split()), 4)
-            self.assertTrue(all(element.tag.rsplit("}", 1)[-1] in {"svg", "g", "path", "rect", "circle"}
-                                for element in svg.iter()), mark)
+            if mark in places:
+                match = re.search(r'\[data-a="' + re.escape(mark) + r'"\][^{]*\{--agi:url\("data:image/svg\+xml,([^"]+)"', sheet)
+                self.assertIsNotNone(match, mark)
+                svg = ElementTree.fromstring(unquote(match[1]))
+                self.assertEqual(svg.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertEqual(len(svg.get("viewBox").split()), 4)
+                self.assertTrue(all(element.tag.rsplit("}", 1)[-1] in {"svg", "g", "path", "rect", "circle"}
+                                    for element in svg.iter()), mark)
+                continue
+            # an agent's own file, as a local base64 picture (light, and dark where the maker has a second file)
+            pictures = re.findall(r'\[data-a="' + re.escape(mark) + r'"\][^{]*\{--agp:url\("data:image/(svg\+xml|png);base64,([^"]+)"', sheet)
+            self.assertTrue(pictures, mark)
+            for kind, payload in pictures:
+                raw = base64.b64decode(payload)
+                if kind == "png":
+                    self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"), mark)
+                    continue
+                svg = ElementTree.fromstring(raw)
+                self.assertEqual(svg.tag, "{http://www.w3.org/2000/svg}svg", mark)
+                self.assertEqual(len(svg.get("viewBox").split()), 4, mark)
+                for element in svg.iter():
+                    name = element.tag.rsplit("}", 1)[-1]
+                    self.assertNotIn(name, {"script", "foreignObject", "image", "use", "style"}, mark)
+                    self.assertFalse([a for a in element.attrib if a.lower().startswith("on") or a.endswith("href")], mark)
 
 
 class BrandMarkTests(unittest.TestCase):
@@ -989,7 +1008,11 @@ class InterfaceSourceTests(unittest.TestCase):
     def test_html_is_injected_only_from_the_escaped_renderer_or_constant_icons(self):
         scripts = "".join(path.read_text(encoding="utf-8") for path in V2.glob("*.js"))
         sites = re.findall(r'v-html="([^"]+)"', self.html + scripts)
-        self.assertEqual(sorted(set(sites)), ["docHtml", "path", "renderDoc(edit.body)", "themeIcon"])
+        self.assertEqual(sorted(set(sites)), ["docHtml", "layout.icon", "path", "renderDoc(edit.body)", "themeIcon"])
+        # layout.icon is the constant Lucide markup of the three starter layouts, never text from a skill
+        starters = (V2 / "screen-new.js").read_text(encoding="utf-8")
+        for markup in re.findall(r'icon: "((?:[^"\\]|\\.)*)"', starters):
+            self.assertRegex(json.loads('"' + markup + '"'), r'^(?:<path d="[^"<>]*"/>|<rect [^<>]*/>|<circle [^<>]*/>)+$')
 
     def test_every_asset_it_references_exists(self):
         for src in re.findall(r'\s(?:src|href)="([^"#]+)"', self.html):
