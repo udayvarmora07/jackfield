@@ -7,6 +7,11 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-13 — Pre-merge checklist path restored
+
+- `docs/PRE-MERGE-CHECKLIST.md` line 17: the rename had changed the local `.autogit` path to `/home/uday-varmora/sneck/.autogit`, a folder that does not exist. It is back to `/home/uday-varmora/jackfield/.autogit`, as on `main`; the checkout folder was not renamed.
+- Checked on this tree before the push to `main`: unittest discovery 2,662 tests OK (14 skipped) on Python 3.11 and 3.12; `tools/factory/gates.py full` GREEN, 11 of 11 including the browser suite; `check_design_match.py` 0 known gaps; smoke_store, smoke_web, check_docs, check_complexity, check_design_tokens and check_package_data pass.
+
 ## 2026-12-13 — Boards and design system follow Grok Build, Gemini CLI and Antigravity
 
 **[NOTE]** Branch `claude/sneck-artifacts-ff779e`, not pushed, after the merge of `claude/agents-grok-antigravity`
