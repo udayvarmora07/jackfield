@@ -16,6 +16,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - Each agent now shows its maker's own icon, and every other icon is a Lucide 1.91.0 icon (ISC; its notice ships
   with the package). Search shows a grid for a skill and a bolt for "Show all matches". The shortcuts dialog and
   the README say that agent names and logos belong to their owners and that Sneck is not made or endorsed by them.
+- A Help page (`#/help`, linked from the `?` dialog): shortcuts, what the words in the Skills table mean, and the
+  version and data folder. `GET /api/stats` now includes `about` for it.
 
 ### Added
 

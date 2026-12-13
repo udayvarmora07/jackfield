@@ -13,6 +13,7 @@
   const pages = [...places,
     { label: "Settings", path: "#/settings", text: "Theme, text size and maintenance", icon: "tools" },
     { label: "What to track", path: "#/settings/tracking", text: "Manage agents and project folders", icon: "tools" },
+    { label: "Help", path: "#/help", text: "Shortcuts, what the words in the table mean, where Sneck keeps things", icon: "help" },
   ];
   const actions = [
     { label: "New skill", path: "#/new", text: "Create a skill in one or more places", icon: "plus" },

@@ -21,7 +21,9 @@ to their owners. Sneck is not made or endorsed by them."; `docs/images/agents/*`
 README screenshots were retaken. `tools/check_design_match.py` now also checks the app's own icons and ends with no
 known gaps. The boards drew what the app already had (skip link, row checkboxes, Refresh files, Settings tool
 navigation, history section, Test this description) and the wireframe was rebuilt and republished (private).
-**Not done:** the Help page (TA-23) is not built, and `skillsmgr/agents.py`, agent names and scopes were left alone
+The Help page (board TA-23) was added next: `#/help` and `screen-help.js`, linked from the `?` dialog with "All help",
+and `GET /api/stats` gained an `about` field (`version`, `data_dir` with the home folder as `~`) for its About box; a
+browser test and route tests cover it. **Not done:** `skillsmgr/agents.py`, agent names and scopes were left alone
 for session `support-grok-build-and-a` (Cursor to Grok Build, Gemini CLI to Antigravity). Permission from Anthropic
 and OpenAI for their icons has not been asked.
 

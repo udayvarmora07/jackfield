@@ -24,6 +24,8 @@ from .documents import document_text
 from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
 from .errors import SkillNotFound, StoreError
+from . import __version__
+from .cli_output import home_display
 from .store import Store
 from . import inventory
 from .ai_runs import list_runs, read_run
@@ -932,6 +934,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             ):
                 st.setdefault(key, fallback)
             st.setdefault("degraded", []).append("scopes")
+        st["about"] = {"version": __version__, "data_dir": home_display(str(self.store.data_dir))}
         self._send_json(st)
 
     def _tokens_get(self, parts, qs):

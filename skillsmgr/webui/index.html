@@ -34,6 +34,7 @@
   <main id="main" ref="main" tabindex="-1" :inert="!!dialog || (!!aiPanel && !aiPanelInColumn && tableNarrow)" :class="{ 'has-ai-dock': aiPanel && !aiPanelInColumn && aiOn && !tableNarrow }">
     <!-- loading / failure -->
     <jf-not-found v-if="route.page === 'missing'" :route="route"></jf-not-found>
+    <jf-help-screen v-else-if="route.page === 'help'"></jf-help-screen>
     <jf-advanced-screen v-else-if="route.page === 'tools' && route.tool === 'tools'"
       :groups-on="toolGroupsOn" :tracking-ready="!!tracking" :tracking-error="trackingError"
       @retry-tracking="loadTracking()" v-model:query="advancedQuery"></jf-advanced-screen>
@@ -709,7 +710,7 @@
         <template v-if="dialog.keys">
           <ul class="keylist jf-keylist"><li v-for="k in dialog.keys" :key="k[1]"><span><kbd v-for="x in k[0]" :key="x">{{ x }}</kbd></span>{{ k[1] }}</li></ul>
           <p class="sm-hint jf-owners">Agent names and logos belong to their owners. Sneck is not made or endorsed by them.</p>
-          <p class="sm-hint jf-keys-note">Esc closes</p>
+          <p class="sm-hint jf-keys-note"><a href="#/help" @click="closeDialog(false)">All help</a> · Esc closes</p>
         </template>
         <div v-if="dialog.commands" class="palette jf-palette">
           <div class="jf-palette-field">
@@ -857,6 +858,38 @@
     <p class="sm-hint">Removed skills stay in Trash until you empty it.</p>
   </div>
 </template>
+<template id="jf-help-template">
+  <div class="jf-help">
+    <jf-title-row title="Help"></jf-title-row>
+    <p class="jf-help-lede">Shortcuts, what each word in the Skills table means, and where Sneck keeps things. Press <kbd class="sm-kbd">?</kbd> anywhere to see the shortcuts.</p>
+    <section aria-labelledby="jf-h-keys" class="jf-help-sec">
+      <h2 id="jf-h-keys">Keyboard shortcuts</h2>
+      <p class="sm-hint">They never fire while you type in a field.</p>
+      <ul class="keylist jf-keylist"><li v-for="k in keys" :key="k[1]"><span><kbd v-for="x in k[0]" :key="x">{{ x }}</kbd></span>{{ k[1] }}</li></ul>
+    </section>
+    <section aria-labelledby="jf-h-words" class="jf-help-sec">
+      <h2 id="jf-h-words">What the words in the table mean</h2>
+      <ul class="keylist jf-keylist"><li v-for="w in words" :key="w[1]"><span :class="['pill', w[0]]">{{ w[1] }}</span>{{ w[2] }}</li></ul>
+    </section>
+    <div class="jf-help-pair">
+      <section aria-labelledby="jf-h-safe">
+        <h2 id="jf-h-safe">Is it safe to click?</h2>
+        <p>Anything that changes files shows what will change first. Most changes then offer Undo; where Undo isn’t possible, such as Delete permanently, the dialog says so before you confirm. Removed skills go to <a href="#/trash">Trash</a> until you empty it.</p>
+      </section>
+      <section aria-labelledby="jf-h-about">
+        <h2 id="jf-h-about">About Sneck</h2>
+        <dl class="jf-help-kv">
+          <dt>Version</dt><dd>{{ about ? about.version : '…' }}</dd>
+          <dt>Its data</dt><dd class="jf-help-mono">{{ about ? about.data_dir : '…' }}</dd>
+          <dt>Reachable</dt><dd>Only from this computer (127.0.0.1) unless you start it otherwise. No account, nothing in the cloud.</dd>
+          <dt>Names</dt><dd>Agent names and logos belong to their owners. Sneck is not made or endorsed by them.</dd>
+        </dl>
+        <p v-if="failed" class="sm-hint">The version and data folder could not be read. Reload the page to try again.</p>
+      </section>
+    </div>
+    <p class="jf-help-end">Something wrong? Run <a href="#/advanced/doctor">Doctor</a> first. Its report shows what Sneck saw. It doesn’t include your skills’ text, but it does list folder paths and skill names, so read it before you share it.</p>
+  </div>
+</template>
 <script src="static/vendor/vue.global.prod.js"></script>
 <script src="static/vendor/markdown-it.umd.min.js"></script>
 <script src="domain.js"></script>
@@ -867,6 +900,7 @@
 <script src="ui-table.js"></script>
 <script src="ui-doc.js"></script>
 <script src="screen-not-found.js"></script>
+<script src="screen-help.js"></script>
 <script src="screen-skills.js"></script>
 <script src="screen-new.js"></script>
 <script src="screen-why.js"></script>

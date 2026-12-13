@@ -55,6 +55,7 @@ remaining rules use canonical tokens and keep their stylesheet order.
 | `screen-trash.js` | S8 | Recovery |
 | `screen-advanced.js` | S9 Advanced directory | Tools hub |
 | `screen-not-found.js` | S13 for unknown paths and missing skills | — |
+| `screen-help.js` | Help page (TA-23); owns the shortcut list the `?` dialog shows | `GET /api/stats` for `about` |
 | `screen-tracking.js` (deferred) | S14–S19 stay in `index.html`, `app.js` and the shipped Skills project picker for Phase 7 | tracking page |
 | `palette.js` | S12 search and command palette | header search + palette in `app.js` |
 | `tool-center.js` | S10 tool shell, Settings (S11) and tool workflows | — |
@@ -85,6 +86,7 @@ not matter.
 | `#/advanced` | S9 Advanced | |
 | `#/advanced/<tool-id>` | S10 tool page | Tool ids unchanged (`install`, `quality`, `ai-concise`, …) |
 | `#/settings` | S11 Settings | |
+| `#/help` | Help (board TA-23): shortcuts, status words, about | |
 | `#/settings/tracking` | S14 What to track | `/add-agent`, `/add-project`, `/agent/<id>` exist today; keep |
 | anything else, or a missing skill | S13 Not found | Missing skill: "There's no skill called …" + close-name suggestions |
 

@@ -2129,6 +2129,27 @@ async function takeStyleSnapshot(page, label) {
     assert.equal(await skipLink.count(), 1);
     assert(await shortcuts.evaluate(element => document.activeElement === element));
   });
+  await test('Help page opens from the shortcuts dialog and shows version, data folder and the owners line', async () => {
+    await go('skills');
+    await page.getByRole('button', {name: 'Keyboard shortcuts', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Keyboard shortcuts'});
+    await dialog.waitFor();
+    await dialog.getByRole('link', {name: 'All help', exact: true}).click();
+    await page.getByRole('heading', {name: 'Help', level: 1}).waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.equal(new URL(page.url()).hash, '#/help');
+    assert.equal(await page.title(), 'Help · Sneck');
+    for (const heading of ['Keyboard shortcuts', 'What the words in the table mean', 'Is it safe to click?', 'About Sneck']) {
+      await page.getByRole('heading', {name: heading, level: 2}).waitFor();
+    }
+    const about = page.locator('.jf-help-kv');
+    await page.waitForFunction(() => !/…/.test(document.querySelector('.jf-help-kv')?.textContent || '…'));
+    assert.match(await about.textContent(), /Version\s*\d+\.\d+\.\d+/);
+    assert.match(await about.textContent(), /Agent names and logos belong to their owners/);
+    assert.equal(await page.locator('.jf-help-mono').count(), 1);
+    assert.equal(await page.locator('nav [aria-current="page"]').count(), 0, 'no place is marked current on Help');
+    await go('skills');
+  });
   await test('Search accepts typing, keyboard navigation and returns all matches', async () => {
     await go('skill/sole-copy');
     await page.getByRole('button',{name:'Search skills and actions'}).click();

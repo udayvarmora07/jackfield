@@ -9,7 +9,7 @@
   ]);
   const titles = {
     skills: "Skills", inbox: "Needs attention",
-    recovery: "Trash & backups", tools: "Advanced", tracking: "What to track", missing: "Page not found",
+    recovery: "Trash & backups", tools: "Advanced", tracking: "What to track", help: "Help", missing: "Page not found",
   };
 
   function partsOf(hash) {
@@ -70,6 +70,7 @@
       case "new": return { page: "skills", screen: "new", template: query.get("template") };
       case "attention": return { page: "inbox", item: query.get("item") };
       case "trash": return { page: "recovery" };
+      case "help": return { page: "help" };
       case "advanced": return { page: "tools", tool: "tools" };
       case "settings": return { page: "tools", tool: "settings" };
       default: return { page: "missing" };
