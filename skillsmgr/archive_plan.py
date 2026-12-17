@@ -80,7 +80,7 @@ def _plan_unlisted_skills(store, tmp: Path, planned: list, planned_names: set, s
             continue
         _archive.validate_imported_skill(source, name)
         if not checked:
-            path_safety.require_safe_skill_path(store.skills_dir, name)
+            path_safety.writable_skill_entry(store.skills_dir, name)
         planned.append((name, source, {"name": name})
         )
 
@@ -100,7 +100,7 @@ def plan_import_skills(store, tmp: Path, skills: list[dict], skipped: list[str],
             raise StoreError(f"archive manifest skill has no SKILL.md: {name!r}")
         _archive.validate_imported_skill(source, name)
         if not checked:
-            path_safety.require_safe_skill_path(store.skills_dir, name)
+            path_safety.writable_skill_entry(store.skills_dir, name)
         planned.append((name, source, entry))
 
     if not skills and (tmp / "skills").is_dir():

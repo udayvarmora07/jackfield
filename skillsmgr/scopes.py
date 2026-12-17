@@ -446,7 +446,7 @@ def _global_row_path(name: str, resolved_root: Path):
     SCOPE-15: one invalid row name must not abort every aggregate listing.
     """
     try:
-        return str(path_safety.safe_skill_path_under(resolved_root, name))
+        return str(path_safety.contained_entry_under(resolved_root, name))
     except ValueError:
         return None
 
@@ -528,7 +528,7 @@ def stamp_row_tokens(store: Store, row: dict, label: str = "global scope") -> No
     if row.get("tokens"):
         return
     try:
-        document = path_safety.safe_skill_path(store.skills_dir, row["name"])
+        document = path_safety.contained_entry(store.skills_dir, row["name"])
         tok = estimate(document_text(document))
     except Exception as exc:
         _diagnose(f"{label} token enrichment failed", exc)
@@ -737,7 +737,7 @@ def _reader_directory(scope: Scope, name: str, target: Path) -> Path:
     root = root_discovery.resolved_root(scope)
     base = scope.base.absolute()
     if scope.id == "global":
-        folder = path_safety.safe_skill_path_under(root, name)
+        folder = path_safety.contained_entry_under(root, name)
         if folder == root or target not in (base / name, root / name, folder):
             raise ValueError("invalid library skill folder")
         return folder
@@ -782,7 +782,7 @@ def get_raw(scope_id: str, name: str) -> str:
         p = (
             Path(rec["path"])
             if rec.get("path")
-            else path_safety.safe_skill_path(store.skills_dir, name)
+            else path_safety.contained_entry(store.skills_dir, name)
         )
     else:
         scope = require_scope(scope_id)

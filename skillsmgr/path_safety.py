@@ -242,6 +242,46 @@ def require_safe_skill_path(root: Path, name: str) -> Path:
         raise StoreError(str(exc)) from exc
 
 
+def is_link(path: Path) -> bool:
+    """True for a symbolic link or a directory junction."""
+    try:
+        if path.is_symlink():
+            return True
+    except OSError:
+        return False
+    is_junction = getattr(path, "is_junction", None)
+    if is_junction is None:
+        return False
+    try:
+        return bool(is_junction())
+    except OSError:
+        return False
+
+
+def skill_entry(root: Path, name: str) -> Path:
+    """The named skill entry under *root*, refusing escapes with StoreError."""
+    try:
+        return contained_entry(root, name)
+    except ValueError as exc:
+        raise StoreError(str(exc)) from exc
+
+
+def writable_skill_entry(root: Path, name: str) -> Path:
+    """The named Library skill entry, refusing links and escapes for writes."""
+    path = skill_entry(root, name)
+    if is_link(path):
+        target = Path(os.path.realpath(path))
+        try:
+            label = target.relative_to(Path(root).expanduser().resolve()).as_posix()
+        except ValueError:
+            label = str(target)
+        raise StoreError(
+            f"skill '{name}' is a link to Library skill '{label}'; "
+            "replace the link with a regular directory first"
+        )
+    return path
+
+
 def safe_skill_path_under(resolved_root: Path, name: str) -> Path:
     """:func:`safe_skill_path` with the root already resolved (docs/24 §D1)."""
     validate_skill_name(name)

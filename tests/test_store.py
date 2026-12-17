@@ -23,8 +23,16 @@ from skillsmgr.frontmatter import dump_frontmatter, parse_frontmatter
 from skillsmgr.loader import load_skill
 from skillsmgr.scopes import known_scopes
 from skillsmgr.search import rank_results
-from skillsmgr import atomic_io, store as store_module
-from skillsmgr.store import SkillNotFound, Store, StoreError, StoreLayoutError, list_snapshots, read_snapshot
+from skillsmgr import atomic_io, context, scopes, store as store_module
+from skillsmgr.store import (
+    SkillNotFound,
+    Store,
+    StoreError,
+    StoreLayoutError,
+    list_snapshots,
+    read_snapshot,
+    write_snapshot,
+)
 from skillsmgr.validator import description_score, validate_skill, validate_text
 
 
@@ -1128,6 +1136,27 @@ class ScanAndHuskContractTests(IsolatedStoreTestCase):
             report = self.store.doctor()
         self.assertEqual(report["orphan_dirs"], ["zz-husk"])
 
+    def test_non_canonical_husks_appear_once_in_scan_and_doctor(self):
+        self.store.create("demo", "Demo skill")
+        cache = self.store.skills_dir / ".cache"
+        system = self.store.skills_dir / ".system"
+        cache.mkdir()
+        system.mkdir()
+
+        rows = self.store._scan_dir(self.store.skills_dir)
+
+        self.assertEqual([row["name"] for row in rows], [".cache", ".system", "demo"])
+        by_name = {row["name"]: row for row in rows}
+        for path in (cache, system):
+            self.assertTrue(by_name[path.name]["document_missing"])
+            self.assertEqual(Path(by_name[path.name]["path"]).resolve(), path.resolve())
+        report = self.store.doctor()
+        self.assertEqual(report["skills_on_disk"], 3)
+        self.assertEqual(report["orphan_dirs"], [".cache", ".system"])
+        self.assertEqual(report["filesystem_index_drift"], [])
+        self.assertEqual(report["stale_rows"], [])
+        self.assertFalse(report["ok"])
+
 
 class ResyncContractTests(IsolatedStoreTestCase):
     def test_resync_reports_all_added_and_removed_changes_around_a_husk(self):
@@ -1162,3 +1191,375 @@ class ResyncContractTests(IsolatedStoreTestCase):
         with closing(sqlite3.connect(self.store.db_path)) as conn:
             statuses = dict(conn.execute("SELECT name, status FROM skills"))
         self.assertEqual(statuses, {"aaa-keep": "trashed"})
+
+    def _doctor_report(self, **changes):
+        report = {
+            "data_dir": str(self.store.data_dir),
+            "repair": [],
+            "dirs": {
+                "skills": str(self.store.skills_dir),
+                "trash": str(self.store.trash_dir),
+                "templates": str(self.store.templates_dir),
+                "backups": str(self.store.backups_dir),
+                "db": str(self.store.db_path),
+            },
+            "db_integrity": "ok",
+            "skills_on_disk": 0,
+            "db_rows": 0,
+            "orphan_dirs": [],
+            "stale_rows": [],
+            "filesystem_index_drift": [],
+            "undecodable_documents": [],
+            "conflicting_documents": [],
+            "transaction_artifacts": [],
+            "temporary_files": [],
+            "incomplete_transactions": [],
+            "stale_snapshots": [],
+            "trash_count": 0,
+            "templates_count": 0,
+            "ok": True,
+        }
+        report.update(changes)
+        return report
+
+    def _rows_without_timestamps(self):
+        with closing(sqlite3.connect(self.store.db_path)) as conn:
+            return conn.execute(
+                "SELECT name, status, description, body, category, license, version, disabled "
+                "FROM skills ORDER BY name"
+            ).fetchall()
+
+    def test_resync_drops_an_active_row_for_a_husk_and_doctor_reports_it_as_an_orphan(self):
+        self.store.create("demo", "Demo skill", body="unique body")
+        (self.store.skills_dir / "demo" / "SKILL.md").unlink()
+
+        self.assertEqual(self.store.resync(), {"added": 0, "updated": 0, "removed": 1})
+
+        self.assertEqual(self.store.list(), [])
+        self.assertEqual(self.store.search(""), [])
+        self.assertEqual(self.store.search("demo"), [])
+        self.assertEqual(
+            self.store.doctor(),
+            self._doctor_report(
+                skills_on_disk=1,
+                orphan_dirs=["demo"],
+                undecodable_documents=["demo"],
+                ok=False,
+            ),
+        )
+
+    def test_resync_adds_the_skill_back_when_its_document_returns(self):
+        self.store.create("demo", "Demo skill", body="unique body")
+        document = self.store.skills_dir / "demo" / "SKILL.md"
+        original = document.read_text(encoding="utf-8")
+        document.unlink()
+        self.assertEqual(self.store.resync(), {"added": 0, "updated": 0, "removed": 1})
+        self.assertEqual(self.store.list(), [])
+
+        document.write_text(original, encoding="utf-8")
+        self.assertEqual(self.store.resync(), {"added": 1, "updated": 0, "removed": 0})
+        self.assertEqual([row["name"] for row in self.store.list()], ["demo"])
+        self.assertEqual(self.store.get("demo")["description"], "Demo skill")
+        self.assertEqual([row["name"] for row in self.store.search("demo")], ["demo"])
+        self.assertTrue(self.store.doctor()["ok"])
+
+    def test_resync_and_db_rebuild_leave_the_same_rows_on_a_mixed_tree(self):
+        self.store.create("healthy", "Healthy skill")
+        self.store.create("disabled", "Disabled skill")
+        self.store.disable("disabled")
+        self.store.create("husk", "Husk skill")
+        (self.store.skills_dir / "husk" / "SKILL.md").unlink()
+        self.store.create("trashed", "Trashed skill")
+        self.store.remove("trashed")
+
+        resync_result = self.store.resync()
+        after_resync = self._rows_without_timestamps()
+        self.store.db_rebuild()
+        after_rebuild = self._rows_without_timestamps()
+
+        self.assertEqual(resync_result, {"added": 0, "updated": 0, "removed": 1})
+        self.assertEqual(after_resync, after_rebuild)
+        self.assertEqual(
+            [row[0] for row in after_resync],
+            ["disabled", "healthy", "trashed"],
+        )
+
+    def test_resync_applies_the_trash_copy_rule_when_a_live_folder_is_a_husk(self):
+        for name in ("kept", "lost"):
+            self.store.create(name, f"{name} skill")
+            self.store.remove(name)
+        for entry in list(self.store.trash_dir.iterdir()):
+            if entry.name.startswith("lost-"):
+                shutil.rmtree(entry)
+        for name in ("kept", "lost"):
+            (self.store.skills_dir / name).mkdir()
+
+        self.assertEqual(self.store.resync(), {"added": 0, "updated": 0, "removed": 1})
+        with closing(sqlite3.connect(self.store.db_path)) as conn:
+            statuses = dict(conn.execute("SELECT name, status FROM skills"))
+        self.assertEqual(statuses, {"kept": "trashed"})
+        self.assertEqual(self.store.doctor()["orphan_dirs"], ["kept", "lost"])
+
+
+class LibrarySymlinkPolicyTests(IsolatedStoreTestCase):
+    def _symlink(self, target: Path, link: Path):
+        link.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"symlinks are unavailable on this platform: {exc}")
+
+    def _alias(self, target_name="victim-b", alias_name="victim-a", *, disabled=False):
+        self.store.create(target_name, "Target skill", body="target body")
+        target = self.store.skills_dir / target_name
+        (target / "companion.bin").write_bytes(b"\x00target-bytes")
+        if disabled:
+            self.store.disable(target_name)
+        link = self.store.skills_dir / alias_name
+        self._symlink(target, link)
+        self.store.resync()
+        return target, link
+
+    def _tree_bytes(self, root: Path):
+        return {
+            path.relative_to(root).as_posix(): path.read_bytes()
+            for path in sorted(root.rglob("*"))
+            if path.is_file() and not path.is_symlink()
+        }
+
+    def _rows(self):
+        with closing(sqlite3.connect(self.store.db_path)) as conn:
+            return {
+                name: (status, disabled, description)
+                for name, status, disabled, description in conn.execute(
+                    "SELECT name, status, disabled, description FROM skills ORDER BY name"
+                )
+            }
+
+    def test_reads_of_an_in_root_alias_keep_the_named_entry(self):
+        target, link = self._alias()
+
+        self.assertEqual(
+            self._rows(),
+            {
+                "victim-a": ("active", 0, "Target skill"),
+                "victim-b": ("active", 0, "Target skill"),
+            },
+        )
+        listed = {row["name"]: row for row in self.store.list()}
+        self.assertEqual(set(listed), {"victim-a", "victim-b"})
+        alias_root = self.store.skills_dir.resolve()
+        self.assertEqual(
+            listed["victim-a"]["provenance"]["path"], str(alias_root / "victim-a")
+        )
+        self.assertEqual(
+            listed["victim-b"]["provenance"]["path"], str(alias_root / "victim-b")
+        )
+        record = self.store.get("victim-a")
+        self.assertEqual(record["name"], "victim-a")
+        self.assertEqual(record["path"], str(alias_root / "victim-a"))
+        self.assertEqual(record["description"], "Target skill")
+        self.assertEqual(record["body"], "target body\n")
+        self.assertEqual(
+            self.store.get("victim-b")["path"], str(alias_root / "victim-b")
+        )
+        with context.bound_store(self.store):
+            raw = scopes.get_raw("global", "victim-a")
+            scope_rows = {row["name"]: row for row in scopes.scan_scope("global")}
+        self.assertEqual(raw, (target / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertEqual(scope_rows["victim-a"]["path"], str(alias_root / "victim-a"))
+        self.assertEqual(scope_rows["victim-b"]["path"], str(alias_root / "victim-b"))
+
+    def test_writes_through_an_in_root_alias_are_refused_without_changes(self):
+        target, link = self._alias()
+        before_tree = self._tree_bytes(target)
+        before_rows = self._rows()
+        before_history = self.store.history()
+        snapshot_id = write_snapshot(
+            self.store.data_dir, "global", "victim-a", "snapshot body"
+        )
+        source = Path(self._tmp.name) / "incoming"
+        source.mkdir()
+        (source / "SKILL.md").write_text(
+            _skill_body("victim-a", "Incoming skill"), encoding="utf-8"
+        )
+        archive_source = Store(data_dir=Path(self._tmp.name) / "archive-source")
+        archive_source.init_db()
+        archive_source.create("victim-a", "Archived skill", body="archive body")
+        archive = archive_source.export(dest=Path(self._tmp.name) / "victim-a.tar.gz")
+
+        operations = [
+            ("edit", lambda: self.store.edit("victim-a", body="changed")),
+            ("disable", lambda: self.store.disable("victim-a")),
+            (
+                "restore snapshot",
+                lambda: self.store.restore("victim-a", snapshot=snapshot_id),
+            ),
+            ("add over", lambda: self.store.add(source, name="victim-a")),
+            ("import over", lambda: self.store.import_(archive, force=True)),
+            ("import without force", lambda: self.store.import_(archive)),
+        ]
+        for label, operation in operations:
+            with self.subTest(operation=label):
+                with self.assertRaises(StoreError) as caught:
+                    operation()
+                message = str(caught.exception)
+                self.assertIn("link", message)
+                self.assertIn("victim-b", message)
+                self.assertEqual(self._tree_bytes(target), before_tree)
+                self.assertEqual(self._rows(), before_rows)
+                self.assertEqual(self.store.history(), before_history)
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(os.path.realpath(link), os.path.realpath(target))
+
+    def test_alias_remove_moves_the_link_and_restore_puts_it_back(self):
+        target, link = self._alias()
+        before_tree = self._tree_bytes(target)
+
+        removed = self.store.remove("victim-a")
+
+        self.assertEqual(removed["action"], "trashed")
+        trash_entry = Path(removed["trash_path"])
+        self.assertTrue(trash_entry.is_symlink())
+        self.assertFalse(os.path.lexists(link))
+        self.assertEqual(self._tree_bytes(target), before_tree)
+        self.assertEqual(
+            self._rows(),
+            {
+                "victim-a": ("trashed", 0, "Target skill"),
+                "victim-b": ("active", 0, "Target skill"),
+            },
+        )
+        self.assertEqual([row["name"] for row in self.store.trash_list()], ["victim-a"])
+
+        restored = self.store.restore("victim-a")
+
+        self.assertEqual(restored["name"], "victim-a")
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(os.path.realpath(link), os.path.realpath(target))
+        self.assertEqual(self._tree_bytes(target), before_tree)
+        self.assertEqual(
+            self._rows(),
+            {
+                "victim-a": ("active", 0, "Target skill"),
+                "victim-b": ("active", 0, "Target skill"),
+            },
+        )
+
+    def test_alias_purge_is_refused_like_agent_scopes_and_leaves_link_and_target(self):
+        target, link = self._alias()
+        before_tree = self._tree_bytes(target)
+        before_rows = self._rows()
+
+        with self.assertRaises(StoreError) as caught:
+            self.store.remove("victim-a", purge=True)
+
+        message = str(caught.exception)
+        self.assertIn("link", message)
+        self.assertIn("victim-b", message)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(os.path.realpath(link), os.path.realpath(target))
+        self.assertEqual(self._tree_bytes(target), before_tree)
+        self.assertEqual(self._rows(), before_rows)
+
+    def test_purging_trash_removes_a_trashed_alias_link_not_its_target(self):
+        target, link = self._alias()
+        before_tree = self._tree_bytes(target)
+        self.store.remove("victim-a")
+
+        self.assertEqual(self.store.purge_trash()["purged"], ["victim-a"])
+
+        self.assertFalse(os.path.lexists(link))
+        self.assertEqual(self._tree_bytes(target), before_tree)
+        self.assertEqual(
+            self._rows(),
+            {"victim-b": ("active", 0, "Target skill")},
+        )
+        self.assertEqual(self.store.trash_list(), [])
+
+    def test_dangling_alias_remove_moves_only_the_link(self):
+        target = self.store.skills_dir / "victim-b"
+        link = self.store.skills_dir / "victim-a"
+        self._symlink(target, link)
+        self.assertFalse(target.exists())
+
+        removed = self.store.remove("victim-a")
+
+        self.assertEqual(removed["action"], "trashed")
+        self.assertTrue(Path(removed["trash_path"]).is_symlink())
+        self.assertFalse(os.path.lexists(link))
+        self.assertFalse(target.exists())
+        self.assertEqual(self._rows(), {})
+        self.assertEqual([row["name"] for row in self.store.trash_list()], ["victim-a"])
+
+    def test_alias_to_a_disabled_target_refuses_writes_and_keeps_target(self):
+        target, link = self._alias(disabled=True)
+        before_tree = self._tree_bytes(target)
+        before_rows = self._rows()
+        self.assertEqual(
+            before_rows,
+            {
+                "victim-a": ("active", 1, "Target skill"),
+                "victim-b": ("active", 1, "Target skill"),
+            },
+        )
+
+        for label, operation in (
+            ("edit", lambda: self.store.edit("victim-a", body="changed")),
+            ("disable", lambda: self.store.disable("victim-a")),
+            ("enable", lambda: self.store.enable("victim-a")),
+        ):
+            with self.subTest(operation=label):
+                with self.assertRaises(StoreError) as caught:
+                    operation()
+                message = str(caught.exception)
+                self.assertIn("link", message)
+                self.assertIn("victim-b", message)
+                self.assertEqual(self._tree_bytes(target), before_tree)
+                self.assertEqual(self._rows(), before_rows)
+
+        removed = self.store.remove("victim-a")
+
+        self.assertEqual(removed["action"], "trashed")
+        self.assertTrue(Path(removed["trash_path"]).is_symlink())
+        self.assertFalse(os.path.lexists(link))
+        self.assertEqual(self._tree_bytes(target), before_tree)
+        self.assertEqual(
+            self._rows(),
+            {
+                "victim-a": ("trashed", 1, "Target skill"),
+                "victim-b": ("active", 1, "Target skill"),
+            },
+        )
+        self.store.restore("victim-a")
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(os.path.realpath(link), os.path.realpath(target))
+        self.assertEqual(self._tree_bytes(target), before_tree)
+        self.assertEqual(
+            self._rows(),
+            {
+                "victim-a": ("active", 1, "Target skill"),
+                "victim-b": ("active", 1, "Target skill"),
+            },
+        )
+
+    def test_link_leaving_the_library_is_still_refused(self):
+        outside = Path(self._tmp.name) / "outside-skill"
+        outside.mkdir()
+        (outside / "SKILL.md").write_text(
+            _skill_body("victim-a", "Outside skill"), encoding="utf-8"
+        )
+        link = self.store.skills_dir / "victim-a"
+        self._symlink(outside, link)
+        before_tree = self._tree_bytes(outside)
+        for label, operation in (
+            ("edit", lambda: self.store.edit("victim-a", description="x")),
+            ("disable", lambda: self.store.disable("victim-a")),
+            ("remove", lambda: self.store.remove("victim-a")),
+        ):
+            with self.subTest(operation=label):
+                with self.assertRaises(StoreError) as caught:
+                    operation()
+                self.assertIn("escapes managed root", str(caught.exception))
+                self.assertEqual(self._tree_bytes(outside), before_tree)
+                self.assertTrue(link.is_symlink())

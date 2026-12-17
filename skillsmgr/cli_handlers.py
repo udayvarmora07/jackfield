@@ -396,7 +396,7 @@ def cmd_validate(args, store: Store) -> int:
     elif args.all:
         for name in sorted(p.name for p in paths.skills_dir().iterdir() if p.is_dir()):
             try:
-                root = path_safety.safe_skill_path(paths.skills_dir(), name)
+                root = path_safety.contained_entry(paths.skills_dir(), name)
             except ValueError:
                 root = None
             targets.append((name, root))
