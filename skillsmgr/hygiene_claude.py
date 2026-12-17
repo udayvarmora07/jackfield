@@ -8,14 +8,21 @@ from . import loader, native_state
 from .report_text import bounded_text
 from .tokens import DEFAULT_WINDOW, WINDOWS, count_tokens
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, make_finding, frontmatter_value, current_home_prefix, record_identity, memoized_identity, record_scopes, record_sort_key, redacted_path
+from .hygiene_plugins import claude_plugin_skill_records
 
 
 #: A project ``.claude/skills`` root is the ``project-claude`` facade id.
 _CLAUDE_PERSONAL_SCOPE = "claude-code"
 _CLAUDE_PROJECT_SCOPE = "project-claude"
+_CLAUDE_PLUGIN_SCOPE = "claude-plugin"
 _CLAUDE_LISTING_SOURCE = "https://code.claude.com/docs/en/skills"
 _LISTING_SEPARATOR = "\n"
 LISTING_CHARS_PER_TOKEN = 4
+_NEAR_BUDGET_FRACTION = 0.8
+BUNDLED_SKILLS_NOTE = (
+    "Bundled skills ship inside the Claude Code program and cannot be read from "
+    "disk; they are not counted, so the real listing is larger."
+)
 
 
 LISTING_ESTIMATE_ASSUMPTION = (
@@ -100,13 +107,17 @@ def _listing_hidden_reason(record: dict, state) -> str | None:
     return None
 
 
-def _listing_entry(record: dict, cap: int, setting: dict | None,
-                   excluded: dict, home_prefix: str) -> tuple[dict, str] | None:
-    hidden = _listing_hidden_reason(record, (setting or {}).get("observed_setting"))
-    if hidden:
-        excluded[hidden] += 1
-        return None
-    state = (setting or {}).get("observed_setting")
+def _listing_source(record: dict) -> str:
+    scope = str(record.get("scope", ""))
+    if scope == _CLAUDE_PROJECT_SCOPE:
+        return "project"
+    if scope == _CLAUDE_PLUGIN_SCOPE:
+        return "plugins"
+    return "personal"
+
+
+def _listing_entry(record: dict, cap: int, state: str | None,
+                   excluded: dict, home_prefix: str) -> tuple[dict, str]:
     name = bounded_text(record.get("name", ""), 128)
     combined = _listing_description(record)
     listing = "name-only" if state == "name-only" else "full"
@@ -116,6 +127,7 @@ def _listing_entry(record: dict, cap: int, setting: dict | None,
     counted = min(len(combined), cap) if listing == "full" else 0
     entry = {
         "name": name,
+        "source": _listing_source(record),
         "scope": bounded_text(record.get("scope", ""), 128),
         "path": _listing_path(record, home_prefix),
         "listing": listing,
@@ -129,19 +141,32 @@ def _listing_entry(record: dict, cap: int, setting: dict | None,
     return entry, text
 
 
+def _listing_eligible_records(records: list[dict], settings: dict, excluded: dict):
+    seen_names: set[str] = set()
+    for record in records:
+        setting = settings.get(str(record.get("name", "")))
+        state = (setting or {}).get("observed_setting")
+        hidden = _listing_hidden_reason(record, state)
+        if hidden:
+            excluded[hidden] += 1
+            continue
+        name = bounded_text(record.get("name", ""), 128)
+        if name in seen_names:
+            excluded["duplicate_name"] += 1
+            continue
+        seen_names.add(name)
+        yield record, state
+
+
 def _collect_listing(records: list[dict], cap: int, settings: dict,
                      home_prefix: str) -> tuple[list[tuple[dict, str, dict]], list[str], dict]:
     pairs: list[tuple[dict, str, dict]] = []
     over_cap: list[str] = []
     excluded = {"disabled": 0, "skillOverrides_off": 0, "unreadable": 0, "name_only": 0,
-                "skillOverrides_user_invocable_only": 0, "disable_model_invocation": 0}
-    for record in records:
-        built = _listing_entry(
-            record, cap, settings.get(str(record.get("name", ""))), excluded, home_prefix
-        )
-        if built is None:
-            continue
-        entry, text = built
+                "skillOverrides_user_invocable_only": 0, "disable_model_invocation": 0,
+                "duplicate_name": 0}
+    for record, state in _listing_eligible_records(records, settings, excluded):
+        entry, text = _listing_entry(record, cap, state, excluded, home_prefix)
         pairs.append((entry, text, record))
         if entry["over_cap"]:
             over_cap.append(entry["name"])
@@ -214,10 +239,19 @@ def _listing_budget(observation: dict, window: str) -> dict:
     }
 
 
-def _listing_status(listing_chars: int, budget_chars: int, partial: bool) -> str:
+def _listing_verdict(listing_chars: int, budget_chars: int, incomplete: bool) -> str:
+    if listing_chars > budget_chars:
+        return "over_budget_estimate"
+    if incomplete and listing_chars >= budget_chars * _NEAR_BUDGET_FRACTION:
+        return "incomplete"
+    return "within_budget"
+
+
+def _listing_status(listing_chars: int, budget_chars: int, partial: bool,
+                    incomplete: bool = False) -> str:
     if partial:
         return "unknown"
-    return "over_budget_estimate" if listing_chars > budget_chars else "within_budget"
+    return _listing_verdict(listing_chars, budget_chars, incomplete)
 
 
 def _listing_partial_reasons(unreadable: bool, project_root) -> list[str]:
@@ -232,6 +266,18 @@ def _listing_partial_reasons(unreadable: bool, project_root) -> list[str]:
     if project_root is None:
         reasons.append("project settings were not read (no project root), so a "
                        "project skillOverrides entry could change this estimate")
+    return reasons
+
+
+def _claude_partial_reasons(partial: bool, project_root, plugin_state: dict) -> list[str]:
+    reasons = _listing_partial_reasons(partial, project_root)
+    reasons.append(BUNDLED_SKILLS_NOTE)
+    state = plugin_state.get("state") if isinstance(plugin_state, dict) else None
+    if state == "partial":
+        reasons.append("some Claude Code plugin settings or folders could not be read, "
+                       "so plugin skills may be missing")
+    elif state == "unavailable":
+        reasons.append("Claude Code plugin settings and folders could not be observed")
     return reasons
 
 
@@ -292,6 +338,64 @@ def _project_listing_state(project_root, project_records: list[dict],
     }
 
 
+def _dedupe_listing_sources(personal: list[dict], plugins: list[dict],
+                            project: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    seen: set[str] = set()
+    result: list[list[dict]] = []
+    for rows in (personal, plugins, project):
+        kept = []
+        for record in rows:
+            identity = record_identity(record)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            kept.append(record)
+        result.append(kept)
+    return result[0], result[1], result[2]
+
+
+def _claude_listing_partial(observation: dict, settings: dict, plugin_state: dict) -> bool:
+    state = plugin_state.get("state") if isinstance(plugin_state, dict) else None
+    return (bool(observation.get("partial"))
+            or any(_native_partial(item) for item in settings.values())
+            or state in ("partial", "unavailable"))
+
+
+def _claude_plugin_counts(plugin_state: dict) -> dict:
+    state = plugin_state.get("state") if isinstance(plugin_state, dict) else "observed"
+    enabled = plugin_state.get("enabled_plugins", 0) if isinstance(plugin_state, dict) else 0
+    disabled = plugin_state.get("disabled_plugins", 0) if isinstance(plugin_state, dict) else 0
+    return {"state": state, "enabled_plugins": int(enabled or 0),
+            "disabled_plugins": int(disabled or 0)}
+
+
+def _claude_source_counts(personal: list[dict], plugins: list[dict], project: list[dict],
+                          project_root, plugin_state: dict, pairs: list) -> dict:
+    listed = {"personal": 0, "plugins": 0, "project": 0}
+    for entry, _text, _record in pairs:
+        source = entry.get("source")
+        if source in listed:
+            listed[source] += 1
+    plugin_info = _claude_plugin_counts(plugin_state)
+    plugin_info.update({"observed": len(plugins), "listed": listed["plugins"]})
+    return {
+        "personal": {"observed": len(personal), "listed": listed["personal"]},
+        "plugins": plugin_info,
+        "project": {
+            "state": "observed" if project_root is not None else "unavailable",
+            "observed": len(project),
+            "listed": listed["project"],
+        },
+        "bundled": {
+            "state": "unobserved",
+            "counted": False,
+            "observed": None,
+            "listed": None,
+            "note": BUNDLED_SKILLS_NOTE,
+        },
+    }
+
+
 def _claude_listing_finding(section: dict, records: list[dict]) -> dict:
     budget = section["budget"]
     return make_finding(
@@ -320,24 +424,38 @@ def _largest_cuts(pairs: list, limit: int = 20) -> list[dict]:
     return sorted(cut, key=lambda entry: (-entry["cut_chars"], entry["name"]))[:limit]
 
 
+def _claude_plugin_listing_records(scope: str, home, project_root,
+                                   degraded: list[dict]) -> tuple[list[dict], dict]:
+    if scope in ("all", "claude-code"):
+        return claude_plugin_skill_records(home, project_root, degraded)
+    return [], {"state": "observed", "enabled_plugins": 0, "disabled_plugins": 0,
+                "source": "https://code.claude.com/docs/en/plugins/loading",
+                "writes_nothing": True}
+
+
 def claude_listing_section(prepared: list[dict], *, home, project_root, window: str,
-                            degraded: list[dict]) -> tuple[dict, list[dict]]:
+                            degraded: list[dict], scope: str = "all") -> tuple[dict, list[dict]]:
     home_prefix = current_home_prefix(home)
     native_home = Path(home_prefix) if home_prefix else None
     observation = native_state.observe_claude_listing(
         home=native_home, project=project_root
     )
     personal, project = _claude_listing_records(prepared, project_root, degraded)
+    plugin_records, plugin_state = _claude_plugin_listing_records(
+        scope, native_home, project_root, degraded
+    )
+    personal, plugin_records, project = _dedupe_listing_sources(
+        personal, plugin_records, project
+    )
     cap = observation.get("max_desc_chars") or native_state.DEFAULT_LISTING_MAX_DESC_CHARS
-    names = sorted({str(r.get("name", "")) for r in personal + project if r.get("name")})
+    names = sorted({str(r.get("name", "")) for r in personal + plugin_records + project
+                    if r.get("name")})
     settings = native_state.observe_native_states(
         "claude-code", names, home=native_home, project=project_root
     )
-    partial = bool(observation.get("partial")) or any(
-        _native_partial(item) for item in settings.values()
-    )
+    partial = _claude_listing_partial(observation, settings, plugin_state)
     pairs, over_cap, excluded = _collect_listing(
-        personal + project, cap, settings, home_prefix
+        personal + plugin_records + project, cap, settings, home_prefix
     )
     listing_text = _LISTING_SEPARATOR.join(text for _entry, text, _record in pairs)
     listing_chars = len(listing_text)
@@ -350,11 +468,14 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
         "consumer": "claude-code",
         "source": _CLAUDE_LISTING_SOURCE,
         "effective_state": "unknown",
-        "confidence": "partial" if (partial or project_root is None) else "observed",
-        "partial_reasons": _listing_partial_reasons(partial, project_root),
-        "status": _listing_status(listing_chars, budget_chars, partial),
-        "instances_observed": len(personal) + len(project),
+        "confidence": "partial",
+        "partial_reasons": _claude_partial_reasons(partial, project_root, plugin_state),
+        "status": _listing_status(listing_chars, budget_chars, partial, True),
+        "instances_observed": len(personal) + len(plugin_records) + len(project),
         "listed_skills": len(pairs),
+        "sources": _claude_source_counts(
+            personal, plugin_records, project, project_root, plugin_state, pairs
+        ),
         "entries": [entry for entry, _text, _record in pairs[:MAX_GROUP_INSTANCES]],
         "entries_total": len(pairs),
         "entries_truncated": len(pairs) > MAX_GROUP_INSTANCES,
@@ -376,6 +497,7 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
         "excluded": excluded,
         "settings": observation,
         "project_skills": _project_listing_state(project_root, project, home_prefix),
+        "plugin_skills": _claude_plugin_counts(plugin_state),
     }
     findings = []
     if section["status"] == "over_budget_estimate":

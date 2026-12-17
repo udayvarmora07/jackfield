@@ -39,6 +39,12 @@ class _Fixture(unittest.TestCase):
         (folder / "SKILL.md").write_text(DOC.format(n=name, d=description, b=body), encoding="utf-8")
         return folder
 
+    def enable_descriptions(self) -> Path:
+        path = self.home / ".codex" / "config.toml"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("[features]\nomit_skill_descriptions = false\n", encoding="utf-8")
+        return path
+
     def report(self, scope: str = "agents", window: str = "gpt-5"):
         records = loader.scan_dir(self.root, annotate_paths=True)
         for record in records:
@@ -51,6 +57,7 @@ class _Fixture(unittest.TestCase):
 
 class CodexListingTests(_Fixture):
     def test_over_budget_library_gets_estimate_and_one_finding(self):
+        self.enable_descriptions()
         for i in range(40):
             self.skill(f"skill-{i:02d}", "Use when " + "x" * 990)
         report = self.report()
@@ -65,6 +72,7 @@ class CodexListingTests(_Fixture):
         self.assertEqual(found[0]["severity"], "info")
 
     def test_line_cost_follows_codex_render_rule(self):
+        self.enable_descriptions()
         folder = self.skill("one", "Use when testing.")
         report = self.report()
         line = f"- one: Use when testing. (file: {folder / 'SKILL.md'})\n"
@@ -74,6 +82,7 @@ class CodexListingTests(_Fixture):
         self.assertFalse(self.findings(report, "codex-listing-budget"))
 
     def test_long_descriptions_are_capped_at_1024_characters(self):
+        self.enable_descriptions()
         self.skill("long", "Use when " + "y" * 3000)
         section = self.report()["codex_listing"]
         self.assertEqual(section["truncated_descriptions"]["count"], 1)
@@ -85,6 +94,7 @@ class CodexListingTests(_Fixture):
         self.assertEqual(entry["tokens"], section["listing_tokens_estimate"])
 
     def test_entries_rank_the_largest_cuts_first(self):
+        self.enable_descriptions()
         for i in range(105):
             self.skill(f"a{i:03d}", "Use when short.")
         self.skill("zz-long", "Use when " + "z" * 2000)
@@ -93,6 +103,7 @@ class CodexListingTests(_Fixture):
         self.assertEqual(entries[0]["name"], "zz-long")
 
     def test_short_descriptions_are_delivered_whole(self):
+        self.enable_descriptions()
         self.skill("short", "Use when testing.")
         entry = self.report()["codex_listing"]["entries"][0]
         self.assertEqual((entry["cut_chars"], entry["over_cap"]), (0, False))

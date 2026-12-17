@@ -643,6 +643,12 @@ def _print_doctor_index_report(report: dict) -> None:
         print(f"  database integrity check failed: {integrity}")
 
 
+def _doctor_hygiene_project_root(hygiene: bool, scope: str) -> Path | None:
+    if hygiene and scope in ("all", "claude-code"):
+        return Path.cwd()
+    return None
+
+
 def cmd_doctor(args, store: Store) -> int:
     scope = scope_from_args(args)
     doctor.require_scope(scope)
@@ -650,7 +656,10 @@ def cmd_doctor(args, store: Store) -> int:
     if explain_consumer:
         return _cmd_doctor_explain(args, explain_consumer)
     hygiene = args.hygiene
-    report = doctor.doctor_report(store, scope, hygiene=hygiene)
+    report = doctor.doctor_report(
+        store, scope, hygiene=hygiene,
+        project_root=_doctor_hygiene_project_root(hygiene, scope),
+    )
     if args.json:
         _print_json(report)
         return EXIT_OK

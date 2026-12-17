@@ -598,6 +598,24 @@ class ClaudeListingCardTests(unittest.TestCase):
         # An unrecognised status must never read as a green "fits".
         self.assertEqual(out[3], {"text": "Budget status not recognised", "tone": "off"})
 
+    def test_incomplete_listing_and_sources_are_shown_honestly(self):
+        out = run_node(r"""
+          const h=mount(ctx.components['tool-center']);
+          return {
+            verdict:h.listingVerdict({status:'incomplete'}),
+            sources:h.listingSources({sources:{
+              personal:{observed:2,listed:1},
+              plugins:{observed:3,listed:0,state:'observed'},
+              project:{state:'unavailable'},
+              bundled:{counted:false}}}),
+            excluded:h.listingExcludedLabel('duplicate_name')
+          };
+        """)
+        self.assertEqual(out["verdict"], {"text": "Incomplete: bundled skills are not counted", "tone": "off"})
+        self.assertIn("personal 1 listed (2 observed)", out["sources"])
+        self.assertIn("bundled not counted", out["sources"])
+        self.assertEqual(out["excluded"], "Duplicate name")
+
     def test_the_settings_fragment_is_valid_json_for_any_skill_name(self):
         out = run_node(r"""
           const h=mount(ctx.components['tool-center']);

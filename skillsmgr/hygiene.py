@@ -981,6 +981,7 @@ def _hygiene_report(
         project_root=project_root,
         window=window,
         degraded=degraded,
+        scope=scope,
     )
     findings.extend(listing_findings)
     note_listing_scope(unavailable, claude_listing)

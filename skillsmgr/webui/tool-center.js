@@ -429,15 +429,21 @@
       listingVerdict(l){const s=String((l||{}).status||'');
         if(s==='over_budget_estimate')return{text:'Over the listing budget (estimate)',tone:'warn'};
         if(s==='unknown')return{text:"Can't tell — a settings file couldn't be read",tone:'off'};
+        if(s==='incomplete')return{text:'Incomplete: bundled skills are not counted',tone:'off'};
         if(s==='within_budget')return{text:'Fits the listing budget',tone:'ok'};
         return{text:'Budget status not recognised',tone:'off'};},
+      listingSources(l){const s=((l||{}).sources||{});const parts=[];
+        for(const k of ['personal','plugins','project']){const i=s[k];if(!i)continue;
+          parts.push(i.state==='unavailable'?`${k} not observed`:`${k} ${this.fmtN(i.listed)} listed (${this.fmtN(i.observed)} observed)`);}
+        if(s.bundled&&s.bundled.counted===false)parts.push('bundled not counted (real listing is larger)');
+        return parts.join('; ');},
       listingPct(l){const b=Number(((l||{}).budget||{}).budget_chars_estimate)||0;const c=Number((l||{}).listing_chars)||0;return b>0?Math.round(1000*c/b)/10:0;},
       listingFill(l){return Math.min(Math.max(this.listingPct(l),1.5),100)+'%';},
       listingOver(l){return String((l||{}).status||'')==='over_budget_estimate';},
       listingAria(l){return this.fmtN((l||{}).listing_chars)+' of about '+this.fmtN(((l||{}).budget||{}).budget_chars_estimate)+" characters in Claude Code's skill listing";},
       listingSnippet(name){return '"skillOverrides": { '+JSON.stringify(String(name))+': "name-only" }';},
       async copyListingSnippet(name){try{if(navigator.clipboard)await navigator.clipboard.writeText(this.listingSnippet(name))}catch(e){}},
-      listingExcludedLabel(key){return {disabled:'Turned off on disk',skillOverrides_off:'Off in settings',unreadable:'Could not be read',name_only:'Name only',skillOverrides_user_invocable_only:'User-invocable only',disable_model_invocation:'Model invocation disabled'}[key]||this.human(key);},
+      listingExcludedLabel(key){return {disabled:'Turned off on disk',skillOverrides_off:'Off in settings',unreadable:'Could not be read',name_only:'Name only',skillOverrides_user_invocable_only:'User-invocable only',disable_model_invocation:'Model invocation disabled',duplicate_name:'Duplicate name'}[key]||this.human(key);},
       toggleProfileTarget(id,checked){const targets=new Set(this.profile.targets.split(',').map(s=>s.trim()).filter(Boolean));if(checked)targets.add(id);else targets.delete(id);this.profile.targets=[...targets].join(', ');},
       retireSource(){const r=this.sourceReview;
       this.sourceReview=null;
@@ -1175,7 +1181,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
           </section>
           <section v-if="claudeListing" class="card tp-panel claude-listing" aria-labelledby="tp-cl-h">
             <header class="tp-panel-h">
-              <div><h2 id="tp-cl-h" tabindex="-1">What Claude Code sees</h2><p>The skill listing Claude Code builds from the copies this report observed.</p></div>
+              <div><h2 id="tp-cl-h" tabindex="-1">What Claude Code sees</h2><p>The skill listing Claude Code builds from the copies this report observed. Bundled skills are not counted, so the real listing is larger.</p></div>
               <span class="tp-acts"><span :class="['pill', listingVerdict(claudeListing).tone]">{{ listingVerdict(claudeListing).text }}</span><span v-if="claudeListing.confidence==='partial'" class="pill off">Partial</span></span>
             </header>
             <p v-if="(claudeListing.partial_reasons||[]).length" class="claude-flags"><span v-for="(reason,i) in claudeListing.partial_reasons" :key="i" class="claude-reason">{{ reason }}</span></p>
@@ -1183,6 +1189,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               <div class="ml"><span>{{ fmtN(claudeListing.listing_chars) }} of ~{{ fmtN(claudeListing.budget.budget_chars_estimate) }} characters</span><b class="num">{{ listingPct(claudeListing) }}%</b></div>
               <div class="track" role="img" :aria-label="listingAria(claudeListing)"><i :class="{warn: listingOver(claudeListing)}" :style="{width: listingFill(claudeListing)}"></i></div>
             </div>
+            <p v-if="listingSources(claudeListing)" class="tp-fine">{{ listingSources(claudeListing) }}</p>
             <p class="tp-fine">{{ claudeListing.budget.assumption }}</p>
             <p v-if="aiOn && listingOver(claudeListing)"><button type="button" class="btn btn-line btn-sm" @click="$emit('open-ai','ai-budget')">Fit with AI</button></p>
             <p v-if="Number(claudeListing.chars_to_free)>0" class="claude-free"><b>Free about {{ fmtN(claudeListing.chars_to_free) }} characters.</b> Switching descriptions to name-only removes their text from the listing.</p>

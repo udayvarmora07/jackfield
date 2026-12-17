@@ -386,7 +386,9 @@ snapshot IDs and text output lists them after the history table.
 Health check: data dir, DB, skill files, consistency between FS and index, content drift, incomplete transaction artifacts, temporary files, and stale snapshots. `global` (the default) runs the Store/DB doctor; an agent scope scans that scope's filesystem directly and reports malformed documents; unknown scope ids are clean errors with exit 1. With `--scope all`, the global Store report also lists per-scope counts and same-name duplicates (`scopes.find_duplicates()`: name, scopes, descriptions-differ flag — converge with `sync`); `--json` adds a `duplicates` key. The historical “all filesystem is healthy”
 headline reflects the global Store report only; it is not an aggregate
 validation of every agent document. Use named-scope doctor or hygiene for
-those findings. `--project` is evaluated only with `--explain`.
+those findings. The `--project` flag is evaluated only with `--explain`;
+`doctor --hygiene` with scope `claude-code` or `all` reads the current working
+directory as its project context.
 
 An empty filesystem tree with no index is a healthy first run; Doctor creates
 nothing. A missing index with surviving skills/trash, or an existing unusable
@@ -442,23 +444,43 @@ failure returns exit 1. `--hygiene` and `--explain` are incompatible and
 produce a clean exit-1 error.
 
 The report's `claude_listing` section estimates what the Claude Code skill
-listing puts in front of the model: one entry per listed `claude-code` scope
-skill, `off` overrides excluded, `name-only` counted as its name, every other
-entry capped at `skillListingMaxDescChars` (default 1,536) for
-`description` plus `when_to_use`, and `SKILL.md.disabled` instances never
-listed. The character budget comes from `SLASH_COMMAND_TOOL_CHAR_BUDGET` when
-it is set, otherwise `skillListingBudgetFraction` (default 0.01) times the
-token window, with the character figure reported as an estimate because the
-documented conversion is not published. The section also lists name-only
-candidates ordered by description size and an over-cap count. Those candidates
-are **by size only**: Claude Code drops descriptions starting with the
-least-invoked skills, which this tool cannot observe, so it never claims which
-descriptions are dropped. The human output prints one summary line, for example
+listing puts in front of the model: one entry per listed skill from the
+personal `claude-code` scope, enabled Claude Code plugin skills, and the
+project `.claude/skills` root. For `doctor --hygiene` with scope `claude-code`
+or `all`, the CLI passes the current working directory as the project root; the
+web UI passes only its selected project. The section reports observed and
+listed counts per source under `sources`: `personal`, `plugins`, `project`, and
+`bundled`. Installed plugin skills come from `installed_plugins.json` when
+`enabledPlugins` enables the plugin in user, project or local settings
+(precedence user, project, local). Skills-dir plugins reuse the existing
+`.claude-plugin/plugin.json` discovery and are on unless the manifest sets
+`defaultEnabled: false` or settings set `<name>@skills-dir` to false. Plugin
+skills are namespaced as `<plugin>:<skill>`. Disabled skills, unreadable
+documents, `disable-model-invocation: true`, `skillOverrides` `off` and
+`user-invocable-only` entries are excluded, and a later source with a duplicate
+listed name is counted under `excluded.duplicate_name` so personal beats
+project. A `name-only` override counts its name; every other entry is capped at
+`skillListingMaxDescChars` (default 1,536) for `description` plus `when_to_use`.
+The character budget comes from `SLASH_COMMAND_TOOL_CHAR_BUDGET` when it is set,
+otherwise `skillListingBudgetFraction` (default 0.01) times the token window,
+with the character figure reported as an estimate because the documented
+conversion is not published. The section also lists name-only candidates
+ordered by description size and an over-cap count. Those candidates are **by
+size only**: Claude Code drops descriptions starting with the least-invoked
+skills, which this tool cannot observe, so it never claims which descriptions
+are dropped. Bundled skills live inside the Claude Code program and are never
+counted; `sources.bundled` says so and the real listing is larger. Confidence
+is `partial` for that reason and when a plugin folder or settings file could
+not be read. The status is `within_budget`, `over_budget_estimate`,
+`incomplete` when the observed listing is at least 80% of the estimated budget
+and the total is incomplete, or `unknown` when settings or plugin evidence
+could not be read. The human output prints one summary line, for example
 `Claude Code listing: 41,200 chars vs ~40,000 budget (estimate); 25 name-only
-candidates`. Every number is read-only evidence; no listing is edited.
-The text summary shows candidate counts only at 90% or more of a known
-estimated budget. Unknown budgets and smaller listings omit that advice;
-the JSON candidate evidence remains available at every size.
+candidates`, followed by a `Listing sources:` line with the counts per source
+and the bundled notice. Every number is read-only evidence; no listing is
+edited. The text summary shows candidate counts only at 90% or more of a known
+estimated budget. Unknown budgets and smaller listings omit that advice; the
+JSON candidate evidence remains available at every size.
 
 The report's `codex_config` section (`--scope codex` or `all`) names Codex
 `[[skills.config]]` `path` entries that can never match a skill — a folder
@@ -477,7 +499,18 @@ basis. Invalid or unreadable settings produce `status: unknown`, null
 they do not produce a pass or a budget warning. CLI, profile, managed and
 project settings remain unobserved. Bundled skills are not counted, so
 `skills.bundled.enabled` does not change this user-root estimate. Sources:
-@docs/46-vendor-compatibility-verification-2026-11-17.md. Skills whose
+@docs/46-vendor-compatibility-verification-2026-11-17.md. The
+`description_listing` block reports that Codex CLI 0.176.0 and later omit
+every description from the initial listing by default, leaving names and
+locations only (https://learn.chatgpt.com/docs/build-skills.md and
+openai/codex#67374). Setting `[features] omit_skill_descriptions = false` in the
+user config turns descriptions back on and makes the estimate count them.
+`mode` is `names-only`, `descriptions`, or `unknown` for an unreadable or
+non-boolean setting, and `descriptions_listed` mirrors that as false, true, or
+null. Doctor does not run Codex or read its installed version, so the rule is
+marked `version_dependent: true`. The terminal output adds a
+`Codex listing descriptions:` line explaining the active rule and, for the
+names-only default, how to turn descriptions back on. Skills whose
 `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` are left
 out of that estimate, because Codex hides them from the model, and a second
 line names up to five of them (`Codex explicit-only (not shown to the model,

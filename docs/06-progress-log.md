@@ -38,6 +38,47 @@ rejects; 24 were Sneck's existing single-line leniency for invalid `: `, trailin
 `- ` and `? ` values; and 12 were quoted or flow values on the next line, explicit `?` keys, or an
 indentless sequence, which Sneck's subset does not parse.
 
+## 2026-12-18: Doctor reports the real Claude and Codex skill listings
+
+**[SPEC]** `doctor --hygiene` now reports the Claude Code skill listing from
+every source Sneck can observe on disk: personal skills, enabled plugin skills
+and the project `.claude/skills` root. The `sources` block reports observed and
+listed counts per source and marks bundled skills as not counted because they
+ship inside the Claude Code program. The real listing is therefore larger, and
+confidence is `partial`. When the observed listing is at least 80% of the
+estimated budget and incomplete, the status is `incomplete` rather than
+`within_budget`. The CLI uses the current working directory as project context
+for hygiene with scope `claude-code` or `all`; the web UI keeps its selected
+project context.
+
+**[SPEC]** Claude plugin skills reuse the existing `.claude-plugin/plugin.json`
+discovery. Installed marketplace plugins are read from `installed_plugins.json`
+and enabled by `enabledPlugins` in user, project and local settings with the
+documented precedence. Skills-dir plugins use `defaultEnabled` unless settings
+override `<name>@skills-dir`. Plugin skills are namespaced as
+`<plugin>:<skill>`. Disabled skills, unreadable documents,
+`disable-model-invocation: true`, hidden overrides and duplicate names from a
+lower-precedence source are excluded and counted in `excluded`. An unreadable
+or missing plugin folder or settings file degrades the report and makes the
+status `unknown`.
+
+**[SPEC]** The Codex listing section reports `description_listing`: Codex CLI
+0.176.0 and later omit descriptions by default, and setting
+`[features] omit_skill_descriptions = false` in the user config turns them back
+on. Names-only estimates count names and file locations without descriptions.
+Doctor does not run Codex or read its installed version, so the rule is marked
+version dependent. The CLI prints a description-mode line beside the listing
+estimate.
+
+**[NOTE]** Five existing Codex listing tests in `test_codex_listing_and_size.py`
+now write `[features] omit_skill_descriptions = false` in their fixture because
+they test description rendering, the 1024-character cap and description-budget
+overflow, which only apply when descriptions are included. New synthetic
+fixtures in `test_doctor_listing_sources.py` cover plugin sources, missing and
+unreadable plugin folders, duplicates, a project with no `.claude` directory,
+paths with spaces, and 10,000 records. No CLI command, flag, Store method,
+SQLite schema, dependency or network call was added.
+
 ## 2026-12-17 — Links, keys and 131 code scanning alerts
 
 **[SPEC]** Every open code scanning alert has a verdict in @docs/67-code-scanning-triage-2026-12-17.md. Nothing was

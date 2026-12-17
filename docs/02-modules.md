@@ -256,34 +256,45 @@ portability guidance, warns once for non-spec top-level keys, and warns when
 description plus `when_to_use` exceeds 1,536 characters.
 
 **[SPEC] `claude_listing` — the "what the model sees" estimate (R13).** One
-read-only section estimates Claude Code's skill listing from the instances in
-the `claude-code` scope, plus project `.claude/skills` instances only when the
-caller supplied a `project_root` (otherwise `project_skills.state` is
-`unavailable` and says so). Entries are one per listed skill: a `skillOverrides`
-state of `off` is excluded, `name-only` contributes its name only, and every
-other listed skill contributes its name plus
-`min(len(description + when_to_use), cap)`. The cap is
+read-only section estimates Claude Code's skill listing from personal
+`claude-code` scope instances, enabled Claude Code plugin skills, and project
+`.claude/skills` instances when the caller supplied a `project_root` (otherwise
+`project_skills.state` is `unavailable` and says so). The `sources` block
+reports observed and listed counts for `personal`, `plugins`, `project` and
+`bundled`. Plugin skills reuse the existing `.claude-plugin/plugin.json`
+discovery: installed marketplace plugins come from `installed_plugins.json`
+when `enabledPlugins` enables them in user, project or local settings (highest
+precedence wins), and skills-dir plugins use `defaultEnabled` unless settings
+override `<name>@skills-dir`. Plugin skills are namespaced as
+`<plugin>:<skill>`. Entries are one per listed skill: a `skillOverrides` state
+of `off` or `user-invocable-only`, a disabled or unreadable document, and
+`disable-model-invocation: true` are excluded, `name-only` contributes its name
+only, and every other listed skill contributes its name plus
+`min(len(description + when_to_use), cap)`. A later source with a duplicate
+listed name is excluded and counted under `excluded.duplicate_name`. The cap is
 `skillListingMaxDescChars` from the same settings sources `native_state` reads,
-defaulting to 1,536; `SKILL.md.disabled` instances are never listed.
-`listing_chars` sums the entries, `listing_tokens_estimate` comes from
-`tokens.count_tokens()` with its method reported, and the budget is the
-`SLASH_COMMAND_TOOL_CHAR_BUDGET` value when it is a positive integer, otherwise
-`skillListingBudgetFraction` (default 0.01) times `WINDOWS[window]` with
-`budget_chars_estimate = tokens x 4` and the conversion stated as an
-assumption. `status` is `within_budget`, `over_budget_estimate`, or `unknown`
-when a settings source exists but could not be parsed (`confidence: "partial"`;
-the numbers are still computed). It also reports `chars_to_free`, an
-`over_cap` count and names, and `name_only_candidates` (R13): listed skills
-sorted by description size, bounded to 25 with `total`/`omitted`, each with a
-home-redacted path and the `freed_chars` switching to name-only would save.
-Those candidates are ordered **by size only** — Claude Code drops descriptions
-starting with the least-invoked skills, which this tool cannot observe, so it
-never claims which descriptions are actually dropped. One advisory `info`
-finding appears under `claude-listing-budget` when the estimate is over
-budget. `hygiene_report()` accepts an optional `window` (default
-`tokens.DEFAULT_WINDOW`; an unknown value is a clean `HygieneError`). No CLI
-command, REST route, Store method, SQLite state, write, or network request is
-added.
+defaulting to 1,536. `listing_chars` sums the entries,
+`listing_tokens_estimate` comes from `tokens.count_tokens()` with its method
+reported, and the budget is the `SLASH_COMMAND_TOOL_CHAR_BUDGET` value when it
+is a positive integer, otherwise `skillListingBudgetFraction` (default 0.01)
+times `WINDOWS[window]` with `budget_chars_estimate = tokens x 4` and the
+conversion stated as an assumption. Bundled skills ship inside Claude Code and
+are never counted; the real listing is larger. `confidence` is always
+`partial` for that reason and for unreadable plugin or settings evidence.
+`status` is `within_budget`, `over_budget_estimate`, `incomplete` when the
+observed listing is at least 80% of the estimated budget and incomplete, or
+`unknown` when settings or plugin evidence could not be read. It also reports
+`chars_to_free`, an `over_cap` count and names, and `name_only_candidates`
+(R13): listed skills sorted by description size, bounded to 25 with
+`total`/`omitted`, each with a home-redacted path and the `freed_chars`
+switching to name-only would save. Those candidates are ordered **by size
+only** because Claude Code drops descriptions starting with the least-invoked
+skills, which this tool cannot observe, so it never claims which descriptions
+are actually dropped. One advisory `info` finding appears under
+`claude-listing-budget` when the estimate is over budget. `hygiene_report()`
+accepts an optional `window` (default `tokens.DEFAULT_WINDOW`; an unknown value
+is a clean `HygieneError`). No CLI command, REST route, Store method, SQLite
+state, write, or network request is added.
 
 **[SPEC] `agents_bridge` — explain-only H2 (2026-11-08).** With `scope=all`,
 `hygiene_report()` lists enabled, readable instances whose scopes (aliases
@@ -308,11 +319,16 @@ warning when any entry matches no skill; other scopes report it
 **[SPEC] `codex_listing` (2026-11-13, round 2).** Estimates Codex's skill
 listing from enabled, readable `agents`-scope instances (Codex's documented
 USER root), excluding `SKILL.md.disabled` and `[[skills.config]]`-disabled
-skills. Each line is `- name: description (file: path)` with the description
-cut at 1,024 characters and costed `ceil(utf-8 bytes / 4)` tokens; the budget
-is 2% of the report window, replaced by an assumed `gpt-5.6` window (and
-said so) when the window is not a GPT model. Project, admin and bundled roots
-and a configured token budget are unread, so `confidence` is `partial`. One
+skills. Each line is `- name: description (file: path)` for description mode,
+or `- name: (file: path)` in names-only mode, with the description cut at
+1,024 characters and costed `ceil(utf-8 bytes / 4)` tokens; the budget is 2%
+of the report window, replaced by an assumed `gpt-5.6` window (and said so)
+when the window is not a GPT model. `description_listing` reports names-only
+as the Codex 0.176.0 and later default unless the bounded user config sets
+`[features] omit_skill_descriptions = false`, which turns descriptions back on;
+Doctor does not run Codex or read its installed version, so the rule carries
+`version_dependent: true`. Project, admin and bundled roots and a configured
+token budget are unread, so `confidence` is `partial`. One
 `codex-listing-budget` info finding when over budget (codex#19679,
 codex-rs/ext/skills/src/render.rs). Since round 5 a skill whose
 `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` is not
@@ -366,7 +382,8 @@ writes anything.
 - `hygiene_codex.py`: the Codex config file and skill-listing budget
   (`codex_config_section`, `codex_listing_section`).
 - `hygiene_opencode.py`: OpenCode document size and the auto-invoke conflict.
-- `hygiene_plugins.py`: plugin-owned skills and grouped personal skill folders.
+- `hygiene_plugins.py`: plugin-owned skills, Claude Code plugin discovery for
+  the listing estimate, and grouped personal skill folders.
 - `hygiene_locks.py`: evidence from lockfiles and per-skill source-lock
   sidecars.
 

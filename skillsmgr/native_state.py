@@ -561,14 +561,27 @@ def _codex_config_path(home: Path) -> Path:
     return config_root('codex', home, blank_is_unset=True) / 'config.toml'
 
 
-def observe_codex_listing(*, home: Path | None = None) -> dict:
-    """A positive ``skills.max_context_tokens`` replaces the 2% default and is capped at
-    10,000 by Codex (docs/46); bad or unreadable settings leave the budget unknown.
-    """
-    status, config = _load_toml(_codex_config_path(home_dir() if home is None else Path(home)))
+def _codex_omit_descriptions(config: dict) -> dict | None:
+    if 'features' not in config:
+        return None
+    features = config.get('features')
+    if not isinstance(features, dict):
+        return {'status': 'invalid', 'value': None}
+    if 'omit_skill_descriptions' not in features:
+        return None
+    value = features.get('omit_skill_descriptions')
+    if type(value) is not bool:
+        return {'status': 'invalid', 'value': None}
+    return {'status': 'ok', 'value': value}
+
+
+def _codex_listing_observation(status: str, config: dict | None) -> dict:
     result = {'status': status, 'max_context_tokens': None}
     if config is None:
         return result
+    omit = _codex_omit_descriptions(config)
+    if omit is not None:
+        result['omit_skill_descriptions'] = omit
     skills = config.get('skills', {})
     if not isinstance(skills, dict):
         return {**result, 'status': 'invalid'}
@@ -578,6 +591,14 @@ def observe_codex_listing(*, home: Path | None = None) -> dict:
     if type(value) is not int or not 0 < value <= 2 * sys.maxsize + 1:
         return {**result, 'status': 'invalid'}
     return {**result, 'max_context_tokens': min(value, 10_000)}
+
+
+def observe_codex_listing(*, home: Path | None = None) -> dict:
+    """A positive ``skills.max_context_tokens`` replaces the 2% default and is capped at
+    10,000 by Codex (docs/46); bad or unreadable settings leave the budget unknown.
+    """
+    status, config = _load_toml(_codex_config_path(home_dir() if home is None else Path(home)))
+    return _codex_listing_observation(status, config)
 
 
 def _codex_rule(entry: object) -> tuple | None:

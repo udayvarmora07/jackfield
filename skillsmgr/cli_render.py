@@ -38,6 +38,13 @@ def render_lock_collisions_text(lock, kind):
 def render_claude_listing_text(section: dict | None) -> None:
     if not section:
         return
+    if not _render_claude_listing_summary(section):
+        return
+    render_claude_source_counts(section)
+    render_cut_descriptions(section)
+
+
+def _render_claude_listing_summary(section: dict) -> bool:
     chars = int(section.get("listing_chars", 0) or 0)
     budget = (section.get("budget") or {}).get("budget_chars_estimate") or 0
     candidates = (section.get("name_only_candidates") or {}).get("total", 0)
@@ -46,12 +53,42 @@ def render_claude_listing_text(section: dict | None) -> None:
             f"  Claude Code listing: {chars:,} chars; budget unknown "
             "(partial settings evidence)"
         )
-        return
+        return False
     advice = _claude_candidate_advice(chars, budget, candidates)
-    print(
-        f"  Claude Code listing: {chars:,} chars vs ~{budget:,} budget (estimate){advice}"
-    )
-    render_cut_descriptions(section)
+    status = section.get("status")
+    if status == "incomplete":
+        print(
+            f"  Claude Code listing: {chars:,} chars vs ~{budget:,} budget (estimate); "
+            f"incomplete (observed sources only, real listing may be larger){advice}"
+        )
+    else:
+        print(
+            f"  Claude Code listing: {chars:,} chars vs ~{budget:,} budget (estimate){advice}"
+        )
+    return True
+
+
+def render_claude_source_counts(section: dict) -> None:
+    sources = section.get("sources")
+    if not isinstance(sources, dict):
+        return
+    parts = []
+    for key in ("personal", "plugins", "project"):
+        info = sources.get(key)
+        if not isinstance(info, dict):
+            continue
+        if info.get("state") == "unavailable":
+            parts.append(f"{key} not observed")
+            continue
+        parts.append(
+            f"{key} {int(info.get('listed', 0) or 0)} listed "
+            f"({int(info.get('observed', 0) or 0)} observed)"
+        )
+    bundled = sources.get("bundled")
+    if isinstance(bundled, dict) and bundled.get("counted") is False:
+        parts.append("bundled not counted (real listing is larger)")
+    if parts:
+        print("  Listing sources: " + ", ".join(parts))
 
 def render_cut_descriptions(section: dict) -> None:
     rows = [entry for entry in section.get("largest_cuts") or section.get("entries") or []
@@ -122,6 +159,26 @@ def render_codex_explicit_only_text(section: dict) -> None:
         print(f"  Codex explicit-only (not shown to the model, invoke with $name): "
               f"{names}{f' and {more} more' if more > 0 else ''}")
 
+def render_codex_description_mode_text(section: dict) -> None:
+    info = section.get("description_listing")
+    if not isinstance(info, dict):
+        return
+    mode = info.get("mode")
+    if mode == "descriptions":
+        print("  Codex listing descriptions: descriptions included "
+              "(features.omit_skill_descriptions = false in user config)")
+    elif mode == "names-only":
+        configured = info.get("configured") is True
+        reason = ("features.omit_skill_descriptions = true in user config"
+                  if configured else
+                  "default since 0.176.0, version dependent; set "
+                  "[features] omit_skill_descriptions = false to include them")
+        print(f"  Codex listing descriptions: names only ({reason})")
+    else:
+        print("  Codex listing descriptions: unknown "
+              "(features.omit_skill_descriptions is unreadable or not a boolean)")
+
+
 def render_codex_listing_text(section: dict | None) -> None:
     """codex#19679."""
     if not section:
@@ -129,6 +186,7 @@ def render_codex_listing_text(section: dict | None) -> None:
     if section.get("status") != "no_instances":
         print(_codex_listing_summary_line(section))
         render_cut_descriptions(section)
+    render_codex_description_mode_text(section)
     render_codex_explicit_only_text(section)
 
 def render_skills_dir_plugins_text(section: dict | None) -> None:

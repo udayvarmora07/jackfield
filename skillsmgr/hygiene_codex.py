@@ -58,7 +58,17 @@ _CODEX_LISTING_LIMITS = (
     "system skills, which this report does not read. Only the user config's "
     "skills.max_context_tokens is observed; CLI flags, profiles, managed and "
     "project settings can change that budget. Bundled-skill settings do not "
-    "change this user-root-only estimate."
+    "change this user-root-only estimate. The installed Codex version is not "
+    "run or read, so the description-mode rule is version dependent."
+)
+_CODEX_DESCRIPTION_SOURCE = "https://learn.chatgpt.com/docs/build-skills.md"
+_CODEX_DESCRIPTION_ISSUE = "https://github.com/openai/codex/issues/67374"
+_CODEX_DESCRIPTION_EXPLANATION = (
+    "Codex CLI 0.176.0 and later omit skill descriptions from the model's initial "
+    "skill list by default, leaving names and locations only. Set "
+    "[features] omit_skill_descriptions = false in the user config.toml to include "
+    "descriptions again. Doctor does not run Codex or read its installed version, "
+    "so this rule is version dependent."
 )
 
 
@@ -79,14 +89,43 @@ def _codex_entry(name: str, description: str, tokens: int, truncated: bool) -> d
             "thin": len(description) < THIN_DESCRIPTION_CHARS}
 
 
-def _codex_budget(window: str, home=None) -> dict:
+def _codex_names_only_entry(name: str, description: str, tokens: int) -> dict:
+    return {"name": bounded_text(name, 128), "description_chars": len(description),
+            "delivered_description_chars": 0, "cut_chars": 0, "tokens": tokens,
+            "over_cap": False, "thin": len(description) < THIN_DESCRIPTION_CHARS,
+            "listing": "names-only"}
+
+
+def _codex_full_entry(name: str, description: str, tokens: int, truncated: bool) -> dict:
+    entry = _codex_entry(name, description, tokens, truncated)
+    entry["listing"] = "full"
+    return entry
+
+
+def _codex_listing_entries(listed: list, descriptions_listed: bool) -> tuple[int, list, list]:
+    total, cut, entries = 0, [], []
+    for record, document in listed:
+        name = str(record.get("name", ""))
+        description = record.get("description") if isinstance(record.get("description"), str) else ""
+        rendered = description if descriptions_listed else ""
+        cost, truncated = _codex_line_tokens(name, rendered, str(document))
+        total += cost
+        if descriptions_listed and truncated:
+            cut.append(name)
+        if descriptions_listed:
+            entries.append(_codex_full_entry(name, description, cost, truncated))
+        else:
+            entries.append(_codex_names_only_entry(name, description, cost))
+    return total, cut, entries
+
+
+def _codex_budget_from_config(window: str, config: dict) -> dict:
     basis = f"2% of the {window} context window"
     if not window.startswith("gpt"):
         basis = (f"2% of an assumed {_CODEX_DEFAULT_WINDOW} context window "
                  f"(the report window '{window}' is not a Codex model)")
         window = _CODEX_DEFAULT_WINDOW
     tokens: int | None = WINDOWS[window] * _CODEX_LISTING_PERCENT // 100
-    config = native_state.observe_codex_listing(home=home)
     if config['status'] not in ('ok', 'missing'):
         tokens = None
         basis = "Codex listing budget unknown: user settings are unreadable or invalid"
@@ -98,13 +137,73 @@ def _codex_budget(window: str, home=None) -> dict:
             "config_status": config['status']}
 
 
+def _codex_budget(window: str, home=None) -> dict:
+    return _codex_budget_from_config(window, native_state.observe_codex_listing(home=home))
+
+
+def _codex_mode_from_config(config: dict) -> dict:
+    if config.get("status") not in ("ok", "missing"):
+        return {"mode": "unknown", "config_status": str(config.get("status", "unknown")),
+                "configured": False, "config_value": None}
+    observation = config.get("omit_skill_descriptions")
+    if observation is None:
+        return {"mode": "names-only", "config_status": "missing",
+                "configured": False, "config_value": None}
+    if not isinstance(observation, dict) or observation.get("status") != "ok":
+        return {"mode": "unknown", "config_status": "invalid",
+                "configured": False, "config_value": None}
+    value = observation.get("value")
+    return {"mode": "names-only" if value is True else "descriptions",
+            "config_status": "ok", "configured": True, "config_value": value}
+
+
+def _codex_description_listing(config: dict) -> dict:
+    return {
+        **_codex_mode_from_config(config),
+        "default_mode": "names-only",
+        "default_from_version": "0.176.0",
+        "version_dependent": True,
+        "version_observed": False,
+        "config_key": "features.omit_skill_descriptions",
+        "source": _CODEX_DESCRIPTION_SOURCE,
+        "issue": _CODEX_DESCRIPTION_ISSUE,
+        "explanation": _CODEX_DESCRIPTION_EXPLANATION,
+    }
+
+
+def _codex_descriptions_listed(description: dict) -> bool | None:
+    mode = description.get("mode") if isinstance(description, dict) else None
+    if mode == "names-only":
+        return False
+    if mode == "descriptions":
+        return True
+    return None
+
+
 def _codex_listing_status(listed: list, total: int, budget_tokens: int | None,
-                         unknown_metadata: int = 0) -> str:
-    if unknown_metadata or budget_tokens is None:
+                         unknown_metadata: int = 0, description_unknown: bool = False) -> str:
+    if any((unknown_metadata, budget_tokens is None, description_unknown)):
         return "unknown"
     if not listed:
         return "no_instances"
     return "over_budget_estimate" if total > budget_tokens else "within_budget"
+
+
+def _codex_tokens_to_free(total: int, budget_tokens: int | None, status: str) -> int | None:
+    if status == "unknown" or budget_tokens is None:
+        return None
+    return max(0, total - budget_tokens)
+
+
+def _codex_budget_explanation(total: int, budget: dict, descriptions_listed: bool) -> str:
+    if descriptions_listed:
+        return (f"The ~/.agents/skills listing costs about {total} tokens against "
+                f"{budget['budget_tokens']} ({budget['basis']}); Codex then shortens every "
+                "description (openai/codex#19679).")
+    return (f"The ~/.agents/skills listing names cost about {total} tokens against "
+            f"{budget['budget_tokens']} ({budget['basis']}); descriptions are omitted in "
+            "this mode, so Codex would omit skills if the names alone exceed the budget "
+            "(openai/codex#19679).")
 
 
 def _codex_listing_candidates(prepared: list[dict]) -> tuple[list[tuple], dict]:
@@ -215,18 +314,15 @@ def _codex_explicit_finding(block: dict) -> list[dict]:
 def codex_listing_section(prepared: list[dict], *, home, window: str) -> tuple[dict, list[dict]]:
     listed, excluded, explicit, unknown_metadata = _codex_listing_rows(prepared, home)
     explicit_block = _codex_explicit_block(explicit)
-    total, cut, entries = 0, [], []
-    for record, document in listed:
-        name = str(record.get("name", ""))
-        description = record.get("description") if isinstance(record.get("description"), str) else ""
-        cost, truncated = _codex_line_tokens(name, description, str(document))
-        total += cost
-        if truncated:
-            cut.append(name)
-        entries.append(_codex_entry(name, description, cost, truncated))
-    budget = _codex_budget(window, home)
+    config = native_state.observe_codex_listing(home=home)
+    description = _codex_description_listing(config)
+    descriptions_listed = _codex_descriptions_listed(description)
+    total, cut, entries = _codex_listing_entries(listed, descriptions_listed is not False)
+    budget = _codex_budget_from_config(window, config)
     budget_tokens = budget["budget_tokens"]
-    status = _codex_listing_status(listed, total, budget_tokens, unknown_metadata["total"])
+    status = _codex_listing_status(
+        listed, total, budget_tokens, unknown_metadata["total"], descriptions_listed is None
+    )
     section = {
         "version": 1, "consumer": "codex", "source": _CODEX_LISTING_SOURCE,
         "effective_state": "unknown", "confidence": "partial", "limits": _CODEX_LISTING_LIMITS,
@@ -238,8 +334,9 @@ def codex_listing_section(prepared: list[dict], *, home, window: str) -> tuple[d
         "listing_tokens_estimate": total,
         "listing_estimate_scope": "known metadata only",
         "listing_tokens_method": "ceil(utf-8 bytes / 4) per line, as Codex counts",
-        "budget": budget, "tokens_to_free": (max(0, total - budget_tokens)
-            if budget_tokens is not None and not unknown_metadata["total"] else None),
+        "budget": budget, "tokens_to_free": _codex_tokens_to_free(total, budget_tokens, status),
+        "description_listing": description,
+        "descriptions_listed": descriptions_listed,
         "truncated_descriptions": {"count": len(cut), "names": sorted(cut)[:MAX_LISTING_OVER_CAP],
                                    "cap_chars": _CODEX_DESCRIPTION_CAP},
         "explicit_only": explicit_block,
@@ -250,8 +347,7 @@ def codex_listing_section(prepared: list[dict], *, home, window: str) -> tuple[d
     finding = make_finding(
         "codex-listing-budget", "info", "heuristic",
         "Codex's skill listing may exceed its context budget",
-        (f"The ~/.agents/skills listing costs about {total} tokens against {budget['budget_tokens']} "
-         f"({budget['basis']}); Codex then shortens every description (openai/codex#19679)."),
+        _codex_budget_explanation(total, budget, descriptions_listed is not False),
         [], {"listing_tokens_estimate": total, "budget": budget,
              "tokens_to_free": section["tokens_to_free"], "listed_skills": len(listed)},
         "Shorten the longest descriptions or disable unused skills; this estimate does not see project or bundled skills.",
