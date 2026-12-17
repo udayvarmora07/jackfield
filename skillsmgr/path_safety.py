@@ -275,9 +275,14 @@ def writable_skill_entry(root: Path, name: str) -> Path:
             label = target.relative_to(Path(root).expanduser().resolve()).as_posix()
         except ValueError:
             label = str(target)
+        if not target.exists():
+            raise StoreError(
+                f"skill '{name}' is a link to missing Library skill '{label}'; "
+                f"delete the link at {path}"
+            )
         raise StoreError(
             f"skill '{name}' is a link to Library skill '{label}'; "
-            "replace the link with a regular directory first"
+            f"change '{label}' instead, or delete the link at {path}"
         )
     return path
 

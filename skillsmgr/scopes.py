@@ -24,6 +24,7 @@ from .documents import (
     ACTIVE_DOCUMENT,
     DOCUMENT_NAMES,
     check_edit_target,
+    check_mutation_documents,
     document_path,
     document_text,
     edit_receipt,
@@ -529,7 +530,7 @@ def stamp_row_tokens(store: Store, row: dict, label: str = "global scope") -> No
     if row.get("tokens"):
         return
     try:
-        document = path_safety.contained_entry(store.skills_dir, row["name"])
+        document = path_safety.safe_skill_path(store.skills_dir, row["name"])
         tok = estimate(document_text(document))
     except Exception as exc:
         _diagnose(f"{label} token enrichment failed", exc)
@@ -783,7 +784,7 @@ def get_raw(scope_id: str, name: str) -> str:
         p = (
             Path(rec["path"])
             if rec.get("path")
-            else path_safety.contained_entry(store.skills_dir, name)
+            else path_safety.safe_skill_path(store.skills_dir, name)
         )
     else:
         scope = require_scope(scope_id)
@@ -813,12 +814,6 @@ def record_text(record: dict) -> str:
     """The text a token estimate covers: the document, else the stored body."""
     raw = document_text(Path(record["path"])) if record.get("path") else ""
     return raw or record.get("body") or ""
-
-
-def check_mutation_documents(skill_dir: Path) -> None:
-    for filename in DOCUMENT_NAMES:
-        if (skill_dir / filename).is_symlink():
-            raise StoreError("cannot mutate a symlinked skill document; replace the link with a regular file first")
 
 
 @contextmanager

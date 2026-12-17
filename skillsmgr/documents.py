@@ -25,6 +25,7 @@ __all__ = [
     "DISABLED_DOCUMENT",
     "DOCUMENT_NAMES",
     "active_document_text",
+    "check_mutation_documents",
     "conflicting_documents",
     "document_path",
     "document_text",
@@ -36,6 +37,12 @@ __all__ = [
     "skill_lock",
     "toggle_document",
 ]
+
+
+def check_mutation_documents(skill_dir: Path) -> None:
+    for filename in DOCUMENT_NAMES:
+        if (skill_dir / filename).is_symlink():
+            raise StoreError("cannot mutate a symlinked skill document; replace the link with a regular file first")
 
 
 def skill_lock(skill_dir: Path):

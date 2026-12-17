@@ -30,7 +30,7 @@ from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
 from . import archive_plan
 from .path_safety import mkdir_private
-from .documents import ACTIVE_DOCUMENT, check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, skill_lock, toggle_document
+from .documents import ACTIVE_DOCUMENT, check_edit_target, check_mutation_documents, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, skill_lock, toggle_document
 from .read_flights import coalesced_read
 from .errors import (  # noqa: F401  (re-exported for compatibility)
     LockTimeoutError,
@@ -40,7 +40,7 @@ from .errors import (  # noqa: F401  (re-exported for compatibility)
 )
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .limits import HISTORY_DEFAULT_LIMIT
-from .names import require_skill_name, validate_skill_name
+from .names import require_skill_name
 from .clock import trash_entry_name, TRASH_ORDER_RE, TRASH_SUFFIX_RE, iso, now_iso, stamp
 from .snapshots import (
     begin_document_restore,
@@ -158,61 +158,20 @@ def _trash_lock_dir(trash_dir: Path) -> Path:
     return trash_dir / ".trash-lock"
 
 
-def _store_trash_entry_name(path: Path, skills_dir: Path | None = None) -> str | None:
-    """Trash entry name, also accepting an in-root Library link stored in trash."""
-    name = trash_entry_name(path)
-    if name is not None:
-        return name
-    if skills_dir is None or not path_safety.is_link(path):
-        return None
-    match = TRASH_SUFFIX_RE.search(path.name)
-    if match is None or match.end() != len(path.name):
-        return None
-    try:
-        name = validate_skill_name(path.name[: match.start()])
-    except ValueError:
-        return None
-    try:
-        target = Path(os.path.realpath(path))
-        if not target.is_relative_to(Path(skills_dir).expanduser().resolve()):
-            return None
-    except (OSError, ValueError):
-        return None
-    return name
-
-
-def _has_trash_copy(trash_dir: Path, name: str, skills_dir: Path) -> bool:
+def _has_trash_copy(trash_dir: Path, name: str) -> bool:
     if not trash_dir.is_dir():
         return False
-    return any(_store_trash_entry_name(path, skills_dir) == name for path in trash_dir.iterdir())
+    return any(trash_entry_name(path) == name for path in trash_dir.iterdir())
 
 
-def _trash_prune_candidates(trash_dir: Path, skills_dir: Path) -> list[tuple[Path, str]]:
+def _trash_prune_candidates(trash_dir: Path) -> list[tuple[Path, str]]:
     """``(path, name)`` per validated trash entry; names repeat across timestamped copies."""
     candidates: list[tuple[Path, str]] = []
     for path in sorted(trash_dir.iterdir()):
-        name = _store_trash_entry_name(path, skills_dir)
+        name = trash_entry_name(path)
         if name is not None:
             candidates.append((path, name))
     return candidates
-
-
-def _directory_size(path: Path) -> int:
-    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
-
-
-def _present_skill_entry(path: Path) -> bool:
-    return path.is_dir() or path_safety.is_link(path)
-
-
-def _remove_path(path: Path) -> None:
-    if path_safety.is_link(path):
-        try:
-            path.unlink()
-        except OSError:
-            path.rmdir()
-        return
-    shutil.rmtree(path)
 
 
 def _publish_export(staged: Path, dest: Path, default_stem: str | None) -> Path:
@@ -291,13 +250,13 @@ def _content_differs(scanned: dict, indexed) -> bool:
     return any(scanned.get(column) != indexed[column] for column in _INDEXED_COLUMNS)
 
 
-def _insert_row(conn, name: str, entry: dict, status: str = "active") -> None:
+def _insert_row(conn, name: str, entry: dict) -> None:
     now = now_iso()
     conn.execute(
         "INSERT INTO skills (name, status, description, body, category, "
         "license, version, disabled, added_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (name, status, *(entry[column] for column in _INDEXED_COLUMNS), now, now),
+        "VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?)",
+        (name, *(entry[column] for column in _INDEXED_COLUMNS), now, now),
     )
 
 
@@ -358,42 +317,6 @@ def _unique_scan_entries(entries: list[dict], husks: list[dict]) -> list[dict]:
     return entries + [husk for husk in husks if husk["name"] not in seen]
 
 
-def _trashed_skill_entries(store: "Store") -> list[tuple[str, dict]]:
-    """Newest readable trash document for each trashed skill name."""
-    if not store.trash_dir.is_dir():
-        return []
-    copies: dict[str, list[Path]] = {}
-    for path in store.trash_dir.iterdir():
-        name = _store_trash_entry_name(path, store.skills_dir)
-        if name is not None:
-            copies.setdefault(name, []).append(path)
-    entries: list[tuple[str, dict]] = []
-    for name, candidates in sorted(copies.items()):
-        try:
-            newest = _trash_oldest_first(candidates, name)[-1]
-            entries.append((name, store._load_skill(newest)))
-        except (OSError, SkillNotFound, UnicodeError, StoreError):
-            continue
-    return entries
-
-
-def _reconcile_trashed_rows(store: "Store", conn) -> int:
-    """Add missing trashed rows for trash copies the filesystem holds."""
-    entries = _trashed_skill_entries(store)
-    if not entries:
-        return 0
-    existing = {
-        row["name"] for row in conn.execute("SELECT name FROM skills").fetchall()
-    }
-    added = 0
-    for name, entry in entries:
-        if name in existing:
-            continue
-        _insert_row(conn, name, entry, status="trashed")
-        added += 1
-    return added
-
-
 @contextmanager
 def _driver_errors(action: str):
     """Translate ``sqlite3.Error`` to the Store error contract (BUG-1).
@@ -425,7 +348,7 @@ def _trash_oldest_first(paths: list[Path], name: str) -> list[Path]:
     dated: list[tuple[tuple[str, int, float], Path]] = []
     for path in paths:
         try:
-            mtime = path.lstat().st_mtime
+            mtime = path.stat().st_mtime
         except FileNotFoundError:
             continue
         except OSError as exc:
@@ -434,7 +357,7 @@ def _trash_oldest_first(paths: list[Path], name: str) -> list[Path]:
     return [path for _, path in sorted(dated, key=lambda pair: pair[0])]
 
 
-def _trash_source(trash_dir: Path, name: str, trash_path: str | None, skills_dir: Path) -> Path:
+def _trash_source(trash_dir: Path, name: str, trash_path: str | None) -> Path:
     """Select a valid trash child while the caller holds the trash lock."""
     if not trash_dir.is_dir():
         raise StoreError(f"no trashed copy of '{name}' found")
@@ -443,8 +366,7 @@ def _trash_source(trash_dir: Path, name: str, trash_path: str | None, skills_dir
     # trash root is linked. The incoming path is only a string comparison.
     matched = [
         path for path in trash_dir.iterdir()
-        if trash_path in (None, str(path), str(actual_root / path.name))
-        and _store_trash_entry_name(path, skills_dir) == name
+        if trash_path in (None, str(path), str(actual_root / path.name)) and trash_entry_name(path) == name
     ]
     candidates = _trash_oldest_first(matched, name)
     if not candidates:
@@ -527,16 +449,10 @@ def _sweep_abandoned_artifacts(
     return cleared, failed
 
 
-def _doctor_artifacts(
-    data_dir: Path, trash_dir: Path, templates_dir: Path, skills_dir: Path | None = None
-) -> dict:
+def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> dict:
     paths = _artifact_inventory(data_dir)
     trash_names = (
-        {
-            name
-            for path in trash_dir.iterdir()
-            if (name := _store_trash_entry_name(path, skills_dir))
-        }
+        {name for path in trash_dir.iterdir() if (name := trash_entry_name(path))}
         if trash_dir.is_dir()
         else set()
     )
@@ -604,8 +520,8 @@ def _record_restored_trash(store: "Store", labels: list[str]) -> None:
     conn = store._connect()
     try:
         for label in labels:
-            name = _store_trash_entry_name(store.trash_dir / label, store.skills_dir)
-            if name is None or path_safety.skill_entry(store.skills_dir, name).is_dir():
+            name = trash_entry_name(store.trash_dir / label)
+            if name is None or path_safety.require_safe_skill_path(store.skills_dir, name).is_dir():
                 continue
             conn.execute(
                 "INSERT OR IGNORE INTO skills (name, status, added_at, updated_at) "
@@ -623,16 +539,8 @@ def _record_restored_trash(store: "Store", labels: list[str]) -> None:
 
 def _record_imported_skill(store: "Store", name: str) -> None:
     with _driver_errors("recording imported skill"), closing(store._connect()) as conn:
-        store._upsert_row(
-            conn, name,
-            store._load_skill(path_safety.skill_entry(store.skills_dir, name)),
-        )
+        store._upsert_row(conn, name, store._load_skill(path_safety.require_safe_skill_path(store.skills_dir, name)))
         store._commit_history(conn, name, "import")
-
-
-def _refuse_linked_import_targets(store: "Store", skills: list[dict]) -> None:
-    for entry in skills:
-        path_safety.writable_skill_entry(store.skills_dir, entry["name"])
 
 
 @contextmanager
@@ -1053,11 +961,10 @@ class Store:
             # A 'trashed' row left by a lost restore/purge race has no copy to
             # reactivate it, so doctor() would report drift forever.
             for row in conn.execute("SELECT name FROM skills WHERE status = 'trashed'"):
-                if _has_trash_copy(self.trash_dir, row["name"], self.skills_dir):
+                if _has_trash_copy(self.trash_dir, row["name"]):
                     continue
                 conn.execute("DELETE FROM skills WHERE name = ?", (row["name"],))
                 removed += 1
-            added += _reconcile_trashed_rows(self, conn)
             conn.execute(
                 "INSERT OR REPLACE INTO meta (key, value) VALUES ('last_resync', ?)",
                 (now_iso(),),
@@ -1319,6 +1226,7 @@ class Store:
         *, expected: tuple[str, str] | None = None,
     ) -> dict:
         skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        check_mutation_documents(skill_dir)
         with skill_and_index_locks(self.skills_dir, skill_dir):
             return self._edit_unlocked(
                 name,
@@ -1336,6 +1244,7 @@ class Store:
     def _edit_unlocked(self, name: str, *, expected: tuple[str, str] | None = None, **fields) -> dict:
         """Apply partial updates to a skill, preserving unknown frontmatter keys."""
         skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        check_mutation_documents(skill_dir)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed")
         md_file = require_enabled_document(skill_dir, name)
@@ -1372,21 +1281,20 @@ class Store:
             _diagnose(f"{label} rollback failed for {name!r}", rollback_exc)
 
     def remove(self, name: str, purge: bool = False) -> dict:
-        path_safety.skill_entry(self.skills_dir, name)
+        path_safety.writable_skill_entry(self.skills_dir, name)
         # Whole-directory moves must hold the same per-skill lock as writers, or
         # a writer can strand its temp file inside a trash copy (see atomic_io).
         return _with_index_lock(self.skills_dir, self._remove_unlocked, name, purge=purge)
 
     def _remove_unlocked(self, name: str, purge: bool = False, *, report_index_failure: bool = False) -> dict:
-        skill_dir = path_safety.skill_entry(self.skills_dir, name)
-        if not _present_skill_entry(skill_dir):
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        if not skill_dir.is_dir():
             # A row may still record a trashed copy; removing it again would be
             # a silent no-op claiming success.
             raise SkillNotFound(f"skill '{name}' is not installed")
         conn = self._connect()
         try:
             if purge:
-                path_safety.writable_skill_entry(self.skills_dir, name)
                 self._purge_skill(skill_dir, name)
                 conn.execute("DELETE FROM skills WHERE name = ?", (name,))
                 self._history(conn, name, "purge")
@@ -1453,8 +1361,10 @@ class Store:
         """Restore the selected trash entry (newest by default), or roll back a snapshot."""
         if snapshot is not None:
             skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+            check_mutation_documents(skill_dir)
             content = read_snapshot(self.data_dir, "global", name, snapshot)
             with mutation_lock(index_lock_path(self.skills_dir)):
+                check_mutation_documents(skill_dir)
                 md_file = require_enabled_document(skill_dir, name)
                 current = begin_document_restore(
                     md_file, self.data_dir, "global", name, subject=f"skill '{name}'", expected=expected,
@@ -1471,13 +1381,13 @@ class Store:
                     self._roll_back_document(md_file, name, current, "snapshot")
                     raise
             return {"name": name, "snapshot": snapshot}
-        skill_dir = _named_skill_entry(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
         with (
             mutation_lock(index_lock_path(self.skills_dir)),
             mutation_lock(_trash_lock_dir(self.trash_dir)),
             ExitStack() as destination_lock,
         ):
-            source = _trash_source(self.trash_dir, name, trash_path, self.skills_dir)
+            source = _trash_source(self.trash_dir, name, trash_path)
             destination_lock.enter_context(skill_lock(skill_dir))
             return self._restore_unlocked(name, skill_dir, source)
 
@@ -1504,12 +1414,14 @@ class Store:
         return self._toggle(name, enable=True)
 
     def _toggle(self, name: str, *, enable: bool) -> dict:
-        path_safety.writable_skill_entry(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        check_mutation_documents(skill_dir)
         _with_index_lock(self.skills_dir, self._toggle_unlocked, name, enable)
         return {"name": name, "disabled": not enable}
 
     def _toggle_unlocked(self, name: str, enable: bool) -> None:
         skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        check_mutation_documents(skill_dir)
         toggle_document(skill_dir, name, enable=enable)
         try:
             _record_toggle(self, name, enable)
@@ -1529,19 +1441,18 @@ class Store:
             return []
         result = []
         for path in sorted(self.trash_dir.iterdir()):
-            name = _store_trash_entry_name(path, self.skills_dir)
+            name = trash_entry_name(path)
             if name is None:
                 continue
-            if path_safety.is_link(path):
-                size = path.lstat().st_size
-            else:
-                size = _directory_size(path)
+            size = sum(
+                f.stat().st_size for f in path.rglob("*") if f.is_file()
+            )
             result.append(
                 {
                     "name": name,
                     "trash_path": str(path),
                     "size_bytes": size,
-                    "modified": iso(path.lstat().st_mtime),
+                    "modified": iso(path.stat().st_mtime),
                 }
             )
         return sorted(result, key=lambda r: r["name"])
@@ -1561,7 +1472,7 @@ class Store:
 
     def _purge_trash_files(self) -> builtins.list[str]:
         purged: list[str] = []
-        for path, name in _trash_prune_candidates(self.trash_dir, self.skills_dir):
+        for path, name in _trash_prune_candidates(self.trash_dir):
             self._purge_entry(path)
             if name not in purged:
                 purged.append(name)
@@ -1581,7 +1492,7 @@ class Store:
     def _purge_entry(self, path: Path) -> None:
         """Raises StoreError; the index row is left for the caller to delete."""
         try:
-            _remove_path(path)
+            shutil.rmtree(path)
         except OSError as exc:
             raise StoreError(f"could not purge trash: {exc}") from exc
 
@@ -1684,7 +1595,7 @@ class Store:
                 writer = _archive.ExportWriter(tar)
                 for entry in manifest["skills"]:
                     name = entry["name"]
-                    source = path_safety.skill_entry(self.skills_dir, name)
+                    source = path_safety.require_safe_skill_path(self.skills_dir, name)
                     entry["content_hash"] = writer.add_tree(f"skills/{name}", source, skill_name=name)
                 if full:
                     if self.trash_dir.is_dir():
@@ -1738,7 +1649,6 @@ class Store:
             if full and not manifest.get("full"):
                 raise StoreError("archive is not a full export; re-export with --full")
             _archive.sanitize_import_tree(tmp, skills)
-            _refuse_linked_import_targets(self, skills)
             full_entries = archive_plan.plan_full_restore(self, tmp, manifest, replace=force) if full else []
             planned = archive_plan.plan_import_skills(self, tmp, skills, skipped, preview or plan_id is not None)
 
@@ -1857,9 +1767,7 @@ class Store:
         undecodable_documents = drift["undecodable_documents"]
         conflicting_documents = drift["conflicting_documents"]
         filesystem_index_drift = drift["filesystem_index_drift"]
-        artifacts = _doctor_artifacts(
-            self.data_dir, self.trash_dir, self.templates_dir, self.skills_dir
-        )
+        artifacts = _doctor_artifacts(self.data_dir, self.trash_dir, self.templates_dir)
         transaction_artifacts = artifacts["transaction_artifacts"]
         temporary_files = artifacts["temporary_files"]
         stale_snapshots = artifacts["stale_snapshots"]
