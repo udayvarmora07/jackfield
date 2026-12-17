@@ -8,6 +8,7 @@
 
 | Doc | Covers | Load when |
 |---|---|---|
+| @docs/67-code-scanning-triage-2026-12-17.md | What each of the 131 code scanning alerts of 2026-12-17 turned out to be, what was fixed and what was not checked | Before triaging or dismissing a code scanning alert |
 | @docs/66-grok-build-and-antigravity-2026-12-13.md | Where Grok Build (formerly Cursor), Antigravity and Gemini CLI load skills now, which copy wins, what is unknown, and the proposed app changes | Before changing the `cursor`, `gemini` or `antigravity` agent rows |
 | @docs/65-feature-audit-2026-12-11.md | Feature audit, recovery regressions, browser and package checks, and remaining acceptance | Before using the audit as acceptance evidence |
 | @docs/62-redesign-review-2026-11-28.md | In-depth review of the Paper build at Phase 5: design fidelity, UX, frontend, backend data safety, process; ranked fix-now and before-launch findings | Before Phase 5–8 fix work or the acceptance `/ux-review` |
