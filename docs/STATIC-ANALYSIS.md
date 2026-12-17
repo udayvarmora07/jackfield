@@ -111,7 +111,8 @@ the installed CLI import path.
 **[SPEC] Gradual type checking (2026-12-12).** CI's `typecheck` job runs mypy
 2.4.1 (hash-locked in `requirements-typecheck.txt`) on `skillsmgr` at Python
 3.11 through `tools/typecheck.py`. `typecheck-baseline.json` records each file's
-error count when the ratchet started: 253 errors in 60 of 122 files. A file
+error count when the ratchet started: 253 errors in 60 of 122 files.
+The last ones were cleared on 2026-12-17 and the baseline is empty. A file
 may never gain errors and a file not in the baseline must have none, so new
 modules are typed from the start. After fixing errors, run
 `tools/typecheck.py --update`; it only lowers counts. A mypy upgrade re-records
