@@ -178,15 +178,26 @@ class BoundedReadTests(unittest.TestCase):
             self.assertEqual(lockfiles.read_lock(self.path, kind="project")["reason"], "lockfile exceeds 3 bytes")
         self.assertEqual(lockfiles.read_lock(self.root / "missing", kind="project")["state"], "missing")
 
-    def test_evals_follow_symlink_and_report_oversize(self):
+    def test_evals_follow_a_link_inside_the_skill_and_report_oversize(self):
         skill = self.root / "skill"
         (skill / "evals").mkdir(parents=True)
-        self.path.write_text('{"evals": [{"id": 1, "prompt": "hello"}]}', encoding="utf-8")
-        (skill / "evals" / "evals.json").symlink_to(self.path)
+        shared = skill / "shared-evals.json"
+        shared.write_text('{"evals": [{"id": 1, "prompt": "hello"}]}', encoding="utf-8")
+        (skill / "evals" / "evals.json").symlink_to(shared)
         self.assertTrue(evals.load_cases(skill)["present"])
         with mock.patch.object(evals, "MAX_EVALS_FILE_BYTES", 3):
             report = evals.load_cases(skill)
         self.assertEqual(report["issues"][0]["message"], "evals.json is unreadable: evals.json exceeds 3 bytes")
+
+    def test_evals_file_linking_outside_the_skill_is_treated_as_missing(self):
+        skill = self.root / "linked-skill"
+        (skill / "evals").mkdir(parents=True)
+        self.path.write_text('{"evals": [{"id": 1, "prompt": "outside-secret"}]}', encoding="utf-8")
+        (skill / "evals" / "evals.json").symlink_to(self.path)
+        report = evals.load_cases(skill)
+        self.assertFalse(report["present"])
+        self.assertEqual(report["cases"], [])
+        self.assertNotIn("outside-secret", json.dumps(report))
 
 
 if __name__ == "__main__":

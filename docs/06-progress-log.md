@@ -27,6 +27,10 @@ the whole header value in its error, so a line break inside a key repeated the k
 **[SPEC]** `resync` drops the active row of a folder without a document, so it leaves the same active rows as
 `db rebuild`. A folder such as `.cache` is scanned once, not twice. The mutation triage below found both.
 
+**[NOTE]** One existing test changed with the rule: `test_bounded_file_reads` asserted that `evals/evals.json` follows
+a link out of its skill folder. It now asserts that a link inside the folder is followed and an outside link counts as
+missing. The skill reader still answers 400 for a linked document, now saying it is a link outside the folder.
+
 **[NOTE]** Mutation triage of the 2026-12-13 survivors: 346 of 482 in 28 functions of `scopes.py` and `store.py` are now
 caught, each run against its mutant twice. The other 136 are message text, SQL case or code with the same effect.
 

@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from . import paths, scopes
-from .documents import DISABLED_DOCUMENT, document_path, read_through_replace
+from .documents import DISABLED_DOCUMENT, document_path, has_document, read_through_replace
 from .errors import SkillNotFound, StoreError
 from .file_reads import FileTooLarge, file_revision, read_regular_file_with_stat
 from .frontmatter import MAX_DOCUMENT_CHARS, FrontmatterError, parse_frontmatter
@@ -51,13 +51,20 @@ def _line_count(text: str | None) -> int | None:
     return normalized.count("\n") + int(bool(normalized) and not normalized.endswith("\n"))
 
 
+def _missing_document_error(folder: Path) -> StoreError:
+    """A linked document that leaves its folder is refused (400); a missing one is not found (404)."""
+    if has_document(folder):
+        return StoreError("The selected skill document is a link to a file outside its skill folder.")
+    return SkillNotFound("The selected skill folder has no readable skill document.")
+
+
 def read_skill_view(scope: str, name: str, target_path: str) -> dict:
     """Text and body come from the same read."""
     folder = scopes.reader_directory(scope, name, target_path)
     try:
         found = read_through_replace(lambda: _selected_document(folder))
         if found is None:
-            raise SkillNotFound("The selected skill folder has no readable skill document.")
+            raise _missing_document_error(folder)
         document, folder_info, raw, opened = found
         text = raw.decode("utf-8")
     except FileTooLarge:
