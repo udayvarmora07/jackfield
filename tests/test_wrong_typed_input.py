@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from skillsmgr import ai, ai_budget, ai_explain, ai_port, ai_settings, conflicts, evals, source_update, tracking
+from skillsmgr import ai, ai_budget, ai_explain, ai_port, ai_settings, ai_transport, conflicts, evals, source_update, tracking
 from skillsmgr import backup_sync, registry, registry_provenance, review_artifacts, sidecar_binding, source_lock
 from skillsmgr.ai_errors import AiError
 from skillsmgr.catalog import CatalogError, update_tags
@@ -126,6 +126,14 @@ class WrongTypedChoiceTests(unittest.TestCase):
 
 
 class WrongTypedModelAnswerTests(unittest.TestCase):
+    def test_answer_text_that_is_not_text(self):
+        for value in (5, None, ["x"], {}):
+            with self.subTest(value=value):
+                blocks = [{"type": "text", "text": value}, {"type": "text", "text": "kept"}]
+                self.assertEqual(ai_transport._anthropic_text({"content": blocks})[0], "kept")
+                message = {"choices": [{"message": {"content": value}}]}
+                self.assertEqual(ai_transport.openai_text(message, {})[0], "")
+
     def test_unreadably_deep_answer(self):
         with self.assertRaisesRegex(AiError, "not JSON"):
             ai.extract_json(TOO_DEEP)
