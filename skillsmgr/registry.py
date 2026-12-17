@@ -19,6 +19,7 @@ from .atomic_io import mutation_lock
 from .sidecar_binding import MANAGER_SIDECARS, PROVENANCE_FILENAME
 from .file_reads import read_regular_file
 from .path_safety import fchmod_private
+from .report_text import is_printable_ascii_token
 from .review_artifacts import (
     encode_review,
     enforce_review_size,
@@ -498,6 +499,19 @@ def _env_token() -> str | None:
     return None
 
 
+def _checked_token(value: object) -> str | None:
+    """The token to send, stripped; refused before any header is built from it."""
+    stripped = value.strip() if isinstance(value, str) else ""
+    if value is not None and not stripped:
+        raise RegistryError("registry token is empty")
+    if value is not None and len(stripped) > 8192:
+        raise RegistryError("registry token is too long")
+    if value is not None and not is_printable_ascii_token(stripped):
+        raise RegistryError("registry token contains a line break, a space or a character "
+                            "that is not plain ASCII")
+    return stripped if value is not None else None
+
+
 class RegistryClient:
 
     def __init__(self, data_dir: str | Path | None = None, *, opener=None,
@@ -516,11 +530,7 @@ class RegistryClient:
         value = self._token
         if value is None:
             value = _env_token()
-        if value is not None and (not isinstance(value, str) or not value.strip()):
-            raise RegistryError("registry token is empty")
-        if value is not None and len(value) > 8192:
-            raise RegistryError("registry token is too long")
-        return value.strip() if isinstance(value, str) else value
+        return _checked_token(value)
 
     def _url(self, path: str, query: dict | None = None) -> str:
         if not path.startswith("/api/"):

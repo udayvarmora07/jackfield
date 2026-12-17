@@ -106,7 +106,19 @@ def _http_failure(exc: urllib.error.HTTPError) -> AiError | Transient:
     return error
 
 
+def _check_header_values(headers: dict) -> None:
+    """Refuse a header value http.client would reject, without echoing any of it.
+
+    ``post_once`` takes its headers from the caller, so a bad key reaching it
+    by a future path must fail here, before a request or connection is built.
+    """
+    for value in headers.values():
+        if not isinstance(value, str) or not value.isascii() or "\r" in value or "\n" in value:
+            raise AiError("a provider request header value is invalid", "ai-provider", 502)
+
+
 def post_once(url: str, headers: dict, body: dict, timeout: float) -> dict:
+    _check_header_values(headers)
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(url, data=data, method="POST",
                                      headers={**headers, "Content-Type": "application/json",

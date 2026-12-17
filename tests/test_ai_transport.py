@@ -163,6 +163,23 @@ class RetryTests(TransportBase):
         self.assertNotIn(SECRET, str(caught.exception))
 
 
+class BadHeaderValueTests(unittest.TestCase):
+    def test_a_bad_header_value_is_refused_without_a_connection_or_the_value(self):
+        for value in ("Bearer sk-fake-LEAKPARTA1\nLEAKPARTB2",
+                      "Bearer sk-fake-LEAKPARTA1…LEAKPARTB2"):
+            with self.subTest(value=value[:12]):
+                with patch.object(ai_transport._OPENER, "open",
+                                  side_effect=AssertionError("a connection was attempted")) as opener:
+                    with self.assertRaises(ai.AiError) as caught:
+                        ai_transport.post_once("https://example.invalid/v1/chat/completions",
+                                               {"Authorization": value}, {}, 1.0)
+                opener.assert_not_called()
+                for text in (str(caught.exception), repr(caught.exception)):
+                    self.assertNotIn(value, text)
+                    self.assertNotIn("LEAKPARTA1", text)
+                    self.assertNotIn("LEAKPARTB2", text)
+
+
 class ProviderResponseCleanupTests(unittest.TestCase):
     def test_closes_final_and_retryable_http_errors(self):
         for status, error_type in ((401, ai.AiError), (503, ai_transport.Transient)):
