@@ -17,6 +17,7 @@ from pathlib import Path
 
 from skillsmgr import context
 from skillsmgr import scopes
+from skillsmgr.errors import SkillNotFound
 from skillsmgr.store import StoreError, write_snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -198,6 +199,99 @@ class PeerLinkReadTests(PeerLinkCase):
         self.assertTrue(rows["demo"]["link_escape"])
         self.assertEqual("", rows["demo"]["body"])
         self.assertFalse(rows["demo"].get("link_followed", False))
+
+    def _document_link_skill(self, root: Path, filename: str) -> Path:
+        secret = self.home / "outside-secret-7391.md"
+        secret.parent.mkdir(parents=True, exist_ok=True)
+        secret.write_text(
+            "---\nname: demo\ndescription: outside-secret-description-7391\n---\noutside-secret-body-7391\n",
+            encoding="utf-8")
+        folder = root / "demo"
+        if folder.exists() or folder.is_symlink():
+            shutil.rmtree(folder)
+        folder.mkdir(parents=True)
+        self._symlink(secret, folder / filename)
+        return secret
+
+    def test_a_document_link_outside_an_agent_skill_is_degraded_and_never_read(self):
+        for filename in ("SKILL.md", "SKILL.md.disabled"):
+            with self.subTest(filename=filename):
+                root = self.home / ".claude" / "skills"
+                secret = self._document_link_skill(root, filename)
+
+                row = self._rows("claude-code")["demo"]
+                detail = scopes.get_skill("claude-code", "demo")
+                found = scopes.search_all("outside-secret", scope_id="claude-code")
+
+                for record in (row, detail):
+                    self.assertTrue(record["link_escape"])
+                    self.assertTrue(record["malformed"])
+                    self.assertEqual("", record["body"])
+                    self.assertEqual("", record["description"])
+                    self.assertIn("is a link to a file outside this skill's folder",
+                                  record["decode_error"])
+                    self.assertNotIn(str(secret), record["decode_error"])
+                    self.assertNotIn("outside-secret", json.dumps(record))
+                self.assertNotIn("outside-secret", json.dumps(found))
+                with self.assertRaises(SkillNotFound):
+                    scopes.get_raw("claude-code", "demo")
+
+    def test_a_document_link_outside_a_library_skill_is_degraded_and_never_read(self):
+        store = scopes.library_store()
+        store.init_db()
+        for filename in ("SKILL.md", "SKILL.md.disabled"):
+            with self.subTest(filename=filename):
+                secret = self._document_link_skill(store.skills_dir, filename)
+                store.resync()
+
+                rows = {row["name"]: row for row in store.list()}
+                detail = scopes.get_skill("global", "demo")
+                found = scopes.search_all("outside-secret", scope_id="global", store=store)
+
+                self.assertTrue(rows["demo"]["malformed"])
+                self.assertTrue(detail["malformed"])
+                for record in (rows["demo"], detail):
+                    self.assertEqual("", record.get("body") or "")
+                    self.assertEqual("", record["description"])
+                    self.assertNotIn(str(secret), str(record.get("decode_error", "")))
+                    self.assertNotIn("outside-secret", json.dumps(record))
+                self.assertNotIn("outside-secret", json.dumps(found))
+                with self.assertRaises(SkillNotFound):
+                    scopes.get_raw("global", "demo")
+
+    def test_a_document_link_inside_the_skill_folder_still_loads(self):
+        folder = self.home / ".claude" / "skills" / "demo"
+        folder.mkdir(parents=True)
+        (folder / "real-document.md").write_text(DOCUMENT, encoding="utf-8")
+        self._symlink(folder / "real-document.md", folder / "SKILL.md")
+
+        row = self._rows("claude-code")["demo"]
+
+        self.assertEqual("Demo skill", row["description"])
+        self.assertEqual("body", row["body"].strip())
+        self.assertFalse(row["malformed"])
+        self.assertFalse(row.get("link_escape", False))
+
+    def test_a_document_link_swapped_outside_is_not_served_from_the_cache(self):
+        from skillsmgr.loader import load_skill
+
+        folder = self.home / ".claude" / "skills" / "demo"
+        folder.mkdir(parents=True)
+        (folder / "real-document.md").write_text(DOCUMENT, encoding="utf-8")
+        self._symlink(folder / "real-document.md", folder / "SKILL.md")
+        self.assertEqual("body", load_skill(folder)["body"].strip())
+
+        secret = self.home / "outside-secret-7391.md"
+        secret.write_text(
+            "---\nname: demo\ndescription: outside-secret-description-7391\n---\noutside-secret-body-7391\n",
+            encoding="utf-8")
+        (folder / "SKILL.md").unlink()
+        self._symlink(secret, folder / "SKILL.md")
+
+        row = load_skill(folder)
+        self.assertTrue(row["link_escape"])
+        self.assertEqual("", row["body"])
+        self.assertNotIn("outside-secret", json.dumps(row))
 
 
 class PeerLinkWriteRefusalTests(PeerLinkCase):

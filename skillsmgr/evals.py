@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import tempfile
 import threading
 from contextlib import contextmanager
@@ -81,6 +82,33 @@ _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 def evals_file(skill_dir: Path) -> Path:
     return Path(skill_dir) / EVALS_DIRNAME / EVALS_FILENAME
+
+
+def is_contained_regular_file(skill_dir: Path, path: Path) -> bool:
+    """True when *path* is a regular file under *skill_dir* without leaving it through a link.
+
+    Every component below the skill folder is ``lstat``-ed; a link component
+    is resolved (only then) and must stay inside the skill folder's real path.
+    """
+    try:
+        relative = path.relative_to(skill_dir)
+        root = Path(skill_dir).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return False
+    current = Path(skill_dir)
+    mode = 0
+    for part in relative.parts:
+        current = current / part
+        try:
+            mode = current.lstat().st_mode
+        except OSError:
+            return False
+        if stat.S_ISLNK(mode) and not Path(os.path.realpath(current)).is_relative_to(root):
+            return False
+    try:
+        return stat.S_ISREG(current.stat().st_mode)
+    except OSError:
+        return False
 
 
 def workspace_for(data_dir: Path, name: str) -> Path:
@@ -251,7 +279,7 @@ def load_cases(skill_dir: Path) -> dict:
         "issues": [],
         "policy": EVAL_POLICY,
     }
-    if not path.is_file():
+    if not is_contained_regular_file(skill_dir, path):
         return report
     report["present"] = True
     try:
@@ -289,7 +317,8 @@ def load_cases(skill_dir: Path) -> dict:
             report["issues"].append({"level": "error", "message": f"case {index + 1}: duplicate id {normalized['id']!r}"})
             continue
         seen.add(normalized["id"])
-        missing = [entry for entry in normalized["files"] if not (Path(skill_dir) / entry).is_file()]
+        missing = [entry for entry in normalized["files"]
+                   if not is_contained_regular_file(skill_dir, Path(skill_dir) / entry)]
         if missing:
             report["issues"].append({
                 "level": "warning",
