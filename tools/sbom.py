@@ -3,8 +3,8 @@
 
 The package has no runtime dependencies, so its software bill of materials is
 the third-party code and fonts it bundles: the vendored Vue and markdown-it
-browser bundles (with the libraries markdown-it's bundle contains) and the IBM
-Plex font files. A generic scanner reads package manifests and finds none of
+browser bundles (with the libraries markdown-it's bundle contains), the Lucide
+icon shapes copied into the web UI and the IBM Plex font files. A generic scanner reads package manifests and finds none of
 them, so this script records the bytes as they ship in the wheel, checks that
 the sdist ships the same bytes, and refuses to describe a Vue or markdown-it
 bundle that differs from the reviewed upstream artifact (SEC-9).
@@ -172,6 +172,24 @@ def _markdown_it(members: dict[str, bytes]) -> dict:
     }
 
 
+def _lucide(members: dict[str, bytes]) -> dict:
+    """The icons are copied into the scripts and styles, so only their notice is a file of its own."""
+    notice = members.get(check_package_data.LUCIDE_NOTICES, b"")
+    # Lucide is ISC; the shapes it took from Feather stay MIT.
+    if b"ISC License" not in notice or b"The MIT License (MIT)" not in notice:
+        raise SbomError("wheel ships Lucide icons without their licence notice")
+    version = check_package_data.LUCIDE_VERSION
+    return {
+        "type": "library",
+        "bom-ref": f"pkg:npm/lucide-static@{version}",
+        "name": "lucide-static",
+        "version": version,
+        "purl": f"pkg:npm/lucide-static@{version}",
+        "licenses": _license("ISC") + _license("MIT"),
+        "properties": [{"name": "jackfield:path", "value": check_package_data.LUCIDE_NOTICES}],
+    }
+
+
 def _fonts(members: dict[str, bytes]) -> list[dict]:
     fonts = sorted(path for path in members if path.endswith(".woff2"))
     if not fonts:
@@ -202,13 +220,13 @@ def build_sbom(dist_dir: Path, *, source_date_epoch: str | None = None) -> dict:
             path for path in members if members[path] != sdist_members[path])
         raise SbomError(f"wheel and sdist bundle different bytes: {', '.join(differing[:5])}")
     known = {check_package_data.VUE_MEMBER, check_package_data.MARKDOWN_MEMBER,
-             check_package_data.MARKDOWN_NOTICES}
+             check_package_data.MARKDOWN_NOTICES, check_package_data.LUCIDE_NOTICES}
     unknown = sorted(path for path in members
                      if path.startswith(VENDOR) and path not in known)
     if unknown:
         raise SbomError(f"unrecognised vendored files need an SBOM entry: {', '.join(unknown)}")
     wheel_bytes, sdist_bytes = wheel.read_bytes(), sdist.read_bytes()
-    components = [_vue(members), _markdown_it(members), *_fonts(members)]
+    components = [_vue(members), _markdown_it(members), _lucide(members), *_fonts(members)]
     package_ref = f"pkg:pypi/{PROJECT}@{version}"
     serial = uuid.uuid5(_SERIAL_NAMESPACE, _sha256(wheel_bytes) + _sha256(sdist_bytes))
     metadata: dict = {

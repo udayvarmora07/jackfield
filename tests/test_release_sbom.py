@@ -29,7 +29,7 @@ def _bundled_files() -> dict[str, bytes]:
     return {
         path: (ROOT / path).read_bytes()
         for path in (check_package_data.VUE_MEMBER, check_package_data.MARKDOWN_MEMBER,
-                     check_package_data.MARKDOWN_NOTICES, _FONT, _OFL)
+                     check_package_data.MARKDOWN_NOTICES, check_package_data.LUCIDE_NOTICES, _FONT, _OFL)
     }
 
 
@@ -76,6 +76,28 @@ class ReleaseSbomTests(unittest.TestCase):
         self.assertEqual(font["licenses"], [{"license": {"id": "OFL-1.1"}}])
         self.assertEqual(bom["dependencies"][0]["dependsOn"], list(by_ref))
         self.assertNotIn("timestamp", bom["metadata"])
+
+    def test_the_lucide_version_is_the_one_the_web_ui_copied(self):
+        source = (ROOT / "skillsmgr/webui/ui-core.js").read_text(encoding="utf-8")
+        self.assertIn(f"Lucide {check_package_data.LUCIDE_VERSION} (ISC)", source)
+
+    def test_every_vendored_file_the_package_ships_is_described(self):
+        files = _bundled_files()
+        shipped = (ROOT / sbom.VENDOR).iterdir()
+        files.update({sbom.VENDOR + path.name: path.read_bytes() for path in shipped if path.is_file()})
+        _write_dist(self.dist, files)
+        bom = sbom.build_sbom(self.dist)  # an undescribed file is refused, which would stop a release
+        version = check_package_data.LUCIDE_VERSION
+        [lucide] = [c for c in bom["components"] if c["name"] == "lucide-static"]
+        self.assertEqual(lucide["bom-ref"], f"pkg:npm/lucide-static@{version}")
+        self.assertEqual([row["license"]["id"] for row in lucide["licenses"]], ["ISC", "MIT"])
+
+    def test_refuses_icons_without_their_licence(self):
+        files = _bundled_files()
+        files[check_package_data.LUCIDE_NOTICES] = b"nothing"
+        _write_dist(self.dist, files)
+        with self.assertRaisesRegex(sbom.SbomError, "Lucide"):
+            sbom.build_sbom(self.dist)
 
     def test_output_is_deterministic_and_dated_only_from_source_date_epoch(self):
         _write_dist(self.dist, _bundled_files())

@@ -35,7 +35,8 @@ WEBUI_ROOT = Path("skillsmgr") / "webui"
 VUE_MEMBER = "skillsmgr/webui/static/vendor/vue.global.prod.js"
 MARKDOWN_MEMBER = "skillsmgr/webui/static/vendor/markdown-it.umd.min.js"
 MARKDOWN_NOTICES = "skillsmgr/webui/static/vendor/markdown-it-LICENSES.txt"
-#: Lucide 1.91.0 (ISC) icon shapes are copied into the web UI; the licence notice must travel with them.
+#: Lucide (ISC) icon shapes are copied into the web UI; the licence notice must travel with them.
+LUCIDE_VERSION = "1.91.0"
 LUCIDE_NOTICES = "skillsmgr/webui/static/vendor/lucide-LICENSE.txt"
 MARKDOWN_SHA256 = "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e"
 EXAMPLES_ROOT = Path("skillsmgr") / "examples"
