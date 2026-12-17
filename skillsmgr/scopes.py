@@ -24,6 +24,7 @@ from .documents import (
     ACTIVE_DOCUMENT,
     DOCUMENT_NAMES,
     check_edit_target,
+    check_mutation_documents,
     document_path,
     document_text,
     edit_receipt,
@@ -447,7 +448,7 @@ def _global_row_path(name: str, resolved_root: Path):
     SCOPE-15: one invalid row name must not abort every aggregate listing.
     """
     try:
-        return str(path_safety.safe_skill_path_under(resolved_root, name))
+        return str(path_safety.contained_entry_under(resolved_root, name))
     except ValueError:
         return None
 
@@ -738,7 +739,7 @@ def _reader_directory(scope: Scope, name: str, target: Path) -> Path:
     root = root_discovery.resolved_root(scope)
     base = scope.base.absolute()
     if scope.id == "global":
-        folder = path_safety.safe_skill_path_under(root, name)
+        folder = path_safety.contained_entry_under(root, name)
         if folder == root or target not in (base / name, root / name, folder):
             raise ValueError("invalid library skill folder")
         return folder
@@ -813,12 +814,6 @@ def record_text(record: dict) -> str:
     """The text a token estimate covers: the document, else the stored body."""
     raw = document_text(Path(record["path"])) if record.get("path") else ""
     return raw or record.get("body") or ""
-
-
-def check_mutation_documents(skill_dir: Path) -> None:
-    for filename in DOCUMENT_NAMES:
-        if (skill_dir / filename).is_symlink():
-            raise StoreError("cannot mutate a symlinked skill document; replace the link with a regular file first")
 
 
 @contextmanager

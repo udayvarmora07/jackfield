@@ -30,7 +30,7 @@ from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
 from . import archive_plan
 from .path_safety import mkdir_private
-from .documents import ACTIVE_DOCUMENT, check_edit_target, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, skill_lock, toggle_document
+from .documents import ACTIVE_DOCUMENT, check_edit_target, check_mutation_documents, edit_receipt, has_document, read_skill_text_strict, reject_conflicting_documents, require_enabled_document, skill_lock, toggle_document
 from .read_flights import coalesced_read
 from .errors import (  # noqa: F401  (re-exported for compatibility)
     LockTimeoutError,
@@ -309,6 +309,12 @@ def _without_transaction_artifacts(entries: list[dict]) -> list[dict]:
     if not artifact_names:
         return entries
     return [entry for entry in entries if entry["name"] not in artifact_names]
+
+
+def _unique_scan_entries(entries: list[dict], husks: list[dict]) -> list[dict]:
+    """Keep one row per folder name, preferring the loader's row and its path."""
+    seen = {entry["name"] for entry in entries}
+    return entries + [husk for husk in husks if husk["name"] not in seen]
 
 
 @contextmanager
@@ -597,13 +603,13 @@ def _apply_import_skills(store: "Store", planned: list, force: bool, checked, gu
 
 
 def _safe_skill_path_under(resolved_root: Path, name: str) -> Path:
-    """``_safe_skill_path`` with the root already resolved.
+    """Named skill entry with the root already resolved.
 
     A scan resolves the root once: per-row resolving was a measurable share of
     the read path (docs/24 §D1).
     """
     try:
-        return path_safety.safe_skill_path_under(resolved_root, name)
+        return path_safety.contained_entry_under(resolved_root, name)
     except ValueError as exc:
         raise StoreError(str(exc)) from exc
 
@@ -612,7 +618,7 @@ def _observed_skill_path(
     skills_dir: Path, resolved_root: Path | None, name: str
 ) -> Path:
     if resolved_root is None:
-        return path_safety.require_safe_skill_path(skills_dir, name)
+        return path_safety.skill_entry(skills_dir, name)
     return _safe_skill_path_under(resolved_root, name)
 
 
@@ -855,7 +861,7 @@ class Store:
             raise StoreError(f"could not record history for '{name}': {exc}") from exc
 
     def _upsert_entry(self, name: str) -> dict:
-        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed")
         entry = self._load_skill(skill_dir)
@@ -888,7 +894,7 @@ class Store:
         # STORE-13: husks are collected here, not in loader.scan_dir, whose name
         # guard would misclassify the store's index-lock marker.
         entries = _without_transaction_artifacts(scan_dir(root))
-        entries.extend(self._husk_entries(root))
+        entries = _unique_scan_entries(entries, self._husk_entries(root))
         return sorted(
             entries, key=lambda item: (item["name"].lower(), item.get("path", ""))
         )
@@ -949,13 +955,13 @@ class Store:
                 added += outcome == "added"
                 updated += outcome == "updated"
             for row in conn.execute("SELECT name FROM skills WHERE status = 'active'"):
-                if row["name"] not in scanned:
+                if row["name"] not in scanned or scanned[row["name"]].get("document_missing"):
                     conn.execute("DELETE FROM skills WHERE name = ?", (row["name"],))
                     removed += 1
             # A 'trashed' row left by a lost restore/purge race has no copy to
             # reactivate it, so doctor() would report drift forever.
             for row in conn.execute("SELECT name FROM skills WHERE status = 'trashed'"):
-                if row["name"] in scanned or _has_trash_copy(self.trash_dir, row["name"]):
+                if _has_trash_copy(self.trash_dir, row["name"]):
                     continue
                 conn.execute("DELETE FROM skills WHERE name = ?", (row["name"],))
                 removed += 1
@@ -1050,7 +1056,7 @@ class Store:
         ``path`` is ``None`` when ``installed`` is false (an index row with no
         directory, STORE-10).
         """
-        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.skill_entry(self.skills_dir, name)
         rows = self._index_rows("SELECT * FROM skills WHERE name = ?", (name,))
         if not rows:
             raise SkillNotFound(f"skill '{name}' is not installed")
@@ -1116,7 +1122,7 @@ class Store:
 
     def _create_unlocked(self, name: str, description: str, **fields) -> dict:
         name, description = new_skill_fields(name, description, fields.get("compatibility"))
-        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
         if skill_dir.exists():
             raise StoreError(f"skill '{name}' already exists")
         # BUG-1: a first-ever mutation on a fresh data dir has no schema.
@@ -1184,7 +1190,7 @@ class Store:
                 f"frontmatter name {data['name']!r} does not match target name "
                 f"{chosen!r}; rename the skill first"
             )
-        path_safety.require_safe_skill_path(self.skills_dir, chosen)
+        path_safety.writable_skill_entry(self.skills_dir, chosen)
         # Checked before the lock: a source with both documents would lose one
         # at its next toggle (STORE-3).
         reject_conflicting_documents(source, chosen)
@@ -1199,7 +1205,7 @@ class Store:
             lock.release()
 
     def _add_unlocked(self, source: Path, chosen: str) -> dict:
-        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, chosen)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, chosen)
         if skill_dir.exists():
             raise StoreError(f"skill '{chosen}' already exists")
         self._init_db()
@@ -1219,7 +1225,8 @@ class Store:
         body: str | None = None,
         *, expected: tuple[str, str] | None = None,
     ) -> dict:
-        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        check_mutation_documents(skill_dir)
         with skill_and_index_locks(self.skills_dir, skill_dir):
             return self._edit_unlocked(
                 name,
@@ -1236,7 +1243,8 @@ class Store:
 
     def _edit_unlocked(self, name: str, *, expected: tuple[str, str] | None = None, **fields) -> dict:
         """Apply partial updates to a skill, preserving unknown frontmatter keys."""
-        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        check_mutation_documents(skill_dir)
         if not skill_dir.is_dir():
             raise SkillNotFound(f"skill '{name}' is not installed")
         md_file = require_enabled_document(skill_dir, name)
@@ -1273,13 +1281,13 @@ class Store:
             _diagnose(f"{label} rollback failed for {name!r}", rollback_exc)
 
     def remove(self, name: str, purge: bool = False) -> dict:
-        path_safety.require_safe_skill_path(self.skills_dir, name)
+        path_safety.writable_skill_entry(self.skills_dir, name)
         # Whole-directory moves must hold the same per-skill lock as writers, or
         # a writer can strand its temp file inside a trash copy (see atomic_io).
         return _with_index_lock(self.skills_dir, self._remove_unlocked, name, purge=purge)
 
     def _remove_unlocked(self, name: str, purge: bool = False, *, report_index_failure: bool = False) -> dict:
-        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
         if not skill_dir.is_dir():
             # A row may still record a trashed copy; removing it again would be
             # a silent no-op claiming success.
@@ -1352,9 +1360,11 @@ class Store:
                 expected: tuple[str, str] | None = None) -> dict:
         """Restore the selected trash entry (newest by default), or roll back a snapshot."""
         if snapshot is not None:
-            skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+            skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+            check_mutation_documents(skill_dir)
             content = read_snapshot(self.data_dir, "global", name, snapshot)
             with mutation_lock(index_lock_path(self.skills_dir)):
+                check_mutation_documents(skill_dir)
                 md_file = require_enabled_document(skill_dir, name)
                 current = begin_document_restore(
                     md_file, self.data_dir, "global", name, subject=f"skill '{name}'", expected=expected,
@@ -1371,7 +1381,7 @@ class Store:
                     self._roll_back_document(md_file, name, current, "snapshot")
                     raise
             return {"name": name, "snapshot": snapshot}
-        skill_dir = _named_skill_entry(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
         with (
             mutation_lock(index_lock_path(self.skills_dir)),
             mutation_lock(_trash_lock_dir(self.trash_dir)),
@@ -1404,12 +1414,14 @@ class Store:
         return self._toggle(name, enable=True)
 
     def _toggle(self, name: str, *, enable: bool) -> dict:
-        path_safety.require_safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        check_mutation_documents(skill_dir)
         _with_index_lock(self.skills_dir, self._toggle_unlocked, name, enable)
         return {"name": name, "disabled": not enable}
 
     def _toggle_unlocked(self, name: str, enable: bool) -> None:
-        skill_dir = path_safety.require_safe_skill_path(self.skills_dir, name)
+        skill_dir = path_safety.writable_skill_entry(self.skills_dir, name)
+        check_mutation_documents(skill_dir)
         toggle_document(skill_dir, name, enable=enable)
         try:
             _record_toggle(self, name, enable)

@@ -1572,7 +1572,6 @@
     "skillsmgr/scopes.py::_writable_dir": 8,
     "skillsmgr/scopes.py::base_agent_scopes": 1,
     "skillsmgr/scopes.py::builtin_agent_scopes": 1,
-    "skillsmgr/scopes.py::check_mutation_documents": 3,
     "skillsmgr/scopes.py::copy_skill_tree": 3,
     "skillsmgr/scopes.py::create_skill": 6,
     "skillsmgr/scopes.py::edit_skill": 6,
