@@ -7,9 +7,11 @@ Run:  python3 -m unittest discover -s tests -v
 """
 
 import contextlib
+import io
 import os
 import shutil
 import sqlite3
+import tarfile
 import tempfile
 import threading
 import unittest
@@ -666,3 +668,191 @@ class StoreMutationGapTests(IsolatedStoreTestCase):
         written = self.store.export(dest=dest)
         self.assertEqual(Path(written), dest.resolve())
         self.assertTrue(dest.is_file())
+
+
+class SecondMutationPassTests(IsolatedStoreTestCase):
+    """Survivors of the 2026-12-13 mutation run on store.py that changed behaviour."""
+
+    def _statuses(self):
+        with closing(sqlite3.connect(self.store.db_path)) as conn:
+            return dict(conn.execute("SELECT name, status FROM skills"))
+
+    def test_resync_keeps_a_trashed_row_while_its_copy_exists(self):
+        for name in ("kept", "lost"):
+            self.store.create(name, "A trashed skill")
+            self.store.remove(name)
+        for entry in self.store.trash_dir.iterdir():
+            if entry.name.startswith("lost-"):
+                shutil.rmtree(entry)
+        self.assertEqual(self.store.resync()["removed"], 1)
+        self.assertEqual(self._statuses(), {"kept": "trashed"})
+
+    def test_purging_the_trash_removes_its_index_rows_only(self):
+        self.store.create("live", "A live skill")
+        self.store.create("gone", "A trashed skill")
+        self.store.remove("gone")
+        self.assertEqual(len(self.store.purge_trash()["purged"]), 1)
+        self.assertEqual(self._statuses(), {"live": "active"})
+
+    def test_a_failed_snapshot_restore_puts_the_current_text_and_index_back(self):
+        self.store.create("demo", "First description", body="first")
+        self.store.edit("demo", description="Second description", body="second")
+        document = self.store.skills_dir / "demo" / "SKILL.md"
+        before = document.read_bytes()
+        [snapshot] = list_snapshots(self.store.data_dir, "global", "demo")
+        with mock.patch.object(Store, "_commit_history", side_effect=sqlite3.OperationalError("disk I/O error")):
+            with self.assertRaisesRegex(Exception, "disk I/O error"):
+                self.store.restore("demo", snapshot=snapshot)
+        self.assertEqual(document.read_bytes(), before)
+        with closing(sqlite3.connect(self.store.db_path)) as conn:
+            self.assertEqual(conn.execute("SELECT description FROM skills").fetchall(), [("Second description",)])
+
+    def test_a_snapshot_restore_keeps_the_text_it_replaced(self):
+        self.store.create("demo", "First description", body="first")
+        self.store.edit("demo", body="second")
+        [snapshot] = list_snapshots(self.store.data_dir, "global", "demo")
+        self.store.restore("demo", snapshot=snapshot)
+        [replaced] = set(list_snapshots(self.store.data_dir, "global", "demo")) - {snapshot}
+        self.assertIn("second", read_snapshot(self.store.data_dir, "global", "demo", replaced))
+
+    def test_one_stuck_or_recent_leftover_does_not_stop_the_sweep(self):
+        # Shallow paths are swept first, so each obstacle comes before work still to do.
+        data = self.store.data_dir
+        marker = atomic_io.STAGE_MARKER
+        stuck, recent, parent = (data / f".{name}{marker}" for name in ("stuck", "recent", "parent"))
+        last = data / "skills" / "group" / f".last{marker}"
+        for path in (stuck, recent, parent / f".child{marker}", last):
+            path.mkdir(parents=True)
+        now = recent.stat().st_mtime
+        sweep = store_module._sweep_abandoned_artifacts
+        self.assertEqual(sweep(data, now=now), ([], []), "a recent leftover may be in use")
+        later = now + store_module.TRANSACTION_ARTIFACT_GRACE_SECONDS + 60
+        os.utime(recent, (later, later))
+        real = shutil.rmtree
+
+        def rmtree(path, *args, **kwargs):
+            if Path(path) == stuck:
+                raise PermissionError("held open")
+            return real(path, *args, **kwargs)
+
+        with mock.patch.object(store_module.shutil, "rmtree", rmtree), contextlib.redirect_stderr(io.StringIO()):
+            cleared, failed = sweep(data, now=later)
+        self.assertEqual(cleared, [parent.name, str(last.relative_to(data))])
+        self.assertEqual(failed, [stuck.name])
+        self.assertTrue(recent.is_dir())
+
+    def test_resync_counts_every_change_and_passes_over_a_folder_without_a_document(self):
+        (self.store.skills_dir / "aaa-empty").mkdir()
+        for name in ("one", "two"):
+            folder = self.store.skills_dir / name
+            folder.mkdir()
+            (folder / "SKILL.md").write_text(_skill_body(name), encoding="utf-8")
+        self.assertEqual(self.store.resync(), {"added": 2, "updated": 0, "removed": 0})
+        for name in ("one", "two"):
+            shutil.rmtree(self.store.skills_dir / name)
+        self.assertEqual(self.store.resync(), {"added": 0, "updated": 0, "removed": 2})
+
+    def test_exports_named_in_the_same_second_all_survive(self):
+        self.store.create("demo", "A skill to export")
+        with mock.patch.object(store_module, "stamp", return_value="2026-12-17_00-00-00Z"):
+            names = [self.store.export().name for _ in range(4)]
+        stem = "export-2026-12-17_00-00-00Z"
+        self.assertEqual(names, [f"{stem}.tar.gz"] + [f"{stem}-{serial}.tar.gz" for serial in (1, 2, 3)])
+
+    def test_a_full_export_watches_every_folder_it_reads(self):
+        roots = store_module._export_roots(self.store, True)
+        self.assertEqual(roots[:3], (self.store.skills_dir, self.store.trash_dir, self.store.templates_dir))
+        self.assertEqual(len(roots), 4)
+
+    def test_a_full_export_leaves_out_a_template_that_is_a_link(self):
+        outside = Path(self._tmp.name) / "private.md"
+        outside.write_text("not a template\n")
+        self.store.templates_dir.mkdir(exist_ok=True)
+        (self.store.templates_dir / "real.md").write_text("a template\n")
+        try:
+            (self.store.templates_dir / "linked.md").symlink_to(outside)
+        except OSError:
+            self.skipTest("symlinks need extra privilege here")
+        archive = self.store.export(full=True)
+        with tarfile.open(archive) as tar:
+            names = [name for name in tar.getnames() if name.startswith("templates/")]
+        self.assertEqual(names, ["templates/real.md"])
+
+    def test_trash_copies_are_ordered_by_their_recorded_time(self):
+        order = ["demo-2026-01-01_00-00-00Z", "demo-2026-01-01_00-00-00Z-2", "demo-2026-01-02_00-00-00Z"]
+        paths = []
+        for index, name in enumerate(order):
+            path = self.store.trash_dir / name
+            path.mkdir(parents=True)
+            os.utime(path, (1000 - index, 1000 - index))  # modification times say the opposite
+            paths.append(path)
+        self.assertEqual(store_module._trash_oldest_first(paths[::-1], "demo"), paths)
+        # Without a recorded time, the modification time decides.
+        undated = [self.store.trash_dir / name for name in ("z-older", "a-newer")]
+        for index, path in enumerate(undated):
+            path.mkdir()
+            os.utime(path, (index, index))
+        self.assertEqual(store_module._trash_oldest_first(undated[::-1], "demo"), undated)
+
+
+class ReviewedImportDestinationTests(IsolatedStoreTestCase):
+    """A destination that changes between the plan check and the write is refused."""
+
+    def setUp(self):
+        super().setUp()
+        for name in ("alpha", "beta"):
+            self.store.create(name, "An archived skill", body="archived")
+        self.store.templates_dir.mkdir(exist_ok=True)
+        (self.store.templates_dir / "note.md").write_text("archived\n")
+        self.archive = self.store.export(dest=Path(self._tmp.name) / "out.tar.gz", full=True)
+        self.target = Store(data_dir=Path(self._tmp.name) / "target")
+        self.target.init_db()
+
+    def _change_before(self, function, change):
+        real = getattr(store_module, function)
+
+        def changed(*args, **kwargs):
+            change()
+            return real(*args, **kwargs)
+
+        return mock.patch.object(store_module, function, changed)
+
+    def test_a_library_skill_edited_after_the_check_is_kept_and_the_rest_load(self):
+        self.target.create("alpha", "An older skill", body="older")
+        document = self.target.skills_dir / "alpha" / "SKILL.md"
+        plan = self.target.import_(self.archive, force=True, preview=True)
+        with self._change_before("_apply_import_skills", lambda: document.write_text("edited meanwhile\n")):
+            result = self.target.import_(self.archive, force=True, plan_id=plan["plan_id"])
+        self.assertEqual(document.read_text(), "edited meanwhile\n")
+        self.assertEqual(result["imported"], ["beta"])
+        [skipped] = result["skipped"]
+        self.assertRegex(skipped, "^alpha: .*changed after review")
+
+    def test_a_template_edited_after_the_check_stops_the_full_restore(self):
+        self.target.templates_dir.mkdir(exist_ok=True)
+        template = self.target.templates_dir / "note.md"
+        template.write_text("older\n")
+        plan = self.target.import_(self.archive, force=True, full=True, preview=True)
+        with self._change_before("_restore_full_entries", lambda: template.write_text("edited meanwhile\n")):
+            with self.assertRaisesRegex(StoreError, "changed after review"):
+                self.target.import_(self.archive, force=True, full=True, plan_id=plan["plan_id"])
+        self.assertEqual(template.read_text(), "edited meanwhile\n")
+        self.assertEqual(self.target.list(), [])
+
+    def test_a_skipped_skill_does_not_stop_the_ones_after_it(self):
+        self.target.create("alpha", "An older skill", body="older")
+        plan = self.target.import_(self.archive, preview=True)
+        result = self.target.import_(self.archive, plan_id=plan["plan_id"])
+        self.assertEqual((result["imported"], result["skipped"]), (["beta"], ["alpha"]))
+
+    def test_a_skill_that_cannot_be_written_is_reported_and_the_rest_load(self):
+        real = store_module._archive.commit_staged_skill
+
+        def commit(source, dest, *args, **kwargs):
+            if dest.name == "alpha":
+                raise OSError("disk full")
+            return real(source, dest, *args, **kwargs)
+
+        with mock.patch.object(store_module._archive, "commit_staged_skill", commit):
+            result = self.target.import_(self.archive)
+        self.assertEqual((result["imported"], result["skipped"]), (["beta"], ["alpha: disk full"]))

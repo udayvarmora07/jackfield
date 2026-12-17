@@ -484,6 +484,57 @@ class PathSafetyMutationGapTests(unittest.TestCase):
         found = path_safety.peer_target(second / "skill", (first, second))
         self.assertEqual(found, (second, second / "skill"))
 
+    def test_a_peer_root_itself_does_not_hide_a_wider_peer_root(self):
+        from skillsmgr import path_safety
+
+        skill = self.root / "skill"
+        skill.mkdir()
+        self.assertEqual(path_safety.peer_target(skill, (skill, self.root)), (self.root, skill))
+        self.assertIsNone(path_safety.peer_target(skill, (skill,)))
+
+    def test_a_folder_created_by_someone_else_meanwhile_is_accepted(self):
+        from unittest import mock
+        from skillsmgr import path_safety
+
+        real = Path.mkdir
+
+        def lost_race(path, *args, **kwargs):
+            real(path, *args, **kwargs)
+            raise FileExistsError(path)
+
+        target = self.root / "a" / "b"
+        with mock.patch.object(Path, "mkdir", lost_race):
+            self.assertEqual(path_safety.mkdir_private(target), target)
+        self.assertTrue(target.is_dir())
+
+    @unittest.skipUnless(os.name == "posix" and os.geteuid() != 0, "POSIX ownership")
+    def test_a_root_owned_by_another_user_is_named_and_never_tightened(self):
+        from unittest import mock
+        from skillsmgr import path_safety
+
+        (self.root / "skills").mkdir()  # recognisably a data root
+        self.root.chmod(0o770)
+        with mock.patch.object(path_safety.os, "getuid", return_value=os.getuid() + 1):
+            with self.assertRaisesRegex(ValueError, f"unsafe data root: {self.root} is owned by another user$"):
+                path_safety.trusted_root(self.root)
+            # The parent check would refuse too; the root's own owner must be enough.
+            with mock.patch.object(path_safety, "trusted_root"):
+                self.assertIsNone(path_safety.tighten_private_root(self.root))
+        self.assertEqual(self.root.stat().st_mode & 0o777, 0o770)
+        with mock.patch.object(path_safety, "trusted_root"):
+            self.assertEqual(path_safety.tighten_private_root(self.root), self.root)
+            self.assertEqual(self.root.stat().st_mode & 0o777, 0o700)
+            self.assertIsNone(path_safety.tighten_private_root(self.root), "already private")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission bits")
+    def test_a_root_that_cannot_be_written_is_named(self):
+        from unittest import mock
+        from skillsmgr import path_safety
+
+        with mock.patch.object(path_safety.os, "access", return_value=False):
+            with self.assertRaisesRegex(ValueError, f"unsafe data root: {self.root} is not writable$"):
+                path_safety.trusted_root(self.root)
+
     @unittest.skipUnless(os.name == "posix", "POSIX permission bits")
     def test_a_world_writable_ancestor_without_the_sticky_bit_is_refused(self):
         from skillsmgr import path_safety

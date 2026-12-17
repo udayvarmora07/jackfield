@@ -155,6 +155,21 @@ class AgentScopeTrashTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(rows, [])
 
+    def test_a_listed_copy_reports_its_size_and_the_time_it_was_trashed(self):
+        entry = self.write_trash_entry(OLD_STAMP, "12345")
+        (entry / "notes").mkdir()
+        (entry / "notes" / "a.txt").write_bytes(b"1234567")
+        try:
+            (entry / "linked").symlink_to(self.home / "elsewhere")
+        except OSError:
+            pass  # Windows without the privilege: the sizes below still hold.
+        os.utime(entry, (1_700_000_000, 1_700_000_000))
+        [row] = scopes.scope_trash_list("agents")
+        self.assertEqual(row["size_bytes"], 12)
+        self.assertEqual(row["trashed_at"], "2026-11-07T10:00:00Z")
+        self.assertEqual(row["modified"], "2023-11-14T22:13:20Z")
+        self.assertNotIn("_copy", row)
+
     def test_unparseable_and_invalid_names_are_skipped(self):
         self.trash.mkdir(parents=True)
         self.write_trash_entry(OLD_STAMP, "valid\n")

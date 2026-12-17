@@ -155,7 +155,7 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
     def test_every_kind_of_skipped_target_leaves_the_next_one_to_sync(self):
         skipped_first = ["agents", "no-such-scope", "codex"]
         for scope_id in skipped_first:
-            with self.subTest(skipped=scope_id), tempfile.TemporaryDirectory():
+            with self.subTest(skipped=scope_id):
                 result = scopes.sync_skill("demo", "agents", [scope_id, "gemini"])
                 self.assertEqual(result["synced"], ["gemini"])
                 self.assertEqual([row["scope"] for row in result["skipped"]], [scope_id])
@@ -219,3 +219,86 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompanionComparisonTests(unittest.TestCase):
+    """What decides whether a replaced tree is deleted or kept in the trash."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.old, self.new = Path(tmp.name) / "old", Path(tmp.name) / "new"
+        for root in (self.old, self.new):
+            (root / "scripts").mkdir(parents=True)
+            (root / "SKILL.md").write_text(str(root))
+            (root / "scripts" / "run.sh").write_text("same\n")
+
+    def test_the_document_is_not_compared_but_files_after_it_are(self):
+        self.assertTrue(scopes._companions_survive(self.old, self.new))
+        (self.old / "zz-last.txt").write_text("only in the old copy\n")
+        self.assertFalse(scopes._companions_survive(self.old, self.new))
+
+    def test_a_retargeted_link_counts_as_a_change(self):
+        try:
+            (self.old / "link").symlink_to("scripts")
+            (self.new / "link").symlink_to("SKILL.md")
+        except OSError:
+            self.skipTest("symlinks need extra privilege here")
+        self.assertFalse(scopes._companions_survive(self.old, self.new))
+
+    def test_the_size_limit_covers_all_files_together(self):
+        for name in ("a", "b", "c"):
+            (self.old / name).write_bytes(b"12345678")
+        with mock.patch.object(scopes, "_MAX_SYNC_COMPANION_BYTES", 5 + 24):
+            self.assertEqual(len(scopes._companion_entries(self.old)), 5)
+        for limit in (5 + 23, 20):
+            with self.subTest(limit=limit), mock.patch.object(scopes, "_MAX_SYNC_COMPANION_BYTES", limit):
+                # Too much to compare: keep the replaced copy rather than guess.
+                self.assertFalse(scopes._companions_survive(self.old, self.new))
+
+    def test_the_entry_limit_is_exact(self):
+        with mock.patch.object(scopes, "_MAX_SYNC_COMPANION_ENTRIES", 2):
+            self.assertEqual(sorted(scopes._companion_entries(self.old)), ["scripts", "scripts/run.sh"])
+        with mock.patch.object(scopes, "_MAX_SYNC_COMPANION_ENTRIES", 1), self.assertRaises(ValueError):
+            scopes._companion_entries(self.old)
+
+    @unittest.skipUnless(os.name == "posix" and os.geteuid() != 0, "POSIX permission bits")
+    def test_an_unreadable_folder_keeps_the_replaced_copy(self):
+        (self.old / "scripts").chmod(0)
+        self.addCleanup((self.old / "scripts").chmod, 0o700)
+        with self.assertRaises(OSError):
+            scopes._companion_entries(self.old)
+
+
+class RecoveryOriginTests(unittest.TestCase):
+    """The recorded origin decides where a restore writes, so it must be exact."""
+
+    def origin(self, **changes):
+        record = {"version": 1, "scope": "codex", "name": "demo", "trash_name": "t", "relative": "group/demo"}
+        record.update(changes)
+        return scopes._origin_parts(json.dumps(record).encode(), "codex", "demo", "t")
+
+    def test_only_a_plain_relative_path_ending_in_the_name_is_accepted(self):
+        self.assertEqual(self.origin(), ["group", "demo"])
+        for relative in ("", "../demo", "./demo", "/demo", "group//demo", "group/other", "group\\demo",
+                         "a\\b/demo", None, 5, ["demo"]):
+            with self.subTest(relative=relative), self.assertRaises(ValueError):
+                self.origin(relative=relative)
+
+    def test_only_version_one_is_accepted(self):
+        for version in (2, True, "1", None, 1.0):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "invalid version"):
+                self.origin(version=version)
+        with self.assertRaisesRegex(ValueError, "invalid version"):
+            scopes._origin_parts(b"[]", "codex", "demo", "t")
+
+    def test_another_skills_origin_is_refused(self):
+        for changes in ({"scope": "agents"}, {"name": "other"}, {"trash_name": "u"}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "identity mismatch"):
+                self.origin(**changes)
+
+    def test_a_repeated_key_is_refused(self):
+        raw = (b'{"version": 1, "scope": "codex", "name": "demo", "trash_name": "t",'
+               b' "relative": "a/demo", "relative": "b/demo"}')
+        with self.assertRaises(ValueError):
+            scopes._origin_parts(raw, "codex", "demo", "t")
