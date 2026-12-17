@@ -132,6 +132,16 @@ class PeerLinkReadTests(PeerLinkCase):
         self.assertIn("Demo skill", raw)
         self.assertEqual(DOCUMENT.encode("utf-8"), (target / "SKILL.md").read_bytes())
 
+    def test_the_name_addressed_reader_directory_follows_a_peer_link(self):
+        target, link = self._peer_setup()
+        try:
+            folder = scopes.reader_directory("claude-code", "demo", str(link))
+        except Exception as exc:
+            self.fail(
+                f"reader_directory raised {type(exc).__name__}: {exc}"
+            )
+        self.assertEqual(folder, target.resolve())
+
     def test_a_link_outside_every_managed_root_keeps_the_escape_record(self):
         outside = self._skill(self.home / "elsewhere" / "demo")
         self._symlink(outside, self.home / ".claude" / "skills" / "demo")

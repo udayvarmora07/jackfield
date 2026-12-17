@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -21,7 +22,7 @@ from urllib.parse import quote
 
 from skillsmgr import context
 from skillsmgr import cli, scopes
-from skillsmgr.search import compile_wildcard, rank_results
+from skillsmgr.search import MAX_SEARCH_LENGTH, compile_wildcard, rank_results
 from skillsmgr.store import Store, StoreError
 from skillsmgr.webapp import WebAppServer
 
@@ -402,6 +403,230 @@ class RestSearchContractTests(SearchContractCase):
             "/api/skills?scope=all&q=" + quote("x" * 201),
             "search query too long",
         )
+
+
+class SearchRankedContractTests(SearchContractCase):
+    def test_search_ranked_accepts_a_query_at_the_maximum_length(self):
+        self.store.create("alpha", "Alpha skill")
+        term = "a" * MAX_SEARCH_LENGTH
+        try:
+            rows = scopes.search_ranked(term, scope_id="global")
+        except Exception as exc:
+            self.fail(f"search_ranked raised {type(exc).__name__}: {exc}")
+        self.assertEqual(rows, [])
+        with self.assertRaises(StoreError):
+            scopes.search_ranked("a" * (MAX_SEARCH_LENGTH + 1), scope_id="global")
+
+    def test_empty_query_returns_every_row_with_score_zero(self):
+        self.store.create("beta", "Beta skill")
+        self.store.create("alpha", "Alpha skill")
+        rows = scopes.search_ranked("", scope_id="global")
+        self.assertEqual(
+            [(row["name"], score) for row, score in rows],
+            [("alpha", 0), ("beta", 0)],
+        )
+
+    def test_ranking_ties_use_lowercase_name_order(self):
+        root = Path(scopes.scope_by_id("agents").base)
+        root.mkdir(parents=True)
+        for name in ("[", "a"):
+            folder = root / name
+            folder.mkdir()
+            (folder / "SKILL.md").write_text(
+                "---\nname: tie\ndescription: shared-tie-word\n---\nbody\n",
+                encoding="utf-8",
+            )
+        rows = scopes.search_ranked("shared-tie-word", scope_id="agents")
+        self.assertEqual(
+            [(row["name"], score) for row, score in rows],
+            [("[", 40), ("a", 40)],
+        )
+
+    def test_global_and_agent_rows_keep_the_documented_body_shape(self):
+        self.store.create(
+            "global-hit", "Global skill", body="search-needle in body"
+        )
+        scopes.create_skill(
+            "agents", "agent-hit", "Agent skill", body="search-needle in body"
+        )
+        global_rows = scopes.search_ranked("search-needle", scope_id="global")
+        self.assertEqual([row["name"] for row, _ in global_rows], ["global-hit"])
+        self.assertNotIn("body", global_rows[0][0])
+        agent_rows = scopes.search_ranked("search-needle", scope_id="agents")
+        self.assertEqual([row["name"] for row, _ in agent_rows], ["agent-hit"])
+        self.assertEqual(agent_rows[0][0].get("body"), "search-needle in body\n")
+
+    def test_search_ranked_reads_global_rows_from_the_given_store(self):
+        requested = Store(Path(self.tmp.name) / "requested")
+        requested.init_db()
+        requested.create("requested-only", "Requested needle skill")
+        other = Store(Path(self.tmp.name) / "other")
+        other.init_db()
+        other.create("wrong-only", "Other needle skill")
+        for scope_id in ("global", "all"):
+            with self.subTest(scope=scope_id):
+                with context.bound_store(other):
+                    rows = scopes.search_ranked(
+                        "needle", scope_id=scope_id, store=requested
+                    )
+                self.assertEqual(
+                    [row["name"] for row, _ in rows], ["requested-only"]
+                )
+
+
+class SearchAllContractTests(SearchContractCase):
+    def test_find_skill_defaults_to_all_scopes_and_accepts_empty_scope(self):
+        scopes.create_skill("agents", "only-agent", "Agent only skill")
+        for kwargs in ({}, {"scope_id": ""}):
+            with self.subTest(kwargs=kwargs):
+                try:
+                    record = scopes.find_skill("only-agent", **kwargs)
+                except Exception as exc:
+                    self.fail(
+                        f"find_skill('only-agent', {kwargs}) raised "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                self.assertEqual(record.get("scope"), "agents")
+                self.assertEqual(record.get("name"), "only-agent")
+
+    def test_search_all_reads_from_the_store_it_is_given(self):
+        requested = Store(Path(self.tmp.name) / "requested-all")
+        requested.init_db()
+        requested.create("requested-only", "Requested needle skill")
+        other = Store(Path(self.tmp.name) / "other-all")
+        other.init_db()
+        other.create("wrong-only", "Other needle skill")
+        with context.bound_store(other):
+            rows = scopes.search_all(
+                "needle", scope_id="global", store=requested
+            )
+        self.assertEqual([row["name"] for row in rows], ["requested-only"])
+
+    def _concurrent_search_pair(self, first, second):
+        original = scopes.search_ranked
+        entered = threading.Event()
+        release = threading.Event()
+        owner_called = []
+        results: dict = {}
+        errors: list = []
+
+        def blocked(*args, **kwargs):
+            if not owner_called:
+                owner_called.append(1)
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError("test did not release the first search")
+            return original(*args, **kwargs)
+
+        def run(key, call):
+            try:
+                results[key] = call()
+            except BaseException as exc:
+                errors.append((key, exc))
+
+        second_done = threading.Event()
+
+        def run_second():
+            try:
+                results["second"] = second()
+            except BaseException as exc:
+                errors.append(("second", exc))
+            finally:
+                second_done.set()
+
+        self.addCleanup(release.set)
+        with mock.patch.object(scopes, "search_ranked", side_effect=blocked):
+            first_thread = threading.Thread(target=run, args=("first", first))
+            first_thread.start()
+            second_thread = None
+            try:
+                self.assertTrue(entered.wait(5), "first search did not start")
+                second_thread = threading.Thread(target=run_second)
+                second_thread.start()
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline and not second_done.is_set():
+                    with scopes._SCOPE_READ_FLIGHTS_LOCK:
+                        joined = any(
+                            flight.get("waiters", 0)
+                            for flight in scopes._SCOPE_READ_FLIGHTS.values()
+                        )
+                    if joined:
+                        break
+                    time.sleep(0.005)
+            finally:
+                release.set()
+                first_thread.join(10)
+                if second_thread is not None:
+                    second_thread.join(10)
+        self.assertFalse(
+            first_thread.is_alive()
+            or (second_thread is not None and second_thread.is_alive()),
+            "search threads did not finish",
+        )
+        self.assertFalse(errors, errors)
+        return results["first"], results["second"]
+
+    def test_concurrent_searches_with_different_keys_stay_separate(self):
+        self.store.create("alpha-only", "Alpha skill", body="alpha-term")
+        self.store.create("beta-only", "Beta skill", body="beta-term")
+        self.store.create(
+            "global-hit", "Global skill", body="shared-scope-term"
+        )
+        scopes.create_skill(
+            "agents", "agent-hit", "Agent skill", body="shared-scope-term"
+        )
+        store_a = Store(Path(self.tmp.name) / "search-a")
+        store_a.init_db()
+        store_a.create("only-a", "needle-shared description")
+        store_b = Store(Path(self.tmp.name) / "search-b")
+        store_b.init_db()
+        store_b.create("only-b", "needle-shared description")
+        cases = (
+            (
+                "term",
+                lambda: scopes.search_all(
+                    "alpha-term", scope_id="global", store=self.store
+                ),
+                lambda: scopes.search_all(
+                    "beta-term", scope_id="global", store=self.store
+                ),
+                ["alpha-only"],
+                ["beta-only"],
+            ),
+            (
+                "data-root",
+                lambda: scopes.search_all(
+                    "needle-shared", scope_id="global", store=store_a
+                ),
+                lambda: scopes.search_all(
+                    "needle-shared", scope_id="global", store=store_b
+                ),
+                ["only-a"],
+                ["only-b"],
+            ),
+            (
+                "scope",
+                lambda: scopes.search_all(
+                    "shared-scope-term", scope_id="global", store=self.store
+                ),
+                lambda: scopes.search_all(
+                    "shared-scope-term", scope_id="agents", store=self.store
+                ),
+                ["global-hit"],
+                ["agent-hit"],
+            ),
+        )
+        for label, first_call, second_call, first_names, second_names in cases:
+            with self.subTest(key=label):
+                first, second = self._concurrent_search_pair(
+                    first_call, second_call
+                )
+                self.assertEqual(
+                    [row["name"] for row in first], first_names
+                )
+                self.assertEqual(
+                    [row["name"] for row in second], second_names
+                )
 
 
 if __name__ == "__main__":
