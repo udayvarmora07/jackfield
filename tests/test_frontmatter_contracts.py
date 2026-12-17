@@ -223,7 +223,9 @@ class FrontmatterFailureContractTests(unittest.TestCase):
         self.assertEqual(body, "")
 
     def test_malformed_block_mapping_is_clean_error(self):
-        self.assert_frontmatter_error("---\nname: valid\n  unexpectedly-indented\n---\nbody\n")
+        self.assert_frontmatter_error(
+            "---\nname: valid\n  unexpected: indentation\n---\nbody\n"
+        )
 
     def test_duplicate_keys_are_clean_errors(self):
         self.assert_frontmatter_error("---\nk: 1\nk: 2\n---\nbody\n")
