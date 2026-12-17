@@ -113,7 +113,7 @@ class LoadCasesTests(unittest.TestCase):
     def _symlink(self, target: Path, link: Path) -> None:
         link.parent.mkdir(parents=True, exist_ok=True)
         try:
-            link.symlink_to(target)
+            link.symlink_to(target, target_is_directory=target.is_dir())
         except (OSError, NotImplementedError) as exc:
             self.skipTest(f"symlinks are unavailable on this platform: {exc}")
 

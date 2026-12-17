@@ -1640,7 +1640,10 @@ class LinkedDocumentMutationTests(IsolatedStoreTestCase):
         else:
             self.assertEqual(outside.read_bytes(), outside_before)
         self.assertTrue(document.is_symlink())
-        self.assertEqual(Path(os.readlink(document)), Path(link_target))
+        expected = Path(link_target)
+        if not expected.is_absolute():
+            expected = skill_dir / expected
+        self.assertEqual(Path(os.path.realpath(document)), Path(os.path.realpath(expected)))
         for contents in self._snapshot_bytes(store).values():
             self.assertNotIn(b"OUTSIDE-SECRET", contents)
 
