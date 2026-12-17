@@ -538,5 +538,131 @@ class ObservedAtRefreshTests(ScopeReadCase):
         self.assertEqual("2026-10-05T18:00:07Z", second["observed_at"])
 
 
+class ScopeEntryAnnotationTests(ScopeReadCase):
+    def test_annotation_fills_defaults_skips_invalid_names_and_stamps_provenance(self):
+        scope = scopes.scope_by_id("gemini")
+        base = scope.base
+        base.mkdir(parents=True, exist_ok=True)
+        expected_path = Path(os.path.realpath(base)) / "demo"
+        entries = [
+            {"name": "bad name"},
+            {"name": "demo", "provenance": {"scope": None, "consumer": None}},
+        ]
+        try:
+            scopes._annotate_scope_entries(entries, scope, str(base.resolve()))
+        except Exception as exc:
+            self.fail(f"_annotate_scope_entries raised {type(exc).__name__}: {exc}")
+
+        row = entries[1]
+        self.assertEqual(row.get("scope"), "gemini")
+        self.assertEqual(row.get("scope_label"), "Gemini CLI")
+        self.assertEqual(row.get("path"), str(expected_path))
+        self.assertEqual(row.get("physical_root"), str(base.resolve()))
+        self.assertEqual(row.get("physical_path"), str(expected_path))
+        self.assertEqual(row.get("status"), "active")
+        self.assertEqual(row.get("tokens_pct"), 0)
+        self.assertEqual(row.get("chars"), 0)
+        self.assertEqual(row.get("root_availability"), "writable")
+        self.assertFalse(row.get("discovery_recursive"))
+        self.assertEqual(row.get("consumer"), "gemini")
+        provenance = row.get("provenance") or {}
+        self.assertEqual(provenance.get("scope"), "gemini")
+        self.assertEqual(provenance.get("consumer"), "gemini")
+
+
+class ReaderDirectorySelectionTests(ScopeReadCase):
+    def _symlink(self, target: Path, link: Path) -> None:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"symlinks are unavailable on this platform: {exc}")
+
+    def _reader(self, scope_id: str, name: str, target: Path) -> Path:
+        try:
+            return scopes.reader_directory(scope_id, name, str(target))
+        except Exception as exc:
+            self.fail(
+                f"reader_directory({scope_id!r}, {name!r}) raised "
+                f"{type(exc).__name__}: {exc}"
+            )
+
+    def _refused(self, scope_id: str, name: str, target: Path) -> None:
+        try:
+            result = scopes.reader_directory(scope_id, name, str(target))
+        except SkillNotFound:
+            return
+        except Exception as exc:
+            self.fail(
+                f"expected SkillNotFound, got {type(exc).__name__}: {exc}"
+            )
+        self.fail(f"expected SkillNotFound for {target!r}, got {result!r}")
+
+    def test_reader_directory_accepts_both_spellings_under_a_symlinked_root(self):
+        real = self.base / "dotfiles" / "gemini"
+        self._skill(real / "skills" / "demo", "demo")
+        self._symlink(real, self.home / ".gemini")
+        scope = scopes.scope_by_id("gemini")
+        expected = (real / "skills" / "demo").resolve()
+        self.assertEqual(self._reader("gemini", "demo", scope.base / "demo"), expected)
+        root = Path(os.path.realpath(scope.base))
+        self.assertEqual(self._reader("gemini", "demo", root / "demo"), expected)
+
+    def test_reader_directory_refuses_another_name_and_parent_segments(self):
+        base = self._flat_root("gemini")
+        self._skill(base / "demo", "demo")
+        self._skill(base / "other", "other")
+        self._refused("gemini", "demo", base / "other")
+
+        root = self._recursive_root("cursor")
+        self._skill(root / "nested-demo", "nested-demo")
+        (root / "sub").mkdir()
+        target = root / "sub" / ".." / "nested-demo"
+        self.assertIn("..", target.parts)
+        self._refused("cursor", "nested-demo", target)
+
+    def test_recursive_reader_refuses_a_nested_entry_below_a_directory_link(self):
+        root = self._recursive_root("cursor")
+        self._skill(root / "origin" / "nested", "nested")
+        (root / "safe").mkdir(parents=True)
+        self._symlink(root / "origin", root / "safe" / "linked")
+        target = root / "safe" / "linked" / "nested"
+        self._refused("cursor", "nested", target)
+
+    def test_non_commandcode_reader_may_descend_below_a_skill_folder(self):
+        root = self._recursive_root("cursor")
+        self._skill(root / "outer", "outer")
+        self._skill(root / "outer" / "inner", "inner")
+        target = root / "outer" / "inner"
+        expected = Path(os.path.realpath(target))
+        self.assertEqual(self._reader("cursor", "inner", target), expected)
+
+    def test_commandcode_reader_stops_below_an_existing_skill_document(self):
+        root = self._recursive_root("commandcode")
+        self._skill(root / "outer", "outer")
+        self._skill(root / "outer" / "inner", "inner")
+        self._refused("commandcode", "inner", root / "outer" / "inner")
+
+    def test_direct_symlink_entries_follow_recursive_and_consumer_rules(self):
+        for scope_id, allowed in (
+            ("gemini", True),
+            ("cursor", False),
+            ("commandcode", True),
+        ):
+            with self.subTest(scope=scope_id):
+                root = Path(scopes.scope_by_id(scope_id).base)
+                real = root / "real"
+                self._skill(real, "real")
+                link = root / "alias"
+                self._symlink(real, link)
+                if allowed:
+                    self.assertEqual(
+                        self._reader(scope_id, "alias", link),
+                        Path(os.path.realpath(real)),
+                    )
+                else:
+                    self._refused(scope_id, "alias", link)
+
+
 if __name__ == "__main__":
     unittest.main()

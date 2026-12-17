@@ -140,6 +140,32 @@ class ResolvedPathEquivalenceTests(ListPerfCase):
             scopes.physical_path_of(str(claude / "alias")),
         )
 
+    def test_memoised_shortcut_declines_spellings_it_cannot_answer(self):
+        self.seed()
+        claude = self.home / ".claude" / "skills"
+        memo: dict[str, str] = {}
+        for path in (
+            str(claude / "alpha") + os.sep + ".",
+            str(claude / "alpha") + os.sep + "..",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    os.path.realpath(path), scopes.physical_path_of(path, memo)
+                )
+        alias_document = claude / "alias" / "SKILL.md"
+        relative = os.path.relpath(alias_document, self.base)
+        self.assertEqual(
+            os.path.realpath(alias_document),
+            scopes.physical_path_of(relative, memo),
+        )
+        trap = self.base / "trap"
+        trap.mkdir()
+        elsewhere = self.home / "elsewhere" / "trap"
+        self.assertEqual(
+            os.path.realpath(elsewhere),
+            scopes.physical_path_of(str(elsewhere), memo),
+        )
+
     def test_a_memo_is_not_reused_across_scans(self):
         """The memo is per scan: a directory swapped for a link is seen next time."""
         self.seed()

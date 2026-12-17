@@ -15,6 +15,7 @@ from unittest import mock
 
 from skillsmgr import context
 from skillsmgr import scopes
+from skillsmgr import tokens
 from skillsmgr.store import SkillNotFound, StoreError
 
 
@@ -383,6 +384,175 @@ class TestGetRawUsesTheBoundStore(IsolatedScopeTestCase):
         context.set_active_store(bound)
         with self.assertRaises(SkillNotFound):
             scopes.get_raw("global", "ghost")
+
+
+class GetSkillDetailContracts(IsolatedScopeTestCase):
+    def _get_skill(self, scope_id: str, name: str) -> dict:
+        try:
+            return scopes.get_skill(scope_id, name)
+        except Exception as exc:
+            self.fail(f"get_skill({scope_id!r}, {name!r}) raised {type(exc).__name__}: {exc}")
+
+    def test_global_skill_detail_reports_measurements_and_frontmatter_split(self):
+        body = "# Rich\n\nA body line for tokens.\n"
+        self.store.create("rich", "Rich global skill", body=body)
+        folder = self.store.skills_dir / "rich"
+        text = (folder / "SKILL.md").read_text(encoding="utf-8")
+        expected = tokens.estimate(text)
+        body_tokens = tokens.estimate(body)["tokens"]
+        record = self._get_skill("global", "rich")
+        self.assertEqual(record.get("scope"), "global")
+        self.assertEqual(record.get("scope_label"), scopes.GLOBAL_LABEL)
+        self.assertEqual(record.get("tokens"), expected["tokens"])
+        self.assertEqual(record.get("tokens_method"), expected["method"])
+        self.assertEqual(record.get("tokens_pct"), expected["pct_window"])
+        self.assertEqual(record.get("chars"), expected["chars"])
+        self.assertEqual(record.get("lines"), expected["lines"])
+        self.assertEqual(record.get("body_tokens"), body_tokens)
+        self.assertEqual(
+            record.get("frontmatter_tokens"),
+            max(0, expected["tokens"] - body_tokens),
+        )
+
+        manual = self.store.skills_dir / "manual"
+        manual.mkdir()
+        manual_text = "---\nname: manual\ndescription: Manual skill\n---\n"
+        (manual / "SKILL.md").write_text(manual_text, encoding="utf-8")
+        self.store.resync()
+        manual_record = self._get_skill("global", "manual")
+        self.assertEqual(manual_record.get("body_tokens"), 0)
+        self.assertEqual(
+            manual_record.get("frontmatter_tokens"),
+            tokens.estimate(manual_text)["tokens"],
+        )
+        self.assertEqual(manual_record.get("lines"), tokens.estimate(manual_text)["lines"])
+
+        self.store.create("blank", "Blank document", body="")
+        (self.store.skills_dir / "blank" / "SKILL.md").write_text("", encoding="utf-8")
+        blank_record = self._get_skill("global", "blank")
+        self.assertEqual(blank_record.get("tokens"), 0)
+        self.assertEqual(blank_record.get("frontmatter_tokens"), 0)
+        self.assertEqual(blank_record.get("lines"), 0)
+
+    def test_agent_skill_detail_reports_fields_status_and_provenance(self):
+        body = "# Agent\n\nBody for tokens.\n"
+        created = scopes.create_skill(
+            "agents",
+            "rich",
+            "Use when testing.",
+            license="MIT",
+            category="dev",
+            version="2.0",
+            compatibility="Python 3.11+",
+            allowed_tools="Read, Grep",
+            body=body,
+        )
+        text = (Path(created["path"]) / "SKILL.md").read_text(encoding="utf-8")
+        expected = tokens.estimate(text)
+        body_tokens = tokens.estimate(body)["tokens"]
+
+        record = self._get_skill("agents", "rich")
+        self.assertEqual(record.get("scope"), "agents")
+        self.assertEqual(record.get("scope_label"), "Agents")
+        self.assertEqual(record.get("status"), "active")
+        self.assertEqual(record.get("name"), "rich")
+        self.assertEqual(record.get("description"), "Use when testing.")
+        self.assertEqual(record.get("license"), "MIT")
+        self.assertEqual(record.get("category"), "dev")
+        self.assertEqual(record.get("version"), "2.0")
+        self.assertEqual(record.get("compatibility"), "Python 3.11+")
+        self.assertEqual(record.get("allowed_tools"), "Read, Grep")
+        self.assertEqual(record.get("body"), body)
+        self.assertEqual(record.get("tokens"), expected["tokens"])
+        self.assertEqual(record.get("body_tokens"), body_tokens)
+        self.assertEqual(
+            record.get("frontmatter_tokens"),
+            max(0, expected["tokens"] - body_tokens),
+        )
+        self.assertEqual(record.get("lines"), expected["lines"])
+        self.assertEqual((record.get("provenance") or {}).get("scope"), "agents")
+        self.assertEqual(
+            (record.get("provenance") or {}).get("consumer"),
+            "shared-agent-skills",
+        )
+        self.assertIn("native_state", record)
+
+        scopes.create_skill("agents", "parked", "Parked skill")
+        scopes.toggle_skill("agents", "parked", enable=False)
+        parked = self._get_skill("agents", "parked")
+        self.assertEqual(parked.get("status"), "disabled")
+
+        scopes.create_skill("agents", "empty", "Empty skill")
+        empty_document = Path(scopes.scope_by_id("agents").base) / "empty" / "SKILL.md"
+        empty_document.write_text("", encoding="utf-8")
+        empty = self._get_skill("agents", "empty")
+        self.assertEqual(empty.get("tokens"), 0)
+        self.assertEqual(empty.get("body_tokens"), 0)
+        self.assertEqual(empty.get("frontmatter_tokens"), 0)
+        self.assertEqual(empty.get("lines"), 0)
+
+
+class ListScopesDescriptorContracts(IsolatedScopeTestCase):
+    def test_scope_descriptor_uses_records_and_reports_every_field(self):
+        base = Path(self._tmp.name) / ".agents" / "skills"
+        base.mkdir(parents=True)
+        records = [
+            {"name": "one", "scope": "agents", "tokens": 10},
+            {"name": "two", "scope": "agents", "tokens": 20},
+        ]
+        try:
+            descriptors = scopes.list_scopes(records=records)
+        except Exception as exc:
+            self.fail(f"list_scopes raised {type(exc).__name__}: {exc}")
+        agents = [row for row in descriptors if row.get("id") == "agents"]
+        self.assertEqual(len(agents), 1)
+        self.assertEqual(
+            agents[0],
+            {
+                "id": "agents",
+                "label": "Agents",
+                "formerly": "",
+                "path": str(base),
+                "physical_root": str(base.resolve()),
+                "kind": "agent",
+                "writable": True,
+                "availability": "writable",
+                "recursive": True,
+                "supported": True,
+                "consumer": "shared-agent-skills",
+                "exists": True,
+                "count": 2,
+                "tokens": 30,
+                "avg_tokens": 15,
+                "max_tokens": 20,
+            },
+        )
+
+
+class ProjectScopeDiscoveryContracts(IsolatedScopeTestCase):
+    def test_project_scopes_skip_uncounted_specs_and_keep_metadata(self):
+        project = Path(self._tmp.name) / "project"
+        (project / ".codex" / "skills").mkdir(parents=True)
+        specs = [
+            ("Project .claude", ".claude/skills", False, "claude-code"),
+            ("Project .codex", ".codex/skills", False, "codex"),
+        ]
+
+        class View:
+            def counts_project(self, consumer):
+                return consumer == "codex"
+
+        found = scopes._project_scopes(project, specs, View(), [], False)
+        self.assertEqual(len(found), 1)
+        scope = found[0]
+        self.assertEqual(scope.id, "project-codex")
+        self.assertEqual(scope.label, "Project .codex")
+        self.assertEqual(scope.base, project / ".codex" / "skills")
+        self.assertEqual(scope.kind, "project")
+        self.assertTrue(scope.writable)
+        self.assertFalse(scope.recursive)
+        self.assertTrue(scope.supported)
+        self.assertEqual(scope.consumer, "codex")
 
 
 if __name__ == "__main__":
