@@ -287,6 +287,8 @@ Edit a skill in the global store. All fields optional; partial update. Repeated 
 
 **[SPEC]** `edit` also **fails closed on an unparseable document**: when the existing frontmatter is malformed the command prints `error: cannot safely edit skill '<name>': its frontmatter is malformed (<reason>); repair it by hand first` and exits 1 with the file left byte-for-byte untouched. It no longer treats "no frontmatter parsed" as "no frontmatter present" and rewrite the document into a second block, which had silently discarded the original metadata (CLI-2, SCOPE-12). The same guard protects agent-scope edits through `scopes.edit_skill`.
 
+An edit that changes nothing does not write the file and keeps its original bytes. An edit to the body or another field keeps a plain multi-line scalar's folded value, which the dumper writes in its canonical form.
+
 ### `open NAME`
 Open the skill file in `$EDITOR` (falls back if unset). Global store only.
 

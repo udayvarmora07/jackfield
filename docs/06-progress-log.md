@@ -7,6 +7,30 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-18: Plain multi-line frontmatter scalars
+
+**[SPEC]** A plain YAML scalar in frontmatter may continue on following lines indented more than its
+key, starting either after `key:` or on the next line. Sneck folds those lines as YAML 1.2 does: single
+spaces between ordinary continuation lines, line breaks for blank lines, and leading and trailing
+whitespace removed. Comments before the value and a trailing comment on the last line are accepted.
+A comment line inside the scalar, `: ` or a trailing `:` in a continuation, a key-like continuation,
+tab indentation, and a continuation after a quoted or flow value are still rejected with
+`FrontmatterError`. Nested mappings and lists directly under a key keep their existing behavior, and
+tabs inside scalar content are preserved. This fixes the Prettier-wrapped form used by
+`vercel-react-native-skills`.
+
+**[NOTE]** A test changed with the rule: `test_malformed_block_mapping_is_clean_error` used
+`name: valid` followed by an indented line, which is now valid YAML plain folding. It uses a key-like
+continuation instead, which stays malformed.
+
+**[NOTE]** Edits keep the folded value when the body or another field changes, and a no-op edit
+leaves the file bytes unchanged. Compared with PyYAML 6.0.1 in a throwaway environment over 772
+generated documents: 293 agreed on value, 431 were rejected by both, and 48 differed. Of the
+differences, 12 were tabs in scalar content or after a colon, which YAML 1.2 allows and PyYAML
+rejects; 24 were Sneck's existing single-line leniency for invalid `: `, trailing `:`, or leading
+`- ` and `? ` values; and 12 were quoted or flow values on the next line, explicit `?` keys, or an
+indentless sequence, which Sneck's subset does not parse.
+
 ## 2026-12-17 — Links, keys and 131 code scanning alerts
 
 **[SPEC]** Every open code scanning alert has a verdict in @docs/67-code-scanning-triage-2026-12-17.md. Nothing was
