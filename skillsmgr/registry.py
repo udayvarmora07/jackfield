@@ -276,7 +276,7 @@ def _validate_review(value: object) -> dict:
     review_id = value.get("review_id")
     if not is_valid_review_id(review_id):
         raise RegistryError("registry review id is invalid")
-    if value.get("status") not in {"pending", "committed"}:
+    if value.get("status") not in ("pending", "committed"):
         raise RegistryError("registry review status is invalid")
     expiry = review_expiry(value)
     if expiry is None:

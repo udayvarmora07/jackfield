@@ -190,7 +190,7 @@ def _variant_name(name: str, suffix: str) -> str:
 
 def three_way_plan(base: dict, local: dict, remote: dict, *, strategy: str = "review") -> dict:
     """Plan conflict handling without choosing a destructive default."""
-    if strategy not in {"review", "keep-mine", "use-remote", "keep-both"}:
+    if strategy not in ("review", "keep-mine", "use-remote", "keep-both"):
         raise BackupSyncError("strategy must be review, keep-mine, use-remote, or keep-both")
     base_skills = _manifest_skills(base, "base")
     local_skills = _manifest_skills(local, "local")
@@ -435,7 +435,7 @@ def _validate_review(value: object) -> dict:
     review_id = value.get("review_id")
     if not is_valid_review_id(review_id):
         raise BackupSyncError("sync review id is invalid")
-    if value.get("status") not in {"pending", "committed"}:
+    if value.get("status") not in ("pending", "committed"):
         raise BackupSyncError("sync review status is invalid")
     expiry = review_expiry(value)
     if expiry is None or expiry <= time.time():

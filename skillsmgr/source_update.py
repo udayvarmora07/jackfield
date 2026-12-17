@@ -48,7 +48,8 @@ _SCOPE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _REVIEW_TTL = 24 * 60 * 60
 _MAX_REVIEW_BYTES = 2 * 1024 * 1024
 _SNAPSHOT_KEEP = 5
-_REVIEW_STATUSES = frozenset({"pending", "committed", "cancelled", "expired"})
+#: A tuple, not a set: a damaged file can hold an unhashable value here.
+_REVIEW_STATUSES = ("pending", "committed", "cancelled", "expired")
 
 
 class SourceUpdateError(StoreError):
