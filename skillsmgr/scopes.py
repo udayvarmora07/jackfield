@@ -718,7 +718,7 @@ def get_skill(scope_id: str, name: str) -> dict:
             entry["allowed_tools"] = data["allowed-tools"]
         entry["body_tokens"] = estimate(entry.get("body") or "")["tokens"]
         entry["frontmatter_tokens"] = max(0, (entry.get("tokens", 0) or 0) - entry["body_tokens"])
-        entry["lines"] = raw.count("\n") + 1 if raw else 0
+        entry["lines"] = estimate(raw)["lines"]
     except Exception as exc:
         _diagnose(f"scope detail enrichment failed for {scope_id!r}", exc)
     return _annotate_native_entries([entry], scope)[0]

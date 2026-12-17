@@ -1574,7 +1574,7 @@
     "skillsmgr/scopes.py::find_skill": 4,
     "skillsmgr/scopes.py::get_raw": 4,
     "skillsmgr/scopes.py::get_raw.read": 2,
-    "skillsmgr/scopes.py::get_skill": 12,
+    "skillsmgr/scopes.py::get_skill": 11,
     "skillsmgr/scopes.py::known_scopes": 3,
     "skillsmgr/scopes.py::library_store": 2,
     "skillsmgr/scopes.py::list_all": 1,

@@ -17,7 +17,7 @@ import stat
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import Generator, Iterator, Sequence
+from typing import Generator, Sequence
 
 from .agents import config_root
 from .atomic_io import atomic_write_text, mutation_lock, register_lock_root

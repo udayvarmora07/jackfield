@@ -221,6 +221,55 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class SkillDetailTests(unittest.TestCase):
+    """The same bytes give the same measurements wherever the copy is."""
+
+    FIELDS = {"license": "MIT", "category": "dev", "version": "2.0",
+              "compatibility": "Python 3.11+", "allowed_tools": "Read, Grep"}
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        patcher = mock.patch.dict(os.environ, {"HOME": tmp.name, "SKILLS_MANAGER_DATA": str(home / "data")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        store = scopes.Store()
+        store.init_db()
+        token = context.ACTIVE_STORE.set(store)
+        self.addCleanup(context.ACTIVE_STORE.reset, token)
+        for scope_id in ("global", "codex"):
+            scopes.create_skill(scope_id, "demo", "Use when testing.", body="# Demo\n\nline\n", **self.FIELDS)
+
+    def test_library_and_agent_copies_measure_alike(self):
+        library, agent = scopes.get_skill("global", "demo"), scopes.get_skill("codex", "demo")
+        text = (Path(agent["path"]) / "SKILL.md").read_text(encoding="utf-8")
+        for record in (library, agent):
+            with self.subTest(scope=record["scope"]):
+                self.assertEqual(record["lines"], len(text.splitlines()))
+                self.assertEqual(record["chars"], len(text))
+                self.assertGreater(record["body_tokens"], 0)
+                self.assertEqual(record["body_tokens"] + record["frontmatter_tokens"], record["tokens"])
+                self.assertEqual(record["status"], "active")
+                for field in ("license", "category", "version"):
+                    self.assertEqual(record[field], self.FIELDS[field])
+        self.assertEqual((library["scope"], library["scope_label"]), ("global", scopes.GLOBAL_LABEL))
+        self.assertEqual((agent["scope"], agent["scope_label"]), ("codex", "Codex"))
+        self.assertEqual(agent["provenance"]["scope"], "codex")
+        self.assertEqual(agent["provenance"]["consumer"], "codex")
+        self.assertEqual(agent["compatibility"], self.FIELDS["compatibility"])
+        self.assertEqual(agent["allowed_tools"], self.FIELDS["allowed_tools"])
+
+    def test_duplicates_carry_each_copys_own_values(self):
+        scopes.edit_skill("codex", "demo", description="Use when testing something else.")
+        [found] = [row for row in scopes.find_duplicates() if row["name"] == "demo"]
+        self.assertTrue(found["descriptions_differ"])
+        self.assertEqual([(row["scope"], row["scope_label"], row["description"]) for row in found["records"]],
+                         [("codex", "Codex", "Use when testing something else."),
+                          ("global", scopes.GLOBAL_LABEL, "Use when testing.")])
+        self.assertTrue(all(row["tokens"] > 0 for row in found["records"]))
+
+
 class CompanionComparisonTests(unittest.TestCase):
     """What decides whether a replaced tree is deleted or kept in the trash."""
 

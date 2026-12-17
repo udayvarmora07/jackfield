@@ -22,6 +22,9 @@ whose `text` is not text is ignored, as on the OpenAI path.
 `lucide-LICENSE.txt`, which the SBOM refused as unlisted, so the next release would have stopped there. A test now
 builds the SBOM from every vendored file the package ships.
 
+**[SPEC]** An agent copy's `lines` no longer counts the final newline as an extra line, so identical bytes report the same
+number in the Library and in an agent folder.
+
 **[NOTE]** The weekly Firefox run of 2026-12-16 hung until its 15-minute limit. Firefox never reports an outcome for some
 routed requests that a navigation cuts off (4 of 60 navigations in an isolated probe, 0 of 60 in Chromium), and the suite
 waited for one. `tools/e2e_v2/settle.cjs` now waits only for the new page's reads, with a limit, and a scenario without
