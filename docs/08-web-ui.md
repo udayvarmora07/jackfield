@@ -210,8 +210,12 @@ cover part of WCAG only. The screen-reader and perceptual review still require
 a person and remain unclaimed.
 
 The runner stops a browser suite that has not finished in fifteen minutes,
-including the full phone layout sweep. Individual scenario limits and performance
-budgets apply within that window.
+including the full phone layout sweep. Within that window a scenario with no
+result after four minutes is reported as failed by name and ends the run, since
+the shared page is no longer trustworthy. After each navigation the suite waits
+for the new page's API reads only (`tools/e2e_v2/settle.cjs`): Firefox never
+reports an outcome for some requests that a navigation cut off, so waiting for
+the previous page's reads could hang.
 
 **[NOTE]** For a computed-style comparison, collect a fresh baseline and
 candidate with the same snapshot harness revision, operating system, browser

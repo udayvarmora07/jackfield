@@ -5,6 +5,7 @@ const {execFileSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const {trackRequests} = require('./settle.cjs');
 const root = process.env.BROWSER_TEST_ROOT, base = process.env.BROWSER_TEST_BASE;
 if (!root || !base) throw Error('Use run.py to create a safe isolated fixture');
 if (new URL(base).hostname!=='127.0.0.1' || new URL(base).protocol!=='http:' || fs.readFileSync(path.join(root,'server-url.txt'),'utf8')!==base) throw Error('Use only the isolated loopback server started by run.py');
@@ -40,9 +41,25 @@ const AXE_ROUTES = [
   'tools/templates', 'tools/workspaces', 'tools/settings', 'settings', 'settings/tracking',
   'unknown-fixture',
 ];
+// Playwright protocol calls such as route() and evaluate() have no timeout of
+// their own, so one lost reply would use up the whole run without naming the
+// scenario. The slowest scenario takes about 75 seconds on a hosted runner.
+const SCENARIO_LIMIT_MS = 240000;
 let failed = 0, browser, currentTest;
 function record(name, status, detail='') { results.push({name, status, detail}); console.log(`${status} ${name}${detail ? ': '+detail : ''}`); }
-async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.includes(process.env.BROWSER_TEST_FILTER)) return; currentTest = name; try { await fn(); record(name, 'PASS'); } catch (e) { failed++; record(name, 'FAIL', String(e.message)); } }
+async function test(name, fn) {
+  if (process.env.BROWSER_TEST_FILTER && !name.includes(process.env.BROWSER_TEST_FILTER)) return;
+  currentTest = name;
+  // The stuck scenario may still hold the shared page, so later results would
+  // mean nothing: name it and stop.
+  const guard = setTimeout(() => {
+    record(name, 'FAIL', `No result after ${SCENARIO_LIMIT_MS / 1000} seconds; the suite stopped here`);
+    process.exit(1);
+  }, SCENARIO_LIMIT_MS);
+  try { await fn(); record(name, 'PASS'); }
+  catch (e) { failed++; record(name, 'FAIL', String(e.message)); }
+  finally { clearTimeout(guard); }
+}
 
 function trackCSS(browser) {
   assert(!process.env.BROWSER_TEST_FILTER, 'CSS coverage requires the complete browser suite');
@@ -209,14 +226,7 @@ async function takeStyleSnapshot(page, label) {
   async function go(route, target = page) {
     // Wait for fixture reads and the render they trigger. A fixed network
     // quiet period on each navigation adds up across the full route matrix.
-    const requests = new Set();
-    const start = request => {
-      if (request.url().startsWith(base + '/api/')) requests.add(request);
-    };
-    const finish = request => requests.delete(request);
-    target.on('request', start);
-    target.on('requestfinished', finish);
-    target.on('requestfailed', finish);
+    const requests = trackRequests(target, base + '/api/');
     try {
       // Set the pointer before navigation, never while inspecting the page.
       if (snapshotDir) await target.mouse.move(0, 0);
@@ -226,20 +236,16 @@ async function takeStyleSnapshot(page, label) {
       // set, so settle only after two consecutive passes with nothing in flight,
       // each separated by the two-animation-frame wait.
       for (let quiet = 0; quiet < 2;) {
-        await Promise.all([...requests].map(async request => (await request.response())?.finished()));
+        await requests.settled();
         await target.evaluate(async () => {
           await document.fonts.ready;
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         });
-        quiet = requests.size ? 0 : quiet + 1;
+        quiet = requests.pending.size ? 0 : quiet + 1;
       }
       if (route.startsWith('skill/')) await target.locator('.jf-reader-heading').waitFor();
       if (snapshotDir) await takeStyleSnapshot(target, route);
-    } finally {
-      target.off('request', start);
-      target.off('requestfinished', finish);
-      target.off('requestfailed', finish);
-    }
+    } finally { requests.stop(); }
   }
   async function theme(mode, explicit = false) {
     const rootElement = page.locator('html');
