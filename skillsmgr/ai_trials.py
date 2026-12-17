@@ -28,9 +28,9 @@ APPLICABLE = "Use these skill instructions when applicable:\n"
 
 
 class Trial(NamedTuple):
-    """One answer: ``trial`` counts from 1, ``index`` is the case's position."""
+    """One answer: ``trial`` counts from 1, ``case_index`` is the case's position."""
     trial: int
-    index: int
+    case_index: int
     variant: str
     output: str
     complete: bool  # non-empty and not cut off by the output cap

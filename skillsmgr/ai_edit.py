@@ -192,8 +192,8 @@ def _run_trials(run: AiRun, cases: list, documents: dict, trials: int) -> list:
                for label, document in documents.items()}
     rows = []
     for answer in ai_trials.run_trials(run, [case['prompt'] for case in cases], systems, trials):
-        grade = evals.grade_output(cases[answer.index], answer.output) if answer.complete else None
-        rows.append({'trial': answer.trial, 'case': answer.index, 'variant': answer.variant,
+        grade = evals.grade_output(cases[answer.case_index], answer.output) if answer.complete else None
+        rows.append({'trial': answer.trial, 'case': answer.case_index, 'variant': answer.variant,
                      'output': answer.output, 'complete': answer.complete, 'tokens': answer.tokens,
                      'grade': grade})
     return rows

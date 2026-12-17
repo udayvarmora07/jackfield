@@ -35,7 +35,7 @@ def new_review_id() -> str:
     return secrets.token_hex(16)
 
 
-def is_valid_review_id(review_id: object) -> bool:
+def is_valid_review_id(review_id: object) -> TypeGuard[str]:
     return isinstance(review_id, str) and REVIEW_ID_PATTERN.fullmatch(review_id) is not None
 
 

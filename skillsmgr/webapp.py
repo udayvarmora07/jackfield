@@ -84,7 +84,7 @@ def _install_preview_payload(data: dict, source: str, cmd_str: str,
     if not data.get("preview"):
         return payload
     description = data.get("description")
-    payload["registry"] = install.registry_bridge_plan(
+    registry_plan = install.registry_bridge_plan(
         source,
         runner=runner,
         scope=str(data.get("scope", "global") or "global"),
@@ -96,8 +96,9 @@ def _install_preview_payload(data: dict, source: str, cmd_str: str,
         description=description if isinstance(description, str) else None,
         content_hash=data.get("registry_hash") if isinstance(data.get("registry_hash"), str) else None,
     )
+    payload["registry"] = registry_plan
     # A registry skill id installs that skill from its source.
-    payload["command"] = payload["registry"]["install_command"]
+    payload["command"] = registry_plan["install_command"]
     return payload
 
 

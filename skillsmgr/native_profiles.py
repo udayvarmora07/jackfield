@@ -407,11 +407,11 @@ def undo_native(backup_id: str, data_dir: Path) -> dict:
         fd = _parent(project, record['agent'])
         try:
             name = _TARGETS[record['agent']][1]
-            current, info = _read_snapshot(fd, name)
-            current_mode = None if info is None else stat.S_IMODE(info.st_mode)
+            current, current_info = _read_snapshot(fd, name)
+            current_mode = None if current_info is None else stat.S_IMODE(current_info.st_mode)
             if _digest(current) != post_hash or current_mode != (mode if mode is not None else 0o600):
                 raise NativeProfileError('Settings changed after apply; undo refused.')
-            if post_file is not None and file_revision(info) != post_file:
+            if post_file is not None and file_revision(current_info) != post_file:
                 raise NativeProfileError('Settings file was replaced; undo refused.')
             if before is None:
                 # Recheck immediately before unlinking the new file.

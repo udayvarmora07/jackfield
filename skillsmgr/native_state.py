@@ -212,7 +212,7 @@ def glob_match(pattern: str, text: str) -> bool:
     return all(char == '*' for char in pattern[p:])
 
 
-def _prepare_rules(consumer: str, config: dict) -> tuple[str, object]:
+def _prepare_rules(consumer: str | None, config: dict) -> tuple[str, object]:
     if consumer == 'claude-code':
         rules = config.get('skillOverrides', {})
         allowed = _CLAUDE_VALUES
@@ -236,7 +236,7 @@ def _prepare_rules(consumer: str, config: dict) -> tuple[str, object]:
     return 'ok', rules
 
 
-def _match_rules(consumer: str, rules: str | dict | None, name: str) -> dict:
+def _match_rules(consumer: str | None, rules: str | dict | None, name: str) -> dict:
     if rules is None:
         return {}
     if isinstance(rules, str):
@@ -396,7 +396,7 @@ def _gemini_observation(name: str, prepared: list[dict]) -> dict:
     return result
 
 
-def observe_native_states(consumer: str, names: list[str], *, home: Path | None = None,
+def observe_native_states(consumer: str | None, names: list[str], *, home: Path | None = None,
                           project: Path | None = None) -> dict:
     if not names:
         return {}
@@ -429,7 +429,7 @@ def observe_native_states(consumer: str, names: list[str], *, home: Path | None 
         return dict(zip(names, states))
     else:
         reason = 'native settings observation is unsupported for this consumer'
-    prepared = []
+    prepared_sources = []
     for source, path in files:
         status, config = (_load_jsonc(path) if consumer == 'opencode' else _load(path))
         rules = None
@@ -440,11 +440,11 @@ def observe_native_states(consumer: str, names: list[str], *, home: Path | None 
                 status, rules = _prepare_commandcode(config)
             else:
                 status, rules = _prepare_rules(consumer, config)
-        prepared.append((source, status, rules))
-    return {name: _observation(consumer, name, reason, prepared) for name in names}
+        prepared_sources.append((source, status, rules))
+    return {name: _observation(consumer, name, reason, prepared_sources) for name in names}
 
 
-def _observation(consumer: str, name: str, reason: str, prepared: list) -> dict:
+def _observation(consumer: str | None, name: str, reason: str, prepared: list) -> dict:
     result: dict = {'consumer': consumer, 'effective_state': 'unknown', 'partial': True,
                     'sources': [], 'reason': reason}
     for source, status, rules in prepared:
@@ -789,7 +789,7 @@ def observe_codex_states(entries: list[tuple[str, Path | None]], *,
     return [_codex_observation(name, document, prepared) for name, document in entries]
 
 
-def observe_native_entries(consumer: str, entries: list[tuple[str, Path | None]], *,
+def observe_native_entries(consumer: str | None, entries: list[tuple[str, Path | None]], *,
                            home: Path | None = None, project: Path | None = None) -> list[dict]:
     """Rows align with *entries*."""
     if consumer == 'codex':

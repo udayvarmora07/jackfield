@@ -494,7 +494,7 @@ def scan_dir(
         keep_husk = include_husks or (
             len(relative_parts) == 1 and not name_is_addressable(relative_parts[0])
         )
-        observed_document = True
+        observed_document: bool | None = True
         if collector is not None and not recursive:
             try:
                 if not stat.S_ISDIR(named.stat().st_mode):

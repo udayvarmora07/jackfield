@@ -383,23 +383,24 @@ def _missing_lock(target: Path, kind: str) -> dict:
 unique_lock_object = unique_keys(lambda: LockfileError("duplicate JSON key in lockfile"))
 
 
-def _load_lock_document(target: Path, kind: str) -> tuple[dict | None, dict | None]:
-    """``(payload, invalid_record)``; exactly one is set."""
+def _load_lock_document(target: Path, kind: str) -> tuple[dict, dict | None]:
+    """``(payload, invalid_record)``; exactly one is set, and the payload is
+    empty when the invalid record is set."""
     try:
         raw = read_regular_file(target, MAX_LOCK_BYTES, follow_symlinks=False)
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_lock_object)
     except FileNotFoundError:
-        return None, _missing_lock(target, kind)
+        return {}, _missing_lock(target, kind)
     except SymlinkNotAllowed:
-        return None, _invalid(target, kind, "lockfile is a symlink")
+        return {}, _invalid(target, kind, "lockfile is a symlink")
     except NotRegularFile:
-        return None, _invalid(target, kind, "lock path is not a regular file")
+        return {}, _invalid(target, kind, "lock path is not a regular file")
     except FileTooLarge:
-        return None, _invalid(target, kind, f"lockfile exceeds {MAX_LOCK_BYTES} bytes")
+        return {}, _invalid(target, kind, f"lockfile exceeds {MAX_LOCK_BYTES} bytes")
     except (OSError, UnicodeError, ValueError, RecursionError) as exc:
-        return None, _invalid(target, kind, f"lockfile cannot be read: {exc}")
+        return {}, _invalid(target, kind, f"lockfile cannot be read: {exc}")
     if not isinstance(data, dict):
-        return None, _invalid(target, kind, "lockfile root is not an object")
+        return {}, _invalid(target, kind, "lockfile root is not an object")
     return data, None
 
 

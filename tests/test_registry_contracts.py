@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
-from skillsmgr import registry
+from skillsmgr import install, registry
+from skillsmgr.errors import StoreError
 
 
 def _files():
@@ -371,6 +372,15 @@ class RegistryClientTests(unittest.TestCase):
             drifted = load_skill(root)
             self.assertTrue(drifted["malformed"])
             self.assertIn("registry_provenance_error", drifted)
+
+
+class ReadRegistryTests(unittest.TestCase):
+    def test_unsupported_operation_is_refused(self):
+        for operation in ("fetch", "bogus"):
+            with self.subTest(operation=operation):
+                with self.assertRaises(StoreError) as caught:
+                    install.read_registry(object(), operation, {}, False)
+                self.assertIn("unsupported registry operation", str(caught.exception))
 
 
 class UrlPolicyTests(unittest.TestCase):

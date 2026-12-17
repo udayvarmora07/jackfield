@@ -377,7 +377,7 @@ def _duplicate_findings(records: list[dict]) -> list[dict]:
     for name in sorted(by_name, key=str.casefold):
         group = by_name[name]
         hashes = {record.get("content_hash") for record in group if record.get("content_hash")}
-        for content_hash in sorted(hashes):
+        for content_hash in sorted(hashes, key=str):
             identical = [item for item in group if item.get("content_hash") == content_hash]
             if len(identical) < 2:
                 continue
@@ -810,10 +810,14 @@ def _unavailable_signals() -> list[dict]:
     ]
 
 
+def _rank(ranks: dict[str, int], value: object, default: int) -> int:
+    return ranks.get(value if isinstance(value, str) else "", default)
+
+
 def _finding_sort_key(finding: dict) -> tuple[int, int, str, str]:
     return (
-        _SEVERITY_RANK.get(finding.get("severity"), 99),
-        _CATEGORY_RANK.get(finding.get("category"), _UNRANKED),
+        _rank(_SEVERITY_RANK, finding.get("severity"), 99),
+        _rank(_CATEGORY_RANK, finding.get("category"), _UNRANKED),
         str(finding.get("title", "")).casefold(),
         str(finding.get("id", "")),
     )

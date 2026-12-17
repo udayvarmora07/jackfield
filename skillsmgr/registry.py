@@ -581,9 +581,10 @@ class RegistryClient:
         path = self._cache_path(url, auth_scope)
         if path is None:
             return
+        cache_dir = path.parent
         try:
-            self.cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-            os.chmod(self.cache_dir, 0o700)
+            cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.chmod(cache_dir, 0o700)
             ttl = _cache_ttl(headers, default_ttl)
             value = {
                 "version": 1,
@@ -597,7 +598,7 @@ class RegistryClient:
             encoded = json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")
             if len(encoded) > MAX_CACHE_BYTES:
                 return
-            fd, temporary = tempfile.mkstemp(prefix=".registry-", suffix=".tmp", dir=self.cache_dir)
+            fd, temporary = tempfile.mkstemp(prefix=".registry-", suffix=".tmp", dir=cache_dir)
             try:
                 fchmod_private(fd)
                 with os.fdopen(fd, "wb") as stream:
