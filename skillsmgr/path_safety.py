@@ -243,19 +243,15 @@ def require_safe_skill_path(root: Path, name: str) -> Path:
 
 
 def is_link(path: Path) -> bool:
-    """True for a symbolic link or a directory junction."""
+    """True for a symbolic link or a directory junction, on Python 3.11 too."""
     try:
-        if path.is_symlink():
-            return True
+        info = path.lstat()
     except OSError:
         return False
-    is_junction = getattr(path, "is_junction", None)
-    if is_junction is None:
-        return False
-    try:
-        return bool(is_junction())
-    except OSError:
-        return False
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    return bool(reparse and getattr(info, "st_file_attributes", 0) & reparse)
 
 
 def skill_entry(root: Path, name: str) -> Path:

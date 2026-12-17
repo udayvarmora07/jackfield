@@ -549,3 +549,21 @@ class PathSafetyMutationGapTests(unittest.TestCase):
             path_safety.trusted_root(data)
         shared.chmod(0o1777)  # a sticky shared directory, like /tmp, is allowed above the root
         self.assertEqual(path_safety.trusted_root(data), data)
+
+
+class LinkDetectionTests(unittest.TestCase):
+    def test_reparse_point_is_a_link_even_without_is_junction(self):
+        import stat
+        from types import SimpleNamespace
+        from unittest import mock
+        from skillsmgr import path_safety
+
+        reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        junction = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=reparse)
+        with mock.patch.object(Path, "lstat", return_value=junction):
+            self.assertTrue(path_safety.is_link(Path("junction")))
+        folder = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0)
+        with mock.patch.object(Path, "lstat", return_value=folder):
+            self.assertFalse(path_safety.is_link(Path("folder")))
+        with mock.patch.object(Path, "lstat", side_effect=FileNotFoundError):
+            self.assertFalse(path_safety.is_link(Path("missing")))

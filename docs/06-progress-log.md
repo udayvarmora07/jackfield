@@ -14,7 +14,8 @@ dismissed on GitHub. Checking them found the first three problems below; all wer
 
 **[SPEC]** A Library entry that is a link is never changed through: `path_safety.writable_skill_entry` refuses create,
 add, edit, enable, disable, remove, purge and restore, and names the target. Before, they acted on the target, and
-purge deleted it. Import still skips such an entry. Agent scopes keep their own rule (SCOPE-3).
+purge deleted it. Import still skips such an entry. Agent scopes keep their own rule (SCOPE-3). Links are read from
+the entry's own `lstat`: a symbolic link, or a Windows reparse point such as a directory junction, on Python 3.11 too.
 
 **[SPEC]** A document that links out of its skill folder is not read (`documents.document_link_escapes`). The skill is a
 `link_escape` row with no text. Library edit, toggle and snapshot restore refuse any linked document, as agent scopes
