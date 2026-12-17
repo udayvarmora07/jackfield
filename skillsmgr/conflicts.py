@@ -125,6 +125,10 @@ def _tokens(text: str) -> frozenset:
     return frozenset(word for word in _WORD.findall(text.lower()) if word not in _STOP)
 
 
+def _outside_project(layer: str, path: Path, project: Path | None) -> bool:
+    return layer == "project" and (project is None or not path.resolve().is_relative_to(project))
+
+
 def _instruction_sources(project: Path | None, home: Path | None) -> tuple[list, list]:
     sources, unreadable = [], []
     files = [(agent, "user", home / relative) for agent, relative in USER_FILES] if home else []
@@ -134,7 +138,7 @@ def _instruction_sources(project: Path | None, home: Path | None) -> tuple[list,
         if not path.exists():
             continue
         try:
-            if layer == "project" and not path.resolve().is_relative_to(project):
+            if _outside_project(layer, path, project):
                 raise ValueError("links outside the project")
             text = file_reads.read_regular_file(path, MAX_FILE_BYTES).decode("utf-8")
         except (OSError, ValueError, UnicodeError, RuntimeError):

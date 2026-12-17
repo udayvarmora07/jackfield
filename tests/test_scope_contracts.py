@@ -161,6 +161,13 @@ class TestGlobalAndFlatAgentContracts(IsolatedScopeTestCase):
                 with self.assertRaises(StoreError):
                     scopes.search_all("x" * 201, scope_id=scope_id)
 
+    def test_safe_scope_skill_path_refuses_non_string_names(self):
+        scope = next(item for item in scopes.known_scopes() if item.id == "agents")
+        for name in (None, 123):
+            with self.subTest(name=name):
+                with self.assertRaises(StoreError):
+                    scopes.safe_scope_skill_path(scope, name)
+
 
 class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
     def test_disabled_and_malformed_agent_instances_are_observable(self):

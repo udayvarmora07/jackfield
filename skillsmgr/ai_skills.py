@@ -114,7 +114,7 @@ def _trigger_prompts(data_dir: Path, run: AiRun, listing: dict, payload: dict) -
                             near_misses=payload.get("near_misses") or 0), "generated"
 
 
-def _saved_trigger_prompts(data_dir: Path, listing: dict, strict: bool) -> list:
+def _saved_trigger_prompts(data_dir: Path, listing: dict, strict: object) -> list:
     names = {e["name"] for e in listing["entries"]}
     saved = read_prompt_set(data_dir, listing["scope"])["prompts"]
     if not strict:

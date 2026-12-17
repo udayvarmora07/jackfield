@@ -105,7 +105,8 @@ def capture(path: Path) -> tuple[dict, dict, str]:
     try:
         fd = open_directory(path)
         try:
-            files, directories = {}, {'': stat.S_IMODE(os.fstat(fd).st_mode) & 0o777}
+            files: dict[str, tuple[bytes, int]] = {}
+            directories = {'': stat.S_IMODE(os.fstat(fd).st_mode) & 0o777}
             _walk(fd, '', files, directories, [0])
         finally:
             os.close(fd)

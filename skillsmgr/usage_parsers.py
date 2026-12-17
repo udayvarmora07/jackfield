@@ -193,7 +193,9 @@ def events(agent: str, row: dict, *, home: Path | None = None) -> list[Event]:
         for part in parts:
             if isinstance(part, dict):
                 reduced = dict(row)
-                reduced["message"] = dict(message if isinstance(message, dict) else row, **{key: [part]})
+                reduced_message = dict(message if isinstance(message, dict) else row)
+                reduced_message[key] = [part]
+                reduced["message"] = reduced_message
                 found = _event(agent, reduced, home=home)
                 if found:
                     found_events.append(found)

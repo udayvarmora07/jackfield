@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from typing import TypeGuard
 
 from .ai import MAX_OUTPUT_TOKENS, AiRun, untrusted_block
 from .ai_errors import AiError
@@ -25,7 +26,7 @@ def _printable(value: str) -> str:
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", value).strip()
 
 
-def usable_prompt(text) -> bool:
+def usable_prompt(text: object) -> TypeGuard[str]:
     """True for a generated prompt :func:`clean_text` will accept."""
     return isinstance(text, str) and bool(_printable(text))
 

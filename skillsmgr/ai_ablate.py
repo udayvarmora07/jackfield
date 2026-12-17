@@ -50,10 +50,10 @@ def sections(body: str) -> list[dict]:
             heads.append((offset, len(title.group(1)), title.group(2).strip(), number))
         offset += len(line)
     rows = []
-    for index, (start, level, heading, line) in enumerate(heads):
+    for index, (start, level, heading, line_number) in enumerate(heads):
         end = next((other[0] for other in heads[index + 1:] if other[1] <= level), len(body))
         text = body[start:end]
-        rows.append({'index': index, 'heading': heading[:200], 'level': level, 'line': line,
+        rows.append({'index': index, 'heading': heading[:200], 'level': level, 'line': line_number,
                      'start': start, 'end': end, 'chars': len(text), 'tokens': count_tokens(text)[0]})
     return rows
 
@@ -68,8 +68,8 @@ def _chosen(listed: list, value):
     return listed[bounded_int(value, 0, len(listed) - 1, 'choose one of the listed sections')]
 
 
-def _library_skill(store, name) -> tuple[dict, skill_tree.Capture, str]:
-    skill_dir = ai_evals.eval_skill_dir(store, name)
+def _library_skill(store, name) -> tuple[dict, skill_tree.Capture, str, str]:
+    skill_dir, name = ai_evals.eval_skill_dir(store, name)
     try:
         target = source_update.resolve_target(store.data_dir, name, 'global', skill_dir)
     except (source_update.SourceUpdateError, TypeError, ValueError) as exc:
@@ -77,14 +77,14 @@ def _library_skill(store, name) -> tuple[dict, skill_tree.Capture, str]:
     if target['disabled']:
         raise AiError('turn this skill on before testing it', 'ai-input')
     cap, body = skill_tree.capture_skill(target)
-    return target, cap, body
+    return target, cap, body, name
 
 
 def _calls(run: AiRun, cases: list, prompts: dict, documents: dict, trials: int) -> list:
     systems = {label: ai_trials.system_for(document) for label, document in documents.items()}
     rows = []
     for answer in ai_trials.run_trials(run, [prompts[case['id']] for case in cases], systems, trials):
-        case = cases[answer.index]
+        case = cases[answer.case_index]
         grade = evals.grade_output(case, answer.output) if answer.complete else None
         rows.append(trial_stats.observation(case['id'], answer.variant, answer.trial, grade, answer.tokens))
     return rows
@@ -247,7 +247,7 @@ def _previous_row(old: dict, name: str, section, digest: str) -> dict | None:
 def ablate(store, payload: dict) -> dict:
     """Estimate or run one ablation; a section removal is staged for review."""
     name = payload.get('name')
-    target, cap, body = _library_skill(store, name)
+    target, cap, body, name = _library_skill(store, name)
     prefix, digest = cap.prefix, cap.digest
     listed = sections(body)
     section = _chosen(listed, payload.get('section'))

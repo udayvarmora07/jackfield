@@ -660,6 +660,18 @@ def _real_dir(path: Path) -> Path | None:
         return None
 
 
+def _own_folders(project: Path, inside: Path) -> list[Path]:
+    folders: list[Path] = []
+    for agent in agents.AGENTS.values():
+        folder_name = agent.project_dir
+        if folder_name is None:
+            continue
+        folder = _real_dir(project / folder_name / "skills")
+        if folder is not None and folder.is_relative_to(inside):
+            folders.append(folder)
+    return folders
+
+
 def _link_roots(project: Path | None) -> tuple[Path, ...]:
     """Folders a linked skill may point into and still be read (SCOPE-2).
 
@@ -670,9 +682,8 @@ def _link_roots(project: Path | None) -> tuple[Path, ...]:
     managed = scopes.known_scopes() + scopes.builtin_agent_scopes()
     found = [_real_dir(scope.base) for scope in managed if scope.id != "global" and scope.kind != "project"]
     inside = _real_dir(project) if project is not None else None
-    if inside is not None:
-        own = (_real_dir(project / agent.project_dir / "skills") for agent in agents.AGENTS.values() if agent.project_dir)
-        found += [folder for folder in own if folder is not None and folder.is_relative_to(inside)]
+    if inside is not None and project is not None:
+        found += _own_folders(project, inside)
     return tuple(dict.fromkeys(folder for folder in found if folder is not None))
 
 

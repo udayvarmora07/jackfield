@@ -34,12 +34,12 @@ MAX_CASES_PER_RUN = 20
 MAX_INPUT_FILE_CHARS = 8_000
 
 
-def eval_skill_dir(store, name: str) -> Path:
-    validate_skill_name(name if isinstance(name, str) else "")
+def eval_skill_dir(store, name: object) -> tuple[Path, str]:
+    name = validate_skill_name(name if isinstance(name, str) else "")
     directory = contained_path(store.skills_dir, name)
     if not directory.is_dir():
         raise AiError(f"{name!r} is not in your library; evals run on library skills", "ai-input")
-    return directory
+    return directory, name
 
 
 def case_limit(payload: dict):
@@ -88,7 +88,7 @@ def _by_trial(cases: list, answers: list, trials: int) -> list:
     runs: list[list] = [[] for _ in range(trials)]
     for answer in answers:
         runs[answer.trial - 1].append({
-            "case": cases[answer.index]["id"], "variant": answer.variant, "output": answer.output,
+            "case": cases[answer.case_index]["id"], "variant": answer.variant, "output": answer.output,
             "duration_ms": answer.duration_ms, "tokens": answer.tokens})
     return runs
 
@@ -125,7 +125,7 @@ def run_evals(store, payload: dict) -> dict:
     """
     name = payload.get("name")
     trials = trial_count(payload.get("trials"))
-    skill_dir = eval_skill_dir(store, name)
+    skill_dir, name = eval_skill_dir(store, name)
     cases = eval_cases(skill_dir, case_limit(payload))
     body = (skill_dir / "SKILL.md").read_text(encoding="utf-8", errors="replace") \
         if (skill_dir / "SKILL.md").is_file() else ""

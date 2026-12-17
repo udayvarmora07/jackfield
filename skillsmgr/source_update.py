@@ -93,13 +93,13 @@ def _root(data_dir: Path, name: str) -> Path:
     return path
 
 
-def _valid_review_id(review_id: str) -> str:
+def _valid_review_id(review_id: object) -> str:
     if not is_valid_review_id(review_id):
         raise SourceUpdateError("invalid-review-id", "review id must be 32 lowercase hexadecimal characters")
     return review_id
 
 
-def _valid_scope(scope: str) -> str:
+def _valid_scope(scope: object) -> str:
     if not isinstance(scope, str) or scope == "all" or not _SCOPE_ID_RE.fullmatch(scope):
         raise SourceUpdateError("target-not-found", "a concrete writable scope is required")
     return scope
@@ -264,9 +264,9 @@ def _target_record(record: dict, scope: str, name: str, ambiguous: bool) -> dict
     }
 
 
-def resolve_target(data_dir: Path, name: str, scope: str, target_path: str | Path | None) -> dict:
+def resolve_target(data_dir: Path, name: object, scope: object, target_path: str | Path | None) -> dict:
     try:
-        validate_skill_name(name)
+        name = validate_skill_name(name)
     except ValueError as exc:
         raise SourceUpdateError("target-not-found", "the requested skill name is not addressable") from exc
     scope = _valid_scope(scope)
@@ -705,7 +705,7 @@ def prepare_snapshot_update(
     )
 
 
-def read_update_review(data_dir: str | Path, review_id: str) -> dict:
+def read_update_review(data_dir: str | Path, review_id: object) -> dict:
     data = data_path(data_dir)
     directory, record = load_record(data, _valid_review_id(review_id))
     if record["status"] == "pending" and _expired(record):

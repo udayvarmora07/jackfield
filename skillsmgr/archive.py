@@ -335,7 +335,7 @@ def open_tar(path: Path):
     reader = _BoundedReader(raw, MAX_ARCHIVE_DECOMPRESSED_BYTES)
     try:
         try:
-            tar = tarfile.open(fileobj=reader, mode="r:", tarinfo=_BoundedTarInfo)  # type: ignore[arg-type]
+            tar = tarfile.open(fileobj=reader, mode="r:", tarinfo=_BoundedTarInfo)  # type: ignore[call-overload]
         except _TAR_DECOMPRESSION_ERRORS as exc:
             raise ArchiveError(f"invalid archive: {exc}") from exc
         with tar:

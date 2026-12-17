@@ -628,7 +628,7 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
         preserve_backup = False
         try:
             for result, run in zip(scored["runs"], normalized):
-                slug = slug_by_id.get(run["case"])
+                slug = slug_by_id[run["case"]]
                 target = variant_dir(stage_root, iteration, slug, run["variant"])
                 output_path = target / OUTPUTS_DIRNAME / OUTPUT_FILENAME
                 atomic_write_text(output_path, run["output"])

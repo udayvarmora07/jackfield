@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from typing import NamedTuple
 
+from .errors import StoreError
+
 UNDOCUMENTED_RELOAD = "reload behavior is undocumented"
 
 
@@ -78,13 +80,22 @@ def reload_note(agent: str) -> str:
     return AGENTS.get(agent, Agent()).reload
 
 
+def _agent_config(agent: str) -> tuple[str, str]:
+    entry = AGENTS.get(agent)
+    if entry is None:
+        raise StoreError(f"unknown agent {agent!r}")
+    if entry.config_root is None:
+        raise StoreError(f"agent {agent!r} has no config root")
+    return entry.config_root
+
+
 def config_root(agent: str, home: Path, *, blank_is_unset: bool = False) -> Path:
     """The agent's config folder: its environment variable, else ``home/<default>``.
 
     ``blank_is_unset``: usage scanning takes an empty value as the current
     directory, settings observation ignores it.
     """
-    variable, default = AGENTS[agent].config_root
+    variable, default = _agent_config(agent)
     if blank_is_unset:
         value = (os.environ.get(variable) or "").strip()
         return Path(value).expanduser() if value else home / default

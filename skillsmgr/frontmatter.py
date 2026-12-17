@@ -665,7 +665,7 @@ class _Parser:
                     if i + 1 >= n or s[i + 1] in " \t":
                         return self._clean_key(s[:i]), s[i + 1 :].lstrip(), True
             i += 1
-        return None, None, False
+        return None, "", False
 
     def _looks_like_key(self, s: str) -> bool:
         _, _, ok = self._split_key(s)

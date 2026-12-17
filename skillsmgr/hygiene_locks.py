@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from . import lockfiles, paths, source_lock
 from .hygiene_base import current_home_prefix, make_finding, record_fs_path, record_identity, redacted_path
 from .report_text import bounded_text
 
 
-def _source_lock_status(record: dict, path: str, degraded: list[dict]) -> dict:
+def _source_lock_status(record: dict, path: str | Path, degraded: list[dict]) -> dict:
     try:
         return source_lock.source_lock_status(path)
     except Exception as exc:
@@ -19,7 +20,8 @@ def _source_lock_status(record: dict, path: str, degraded: list[dict]) -> dict:
 
 def _source_lock_finding(record: dict, status: dict) -> dict:
     state = status.get("state", "inaccessible")
-    lock = status.get("lock") if isinstance(status.get("lock"), dict) else {}
+    raw_lock = status.get("lock")
+    lock = raw_lock if isinstance(raw_lock, dict) else {}
     if state == "changed":
         return make_finding(
             "source-lock-drift", "warning", "observed",

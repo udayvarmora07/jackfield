@@ -71,14 +71,15 @@ def _global_skills_dir() -> Path:
     return store.skills_dir if store is not None else paths.skills_dir()
 
 
-def safe_scope_skill_path(scope: "Scope", name: str) -> Path:
+def safe_scope_skill_path(scope: "Scope", name: object) -> Path:
     """Return a validated skill path contained by an agent scope root.
 
     Addresses the *named* entry, not its link target (SCOPE-3): otherwise a
     write through an in-root alias mutates a different skill.
     """
     try:
-        direct = path_safety.contained_entry(scope.base, name)
+        valid_name = validate_skill_name(name)
+        direct = path_safety.contained_entry(scope.base, valid_name)
         # SCOPE-18: a grouping folder may share its nested skill's name.
         if not scope.recursive or has_document(direct):
             return direct
@@ -144,16 +145,16 @@ def peer_link_roots(scope: "Scope") -> tuple[Path, ...]:
     return tuple(roots)
 
 
-def _peer_link_info(scope: "Scope", name: str) -> dict | None:
+def _peer_link_info(scope: "Scope", name: object) -> dict | None:
     """Describe a flat scope entry that is a link into a peer root, else ``None``.
 
     A chain of links leaving the peer root is refused.
     """
     try:
-        validate_skill_name(name)
+        valid_name = validate_skill_name(name)
     except ValueError:
         return None
-    link = scope.base / name
+    link = scope.base / valid_name
     try:
         if not link.is_symlink():
             return None
@@ -174,7 +175,7 @@ def _peer_link_info(scope: "Scope", name: str) -> dict | None:
     }
 
 
-def _refused_path_error(scope: "Scope", name: str, exc: Exception) -> StoreError:
+def _refused_path_error(scope: "Scope", name: object, exc: Exception) -> StoreError:
     """The clean refusal for a path guard that rejected *name*.
 
     SCOPE-2: a link into a peer root is readable but never writable here.
@@ -371,7 +372,7 @@ def unknown_scope_error(scope_id: str) -> StoreError:
     return StoreError(_untracked_reason(scope_id) or f"unknown scope {scope_id!r}")
 
 
-def scope_by_id(scope_id: str) -> Scope | None:
+def scope_by_id(scope_id: object) -> Scope | None:
     for s in known_scopes():
         if s.id == scope_id:
             return s
