@@ -90,7 +90,8 @@ def _registry_evidence(data_dir: Path, review_id: str) -> dict:
     files = {e["path"]: e["contents"][:MAX_FILE_CHARS] for e in snapshot.get("files", [])[:MAX_FILES]
              if isinstance(e, dict) and isinstance(e.get("path"), str) and isinstance(e.get("contents"), str)}
     inspection = record.get("inspection") or {}
-    risk = inspection.get("risk") if isinstance(inspection.get("risk"), dict) else {}
+    raw_risk = inspection.get("risk")
+    risk = raw_risk if isinstance(raw_risk, dict) else {}
     return {"title": f"new skill {snapshot.get('id') or snapshot.get('slug') or ''}".strip(),
             "files": files, "findings": risk.get("findings") or [],
             "description": _skill_description(files.get("SKILL.md", "")),
@@ -144,8 +145,8 @@ def _cited(claims: list[dict], files: dict[str, str], extra: tuple[str, ...] = (
     for item in claims[:12]:
         quote, path = squash(item.get("quote", ""), diff_marks=True), str(item.get("file", ""))
         if path in normalized and quote_in(quote, normalized[path], 6):
-            row = {"file": path, "quote": str(item["quote"])[:300],
-                   "text": clip(item.get("text") or item.get("detail"), 400)}
+            row: dict[str, object] = {"file": path, "quote": str(item["quote"])[:300],
+                                      "text": clip(item.get("text") or item.get("detail"), 400)}
             for key in extra:
                 row[key] = item.get(key)
             kept.append(row)
@@ -154,11 +155,21 @@ def _cited(claims: list[dict], files: dict[str, str], extra: tuple[str, ...] = (
     return kept, dropped
 
 
+def _excerpt_pair(payload: dict) -> dict[str, str]:
+    texts: dict[str, str] = {}
+    for side in ('before', 'after'):
+        text = payload.get(side)
+        if not isinstance(text, str) or len(text) > 12_000:
+            raise AiError('provide up to 12,000 characters on each side of the comparison', 'ai-input')
+        texts[side] = text
+    if not any(texts.values()):
+        raise AiError('provide up to 12,000 characters on each side of the comparison', 'ai-input')
+    return texts
+
+
 def explain_copy_diff(data_dir: Path, payload: dict) -> dict:
     """Explain supplied excerpts without reading any caller-selected path."""
-    files = {side: payload.get(side) for side in ('before', 'after')}
-    if any(not isinstance(text, str) or len(text) > 12_000 for text in files.values()) or all(not text for text in files.values()):
-        raise AiError('provide up to 12,000 characters on each side of the comparison', 'ai-input')
+    files = _excerpt_pair(payload)
     run = AiRun(data_dir, 'copy-diff', estimate_only=estimate_flag(payload))
     plan = run.review_plan(payload, files)
     request = '\n'.join(untrusted_block(side, text) for side, text in files.items())

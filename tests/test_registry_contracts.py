@@ -7,10 +7,13 @@ import os
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from skillsmgr import registry
+from skillsmgr import install, registry
+from skillsmgr.errors import StoreError
 
 
 def _files():
@@ -73,6 +76,34 @@ class RegistryClientTests(unittest.TestCase):
         self.assertIn("view=trending", request.full_url)
         self.assertEqual(request.get_header("Authorization"), "Bearer secret")
         self.assertGreater(timeout, 0)
+
+    def test_bad_tokens_are_refused_before_any_request(self):
+        from skillsmgr.webapp import _error_payload
+
+        fakes = ("fake-token-REGLEAKPARTA1\nREGLEAKPARTB2",
+                 "fake-token-REGLEAKPARTA1…REGLEAKPARTB2")
+        for fake in fakes:
+            for source in ("constructor", "environment"):
+                with self.subTest(source=source, fake=fake[:12]):
+                    self.requests = []
+                    if source == "constructor":
+                        client = registry.RegistryClient(self.tmp.name, opener=self.opener, token=fake)
+                        patcher = patch.dict(os.environ, {}, clear=True)
+                    else:
+                        client = registry.RegistryClient(self.tmp.name, opener=self.opener)
+                        patcher = patch.dict(os.environ, {"SNECK_REGISTRY_TOKEN": fake}, clear=True)
+                    stderr = io.StringIO()
+                    with patcher, redirect_stderr(stderr), \
+                            self.assertRaises(registry.RegistryError) as caught:
+                        client.browse()
+                    body = json.dumps(_error_payload(400, caught.exception))
+                    for text in (str(caught.exception), repr(caught.exception), body):
+                        self.assertNotIn(fake, text)
+                        self.assertNotIn("REGLEAKPARTA1", text)
+                        self.assertNotIn("REGLEAKPARTB2", text)
+                    self.assertIn("registry token", str(caught.exception))
+                    self.assertEqual(stderr.getvalue(), "")
+                    self.assertEqual(self.requests, [])
 
     def test_search_and_curated_validate_inputs(self):
         for operation in (
@@ -371,6 +402,15 @@ class RegistryClientTests(unittest.TestCase):
             drifted = load_skill(root)
             self.assertTrue(drifted["malformed"])
             self.assertIn("registry_provenance_error", drifted)
+
+
+class ReadRegistryTests(unittest.TestCase):
+    def test_unsupported_operation_is_refused(self):
+        for operation in ("fetch", "bogus"):
+            with self.subTest(operation=operation):
+                with self.assertRaises(StoreError) as caught:
+                    install.read_registry(object(), operation, {}, False)
+                self.assertIn("unsupported registry operation", str(caught.exception))
 
 
 class UrlPolicyTests(unittest.TestCase):

@@ -20,6 +20,7 @@ from .ai_ledger import ai_dir, usage_summary
 from .ai_parse import bounded_int
 from .atomic_io import atomic_write_text, mutation_lock
 from .path_safety import mkdir_private
+from .report_text import is_printable_ascii_token
 
 
 _EFFORT_MODEL_RE = re.compile(
@@ -226,12 +227,19 @@ def _provider_list() -> list[dict]:
             for pid, spec in PROVIDERS.items()]
 
 
+def _key_hint(key: str | None) -> str:
+    """The settings page must keep opening for an unusable key, so it shows no hint for one."""
+    if not key or not is_printable_ascii_token(key):
+        return ""
+    return f"…{key[-4:]}" if len(key) >= 12 else "set"
+
+
 def public_settings(data_dir: Path) -> dict:
     """Settings as the UI may see them: never the key, only where it comes from."""
     stored = _read_settings(data_dir)
     provider = stored.get("provider") if stored.get("provider") in PROVIDERS else None
     key, source = _key_source(provider, stored) if provider else (None, "none")
-    hint = f"…{key[-4:]}" if key and len(key) >= 12 else ("set" if key else "")
+    hint = _key_hint(key)
     return {
         "configured": bool(provider and stored.get("model")
                            and (key or not PROVIDERS[provider]["key"])),
@@ -260,10 +268,10 @@ def validated_model(value) -> str:
 
 
 def _validated_key(value) -> str:
-    if not isinstance(value, str) or len(value) > MAX_KEY_CHARS or any(
-            ch.isspace() or ord(ch) < 32 for ch in value.strip()):
-        raise AiError("the API key must be one line without spaces", "ai-settings")
-    return value.strip()
+    stripped = value.strip() if isinstance(value, str) else ""
+    if len(stripped) > MAX_KEY_CHARS or not is_printable_ascii_token(stripped):
+        raise AiError("the API key must be one line of printable ASCII without spaces", "ai-settings")
+    return stripped
 
 
 def _kept_key(stored: dict, payload: dict, endpoint: str, fresh: bool, spec: dict) -> str | None:
@@ -329,6 +337,18 @@ def _missing_key_message(spec: dict, stored: dict) -> str:
     return f"{spec['label']} needs an API key: add one in AI settings or set {names}."
 
 
+def _checked_key(key: str | None, source: str) -> str | None:
+    """Refuse a key that cannot be sent as one header value, without echoing any of it."""
+    if key and not is_printable_ascii_token(key):
+        if source.startswith("env:"):
+            raise AiError(f"{source[len('env:'):]} contains a line break, a space or a character "
+                          "that is not plain ASCII; fix or remove that environment variable, "
+                          "or store a valid key in AI settings", "ai-settings")
+        raise AiError("the stored API key contains a line break, a space or a character that is "
+                      "not plain ASCII; re-enter it in AI settings", "ai-settings")
+    return key
+
+
 def resolve_config(data_dir: Path) -> dict:
     """The full call configuration, key included.  Never serialize this."""
     stored = _read_settings(data_dir)
@@ -337,7 +357,8 @@ def resolve_config(data_dir: Path) -> dict:
         raise AiError("AI features are off. Choose a provider and model in Advanced → Settings "
                       "→ AI service first.", "ai-not-configured", 409)
     spec = PROVIDERS[provider]
-    key, _source = _key_source(provider, stored)
+    key, source = _key_source(provider, stored)
+    key = _checked_key(key, source)
     if spec["key"] and not key:
         raise AiError(_missing_key_message(spec, stored), "ai-not-configured", 409)
     return {

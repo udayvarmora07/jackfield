@@ -488,6 +488,56 @@ class TestFindDuplicates(ScopedHomeTestCase):
         self.assertIn("syncme", dupes)
         self.assertTrue(store.doctor()["ok"])
 
+    def test_duplicate_records_keep_each_copys_fields_and_defaults(self):
+        records = [
+            {"name": "dup", "scope": "beta"},
+            {
+                "name": "dup",
+                "scope": "alpha",
+                "scope_label": "Alpha Label",
+                "description": "XXXX",
+                "disabled": True,
+                "tokens": 37,
+                "instance_state": "resolved",
+                "instance_states": ["resolved", "duplicated"],
+                "effective_state": "active",
+            },
+            {"name": "unique", "scope": "alpha"},
+        ]
+        self.assertEqual(
+            scopes.find_duplicates(records),
+            [
+                {
+                    "name": "dup",
+                    "scopes": ["alpha", "beta"],
+                    "count": 2,
+                    "descriptions_differ": True,
+                    "records": [
+                        {
+                            "scope": "alpha",
+                            "scope_label": "Alpha Label",
+                            "description": "XXXX",
+                            "disabled": True,
+                            "tokens": 37,
+                            "instance_state": "resolved",
+                            "instance_states": ["resolved", "duplicated"],
+                            "effective_state": "active",
+                        },
+                        {
+                            "scope": "beta",
+                            "scope_label": "beta",
+                            "description": "",
+                            "disabled": False,
+                            "tokens": 0,
+                            "instance_state": "unresolved",
+                            "instance_states": ["unresolved"],
+                            "effective_state": "unresolved",
+                        },
+                    ],
+                }
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

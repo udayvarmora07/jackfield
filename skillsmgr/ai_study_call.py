@@ -75,11 +75,12 @@ class StudyGuard:
     def _response(self, data, config: dict, output_cap: int) -> tuple[str, dict, bool]:
         """``(text, usage, whether the answer came from the requested route)``."""
         raw = data.get('usage') if isinstance(data, dict) else None
-        usage = ai_transport.openai_usage(raw if isinstance(raw, dict) else {})
+        raw_usage = raw if isinstance(raw, dict) else {}
+        usage = ai_transport.openai_usage(raw_usage)
         total = _known_total(usage)
         if total is None:
             return '', ai_transport.openai_usage({}), False
-        reported = raw.get('total_tokens', total)
+        reported = raw_usage.get('total_tokens', total)
         if (data.get('model') != self._route.model or data.get('provider') != self._route.backend_name
                 or usage['output_tokens'] > output_cap or type(reported) is not int or reported != total):
             return '', usage, False

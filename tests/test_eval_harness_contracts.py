@@ -110,6 +110,96 @@ class LoadCasesTests(unittest.TestCase):
         self.assertEqual([issue["level"] for issue in report["issues"]], ["warning"])
         self.assertEqual(len(report["cases"]), 1)
 
+    def _symlink(self, target: Path, link: Path) -> None:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"symlinks are unavailable on this platform: {exc}")
+
+    def _outside_evals(self, name: str) -> Path:
+        outside = Path(self._tmp.name) / name
+        outside.parent.mkdir(parents=True, exist_ok=True)
+        outside.write_text(json.dumps({
+            "skill_name": "demo",
+            "evals": [{"id": 1, "prompt": "outside-secret-prompt-7391",
+                       "expected_output": "outside-secret-expected-7391",
+                       "files": ["evals/files/input.csv"],
+                       "assertions": [{"type": "contains", "value": "done"}]}],
+        }), encoding="utf-8")
+        (outside.parent / "files").mkdir(parents=True, exist_ok=True)
+        (outside.parent / "files" / "input.csv").write_text("outside-secret-input-7391\n", encoding="utf-8")
+        return outside
+
+    def test_an_evals_file_link_outside_the_skill_is_missing(self):
+        outside = self._outside_evals("outside/evals.json")
+        self._symlink(outside, self.skill / "evals" / "evals.json")
+
+        report = evals.load_cases(self.skill)
+
+        self.assertFalse(report["present"])
+        self.assertEqual(report["issues"], [])
+        self.assertEqual(report["cases"], [])
+        self.assertNotIn("outside-secret", json.dumps(report))
+        self.assertNotIn(str(outside), json.dumps(report))
+
+    def test_an_evals_folder_link_outside_the_skill_is_missing(self):
+        outside = self._outside_evals("outside/evals.json")
+        self._symlink(outside.parent, self.skill / "evals")
+
+        report = evals.load_cases(self.skill)
+
+        self.assertFalse(report["present"])
+        self.assertNotIn("outside-secret", json.dumps(report))
+
+    def test_an_evals_file_link_inside_the_skill_still_loads(self):
+        shared = self.skill / "shared-evals.json"
+        shared.write_text(json.dumps({
+            "skill_name": "demo",
+            "evals": [{"id": 1, "prompt": "x", "expected_output": "y"}],
+        }), encoding="utf-8")
+        self._symlink(shared, self.skill / "evals" / "evals.json")
+
+        report = evals.load_cases(self.skill)
+
+        self.assertTrue(report["present"])
+        self.assertEqual(report["cases"][0]["prompt"], "x")
+
+    def test_case_files_are_read_when_the_skill_folder_is_reached_through_a_link(self):
+        from skillsmgr.ai_evals import case_prompt
+
+        _write_evals(self.skill, [
+            {"id": 1, "prompt": "x", "expected_output": "y", "files": ["evals/files/input.csv"]},
+        ])
+        source = self.skill / "evals" / "files" / "input.csv"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("row-from-the-skill\n", encoding="utf-8")
+        linked = Path(self._tmp.name) / "linked-skill"
+        self._symlink(self.skill, linked)
+
+        report = evals.load_cases(linked)
+
+        self.assertEqual(report["issues"], [])
+        self.assertIn("row-from-the-skill", case_prompt(linked, report["cases"][0]))
+
+    def test_case_file_links_outside_the_skill_are_missing_and_unread(self):
+        from skillsmgr.ai_evals import case_prompt
+
+        outside = Path(self._tmp.name) / "outside-input-7391.csv"
+        outside.write_text("outside-secret-input-7391\n", encoding="utf-8")
+        _write_evals(self.skill, [
+            {"id": 1, "prompt": "x", "expected_output": "y", "files": ["evals/files/input.csv"]},
+        ])
+        self._symlink(outside, self.skill / "evals" / "files" / "input.csv")
+
+        report = evals.load_cases(self.skill)
+        prompt = case_prompt(self.skill, report["cases"][0])
+
+        self.assertEqual([issue["level"] for issue in report["issues"]], ["warning"])
+        self.assertIn("input file(s) not found: evals/files/input.csv", report["issues"][0]["message"])
+        self.assertNotIn("outside-secret", json.dumps(report))
+        self.assertNotIn("outside-secret", prompt)
+
     def test_oversized_case_count_is_rejected(self):
         _write_evals(self.skill, [
             {"id": index, "prompt": "x", "expected_output": "y"}

@@ -272,6 +272,51 @@ class BoundedLockTableTests(BatchFourCase):
         self._churn()
         self.assertIs(self._lock("held"), held, "a held lock was evicted, which would break exclusion")
 
+    def test_a_lock_held_twice_is_not_free_after_one_release(self):
+        from skillsmgr import atomic_io
+
+        held = self._lock("held-twice")
+        held.acquire()
+        held.acquire()
+        try:
+            self.assertFalse(atomic_io._lock_is_free(held))
+            held.release()
+            self.assertFalse(atomic_io._lock_is_free(held),
+                             "still held once, so a try-acquire by its owner must not report it free")
+        finally:
+            held.release()
+
+    def test_a_lock_held_by_another_thread_is_not_free(self):
+        from skillsmgr import atomic_io
+
+        held = self._lock("held-by-other")
+        acquired = threading.Event()
+        release_now = threading.Event()
+
+        def hold():
+            held.acquire()
+            acquired.set()
+            release_now.wait(timeout=5)
+            held.release()
+
+        thread = threading.Thread(target=hold, daemon=True)
+        thread.start()
+        self.assertTrue(acquired.wait(timeout=5))
+        try:
+            self.assertFalse(atomic_io._lock_is_free(held))
+        finally:
+            release_now.set()
+            thread.join(timeout=5)
+        self.assertFalse(thread.is_alive())
+
+    def test_a_released_lock_is_free(self):
+        from skillsmgr import atomic_io
+
+        lock = self._lock("released")
+        lock.acquire()
+        lock.release()
+        self.assertTrue(atomic_io._lock_is_free(lock))
+
 
 class WebAppHardeningTests(BatchFourCase):
     @classmethod

@@ -12,6 +12,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from typing import TypedDict
 from urllib.parse import urlparse
 
 from . import sidecar_binding
@@ -103,6 +104,13 @@ def _read_capped(path: Path, relative: str) -> bytes:
         raise SourceLockError(f"source contains a symlink: {relative}") from None
 
 
+class _ManifestFile(TypedDict):
+    path: str
+    bytes: int
+    sha256: str
+    _raw: bytes
+
+
 def local_manifest(root: str | Path) -> dict:
     """Read a bounded regular-file manifest without following symlinks."""
     root = Path(root).expanduser()
@@ -111,7 +119,7 @@ def local_manifest(root: str | Path) -> dict:
             raise SourceLockError("source is missing")
         if not root.is_dir() or root.is_symlink():
             raise SourceLockError("source is inaccessible")
-        files = []
+        files: list[_ManifestFile] = []
         total = 0
         for path in sorted_tree(
             root, lambda item: item.parts,
@@ -139,7 +147,8 @@ def local_manifest(root: str | Path) -> dict:
         raise SourceLockError(f"source is inaccessible: {exc}") from exc
     if not any(item["path"] in {"SKILL.md", "SKILL.md.disabled"} for item in files):
         raise SourceLockError("source does not contain SKILL.md or SKILL.md.disabled")
-    public = [{key: item[key] for key in ("path", "bytes", "sha256")} for item in files]
+    public = [{"path": item["path"], "bytes": item["bytes"], "sha256": item["sha256"]}
+              for item in files]
     digest = hashlib.sha256()
     for item in files:
         encoded_path = item["path"].encode("utf-8")
@@ -361,11 +370,12 @@ def _compare_manifests(current: dict, candidate: dict) -> dict:
         before = old.get(path)
         after = new.get(path)
         if before is None:
+            added = new[path]
             changes.append({
                 "path": path,
                 "status": "added",
-                "candidate": after["sha256"],
-                "bytes": after["bytes"],
+                "candidate": added["sha256"],
+                "bytes": added["bytes"],
                 "diff_truncated": False,
             })
             continue

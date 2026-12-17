@@ -29,7 +29,7 @@ from .sidecar_binding import MANAGER_SIDECARS
 from .atomic_io import BACKUP_MARKER, is_sha256_hex, rename_new_directory
 from .tree_hash import strict_regular_tree_files, tree_content_hash, tree_hash_matches
 from .diagnostics import diagnose as _diagnose
-from .documents import DISABLED_DOCUMENT, DOCUMENT_NAMES, conflicting_documents, document_path, has_document
+from .documents import DOCUMENT_NAMES, conflicting_documents, document_path
 from .file_reads import read_regular_file_with_stat
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .names import validate_skill_name
@@ -335,7 +335,7 @@ def open_tar(path: Path):
     reader = _BoundedReader(raw, MAX_ARCHIVE_DECOMPRESSED_BYTES)
     try:
         try:
-            tar = tarfile.open(fileobj=reader, mode="r:", tarinfo=_BoundedTarInfo)  # type: ignore[arg-type]
+            tar = tarfile.open(fileobj=reader, mode="r:", tarinfo=_BoundedTarInfo)  # type: ignore[call-overload]
         except _TAR_DECOMPRESSION_ERRORS as exc:
             raise ArchiveError(f"invalid archive: {exc}") from exc
         with tar:
@@ -724,11 +724,18 @@ def has_unambiguous_skill_document(source: Path) -> bool:
     """Raises ``ArchiveError`` when both an enabled and a disabled document exist."""
     if conflicting_documents(source):
         raise ArchiveError(f"skill directory contains both enabled and disabled documents: {source.name!r}")
-    return has_document(source)
+    return document_path(source) is not None
+
+
+def _import_document(source: Path) -> Path:
+    document = document_path(source)
+    if document is None:
+        raise ArchiveError(f"invalid skill document for {source.name!r}: no usable document")
+    return document
 
 
 def validate_imported_skill(source: Path, name: str) -> None:
-    document = document_path(source) or source / DISABLED_DOCUMENT
+    document = _import_document(source)
     try:
         payload = document.read_bytes()
     except OSError as exc:

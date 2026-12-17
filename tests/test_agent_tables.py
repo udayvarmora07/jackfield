@@ -6,8 +6,10 @@ An exemption that is no longer needed fails too, so the lists stay honest.
 """
 
 import unittest
+from pathlib import Path
 
 from skillsmgr import agents, effective, key_support, native_profiles, usage
+from skillsmgr.errors import StoreError
 
 SHARED_ROOT_ONLY = {"amp", "cline", "copilot", "devin", "kiro", "roo", "zed"}
 
@@ -34,6 +36,14 @@ class AgentTableTests(unittest.TestCase):
 
     def test_agent_rows_name_known_consumers(self):
         self.assertEqual(set(agents.AGENTS) - set(effective.CONSUMERS), {"shared-agent-skills"})
+
+    def test_config_root_refuses_agent_without_one(self):
+        with self.assertRaises(StoreError) as caught:
+            agents.config_root("cursor", Path("home"))
+        self.assertIn("has no config root", str(caught.exception))
+        with self.assertRaises(StoreError) as caught:
+            agents.config_root("no-such-agent", Path("home"))
+        self.assertIn("unknown agent", str(caught.exception))
 
 
 if __name__ == "__main__":

@@ -12,16 +12,19 @@ import tempfile
 import threading
 import time
 
+_fcntl: ModuleType | None
 try:
     import fcntl as _fcntl
 except ImportError:  # pragma: no cover - Windows fallback below
     _fcntl = None
+_msvcrt: ModuleType | None
 try:
     import msvcrt as _msvcrt
 except ImportError:  # pragma: no cover - POSIX
     _msvcrt = None
 from collections import OrderedDict
 from pathlib import Path
+from types import ModuleType
 from typing import TypeGuard
 
 from .diagnostics import diagnose as _diagnose
@@ -40,10 +43,12 @@ MAX_MUTATION_LOCKS = 512
 def _lock_is_free(lock: "_CrossProcessLock") -> bool:
     """True only when *lock* is provably held by no thread.
 
-    ``acquire(blocking=False)`` succeeds for an ``RLock``'s owner, so ownership
-    is checked first.
+    ``acquire(blocking=False)`` succeeds for an ``RLock``'s owner, so the
+    depth the owner maintains is checked first: it is set before
+    ``acquire`` returns and cleared before the thread lock is released, and
+    the try-acquire below covers both windows.
     """
-    if lock._thread_lock._is_owned():
+    if lock._depth:
         return False
     try:
         if lock.acquire(blocking=False):

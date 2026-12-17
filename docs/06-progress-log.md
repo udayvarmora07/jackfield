@@ -7,6 +7,20 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-17 — Playwright 1.66.0 and a clean type check
+
+**[SPEC]** The browser suite uses Playwright 1.66.0. Its Firefox 1586 build no longer ends the page process in the Needs
+attention F7 scenario, the reason 1.65.2 was held back. It reports an exact 44px box as 43.9999986, so the touch target
+checks now share one limit that allows 0.01px of float error; with the app's target set to 43.9px the check still fails.
+
+**[SPEC]** `typecheck-baseline.json` is empty: mypy reports no error in `skillsmgr`, so any new one fails CI. The last 60
+were mostly signatures that understated what a validator accepts. Three internal calls now refuse bad input with a
+`StoreError`: a skill name that is not text in `safe_scope_skill_path`, an agent without a config folder in
+`config_root`, and an unknown operation in `read_registry`. The type check found them; no user action that reaches them is known.
+
+**[SPEC]** The idle-lock check reads the lock's own depth instead of `RLock`'s private `_is_owned()`. Tests cover a lock
+held twice and released once, one held by another thread, and one fully released.
+
 ## 2026-12-17 — Weekly Firefox hang, release SBOM, multi-target sync, typing and mutants
 
 **[SPEC]** `sync` to several targets: a target that is damaged (both documents), locked by another process or unsafe is

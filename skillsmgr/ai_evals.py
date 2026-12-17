@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import evals, trial_stats
+from . import documents, evals, trial_stats
 from .ai import AiError, AiRun, untrusted_block
 from .ai_runs import save_run
 from .ai_trials import run_trials, system_for, trial_count
@@ -34,12 +34,12 @@ MAX_CASES_PER_RUN = 20
 MAX_INPUT_FILE_CHARS = 8_000
 
 
-def eval_skill_dir(store, name: str) -> Path:
-    validate_skill_name(name if isinstance(name, str) else "")
+def eval_skill_dir(store, name: object) -> tuple[Path, str]:
+    name = validate_skill_name(name if isinstance(name, str) else "")
     directory = contained_path(store.skills_dir, name)
     if not directory.is_dir():
         raise AiError(f"{name!r} is not in your library; evals run on library skills", "ai-input")
-    return directory
+    return directory, name
 
 
 def case_limit(payload: dict):
@@ -68,12 +68,21 @@ def _require_text_cases(cases: list[dict]) -> None:
                       "ai-input")
 
 
+def _case_file_text(skill_dir: Path, entry: str) -> str | None:
+    try:
+        path = contained_path(skill_dir, entry)
+        if not evals.is_contained_regular_file(skill_dir, Path(skill_dir) / entry):
+            return None
+        return path.read_text(encoding="utf-8")[:MAX_INPUT_FILE_CHARS]
+    except (OSError, UnicodeDecodeError, ValueError, StoreError):
+        return None
+
+
 def case_prompt(skill_dir: Path, case: dict) -> str:
     parts = [case["prompt"]]
     for entry in case["files"]:
-        try:
-            text = contained_path(skill_dir, entry).read_text(encoding="utf-8")[:MAX_INPUT_FILE_CHARS]
-        except (OSError, UnicodeDecodeError, ValueError, StoreError):
+        text = _case_file_text(skill_dir, entry)
+        if text is None:
             continue
         parts.append(f"\n\nInput file {entry}:\n" + untrusted_block(f"input {entry}", text))
     return "".join(parts)
@@ -88,7 +97,7 @@ def _by_trial(cases: list, answers: list, trials: int) -> list:
     runs: list[list] = [[] for _ in range(trials)]
     for answer in answers:
         runs[answer.trial - 1].append({
-            "case": cases[answer.index]["id"], "variant": answer.variant, "output": answer.output,
+            "case": cases[answer.case_index]["id"], "variant": answer.variant, "output": answer.output,
             "duration_ms": answer.duration_ms, "tokens": answer.tokens})
     return runs
 
@@ -125,10 +134,9 @@ def run_evals(store, payload: dict) -> dict:
     """
     name = payload.get("name")
     trials = trial_count(payload.get("trials"))
-    skill_dir = eval_skill_dir(store, name)
+    skill_dir, name = eval_skill_dir(store, name)
     cases = eval_cases(skill_dir, case_limit(payload))
-    body = (skill_dir / "SKILL.md").read_text(encoding="utf-8", errors="replace") \
-        if (skill_dir / "SKILL.md").is_file() else ""
+    body = documents.active_document_text(skill_dir)
     if not body:
         raise AiError("this skill's SKILL.md cannot be read (it may be turned off)", "ai-input")
     run = AiRun(store.data_dir, "eval-run", estimate_only=estimate_flag(payload))

@@ -264,6 +264,7 @@ def read_registry(client, operation: str, params, allow_stale: bool) -> dict:
         return client.search(params["search"], allow_stale=allow_stale, **extras)
     if operation == "curated":
         return client.curated(allow_stale=allow_stale)
+    raise StoreError(f"unsupported registry operation {operation!r}")
 
 
 def registry_fetch(store, *, source: object = None, review_id: object = None,

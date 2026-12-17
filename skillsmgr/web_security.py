@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import socket
+from email.message import Message
 from typing import Mapping
 from urllib.parse import urlparse
 
@@ -28,7 +29,7 @@ def is_loopback_host(host: str) -> bool:
 
 
 def validate_request(
-    headers: Mapping[str, str],
+    headers: Mapping[str, str] | Message[str, str],
     allowed_hosts: set[str],
     allowed_origins: set[str],
 ) -> None:

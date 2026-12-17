@@ -102,6 +102,11 @@ def _counts(original: str, modified: str | None, refs: list[dict]) -> dict:
             'scope': 'primary document plus newly added references; existing companions excluded'}
 
 
+def _review_status(state: object) -> str:
+    statuses = {'pending': 'review-required', 'blocked': 'blocked', 'no-change': 'no-change'}
+    return statuses.get(state if isinstance(state, str) else "", 'blocked')
+
+
 def concise_skill(data_dir: Path, payload: dict) -> dict:
     name, scope = payload.get('name'), payload.get('scope')
     try:
@@ -129,8 +134,7 @@ def concise_skill(data_dir: Path, payload: dict) -> dict:
         proposal = _proposal(answer, cap.files, cap.directories)
         review = skill_tree.stage(data_dir, target, cap, proposal,
                                   provenance=run.provenance('Shorten this skill', 'whole tree'))
-        status = {'pending': 'review-required', 'blocked': 'blocked', 'no-change': 'no-change'}.get(
-            review.get('review_state'), 'blocked')
+        status = _review_status(review.get('review_state'))
         result.update({'status': status, 'proposal': proposal, 'review': review,
                        'tokens': _counts(original_text, cap.prefix + proposal['body'], proposal['references'])})
         try:

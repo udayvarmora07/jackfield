@@ -62,13 +62,12 @@
   annotation and the doctor report still have untriaged survivors.
 - [x] Lower `typecheck-baseline.json` from 227 to 60 (2026-12-17). Reading the
   errors found two bugs, both fixed (see the progress log).
-- [ ] Keep lowering `typecheck-baseline.json` (60 errors); the rest are mostly
-  Optional narrowing mypy cannot follow.
+- [x] Clear the last 60 errors in `typecheck-baseline.json` (2026-12-17). It is
+  empty now, so any new mypy error fails CI.
 - [x] Fix the weekly Firefox run, the release SBOM and multi-target sync
   (2026-12-17); see the progress log.
-- [ ] Hold Playwright 1.65.2 ([#32](https://github.com/udayvarmora07/jackfield/pull/32)):
-  its Firefox 159 build crashes the page in the Needs attention F7 scenario, in CI
-  and locally every time. Retry with the next Playwright release.
+- [x] Move the browser suite to Playwright 1.66.0 (2026-12-17). The Firefox crash
+  that held back 1.65.2 ([#32](https://github.com/udayvarmora07/jackfield/pull/32)) is gone.
 - [x] Start the pack's Tier 2 items (2026-12-12, on the maintainer's
   request): [#39](https://github.com/udayvarmora07/jackfield/pull/39)
   gradual mypy with a per-file ratchet (253 errors in 60 of 122 files at

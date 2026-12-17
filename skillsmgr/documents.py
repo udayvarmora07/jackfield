@@ -6,6 +6,8 @@ other modules ask here rather than spelling the names.
 
 from __future__ import annotations
 
+import os
+import stat
 import time
 from hashlib import sha256
 
@@ -22,6 +24,7 @@ __all__ = [
     "ACTIVE_DOCUMENT",
     "DISABLED_DOCUMENT",
     "DOCUMENT_NAMES",
+    "active_document_text",
     "conflicting_documents",
     "document_path",
     "document_text",
@@ -78,13 +81,56 @@ def edit_receipt(expected: tuple[str, str] | None, snapshot: str | None, text: s
     return {"snapshot": snapshot, "content_hash": sha256(text.encode("utf-8")).hexdigest()}
 
 
+def document_link_escapes(candidate: Path, skill_dir: Path) -> bool:
+    """True when *candidate* is a symlink whose real target leaves *skill_dir*.
+
+    One ``lstat``; the real paths are resolved only when it actually is a link.
+    Anything that cannot be proven contained counts as escaping.
+    """
+    try:
+        mode = candidate.lstat().st_mode
+    except OSError:
+        return True
+    if not stat.S_ISLNK(mode):
+        return False
+    try:
+        root = Path(skill_dir).resolve()
+        target = Path(os.path.realpath(candidate))
+    except (OSError, RuntimeError):
+        return True
+    return not target.is_relative_to(root)
+
+
+def _usable_candidate(candidate: Path, skill_dir: Path) -> bool:
+    return candidate.is_file() and not document_link_escapes(candidate, skill_dir)
+
+
 def document_path(skill_dir: Path) -> Path | None:
-    """The document a skill directory holds (enabled first), or ``None``."""
+    """The usable document a skill directory holds (enabled first), or ``None``.
+
+    A document that is a link out of the skill folder is not usable and its
+    content is never read through here; the loader reports it as ``link_escape``.
+    """
+    for filename in (ACTIVE_DOCUMENT, DISABLED_DOCUMENT):
+        candidate = skill_dir / filename
+        if _usable_candidate(candidate, skill_dir):
+            return candidate
+    return None
+
+
+def _lexical_document_path(skill_dir: Path) -> Path | None:
+    """The first document name that exists as a file, link or not."""
     for filename in (ACTIVE_DOCUMENT, DISABLED_DOCUMENT):
         candidate = skill_dir / filename
         if candidate.is_file():
             return candidate
     return None
+
+
+def active_document_text(skill_dir: Path) -> str:
+    """The enabled document's text, or ``""`` when absent or an escaping link."""
+    document = skill_dir / ACTIVE_DOCUMENT
+    return read_skill_text(document)[0] if _usable_candidate(document, skill_dir) else ""
 
 
 #: Windows only. A document being replaced is briefly "delete pending", where
@@ -140,7 +186,8 @@ def _read_document_once(skill_dir: Path, lossy: bool) -> str | None:
 
 
 def has_document(skill_dir: Path) -> bool:
-    return document_path(skill_dir) is not None
+    """Whether a document file exists, even one the loader will refuse as a link escape."""
+    return _lexical_document_path(skill_dir) is not None
 
 
 def conflicting_documents(skill_dir: Path) -> bool:

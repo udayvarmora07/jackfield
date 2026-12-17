@@ -19,6 +19,7 @@ from .atomic_io import mutation_lock
 from .sidecar_binding import MANAGER_SIDECARS, PROVENANCE_FILENAME
 from .file_reads import read_regular_file
 from .path_safety import fchmod_private
+from .report_text import is_printable_ascii_token
 from .review_artifacts import (
     encode_review,
     enforce_review_size,
@@ -498,6 +499,19 @@ def _env_token() -> str | None:
     return None
 
 
+def _checked_token(value: object) -> str | None:
+    """The token to send, stripped; refused before any header is built from it."""
+    stripped = value.strip() if isinstance(value, str) else ""
+    if value is not None and not stripped:
+        raise RegistryError("registry token is empty")
+    if value is not None and len(stripped) > 8192:
+        raise RegistryError("registry token is too long")
+    if value is not None and not is_printable_ascii_token(stripped):
+        raise RegistryError("registry token contains a line break, a space or a character "
+                            "that is not plain ASCII")
+    return stripped if value is not None else None
+
+
 class RegistryClient:
 
     def __init__(self, data_dir: str | Path | None = None, *, opener=None,
@@ -516,11 +530,7 @@ class RegistryClient:
         value = self._token
         if value is None:
             value = _env_token()
-        if value is not None and (not isinstance(value, str) or not value.strip()):
-            raise RegistryError("registry token is empty")
-        if value is not None and len(value) > 8192:
-            raise RegistryError("registry token is too long")
-        return value.strip() if isinstance(value, str) else value
+        return _checked_token(value)
 
     def _url(self, path: str, query: dict | None = None) -> str:
         if not path.startswith("/api/"):
@@ -581,9 +591,10 @@ class RegistryClient:
         path = self._cache_path(url, auth_scope)
         if path is None:
             return
+        cache_dir = path.parent
         try:
-            self.cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-            os.chmod(self.cache_dir, 0o700)
+            cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.chmod(cache_dir, 0o700)
             ttl = _cache_ttl(headers, default_ttl)
             value = {
                 "version": 1,
@@ -597,7 +608,7 @@ class RegistryClient:
             encoded = json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")
             if len(encoded) > MAX_CACHE_BYTES:
                 return
-            fd, temporary = tempfile.mkstemp(prefix=".registry-", suffix=".tmp", dir=self.cache_dir)
+            fd, temporary = tempfile.mkstemp(prefix=".registry-", suffix=".tmp", dir=cache_dir)
             try:
                 fchmod_private(fd)
                 with os.fdopen(fd, "wb") as stream:

@@ -1118,6 +1118,11 @@ class ServedTests(unittest.TestCase):
             self.assertEqual(status, 404, path)
             self.assertNotIn(b"[project]", body)
 
+    def test_a_path_component_too_long_for_the_filesystem_is_404(self):
+        status, _, body = self._get("/" + "a" * 300)
+        self.assertEqual(status, 404)
+        self.assertEqual(b"not found", body)
+
     def test_entry_redirects_keep_queries_and_use_only_fixed_local_paths(self):
         import http.client
 

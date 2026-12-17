@@ -27,6 +27,9 @@ const styleProperties = [
   'justify-content', 'grid-template-columns', 'content', 'mask-image',
 ];
 const DESKTOP = {width: 1280, height: 900}, PHONE = {width: 390, height: 844};
+// 44 CSS pixels. Firefox can report an exact 44px box as 43.9999986, so the
+// check allows float error, which is far below one layout unit (1/64px).
+const TOUCH_TARGET = 44 - 0.01;
 // axe-core comes from the locked tools/e2e_deps install, like Playwright. It
 // is evaluated through the debugging protocol, so the app's CSP still applies
 // to everything the app itself loads.
@@ -302,7 +305,7 @@ async function takeStyleSnapshot(page, label) {
     assert.notEqual(icon.content, 'none'); assert.notEqual(icon.mask, 'none');
     assert.equal(icon.width, '14px'); assert.equal(icon.height, '14px');
     await page.setViewportSize({width:390,height:900});
-    assert((await report.boundingBox()).height >= 44);
+    assert((await report.boundingBox()).height >= TOUCH_TARGET);
     await report.click();
     await page.waitForFunction(e => getComputedStyle(e, '::before').transform === 'matrix(0, 1, -1, 0, 0, 0)', await report.elementHandle());
     await page.setViewportSize(DESKTOP);
@@ -326,7 +329,7 @@ async function takeStyleSnapshot(page, label) {
       const row = page.locator('.jf-grid tbody tr').first(); await row.waitFor();
       const checkbox = row.locator('.jf-grid-checkbox'), name = row.locator('.jf-grid-skill > button');
       const cb = await checkbox.boundingBox(), nb = await name.boundingBox();
-      assert(cb.width >= 44 && cb.height >= 44); assert(Math.abs(cb.y - nb.y) < 8, 'checkbox and skill name must share a row');
+      assert(cb.width >= TOUCH_TARGET && cb.height >= TOUCH_TARGET); assert(Math.abs(cb.y - nb.y) < 8, 'checkbox and skill name must share a row');
       assert(cb.x + cb.width <= nb.x + 1, 'checkbox and name touch areas overlap');
       const input=checkbox.locator('input'), before=await input.isChecked(); await checkbox.click({position:{x:5,y:5}}); assert.notEqual(await input.isChecked(),before);
     }
@@ -347,7 +350,7 @@ async function takeStyleSnapshot(page, label) {
           await targets.first().waitFor();
           for (const target of await targets.all()) {
             const box = await target.boundingBox();
-            assert(box.height >= 44 && box.width >= 44, `small target at ${width}px: ${await target.innerText()}`);
+            assert(box.height >= TOUCH_TARGET && box.width >= TOUCH_TARGET, `small target at ${width}px: ${await target.innerText()}`);
           }
         }
       }
@@ -554,7 +557,7 @@ async function takeStyleSnapshot(page, label) {
         assert(layout.right <= layout.documentRight + 1, `copy picker exceeds the document at ${width}px`);
         assert(layout.labelRight <= layout.left + 1 && layout.labelTop < layout.bottom && layout.labelBottom > layout.top,
           `copy picker and its label must share a row at ${width}px: ${JSON.stringify(layout)}`);
-        if (width === 390) assert(layout.height >= 44, 'copy picker must remain a 44px phone target');
+        if (width === 390) assert(layout.height >= TOUCH_TARGET, 'copy picker must remain a 44px phone target');
       }
       await page.setViewportSize(viewport);
       await page.locator('.jf-reader-places .jf-agent').filter({hasText:'This project'}).locator('[data-a="PJ"]').waitFor();
@@ -1333,7 +1336,7 @@ async function takeStyleSnapshot(page, label) {
             const {width, height} = node.getBoundingClientRect();
             return {name: node.getAttribute('aria-label') || node.textContent.trim(), width, height};
           });
-          assert(target.width >= 44 && target.height >= 44, `small target at ${width}px: ${JSON.stringify(target)}`);
+          assert(target.width >= TOUCH_TARGET && target.height >= TOUCH_TARGET, `small target at ${width}px: ${JSON.stringify(target)}`);
         }
         const row = editor.locator('.jf-editor-place').filter({hasText:'Not here'}).first();
         const agent = await row.locator('.jf-agent').boundingBox(), status = await row.locator('.jf-status').boundingBox();
@@ -1347,14 +1350,14 @@ async function takeStyleSnapshot(page, label) {
         const checkLabel = page.locator('.jf-grid-checkbox').first();
         await checkLabel.waitFor();
         const targetBox = await checkLabel.boundingBox();
-        assert(targetBox.width >= 44 && targetBox.height >= 44);
+        assert(targetBox.width >= TOUCH_TARGET && targetBox.height >= TOUCH_TARGET);
         const rowCheck = checkLabel.getByRole('checkbox');
         const checked = await rowCheck.isChecked();
         await checkLabel.click({position:{x:5,y:5}});
         assert.notEqual(await rowCheck.isChecked(), checked);
         await go('skills/sole-copy/why');
         for (const link of await page.locator('.jf-why-breadcrumb a').all()) {
-          const box = await link.boundingBox(); assert(box.width >= 44 && box.height >= 44);
+          const box = await link.boundingBox(); assert(box.width >= TOUCH_TARGET && box.height >= TOUCH_TARGET);
         }
       }
     } finally {
@@ -5313,7 +5316,7 @@ async function takeStyleSnapshot(page, label) {
             for (const control of await controls.all()) {
               if (!(await control.isVisible())) continue;
               const box = await control.boundingBox();
-              assert(box.height >= 44, `small target on ${route}: ${await control.evaluate(e => e.outerHTML.slice(0,160))}`);
+              assert(box.height >= TOUCH_TARGET, `small target on ${route}: ${await control.evaluate(e => e.outerHTML.slice(0,160))}`);
               checked++;
             }
             assert(checked > 5, `missing controls on ${route}`);
