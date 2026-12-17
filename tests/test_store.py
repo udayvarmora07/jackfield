@@ -24,7 +24,7 @@ from skillsmgr.loader import load_skill
 from skillsmgr.scopes import known_scopes
 from skillsmgr.search import rank_results
 from skillsmgr import atomic_io, store as store_module
-from skillsmgr.store import SkillNotFound, Store, StoreError, list_snapshots, read_snapshot
+from skillsmgr.store import SkillNotFound, Store, StoreError, StoreLayoutError, list_snapshots, read_snapshot
 from skillsmgr.validator import description_score, validate_skill, validate_text
 
 
@@ -856,3 +856,309 @@ class ReviewedImportDestinationTests(IsolatedStoreTestCase):
         with mock.patch.object(store_module._archive, "commit_staged_skill", commit):
             result = self.target.import_(self.archive)
         self.assertEqual((result["imported"], result["skipped"]), (["beta"], ["alpha: disk full"]))
+
+
+class DoctorReportContractTests(IsolatedStoreTestCase):
+    def _report(self, store):
+        return {
+            "data_dir": str(store.data_dir),
+            "repair": [],
+            "dirs": {
+                "skills": str(store.skills_dir),
+                "trash": str(store.trash_dir),
+                "templates": str(store.templates_dir),
+                "backups": str(store.backups_dir),
+                "db": str(store.db_path),
+            },
+            "db_integrity": "ok",
+            "skills_on_disk": 0,
+            "db_rows": 0,
+            "orphan_dirs": [],
+            "stale_rows": [],
+            "filesystem_index_drift": [],
+            "undecodable_documents": [],
+            "conflicting_documents": [],
+            "transaction_artifacts": [],
+            "temporary_files": [],
+            "incomplete_transactions": [],
+            "stale_snapshots": [],
+            "trash_count": 0,
+            "templates_count": 0,
+            "ok": True,
+        }
+
+    def test_fresh_unindexed_library_has_a_healthy_empty_report(self):
+        fresh = Store(data_dir=Path(self._tmp.name) / "fresh")
+        expected = self._report(fresh)
+        expected["db_integrity"] = "unindexed"
+        self.assertEqual(fresh.doctor(), expected)
+        self.assertFalse(fresh.data_dir.exists(), "doctor() must not create the layout")
+
+    def test_healthy_library_report_counts_skills_templates_and_trash(self):
+        self.store.create("demo", "Demo skill")
+        self.store.create("gone", "Trashed skill")
+        self.store.remove("gone")
+        for name in ("one.md", "two.md"):
+            (self.store.templates_dir / name).write_text("# Template\n", encoding="utf-8")
+        (self.store.templates_dir / "notes.txt").write_text("not a template\n", encoding="utf-8")
+        expected = self._report(self.store)
+        expected.update(
+            skills_on_disk=1,
+            db_rows=2,
+            trash_count=1,
+            templates_count=2,
+        )
+        self.assertEqual(self.store.doctor(), expected)
+
+    def test_orphan_skill_directory_report_is_unhealthy(self):
+        self.store.create("demo", "Demo skill")
+        extra = self.store.skills_dir / "extra"
+        extra.mkdir()
+        (extra / "SKILL.md").write_text(_skill_body("extra", "Extra skill"), encoding="utf-8")
+        expected = self._report(self.store)
+        expected.update(
+            skills_on_disk=2,
+            db_rows=1,
+            orphan_dirs=["extra"],
+            ok=False,
+        )
+        self.assertEqual(self.store.doctor(), expected)
+
+    def test_stale_snapshot_report_is_unhealthy(self):
+        self.store.create("demo", "Demo skill")
+        stale = self.store.data_dir / "snapshots" / "global" / "demo" / "not-a-snapshot.md"
+        stale.parent.mkdir(parents=True)
+        stale.write_text("stale\n", encoding="utf-8")
+        expected = self._report(self.store)
+        expected.update(
+            skills_on_disk=1,
+            db_rows=1,
+            stale_snapshots=[os.path.join("snapshots", "global", "demo", "not-a-snapshot.md")],
+            ok=False,
+        )
+        self.assertEqual(self.store.doctor(), expected)
+
+    def test_abandoned_transaction_artifact_report_is_unhealthy(self):
+        self.store.create("demo", "Demo skill")
+        (self.store.skills_dir / ".demo.skillsmgr-stage").mkdir()
+        artifact = os.path.join("skills", ".demo.skillsmgr-stage")
+        expected = self._report(self.store)
+        expected.update(
+            skills_on_disk=1,
+            db_rows=1,
+            transaction_artifacts=[artifact],
+            temporary_files=[artifact],
+            incomplete_transactions=[artifact],
+            ok=False,
+        )
+        self.assertEqual(self.store.doctor(), expected)
+
+    def test_trashed_row_without_a_trash_copy_report_is_unhealthy(self):
+        self.store.create("gone", "Trashed skill")
+        self.store.remove("gone")
+        shutil.rmtree(self.store.trash_dir)
+        expected = self._report(self.store)
+        expected.update(db_rows=1, ok=False)
+        self.assertEqual(self.store.doctor(), expected)
+
+
+class StatsReportContractTests(IsolatedStoreTestCase):
+    def test_stats_without_an_index_are_all_zero(self):
+        fresh = Store(data_dir=Path(self._tmp.name) / "fresh")
+        self.assertEqual(
+            fresh.stats(),
+            {
+                "total": 0,
+                "active": 0,
+                "disabled": 0,
+                "trashed": 0,
+                "db_rows": 0,
+                "size_bytes": 0,
+                "db_bytes": 0,
+                "categories": {},
+            },
+        )
+        self.assertFalse(fresh.data_dir.exists(), "stats() must not create the layout")
+
+    def test_stats_with_an_empty_index_are_all_zero(self):
+        self.assertEqual(
+            self.store.stats(),
+            {
+                "total": 0,
+                "active": 0,
+                "disabled": 0,
+                "trashed": 0,
+                "db_rows": 0,
+                "size_bytes": 0,
+                "db_bytes": self.store.db_path.stat().st_size,
+                "categories": {},
+            },
+        )
+
+    def test_stats_report_counts_filesystem_skills_and_categories(self):
+        self.store.create("alpha", "Alpha skill", category="ops")
+        self.store.create("beta", "Beta skill", category="ops")
+        self.store.disable("beta")
+        self.store.create("gamma", "Gamma skill", category="dev")
+        self.store.create("gone", "Trashed skill", category="old")
+        self.store.remove("gone")
+        expected_size = sum(
+            path.stat().st_size
+            for path in self.store.skills_dir.rglob("*")
+            if path.is_file()
+        )
+        self.assertEqual(
+            self.store.stats(),
+            {
+                "total": 4,
+                "active": 3,
+                "disabled": 1,
+                "trashed": 1,
+                "db_rows": 4,
+                "size_bytes": expected_size,
+                "db_bytes": self.store.db_path.stat().st_size,
+                "categories": {"ops": 2, "dev": 1},
+            },
+        )
+
+
+class SearchResultContractTests(IsolatedStoreTestCase):
+    def test_search_omits_body_for_blank_and_matching_queries(self):
+        self.store.create(
+            "ops",
+            "Deploy ops",
+            category="ops",
+            body="contains secretword in the body",
+        )
+        expected_keys = {
+            "name",
+            "description",
+            "category",
+            "license",
+            "version",
+            "disabled",
+            "updated_at",
+        }
+        for query in ("", "Deploy", "secretword"):
+            with self.subTest(query=query):
+                results = self.store.search(query)
+                self.assertEqual(len(results), 1)
+                row = results[0]
+                self.assertEqual(set(row), expected_keys)
+                self.assertNotIn("body", row)
+                self.assertEqual(row["name"], "ops")
+                self.assertEqual(row["description"], "Deploy ops")
+                self.assertEqual(row["category"], "ops")
+
+
+class StoreLayoutContractTests(IsolatedStoreTestCase):
+    def _assert_layout_error(self):
+        for label, call in (
+            ("doctor", self.store.doctor),
+            ("stats", self.store.stats),
+            ("list", self.store.list),
+        ):
+            with self.subTest(call=label):
+                with self.assertRaises(StoreLayoutError) as caught:
+                    call()
+                message = str(caught.exception)
+                self.assertIn(str(self.store.db_path), message)
+                self.assertIn("mv", message)
+
+    def test_index_path_that_is_a_directory_raises_a_layout_error(self):
+        self.store.db_path.unlink()
+        self.store.db_path.mkdir()
+        self._assert_layout_error()
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires os.mkfifo")
+    def test_index_path_that_is_not_a_regular_file_raises_a_layout_error(self):
+        self.store.db_path.unlink()
+        os.mkfifo(self.store.db_path)
+        self._assert_layout_error()
+
+
+class ScanAndHuskContractTests(IsolatedStoreTestCase):
+    def test_scan_orders_entries_by_lowercased_name_then_path(self):
+        entries = [
+            {"name": "Same", "path": "A-path"},
+            {"name": "same"},
+            {"name": "_alpha", "path": "_alpha"},
+            {"name": "Beta", "path": "beta"},
+        ]
+        with mock.patch.object(store_module, "scan_dir", return_value=entries):
+            scanned = self.store._scan_dir(self.store.skills_dir)
+        self.assertEqual(
+            [entry["name"] for entry in scanned],
+            ["_alpha", "Beta", "same", "Same"],
+        )
+
+    def test_scan_dir_husk_entries_carry_their_path(self):
+        husk = self.store.skills_dir / "empty-husk"
+        husk.mkdir()
+        rows = self.store._scan_dir(self.store.skills_dir)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["name"], "empty-husk")
+        self.assertTrue(rows[0]["document_missing"])
+        self.assertEqual(rows[0].get("path"), str(husk))
+
+    def test_husk_scan_does_not_stop_at_a_transaction_artifact_directory(self):
+        self.store.create("demo", "Demo skill")
+        (self.store.skills_dir / ".aaa.skillsmgr-stage").mkdir()
+        (self.store.skills_dir / "zz-husk").mkdir()
+        report = self.store.doctor()
+        self.assertEqual(report["orphan_dirs"], ["zz-husk"])
+        self.assertEqual(
+            report["transaction_artifacts"],
+            [os.path.join("skills", ".aaa.skillsmgr-stage")],
+        )
+        self.assertFalse(report["ok"])
+
+    def test_husk_scan_continues_after_a_child_cannot_be_inspected(self):
+        self.store.create("demo", "Demo skill")
+        (self.store.skills_dir / "aaa-broken").mkdir()
+        (self.store.skills_dir / "zz-husk").mkdir()
+        real_has_document = store_module.has_document
+
+        def inspect(child):
+            if child.name == "aaa-broken":
+                raise PermissionError("denied")
+            return real_has_document(child)
+
+        with mock.patch.object(store_module, "has_document", side_effect=inspect):
+            report = self.store.doctor()
+        self.assertEqual(report["orphan_dirs"], ["zz-husk"])
+
+
+class ResyncContractTests(IsolatedStoreTestCase):
+    def test_resync_reports_all_added_and_removed_changes_around_a_husk(self):
+        for name in ("gone-a", "gone-b"):
+            self.store.create(name, f"{name} skill")
+        for name in ("gone-a", "gone-b"):
+            shutil.rmtree(self.store.skills_dir / name)
+        (self.store.skills_dir / "aaa-empty").mkdir()
+        for name in ("new-a", "new-b"):
+            folder = self.store.skills_dir / name
+            folder.mkdir()
+            (folder / "SKILL.md").write_text(_skill_body(name), encoding="utf-8")
+        self.assertEqual(
+            self.store.resync(),
+            {"added": 2, "updated": 0, "removed": 2},
+        )
+        self.assertEqual(
+            [row["name"] for row in self.store.list()],
+            ["new-a", "new-b"],
+        )
+        self.assertEqual(self.store.doctor()["orphan_dirs"], ["aaa-empty"])
+
+    def test_resync_keeps_a_trashed_copy_and_removes_every_orphaned_trashed_row(self):
+        names = ("aaa-keep", "zzz-lost-1", "zzz-lost-2")
+        for name in names:
+            self.store.create(name, f"{name} skill")
+            self.store.remove(name)
+        for entry in list(self.store.trash_dir.iterdir()):
+            if entry.name.startswith(("zzz-lost-1-", "zzz-lost-2-")):
+                shutil.rmtree(entry)
+        self.assertEqual(self.store.resync()["removed"], 2)
+        with closing(sqlite3.connect(self.store.db_path)) as conn:
+            statuses = dict(conn.execute("SELECT name, status FROM skills"))
+        self.assertEqual(statuses, {"aaa-keep": "trashed"})
