@@ -236,7 +236,7 @@ def _prepare_rules(consumer: str, config: dict) -> tuple[str, object]:
     return 'ok', rules
 
 
-def _match_rules(consumer: str, rules: object, name: str) -> dict:
+def _match_rules(consumer: str, rules: str | dict | None, name: str) -> dict:
     if rules is None:
         return {}
     if isinstance(rules, str):
@@ -405,7 +405,7 @@ def observe_native_states(consumer: str, names: list[str], *, home: Path | None 
     if consumer == 'gemini':
         prepared = _prepare_gemini_batch(home, project)
         return {name: _gemini_observation(name, prepared) for name in names}
-    files = []
+    files: list[tuple[str, Path | None]] = []
     if consumer == 'claude-code':
         files = [('user', home / '.claude/settings.json'),
                  ('project', project / '.claude/settings.json' if project else None),
@@ -445,8 +445,8 @@ def observe_native_states(consumer: str, names: list[str], *, home: Path | None 
 
 
 def _observation(consumer: str, name: str, reason: str, prepared: list) -> dict:
-    result = {'consumer': consumer, 'effective_state': 'unknown', 'partial': True,
-              'sources': [], 'reason': reason}
+    result: dict = {'consumer': consumer, 'effective_state': 'unknown', 'partial': True,
+                    'sources': [], 'reason': reason}
     for source, status, rules in prepared:
         entry = {'source': source, 'status': status}
         if status == 'ok':
@@ -489,10 +489,10 @@ def _listing_fraction(value: object) -> float | None:
 
 def _listing_entry(source: str, path: Path | None) -> dict:
     status, config = _load(path)
-    entry = {'source': source, 'status': status}
+    entry: dict = {'source': source, 'status': status}
     if config is None:
         return entry
-    declared = {}
+    declared: dict = {}
     cap = _listing_cap(config.get('skillListingMaxDescChars'))
     if cap is not None:
         declared['skillListingMaxDescChars'] = cap
@@ -599,7 +599,7 @@ def _codex_rule(entry: object) -> tuple | None:
 
 def _prepare_codex(home: Path) -> dict:
     status, config = _load_toml(_codex_config_path(home))
-    prepared = {'status': status, 'rules': [], 'invalid_entries': 0}
+    prepared: dict = {'status': status, 'rules': [], 'invalid_entries': 0}
     if config is None:
         return prepared
     skills = config.get('skills', {})

@@ -323,14 +323,15 @@ def _largest_cuts(pairs: list, limit: int = 20) -> list[dict]:
 def claude_listing_section(prepared: list[dict], *, home, project_root, window: str,
                             degraded: list[dict]) -> tuple[dict, list[dict]]:
     home_prefix = current_home_prefix(home)
+    native_home = Path(home_prefix) if home_prefix else None
     observation = native_state.observe_claude_listing(
-        home=home_prefix or None, project=project_root
+        home=native_home, project=project_root
     )
     personal, project = _claude_listing_records(prepared, project_root, degraded)
     cap = observation.get("max_desc_chars") or native_state.DEFAULT_LISTING_MAX_DESC_CHARS
     names = sorted({str(r.get("name", "")) for r in personal + project if r.get("name")})
     settings = native_state.observe_native_states(
-        "claude-code", names, home=home_prefix or None, project=project_root
+        "claude-code", names, home=native_home, project=project_root
     )
     partial = bool(observation.get("partial")) or any(
         _native_partial(item) for item in settings.values()

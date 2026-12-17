@@ -842,7 +842,7 @@ def create_skill(
     allowed_tools: str | None = None,
     body: str | None = None,
 ) -> dict:
-    fields = dict(license=license, category=category, compatibility=compatibility,
+    fields: dict = dict(license=license, category=category, compatibility=compatibility,
                   version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
         return library_store().create(name, description, **fields)
@@ -882,7 +882,7 @@ def edit_skill(
     body: str | None = None,
     expected: tuple[str, str] | None = None,
 ) -> dict:
-    fields = dict(description=description, license=license, category=category, compatibility=compatibility,
+    fields: dict = dict(description=description, license=license, category=category, compatibility=compatibility,
                   version=version, allowed_tools=allowed_tools, body=body)
     if scope_id == "global":
         return library_store().edit(name, expected=expected, **fields)

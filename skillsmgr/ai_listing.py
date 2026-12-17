@@ -32,7 +32,8 @@ def hidden(record: dict) -> bool:
 
 
 def listing_text(record: dict) -> str:
-    description = record.get("description") if isinstance(record.get("description"), str) else ""
+    description = record.get("description")
+    description = description if isinstance(description, str) else ""
     extensions = record.get("frontmatter_extensions")
     when = extensions.get("when_to_use") if isinstance(extensions, dict) else None
     combined = description + ((" " + when) if isinstance(when, str) and when else "")
@@ -87,7 +88,7 @@ def _listing_result(scope_id, records, entries, skipped, over_cap, include_edit_
     return result
 
 
-def build_listing(scope_id: str, *, include_edit_evidence: bool = False) -> dict:
+def build_listing(scope_id: object, *, include_edit_evidence: bool = False) -> dict:
     if not isinstance(scope_id, str) or not scope_id or scope_id == "all":
         raise AiError("choose one agent scope to test", "ai-input")
     try:

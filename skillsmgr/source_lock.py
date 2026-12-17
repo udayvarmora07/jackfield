@@ -65,7 +65,7 @@ def _source_text(value: object, label: str) -> str:
     return value
 
 
-def source_identity(kind: str, value: str, *, revision: str | None = None,
+def source_identity(kind: object, value: object, *, revision: str | None = None,
                     digest: str | None = None) -> dict:
     if kind not in _SOURCE_KINDS:
         raise SourceLockError(f"unsupported source kind {kind!r}")

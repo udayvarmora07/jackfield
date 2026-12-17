@@ -48,7 +48,7 @@ def document_observations(
     }
 
 
-def stamp_provenance(record: dict, scope: str, consumer: str) -> None:
+def stamp_provenance(record: dict, scope: str, consumer: str | None) -> None:
     if isinstance(record.get("provenance"), dict):
         record["provenance"]["scope"] = scope
         record["provenance"]["consumer"] = consumer

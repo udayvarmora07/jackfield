@@ -132,7 +132,7 @@ def _skill_entry(name: str, value: object) -> dict:
     return {"digest": _digest(value, f"{name} digest"), "metadata_digest": None, "files": []}
 
 
-def build_manifest(skills: dict, *, source: str) -> dict:
+def build_manifest(skills: object, *, source: object) -> dict:
     if not isinstance(skills, dict) or len(skills) > MAX_MANIFEST_SKILLS:
         raise BackupSyncError(f"manifest must contain at most {MAX_MANIFEST_SKILLS} skills")
     normalized = {name: _skill_entry(name, value) for name, value in skills.items()}
@@ -188,7 +188,7 @@ def _variant_name(name: str, suffix: str) -> str:
     return validate_skill_name(candidate)
 
 
-def three_way_plan(base: dict, local: dict, remote: dict, *, strategy: str = "review") -> dict:
+def three_way_plan(base: dict, local: dict, remote: dict, *, strategy: object = "review") -> dict:
     """Plan conflict handling without choosing a destructive default."""
     if strategy not in ("review", "keep-mine", "use-remote", "keep-both"):
         raise BackupSyncError("strategy must be review, keep-mine, use-remote, or keep-both")
@@ -275,7 +275,7 @@ def _review_path(data_dir: str | Path, review_id: str) -> Path:
     return directory / f"{review_id}.json"
 
 
-def _normalize_manifest(manifest: dict, label: str) -> dict:
+def _normalize_manifest(manifest: object, label: str) -> dict:
     if not isinstance(manifest, dict):
         raise BackupSyncError(f"{label} manifest is invalid")
     return build_manifest(manifest.get("skills"), source=manifest.get("source"))
@@ -285,7 +285,7 @@ def _manifest_digest(manifest: dict) -> str:
     return hashlib.sha256(_json_bytes(manifest)).hexdigest()
 
 
-def _target_path(target: dict) -> Path:
+def _target_path(target: object) -> Path:
     if not isinstance(target, dict) or not isinstance(target.get("physical_path"), str):
         raise BackupSyncError("sync target physical_path is required")
     if target.get("contained") is not True:

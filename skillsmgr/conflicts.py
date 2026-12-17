@@ -397,7 +397,8 @@ def _stale_reason(project: Path, span: str, facts: dict) -> str | None:
             return "the project has no readable Makefile"
         return None if make.group(1) in targets else f"the Makefile has no {make.group(1)!r} target"
     python = _PY_REF.match(span)
-    path = python.group(1) if python else (_PATH_REF.match(span).group(1) if _PATH_REF.match(span) else None)
+    named = python or _PATH_REF.match(span)
+    path = named.group(1) if named else None
     if path is None:
         return None
     if "/" not in path.rstrip("/"):

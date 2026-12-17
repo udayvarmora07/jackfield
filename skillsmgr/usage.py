@@ -17,7 +17,7 @@ import stat
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import Iterator, Sequence
+from typing import Generator, Iterator, Sequence
 
 from .agents import config_root
 from .atomic_io import atomic_write_text, mutation_lock, register_lock_root
@@ -316,7 +316,7 @@ class _WalkProgress:
         self.limited = False
 
 
-def _candidate_files(agent: str, root: Path, deadline: float, walk: _WalkProgress) -> Iterator[Path]:
+def _candidate_files(agent: str, root: Path, deadline: float, walk: _WalkProgress) -> Generator[Path, None, None]:
     stack = [root]
     entries_seen = 0
     while stack:
@@ -717,8 +717,8 @@ def _scan_text_agent(agent: str, root: Path, cache: dict, counts: dict, seen: di
                      home: Path | None = None) -> tuple[dict, int]:
     positions = cache.setdefault("walk_positions", {})
     start = positions.get(agent, 0)
-    state = {"status": "partial" if start else "available", "files_seen": 0, "events": 0,
-             "parser_versions": [PARSER_VERSION], "earliest_event": None}
+    state: dict = {"status": "partial" if start else "available", "files_seen": 0, "events": 0,
+                   "parser_versions": [PARSER_VERSION], "earliest_event": None}
     bytes_read = 0
     watermarks = cache["watermarks"]
     prefix = agent + "\0"

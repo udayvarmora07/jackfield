@@ -118,7 +118,7 @@ def _deduplicate_physical_instances(records: list[dict]) -> list[dict]:
 
 
 def _alias_observation(alias: dict) -> dict:
-    result = {key: bounded_text(alias.get(key) or "") for key in ("scope", "scope_label", "consumer")}
+    result: dict = {key: bounded_text(alias.get(key) or "") for key in ("scope", "scope_label", "consumer")}
     result["path"] = bounded_text(alias.get("path", alias.get("physical_path")) or "")
     for key in ("disabled", "addressable", "malformed"):
         if key in alias:
@@ -498,7 +498,7 @@ def near_duplicate_candidates(
     ordered = sorted((dict(record) for record in records if isinstance(record, dict)), key=record_sort_key)
     features = [_features(record) for record in ordered]
     pairs, candidate_truncated = _candidate_pairs(features, max_pairs)
-    results = []
+    results: list[dict] = []
     for left_index, right_index in pairs:
         left = ordered[left_index]
         right = ordered[right_index]
@@ -707,7 +707,7 @@ def _key_finding(key: str, documenting: list[str], missing: list[str],
 
 def _key_unavailable_signal(unsupported: set[str]) -> dict:
     names = sorted(bounded_text(name, 128) for name in unsupported)
-    signal = {
+    signal: dict = {
         "signal": "frontmatter-key-support",
         "explanation": "no documented frontmatter key list is recorded for scope(s): "
         + ", ".join(names[:_KEY_SCOPE_LIMIT]),

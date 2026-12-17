@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import time
 from pathlib import Path, PurePosixPath
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urljoin
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -91,7 +92,7 @@ def _bounded_text(value: object, label: str, limit: int = MAX_QUERY_LENGTH) -> s
     return value
 
 
-def _cache_ttl(headers: object, default: int) -> int:
+def _cache_ttl(headers: Any, default: int) -> int:
     value = ""
     if headers is not None:
         try:
@@ -778,6 +779,7 @@ class RegistryClient:
 def materialize_snapshot(snapshot: dict, staging_dir: str | Path) -> Path:
     normalized = validate_snapshot(snapshot)
     root = Path(staging_dir).expanduser()
+    published = False
     reject_registry_symlink_ancestors(root)
     if root.exists() and root.is_symlink():
         raise RegistryError("staging directory cannot be a symlink")
@@ -812,7 +814,7 @@ def materialize_snapshot(snapshot: dict, staging_dir: str | Path) -> Path:
             os.replace(root, backup)
         try:
             os.replace(temporary, root)
-            temporary = None
+            published = True
         except OSError:
             if backup is not None and not root.exists():
                 os.replace(backup, root)
@@ -824,7 +826,7 @@ def materialize_snapshot(snapshot: dict, staging_dir: str | Path) -> Path:
     except OSError as exc:
         raise RegistryError(f"could not atomically materialize snapshot: {exc}") from exc
     finally:
-        if temporary is not None:
+        if not published:
             shutil.rmtree(temporary, ignore_errors=True)
     return root
 

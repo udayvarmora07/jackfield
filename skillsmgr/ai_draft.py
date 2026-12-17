@@ -242,7 +242,7 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)
     answer = run.ask_json(_DRAFT_SYSTEM, _draft_request(brief, requested), max_output=MAX_OUTPUT_TOKENS)
     sampled = _sample(listing, brief)
-    result = {'kind': 'draft-skill', 'scope': scope, 'status': 'estimate', 'draft': None,
+    result: dict = {'kind': 'draft-skill', 'scope': scope, 'status': 'estimate', 'draft': None,
               'validation': None, 'verification': None,
               'egress': egress(listing, 3 * (len(sampled) + 2),
                                 ['Your brief and generated draft go to the model for drafting and verification.'], run)}

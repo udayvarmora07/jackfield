@@ -16,7 +16,7 @@ class Agent(NamedTuple):
     #: Whether a project discovery scan descends into subfolders.
     recursive: bool = False
     #: Project-relative settings file this tool reads and writes.
-    settings: str | None = None
+    settings: str = ""
     #: User instruction file, relative to the home folder.
     instructions: str | None = None
     #: ``(environment variable, default folder under home)`` for the config root.

@@ -148,7 +148,7 @@ def default_document() -> dict:
     }
 
 
-def _need(condition: bool, message: str) -> None:
+def _need(condition: object, message: str) -> None:
     if not condition:
         raise StoreError(message)
 

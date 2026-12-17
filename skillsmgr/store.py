@@ -5,6 +5,7 @@ The filesystem is the source of truth; SQLite is a rebuildable index over it.
 
 from __future__ import annotations
 
+import builtins
 import errno
 import json
 import os
@@ -229,7 +230,7 @@ def _export_result_path(requested: Path, published: Path) -> Path:
 
 
 def _export_roots(store: "Store", full: bool) -> tuple[Path, ...]:
-    roots = (store.skills_dir,)
+    roots: tuple[Path, ...] = (store.skills_dir,)
     if full:
         roots += store.trash_dir, store.templates_dir, catalog_path(store.data_dir)
     return roots
@@ -975,7 +976,7 @@ class Store:
             self._list_uncached,
         )
 
-    def _list_uncached(self) -> list[dict]:
+    def _list_uncached(self) -> builtins.list[dict]:
         on_disk = self._skill_names_on_disk()
         rows = self._index_rows(
             "SELECT name, status, description, category, license, version, "
@@ -1061,7 +1062,7 @@ class Store:
             self._merge_observed(result, self._load_skill(skill_dir), self._OBSERVED_KEYS)
         return result
 
-    def search(self, term: str) -> list[dict]:
+    def search(self, term: str) -> builtins.list[dict]:
         return coalesced_read(
             self._read_flights,
             self._read_flights_lock,
@@ -1069,7 +1070,7 @@ class Store:
             lambda: self._search_uncached(term),
         )
 
-    def _search_uncached(self, term: str) -> list[dict]:
+    def _search_uncached(self, term: str) -> builtins.list[dict]:
         on_disk = self._skill_names_on_disk()
         rows = self._index_rows(
             "SELECT name, description, category, license, version, disabled, "
@@ -1422,7 +1423,7 @@ class Store:
                 ) from rollback_exc
             raise
 
-    def trash_list(self) -> list[dict]:
+    def trash_list(self) -> builtins.list[dict]:
         self._check_store_layout()
         if not self.trash_dir.is_dir():
             return []
@@ -1457,7 +1458,7 @@ class Store:
             self._drop_trash_rows(purged)
         return {"purged": purged}
 
-    def _purge_trash_files(self) -> list[str]:
+    def _purge_trash_files(self) -> builtins.list[str]:
         purged: list[str] = []
         for path, name in _trash_prune_candidates(self.trash_dir):
             self._purge_entry(path)
@@ -1465,7 +1466,7 @@ class Store:
                 purged.append(name)
         return purged
 
-    def _drop_trash_rows(self, purged: list[str]) -> None:
+    def _drop_trash_rows(self, purged: builtins.list[str]) -> None:
         if not purged:
             return
         conn = self._connect()
@@ -1483,7 +1484,7 @@ class Store:
         except OSError as exc:
             raise StoreError(f"could not purge trash: {exc}") from exc
 
-    def _trash_delete_rows(self, conn, names: list[str]) -> None:
+    def _trash_delete_rows(self, conn, names: builtins.list[str]) -> None:
         for name in names:
             conn.execute(
                 "DELETE FROM skills WHERE name = ? AND status = 'trashed'",
@@ -1668,7 +1669,7 @@ class Store:
             _apply_import_skills(self, planned, force, checked, guard, imported, skipped)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        result = {
+        result: dict = {
             "imported": imported,
             "skipped": skipped,
             "source": archive.name,
@@ -1681,7 +1682,7 @@ class Store:
             result["restored_catalog"] = restored_catalog
         return result
 
-    def history(self, name: str | None = None, limit: int = HISTORY_DEFAULT_LIMIT) -> list[dict]:
+    def history(self, name: str | None = None, limit: int = HISTORY_DEFAULT_LIMIT) -> builtins.list[dict]:
         """Return recent history rows, newest first."""
         if name:
             return self._index_rows(
@@ -1814,7 +1815,7 @@ class Store:
         scanned: dict[str, dict],
         active_names: set[str],
         active_rows: dict[str, dict],
-    ) -> dict[str, list[str]]:
+    ) -> dict[str, builtins.list[str]]:
         orphan_dirs = sorted(set(scanned) - active_names)
         stale_rows = sorted(active_names - set(scanned))
         # The loader keeps non-UTF-8 documents with replacement characters, so

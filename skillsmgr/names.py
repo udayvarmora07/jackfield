@@ -21,7 +21,7 @@ _RESERVED_DEVICE_NAMES = frozenset(
 )
 
 
-def validate_skill_name(name: str) -> str:
+def validate_skill_name(name: object) -> str:
     """Every caller turning a user-controlled name into a path must use this first."""
     if not isinstance(name, str):
         raise ValueError("skill name must be a string")

@@ -389,7 +389,7 @@ def cmd_enable(args, store: Store) -> int:
 
 
 def cmd_validate(args, store: Store) -> int:
-    targets = []
+    targets: list[tuple[str, Path | None]] = []
     if args.path:
         root = Path(args.path).expanduser()
         targets.append((root.name, root))
@@ -411,7 +411,7 @@ def cmd_validate(args, store: Store) -> int:
     if evals_run and len(targets) != 1:
         raise StoreError("--evals-run applies to exactly one skill; pass a single NAME or --path")
     runs_document = _load_eval_runs(evals_run) if evals_run else None
-    results = []
+    results: list[dict] = []
     any_errors = False
     for name, root in targets:
         if root is None or not root.is_dir():
@@ -426,7 +426,7 @@ def cmd_validate(args, store: Store) -> int:
             any_errors = True
             continue
         result = validate_skill(name, root)
-        entry = {
+        entry: dict = {
             "name": name,
             "valid": result.valid,
             "errors": [issue.message for issue in result.errors],
@@ -1125,15 +1125,15 @@ def cmd_update(args, store: Store) -> int:
                 print(f"warning: {_display(str(result['warning']))}")
         return EXIT_OK
     if operation == "snapshots":
-        result = source_update.list_update_snapshots(
+        snapshots = source_update.list_update_snapshots(
             store.data_dir, args.name, scope, target_path=args.target_path
         )
         if args.json:
-            _print_json(result)
+            _print_json(snapshots)
         else:
-            if not result:
+            if not snapshots:
                 print("no source-update snapshots")
-            for snapshot in result:
+            for snapshot in snapshots:
                 print(f"{_display(str(snapshot.get('snapshot_id', '-')))}  {_display(str(snapshot.get('created_at', '-')))}  {_display(str(snapshot.get('activation_state', '-')))}")
         return EXIT_OK
     raise StoreError("update requires preview, apply, or snapshots")

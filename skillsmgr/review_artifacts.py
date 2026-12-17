@@ -15,7 +15,7 @@ import re
 import secrets
 import tempfile
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable, TypeGuard
 
 from .atomic_io import fsync_directory
 from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
@@ -57,7 +57,7 @@ def matches_plan_token(token: str, binding: str) -> bool:
     return is_plan_token(token) and hmac.compare_digest(token, _plan_token(token[:32], binding))
 
 
-def has_review_header(value: object) -> bool:
+def has_review_header(value: object) -> TypeGuard[dict]:
     return isinstance(value, dict) and value.get("version") == 1
 
 
@@ -116,7 +116,7 @@ def review_expiry(record: object, *, numeric_strings: bool = False):
     """Only ``source_update`` accepts ``numeric_strings``."""
     if not isinstance(record, dict):
         return None
-    value = record.get("expires_epoch")
+    value: Any = record.get("expires_epoch")
     if isinstance(value, (int, float)):
         return value
     if numeric_strings:

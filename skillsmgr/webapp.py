@@ -451,7 +451,7 @@ def _page_rows(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
         )
     total = len(rows)
     # ``limit=0`` is a bad value, not "unpaged". ``offset`` applies on its own.
-    limit = _int_param(qs, "limit", None, maximum=MAX_PAGE_LIMIT) if "limit" in qs else None
+    limit = _int_param(qs, "limit", 0, maximum=MAX_PAGE_LIMIT) if "limit" in qs else None
     if limit is not None and limit < 1:
         raise StoreError("limit must be at least 1")
     offset = _int_param(qs, "offset", 0)
@@ -610,7 +610,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send(200, json_bytes(page, compact=True),
                    extra_headers={"X-Total-Count": str(total)})
 
-    def _send_error(self, status: int, message: str, code: str | None = None) -> None:
+    def _send_error(self, status: int, message: object, code: str | None = None) -> None:
         self._send_json(_error_payload(status, message, code), status)
 
     def _read_body(self) -> bytes:

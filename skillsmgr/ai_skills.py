@@ -128,13 +128,13 @@ MAX_SAVED_PER_SKILL = 20
 MAX_SAVED = 500
 
 
-def _prompt_set_path(data_dir: Path, scope_id: str) -> Path:
+def _prompt_set_path(data_dir: Path, scope_id: object) -> Path:
     if not isinstance(scope_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9:._-]{0,127}", scope_id):
         raise AiError("invalid scope id", "ai-input")
     return ai_dir(data_dir) / "prompt-sets" / f"{scope_id.replace(':', '_')}.json"
 
 
-def read_prompt_set(data_dir: Path, scope_id: str) -> dict:
+def read_prompt_set(data_dir: Path, scope_id: object) -> dict:
     path = _prompt_set_path(data_dir, scope_id)
     try:
         data = read_ai_json(path)
@@ -145,7 +145,7 @@ def read_prompt_set(data_dir: Path, scope_id: str) -> dict:
     return _decoded_prompt_set(data, scope_id)
 
 
-def _decoded_prompt_set(data, scope_id: str) -> dict:
+def _decoded_prompt_set(data, scope_id: object) -> dict:
     if not isinstance(data, dict) or not isinstance(data.get("prompts"), list):
         raise AiError("the saved prompt set must contain a prompts list", "ai-input")
     prompts = data["prompts"]
@@ -389,8 +389,7 @@ def _ranked(baseline: dict, scored: list[tuple[dict, dict]]) -> dict:
 
 
 def improve_description(data_dir: Path, payload: dict) -> dict:
-    name = payload.get("name")
-    validate_skill_name(name if isinstance(name, str) else "")
+    name = validate_skill_name(payload.get("name") or "")
     listing = build_listing(payload.get("scope"))
     current = next((e["description"] for e in listing["entries"] if e["name"] == name), None)
     if current is None:

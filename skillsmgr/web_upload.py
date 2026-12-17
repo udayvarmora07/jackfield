@@ -210,7 +210,7 @@ def upload_folder(file_parts: list[dict], add_skill: Callable[[Path], dict]) -> 
 def staged_single_skill(file_parts: list[dict]):
     """Yield one uploaded skill root for review-first operations; never installs."""
     _check_limits(file_parts)
-    names = [part.get("filename") for part in file_parts if part.get("filename")]
+    names = [name for part in file_parts if (name := part.get("filename"))]
     primary = [name for name in names if PurePosixPath(name).name in DOCUMENT_NAMES]
     if len(primary) != 1:
         raise StoreError("upload must contain exactly one SKILL.md or SKILL.md.disabled")

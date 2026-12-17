@@ -91,7 +91,7 @@ def _settings_path(data_dir: Path) -> Path:
 
 
 #: Refused by name rather than read as unset: a default must not quietly replace a cap or an endpoint.
-_STORED_TYPES = {"provider": str, "model": str, "base_url": str, "api_key": str,
+_STORED_TYPES: dict[str, type | tuple[type, ...]] = {"provider": str, "model": str, "base_url": str, "api_key": str,
                  "max_run_tokens": (int, float), "max_day_tokens": (int, float)}
 
 

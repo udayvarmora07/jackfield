@@ -527,8 +527,8 @@ class ExportWriter:
         for source, revision in self._source_files.items():
             if _export_file_revision(source) != revision:
                 raise _export_source_changed(source)
-        for path, revision in export_root_revisions(tuple(roots)).items():
-            if revision != roots[path]:
+        for path, root_revision in export_root_revisions(tuple(roots)).items():
+            if root_revision != roots[path]:
                 raise _export_source_changed(path)
 
 

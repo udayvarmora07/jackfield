@@ -37,7 +37,8 @@ def _document_size(document: Path) -> tuple[int, int | None] | None:
 def _opencode_size_finding(record: dict) -> dict | None:
     if not (record_scopes(record) & _OPENCODE_SCOPES) or record.get("disabled") or record.get("decode_error"):
         return None
-    body = record.get("body") if isinstance(record.get("body"), str) else ""
+    body = record.get("body")
+    body = body if isinstance(body, str) else ""
     if len(body.encode("utf-8")) <= _OPENCODE_MAX_BYTES - 4096 and body.count("\n") < _OPENCODE_MAX_LINES - 100:
         return None
     size = _document_size(Path(str(record.get("path") or "")) / "SKILL.md")
