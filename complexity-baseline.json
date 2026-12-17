@@ -1842,7 +1842,6 @@
     "skillsmgr/store.py::_has_trash_copy": 3,
     "skillsmgr/store.py::_insert_row": 2,
     "skillsmgr/store.py::_live_index_totals": 4,
-    "skillsmgr/store.py::_named_skill_entry": 1,
     "skillsmgr/store.py::_observed_skill_path": 2,
     "skillsmgr/store.py::_open_index_db": 2,
     "skillsmgr/store.py::_prepare_export_destination": 7,

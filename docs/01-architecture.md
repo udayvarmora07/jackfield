@@ -240,6 +240,12 @@ path parameters, and CLI names.
   the final component away). An in-root alias `alias -> real` used to make
   `get_skill('alias')` report `real`, `remove('alias')` delete `real` and leave a
   dangling link, and double-list the physical skill (SCOPE-3).
+- In the Library, a change addressed to a linked entry is refused
+  (`path_safety.writable_skill_entry`) and the message names the real skill.
+- A `SKILL.md` or `SKILL.md.disabled` that is a link is read only when its
+  target stays inside the skill folder (`documents.document_link_escapes`);
+  otherwise the row is degraded with `link_escape`. Eval files follow the same
+  rule.
 - `scopes.sync_skill` copies a skill tree with `symlinks=True` and refuses a tree
   that holds a link whose target escapes it (`scopes._escaping_links`). Copying
   links as *content* read bytes from outside every managed root into another

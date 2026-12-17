@@ -575,10 +575,6 @@ def _checked_archive_lock(func):
     return run
 
 
-def _named_skill_entry(root: Path, name: str) -> Path:
-    return root.resolve() / require_skill_name(name)
-
-
 def _apply_import_skills(store: "Store", planned: list, force: bool, checked, guard, imported: list, skipped: list) -> None:
     record_import = partial(_record_imported_skill, store)
     for name, source, entry in planned:

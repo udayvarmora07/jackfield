@@ -7,6 +7,29 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-17 — Links, keys and 131 code scanning alerts
+
+**[SPEC]** Every open code scanning alert has a verdict in @docs/67-code-scanning-triage-2026-12-17.md. Nothing was
+dismissed on GitHub. Checking them found the first three problems below; all were reproduced on `main` first.
+
+**[SPEC]** A Library entry that is a link is never changed through: `path_safety.writable_skill_entry` refuses create,
+add, edit, enable, disable, remove, purge and restore, and names the target. Before, they acted on the target, and
+purge deleted it. Import still skips such an entry. Agent scopes keep their own rule (SCOPE-3).
+
+**[SPEC]** A document that links out of its skill folder is not read (`documents.document_link_escapes`). The skill is a
+`link_escape` row with no text. Library edit, toggle and snapshot restore refuse any linked document, as agent scopes
+do. Text indexed by an older version stays in the index until `db resync`. A linked skill folder is unchanged, and
+reading 3,000 skills takes as long as before.
+
+**[SPEC]** A key or token must be printable ASCII without spaces, checked before a request is built. `http.client` puts
+the whole header value in its error, so a line break inside a key repeated the key to the user.
+
+**[SPEC]** `resync` drops the active row of a folder without a document, so it leaves the same active rows as
+`db rebuild`. A folder such as `.cache` is scanned once, not twice. The mutation triage below found both.
+
+**[NOTE]** Mutation triage of the 2026-12-13 survivors: 346 of 482 in 28 functions of `scopes.py` and `store.py` are now
+caught, each run against its mutant twice. The other 136 are message text, SQL case or code with the same effect.
+
 ## 2026-12-17 — Playwright 1.66.0 and a clean type check
 
 **[SPEC]** The browser suite uses Playwright 1.66.0. Its Firefox 1586 build no longer ends the page process in the Needs

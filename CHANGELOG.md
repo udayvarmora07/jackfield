@@ -84,6 +84,16 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- **Data loss:** if a skill in your library is a link to another library skill, removing, purging, editing or
+  switching off the link no longer does that to the other skill. The change is refused, and the message says which
+  skill the link points to and where the link is.
+- A `SKILL.md` that links to a file outside its skill folder is no longer read. Before, a downloaded skill could
+  show, index and copy into snapshots any text file you can read. The skill stays listed and says why. The same
+  holds for `evals/evals.json` and its input files. Linked skill folders work as before. If you had such a skill in
+  your library, run `sneck db resync` once to clear the old text from the index.
+- An API key or registry token that contains a line break, a space or a character that is not plain ASCII is
+  refused with a message that names the setting. Before, a line break made the error repeat the whole key.
+- `db resync` removes a library skill whose `SKILL.md` is gone, as `db rebuild` does. Before, it stayed listed.
 - `sync` to several agents no longer stops at a copy that is damaged or in use by another process: it lists that
   copy under "skipped" and continues. Before, the agents after it were left out and the ones already written
   were not reported.

@@ -71,7 +71,7 @@ write paths, so the condition has one name wherever a user meets it.
   is published. If publication fails, both writes roll back. If the commit
   fails after publication, the installed copy stays on disk and the error
   identifies its path. `sneck db resync` can rebuild the index entry.
-- `remove(self, name, purge=False) -> dict` — trash by default; `purge=True` deletes permanently.
+- `remove(self, name, purge=False) -> dict` — trash by default; `purge=True` deletes permanently. Like every other change, refused when the entry is a link to another Library skill.
 - `restore(self, name, snapshot=None, *, trash_path=None) -> dict` — restore the
   matching `trash_list()` entry, or, with no path, the copy trashed last (by trash stamp and serial; mtime only breaks ties).
   `trash_path` may be the listed path or the physical path `remove()` returned
@@ -164,7 +164,7 @@ write paths, so the condition has one name wherever a user meets it.
   module-level guarded helpers; snapshots are not SQLite data and are retained
   newest-five per scope/name.
 - `doctor(self) -> dict` — health check; lists FS/DB inconsistencies, content drift, incomplete transaction artifacts, temporary files, stale snapshots, and repair guidance via `db resync`.
-- `resync(self) -> dict` — re-index from the skills tree **without** dropping the database: it adds new directories, refreshes changed rows, and removes active rows whose directory is gone, returning `{"added", "updated", "removed"}`. No history entries are written (this is an indexing operation), and it takes the library-wide index lock (STORE-12). Note the method is `resync()`, **not** `db_resync()` — the latter does not exist; `db resync` is the *CLI* spelling of this method (STORE-14 follow-up).
+- `resync(self) -> dict` — re-index from the skills tree **without** dropping the database: it adds new directories, refreshes changed rows, and removes active rows whose directory or document is gone, returning `{"added", "updated", "removed"}`. No history entries are written (this is an indexing operation), and it takes the library-wide index lock (STORE-12). Note the method is `resync()`, **not** `db_resync()` — the latter does not exist; `db resync` is the *CLI* spelling of this method (STORE-14 follow-up).
 - `db_rebuild(self) -> dict` — delete the index file (plus `-journal`/`-wal`/`-shm`) and rebuild it entirely from the tree, returning `{"added", "updated", "removed"}`. Also runs under the library-wide index lock.
 - `init_db(self) -> None` — create the data directories, tables and metadata if missing. Every public entry point calls it itself, so it is only needed when an empty data directory must exist before the first call.
 

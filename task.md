@@ -56,10 +56,17 @@
   tests for the reviewed-import guard, snapshot-restore rollback, the leftover
   sweep, trash order, full export, companion comparison, recovery origins and
   root ownership, each checked against the mutants it targets.
-- [ ] Keep triaging the weekly `mutation.yml` survivor lists. What is left in
-  the functions covered on 2026-12-17 is message text, SQL keyword case and
-  equivalent code. `get_skill`, `find_duplicates`, the reader functions, list
-  annotation and the doctor report still have untriaged survivors.
+- [x] Third pass on surviving mutants (2026-12-17): `get_skill`,
+  `find_duplicates`, the reader functions, list annotation, search, the doctor
+  report, stats and resync. 346 of 482 are now caught; the rest are message text,
+  SQL case or equivalent code.
+- [ ] Triage new survivors from the weekly `mutation.yml` run, and the
+  functions of the 2026-12-13 run that none of the three passes names.
+- [x] Triage the 131 open code scanning alerts (2026-12-17):
+  @docs/67-code-scanning-triage-2026-12-17.md. Fixed: changes through a Library
+  link, documents and eval files that link outside, and keys repeated in errors.
+- [ ] Maintainer decision: dismiss the code scanning alerts that docs/67 calls
+  false, guarded or by design, and whether to turn on branch protection.
 - [x] Lower `typecheck-baseline.json` from 227 to 60 (2026-12-17). Reading the
   errors found two bugs, both fixed (see the progress log).
 - [x] Clear the last 60 errors in `typecheck-baseline.json` (2026-12-17). It is
