@@ -1318,6 +1318,26 @@ def _refuse_root(scope: Scope, asked: bool, skipped: list[dict], failures: list[
     return True
 
 
+def _install_sync_copy(scope: Scope, name: str, src_dir: Path, dest: Path, force: bool) -> str | None:
+    """Stage and publish one copy; return why it failed, or ``None``."""
+    stage = scope.base / f".{name}{STAGE_MARKER}"
+    backup = scope.base / f".{name}{BACKUP_MARKER}"
+    try:
+        if stage.exists():
+            shutil.rmtree(stage)
+        if backup.exists() or backup.is_symlink():
+            raise StoreError(f"a previous sync backup for '{name}' in scope '{scope.id}' needs manual review")
+        copy_skill_tree(src_dir, stage)
+        _publish_sync_stage(stage, dest, backup, name, force)
+    except StoreError as exc:
+        # Policy refusals happen before replacement.
+        return str(exc)
+    except OSError as exc:
+        _rollback_sync_stage(stage, dest, backup, force)
+        return getattr(exc, "strerror", None) or str(exc) or "copy failed"
+    return None
+
+
 def sync_skill(
     name: str,
     from_scope: str,
@@ -1350,6 +1370,7 @@ def sync_skill(
     skipped: list[dict] = []
     recovery: dict[str, dict[str, str]] = {}
     failures: list[tuple[str, str]] = []
+    refused: list[StoreError] = []
     snapshot_data_dir = library_store().data_dir
     target_roots: set[Path] = set()
     for sid in to_scopes:
@@ -1367,41 +1388,34 @@ def sync_skill(
         target_roots.add(root_key)
         if _refuse_root(scope, asked, skipped, failures):
             continue
-        dest = safe_scope_skill_path(scope, name)
-        if dest.resolve() == src_dir.resolve():
-            skipped.append({"scope": sid, "reason": "same physical skill as source"})
-            continue
-        with scope_mutation_lock(dest):
-            reject_conflicting_documents(dest, name, scope_id=sid)
-            if not _snapshot_sync_target(dest, snapshot_data_dir, sid, name, force):
-                skipped.append({"scope": sid, "reason": "already exists (use force)"})
+        try:
+            dest = safe_scope_skill_path(scope, name)
+            if dest.resolve() == src_dir.resolve():
+                skipped.append({"scope": sid, "reason": "same physical skill as source"})
                 continue
-            stage = scope.base / f".{name}{STAGE_MARKER}"
-            backup = scope.base / f".{name}{BACKUP_MARKER}"
-            try:
-                if stage.exists():
-                    shutil.rmtree(stage)
-                if backup.exists() or backup.is_symlink():
-                    raise StoreError(f"a previous sync backup for '{name}' in scope '{sid}' needs manual review")
-                copy_skill_tree(src_dir, stage)
-                _publish_sync_stage(stage, dest, backup, name, force)
-            except StoreError as exc:
-                # Policy refusals happen before replacement.
-                reason = str(exc)
-                failures.append((sid, reason))
-                skipped.append({"scope": sid, "reason": f"failed: {reason}"})
-                continue
-            except OSError as exc:
-                _rollback_sync_stage(stage, dest, backup, force)
-                reason = getattr(exc, "strerror", None) or str(exc) or "copy failed"
-                failures.append((sid, reason))
-                skipped.append({"scope": sid, "reason": f"failed: {reason}"})
-                continue
-            if force:
-                disposition, path = _retire_sync_backup(scope, sid, name, backup, dest)
-                if disposition:
-                    recovery.setdefault(disposition, {})[sid] = path
-            synced.append(sid)
+            with scope_mutation_lock(dest):
+                reject_conflicting_documents(dest, name, scope_id=sid)
+                if not _snapshot_sync_target(dest, snapshot_data_dir, sid, name, force):
+                    skipped.append({"scope": sid, "reason": "already exists (use force)"})
+                    continue
+                reason = _install_sync_copy(scope, name, src_dir, dest, force)
+                if reason is not None:
+                    failures.append((sid, reason))
+                    skipped.append({"scope": sid, "reason": f"failed: {reason}"})
+                    continue
+                if force:
+                    backup = scope.base / f".{name}{BACKUP_MARKER}"
+                    disposition, path = _retire_sync_backup(scope, sid, name, backup, dest)
+                    if disposition:
+                        recovery.setdefault(disposition, {})[sid] = path
+                synced.append(sid)
+        except StoreError as exc:
+            # A damaged, busy or unsafe target was not changed and must not
+            # hide the copies already written or stop the ones after it.
+            refused.append(exc)
+            skipped.append({"scope": sid, "reason": f"failed: {exc}"})
+    if refused and not synced:
+        raise refused[0]
     if failures and not synced:
         failed_scope, reason = failures[0]
         raise StoreError(f"sync to '{failed_scope}' failed: {reason}")

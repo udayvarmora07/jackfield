@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
+from skillsmgr import context, errors
 from skillsmgr import scopes
 
 
@@ -119,6 +119,47 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
         kept = Path(result["retained_backup"]["global"])
         self.assertEqual((kept / marker.name).read_text(), "library only\n")
         self.assertEqual(store.get("demo")["description"], "source body")
+
+    def test_a_damaged_target_does_not_stop_the_targets_after_it(self):
+        (self.target / "SKILL.md.disabled").write_text("a second document\n")
+        before = sorted(path.read_bytes() for path in self.target.iterdir())
+        result = scopes.sync_skill("demo", "agents", ["claude-code", "codex", "opencode"], force=True)
+        self.assertEqual(result["synced"], ["claude-code", "opencode"])
+        self.assertEqual([row["scope"] for row in result["skipped"]], ["codex"])
+        self.assertIn("has both SKILL.md and SKILL.md.disabled", result["skipped"][0]["reason"])
+        self.assertEqual(sorted(path.read_bytes() for path in self.target.iterdir()), before)
+        self.assertIn("source body", (self.home / ".config/opencode/skills/demo/SKILL.md").read_text())
+
+    def test_a_damaged_target_alone_is_an_error(self):
+        (self.target / "SKILL.md.disabled").write_text("a second document\n")
+        with self.assertRaisesRegex(scopes.StoreError, "has both SKILL.md and SKILL.md.disabled"):
+            scopes.sync_skill("demo", "agents", ["codex"], force=True)
+
+    def test_a_target_held_by_another_process_does_not_hide_the_others(self):
+        held = errors.LockTimeoutError("busy")
+        real = scopes.scope_mutation_lock
+
+        def lock(path):
+            if path == self.target:
+                raise held
+            return real(path)
+
+        with mock.patch.object(scopes, "scope_mutation_lock", lock):
+            result = scopes.sync_skill("demo", "agents", ["codex", "claude-code"], force=True)
+            self.assertEqual(result["synced"], ["claude-code"])
+            self.assertEqual(result["skipped"], [{"scope": "codex", "reason": "failed: busy"}])
+            # Alone it keeps its own type, so the web layer still answers 409.
+            with self.assertRaises(errors.LockTimeoutError):
+                scopes.sync_skill("demo", "agents", ["codex"], force=True)
+
+    def test_every_kind_of_skipped_target_leaves_the_next_one_to_sync(self):
+        skipped_first = ["agents", "no-such-scope", "codex"]
+        for scope_id in skipped_first:
+            with self.subTest(skipped=scope_id), tempfile.TemporaryDirectory():
+                result = scopes.sync_skill("demo", "agents", [scope_id, "gemini"])
+                self.assertEqual(result["synced"], ["gemini"])
+                self.assertEqual([row["scope"] for row in result["skipped"]], [scope_id])
+                scopes.remove_skill("gemini", "demo", purge=True)
 
     def test_nested_recovery_restores_exact_original_path(self):
         nested = self.source.parent / "group" / "demo"

@@ -532,6 +532,9 @@ manual byte recovery from that file; text restore refuses to rewrite it
 lossily. Sync copies the source enabled/disabled state. Failed backup cleanup
 leaves the installed copy intact and retains `.NAME.skillsmgr-backup` for
 manual review; another sync refuses to discard that backup.
+A target that is damaged, busy or unsafe is left unchanged and listed under
+`skipped` with the reason; the other targets still sync. The command fails only
+when no target was synced.
 
 ### `scopes [--json] [--no-tokens]`
 List known skill scopes and their counts (id, label, path, kind, exists, count, tokens). `--no-tokens` omits token totals from both text and JSON output; document
