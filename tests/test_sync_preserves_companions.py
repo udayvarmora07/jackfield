@@ -245,6 +245,7 @@ class CompanionComparisonTests(unittest.TestCase):
         except OSError:
             self.skipTest("symlinks need extra privilege here")
         self.assertFalse(scopes._companions_survive(self.old, self.new))
+        self.assertEqual(sorted(scopes._companion_entries(self.old)), ["link", "scripts", "scripts/run.sh"])
 
     def test_the_size_limit_covers_all_files_together(self):
         for name in ("a", "b", "c"):
@@ -253,8 +254,10 @@ class CompanionComparisonTests(unittest.TestCase):
             self.assertEqual(len(scopes._companion_entries(self.old)), 5)
         for limit in (5 + 23, 20):
             with self.subTest(limit=limit), mock.patch.object(scopes, "_MAX_SYNC_COMPANION_BYTES", limit):
+                with self.assertRaises((OSError, ValueError)):
+                    scopes._companion_entries(self.old)
                 # Too much to compare: keep the replaced copy rather than guess.
-                self.assertFalse(scopes._companions_survive(self.old, self.new))
+                self.assertFalse(scopes._companions_survive(self.old, self.old))
 
     def test_the_entry_limit_is_exact(self):
         with mock.patch.object(scopes, "_MAX_SYNC_COMPANION_ENTRIES", 2):
@@ -284,6 +287,16 @@ class RecoveryOriginTests(unittest.TestCase):
                          "a\\b/demo", None, 5, ["demo"]):
             with self.subTest(relative=relative), self.assertRaises(ValueError):
                 self.origin(relative=relative)
+
+    def test_a_recorded_origin_is_a_path_inside_the_agents_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve() / "skills"
+            (base / "group").mkdir(parents=True)
+            scope = mock.Mock(base=base)
+            self.assertEqual(scopes._origin_relative(scope, "demo", base / "group" / "demo"), "group/demo")
+            for destination in (base, base / "other", base / ".." / "demo", base.parent / "demo"):
+                with self.subTest(destination=destination), self.assertRaises(scopes.StoreError):
+                    scopes._origin_relative(scope, "demo", destination)
 
     def test_only_version_one_is_accepted(self):
         for version in (2, True, "1", None, 1.0):
