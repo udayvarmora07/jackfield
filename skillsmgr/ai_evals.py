@@ -70,7 +70,7 @@ def _require_text_cases(cases: list[dict]) -> None:
 
 def _case_file_text(skill_dir: Path, entry: str) -> str | None:
     try:
-        path = contained_path(skill_dir, entry)
+        path = contained_path(skill_dir, *entry.split("/"))
         if not evals.is_contained_regular_file(skill_dir, Path(skill_dir) / entry):
             return None
         return path.read_text(encoding="utf-8")[:MAX_INPUT_FILE_CHARS]

@@ -28,6 +28,9 @@ the whole header value in its error, so a line break inside a key repeated the k
 **[SPEC]** `resync` drops the active row of a folder without a document, so it leaves the same active rows as
 `db rebuild`. A folder such as `.cache` is scanned once, not twice. The mutation triage below found both.
 
+**[NOTE]** Eval input files in subfolders are read on Windows too. `ai_evals._case_file_text` splits the relative path on
+`/` before containment, as `archive.py` does; a Windows `Path` turns `/` into the backslash the guard refuses.
+
 **[NOTE]** One existing test changed with the rule: `test_bounded_file_reads` asserted that `evals/evals.json` follows
 a link out of its skill folder. It now asserts that a link inside the folder is followed and an outside link counts as
 missing. The skill reader still answers 400 for a linked document, now saying it is a link outside the folder.

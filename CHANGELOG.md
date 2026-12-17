@@ -93,6 +93,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   your library, run `sneck db resync` once to clear the old text from the index.
 - An API key or registry token that contains a line break, a space or a character that is not plain ASCII is
   refused with a message that names the setting. Before, a line break made the error repeat the whole key.
+- AI eval input files in a subfolder are read on Windows again; a slash path was refused as an invalid backslash path.
 - `db resync` removes a library skill whose `SKILL.md` is gone, as `db rebuild` does. Before, it stayed listed.
 - `sync` to several agents no longer stops at a copy that is damaged or in use by another process: it lists that
   copy under "skipped" and continues. Before, the agents after it were left out and the ones already written
