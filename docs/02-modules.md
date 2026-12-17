@@ -257,16 +257,21 @@ description plus `when_to_use` exceeds 1,536 characters.
 
 **[SPEC] `claude_listing` — the "what the model sees" estimate (R13).** One
 read-only section estimates Claude Code's skill listing from personal
-`claude-code` scope instances, enabled Claude Code plugin skills, and project
-`.claude/skills` instances when the caller supplied a `project_root` (otherwise
-`project_skills.state` is `unavailable` and says so). The `sources` block
-reports observed and listed counts for `personal`, `plugins`, `project` and
-`bundled`. Plugin skills reuse the existing `.claude-plugin/plugin.json`
-discovery: installed marketplace plugins come from `installed_plugins.json`
-when `enabledPlugins` enables them in user, project or local settings (highest
-precedence wins), and skills-dir plugins use `defaultEnabled` unless settings
-override `<name>@skills-dir`. Plugin skills are namespaced as
-`<plugin>:<skill>`. Entries are one per listed skill: a `skillOverrides` state
+`claude-code` scope instances, enabled Claude Code plugin skills, synced
+skills and synced plugins on disk, and project `.claude/skills` instances when
+the caller supplied a `project_root` (otherwise `project_skills.state` is
+`unavailable` and says so). The `sources` block reports observed and listed
+counts for `personal`, `plugins`, `synced_plugins`, `synced_skills`,
+`project` and `bundled`. Plugin skills reuse the existing
+`.claude-plugin/plugin.json` discovery: installed marketplace plugins come
+from `installed_plugins.json` when `enabledPlugins` enables them in user,
+project or local settings (highest precedence wins), and skills-dir plugins use
+`defaultEnabled` unless settings override `<name>@skills-dir`. Synced plugins
+under `~/.claude/plugins/synced` default on unless `<name>@synced` is false or
+`syncClaudeAiPlugins` is false; stale folders without `.in_use` are ignored
+when markers exist. Synced skills under `~/.claude/skills/synced` are named
+`anthropic-skills:<name>` and skipped when `syncClaudeAiSkills` is false.
+Plugin skills are namespaced as `<plugin>:<skill>`. Entries are one per listed skill: a `skillOverrides` state
 of `off` or `user-invocable-only`, a disabled or unreadable document, and
 `disable-model-invocation: true` are excluded, `name-only` contributes its name
 only, and every other listed skill contributes its name plus
@@ -317,19 +322,28 @@ warning when any entry matches no skill; other scopes report it
 `unavailable`. Nothing is written.
 
 **[SPEC] `codex_listing` (2026-11-13, round 2).** Estimates Codex's skill
-listing from enabled, readable `agents`-scope instances (Codex's documented
-USER root), excluding `SKILL.md.disabled` and `[[skills.config]]`-disabled
-skills. Each line is `- name: description (file: path)` for description mode,
-or `- name: (file: path)` in names-only mode, with the description cut at
+listing from the folders and order Codex 0.177.4 reads: `$CODEX_HOME/skills`,
+`~/.agents/skills`, `$CODEX_HOME/skills/.system`, enabled plugin skill roots
+from `$CODEX_HOME/plugins/cache`, and project `.agents/skills` when supplied.
+The same resolved `SKILL.md` in two roots counts once from the first root;
+same names in distinct folders both stay. It excludes `SKILL.md.disabled`,
+`[[skills.config]]`-disabled skills and skills whose `agents/openai.yaml` sets
+`policy.allow_implicit_invocation: false`. Each root reports observed, listed
+and duplicate counts under `sources`; system skills follow the user config's
+`skills.bundled.enabled`, and enabled plugins follow `[plugins]` with
+`_default.enabled`. Unreadable plugin or settings evidence leaves that source
+uncounted and the status unknown. Each line is
+`- name: description (file: path)` for description mode, or
+`- name: (file: path)` in names-only mode, with the description cut at
 1,024 characters and costed `ceil(utf-8 bytes / 4)` tokens; the budget is 2%
 of the report window, replaced by an assumed `gpt-5.6` window (and said so)
 when the window is not a GPT model. `description_listing` reports names-only
 as the Codex 0.176.0 and later default unless the bounded user config sets
 `[features] omit_skill_descriptions = false`, which turns descriptions back on;
 Doctor does not run Codex or read its installed version, so the rule carries
-`version_dependent: true`. Project, admin and bundled roots and a configured
-token budget are unread, so `confidence` is `partial`. One
-`codex-listing-budget` info finding when over budget (codex#19679,
+`version_dependent: true`. Admin `/etc/codex/skills` and remote plugins are not
+observed, so `confidence` is `partial`.
+One `codex-listing-budget` info finding when over budget (codex#19679,
 codex-rs/ext/skills/src/render.rs). Since round 5 a skill whose
 `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` is not
 counted (Codex marks it `hidden_from_prompt`); such skills are named under

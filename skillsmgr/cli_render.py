@@ -73,15 +73,21 @@ def render_claude_source_counts(section: dict) -> None:
     if not isinstance(sources, dict):
         return
     parts = []
-    for key in ("personal", "plugins", "project"):
+    labels = {"personal": "personal", "plugins": "plugins",
+              "synced_plugins": "synced plugins", "synced_skills": "synced skills",
+              "project": "project"}
+    for key, label in labels.items():
         info = sources.get(key)
         if not isinstance(info, dict):
             continue
         if info.get("state") == "unavailable":
-            parts.append(f"{key} not observed")
+            parts.append(f"{label} not observed")
+            continue
+        if info.get("state") == "disabled":
+            parts.append(f"{label} not counted (disabled)")
             continue
         parts.append(
-            f"{key} {int(info.get('listed', 0) or 0)} listed "
+            f"{label} {int(info.get('listed', 0) or 0)} listed "
             f"({int(info.get('observed', 0) or 0)} observed)"
         )
     bundled = sources.get("bundled")
@@ -136,6 +142,27 @@ def render_codex_config_text(section: dict | None) -> None:
         hint = f" -> use {_home_display(str(entry['suggested_path']))}" if entry.get("suggested_path") else ""
         print(f"    {_display(str(entry.get('problem', '')))}: {_home_display(str(entry.get('path', '')))}{hint}")
 
+def _codex_sources_suffix(section: dict) -> str:
+    sources = section.get("sources")
+    if not isinstance(sources, list) or not sources:
+        return " from ~/.agents/skills"
+    parts = []
+    for row in sources:
+        if not isinstance(row, dict):
+            continue
+        path = _display(str(row.get("path") or row.get("id") or "source"))
+        state = row.get("state")
+        if state == "unavailable":
+            parts.append(f"{path} not counted")
+        elif state == "disabled":
+            parts.append(f"{path} 0 (disabled)")
+        elif state == "partial":
+            parts.append(f"{path} {int(row.get('listed', 0) or 0)} (partial)")
+        else:
+            parts.append(f"{path} {int(row.get('listed', 0) or 0)}")
+    return f" ({', '.join(parts)})" if parts else ""
+
+
 def _codex_listing_summary_line(section: dict) -> str:
     budget_info = section.get("budget") or {}
     budget = budget_info.get("budget_tokens")
@@ -144,12 +171,13 @@ def _codex_listing_summary_line(section: dict) -> str:
     basis = _display(str(budget_info.get("basis") or "2% rule"))
     skills = int(section.get("listed_skills", 0) or 0)
     unknown = int((section.get("unknown_metadata") or {}).get("total", 0) or 0)
+    suffix = _codex_sources_suffix(section)
     if unknown:
         return (f"  Codex listing: unknown ({unknown} unread metadata); known subtotal "
                 f"~{used:,} tokens {comparison} ({basis}, estimate); "
-                f"{skills} known skills from ~/.agents/skills")
+                f"{skills} known skills{suffix}")
     return (f"  Codex listing: ~{used:,} tokens {comparison} ({basis}, estimate); "
-            f"{skills} skills from ~/.agents/skills")
+            f"{skills} skills{suffix}")
 
 def render_codex_explicit_only_text(section: dict) -> None:
     explicit = section.get("explicit_only") or {}

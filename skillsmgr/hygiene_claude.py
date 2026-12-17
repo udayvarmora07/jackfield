@@ -15,6 +15,8 @@ from .hygiene_plugins import claude_plugin_skill_records
 _CLAUDE_PERSONAL_SCOPE = "claude-code"
 _CLAUDE_PROJECT_SCOPE = "project-claude"
 _CLAUDE_PLUGIN_SCOPE = "claude-plugin"
+_CLAUDE_SYNCED_PLUGIN_SCOPE = "claude-synced-plugin"
+_CLAUDE_SYNCED_SKILL_SCOPE = "claude-synced-skill"
 _CLAUDE_LISTING_SOURCE = "https://code.claude.com/docs/en/skills"
 _LISTING_SEPARATOR = "\n"
 LISTING_CHARS_PER_TOKEN = 4
@@ -113,6 +115,10 @@ def _listing_source(record: dict) -> str:
         return "project"
     if scope == _CLAUDE_PLUGIN_SCOPE:
         return "plugins"
+    if scope == _CLAUDE_SYNCED_PLUGIN_SCOPE:
+        return "synced_plugins"
+    if scope == _CLAUDE_SYNCED_SKILL_SCOPE:
+        return "synced_skills"
     return "personal"
 
 
@@ -278,6 +284,11 @@ def _claude_partial_reasons(partial: bool, project_root, plugin_state: dict) -> 
                        "so plugin skills may be missing")
     elif state == "unavailable":
         reasons.append("Claude Code plugin settings and folders could not be observed")
+    for key in ("synced_plugins", "synced_skills"):
+        item = plugin_state.get(key) if isinstance(plugin_state, dict) else None
+        if isinstance(item, dict) and item.get("state") == "partial":
+            reasons.append("some synced Claude Code plugin or skill files could not be read, "
+                           "so synced skills may be missing")
     return reasons
 
 
@@ -338,11 +349,10 @@ def _project_listing_state(project_root, project_records: list[dict],
     }
 
 
-def _dedupe_listing_sources(personal: list[dict], plugins: list[dict],
-                            project: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+def _dedupe_listing_sources(*groups: list[dict]) -> tuple[list[dict], ...]:
     seen: set[str] = set()
     result: list[list[dict]] = []
-    for rows in (personal, plugins, project):
+    for rows in groups:
         kept = []
         for record in rows:
             identity = record_identity(record)
@@ -351,14 +361,18 @@ def _dedupe_listing_sources(personal: list[dict], plugins: list[dict],
             seen.add(identity)
             kept.append(record)
         result.append(kept)
-    return result[0], result[1], result[2]
+    return tuple(result)
 
 
 def _claude_listing_partial(observation: dict, settings: dict, plugin_state: dict) -> bool:
-    state = plugin_state.get("state") if isinstance(plugin_state, dict) else None
+    states = [plugin_state.get("state") if isinstance(plugin_state, dict) else None]
+    if isinstance(plugin_state, dict):
+        for key in ("synced_plugins", "synced_skills"):
+            item = plugin_state.get(key)
+            states.append(item.get("state") if isinstance(item, dict) else None)
     return (bool(observation.get("partial"))
             or any(_native_partial(item) for item in settings.values())
-            or state in ("partial", "unavailable"))
+            or any(state in ("partial", "unavailable") for state in states))
 
 
 def _claude_plugin_counts(plugin_state: dict) -> dict:
@@ -369,9 +383,36 @@ def _claude_plugin_counts(plugin_state: dict) -> dict:
             "disabled_plugins": int(disabled or 0)}
 
 
-def _claude_source_counts(personal: list[dict], plugins: list[dict], project: list[dict],
-                          project_root, plugin_state: dict, pairs: list) -> dict:
-    listed = {"personal": 0, "plugins": 0, "project": 0}
+def _claude_nested_source_counts(plugin_state: dict, key: str,
+                                 observed: int, listed: int) -> dict:
+    item = plugin_state.get(key) if isinstance(plugin_state, dict) else None
+    state = item.get("state", "observed") if isinstance(item, dict) else "observed"
+    result = {"state": state, "observed": observed, "listed": listed}
+    if isinstance(item, dict):
+        result["enabled_plugins"] = int(item.get("enabled_plugins", 0) or 0)
+        result["disabled_plugins"] = int(item.get("disabled_plugins", 0) or 0)
+    return result
+
+
+def _split_extra_sources(records: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    plugins, synced_plugins, synced_skills = [], [], []
+    for record in records:
+        scope = record.get("scope")
+        if scope == _CLAUDE_SYNCED_PLUGIN_SCOPE:
+            synced_plugins.append(record)
+        elif scope == _CLAUDE_SYNCED_SKILL_SCOPE:
+            synced_skills.append(record)
+        else:
+            plugins.append(record)
+    return plugins, synced_plugins, synced_skills
+
+
+def _claude_source_counts(personal: list[dict], plugins: list[dict],
+                          synced_plugins: list[dict], synced_skills: list[dict],
+                          project: list[dict], project_root, plugin_state: dict,
+                          pairs: list) -> dict:
+    listed = {"personal": 0, "plugins": 0, "synced_plugins": 0,
+              "synced_skills": 0, "project": 0}
     for entry, _text, _record in pairs:
         source = entry.get("source")
         if source in listed:
@@ -381,6 +422,10 @@ def _claude_source_counts(personal: list[dict], plugins: list[dict], project: li
     return {
         "personal": {"observed": len(personal), "listed": listed["personal"]},
         "plugins": plugin_info,
+        "synced_plugins": _claude_nested_source_counts(
+            plugin_state, "synced_plugins", len(synced_plugins), listed["synced_plugins"]),
+        "synced_skills": _claude_nested_source_counts(
+            plugin_state, "synced_skills", len(synced_skills), listed["synced_skills"]),
         "project": {
             "state": "observed" if project_root is not None else "unavailable",
             "observed": len(project),
@@ -429,6 +474,9 @@ def _claude_plugin_listing_records(scope: str, home, project_root,
     if scope in ("all", "claude-code"):
         return claude_plugin_skill_records(home, project_root, degraded)
     return [], {"state": "observed", "enabled_plugins": 0, "disabled_plugins": 0,
+                "synced_plugins": {"state": "observed", "enabled_plugins": 0,
+                                   "disabled_plugins": 0},
+                "synced_skills": {"state": "observed"},
                 "source": "https://code.claude.com/docs/en/plugins/loading",
                 "writes_nothing": True}
 
@@ -441,21 +489,27 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
         home=native_home, project=project_root
     )
     personal, project = _claude_listing_records(prepared, project_root, degraded)
-    plugin_records, plugin_state = _claude_plugin_listing_records(
+    extra_records, plugin_state = _claude_plugin_listing_records(
         scope, native_home, project_root, degraded
     )
-    personal, plugin_records, project = _dedupe_listing_sources(
-        personal, plugin_records, project
+    plugin_records, synced_plugin_records, synced_skill_records = _split_extra_sources(
+        extra_records
     )
+    personal, plugin_records, synced_plugin_records, synced_skill_records, project = (
+        _dedupe_listing_sources(
+            personal, plugin_records, synced_plugin_records, synced_skill_records, project
+        )
+    )
+    combined_records = (personal + plugin_records + synced_plugin_records +
+                        synced_skill_records + project)
     cap = observation.get("max_desc_chars") or native_state.DEFAULT_LISTING_MAX_DESC_CHARS
-    names = sorted({str(r.get("name", "")) for r in personal + plugin_records + project
-                    if r.get("name")})
+    names = sorted({str(r.get("name", "")) for r in combined_records if r.get("name")})
     settings = native_state.observe_native_states(
         "claude-code", names, home=native_home, project=project_root
     )
     partial = _claude_listing_partial(observation, settings, plugin_state)
     pairs, over_cap, excluded = _collect_listing(
-        personal + plugin_records + project, cap, settings, home_prefix
+        combined_records, cap, settings, home_prefix
     )
     listing_text = _LISTING_SEPARATOR.join(text for _entry, text, _record in pairs)
     listing_chars = len(listing_text)
@@ -471,10 +525,11 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
         "confidence": "partial",
         "partial_reasons": _claude_partial_reasons(partial, project_root, plugin_state),
         "status": _listing_status(listing_chars, budget_chars, partial, True),
-        "instances_observed": len(personal) + len(plugin_records) + len(project),
+        "instances_observed": len(combined_records),
         "listed_skills": len(pairs),
         "sources": _claude_source_counts(
-            personal, plugin_records, project, project_root, plugin_state, pairs
+            personal, plugin_records, synced_plugin_records, synced_skill_records,
+            project, project_root, plugin_state, pairs
         ),
         "entries": [entry for entry, _text, _record in pairs[:MAX_GROUP_INSTANCES]],
         "entries_total": len(pairs),

@@ -606,6 +606,8 @@ class ClaudeListingCardTests(unittest.TestCase):
             sources:h.listingSources({sources:{
               personal:{observed:2,listed:1},
               plugins:{observed:3,listed:0,state:'observed'},
+              synced_plugins:{observed:16,listed:16,state:'observed'},
+              synced_skills:{observed:15,listed:15,state:'observed'},
               project:{state:'unavailable'},
               bundled:{counted:false}}}),
             excluded:h.listingExcludedLabel('duplicate_name')
@@ -613,6 +615,8 @@ class ClaudeListingCardTests(unittest.TestCase):
         """)
         self.assertEqual(out["verdict"], {"text": "Incomplete: bundled skills are not counted", "tone": "off"})
         self.assertIn("personal 1 listed (2 observed)", out["sources"])
+        self.assertIn("synced plugins 16 listed (16 observed)", out["sources"])
+        self.assertIn("synced skills 15 listed (15 observed)", out["sources"])
         self.assertIn("bundled not counted", out["sources"])
         self.assertEqual(out["excluded"], "Duplicate name")
 

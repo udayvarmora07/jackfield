@@ -433,8 +433,8 @@
         if(s==='within_budget')return{text:'Fits the listing budget',tone:'ok'};
         return{text:'Budget status not recognised',tone:'off'};},
       listingSources(l){const s=((l||{}).sources||{});const parts=[];
-        for(const k of ['personal','plugins','project']){const i=s[k];if(!i)continue;
-          parts.push(i.state==='unavailable'?`${k} not observed`:`${k} ${this.fmtN(i.listed)} listed (${this.fmtN(i.observed)} observed)`);}
+        for(const [k,label] of [['personal','personal'],['plugins','plugins'],['synced_plugins','synced plugins'],['synced_skills','synced skills'],['project','project']]){const i=s[k];if(!i)continue;
+          parts.push(i.state==='unavailable'?`${label} not observed`:`${label} ${this.fmtN(i.listed)} listed (${this.fmtN(i.observed)} observed)`);}
         if(s.bundled&&s.bundled.counted===false)parts.push('bundled not counted (real listing is larger)');
         return parts.join('; ');},
       listingPct(l){const b=Number(((l||{}).budget||{}).budget_chars_estimate)||0;const c=Number((l||{}).listing_chars)||0;return b>0?Math.round(1000*c/b)/10:0;},

@@ -361,6 +361,187 @@ class ClaudeSourceTests(_ListingFixture):
         self.assertLess(elapsed, 20)
 
 
+class ClaudeSyncedSourceTests(_ListingFixture):
+    def sync_skill(self, name: str, description: str = "Use when synced.",
+                   extra: str = "") -> Path:
+        folder = self.home / ".claude" / "skills" / "synced" / "fixture-sync" / name
+        return self.write_skill(folder.parent, name, description, extra=extra)
+
+    def sync_plugin(self, plugin_name: str, skill_name: str,
+                    description: str = "Use when synced plugin.", *,
+                    in_use: bool = True, folder_suffix: str = "~fixture",
+                    extra: str = "") -> Path:
+        root = (self.home / ".claude" / "plugins" / "synced" / "fixture-sync" /
+                f"{plugin_name}{folder_suffix}")
+        manifest = root / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text(json.dumps({"name": plugin_name}), encoding="utf-8")
+        if in_use:
+            (root / ".in_use").mkdir(exist_ok=True)
+        self.write_skill(root / "skills", skill_name, description, extra=extra)
+        return root
+
+    def test_synced_skills_and_active_synced_plugins_are_counted(self):
+        self.sync_skill("synced-one")
+        self.sync_plugin("engineering", "skill-one")
+        self.sync_plugin("stale-plugin", "stale-skill", in_use=False)
+        self.write_settings({"enabledPlugins": {}})
+        _report, section = self.claude_section(project_root=self.project)
+        sources = section["sources"]
+        self.assertEqual((sources["synced_skills"]["observed"],
+                          sources["synced_skills"]["listed"]), (1, 1))
+        self.assertEqual((sources["synced_plugins"]["observed"],
+                          sources["synced_plugins"]["listed"]), (1, 1))
+        names = {entry["name"] for entry in section["entries"]}
+        self.assertIn("anthropic-skills:synced-one", names)
+        self.assertIn("engineering:skill-one", names)
+        self.assertNotIn("stale-plugin:stale-skill", names)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli_render.render_claude_listing_text(section)
+        self.assertIn("synced skills 1 listed", out.getvalue())
+        self.assertIn("synced plugins 1 listed", out.getvalue())
+
+    def test_synced_plugins_without_markers_still_count_for_simple_fixtures(self):
+        root = (self.home / ".claude" / "plugins" / "synced" / "fixture-sync" /
+                "productivity")
+        manifest = root / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "productivity"}), encoding="utf-8")
+        self.write_skill(root / "skills", "task-management", "Use when planning.")
+        _report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["sources"]["synced_plugins"]["listed"], 1)
+
+    def test_synced_settings_can_disable_skills_and_plugins(self):
+        self.sync_skill("synced-one")
+        self.sync_plugin("engineering", "skill-one")
+        self.write_settings({"syncClaudeAiSkills": False, "syncClaudeAiPlugins": False})
+        _report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["sources"]["synced_skills"]["listed"], 0)
+        self.assertEqual(section["sources"]["synced_plugins"]["listed"], 0)
+        self.write_settings({"enabledPlugins": {"engineering@synced": False}})
+        _report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["sources"]["synced_plugins"]["listed"], 0)
+        self.assertEqual(section["sources"]["synced_plugins"]["disabled_plugins"], 1)
+
+    def test_synced_plugin_respects_model_visibility_not_user_invocation(self):
+        self.sync_plugin("engineering", "model-visible",
+                         extra="user-invocable: false\n")
+        self.sync_plugin("engineering", "manual-only",
+                         extra="disable-model-invocation: true\n")
+        self.write_settings({"enabledPlugins": {}})
+        _report, section = self.claude_section(project_root=self.project)
+        names = {entry["name"] for entry in section["entries"]}
+        self.assertIn("engineering:model-visible", names)
+        self.assertNotIn("engineering:manual-only", names)
+        self.assertEqual(section["excluded"]["disable_model_invocation"], 1)
+
+
+class CodexSourceRootTests(_ListingFixture):
+    def codex_skill(self, root: Path, name: str, description: str = "Use when testing.",
+                    extra: str = "") -> Path:
+        return self.write_skill(root, name, description, extra=extra)
+
+    def test_codex_roots_are_ordered_and_same_real_file_counts_once(self):
+        codex_root = self.home / ".codex" / "skills"
+        codex_skill = self.codex_skill(codex_root, "codex-skill")
+        agents = self.home / ".agents" / "skills"
+        agents_skill = self.codex_skill(agents, "agents-skill")
+        link = agents / "linked-skill"
+        try:
+            os.symlink(codex_skill, link, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        records = []
+        for record in (loader.load_skill(agents_skill), loader.load_skill(codex_skill)):
+            record = dict(record)
+            record["scope"] = "agents"
+            record["path"] = str(agents_skill if record["name"] == "agents-skill" else link)
+            record["physical_path"] = record["path"]
+            records.append(record)
+        report = hygiene.hygiene_report(records, scope="agents", home=self.home, window="gpt-5")
+        section = report["codex_listing"]
+        by_id = {row["id"]: row for row in section["sources"]}
+        self.assertEqual(by_id["codex_home"]["listed"], 1)
+        self.assertEqual(by_id["agents"]["listed"], 1)
+        self.assertEqual(section["listed_skills"], 2)
+        self.assertEqual(by_id["agents"]["duplicates"], 1)
+
+    def test_codex_same_name_in_two_roots_keeps_both(self):
+        self.codex_skill(self.home / ".codex" / "skills", "shared-name")
+        self.codex_skill(self.home / ".agents" / "skills", "shared-name")
+        section = self.codex_report()["codex_listing"]
+        self.assertEqual(section["listed_skills"], 2)
+        self.assertEqual([entry["name"] for entry in section["entries"]].count("shared-name"), 2)
+
+    def test_codex_system_and_enabled_plugins_are_counted_and_named(self):
+        system = self.home / ".codex" / "skills" / ".system"
+        self.codex_skill(system, "sys-skill")
+        self.codex_skill(system, "manual-sys",
+                         extra="")  # explicit-only metadata added below
+        meta = system / "manual-sys" / "agents"
+        meta.mkdir()
+        (meta / "openai.yaml").write_text(
+            "policy:\n  allow_implicit_invocation: false\n", encoding="utf-8")
+        plugin = self.home / ".codex" / "plugins" / "cache" / "openai-bundled" / "visualize" / "1.0.132"
+        manifest = plugin / ".codex-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "visualize", "skills": "./skills/"}),
+                            encoding="utf-8")
+        self.codex_skill(plugin / "skills", "visualize")
+        off = self.home / ".codex" / "plugins" / "cache" / "openai-bundled" / "other" / "1.0"
+        manifest = off / ".codex-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "other", "skills": "./skills/"}),
+                            encoding="utf-8")
+        self.codex_skill(off / "skills", "off-skill")
+        config = ('[plugins."visualize@openai-bundled"]\nenabled = true\n'
+                  '[plugins."other@openai-bundled"]\nenabled = false\n')
+        section = self.codex_report(config=config)["codex_listing"]
+        by_id = {row["id"]: row for row in section["sources"]}
+        self.assertEqual(by_id["system"]["listed"], 1)
+        self.assertEqual(by_id["plugins"]["listed"], 1)
+        names = {entry["name"] for entry in section["entries"]}
+        self.assertIn("visualize:visualize", names)
+        self.assertNotIn("other:off-skill", names)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli_render.render_codex_listing_text(section)
+        text = out.getvalue()
+        codex_home = os.path.join("~", ".codex", "skills")
+        agents = os.path.join("~", ".agents", "skills")
+        system = os.path.join("~", ".codex", "skills", ".system")
+        plugins = os.path.join("~", ".codex", "plugins", "cache")
+        for label in (codex_home, agents, system, plugins):
+            self.assertIn(label, text)
+        self.assertIn(f"{system} 1", text)
+        self.assertIn(f"{plugins} 1", text)
+
+    def test_codex_nested_plugin_manifest_namespaces_a_skill_folder(self):
+        folder = self.home / ".codex" / "skills" / "nested-skill"
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text(
+            DOC.format(name="nested-skill", description="Use when nested.", extra=""),
+            encoding="utf-8")
+        manifest = folder / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir()
+        manifest.write_text(json.dumps({"name": "nested"}), encoding="utf-8")
+        section = self.codex_report()["codex_listing"]
+        self.assertIn("nested:nested-skill", {entry["name"] for entry in section["entries"]})
+
+    def test_codex_system_disabled_and_invalid_plugin_config_are_not_counted(self):
+        self.codex_skill(self.home / ".codex" / "skills" / ".system", "sys-skill")
+        section = self.codex_report(config="[skills.bundled]\nenabled = false\n")["codex_listing"]
+        by_id = {row["id"]: row for row in section["sources"]}
+        self.assertEqual(by_id["system"]["listed"], 0)
+        self.assertEqual(by_id["system"]["state"], "disabled")
+        self.assertEqual(section["listed_skills"], 0)
+        section = self.codex_report(config='plugins = "invalid"\n')["codex_listing"]
+        by_id = {row["id"]: row for row in section["sources"]}
+        self.assertEqual(by_id["plugins"]["state"], "unavailable")
+        self.assertEqual(section["status"], "unknown")
+
+
 class CliProjectRootTests(unittest.TestCase):
     def test_hygiene_uses_current_directory_only_for_claude_code_scopes(self):
         with mock.patch.object(Path, "cwd", return_value=Path("/tmp/fixture-project")):

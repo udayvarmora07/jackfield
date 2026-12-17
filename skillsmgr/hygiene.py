@@ -991,7 +991,9 @@ def _hygiene_report(
     findings.extend(bridge_findings)
     codex_config, codex_findings = codex_config_section(scope, home)
     findings.extend(codex_findings)
-    codex_listing, codex_listing_findings = codex_listing_section(prepared, home=home, window=window)
+    codex_listing, codex_listing_findings = codex_listing_section(
+        prepared, home=home, window=window, scope=scope, project_root=project_root
+    )
     findings.extend(codex_listing_findings)
     findings.extend(opencode_size_findings(prepared))
     findings.extend(autoinvoke_conflict_findings(prepared))

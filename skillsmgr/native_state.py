@@ -575,6 +575,47 @@ def _codex_omit_descriptions(config: dict) -> dict | None:
     return {'status': 'ok', 'value': value}
 
 
+def _codex_plugin_config(plugins: dict) -> dict | None:
+    default_enabled = True
+    default = plugins.get('_default')
+    if default is not None:
+        if not isinstance(default, dict) or type(default.get('enabled')) is not bool:
+            return None
+        default_enabled = default['enabled']
+    effective: dict = {}
+    for key, value in plugins.items():
+        if key == '_default':
+            continue
+        if not isinstance(key, str) or not key or not isinstance(value, dict):
+            return None
+        enabled = value.get('enabled')
+        if enabled is None:
+            effective[key] = default_enabled
+        elif type(enabled) is bool:
+            effective[key] = enabled
+        else:
+            return None
+    return effective
+
+
+def _codex_source_config(config: dict, result: dict) -> None:
+    skills = config.get('skills', {})
+    if 'bundled' in skills:
+        bundled = skills.get('bundled')
+        if isinstance(bundled, dict) and type(bundled.get('enabled')) is bool:
+            result['bundled_skills_enabled'] = bundled['enabled']
+        else:
+            result['bundled_skills_status'] = 'invalid'
+    if 'plugins' not in config:
+        return
+    plugins = config.get('plugins')
+    effective = _codex_plugin_config(plugins) if isinstance(plugins, dict) else None
+    if effective is None:
+        result['plugins_status'] = 'invalid'
+    else:
+        result['plugins'] = effective
+
+
 def _codex_listing_observation(status: str, config: dict | None) -> dict:
     result = {'status': status, 'max_context_tokens': None}
     if config is None:
@@ -585,6 +626,7 @@ def _codex_listing_observation(status: str, config: dict | None) -> dict:
     skills = config.get('skills', {})
     if not isinstance(skills, dict):
         return {**result, 'status': 'invalid'}
+    _codex_source_config(config, result)
     value = skills.get('max_context_tokens')
     if 'max_context_tokens' not in skills:
         return result

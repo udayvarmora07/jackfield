@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
+import stat
 from pathlib import Path
 
-from . import native_state
+from . import agents, file_reads, loader, native_state, paths
+from .errors import SkillNotFound
 from .report_text import bounded_text
 from .tokens import WINDOWS
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, make_finding, current_home_prefix, record_scopes, redacted_path
@@ -54,13 +58,22 @@ _CODEX_DESCRIPTION_CAP = 1024
 _CODEX_BYTES_PER_TOKEN = 4
 _CODEX_DEFAULT_WINDOW = "gpt-5.6"
 _CODEX_LISTING_LIMITS = (
-    "Codex also lists project .agents/skills, /etc/codex/skills and bundled "
-    "system skills, which this report does not read. Only the user config's "
-    "skills.max_context_tokens is observed; CLI flags, profiles, managed and "
-    "project settings can change that budget. Bundled-skill settings do not "
-    "change this user-root-only estimate. The installed Codex version is not "
-    "run or read, so the description-mode rule is version dependent."
+    "Codex reads $CODEX_HOME/skills, ~/.agents/skills and "
+    "$CODEX_HOME/skills/.system in that order, then enabled plugin skill roots "
+    "and project .agents/skills. Skills that resolve to the same SKILL.md count "
+    "once from the first root; same names in different folders are both kept. "
+    "Only the user config is observed for budget, plugin enablement and "
+    "bundled-skill enablement; CLI flags, profiles and managed settings can "
+    "change them. /etc/codex/skills is not read. The installed Codex version "
+    "is not run or read, so the description-mode rule is version dependent."
 )
+_CODEX_MANIFEST_PATHS = (
+    (".codex-plugin", "plugin.json"),
+    (".claude-plugin", "plugin.json"),
+    (".cursor-plugin", "plugin.json"),
+)
+_CODEX_MANIFEST_LIMIT = 64 * 1024
+_CODEX_MANIFEST_DOCUMENTS = ("SKILL.md", "SKILL.md.disabled")
 _CODEX_DESCRIPTION_SOURCE = "https://learn.chatgpt.com/docs/build-skills.md"
 _CODEX_DESCRIPTION_ISSUE = "https://github.com/openai/codex/issues/67374"
 _CODEX_DESCRIPTION_EXPLANATION = (
@@ -180,9 +193,15 @@ def _codex_descriptions_listed(description: dict) -> bool | None:
     return None
 
 
+def _codex_sources_unknown(sources: list) -> bool:
+    return any(isinstance(row, dict) and row.get("state") in ("partial", "unavailable")
+               for row in sources)
+
+
 def _codex_listing_status(listed: list, total: int, budget_tokens: int | None,
-                         unknown_metadata: int = 0, description_unknown: bool = False) -> str:
-    if any((unknown_metadata, budget_tokens is None, description_unknown)):
+                         unknown_metadata: int = 0, description_unknown: bool = False,
+                         sources_unknown: bool = False) -> str:
+    if any((unknown_metadata, budget_tokens is None, description_unknown, sources_unknown)):
         return "unknown"
     if not listed:
         return "no_instances"
@@ -271,17 +290,386 @@ def _codex_unknown_metadata_block(unknown: list[tuple], missing_metadata: int) -
     }
 
 
-def _codex_listing_rows(prepared: list[dict], home) -> tuple[list[tuple], dict, list[str], dict]:
-    candidates, excluded = _codex_listing_candidates(prepared)
+def _codex_user_home(home) -> Path | None:
+    try:
+        return Path(str(home)).expanduser() if home is not None else paths.home_dir()
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return None
+
+
+def _codex_home_path(home) -> Path | None:
+    base = _codex_user_home(home)
+    if base is None:
+        return None
+    try:
+        return agents.config_root("codex", base, blank_is_unset=True)
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return None
+
+
+def _codex_skill_name(record: dict) -> str:
+    portable = record.get("portable_frontmatter")
+    raw = portable.get("name") if isinstance(portable, dict) else None
+    name = raw.strip() if isinstance(raw, str) and raw.strip() else str(record.get("name", ""))
+    return bounded_text(name, 128)
+
+
+def _codex_copy_records(records: list[dict], source_id: str,
+                        plugin_prefix: str | None = None) -> list[dict]:
+    copied = []
+    for record in records:
+        item = dict(record)
+        nested = item.pop("_codex_nested_namespace", None)
+        prefix = plugin_prefix or nested
+        name = _codex_skill_name(item)
+        if prefix:
+            name = name if name.startswith(prefix + ":") else f"{prefix}:{name}"
+        item["name"] = bounded_text(name, 128)
+        item["_codex_source_id"] = source_id
+        provenance = item.get("provenance")
+        path = item.get("path") or (provenance.get("path")
+                                    if isinstance(provenance, dict) else None)
+        if path:
+            item["path"] = str(path)
+        copied.append(item)
+    return copied
+
+
+def _codex_nested_namespace(folder: Path) -> str | None:
+    present, manifest = _codex_read_manifest(folder)
+    raw = manifest.get("name") if present and isinstance(manifest, dict) else None
+    if isinstance(raw, str) and raw.strip():
+        return bounded_text(raw, 128)
+    return None
+
+
+def _codex_skill_children(root: Path) -> list[Path]:
+    try:
+        with os.scandir(root) as scanner:
+            entries = sorted(scanner, key=lambda entry: entry.name)
+    except OSError:
+        return []
+    children = []
+    for entry in entries:
+        if entry.name.startswith("."):
+            continue
+        try:
+            if not entry.is_dir(follow_symlinks=True):
+                continue
+        except OSError:
+            continue
+        child = Path(entry.path)
+        if any(os.path.lexists(child / name) for name in _CODEX_MANIFEST_DOCUMENTS):
+            children.append(child)
+    return children
+
+
+def _codex_scan_root(root: Path | None, source_id: str,
+                     plugin_prefix: str | None = None) -> list[dict]:
+    if root is None or not root.is_dir():
+        return []
+    rows: list[dict] = []
+    if any(os.path.lexists(root / name) for name in _CODEX_MANIFEST_DOCUMENTS):
+        try:
+            record = loader.load_skill(root)
+            record["path"] = str(root)
+            rows = [record]
+        except (SkillNotFound, OSError):
+            rows = []
+        return _codex_copy_records(rows, source_id, plugin_prefix)
+    for child in _codex_skill_children(root):
+        try:
+            record = loader.load_skill(child)
+        except (SkillNotFound, OSError):
+            continue
+        record["path"] = str(child)
+        nested = _codex_nested_namespace(child)
+        if nested:
+            record["_codex_nested_namespace"] = nested
+        rows.append(record)
+    return _codex_copy_records(rows, source_id, plugin_prefix)
+
+
+def _codex_root_or_prepared(base: Path | None, prepared_rows: list[dict],
+                            source_id: str) -> list[dict]:
+    if base is not None and base.is_dir():
+        records = _codex_scan_root(base, source_id)
+        if records:
+            return records
+    return _codex_copy_records(prepared_rows, source_id)
+
+
+def _codex_select_prepared(prepared: list[dict]) -> tuple[list[dict], list[dict]]:
+    codex_rows, agents_rows = [], []
+    for record in prepared:
+        scopes = record_scopes(record)
+        if "codex" in scopes:
+            codex_rows.append(record)
+        elif "agents" in scopes:
+            agents_rows.append(record)
+    return codex_rows, agents_rows
+
+
+def _codex_read_manifest(root: Path) -> tuple[bool, dict | None]:
+    for parts in _CODEX_MANIFEST_PATHS:
+        path = root.joinpath(*parts)
+        try:
+            if not stat.S_ISREG(os.lstat(path).st_mode):
+                return True, None
+            data = file_reads.read_regular_file(path, _CODEX_MANIFEST_LIMIT, follow_symlinks=False)
+            parsed = json.loads(data.decode("utf-8"))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError, RecursionError):
+            return True, None
+        return True, parsed if isinstance(parsed, dict) else None
+    return False, None
+
+
+def _codex_version_key(version: str) -> tuple:
+    return tuple((0, int(part)) if part.isdigit() else (1, part)
+                 for part in re.split(r"([0-9]+)", version) if part)
+
+
+def _codex_active_plugin_root(base: Path) -> Path | None:
+    try:
+        with os.scandir(base) as entries:
+            versions = [entry.name for entry in entries
+                        if entry.is_dir(follow_symlinks=False)
+                        and entry.name not in (".", "..")
+                        and all(ch.isalnum() or ch in "-_.+" for ch in entry.name)]
+    except OSError:
+        return None
+    if not versions:
+        return None
+    if "local" in versions:
+        return base / "local"
+    return base / max(versions, key=_codex_version_key)
+
+
+def _codex_contained_dir(root: Path, value: object) -> Path | None:
+    if not isinstance(value, str) or not value.strip() or "\x00" in value:
+        return None
+    relative = Path(value)
+    if relative.is_absolute() or ".." in relative.parts:
+        return None
+    if relative.parts and ":" in relative.parts[0]:
+        return None
+    try:
+        candidate = (root / relative).resolve()
+        if not candidate.is_relative_to(root.resolve()):
+            return None
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return candidate if candidate.is_dir() else None
+
+
+def _codex_plugin_skill_roots(root: Path, manifest: dict) -> list[Path]:
+    declared = manifest.get("skills")
+    values = [declared] if isinstance(declared, str) else declared if isinstance(declared, list) else []
+    roots = []
+    if values:
+        for value in values:
+            folder = _codex_contained_dir(root, value)
+            if folder is not None:
+                roots.append(folder)
+    else:
+        default = root / "skills"
+        if default.is_dir():
+            roots.append(default)
+    migrated = root / ".codex-plugin" / "migrated-command-skills"
+    if migrated.is_dir():
+        roots.append(migrated)
+    return sorted(set(roots), key=str)
+
+
+def _codex_plugin_records(codex_home: Path, plugin_id: str) -> tuple[list[dict], bool]:
+    if "@" not in plugin_id:
+        return [], False
+    plugin_name_id, marketplace = plugin_id.rsplit("@", 1)
+    if not plugin_name_id or not marketplace:
+        return [], False
+    root = _codex_active_plugin_root(
+        codex_home / "plugins" / "cache" / marketplace / plugin_name_id)
+    if root is None:
+        return [], False
+    present, manifest = _codex_read_manifest(root)
+    if not present or manifest is None:
+        return [], False
+    plugin_name = manifest.get("name") if isinstance(manifest.get("name"), str) else plugin_name_id
+    records = []
+    for skill_root in _codex_plugin_skill_roots(root, manifest):
+        records.extend(_codex_scan_root(skill_root, "plugins", bounded_text(plugin_name, 128)))
+    return records, True
+
+
+def _codex_display_path(path: Path | None, fallback: str, prefix: str) -> str:
+    if path is None:
+        return fallback
+    return redacted_path(str(path), prefix)
+
+
+def _codex_plugin_source(codex_home: Path | None, config: dict,
+                         home_prefix: str) -> tuple[list[dict], dict]:
+    cache = codex_home / "plugins" / "cache" if codex_home else None
+    info = {"id": "plugins", "kind": "folder",
+            "path": _codex_display_path(cache, "~/.codex/plugins/cache", home_prefix),
+            "state": "observed", "enabled_plugins": 0, "disabled_plugins": 0}
+    if (codex_home is None or config.get("status") not in ("ok", "missing")
+            or config.get("plugins_status") == "invalid"):
+        info["state"] = "unavailable"
+        return [], info
+    plugins = config.get("plugins", {})
+    if not isinstance(plugins, dict):
+        info["state"] = "unavailable"
+        return [], info
+    records, partial = [], False
+    for plugin_id in sorted(plugins):
+        if not plugins[plugin_id]:
+            info["disabled_plugins"] += 1
+            continue
+        info["enabled_plugins"] += 1
+        rows, ok = _codex_plugin_records(codex_home, plugin_id)
+        if not ok:
+            partial = True
+        records.extend(rows)
+    if partial:
+        info["state"] = "partial"
+    return records, info
+
+
+def _codex_bundled_state(config: dict) -> str:
+    if config.get("status") not in ("ok", "missing"):
+        return "unavailable"
+    if config.get("bundled_skills_status") == "invalid":
+        return "unavailable"
+    return "disabled" if config.get("bundled_skills_enabled") is False else "enabled"
+
+
+def _codex_root_rows(prepared: list[dict], home, scope: str, project_root,
+                     config: dict) -> list[dict]:
+    if scope not in ("agents", "codex", "all"):
+        return []
+    user_home = _codex_user_home(home)
+    home_path = _codex_home_path(home)
+    prefix = current_home_prefix(home)
+    codex_rows, agents_rows = _codex_select_prepared(prepared)
+    codex_base = home_path / "skills" if home_path else None
+    codex_records = _codex_root_or_prepared(codex_base, codex_rows, "codex_home")
+    roots = [{"id": "codex_home", "kind": "folder", "state": "observed",
+              "path": _codex_display_path(codex_base, "~/.codex/skills", prefix),
+              "records": codex_records}]
+    agents_base = user_home / ".agents" / "skills" if user_home else None
+    agents_records = _codex_root_or_prepared(agents_base, agents_rows, "agents")
+    roots.append({"id": "agents", "kind": "folder", "state": "observed",
+                  "path": _codex_display_path(agents_base, "~/.agents/skills", prefix),
+                  "records": agents_records})
+    system_base = (home_path / "skills" / ".system") if home_path else None
+    bundled = _codex_bundled_state(config)
+    system_state = "observed" if bundled == "enabled" else bundled
+    system_records = _codex_scan_root(system_base, "system") if bundled == "enabled" else []
+    roots.append({"id": "system", "kind": "folder", "state": system_state,
+                  "path": _codex_display_path(system_base, "~/.codex/skills/.system", prefix),
+                  "records": system_records})
+    plugin_records, plugin_info = _codex_plugin_source(home_path, config, prefix)
+    roots.append({**plugin_info, "records": plugin_records})
+    roots.extend(_codex_project_root_rows(project_root, agents_base, prefix))
+    return roots
+
+
+def _codex_project_root_rows(project_root, agents_base: Path | None,
+                             home_prefix: str) -> list[dict]:
+    if project_root is None:
+        return []
+    path = Path(str(project_root)).expanduser() / ".agents" / "skills"
+    try:
+        if agents_base is not None:
+            if os.path.realpath(str(path)) == os.path.realpath(str(agents_base)):
+                return []
+    except (OSError, RuntimeError, ValueError):
+        return []
+    if not path.is_dir():
+        return []
+    return [{"id": "project_agents", "kind": "folder", "state": "observed",
+             "path": redacted_path(str(path), home_prefix),
+             "records": _codex_scan_root(path, "project_agents")}]
+
+
+def _codex_candidates_for_root(records: list[dict], excluded: dict) -> list[tuple]:
+    candidates = []
+    for record in records:
+        if record.get("disabled"):
+            excluded["disabled"] += 1
+        elif record.get("document_missing") or record.get("decode_error"):
+            excluded["unreadable"] += 1
+        else:
+            candidates.append((record, Path(str(record.get("path") or "")) / "SKILL.md"))
+    return candidates
+
+
+def _codex_canonical_document(document: Path) -> str:
+    try:
+        return os.path.realpath(str(document))
+    except (OSError, RuntimeError, ValueError):
+        return str(document)
+
+
+def _codex_root_listing(records: list[dict], home, seen_paths: set[str],
+                        excluded: dict) -> tuple[list[tuple], list[str], list, int, int, int]:
+    candidates = _codex_candidates_for_root(records, excluded)
+    observed = len(candidates)
+    unique, duplicates = [], 0
+    for record, document in candidates:
+        key = _codex_canonical_document(document)
+        if key in seen_paths:
+            duplicates += 1
+            excluded["duplicate_path"] += 1
+            continue
+        seen_paths.add(key)
+        unique.append((record, document))
     states = native_state.observe_codex_states(
-        [(str(r.get("name", "")), doc) for r, doc in candidates], home=home)
-    listed, explicit, unknown, config_disabled, missing_metadata = _codex_partition_candidates(
-        candidates, states)
+        [(str(record.get("name", "")), document) for record, document in unique], home=home)
+    listed, explicit, unknown, config_disabled, missing = _codex_partition_candidates(
+        unique, states)
     excluded["config_disabled"] += config_disabled
-    excluded["explicit_only"] = len(explicit)
-    excluded["unknown_metadata"] = len(unknown)
-    unknown_block = _codex_unknown_metadata_block(unknown, missing_metadata)
-    return listed, excluded, sorted(explicit), unknown_block
+    excluded["explicit_only"] += len(explicit)
+    excluded["unknown_metadata"] += len(unknown)
+    return listed, explicit, unknown, missing, observed, duplicates
+
+
+def _codex_root_source(root: dict, listed: int, observed: int, duplicates: int) -> dict:
+    source = {key: value for key, value in root.items() if key != "records"}
+    source.update({"listed": listed, "observed": observed, "duplicates": duplicates})
+    return source
+
+
+def _codex_root_listing_rows(prepared: list[dict], home, scope: str,
+                             project_root, config: dict):
+    excluded = {"disabled": 0, "unreadable": 0, "config_disabled": 0,
+                "explicit_only": 0, "unknown_metadata": 0, "duplicate_path": 0}
+    seen_paths: set[str] = set()
+    listed_all, explicit_all, unknown_all, sources = [], [], [], []
+    missing_metadata = 0
+    for root in _codex_root_rows(prepared, home, scope, project_root, config):
+        if root["state"] != "observed":
+            sources.append(_codex_root_source(root, 0, 0, 0))
+            continue
+        listed, explicit, unknown, missing, observed, duplicates = _codex_root_listing(
+            root["records"], home, seen_paths, excluded)
+        listed_all.extend(listed)
+        explicit_all.extend(explicit)
+        unknown_all.extend(unknown)
+        missing_metadata += missing
+        sources.append(_codex_root_source(root, len(listed), observed, duplicates))
+    unknown_block = _codex_unknown_metadata_block(unknown_all, missing_metadata)
+    return listed_all, excluded, sorted(explicit_all), unknown_block, sources
+
+
+def _codex_listing_rows(prepared: list[dict], home, scope: str = "all",
+                        project_root=None, config: dict | None = None):
+    if config is None:
+        config = native_state.observe_codex_listing(home=home)
+    return _codex_root_listing_rows(prepared, home, scope, project_root, config)
 
 
 _CODEX_EXPLICIT_EXPLANATION = (
@@ -311,23 +699,26 @@ def _codex_explicit_finding(block: dict) -> list[dict]:
     )]
 
 
-def codex_listing_section(prepared: list[dict], *, home, window: str) -> tuple[dict, list[dict]]:
-    listed, excluded, explicit, unknown_metadata = _codex_listing_rows(prepared, home)
-    explicit_block = _codex_explicit_block(explicit)
+def codex_listing_section(prepared: list[dict], *, home, window: str,
+                          scope: str = "all", project_root=None) -> tuple[dict, list[dict]]:
     config = native_state.observe_codex_listing(home=home)
+    listed, excluded, explicit, unknown_metadata, sources = _codex_listing_rows(
+        prepared, home, scope=scope, project_root=project_root, config=config)
+    explicit_block = _codex_explicit_block(explicit)
     description = _codex_description_listing(config)
     descriptions_listed = _codex_descriptions_listed(description)
     total, cut, entries = _codex_listing_entries(listed, descriptions_listed is not False)
     budget = _codex_budget_from_config(window, config)
     budget_tokens = budget["budget_tokens"]
     status = _codex_listing_status(
-        listed, total, budget_tokens, unknown_metadata["total"], descriptions_listed is None
+        listed, total, budget_tokens, unknown_metadata["total"], descriptions_listed is None,
+        _codex_sources_unknown(sources),
     )
     section = {
         "version": 1, "consumer": "codex", "source": _CODEX_LISTING_SOURCE,
         "effective_state": "unknown", "confidence": "partial", "limits": _CODEX_LISTING_LIMITS,
         "status": status, "instances_observed": len(listed) + sum(excluded.values()),
-        "listed_skills": len(listed), "excluded": excluded,
+        "listed_skills": len(listed), "excluded": excluded, "sources": sources,
         "entries": sorted(entries, key=lambda e: (-e["cut_chars"], e["name"]))[:MAX_GROUP_INSTANCES],
         "entries_total": len(entries), "entries_truncated": len(entries) > MAX_GROUP_INSTANCES,
         "unknown_metadata": unknown_metadata,

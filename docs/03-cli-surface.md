@@ -449,14 +449,25 @@ personal `claude-code` scope, enabled Claude Code plugin skills, and the
 project `.claude/skills` root. For `doctor --hygiene` with scope `claude-code`
 or `all`, the CLI passes the current working directory as the project root; the
 web UI passes only its selected project. The section reports observed and
-listed counts per source under `sources`: `personal`, `plugins`, `project`, and
-`bundled`. Installed plugin skills come from `installed_plugins.json` when
-`enabledPlugins` enables the plugin in user, project or local settings
-(precedence user, project, local). Skills-dir plugins reuse the existing
-`.claude-plugin/plugin.json` discovery and are on unless the manifest sets
-`defaultEnabled: false` or settings set `<name>@skills-dir` to false. Plugin
-skills are namespaced as `<plugin>:<skill>`. Disabled skills, unreadable
-documents, `disable-model-invocation: true`, `skillOverrides` `off` and
+listed counts per source under `sources`: `personal`, `plugins`,
+`synced_plugins`, `synced_skills`, `project`, and `bundled`. Installed plugin
+skills come from `installed_plugins.json` when `enabledPlugins` enables the
+plugin in user, project or local settings (precedence user, project, local).
+Skills-dir plugins reuse the existing `.claude-plugin/plugin.json` discovery
+and are on unless the manifest sets `defaultEnabled: false` or settings set
+`<name>@skills-dir` to false. Plugin skills are namespaced as
+`<plugin>:<skill>`. Synced plugins discovered from
+`~/.claude/plugins/synced` default on unless settings set
+`<name>@synced` to false or `syncClaudeAiPlugins` is false; stale plugin
+folders without the `.in_use` marker are ignored when the synced folder uses
+those markers. Synced skills under `~/.claude/skills/synced` are counted as
+`anthropic-skills:<name>` and are skipped when `syncClaudeAiSkills` is false.
+Installed plugin command files are not read as skill entries; an initialized
+command with `disable-model-invocation: true` is still excluded from the model
+listing by that frontmatter rule. `user-invocable: false` stays in the model
+listing because the docs put its description in context, while the init event
+omits it because users cannot type it. Disabled skills, unreadable documents,
+`disable-model-invocation: true`, `skillOverrides` `off` and
 `user-invocable-only` entries are excluded, and a later source with a duplicate
 listed name is counted under `excluded.duplicate_name` so personal beats
 project. A `name-only` override counts its name; every other entry is capped at
@@ -487,18 +498,29 @@ The report's `codex_config` section (`--scope codex` or `all`) names Codex
 instead of its `SKILL.md`, a missing file, or another file — and the human
 output prints each with the `SKILL.md` path to use. Nothing is changed.
 
-The report's `codex_listing` section estimates Codex's skill listing from
-`~/.agents/skills` against its default 2% context-window budget (codex#19679) and
-prints one line, for example `Codex listing: ~10,600 tokens vs 8,000 budget
-(2% of the gpt-5 context window, estimate); 40 skills from ~/.agents/skills`.
-A positive `skills.max_context_tokens` in the bounded user Codex config
+The report's `codex_listing` section estimates Codex's skill listing from the
+folders Codex 0.177.4 reads, in order: `$CODEX_HOME/skills`,
+`~/.agents/skills`, `$CODEX_HOME/skills/.system`, enabled plugin skill roots
+from `$CODEX_HOME/plugins/cache`, and project `.agents/skills` when a project
+context is supplied. A skill whose resolved `SKILL.md` is the same real file
+in two roots counts once from the first root; skills with the same name in
+different folders are both kept. Each root is listed with its count under
+`sources`, and the terminal line names each folder, for example `Codex listing:
+~10,600 tokens vs 8,000 budget (2% of the gpt-5 context window, estimate); 40
+skills (~/.codex/skills 12, ~/.agents/skills 20, ~/.codex/skills/.system 4,
+~/.codex/plugins/cache 4)`. System skills are counted when the user config's
+`skills.bundled.enabled` is true or absent and reported as not counted when
+false; enabled plugins come from the user config's `[plugins]` table with
+`_default.enabled` and per-plugin `enabled`; unreadable plugin or settings
+configuration leaves the source uncounted and the status unknown. A positive
+`skills.max_context_tokens` in the bounded user Codex config
 (`$CODEX_HOME/config.toml`, otherwise `~/.codex/config.toml`) replaces the
 default budget and is capped at 10,000 tokens. The text states its actual
 basis. Invalid or unreadable settings produce `status: unknown`, null
 `budget.budget_tokens` and `tokens_to_free`, and `budget unknown` in text;
 they do not produce a pass or a budget warning. CLI, profile, managed and
-project settings remain unobserved. Bundled skills are not counted, so
-`skills.bundled.enabled` does not change this user-root estimate. Sources:
+project settings remain unobserved. Bundled-skill settings and enabled plugin
+state are read only from the user config. Sources:
 @docs/46-vendor-compatibility-verification-2026-11-17.md. The
 `description_listing` block reports that Codex CLI 0.176.0 and later omit
 every description from the initial listing by default, leaving names and

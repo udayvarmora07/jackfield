@@ -38,6 +38,49 @@ rejects; 24 were Sneck's existing single-line leniency for invalid `: `, trailin
 `- ` and `? ` values; and 12 were quoted or flow values on the next line, explicit `?` keys, or an
 indentless sequence, which Sneck's subset does not parse.
 
+## 2026-12-18: Doctor counts the Codex roots and synced Claude sources
+
+**[SPEC]** The Codex listing section now follows Codex 0.177.4's read-only
+discovery order: `$CODEX_HOME/skills`, `~/.agents/skills`,
+`$CODEX_HOME/skills/.system`, enabled plugin skill roots from
+`$CODEX_HOME/plugins/cache` in sorted plugin-level order, and project
+`.agents/skills` when a project root is supplied. Skills whose resolved
+`SKILL.md` is the same real file through directory links count once from the
+first root; skills with the same name in different folders both stay. On this
+machine the line reports `~/.codex/skills 81`, `~/.agents/skills 33`,
+`~/.codex/skills/.system 4` and `~/.codex/plugins/cache 7` for 125 listed
+skills. System skills follow the user config's `skills.bundled.enabled` and
+enabled plugins follow `[plugins]` with `_default.enabled`; an unreadable or
+invalid plugin or settings value leaves that source uncounted and makes the
+status `unknown`. Each root reports observed, listed and duplicate counts under
+`sources`. Doctor still does not run Codex or read its installed version.
+
+**[SPEC]** The Claude Code listing section now counts synced skills from
+`~/.claude/skills/synced` as `anthropic-skills:<name>` and synced plugins from
+`~/.claude/plugins/synced`, in addition to personal, installed plugin and
+project skills. Synced plugins default on unless settings set
+`<name>@synced` to false or `syncClaudeAiPlugins` is false, and synced skills
+are skipped when `syncClaudeAiSkills` is false. Stale synced plugin folders
+without the `.in_use` marker are ignored when markers exist. The scan reads
+only file names, plugin manifests and `SKILL.md` files; it does not read
+account files. `user-invocable: false` stays in the listing budget because
+Claude put its description in context, while the init event omits it because
+users cannot type it; `disable-model-invocation: true` is excluded from the
+model listing while still appearing in the init list. The CLI and Quality
+card report the new source counts.
+
+**[NOTE]** The two personal-skill count differences on this machine are the
+three `disable-model-invocation` personal skills (`grill-me`, `handoff`,
+`prototype`) that the init list includes but the model listing excludes, and
+`shadcn`, which has `user-invocable: false` so the init list omits it while
+the model listing includes it. `vercel-react-native-skills` has a valid plain
+multi-line `description` that the current parser rejects, leaving its
+description empty; the separate `fix/frontmatter-plain-multiline` branch
+fixes that parser, and it does not change the entry count. No existing test
+was changed in this follow-up; new fixture tests cover synced sources, Codex
+root order, canonical de-duplication, same-name folders, system and plugin
+enablement, and Windows-safe paths.
+
 ## 2026-12-18: Doctor reports the real Claude and Codex skill listings
 
 **[SPEC]** `doctor --hygiene` now reports the Claude Code skill listing from

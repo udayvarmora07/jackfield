@@ -24,7 +24,13 @@ _PLUGIN_SOURCE = "https://code.claude.com/docs/en/skills#choose-where-skills-loa
 _CLAUDE_PLUGINS_SOURCE = "https://code.claude.com/docs/en/plugins/loading"
 _CLAUDE_PLUGIN_SCOPE = "claude-plugin"
 _CLAUDE_PLUGIN_LABEL = "Claude plugin"
+_CLAUDE_SYNCED_PLUGIN_SCOPE = "claude-synced-plugin"
+_CLAUDE_SYNCED_PLUGIN_LABEL = "Synced plugin"
+_CLAUDE_SYNCED_SKILL_SCOPE = "claude-synced-skill"
+_CLAUDE_SYNCED_SKILL_LABEL = "Synced skill"
 _CLAUDE_SETTINGS_LIMIT = 1024 * 1024
+_MAX_SYNCED_SCAN = 2000
+_MAX_SYNCED_SKILLS = 500
 MAX_SKILLS_DIR_PLUGINS = 50
 _MAX_PLUGIN_SCAN = 2000
 _MAX_PLUGIN_SKILLS = 200
@@ -215,13 +221,28 @@ def _apply_enabled_plugin_entries(data: dict, effective: dict, degraded: list[di
     return ok
 
 
-def _claude_enabled_plugins(config_dir: Path, project_root: Path | None,
-                            degraded: list[dict], home_prefix: str) -> tuple[dict, bool]:
+def _apply_synced_settings(data: dict, flags: dict, degraded: list[dict],
+                           instance: str) -> bool:
+    ok = True
+    for key in ("syncClaudeAiPlugins", "syncClaudeAiSkills"):
+        if key not in data:
+            continue
+        if isinstance(data[key], bool):
+            flags[key] = data[key]
+        else:
+            ok = False
+            _plugin_degraded(degraded, instance, f"{key} is not true or false")
+    return ok
+
+
+def _claude_settings(config_dir: Path, project_root: Path | None,
+                     degraded: list[dict], home_prefix: str) -> tuple[dict, dict, bool]:
     sources = [config_dir / "settings.json"]
     if project_root is not None:
         sources.extend((project_root / ".claude" / "settings.json",
                         project_root / ".claude" / "settings.local.json"))
     effective: dict = {}
+    flags: dict = {}
     ok = True
     for path in sources:
         status, data = _load_claude_json(path)
@@ -232,9 +253,11 @@ def _claude_enabled_plugins(config_dir: Path, project_root: Path | None,
             _plugin_degraded(degraded, redacted_path(str(path), home_prefix),
                              "Claude Code settings could not be read as JSON")
             continue
-        ok = _apply_enabled_plugin_entries(data, effective, degraded,
-                                           redacted_path(str(path), home_prefix)) and ok
-    return effective, ok
+        instance = redacted_path(str(path), home_prefix)
+        entries_ok = _apply_enabled_plugin_entries(data, effective, degraded, instance)
+        flags_ok = _apply_synced_settings(data, flags, degraded, instance)
+        ok = ok and entries_ok and flags_ok
+    return effective, flags, ok
 
 
 def _install_paths(entries: object, degraded: list[dict], instance: str) -> list[Path]:
@@ -356,22 +379,25 @@ def _plugin_skill_name(record: dict, plugin_name: str) -> str:
     return segment if segment.startswith(prefix) else prefix + segment
 
 
-def _decorate_plugin_record(record: dict, plugin_name: str) -> None:
+def _decorate_plugin_record(record: dict, plugin_name: str, *,
+                            scope: str = _CLAUDE_PLUGIN_SCOPE,
+                            label: str = _CLAUDE_PLUGIN_LABEL) -> None:
     path = record.get("path") or record.get("provenance", {}).get("path")
     if path:
         record["path"] = str(path)
         record["physical_path"] = memoized_identity(path)
     elif record.get("name"):
         record["path"] = str(record["name"])
-    record["scope"] = _CLAUDE_PLUGIN_SCOPE
-    record["scope_label"] = _CLAUDE_PLUGIN_LABEL
+    record["scope"] = scope
+    record["scope_label"] = label
     record["consumer"] = "claude-code"
     record["name"] = _plugin_skill_name(record, plugin_name)
 
 
 def _plugin_skill_records(plugin_root: Path, manifest: dict | None, plugin_name: str,
                           degraded: list[dict], instance: str,
-                          home_prefix: str) -> tuple[list[dict], bool]:
+                          home_prefix: str, *, scope: str = _CLAUDE_PLUGIN_SCOPE,
+                          label: str = _CLAUDE_PLUGIN_LABEL) -> tuple[list[dict], bool]:
     records: list[dict] = []
     seen: set[str] = set()
     scan_errors: list[dict] = []
@@ -390,7 +416,7 @@ def _plugin_skill_records(plugin_root: Path, manifest: dict | None, plugin_name:
             if len(records) >= _MAX_PLUGIN_SKILLS:
                 truncated = True
                 break
-            _decorate_plugin_record(record, plugin_name)
+            _decorate_plugin_record(record, plugin_name, scope=scope, label=label)
             records.append(record)
         if truncated:
             break
@@ -494,15 +520,151 @@ def _skills_dir_plugin_records(config_dir: Path, project_root: Path | None,
     return records
 
 
+def _synced_items(folder: Path, degraded: list[dict], home_prefix: str):
+    try:
+        with os.scandir(folder) as entries:
+            return list(entries), True
+    except OSError:
+        _plugin_degraded(degraded, redacted_path(str(folder), home_prefix),
+                         "synced folder could not be read")
+        return [], False
+
+
+def _queue_synced_children(stack: list, items: list, depth: int, budget: int) -> bool:
+    ok = True
+    queued = 0
+    for item in items:
+        if queued >= budget:
+            break
+        try:
+            if item.is_dir(follow_symlinks=False) and not item.name.startswith("."):
+                stack.append((Path(item.path), depth + 1))
+                queued += 1
+        except OSError:
+            ok = False
+    return ok
+
+
+def _synced_hit(folder: Path, names: set, want_manifest: bool):
+    if want_manifest:
+        if ".claude-plugin" not in names:
+            return None
+        present, manifest = _plugin_manifest_data(folder)
+        return (folder, manifest, ".in_use" in names) if present else None
+    return (folder, None, True) if "SKILL.md" in names else None
+
+
+def _synced_folders(base: Path, degraded: list[dict], home_prefix: str, *,
+                    want_manifest: bool) -> tuple[list[tuple[Path, dict | None, bool]], bool]:
+    status = _plugin_directory_status(base)
+    if status == "missing":
+        return [], True
+    if status != "ok":
+        _plugin_degraded(degraded, redacted_path(str(base), home_prefix),
+                         "synced skill or plugin folder is unreadable")
+        return [], False
+    found: list[tuple[Path, dict | None, bool]] = []
+    stack = [(base, 0)]
+    scanned = 0
+    ok = True
+    while stack and scanned < _MAX_SYNCED_SCAN:
+        folder, depth = stack.pop()
+        if depth > 4:
+            continue
+        items, readable = _synced_items(folder, degraded, home_prefix)
+        ok = ok and readable
+        scanned += len(items)
+        names = {item.name for item in items}
+        hit = _synced_hit(folder, names, want_manifest) if depth > 0 else None
+        if hit is not None:
+            found.append(hit)
+            continue
+        ok = _queue_synced_children(stack, items, depth, _MAX_SYNCED_SCAN - scanned) and ok
+    if scanned >= _MAX_SYNCED_SCAN:
+        ok = False
+        _plugin_degraded(degraded, redacted_path(str(base), home_prefix),
+                         "synced folder scan was truncated")
+    return sorted(found, key=lambda item: str(item[0])), ok
+
+
+def _synced_plugin_records(home_path: Path, effective: dict, flags: dict,
+                           degraded: list[dict], home_prefix: str,
+                           summary: dict) -> list[dict]:
+    synced = summary["synced_plugins"]
+    if flags.get("syncClaudeAiPlugins") is False:
+        synced["state"] = "disabled"
+        return []
+    base = home_path / ".claude" / "plugins" / "synced"
+    entries, ok = _synced_folders(base, degraded, home_prefix, want_manifest=True)
+    if not ok:
+        synced["state"] = "partial"
+    use_markers = any(in_use for _folder, _manifest, in_use in entries)
+    records: list[dict] = []
+    for folder, manifest, in_use in entries:
+        if use_markers and not in_use:
+            continue
+        name = _plugin_name_from_manifest(manifest, folder.name)
+        plugin_id = f"{name}@synced"
+        enabled = effective.get(plugin_id)
+        if enabled is None:
+            default = manifest.get("defaultEnabled") if isinstance(manifest, dict) else True
+            enabled = default is not False
+        if not enabled:
+            synced["disabled_plugins"] += 1
+            continue
+        synced["enabled_plugins"] += 1
+        rows, truncated = _plugin_skill_records(
+            folder, manifest, name, degraded, redacted_path(str(folder), home_prefix),
+            home_prefix, scope=_CLAUDE_SYNCED_PLUGIN_SCOPE,
+            label=_CLAUDE_SYNCED_PLUGIN_LABEL)
+        records.extend(rows)
+        if truncated:
+            synced["state"] = "partial"
+    return records
+
+
+def _synced_skill_records(config_dir: Path, flags: dict, degraded: list[dict],
+                          home_prefix: str, summary: dict) -> list[dict]:
+    synced = summary["synced_skills"]
+    if flags.get("syncClaudeAiSkills") is False:
+        synced["state"] = "disabled"
+        return []
+    base = config_dir / "skills" / "synced"
+    folders, ok = _synced_folders(base, degraded, home_prefix, want_manifest=False)
+    if not ok:
+        synced["state"] = "partial"
+    records: list[dict] = []
+    for folder, _unused, _flag in folders[:_MAX_SYNCED_SKILLS]:
+        try:
+            record = loader.load_skill(folder)
+        except (SkillNotFound, OSError):
+            continue
+        _decorate_plugin_record(
+            record, "anthropic-skills", scope=_CLAUDE_SYNCED_SKILL_SCOPE,
+            label=_CLAUDE_SYNCED_SKILL_LABEL)
+        records.append(record)
+    if len(folders) > _MAX_SYNCED_SKILLS:
+        synced["state"] = "partial"
+        _plugin_degraded(degraded, redacted_path(str(base), home_prefix),
+                         "synced skill folders were truncated")
+    return records
+
+
 def claude_plugin_skill_records(home, project_root, degraded: list[dict]) -> tuple[list[dict], dict]:
-    """Enabled Claude Code plugin skills observable on disk, in a bounded read-only pass.
+    """Enabled Claude Code plugin and synced skill records observable on disk.
 
     Reuses the existing plugin manifest discovery. Installed marketplace plugins
     are enabled by ``enabledPlugins`` in user, project and local settings (highest
     precedence wins); skills-dir plugins use the manifest's ``defaultEnabled``
-    unless settings override ``<name>@skills-dir``.
+    unless settings override ``<name>@skills-dir``. Synced plugins on disk under
+    ``~/.claude/plugins/synced`` default on unless settings disable them, and
+    synced skills under ``~/.claude/skills/synced`` are namespaced as
+    ``anthropic-skills:<name>``.
     """
     summary = {"state": "observed", "enabled_plugins": 0, "disabled_plugins": 0,
+               "synced_plugins": {"state": "observed", "enabled_plugins": 0,
+                                  "disabled_plugins": 0},
+               "synced_skills": {"state": "observed"},
                "source": _CLAUDE_PLUGINS_SOURCE, "writes_nothing": True}
     home_prefix = current_home_prefix(home)
     try:
@@ -512,19 +674,27 @@ def claude_plugin_skill_records(home, project_root, degraded: list[dict]) -> tup
         project_path = Path(str(project_root)).expanduser() if project_root is not None else None
     except (OSError, RuntimeError, TypeError, ValueError) as exc:
         summary["state"] = "unavailable"
+        summary["synced_plugins"]["state"] = "unavailable"
+        summary["synced_skills"]["state"] = "unavailable"
         _plugin_degraded(degraded, "~/.claude", bounded_text(str(exc), 256))
         return [], summary
     plugins_root = config_dir / "plugins"
     override = os.environ.get("CLAUDE_CODE_PLUGIN_CACHE_DIR", "").strip()
     if override:
         plugins_root = Path(override).expanduser()
-    effective, settings_ok = _claude_enabled_plugins(
+    effective, flags, settings_ok = _claude_settings(
         config_dir, project_path, degraded, home_prefix)
     if not settings_ok:
         summary["state"] = "partial"
+        summary["synced_plugins"]["state"] = "partial"
+        summary["synced_skills"]["state"] = "partial"
     records = _installed_plugin_records(
         plugins_root, effective, degraded, home_prefix, summary)
     records.extend(_skills_dir_plugin_records(
         config_dir, project_path, effective, degraded, home_prefix, summary))
+    records.extend(_synced_plugin_records(
+        home_path, effective, flags, degraded, home_prefix, summary))
+    records.extend(_synced_skill_records(
+        config_dir, flags, degraded, home_prefix, summary))
     summary["observed"] = len(records)
     return records, summary
