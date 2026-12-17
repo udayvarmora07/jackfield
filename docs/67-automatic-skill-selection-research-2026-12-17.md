@@ -152,6 +152,51 @@ which lowers every arm), and wording of a single hint. Treat it as a
 direction. Before building, repeat with three runs, a real project folder,
 Haiku and Opus, and prompts taken (with consent) from real sessions.
 
+## Which language for the hook
+
+**[NOTE]** Same throwaway picker written four times: read the hook JSON, split
+the prompt, look words up in a memory-mapped index with precomputed weights,
+print the top skill. All versions gave identical output on all 50 prompts, at
+74 skills and at 592 (the 74 copied eight times). i5-1135G7, Linux; medians
+of 500 process runs (Python 100–150), range over repeated passes.
+
+| Version | Ranking only, 74 skills | Ranking only, 592 | Full hook run, 74 | Full hook run, 592 | Binary |
+|---|---|---|---|---|---|
+| Zig 0.17.1 (musl) | 13–15 µs | 132 µs | 125–134 µs | 340–343 µs | 110 KB |
+| C++20 (musl) | 13 µs | not run | 161–170 µs | not run | 222 KB |
+| C++20 (static glibc) | 14–15 µs | 140–144 µs | 220–230 µs | 468–469 µs | 854 KB |
+| Rust 1.100 (musl) | 18 µs | not run | 194–197 µs | not run | 427 KB |
+| Rust 1.100 (static glibc) | 16–17 µs | 164–173 µs | 243–256 µs | 509–521 µs | 1.2 MB |
+| Python 3.12 `-I -S` | 1,220–1,250 µs | about 8,000 µs | 9,100–9,300 µs | 16,400–17,000 µs | none |
+
+**[NOTE]** `/bin/true` alone takes about 275 µs, so starting a process costs
+more than ranking in every native version. Running through `sh -c` adds about
+0.4 ms. `sneck --help` takes about 230 ms, so the hook must not go through the
+existing CLI. The Python version searches the index linearly; a better one
+would mostly save the ranking part, not the roughly 8 ms of startup.
+
+**[NOTE]** Rust, C++ and Zig differ by less than 0.1 ms per prompt, against
+model turns of 10 s and more. That difference should not decide the language.
+Rust checks memory safety at compile time, which matters for code that reads
+untrusted prompt and skill text on every message. Zig is pre-1.0: the test
+file needed three fixes to compile, one because 0.17 removed `@cImport`.
+
+**[NOTE]** The maintainer asked about [Blood](https://github.com/anomalyco/blood)
+(Anomaly, MIT): a compiled systems language with no `unsafe`. As of 2026-12-17
+it cannot be used here. The repository holds a README, licence and issue
+template; its README says the compiler and standard library source "drops next
+week", and blood-lang.org has no docs page. Only finished tools (`bgrep`,
+`bfd`, `bdu`, `bjq`, `bawk`) are available, with their makers' own benchmark
+figures. It was therefore not timed. A picker with a fixed contract (index
+file plus hook JSON in, one line out) could be rewritten in Blood later and
+checked against the same 50 prompts and timing harness.
+
+**[?]** A native helper changes how Sneck ships: today it is one pure-Python
+wheel with no build step (locked constraints 3 and 4). It would need a build
+per operating system and processor, checksums, the SBOM and, on macOS and
+Windows, signing. A Python fallback keeps Sneck working where no helper is
+shipped. Not measured: Windows, macOS, and a cold file cache.
+
 ## What this means for Sneck
 
 **[NOTE]** Proposals only. Each new command or stored setting needs approval.
