@@ -7,6 +7,30 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-17 — Weekly Firefox hang, release SBOM, multi-target sync, typing and mutants
+
+**[SPEC]** `sync` to several targets: a target that is damaged (both documents), locked by another process or unsafe is
+now left unchanged and listed under `skipped`, and the targets after it still sync. Before, it raised out of the loop
+after earlier targets had been written, so the caller saw only an error. Alone, such a target still fails with its own
+error and status.
+
+**[SPEC]** A list or object where a saved review's status, a sync strategy, a source-lock kind or state, or a registry
+cache state belongs is refused with a reason; it was a raw `TypeError` (HTTP 500). An Anthropic-compatible answer block
+whose `text` is not text is ignored, as on the OpenAI path.
+
+**[SPEC]** `tools/sbom.py` describes the copied Lucide shapes. Since 2026-12-13 the package ships
+`lucide-LICENSE.txt`, which the SBOM refused as unlisted, so the next release would have stopped there. A test now
+builds the SBOM from every vendored file the package ships.
+
+**[NOTE]** The weekly Firefox run of 2026-12-16 hung until its 15-minute limit. Firefox never reports an outcome for some
+routed requests that a navigation cuts off (4 of 60 navigations in an isolated probe, 0 of 60 in Chromium), and the suite
+waited for one. `tools/e2e_v2/settle.cjs` now waits only for the new page's reads, with a limit, and a scenario without
+a result after four minutes is named and ends the run.
+
+**[NOTE]** The build lock moves to build 1.6.1, packaging 26.4 and pyproject_hooks 1.3.3 (Dependabot 29, 30 and 31):
+hashes match PyPI, and the wheel and sdist built with the old and new tools hold identical files. The release checks
+(clean install, upgrade from 1.0.2, AI check, SBOM) were rehearsed on a fresh build. No release was made.
+
 ## 2026-12-14 — Sealed icon files stay byte-exact on Windows
 
 - CI on `main` (run 49144835001) failed two `test_design_match` tests on the Windows runners only (Python 3.11 and 3.14): `core.autocrlf` rewrote the LF endings of the sealed agent icons and of `lucide-LICENSE.txt`, so the byte comparison in `tools/check_design_match.py` saw "an agent icon that is not one of the files".

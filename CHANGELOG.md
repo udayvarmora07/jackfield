@@ -84,6 +84,11 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- `sync` to several agents no longer stops at a copy that is damaged or in use by another process: it lists that
+  copy under "skipped" and continues. Before, the agents after it were left out and the ones already written
+  were not reported.
+- A damaged review, source record or sync plan is refused with a reason instead of "internal error", and an
+  AI answer with a malformed text block no longer fails the request.
 - The effective-skills report no longer says Claude Code or Cursor load every project folder named `skills`.
 - It now counts a skill linked from one skill folder into another, calls a link elsewhere "linked" instead of an
   invalid document, and searches subfolders for Codex and OpenCode as those agents do. One folder reached

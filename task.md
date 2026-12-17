@@ -1,6 +1,6 @@
 # Task Checklist — Sneck
 
-- [x] Design artifacts follow Sneck (2026-12-13, branch `claude/sneck-artifacts-ff779e`, not pushed): boards,
+- [x] Design artifacts follow Sneck (2026-12-13, on `main` since 2026-12-13): boards,
   design system, wireframe (republished, private), "Start here" board, brand kit and Name and Logo pages are
   prepared in `designs/publish/` and `designs/final`; the four public artifacts are **not** updated (see
   `designs/publish/SEND.md`). `tools/check_design_match.py` + `tests/test_design_match.py` keep them in step.
@@ -9,19 +9,18 @@
   `designs/SYNC-2026-12-13.md` §5. Waiting on the owner:
   the trademark check and the makers' permission before anything public is sent.
 - [x] Boards, design system, wireframe and brand kit show Grok Build (formerly Cursor), Gemini CLI and the Antigravity
-  column (2026-12-13, branch `claude/sneck-artifacts-ff779e`, not pushed); `designs/SYNC-2026-12-13.md` §3a lists
+  column (2026-12-13, on `main`); `designs/SYNC-2026-12-13.md` §3a lists
   the boards. Public artifacts still unsent.
 - [x] Record where Grok Build (formerly Cursor) and Antigravity load skills
   now, with sources and unknowns (2026-12-13):
   @docs/66-grok-build-and-antigravity-2026-12-13.md.
 - [x] Show Cursor as Grok Build and Gemini as Gemini CLI, and give Antigravity
   its own column (2026-12-13, maintainer: "Yes, do all three"). Scope ids
-  `cursor` and `gemini` are unchanged. On `claude/agents-grok-antigravity`,
-  cut from the Sneck rename branch; not pushed.
+  `cursor` and `gemini` are unchanged. On `main`.
 - [x] Antigravity shows its official icon like the other agents (2026-12-13, when the agents branch was
   combined with the design branch).
-- [/] Name and logo (2026-12-12): the maintainer chose **Sneck** and rejected the first Sneck logo (block S) and its colours. Of three fresh directions the maintainer picked **1, the door**. Three versions are on the canvas (1A the n is the face, 1B the door in the doorway, 1C the door that opens), files in `branding/rung/marks/sneck-doors/`, drawings in `branding/rung/fresh/door3.py`. The maintainer picked **1A**. After an AI-slop audit, three colours taken from real British doors are on the canvas (cottage blue `#7BA7C9`, duck egg `#99C2C5`, mews pink `#FFBFED`; `branding/rung/fresh/boards_colour.py`), shown in captures of the real app with made-up skills; proposed app tokens are in `branding/rung/fresh/ui_tokens.py`, and cottage blue is recommended. The maintainer picked **cottage blue**. The logo kit is built in `branding/sneck/` (`build.py`, `check.py`, `kit/GUIDELINES.md`). The code rename is done on `claude/rename-sneck-2d0088` (2026-12-13, not pushed); see the progress log.
-- [/] Sneck rename (2026-12-13): code, installers, docs, logo and cottage-blue tokens are done on `claude/rename-sneck-2d0088`. Waiting on the owner: a legal trademark check, the PyPI and npm names, whether and when to rename the package and the GitHub repository, and a phone check.
+- [/] Name and logo (2026-12-12): the maintainer chose **Sneck** and rejected the first Sneck logo (block S) and its colours. Of three fresh directions the maintainer picked **1, the door**. Three versions are on the canvas (1A the n is the face, 1B the door in the doorway, 1C the door that opens), files in `branding/rung/marks/sneck-doors/`, drawings in `branding/rung/fresh/door3.py`. The maintainer picked **1A**. After an AI-slop audit, three colours taken from real British doors are on the canvas (cottage blue `#7BA7C9`, duck egg `#99C2C5`, mews pink `#FFBFED`; `branding/rung/fresh/boards_colour.py`), shown in captures of the real app with made-up skills; proposed app tokens are in `branding/rung/fresh/ui_tokens.py`, and cottage blue is recommended. The maintainer picked **cottage blue**. The logo kit is built in `branding/sneck/` (`build.py`, `check.py`, `kit/GUIDELINES.md`). The code rename is on `main` (2026-12-13); see the progress log.
+- [/] Sneck rename (2026-12-13): code, installers, docs, logo and cottage-blue tokens are on `main`. Waiting on the owner: a legal trademark check, the PyPI and npm names, whether and when to rename the package and the GitHub repository, and a phone check.
 - [x] Sneck rename follow-ups (2026-12-13): README screenshots retaken from the renamed app; `favicon.ico` and `apple-touch-icon.png` added and checked by the package checks; the last coloured side lines (`.ai-conflict`, `.ai-conflicts blockquote`, `.ai-warn`, `.note`) replaced with plain tinted boxes.
 - [x] Review and merge the setup pack's Tier-0 CI drafts (2026-12-11):
   [#26](https://github.com/udayvarmora07/jackfield/pull/26) security-fast
@@ -53,12 +52,20 @@
   editable, a symlinked recovery origin, enable leaving the index flag set,
   a failed create leaving a row). [#45](https://github.com/udayvarmora07/jackfield/pull/45)
   let the `scopes` and `store` jobs start at all.
-- [ ] Keep triaging the weekly `mutation.yml` survivor lists. Remaining
-  survivors are mostly response-field and message mutations in `get_skill`,
-  `find_duplicates`, `sync_skill`, `export` and the doctor report.
-- [ ] Keep lowering `typecheck-baseline.json` (227 errors after
-  [#44](https://github.com/udayvarmora07/jackfield/pull/44)); the rest are
-  mostly Optional narrowing mypy cannot follow.
+- [x] Second pass on surviving mutants (2026-12-17), from the 2026-12-13 run:
+  tests for the reviewed-import guard, snapshot-restore rollback, the leftover
+  sweep, trash order, full export, companion comparison, recovery origins and
+  root ownership, each checked against the mutants it targets.
+- [ ] Keep triaging the weekly `mutation.yml` survivor lists. What is left in
+  the functions covered on 2026-12-17 is message text, SQL keyword case and
+  equivalent code. `get_skill`, `find_duplicates`, the reader functions, list
+  annotation and the doctor report still have untriaged survivors.
+- [x] Lower `typecheck-baseline.json` from 227 to 60 (2026-12-17). Reading the
+  errors found two bugs, both fixed (see the progress log).
+- [ ] Keep lowering `typecheck-baseline.json` (60 errors); the rest are mostly
+  Optional narrowing mypy cannot follow.
+- [x] Fix the weekly Firefox run, the release SBOM and multi-target sync
+  (2026-12-17); see the progress log.
 - [x] Start the pack's Tier 2 items (2026-12-12, on the maintainer's
   request): [#39](https://github.com/udayvarmora07/jackfield/pull/39)
   gradual mypy with a per-file ratchet (253 errors in 60 of 122 files at
