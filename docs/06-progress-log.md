@@ -30,6 +30,11 @@ routed requests that a navigation cuts off (4 of 60 navigations in an isolated p
 waited for one. `tools/e2e_v2/settle.cjs` now waits only for the new page's reads, with a limit, and a scenario without
 a result after four minutes is named and ends the run.
 
+**[NOTE]** Playwright 1.65.2 (Dependabot 32) is not adopted. Its Firefox 159 build ends the page process with a
+segmentation fault in the Needs attention F7 scenario (2 of 2 CI runs, every local run). The page still answers 1.5 s
+after "Skip for now" is clicked and dies only when Playwright's next role lookup runs, so nothing points to the app
+itself. Firefox 151 under Playwright 1.61.0 passes the whole suite.
+
 **[NOTE]** The build lock moves to build 1.6.1, packaging 26.4 and pyproject_hooks 1.3.3 (Dependabot 29, 30 and 31):
 hashes match PyPI, and the wheel and sdist built with the old and new tools hold identical files. The release checks
 (clean install, upgrade from 1.0.2, AI check, SBOM) were rehearsed on a fresh build. No release was made.

@@ -66,6 +66,9 @@
   Optional narrowing mypy cannot follow.
 - [x] Fix the weekly Firefox run, the release SBOM and multi-target sync
   (2026-12-17); see the progress log.
+- [ ] Hold Playwright 1.65.2 ([#32](https://github.com/udayvarmora07/jackfield/pull/32)):
+  its Firefox 159 build crashes the page in the Needs attention F7 scenario, in CI
+  and locally every time. Retry with the next Playwright release.
 - [x] Start the pack's Tier 2 items (2026-12-12, on the maintainer's
   request): [#39](https://github.com/udayvarmora07/jackfield/pull/39)
   gradual mypy with a per-file ratchet (253 errors in 60 of 122 files at
