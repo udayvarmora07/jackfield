@@ -62,6 +62,17 @@ _STATIC_TYPES = {
     ".woff": "font/woff",
 }
 
+def _static_file(rel: str) -> Path | None:
+    """The web UI file for *rel*, or ``None`` when missing, outside, or unnameable here."""
+    try:
+        candidate = (_WEBUI_DIR / rel).resolve()
+        if candidate.is_relative_to(_WEBUI_DIR) and candidate.is_file():
+            return candidate
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return None
+
+
 def _client_disconnected(connection) -> bool:
     """Probe without consuming request data or blocking the handler."""
     try:
@@ -774,9 +785,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if self._redirect_document():
             return True
         rel = self._static_rel(parts)
-        candidate = (_WEBUI_DIR / rel).resolve()
-        inside = candidate.is_relative_to(_WEBUI_DIR)
-        if not inside or not candidate.is_file():
+        candidate = _static_file(rel)
+        if candidate is None:
             self._send(404, b"not found", "text/plain; charset=utf-8")
             return True
         self._send(

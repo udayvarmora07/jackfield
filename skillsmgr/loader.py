@@ -55,7 +55,11 @@ def required_field_gaps(data: dict) -> list[str]:
 # ``PermissionError`` ("delete pending") is retried, never an absent document.
 
 
-def _probe_document(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
+#: ``(text, disabled, read_error, conflict, link_escape)``
+_Probe = tuple[str | None, int, str | None, bool, bool]
+
+
+def _probe_document(skill_dir: Path) -> _Probe:
     attempts = documents.WINDOWS_READ_ATTEMPTS if IS_WINDOWS else 1
     for attempt in range(1, attempts + 1):
         try:
@@ -72,12 +76,37 @@ class _UnreadableDocument(Exception):
 
     def __init__(self, candidate: Path, disabled: int, exc: OSError):
         super().__init__()
-        self.result = (None, disabled, f"{candidate} cannot be read ({exc.strerror or exc})", False)
+        self.result = (None, disabled, f"{candidate} cannot be read ({exc.strerror or exc})", False, False)
         self.transient = isinstance(exc, PermissionError)
 
 
-def _probe_once(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
-    """Pick a skill's document: ``(text, disabled, read_error, conflict)``.
+def _read_candidate(candidate: Path, skill_dir: Path, disabled: int) -> _Probe | None:
+    """One document candidate, or ``None`` when it does not exist.
+
+    A document that is a link out of the skill folder is reported as a link
+    escape without reading it (SCOPE-2); a link staying inside is read.
+    """
+    try:
+        os.stat(candidate)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as exc:
+        raise _UnreadableDocument(candidate, disabled, exc)
+    if documents.document_link_escapes(candidate, skill_dir):
+        return (None, disabled,
+                f"{candidate.name} is a link to a file outside this skill's folder", False, True)
+    try:
+        text, decode_error = read_skill_text(candidate)
+    except OSError as exc:
+        raise _UnreadableDocument(candidate, disabled, exc)
+    other = DISABLED_DOCUMENT if not disabled else ACTIVE_DOCUMENT
+    # ``os.path.isfile`` never raises for an unreadable path, unlike
+    # ``Path.is_file`` before 3.14, and is cheaper.
+    return text, disabled, decode_error, os.path.isfile(os.path.join(os.fspath(skill_dir), other)), False
+
+
+def _probe_once(skill_dir: Path) -> _Probe:
+    """Pick a skill's document: ``(text, disabled, read_error, conflict, link_escape)``.
 
     Unreadable files are reported, not raised (SCOPE-4).
 
@@ -86,22 +115,10 @@ def _probe_once(skill_dir: Path) -> tuple[str | None, int, str | None, bool]:
     False in 3.14 (issue #13).
     """
     for filename, disabled in ((ACTIVE_DOCUMENT, 0), (DISABLED_DOCUMENT, 1)):
-        candidate = skill_dir / filename
-        try:
-            os.stat(candidate)
-        except (FileNotFoundError, NotADirectoryError):
-            continue
-        except OSError as exc:
-            raise _UnreadableDocument(candidate, disabled, exc)
-        try:
-            text, decode_error = read_skill_text(candidate)
-        except OSError as exc:
-            raise _UnreadableDocument(candidate, disabled, exc)
-        other = DISABLED_DOCUMENT if not disabled else ACTIVE_DOCUMENT
-        # ``os.path.isfile`` never raises for an unreadable path, unlike
-        # ``Path.is_file`` before 3.14, and is cheaper.
-        return text, disabled, decode_error, os.path.isfile(os.path.join(os.fspath(skill_dir), other))
-    return None, 0, None, False
+        result = _read_candidate(skill_dir / filename, skill_dir, disabled)
+        if result is not None:
+            return result
+    return None, 0, None, False, False
 
 
 def name_is_addressable(name: str) -> bool:
@@ -149,8 +166,8 @@ def _degraded_record(
     return record
 
 
-def _link_escape_record(skill_dir: Path, reason: str) -> dict:
-    return _degraded_record(skill_dir, reason, link_escape=True)
+def _link_escape_record(skill_dir: Path, reason: str, *, disabled: int = 0) -> dict:
+    return _degraded_record(skill_dir, reason, disabled=disabled, link_escape=True)
 
 
 def _peer_link_record(skill_dir: Path, link_roots: tuple[Path, ...]) -> dict | None:
@@ -214,6 +231,22 @@ def _apply_registry_provenance(record: dict, fields: dict) -> dict:
     return record
 
 
+def _load_failure(skill_dir: Path, disabled: int, read_error: str | None,
+                  link_escape: bool, include_husks: bool) -> dict:
+    """The row for a skill whose document could not be used, or the husk/raise for none."""
+    if read_error is None:
+        if include_husks:
+            husk = husk_record(skill_dir)
+            husk["path"] = str(skill_dir)
+            return husk
+        raise SkillNotFound(
+            f"skill '{skill_dir.name}' has no SKILL.md (or SKILL.md.disabled)"
+        )
+    if link_escape:
+        return _link_escape_record(skill_dir, read_error, disabled=disabled)
+    return _unreadable_record(skill_dir, read_error, disabled)
+
+
 def load_skill(
     skill_dir: Path, *, include_husks: bool = False, reuse: bool = True
 ) -> dict:
@@ -223,17 +256,9 @@ def load_skill(
     SCOPE-4). A directory with no document raises ``SkillNotFound`` unless
     ``include_husks`` (STORE-13). ``reuse=False`` skips the derived-record cache.
     """
-    text, disabled, read_error, conflict = _probe_document(skill_dir)
+    text, disabled, read_error, conflict, link_escape = _probe_document(skill_dir)
     if text is None:
-        if read_error is None:
-            if include_husks:
-                husk = husk_record(skill_dir)
-                husk["path"] = str(skill_dir)
-                return husk
-            raise SkillNotFound(
-                f"skill '{skill_dir.name}' has no SKILL.md (or SKILL.md.disabled)"
-            )
-        return _unreadable_record(skill_dir, read_error, disabled)
+        return _load_failure(skill_dir, disabled, read_error, link_escape, include_husks)
     decode_error = read_error
     cache_key = None
     if reuse:
