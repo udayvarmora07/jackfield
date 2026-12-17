@@ -52,6 +52,14 @@ were mostly signatures that understated what a validator accepts. Three internal
 **[SPEC]** The idle-lock check reads the lock's own depth instead of `RLock`'s private `_is_owned()`. Tests cover a lock
 held twice and released once, one held by another thread, and one fully released.
 
+## 2026-12-17 — Research: why installed skills go unused
+
+**[NOTE]** Cited research and a measurement on this machine: @docs/67-automatic-skill-selection-research-2026-12-17.md.
+Two findings bear on existing reports. `doctor --hygiene` counts only the `claude-code` scope when it estimates the
+Claude listing, so it said "within budget" while the delivered list cut 87 of 133 descriptions. Codex 0.176.0 and
+later list skill names without descriptions by default, which the Codex listing report does not mention. No code
+changed.
+
 ## 2026-12-17 — Weekly Firefox hang, release SBOM, multi-target sync, typing and mutants
 
 **[SPEC]** `sync` to several targets: a target that is damaged (both documents), locked by another process or unsafe is

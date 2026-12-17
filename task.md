@@ -1,5 +1,8 @@
 # Task Checklist — Sneck
 
+- [/] Automatic skill selection (2026-12-17): research and a measurement on this machine are in
+  @docs/67-automatic-skill-selection-research-2026-12-17.md. Nothing is built. Waiting on the maintainer:
+  which approach, and approval for any new CLI command or setting it needs.
 - [x] Design artifacts follow Sneck (2026-12-13, on `main` since 2026-12-13): boards,
   design system, wireframe (republished, private), "Start here" board, brand kit and Name and Logo pages are
   prepared in `designs/publish/` and `designs/final`; the four public artifacts are **not** updated (see
