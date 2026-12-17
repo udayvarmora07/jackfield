@@ -15,6 +15,8 @@ _DOC_MARKER = re.compile(r"^---(?:\s+#.*)?$")
 _BLOCK_SCALAR_KEY = re.compile(r"^[^#]*:[ \t]+[|>][0-9+-]*[ \t]*(?:#.*)?$")
 _INLINE_COMMENT_RE = re.compile(r"(?:^|[ \t])#")
 _KEY_SEPARATOR_RE = re.compile(r":(?:[ \t]|$)")
+_PLAIN_COLON_BREAK_RE = re.compile(r":(?:[ \t]|$)")
+_PLAIN_FORBIDDEN_FIRST = frozenset(",[]{}#&*!|>'\"%@`")
 
 MAX_DOCUMENT_CHARS = 512 * 1024
 MAX_KEYS = 200
@@ -175,6 +177,22 @@ class _Parser:
     def _is_list_marker(stripped: str) -> bool:
         return stripped == "-" or stripped.startswith("- ")
 
+    @staticmethod
+    def _plain_start_ok(content: str) -> bool:
+        """First line is a YAML 1.2 plain scalar rather than a node indicator."""
+        if not content or _PLAIN_COLON_BREAK_RE.search(content):
+            return False
+        first = content[0]
+        if first in _PLAIN_FORBIDDEN_FIRST:
+            return False
+        if first in "?:-":
+            return len(content) > 1 and content[1] not in " \t"
+        return True
+
+    @staticmethod
+    def _is_blank_value(rest: str) -> bool:
+        return rest == "" or _Parser._strip_inline_comment(rest).strip() == ""
+
     def _skip_noise(self, idx: int) -> int:
         while idx < self.n:
             line = self.lines[idx]
@@ -299,28 +317,120 @@ class _Parser:
         self, idx: int, indent: int, rest: str, depth: int
     ) -> tuple[object, int]:
         if rest == "":
-            return self._parse_nested(idx, indent, depth + 1)
+            return self._parse_bare_list_item(idx, indent, depth)
         if rest[0] in "|>":
             return self._parse_block_scalar(
                 idx, indent, self._strip_inline_comment(rest)
             )
         if self._looks_like_key(rest):
             return self._parse_inline_mapping(idx, indent + 2, rest, depth + 1)
-        return self._parse_inline(rest), idx
+        return self._parse_list_scalar(idx, indent, rest, depth)
+
+    def _parse_bare_list_item(
+        self, idx: int, indent: int, depth: int
+    ) -> tuple[object, int]:
+        nested = self._skip_noise(idx)
+        if nested >= self.n:
+            return None, nested
+        if self._indent(self.lines[nested]) <= indent:
+            return None, nested
+        return self._parse_nested_or_plain(nested, indent, depth)
+
+    def _parse_list_scalar(
+        self, idx: int, parent_indent: int, rest: str, depth: int
+    ) -> tuple[object, int]:
+        visible_raw = self._strip_inline_comment(rest)
+        visible = visible_raw.strip()
+        if visible == "":
+            return self._parse_bare_list_item(idx, parent_indent, depth)
+        if visible[0] in "'\"[{" or visible_raw != rest or not self._plain_start_ok(visible):
+            return self._parse_inline(rest), idx
+        folded, next_idx = self._collect_plain_continuation(
+            idx, parent_indent, [visible]
+        )
+        return self._coerce(folded), next_idx
 
     def _parse_value(
         self, idx: int, parent_indent: int, rest: str, depth: int
     ) -> tuple[object, int]:
-        if rest == "":
+        if self._is_blank_value(rest):
             nested = self._skip_noise(idx)
             if nested < self.n and self._indent(self.lines[nested]) > parent_indent:
-                return self._parse_nested(nested, parent_indent, depth + 1)
+                return self._parse_nested_or_plain(nested, parent_indent, depth)
             return None, idx
         if rest[0] in "|>":
             header = self._strip_inline_comment(rest)
             value, idx = self._parse_block_scalar(idx, parent_indent, header)
             return value, idx
-        return self._parse_inline(rest), idx
+        return self._parse_inline_scalar(idx, parent_indent, rest)
+
+    def _parse_nested_or_plain(
+        self, idx: int, parent_indent: int, depth: int
+    ) -> tuple[object, int]:
+        line = self.lines[idx]
+        stripped = line.strip()
+        if (self._plain_start_ok(stripped)
+                and not line[self._indent(line):].startswith("\t")):
+            return self._parse_plain_node(idx, parent_indent)
+        return self._parse_nested(idx, parent_indent, depth + 1)
+
+    def _parse_inline_scalar(
+        self, idx: int, parent_indent: int, rest: str
+    ) -> tuple[object, int]:
+        visible_raw = self._strip_inline_comment(rest)
+        visible = visible_raw.strip()
+        if visible == "":
+            return None, idx
+        if visible[0] in "'\"[{" or visible_raw != rest or not self._plain_start_ok(visible):
+            return self._parse_inline(rest), idx
+        folded, next_idx = self._collect_plain_continuation(
+            idx, parent_indent, [visible]
+        )
+        return self._coerce(folded), next_idx
+
+    def _parse_plain_node(
+        self, idx: int, parent_indent: int
+    ) -> tuple[object, int]:
+        line = self.lines[idx]
+        visible_raw = self._strip_inline_comment(line)
+        content = visible_raw.strip()
+        next_idx = idx + 1
+        if visible_raw != line:
+            return self._coerce(content), next_idx
+        folded, next_idx = self._collect_plain_continuation(
+            next_idx, parent_indent, [content]
+        )
+        return self._coerce(folded), next_idx
+
+    def _collect_plain_continuation(
+        self, idx: int, parent_indent: int, parts: list[str]
+    ) -> tuple[str, int]:
+        pending_blanks = 0
+        while idx < self.n:
+            line = self.lines[idx]
+            if line.strip() == "":
+                if "\t" in line:
+                    break
+                pending_blanks += 1
+                idx += 1
+                continue
+            ind = self._indent(line)
+            if ind <= parent_indent:
+                break
+            if line[ind:].startswith("\t"):
+                break
+            visible_raw = self._strip_inline_comment(line)
+            content = visible_raw.strip()
+            if not content or _PLAIN_COLON_BREAK_RE.search(content):
+                break
+            if pending_blanks:
+                parts.extend([""] * pending_blanks)
+                pending_blanks = 0
+            parts.append(content)
+            idx += 1
+            if visible_raw != line:
+                break
+        return self._fold(parts), idx
 
     def _parse_nested(self, idx: int, parent_indent: int, depth: int) -> tuple[object, int]:
         self._check_depth(depth)
