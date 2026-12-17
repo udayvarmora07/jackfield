@@ -124,12 +124,11 @@ def non_discriminating(rows: list) -> list:
 
 def observation(case, variant: str, trial: int, grade: dict | None, tokens) -> dict:
     """One ``summarize`` row from a ``grade_output``-shaped ``grade`` (``None``: not graded)."""
-    if not (grade and grade.get('graded') and grade.get('passed') is not None):
-        grade = None
-    return {'case': case, 'variant': variant, 'trial': trial,
-            'passed': evals.all_assertions_passed(grade) if grade else None,
-            'tokens': tokens,
-            'assertions': [item.get('passed') for item in grade.get('assertions') or []] if grade else None}
+    row = {'case': case, 'variant': variant, 'trial': trial, 'passed': None, 'tokens': tokens, 'assertions': None}
+    if grade and grade.get('graded') and grade.get('passed') is not None:
+        row['passed'] = evals.all_assertions_passed(grade)
+        row['assertions'] = [item.get('passed') for item in grade.get('assertions') or []]
+    return row
 
 
 def summarize(rows: list, treatment: str, baseline: str) -> dict:

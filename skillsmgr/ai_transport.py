@@ -14,6 +14,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from typing import TypeGuard
 
 from .ai_errors import AiError
 from .ai_settings import quirk
@@ -192,12 +193,17 @@ def _anthropic_body(config: dict, system: str, user: str, max_output: int, prefi
     return body
 
 
+def _is_text(value: object) -> TypeGuard[str]:
+    return isinstance(value, str)
+
+
 def _anthropic_text(data: dict) -> tuple[str, bool, bool]:
     if data.get("stop_reason") == "refusal":
         raise AiError("the model refused this request", "ai-refused", 502)
     content = data.get("content")
-    blocks = [b for b in (content if isinstance(content, list) else []) if isinstance(b, dict)]
-    text = "".join(b["text"] for b in blocks if b.get("type") == "text" and isinstance(b.get("text"), str))
+    blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+    texts = [b.get("text") for b in blocks if b.get("type") == "text"]
+    text = "".join(filter(_is_text, texts))
     truncated = data.get("stop_reason") == "max_tokens"
     thought_out = truncated and not text.strip() and any(b.get("type") == "thinking" for b in blocks)
     return text, truncated, thought_out
