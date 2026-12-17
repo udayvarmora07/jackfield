@@ -1,4 +1,4 @@
-"""Local web UI backend for Jackfield (stdlib only).
+"""Local web UI backend for Sneck (stdlib only).
 
 Binds to 127.0.0.1 only: local desktop software, never a public service.
 """
@@ -24,6 +24,8 @@ from .documents import document_text
 from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
 from .errors import SkillNotFound, StoreError
+from . import __version__
+from .cli_output import home_display
 from .store import Store
 from . import inventory
 from .ai_runs import list_runs, read_run
@@ -449,7 +451,7 @@ def _page_rows(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
         )
     total = len(rows)
     # ``limit=0`` is a bad value, not "unpaged". ``offset`` applies on its own.
-    limit = _int_param(qs, "limit", None, maximum=MAX_PAGE_LIMIT) if "limit" in qs else None
+    limit = _int_param(qs, "limit", 0, maximum=MAX_PAGE_LIMIT) if "limit" in qs else None
     if limit is not None and limit < 1:
         raise StoreError("limit must be at least 1")
     offset = _int_param(qs, "offset", 0)
@@ -608,7 +610,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send(200, json_bytes(page, compact=True),
                    extra_headers={"X-Total-Count": str(total)})
 
-    def _send_error(self, status: int, message: str, code: str | None = None) -> None:
+    def _send_error(self, status: int, message: object, code: str | None = None) -> None:
         self._send_json(_error_payload(status, message, code), status)
 
     def _read_body(self) -> bytes:
@@ -932,6 +934,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             ):
                 st.setdefault(key, fallback)
             st.setdefault("degraded", []).append("scopes")
+        st["about"] = {"version": __version__, "data_dir": home_display(str(self.store.data_dir))}
         self._send_json(st)
 
     def _tokens_get(self, parts, qs):
@@ -1463,7 +1466,7 @@ def run(
         store = Store()
     server = WebAppServer(store, host, port)
     url = server.url
-    print(f"Jackfield web UI running at {url}")
+    print(f"Sneck web UI running at {url}")
     print("Press Ctrl+C to stop.")
     if open_browser:
         threading.Timer(0.4, _open_browser, args=(url,)).start()

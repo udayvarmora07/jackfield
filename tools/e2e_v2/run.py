@@ -27,7 +27,7 @@ def _fixture_environment(root, home, data):
         TMPDIR=str(temp), TMP=str(temp), TEMP=str(temp),
         XDG_CONFIG_HOME=str(home / '.config'), XDG_DATA_HOME=str(home / '.local/share'),
         XDG_CACHE_HOME=str(home / '.cache'), XDG_STATE_HOME=str(home / '.local/state'),
-        JACKFIELD_DATA=str(data), SKILLS_MANAGER_DATA=str(data), PYTHONDONTWRITEBYTECODE='1',
+        SNECK_DATA=str(data), JACKFIELD_DATA=str(data), SKILLS_MANAGER_DATA=str(data), PYTHONDONTWRITEBYTECODE='1',
         CLAUDE_CONFIG_DIR=str(home / '.claude'), CODEX_HOME=str(home / '.codex'),
         GEMINI_CLI_SYSTEM_DEFAULTS_PATH=str(home / 'gemini-system-defaults.json'),
         GEMINI_CLI_SYSTEM_SETTINGS_PATH=str(home / 'gemini-system-settings.json'),
@@ -127,7 +127,7 @@ def main():
                     'Use this for browser recovery checks.', '--body', 'Fixture body.'],
                    cwd=project, env=server_env, check=True, stdout=subprocess.DEVNULL)
     if browser_env and browser_env.get('JF_STYLE_SNAPSHOT'):
-        fixture_skill = data / 'jackfield' / 'skills' / 'library-fixture'
+        fixture_skill = data / 'sneck' / 'skills' / 'library-fixture'
         from datetime import datetime
         fixture_seconds = datetime.fromisoformat(SNAPSHOT_TIME.replace('Z', '+00:00')).timestamp()
         os.utime(fixture_skill, (fixture_seconds, fixture_seconds))

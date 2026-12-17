@@ -363,7 +363,7 @@ Jack.feature({
       try {
         const plan = await this.archiveImportRequest(file, { preview: "1" });
         if (visit !== this.screenVisit) return;
-        if (!Domain.archiveImportPlanValid(plan)) throw new Error("Jackfield could not read the backup preview.");
+        if (!Domain.archiveImportPlanValid(plan)) throw new Error("Sneck could not read the backup preview.");
         this.importPlan = plan;
       } catch (e) { if (visit === this.screenVisit) this.importError = this.friendly(e.message); }
       finally { this.busy = false; this.importPending = false; }

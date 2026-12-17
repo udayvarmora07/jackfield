@@ -1,4 +1,4 @@
-"""Command-line entry point for Jackfield (``jackfield``, alias ``skills-mgr``).
+"""Command-line entry point for Sneck (``sneck``; the aliases ``jackfield`` and ``skills-mgr`` still work).
 
 Exit codes: 0 on success, 1 on operational errors, 2 on usage errors, 130 on interrupt.
 """
@@ -10,7 +10,7 @@ import os
 
 import difflib
 
-from . import colors
+from . import colors, paths
 from .cli_handlers import (
     COMMANDS,
     cmd_ai,
@@ -147,16 +147,16 @@ def _run(args) -> int:
 @contextlib.contextmanager
 def _scoped_process_state():
     """``--data-dir`` and ``--color`` change process state; restore it for later in-process commands."""
-    saved = os.environ.get("JACKFIELD_DATA")
+    saved = os.environ.get(paths.DATA_ENV)
     saved_color = colors.COLORS.enabled
     try:
         yield
     finally:
         colors.COLORS.enabled = saved_color
         if saved is None:
-            os.environ.pop("JACKFIELD_DATA", None)
+            os.environ.pop(paths.DATA_ENV, None)
         else:
-            os.environ["JACKFIELD_DATA"] = saved
+            os.environ[paths.DATA_ENV] = saved
 
 
 def _run_scoped(args) -> int:

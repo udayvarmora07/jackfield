@@ -3,7 +3,7 @@
 Precedence rows cite sources recorded in
 ``docs/12-agent-root-discovery-2026-09-08.md`` (refreshed from
 ``docs/34-agent-skill-loading-research-2026-11-07.md``). An undocumented order
-(Cursor) or unknown consumer is reported as such, never guessed.
+(Grok Build) or unknown consumer is reported as such, never guessed.
 
 A ``disabled`` document (``SKILL.md.disabled``) is invisible to consumers.
 """
@@ -49,6 +49,11 @@ POLICY_OUTCOMES = {
     "undocumented": "undocumented-precedence",
 }
 
+#: The terminal and the app read different folders, so no single copy wins for both.
+_ANTIGRAVITY_SPLIT = ("the terminal (agy) uses the copy in ~/.gemini/skills or "
+                      "~/.gemini/antigravity-cli/skills, and the app does not read those folders")
+
+# ``undecided_with`` names the higher tiers a tier has no single documented order against.
 # ``home`` roots are never inside the manager data directory, so the HTTP boundary
 # redacts them like ``path`` roots (SEC-2/SEC-3). ``path_known`` False marks a
 # documented tier whose path this tool cannot read.
@@ -121,8 +126,8 @@ CONSUMERS: dict[str, dict] = {
         ),
     },
     "cursor": {
-        "label": "Cursor",
-        "source": "https://cursor.com/docs/skills",
+        "label": "Grok Build (formerly Cursor)",
+        "source": "https://docs.grok.com/build/agents-window/skills",
         "policy": "undocumented",
         "tiers": (
             {"id": "user", "label": "User (~/.cursor/skills)", "roots": ({"scope": "cursor"},)},
@@ -141,8 +146,10 @@ CONSUMERS: dict[str, dict] = {
             },
         ),
         "notes": (
-            "Cursor documents nested/project scoping and startup discovery but no "
+            "Grok Build documents nested/project scoping and startup discovery but no "
             "same-name order across roots, so no winner is derived",
+            "these are the app's folders; its terminal (grok) also reads ~/.grok/skills "
+            "and project .grok/skills, which are not read here",
         ),
     },
     "opencode": {
@@ -386,24 +393,24 @@ CONSUMERS: dict[str, dict] = {
     },
     "gemini": {
         "label": "Gemini CLI",
-        "source": "https://geminicli.com/docs/cli/using-agent-skills/",
+        "source": "https://geminicli.com/docs/cli/skills/",
         "policy": "ordered",
         "standalone_document": True,
         "tiers": (
             {
-                "id": "workspace",
-                "label": "Workspace",
-                "roots": ({"rel": ".gemini/skills"}, {"rel": ".agents/skills"}),
-                "note": "both workspace roots are documented with no recorded order "
-                "between them, so a same-tier tie is reported as ambiguous",
+                "id": "workspace-agents",
+                "label": "Workspace (.agents/skills)",
+                "roots": ({"rel": ".agents/skills"},),
+                "note": "within the workspace, .agents/skills takes precedence over .gemini/skills",
             },
+            {"id": "workspace", "label": "Workspace (.gemini/skills)", "roots": ({"rel": ".gemini/skills"},)},
             {
-                "id": "user",
-                "label": "User",
-                "roots": ({"scope": "gemini"}, {"scope": "agents"}),
-                "note": "the ~/.agents/skills alias is documented alongside "
-                "~/.gemini/skills with no recorded order between them",
+                "id": "user-agents",
+                "label": "User (~/.agents/skills)",
+                "roots": ({"scope": "agents"},),
+                "note": "within the user folders, ~/.agents/skills takes precedence over ~/.gemini/skills",
             },
+            {"id": "user", "label": "User (~/.gemini/skills)", "roots": ({"scope": "gemini"},)},
             {
                 "id": "extension",
                 "label": "Extension",
@@ -417,7 +424,63 @@ CONSUMERS: dict[str, dict] = {
                 "note": "bundled skills are not on the paths read here",
             },
         ),
-        "notes": "documented order, lowest to highest: built-in < extension < user < workspace",
+        "notes": "documented order, lowest to highest: built-in < extension < user < workspace; "
+        "within user and workspace, .agents/skills beats .gemini/skills",
+    },
+    "antigravity": {
+        "label": "Antigravity",
+        "source": "https://antigravity.google/docs/customization-discovery",
+        "policy": "ordered",
+        "tiers": (
+            {
+                "id": "terminal",
+                "label": "Terminal only (~/.gemini/skills, ~/.gemini/antigravity-cli/skills)",
+                "roots": ({"scope": "gemini"}, {"home": ".gemini/antigravity-cli/skills"}),
+                "note": "only the terminal (agy) reads these, and there they beat every other "
+                "folder; no order between the two is documented",
+            },
+            {
+                "id": "repo-personal",
+                "label": "Personal folder inside the repository (.gemini/config.json)",
+                "roots": ({"path_known": False},),
+                "note": "a repository can give each person a folder that beats its own .agents; "
+                "this diagnostic does not read .gemini/config.json",
+            },
+            {
+                "id": "project",
+                "label": "Project (.agents/skills)",
+                "roots": ({"rel": ".agents/skills"}, {"rel": ".agent/skills"},
+                          {"rel": "_agents/skills"}, {"rel": "_agent/skills"}),
+                "note": "Antigravity also reads each parent folder up to the repository root, "
+                "which is not read here",
+                "undecided_with": {"terminal": _ANTIGRAVITY_SPLIT},
+            },
+            {
+                "id": "user",
+                "label": "User (~/.gemini/config/skills)",
+                "roots": ({"scope": "antigravity"},),
+                "undecided_with": {"terminal": _ANTIGRAVITY_SPLIT},
+            },
+            {
+                "id": "user-agents",
+                "label": "User (~/.agents/skills)",
+                "roots": ({"scope": "agents"},),
+                "note": "documented only in the changelog, as losing to the copies in ~/.gemini",
+                "undecided_with": {
+                    "terminal": _ANTIGRAVITY_SPLIT,
+                    "project": "no order between the project's .agents/skills and ~/.agents/skills is documented",
+                },
+            },
+            {
+                "id": "built-in",
+                "label": "Built-in",
+                "roots": ({"path_known": False},),
+                "note": "bundled skills are not on the paths read here",
+            },
+        ),
+        "notes": "documented order, highest first: a personal folder inside the repository > project "
+        "> ~/.gemini/config/skills > built-in. Skills sit one folder deep. skills.json files can add "
+        "or hide skills and are not read here. The IDE also reads the older ~/.gemini/antigravity/skills",
     },
     "commandcode": {
         "label": "Command Code",
@@ -675,7 +738,7 @@ def _observe_tier_root(root, tier, scope, budget, *, recursive, stop_at_skill, s
 _SKIPS = (
     ("disabled", "disabled", "disabled (SKILL.md.disabled is not loadable as SKILL.md)"),
     ("link_escape", "linked",
-     "a link that was not opened: it leads outside the skill folders Jackfield reads, or to no skill; "
+     "a link that was not opened: it leads outside the skill folders Sneck reads, or to no skill; "
      "the agent may still load it"),
     ("malformed", "invalid", "invalid document (frontmatter or encoding)"),
 )
@@ -807,6 +870,7 @@ def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
         "path_known": path_known,
         "recursive": recursive,
         "note": tier_spec.get("note"),
+        "undecided_with": tier_spec.get("undecided_with", {}),
         "loadable": loadable,
         "skipped": skipped,
     }
@@ -843,6 +907,26 @@ def _distinct(tiers: list[dict], skill: str) -> list[dict]:
     return list(found.values())
 
 
+def _undecided(skill: str, tier: dict, matches: list[dict], lower_tiers: list[dict]) -> tuple[list[dict], str]:
+    """Why no single copy wins at *tier*, with any lower copies it cannot be ranked against; no reason when one does."""
+    if len(matches) > 1:
+        return [], (f"tier '{tier['id']}' holds {len(matches)} copies of "
+                    f"'{skill}' and no order between its roots is recorded")
+    winner = _physical(matches[0].get("path"))
+    for lower in lower_tiers:
+        rivals = [item for item in _distinct([lower], skill) if _physical(item.get("path")) != winner]
+        if rivals:
+            return rivals, lower["undecided_with"].get(tier["id"], "")
+    return [], ""
+
+
+def _without_winner(base: dict, rivals: list[dict], reason: str) -> dict:
+    candidates = base["candidates"] + [_public_instance(item) for item in rivals]
+    paths_left = {item["path"] for item in candidates}
+    return {**base, "candidates": candidates, "resolution": "ambiguous", "winner": None, "reason": reason,
+            "shadowed": [item for item in base["shadowed"] if item["path"] not in paths_left]}
+
+
 def _resolve_ordered(skill: str, tiers: list[dict]) -> dict:
     for index, tier in enumerate(tiers):
         matches = _distinct([tier], skill)
@@ -862,14 +946,9 @@ def _resolve_ordered(skill: str, tiers: list[dict]) -> dict:
             "candidates": [_public_instance(item) for item in matches],
             "shadowed": shadowed,
         }
-        if len(matches) > 1:
-            base.update({
-                "resolution": "ambiguous",
-                "winner": None,
-                "reason": f"tier '{tier['id']}' holds {len(matches)} copies of "
-                "'{0}' and no order between its roots is recorded".format(skill),
-            })
-            return base
+        rivals, reason = _undecided(skill, tier, matches, tiers[index + 1:])
+        if reason:
+            return _without_winner(base, rivals, reason)
         base.update({
             "resolution": "resolved",
             "winner": _public_instance(matches[0]),

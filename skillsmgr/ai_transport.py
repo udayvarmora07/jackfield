@@ -14,6 +14,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from typing import TypeGuard
 
 from .ai_errors import AiError
 from .ai_settings import quirk
@@ -36,7 +37,7 @@ _FINAL_ERROR_CODES = frozenset({
 THINKING_HEADROOM = 4_096
 
 #: Called before each retry; ``AiRun`` sets it to notice a disconnected client.
-retry_hook = contextvars.ContextVar("ai_retry_hook", default=None)
+retry_hook: contextvars.ContextVar = contextvars.ContextVar("ai_retry_hook", default=None)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -109,7 +110,7 @@ def post_once(url: str, headers: dict, body: dict, timeout: float) -> dict:
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(url, data=data, method="POST",
                                      headers={**headers, "Content-Type": "application/json",
-                                              "User-Agent": "jackfield-ai/1"})
+                                              "User-Agent": "sneck-ai/1"})
     try:
         with _OPENER.open(request, timeout=timeout) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
@@ -134,7 +135,8 @@ def post_once(url: str, headers: dict, body: dict, timeout: float) -> dict:
 def _error_codes(err) -> set:
     if not isinstance(err, dict):
         return set()
-    details = err.get("details") if isinstance(err.get("details"), dict) else {}
+    details = err.get("details")
+    details = details if isinstance(details, dict) else {}
     return {v for v in (err.get("type"), err.get("code"), details.get("error_code"))
             if isinstance(v, str)}
 
@@ -191,12 +193,17 @@ def _anthropic_body(config: dict, system: str, user: str, max_output: int, prefi
     return body
 
 
+def _is_text(value: object) -> TypeGuard[str]:
+    return isinstance(value, str)
+
+
 def _anthropic_text(data: dict) -> tuple[str, bool, bool]:
     if data.get("stop_reason") == "refusal":
         raise AiError("the model refused this request", "ai-refused", 502)
-    blocks = [b for b in (data.get("content") if isinstance(data.get("content"), list) else [])
-              if isinstance(b, dict)]
-    text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+    content = data.get("content")
+    blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+    texts = [b.get("text") for b in blocks if b.get("type") == "text"]
+    text = "".join(filter(_is_text, texts))
     truncated = data.get("stop_reason") == "max_tokens"
     thought_out = truncated and not text.strip() and any(b.get("type") == "thinking" for b in blocks)
     return text, truncated, thought_out
@@ -246,8 +253,10 @@ def openai_body(config: dict, system: str, user: str, max_output: int, prefix: s
 def openai_text(data: dict, config: dict) -> tuple[str, bool, bool]:
     choices = data.get("choices") if isinstance(data.get("choices"), list) else []
     first = choices[0] if choices and isinstance(choices[0], dict) else {}
-    message = first.get("message") if isinstance(first.get("message"), dict) else {}
-    text = message.get("content") if isinstance(message.get("content"), str) else ""
+    message = first.get("message")
+    message = message if isinstance(message, dict) else {}
+    text = message.get("content")
+    text = text if isinstance(text, str) else ""
     if not text and message.get("refusal"):
         raise AiError("the model refused this request", "ai-refused", 502)
     truncated = first.get("finish_reason") == "length"

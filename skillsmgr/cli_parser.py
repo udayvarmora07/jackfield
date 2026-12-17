@@ -21,7 +21,7 @@ def add_scope_arg(parser) -> None:
         "--scope",
         metavar="SCOPE",
         default="global",
-        help="scope: global, all, or an agent id (claude-code, codex, cursor, opencode, gemini, commandcode, agents). Default: global",
+        help="scope: global, all, or an agent id (claude-code, codex, cursor, opencode, gemini, antigravity, commandcode, agents). Default: global",
     )
 
 
@@ -180,7 +180,7 @@ class _SuggestingParser(argparse.ArgumentParser):
 def build_parser(commands) -> argparse.ArgumentParser:
     """``commands`` maps helper names to callables."""
     parser = _SuggestingParser(
-        prog="jackfield",
+        prog="sneck",
         description="Manage agentic AI skills (SKILL.md) from the command line.",
     )
     parser.add_argument(
@@ -189,7 +189,7 @@ def build_parser(commands) -> argparse.ArgumentParser:
     parser.add_argument(
         "--data-dir",
         metavar="PATH",
-        help="override the data directory (default: $JACKFIELD_DATA or ~/.local/share/jackfield; an existing ~/.local/share/skills-manager is used in place)",
+        help="override the data directory (default: $SNECK_DATA or ~/.local/share/sneck; an existing ~/.local/share/jackfield or ~/.local/share/skills-manager is used in place)",
     )
     color_group = parser.add_mutually_exclusive_group()
     color_group.add_argument(

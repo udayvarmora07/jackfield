@@ -101,7 +101,7 @@ one" (dark, opens S7).
 "What happens" (`mute`) → Other places (tile, name, StatusMark each) → links
 (Open skill, Why isn't it running?). Up to 392px, pinned while the table
 scrolls, `shadow-panel`. Below 900px the same content opens in `jf-sheet`. For a
-status Jackfield cannot fix (Off in settings) the primary opens the place to fix
+status Sneck cannot fix (Off in settings) the primary opens the place to fix
 it and says so. States and their copy: **On, Off, Off in settings, Not here,
 Different, Can't read** (A01 `panelFor`), **Evenly split, Unknown, Working,
 Failed** (A15), and **as a confirm** on What to track (ATA-05). Each is listed
@@ -121,8 +121,8 @@ finishes after the user leaves is still announced.
 
 ### Navigation
 
-**[SPEC]** Desktop `sm-nav` (60px): Jackfield lockup linking to Skills
-(`aria-label="Jackfield"`), four links (current one underlined in `ink`,
+**[SPEC]** Desktop `sm-nav` (60px): Sneck lockup linking to Skills
+(`aria-label="Sneck"`), four links (current one underlined in `ink`,
 `aria-current="page"`), attention count in `warn`, search box with "/" keycap,
 theme and help icon buttons. Phone: 56px header with the lockup, search and New
 skill as the same two borderless icon buttons on every page (no theme button;

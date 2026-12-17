@@ -1,4 +1,4 @@
-/* Jackfield wireframe: board runtime.
+/* Sneck wireframe: board runtime.
  * Runs one canvas board (.dc.html: a template with {{ holes }}, <sc-if>, <sc-for>, and a
  * `Component extends DCLogic` script) live inside its own iframe, so the board's own markup,
  * layout, media queries, fixed panels and click logic are what the wireframe shows.

@@ -87,7 +87,7 @@ class CliGlobalStoreBindingTests(unittest.TestCase):
                 self.assertEqual(code, cli.EXIT_OK, err)
                 self.assertEqual(json.loads(out)["scope"], "agents")
                 self.assertEqual(scopes.get_skill("agents", name)["description"], "Agent copy")
-                self.assertFalse((Path(self.tmp.name) / "jackfield" / "skills" / name).exists())
+                self.assertFalse((Path(self.tmp.name) / "sneck" / "skills" / name).exists())
 
     def test_restore_rejects_unknown_scope_without_restoring_global_copy(self):
         self.assertEqual(self.invoke(["create", "demo", "-d", "Global copy"])[0], cli.EXIT_OK)
@@ -95,7 +95,7 @@ class CliGlobalStoreBindingTests(unittest.TestCase):
         code, _, err = self.invoke(["restore", "demo", "--scope", "unknown"])
         self.assertEqual(code, cli.EXIT_ERROR)
         self.assertIn("scope", err)
-        self.assertFalse((Path(self.tmp.name) / "jackfield" / "skills" / "demo").exists())
+        self.assertFalse((Path(self.tmp.name) / "sneck" / "skills" / "demo").exists())
 
 
 if __name__ == "__main__":

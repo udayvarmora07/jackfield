@@ -32,7 +32,7 @@ def new_skill_document(
     name: str, description: str, *, license=None, category=None, compatibility=None,
     version=None, allowed_tools=None, metadata_extra=None, body=None,
 ) -> str:
-    data = {"name": name, "description": description}
+    data: dict = {"name": name, "description": description}
     for key, value in (("license", license), ("compatibility", compatibility), ("version", version)):
         if value:
             data[key] = value

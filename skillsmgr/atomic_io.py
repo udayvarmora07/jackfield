@@ -22,6 +22,7 @@ except ImportError:  # pragma: no cover - POSIX
     _msvcrt = None
 from collections import OrderedDict
 from pathlib import Path
+from typing import TypeGuard
 
 from .diagnostics import diagnose as _diagnose
 from .errors import LockTimeoutError
@@ -170,7 +171,7 @@ def _open_lock_file(path: Path):
 def _lock_timeout_error(path: Path, waited: float):
     return LockTimeoutError(
         f"timed out after {waited:g}s waiting for another process to release the "
-        f"lock on {path}; retry, or stop the other jackfield process"
+        f"lock on {path}; retry, or stop the other sneck process"
     )
 
 
@@ -377,7 +378,7 @@ def atomic_write_text(
         raise
 
 
-def is_sha256_hex(value: object) -> bool:
+def is_sha256_hex(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdefABCDEF" for c in value)
 
 

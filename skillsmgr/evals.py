@@ -699,7 +699,9 @@ def _scan_skill(skill_dir: Path) -> tuple[float, list[str] | None]:
     A turned-off ``SKILL.md`` is listed under its usual name, so off and on is no change.  The names
     are ``None`` when the whole skill could not be listed.
     """
-    newest, names, unread = 0.0, set(), []
+    newest = 0.0
+    names: set = set()
+    unread: list = []
     for folder, directories, files in os.walk(skill_dir, onerror=unread.append):
         directories[:] = [d for d in directories if not d.startswith(".") and d != "__pycache__"]
         for name in (n for n in files if not n.startswith(".")):

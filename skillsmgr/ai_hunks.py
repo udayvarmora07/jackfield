@@ -30,7 +30,7 @@ def _opcodes(old: list, new: list) -> list:
     lead, tail = _changed_window(old, new)
     middle_old, middle_new = old[lead:len(old) - tail], new[lead:len(new) - tail]
     if len(middle_old) * len(middle_new) > _DIFF_CELLS:
-        found = [('replace', 0, len(middle_old), 0, len(middle_new))]
+        found: list = [('replace', 0, len(middle_old), 0, len(middle_new))]
     else:
         found = difflib.SequenceMatcher(None, middle_old, middle_new, autojunk=False).get_opcodes()
     return [(tag, i1 + lead, i2 + lead, j1 + lead, j2 + lead) for tag, i1, i2, j1, j2 in found

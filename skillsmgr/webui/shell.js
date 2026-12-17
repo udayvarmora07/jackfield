@@ -23,7 +23,7 @@ Jack.feature({
   computed: {
     activePlace() {
       return { inbox: "#/attention", recovery: "#/trash", tools: "#/advanced", tracking: "#/advanced" }[this.route.page]
-        || (this.route.page === "missing" ? "" : "#/skills");
+        || (["missing", "help"].includes(this.route.page) ? "" : "#/skills");
     },
     missingSuggestion() {
       return this.route.page === "skill" && !this.skill ? Jack.palette.closeName(this.route.name, this.shelfSkills) : null;
@@ -134,7 +134,7 @@ Jack.feature({
 
     friendly(msg) {
       let s = String(msg || "Something went wrong.");
-      if (/invalid archive|not a gzip|ReadError|zipfile/i.test(s)) return "That file is not a backup archive. Choose a .tar.gz, .tar or .zip file made by Jackfield.";
+      if (/invalid archive|not a gzip|ReadError|zipfile/i.test(s)) return "That file is not a backup archive. Choose a .tar.gz, .tar or .zip file made by Sneck.";
       if (/not valid UTF-8/i.test(s)) return "One of the copies is not saved as UTF-8 text. Keep a copy of the original file, then open it in a text editor and save it as UTF-8 before editing it here.";
       if (/traceback|(?:UnicodeDecode|Recursion|Permission|FileNotFound|Operational)Error|\[Errno \d+\]/i.test(s)) return "The operation could not be completed. Refresh and try again; check that the skill files are readable and writable.";
       return s.replace(/(?:\/[^\s'":]+)+\/([^\s'":/]+)/g, "$1").replace(/\s*\(byte 0x[0-9a-f]+ at offset \d+\)/i, "");
@@ -146,15 +146,7 @@ Jack.feature({
       Prefs.set("theme", this.theme); // when storage is blocked the theme still applies for this page
       this.applyTheme(); this.live = "Theme: " + this.themeLabel;
     },
-    openHelp() {
-      this.openDialog({ title: "Keyboard shortcuts", keys: [
-        [["/"], "Search skills, actions and pages"], [["Ctrl", "K"], "Search, from anywhere (⌘ K on a Mac)"],
-        [["?"], "Show these shortcuts"], [["Esc"], "Close search, a panel or a dialog; cancel a confirm"],
-        [["↑", "↓"], "Move through search results"], [["Enter"], "Open the highlighted result"],
-        [["Ctrl", "S"], "Save while editing (⌘ S on a Mac)"], [["J", "K"], "Needs attention: next and previous item"],
-        [["F"], "Needs attention: fix the reviewed item"],
-      ] });
-    },
+    openHelp() { this.openDialog({ title: "Keyboard shortcuts", keys: Jack.helpKeys }); },
 
     openInboxFor(skillName) {
       const issue = this.tableProblems.find((item) => item.name === skillName && item.type !== "unreadable");
@@ -178,7 +170,7 @@ Jack.feature({
     },
     updatePageTitle() {
       const missing = this.m && this.route.page === "skill" && !this.skill;
-      document.title = (missing ? "Page not found" : Router.title(this.route)) + " · Jackfield";
+      document.title = (missing ? "Page not found" : Router.title(this.route)) + " · Sneck";
     },
     changeRoute(next) {
       if (next.href === this.route.href) { Router.replace(next.href); return; }

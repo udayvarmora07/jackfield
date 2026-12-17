@@ -4,8 +4,31 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The project is now called Sneck. The command is `sneck`; `jackfield` and `skills-mgr` still work. A new
+  library goes in `~/.local/share/sneck`; an existing `jackfield` or `skills-manager` library stays where it is.
+  `SNECK_DATA`, `SNECK_AI_ENV_KEY_ENDPOINT` and `SNECK_REGISTRY_TOKEN` are read first, then the `JACKFIELD_*`
+  and `SKILLS_MANAGER_*` names. Backups made under any earlier name still import.
+- New logo and blue in the web UI, in light and dark. Error boxes and issue notes no longer have a coloured
+  stripe down one side; they start with the word Problem or Check.
+- The bundled management skill is now `skillsmgr/examples/sneck-management/`.
+- Each agent now shows its maker's own icon, and every other icon is a Lucide 1.91.0 icon (ISC; its notice ships
+  with the package). Search shows a grid for a skill and a bolt for "Show all matches". The shortcuts dialog and
+  the README say that agent names and logos belong to their owners and that Sneck is not made or endorsed by them.
+- A Help page (`#/help`, linked from the `?` dialog): shortcuts, what the words in the Skills table mean, and the
+  version and data folder. `GET /api/stats` now includes `about` for it.
+- Cursor is shown as Grok Build, its name since 2026-11-30, with "formerly Cursor" where there is room. Gemini is
+  shown as Gemini CLI. The scope ids `cursor` and `gemini`, the folders and everything saved under them stay the same.
+- For Gemini CLI, `doctor --explain` names the `.agents/skills` copy as the winner over `.gemini/skills` at the
+  same level, as Google documents, instead of reporting a tie.
+
 ### Added
 
+- Antigravity has its own column and scope id, `antigravity`, for `~/.gemini/config/skills`. It appears only when
+  that folder exists, and `sync` without `--to` now includes it, as with every agent. If you had already added that
+  folder as a custom agent, your agent keeps its column, Trash and snapshots. `doctor --explain antigravity` names
+  a winner only where Google documents one.
 - Turning copies on or off from Skill copies can be undone; copies that already were on or off stay as they were.
 - A skill's page has a "Checks" card with what the local risk scan found in the copy you are reading. No
   model is asked.
@@ -61,6 +84,11 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- `sync` to several agents no longer stops at a copy that is damaged or in use by another process: it lists that
+  copy under "skipped" and continues. Before, the agents after it were left out and the ones already written
+  were not reported.
+- A damaged review, source record or sync plan is refused with a reason instead of "internal error", and an
+  AI answer with a malformed text block no longer fails the request.
 - The effective-skills report no longer says Claude Code or Cursor load every project folder named `skills`.
 - It now counts a skill linked from one skill folder into another, calls a link elsewhere "linked" instead of an
   invalid document, and searches subfolders for Codex and OpenCode as those agents do. One folder reached

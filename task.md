@@ -1,13 +1,35 @@
-# Task Checklist — Skills Manager
+# Task Checklist — Sneck
 
+- [x] Design artifacts follow Sneck (2026-12-13, on `main` since 2026-12-13): boards,
+  design system, wireframe (republished, private), "Start here" board, brand kit and Name and Logo pages are
+  prepared in `designs/publish/` and `designs/final`; the four public artifacts are **not** updated (see
+  `designs/publish/SEND.md`). `tools/check_design_match.py` + `tests/test_design_match.py` keep them in step.
+  The app now matches them (official agent icons, Lucide, no tile, `lucide-LICENSE.txt` shipped, the check ends with
+  no known gaps), and the Help page is built (`#/help`). Wording differences on seven tool pages are listed in
+  `designs/SYNC-2026-12-13.md` §5. Waiting on the owner:
+  the trademark check and the makers' permission before anything public is sent.
+- [x] Boards, design system, wireframe and brand kit show Grok Build (formerly Cursor), Gemini CLI and the Antigravity
+  column (2026-12-13, on `main`); `designs/SYNC-2026-12-13.md` §3a lists
+  the boards. Public artifacts still unsent.
+- [x] Record where Grok Build (formerly Cursor) and Antigravity load skills
+  now, with sources and unknowns (2026-12-13):
+  @docs/66-grok-build-and-antigravity-2026-12-13.md.
+- [x] Show Cursor as Grok Build and Gemini as Gemini CLI, and give Antigravity
+  its own column (2026-12-13, maintainer: "Yes, do all three"). Scope ids
+  `cursor` and `gemini` are unchanged. On `main`.
+- [x] Antigravity shows its official icon like the other agents (2026-12-13, when the agents branch was
+  combined with the design branch).
+- [/] Name and logo (2026-12-12): the maintainer chose **Sneck** and rejected the first Sneck logo (block S) and its colours. Of three fresh directions the maintainer picked **1, the door**. Three versions are on the canvas (1A the n is the face, 1B the door in the doorway, 1C the door that opens), files in `branding/rung/marks/sneck-doors/`, drawings in `branding/rung/fresh/door3.py`. The maintainer picked **1A**. After an AI-slop audit, three colours taken from real British doors are on the canvas (cottage blue `#7BA7C9`, duck egg `#99C2C5`, mews pink `#FFBFED`; `branding/rung/fresh/boards_colour.py`), shown in captures of the real app with made-up skills; proposed app tokens are in `branding/rung/fresh/ui_tokens.py`, and cottage blue is recommended. The maintainer picked **cottage blue**. The logo kit is built in `branding/sneck/` (`build.py`, `check.py`, `kit/GUIDELINES.md`). The code rename is on `main` (2026-12-13); see the progress log.
+- [/] Sneck rename (2026-12-13): code, installers, docs, logo and cottage-blue tokens are on `main`. Waiting on the owner: a legal trademark check, the PyPI and npm names, whether and when to rename the package and the GitHub repository, and a phone check.
+- [x] Sneck rename follow-ups (2026-12-13): README screenshots retaken from the renamed app; `favicon.ico` and `apple-touch-icon.png` added and checked by the package checks; the last coloured side lines (`.ai-conflict`, `.ai-conflicts blockquote`, `.ai-warn`, `.note`) replaced with plain tinted boxes.
 - [x] Review and merge the setup pack's Tier-0 CI drafts (2026-12-11):
   [#26](https://github.com/udayvarmora07/jackfield/pull/26) security-fast
   job and optional pre-commit hooks,
   [#27](https://github.com/udayvarmora07/jackfield/pull/27) coverage gate at
   88%, [#28](https://github.com/udayvarmora07/jackfield/pull/28) job timeouts,
   Dependabot pip and npm, and the PR template. They merge in any order.
-- [ ] Review and merge the setup pack's Tier 1 pull requests (2026-12-11,
-  started on the maintainer's request). Each merges on its own:
+- [x] Review and merge the setup pack's Tier 1 pull requests (2026-12-11,
+  started on the maintainer's request; all six merged 2026-12-12):
   [#33](https://github.com/udayvarmora07/jackfield/pull/33) CodeQL and OpenSSF
   Scorecard, [#34](https://github.com/udayvarmora07/jackfield/pull/34)
   CycloneDX SBOM attested and attached in releases,
@@ -20,11 +42,40 @@
   [#38](https://github.com/udayvarmora07/jackfield/pull/38) weekly mutmut on
   four modules. Item 12's new-project golden gate does not apply: Jackfield
   does not generate projects; its held-out split is in #37.
-- [ ] After #38 runs: turn the first week's surviving mutants into tests or
-  recorded reasons, module by module.
-- [ ] Maintainer decision on the pack's Tier 2 items (2026-12-11): a perf
-  gate with an A/A control, gradual type checking, and a Firefox CI
-  rotation. ZAP stays out of scope while the server binds loopback only.
+- [x] First pass on surviving mutants, all four modules (2026-12-12):
+  `path_safety` [#42](https://github.com/udayvarmora07/jackfield/pull/42),
+  `web_security` [#43](https://github.com/udayvarmora07/jackfield/pull/43),
+  `scopes` [#46](https://github.com/udayvarmora07/jackfield/pull/46) and
+  `store` [#47](https://github.com/udayvarmora07/jackfield/pull/47) add
+  tests that kill the survivors with behavioural effect (a symlink escape
+  through a multi-part name, a world-writable ancestor, a link read becoming
+  editable, a symlinked recovery origin, enable leaving the index flag set,
+  a failed create leaving a row). [#45](https://github.com/udayvarmora07/jackfield/pull/45)
+  let the `scopes` and `store` jobs start at all.
+- [x] Second pass on surviving mutants (2026-12-17), from the 2026-12-13 run:
+  tests for the reviewed-import guard, snapshot-restore rollback, the leftover
+  sweep, trash order, full export, companion comparison, recovery origins and
+  root ownership, each checked against the mutants it targets.
+- [ ] Keep triaging the weekly `mutation.yml` survivor lists. What is left in
+  the functions covered on 2026-12-17 is message text, SQL keyword case and
+  equivalent code. `get_skill`, `find_duplicates`, the reader functions, list
+  annotation and the doctor report still have untriaged survivors.
+- [x] Lower `typecheck-baseline.json` from 227 to 60 (2026-12-17). Reading the
+  errors found two bugs, both fixed (see the progress log).
+- [ ] Keep lowering `typecheck-baseline.json` (60 errors); the rest are mostly
+  Optional narrowing mypy cannot follow.
+- [x] Fix the weekly Firefox run, the release SBOM and multi-target sync
+  (2026-12-17); see the progress log.
+- [x] Start the pack's Tier 2 items (2026-12-12, on the maintainer's
+  request): [#39](https://github.com/udayvarmora07/jackfield/pull/39)
+  gradual mypy with a per-file ratchet (253 errors in 60 of 122 files at
+  the start), [#40](https://github.com/udayvarmora07/jackfield/pull/40) a
+  list-request perf gate against the pull request's base with an A/A
+  control, [#41](https://github.com/udayvarmora07/jackfield/pull/41) the
+  browser suite in Firefox weekly and on e2e tooling changes (192/192
+  locally). ZAP stays out of scope while the server binds loopback only.
+- [ ] Maintainer decision: adopt `ruff format --check` or not. It would
+  rewrite most lines and blur `git blame`, so it is decided once.
 - [ ] Maintainer decision on setup-pack patterns that change the product
   (2026-12-11): a vendored guidance pack with stdlib BM25 search; license,
   runtime and last-verified metadata plus curation criteria for templates; an

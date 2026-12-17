@@ -35,7 +35,7 @@ _PATTERNS = (
 
 
 def _keys(record: dict) -> list[str]:
-    keys = []
+    keys: list[str] = []
     for part in ("portable_frontmatter", "frontmatter_extensions"):
         mapping = record.get(part)
         if isinstance(mapping, dict):

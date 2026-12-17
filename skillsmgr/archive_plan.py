@@ -138,7 +138,8 @@ def import_destination_evidence(path: Path, *, presence_only: bool = False) -> d
 
 
 def import_review(skills_dir: Path, archive: Path, force: bool, full: bool, planned: list, full_entries: list, skipped: list, archive_hash: str) -> dict:
-    entries, evidence = [], []
+    entries: list[dict] = []
+    evidence: list = []
     for name, source, entry in planned:
         dest = skills_dir.resolve() / name
         state = import_destination_evidence(dest, presence_only=not force)

@@ -69,7 +69,8 @@ def _question(payload: dict) -> tuple[str, str]:
 
 
 def _matches(answer, library: dict[str, dict], sent: list[str]) -> tuple[list[dict], int]:
-    matches, invented = [], 0
+    matches: list[dict] = []
+    invented = 0
     for item in items(answer, "skills")[:MAX_MATCHES * 2]:
         name = item.get("name")
         if any(m["name"] == name for m in matches):

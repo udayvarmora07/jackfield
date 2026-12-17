@@ -69,7 +69,7 @@ def trusted_executable(
                 return trusted
         return None
     try:
-        candidate = which(name)
+        found = which(name)
     except (OSError, ValueError):
         return None
-    return _trusted_path(candidate)
+    return _trusted_path(found)

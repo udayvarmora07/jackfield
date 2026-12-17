@@ -91,7 +91,7 @@ def _settings_path(data_dir: Path) -> Path:
 
 
 #: Refused by name rather than read as unset: a default must not quietly replace a cap or an endpoint.
-_STORED_TYPES = {"provider": str, "model": str, "base_url": str, "api_key": str,
+_STORED_TYPES: dict[str, type | tuple[type, ...]] = {"provider": str, "model": str, "base_url": str, "api_key": str,
                  "max_run_tokens": (int, float), "max_day_tokens": (int, float)}
 
 
@@ -175,22 +175,24 @@ def _cap(value, default: int, name: str) -> int:
 
 #: Operator opt-in: the one custom endpoint an environment key may be sent to.
 #: It lives in the server's own environment, which no API caller can change.
-ENV_KEY_ENDPOINT_VAR = "JACKFIELD_AI_ENV_KEY_ENDPOINT"
-LEGACY_ENV_KEY_ENDPOINT_VAR = "SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT"  # pre-rename name
+ENV_KEY_ENDPOINT_VAR = "SNECK_AI_ENV_KEY_ENDPOINT"
+#: Earlier names, newest first; the first one that is set (even blank) decides.
+LEGACY_ENV_KEY_ENDPOINT_VARS = ("JACKFIELD_AI_ENV_KEY_ENDPOINT", "SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT")
+LEGACY_ENV_KEY_ENDPOINT_VAR = LEGACY_ENV_KEY_ENDPOINT_VARS[-1]
 
 
 def _env_key_allowed(spec: dict, stored: dict) -> bool:
     """May an environment key go to the configured endpoint?
 
     Only to the provider's own default endpoint, or to the one endpoint named in
-    ``JACKFIELD_AI_ENV_KEY_ENDPOINT`` (or ``SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT``
-    when unset). Otherwise any caller of the settings API could point ``base_url``
+    ``SNECK_AI_ENV_KEY_ENDPOINT`` (or ``JACKFIELD_AI_ENV_KEY_ENDPOINT``, then
+    ``SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT``, when unset). Otherwise any caller of the settings API could point ``base_url``
     at itself and receive ``OPENAI_API_KEY`` on the next call.
     """
     endpoint = (stored.get("base_url") or spec.get("base_url") or "").rstrip("/")
     if endpoint == (spec.get("base_url") or "").rstrip("/"):
         return True
-    name = ENV_KEY_ENDPOINT_VAR if ENV_KEY_ENDPOINT_VAR in os.environ else LEGACY_ENV_KEY_ENDPOINT_VAR
+    name = next((v for v in (ENV_KEY_ENDPOINT_VAR, *LEGACY_ENV_KEY_ENDPOINT_VARS) if v in os.environ), ENV_KEY_ENDPOINT_VAR)
     opted_in = os.environ.get(name, "").strip().rstrip("/")
     return bool(opted_in) and opted_in == endpoint
 

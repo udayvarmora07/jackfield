@@ -42,7 +42,7 @@ window.Jackfield.register((app) => {
     computed: {
       /* The places a first scan reads, by name. The folder paths are not listed: the server resolves them
        * (a configured Claude directory, for one), and nothing here may claim progress the app cannot see. */
-      scanPlaces() { return ["Claude Code", "Codex", "OpenCode", "Cursor", "Gemini", "Command Code", "Shared folder"]; },
+      scanPlaces() { return ["Claude Code", "Codex", "OpenCode", "Grok Build", "Gemini CLI", "Antigravity", "Command Code", "Shared folder"]; },
       sorts: () => SORTS,
       sortLabel() { return SORTS.find((option) => option.id === this.sort)?.label; },
       filtered() {
@@ -348,13 +348,13 @@ window.Jackfield.register((app) => {
         <section v-if="!loaded && loading" class="jf-skills-card jf-skills-scanning" aria-busy="true">
           <div role="status" class="jf-scan-head"><span class="sm-ring" aria-hidden="true"></span><h2>Looking for your agents…</h2></div>
           <div class="jf-scan-body"><p>Checking the usual skill folder of each coding agent. This takes a few seconds.</p>
-            <ul class="jf-scan-places" aria-label="Where Jackfield is looking"><li v-for="name in scanPlaces" :key="name">{{ name }}</li></ul>
+            <ul class="jf-scan-places" aria-label="Where Sneck is looking"><li v-for="name in scanPlaces" :key="name">{{ name }}</li></ul>
             <p class="jf-scan-note">Only reading. Nothing on disk changes.</p>
             <jf-placeholder></jf-placeholder>
           </div>
         </section>
         <section v-else-if="loaded && firstLaunch" class="jf-skills-empty jf-skills-welcome">
-          <p>Welcome to Jackfield</p><h2>Found <template v-if="agentTotal">{{ plural(agentTotal, 'agent') }} and </template>{{ plural(rows.length, 'skill') }}</h2>
+          <svg class="jf-face" viewBox="0 0 256 256" aria-hidden="true"><use href="#sneck-awake"></use></svg><p>Welcome to Sneck</p><h2>Found <template v-if="agentTotal">{{ plural(agentTotal, 'agent') }} and </template>{{ plural(rows.length, 'skill') }}</h2>
           <div v-for="agent in agents" :key="agent.id" class="jf-welcome-agent">
             <jf-agent :agent="{...agent, path: ''}"></jf-agent><span>{{ plural(agent.count, 'skill') }}</span>
             <span class="jf-welcome-path" :title="agent.path">{{ agent.path }}</span>
@@ -364,7 +364,7 @@ window.Jackfield.register((app) => {
           </div>
         </section>
         <section v-else-if="loaded && !agents.length" class="jf-skills-card jf-skills-hero">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16" stroke-dasharray="2 2.4"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/></svg>
           <template v-if="agentsFound">
             <h2>No agents are tracked.</h2>
             <p>Pick the agents you use and their skills come back to this table. Every skill file is still on disk.</p>
@@ -373,7 +373,7 @@ window.Jackfield.register((app) => {
           </template>
           <template v-else>
             <h2>No agent skills found yet</h2>
-            <p>Jackfield looked in the usual places and found no skill folders. If your agent keeps skills somewhere else, add that folder.</p>
+            <p>Sneck looked in the usual places and found no skill folders. If your agent keeps skills somewhere else, add that folder.</p>
             <div v-if="lookedIn.length" class="jf-looked"><h3>Where we looked</h3><ul><li v-for="folder in lookedIn" :key="folder" translate="no">{{ folder }}</li></ul></div>
             <div class="jf-hero-actions"><a href="#/settings/tracking/add-agent" class="sm-btn sm-btn--accent sm-btn--page">Add a folder</a>
               <button type="button" class="sm-btn sm-btn--page" @click="$emit('refresh')">Look again</button></div>
@@ -460,7 +460,7 @@ window.Jackfield.register((app) => {
                     @focus="focusRow = -1; focusCol = ai + 1" @keydown="keyGrid($event, null, agent, -1, ai + 1)"
                     @click="menu = menu === agent.id ? null : agent.id"><svg class="jf-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                   <div v-if="menu === agent.id">
-                    <p class="jf-menu-head"><strong>{{ agent.name }}</strong><small>{{ plural(agent.count, 'skill') }}</small></p>
+                    <p class="jf-menu-head"><strong>{{ agent.name }}</strong><small v-if="agent.formerly">formerly {{ agent.formerly }}</small><small>{{ plural(agent.count, 'skill') }}</small></p>
                     <p v-if="agent.kind === 'shared'">{{ sharedReaderText }}</p>
                     <template v-else-if="agent.kind !== 'project'">
                       <button type="button" :disabled="busy || !agent.canStop" @click="trackingAction('stop', agent.id)">Stop tracking {{ agent.name }}…</button>

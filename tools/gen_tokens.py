@@ -76,7 +76,7 @@ def render_tokens(source: dict) -> str:
     light = token_values(source, "light")
     dark = {k: v for k, v in token_values(source, "dark").items() if v != light[k]}
     return "\n\n".join([
-        "/* Jackfield — generated from design/tokens.json; do not edit */",
+        "/* Sneck — generated from design/tokens.json; do not edit */",
         *font_rules(),
         css_block(":root", "light", light),
         css_block(':root[data-theme="dark"]', "dark", dark),

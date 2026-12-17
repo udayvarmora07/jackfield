@@ -28,7 +28,8 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_FILE_BYTES = 8 * 1024 * 1024
 MAX_PATH_DEPTH = 8
 REGISTRY_HOSTS = frozenset({"skills.sh", "www.skills.sh"})
-_CACHE_STATES = frozenset({"miss", "fresh", "stale", "refreshed"})
+#: A tuple, not a set: a damaged file can hold an unhashable value here.
+_CACHE_STATES = ("miss", "fresh", "stale", "refreshed", "unknown")
 
 
 class RegistryError(StoreError):
@@ -156,7 +157,7 @@ def _validate_provenance_notes(value: dict) -> None:
         raise RegistryError("registry provenance normalization is invalid")
     if value.get("fetched_at") is not None and not _is_text(value["fetched_at"], 64):
         raise RegistryError("registry provenance fetched_at is invalid")
-    if value.get("cache_state", "unknown") not in _CACHE_STATES | {"unknown"}:
+    if value.get("cache_state", "unknown") not in _CACHE_STATES:
         raise RegistryError("registry provenance cache state is invalid")
 
 

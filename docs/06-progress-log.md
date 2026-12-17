@@ -7,6 +7,182 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-17 — Weekly Firefox hang, release SBOM, multi-target sync, typing and mutants
+
+**[SPEC]** `sync` to several targets: a target that is damaged (both documents), locked by another process or unsafe is
+now left unchanged and listed under `skipped`, and the targets after it still sync. Before, it raised out of the loop
+after earlier targets had been written, so the caller saw only an error. Alone, such a target still fails with its own
+error and status.
+
+**[SPEC]** A list or object where a saved review's status, a sync strategy, a source-lock kind or state, or a registry
+cache state belongs is refused with a reason; it was a raw `TypeError` (HTTP 500). An Anthropic-compatible answer block
+whose `text` is not text is ignored, as on the OpenAI path.
+
+**[SPEC]** `tools/sbom.py` describes the copied Lucide shapes. Since 2026-12-13 the package ships
+`lucide-LICENSE.txt`, which the SBOM refused as unlisted, so the next release would have stopped there. A test now
+builds the SBOM from every vendored file the package ships.
+
+**[SPEC]** An agent copy's `lines` no longer counts the final newline as an extra line, so identical bytes report the same
+number in the Library and in an agent folder.
+
+**[NOTE]** The weekly Firefox run of 2026-12-16 hung until its 15-minute limit. Firefox never reports an outcome for some
+routed requests that a navigation cuts off (4 of 60 navigations in an isolated probe, 0 of 60 in Chromium), and the suite
+waited for one. `tools/e2e_v2/settle.cjs` now waits only for the new page's reads, with a limit, and a scenario without
+a result after four minutes is named and ends the run.
+
+**[NOTE]** The build lock moves to build 1.6.1, packaging 26.4 and pyproject_hooks 1.3.3 (Dependabot 29, 30 and 31):
+hashes match PyPI, and the wheel and sdist built with the old and new tools hold identical files. The release checks
+(clean install, upgrade from 1.0.2, AI check, SBOM) were rehearsed on a fresh build. No release was made.
+
+## 2026-12-14 — Sealed icon files stay byte-exact on Windows
+
+- CI on `main` (run 49144835001) failed two `test_design_match` tests on the Windows runners only (Python 3.11 and 3.14): `core.autocrlf` rewrote the LF endings of the sealed agent icons and of `lucide-LICENSE.txt`, so the byte comparison in `tools/check_design_match.py` saw "an agent icon that is not one of the files".
+- `.gitattributes` now marks `branding/sneck/icons/agents/**`, `branding/sneck/icons/lucide/**` and `SHA256SUMS` as `-text`, and pins `skillsmgr/webui/static/vendor/lucide-LICENSE.txt` to `eol=lf`, as the repo already does for its other byte-checked files.
+- Reproduced with a `core.autocrlf=true` clone (2 failures), then green there and on a normal checkout: `test_design_match` OK, `check_design_match.py` 0 known gaps, `check_package_data.py` passes.
+
+## 2026-12-13 — Pre-merge checklist path restored
+
+- `docs/PRE-MERGE-CHECKLIST.md` line 17: the rename had changed the local `.autogit` path to `/home/uday-varmora/sneck/.autogit`, a folder that does not exist. It is back to `/home/uday-varmora/jackfield/.autogit`, as on `main`; the checkout folder was not renamed.
+- Checked on this tree before the push to `main`: unittest discovery 2,662 tests OK (14 skipped) on Python 3.11 and 3.12; `tools/factory/gates.py full` GREEN, 11 of 11 including the browser suite; `check_design_match.py` 0 known gaps; smoke_store, smoke_web, check_docs, check_complexity, check_design_tokens and check_package_data pass.
+
+## 2026-12-13 — Boards and design system follow Grok Build, Gemini CLI and Antigravity
+
+**[NOTE]** Branch `claude/sneck-artifacts-ff779e`, not pushed, after the merge of `claude/agents-grok-antigravity`
+(`89ef9089`). The owner's decision on `designs/SYNC-2026-12-13.md` §4 row 7 is built and drawn: Cursor reads Grok Build
+("formerly Cursor" as a grey chip in What to track, a "Formerly" line in its details and under the name in the column
+menu), Gemini reads Gemini CLI, and Antigravity is a column (`antigravity`, `~/.gemini/config/skills`, shown only
+when the folder exists) with its own icon. `designs/sneck_sync/catch_up_agents.py` (safe to run twice, `--check`)
+draws it on 40 boards in light and dark; `sync_boards.py` and `sync_design_system.py` brought the Antigravity icon
+rule into every board and `bundle.css`; the design-system README, previews and brand kit say Grok Build. The check
+(`tools/check_design_match.py`) now also fails a current board that names an agent Cursor or Gemini, says "Found
+Gemini", or shows Gemini CLI without Antigravity. The wireframe was rebuilt (51 boards). The merged app was looked at
+on made-up skills (Skills table, column menu, What to track, Help, Search; light, dark, 390 px) and matched the
+boards. **Not drawn:** an Antigravity row in the Add to agent dialogs, and Command Code in the first-launch scan list.
+The four public artifacts are still not updated; their files are prepared (`designs/publish/SEND.md`).
+
+## 2026-12-13 — The app matches the Sneck boards: official agent icons and Lucide
+
+**[NOTE]** Branch `claude/sneck-artifacts-ff779e`, not pushed. Following `designs/SYNC-2026-12-13.md` §2 and only
+what the boards and the design system show: `system.css` now carries the rules built from
+`branding/sneck/icons/agent-marks.css` (each agent's own icon, light and dark files for OpenCode and Cursor; the three
+places keep a Lucide icon in the small tile), the `<logo>` component draws no tile around an agent, `PATHS` in
+`ui-core.js` and every inline, mask and starter-layout icon are Lucide 1.91.0 copied from `app-icons.json` (29 icons;
+`bolt` was added for the Search action), Search shows a grid for a skill, the `.jf-logo` rules are gone, and
+`skillsmgr/webui/static/vendor/lucide-LICENSE.txt` ships as package data and is counted by `check_package_data.py`
+(the release SBOM does not list Lucide yet). The shortcuts dialog and the README carry "Agent names and logos belong
+to their owners. Sneck is not made or endorsed by them."; `docs/images/agents/*` are the official files and the three
+README screenshots were retaken. `tools/check_design_match.py` now also checks the app's own icons and ends with no
+known gaps. The boards drew what the app already had (skip link, row checkboxes, Refresh files, Settings tool
+navigation, history section, Test this description) and the wireframe was rebuilt and republished (private).
+The Help page (board TA-23) was added next: `#/help` and `screen-help.js`, linked from the `?` dialog with "All help",
+and `GET /api/stats` gained an `about` field (`version`, `data_dir` with the home folder as `~`) for its About box; a
+browser test and route tests cover it. **Not done:** `skillsmgr/agents.py`, agent names and scopes were left alone
+for session `support-grok-build-and-a` (Cursor to Grok Build, Gemini CLI to Antigravity). Permission from Anthropic
+and OpenAI for their icons has not been asked.
+
+## 2026-12-13 — Design artifacts follow Sneck (design only)
+
+**[NOTE]** Branch `claude/sneck-artifacts-ff779e`; nothing in `skillsmgr/` changed, nothing pushed. The 169
+exported boards, the design system (tokens, `bundle.css`, previews, READMEs, 13 logo files), the wireframe, a
+new "Start here" board, a canvas index, the brand kit and the Name and Logo page now show one name, logo,
+colour set, type and icon set. `designs/current-boards.json` says which boards are current;
+`designs/SYNC-2026-12-13.md` lists what the app must change and what the boards have not drawn yet. The
+wireframe artifact was republished (private; 208 states identical to the boards). The canvas, design system,
+brand kit and Name and Logo artifacts are public and were **not** changed: their new content is in
+`designs/publish/` with `SEND.md`. New check: `tools/check_design_match.py` (stdlib, with 19 tests) lists the
+app's known gaps by name and fails on anything else. Not checked: the new pages in a real browser on other
+engines; the canvas in the live canvas runtime (only a static render was viewed).
+
+## 2026-12-13 — Grok Build and Antigravity research
+
+**[NOTE]** Cited note added: @docs/66-grok-build-and-antigravity-2026-12-13.md. Cursor is now Grok Build and still reads
+`~/.cursor/skills`. Antigravity's personal folder is `~/.gemini/config/skills`, which the app does not scan yet. No
+behaviour changed; labels and the Antigravity column wait for the maintainer. Branch `claude/agents-grok-antigravity`,
+cut from `claude/rename-sneck-2d0088`; not pushed.
+
+## 2026-12-13 — Jackfield → Sneck rename in the code
+
+**[NOTE]** Done on branch `claude/rename-sneck-2d0088`, cut from `main`; not pushed. The public name is now Sneck.
+Data: a fresh base gets `<base>/sneck`; an existing `jackfield`, then `skills-manager`, library is used where
+it is and is never moved, copied or renamed. Variables are read `SNECK_*`, then `JACKFIELD_*`, then
+`SKILLS_MANAGER_*` (`_DATA`, `_AI_ENV_KEY_ENDPOINT`, `_REGISTRY_TOKEN`). `--data-dir` sets `SNECK_DATA` for one
+command only. Commands: `sneck`, with `jackfield` and `skills-mgr` as console-script aliases; completions cover
+all three. Kept as they were so old data and backups still work: the `skillsmgr` package, the PyPI name, the
+repository name and URLs, `SCHEMA_VERSION`, `skills-manager.db`, the backup manifest `app` value `skills-mgr`,
+the `.skillsmgr-*` and `.jackfield-edit` temp markers, the browser storage keys (`skillsmgr-*`,
+`jackfield-first-table`, `jackfield-last-library-backup`) and the JS globals (`window.Jackfield`,
+`JackfieldPrefs`, `JackfieldAi`). The installers say Sneck but still link `skills-mgr`, the one launcher every
+published release has. The bundled skill moved to `skillsmgr/examples/sneck-management/`. App: header word and
+phone symbol from the kit in the theme ink colour with real eye holes; awake face on the first-launch card,
+asleep face beside an empty Trash; `favicon.svg` and `logo.svg` from the kit; accent tokens now `#205684` /
+`#98C3EC` (on-accent `#FFFFFF` / `#0A1F2E`, accent-soft `#E9F1F9` / `#1F2D3A`); issue notes and tool errors
+lost their side stripe and begin with the word Problem or Check. New contract tests: `tests/test_sneck_rename.py`.
+Open: the owner's trademark check, the PyPI and npm names, and when the package itself is renamed.
+
+**[NOTE]** Follow-up the same day, same branch. (1) The three README screenshots (`docs/images/paper-skills-light.png`,
+`-dark.png`, `-phone.png`) were retaken from the renamed app: the real app on twelve made-up skills in five agents,
+in a private home folder, driven by headless Chrome at the old sizes (1280x900 light and dark, 390x844 phone), with the
+home path in the capture shortened to `~`. They had been taken from the browser suite's fixture. The other images in
+`docs/images/` (`overview-2026-09-23-1280x900.png`, `v2-tools-2026-11-06.png`, `logo-concepts-2026-11-19.png`) are
+dated captures cited only by dated docs, so they stay as history. (2) `favicon.ico` and `apple-touch-icon.png` from the
+kit are in `skillsmgr/webui/`, linked beside the SVG favicon, served by the existing static route, and counted by
+`check_package_data.py` (its install probe) and `smoke_web.py`. There is no web manifest: this is a local tool.
+(3) The remaining coloured side lines are gone: `.ai-conflict`, `.ai-conflicts blockquote`, `.ai-warn` and `.note` are
+plain tinted boxes; the meaning stays in the words and the warning icon. `.doc blockquote` is a real quotation and is
+unchanged. No markup uses `.note` today.
+
+## 2026-12-12 — Sneck chosen as the name; first Sneck logo (design only)
+
+**[NOTE]** No product code changed. The maintainer picked **Sneck** (a door latch) from a top ten after 431
+names were screened. On that day the name was free on PyPI, npm, crates.io and Homebrew; the USPTO search
+showed one dead mark, for neck cushions. This is a screen, not clearance. The logo is a block S whose middle
+bar is a slot, lit for on and empty for off, and a word drawn from the same parts. Proposed colours: plum
+`#4B0D26`, sky `#9BD3F7`, and steel `#3484B8` for the slot on dark. IBM Plex stays as the interface type.
+The maintainer rejected that logo and its colours the same day. Three fresh directions replace it (a door whose
+nose is the latch, a snake as the s, light through an open door), shown in black. The maintainer picked the
+door. Three versions of it are on the canvas: 1A the n is the face and its gap is the nose, 1B the door in the
+doorway, 1C the door that swings open for on and shuts for off. A text reader (RapidOCR) first read 1A as
+"smeck"; after the gap was widened all three read "sneck" at 80, 60, 40 and 24 px. The
+maintainer picked 1A. Three colours are offered: pink `#FFA0CB`, green `#21B25C` and duck egg `#A3E2DA`, each
+with black and white. Yellow (Hugging Face), blue (Ghostty), red, orange and purple were left out; closeness
+was measured against the 3,477 brand colours in Simple Icons. The colours
+were then tried in captures of the running app with made-up skills (logo and tokens swapped in the browser, no
+product code changed). An AI-slop audit (unslop-ui,
+impeccable, design-taste-frontend, gemini-frontend-design, humanizer) then found stock Tailwind shades and a sage
+accent, so the colours were retaken from photos of real doors: cottage blue `#7BA7C9` (recommended), duck egg
+`#99C2C5` and mews pink `#FFBFED`. Green was dropped. The maintainer picked
+cottage blue. The kit is in `branding/sneck/`: one script builds 23 SVG and 21 PNG and ICO files, and `check.py`
+passes. The nose was widened from 40 to 48 units because the text reader saw "smeck" at large sizes; it then read
+"sneck" in 34 of 36 runs, awake and asleep. Open: the code rename.
+
+## 2026-12-12 — Logo round 2 and a name clash (design only)
+
+**[NOTE]** No product code changed. 88 new sketches were cut to three marks. The lead, D, is a rail with one
+live rung set into it: 14% soft pixels at 16 px against 40% for A1, and its one-colour version still shows the
+rung. Proposed colours: `#B87A00` on light and `#D98C0E` on dark. An earlier statement that `rung` had no
+developer-tool overlap was wrong: CalQuity/rung (PyPI `rung-cli`, since 2026-11-01) and auswm85/rung both
+install a `rung` command. 317 names were screened with `branding/rung/tools/name_screen.py`; suggestion
+Rimlatch. USPTO searches are a screen, not clearance. Open: the mark and the name.
+
+## 2026-12-12 — Setup pack Tier 1 merged, Tier 2 started, first survivors
+
+**[SPEC]** All six Tier 1 pull requests (#33-#38) are merged. Tier 2:
+gradual mypy with a per-file ratchet (#39), a list-request perf gate that
+compares a pull request with its base on the same runner after an A/A
+control (#40), and the browser suite in Firefox weekly and on e2e tooling
+changes (#41). ZAP remains out of scope while the server binds loopback
+only; `ruff format --check` is left to the maintainer.
+
+**[NOTE]** Evidence: the perf gate failed a planted 100 ms sleep in
+`scopes.list_all` at +60.4% with 1.0% A/A noise and passed an unchanged
+tree; Firefox ran the full suite 192/192. The first mutation runs found
+real gaps, now covered: a separator inside one path part could take the
+lexical shortcut through an escaping symlink if one condition changed, and
+a world-writable non-sticky ancestor of the data root was not pinned by any
+test (#42); the request policy was only exercised through HTTP (#43).
+Writing the mypy ratchet's tests found a bound default argument in its own
+baseline loader.
+
 ## 2026-12-11 — Setup pack Tier 1 started
 
 **[SPEC]** Six pull requests, one per item, each with its own tests and proof:

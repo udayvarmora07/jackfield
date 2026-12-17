@@ -204,7 +204,7 @@ def _ensure_index_for(store: Store, args) -> None:
 
 def make_store(args) -> Store:
     if args.data_dir:
-        os.environ["JACKFIELD_DATA"] = str(Path(args.data_dir).expanduser())
+        os.environ[paths.DATA_ENV] = str(Path(args.data_dir).expanduser())
     if args.color == "always":
         colors.COLORS.enabled = True
     elif args.color == "never":
@@ -260,11 +260,11 @@ def _empty_global_hint(args, scope: str) -> None:
     try:
         populated = [s for s in scopes.list_scopes() if s["id"] != "global" and s["count"]]
     except (OSError, StoreError, ValueError):
-        print("hint: agent folders could not be checked; use `jackfield scopes` for details")
+        print("hint: agent folders could not be checked; use `sneck scopes` for details")
         return
     if populated:
         counts = ", ".join(f"{s['id']}: {s['count']}" for s in populated)
-        print(f"hint: agent folders contain skills ({_display(counts)}); use `jackfield list --scope all`")
+        print(f"hint: agent folders contain skills ({_display(counts)}); use `sneck list --scope all`")
 
 
 def _skill_fields(args) -> dict:
@@ -366,7 +366,7 @@ def cmd_remove(args, store: Store) -> int:
     elif result["action"] == "purged":
         print(f"purged {args.name}")
     else:
-        print(f"trashed {args.name} (restore with 'jackfield restore {args.name}')")
+        print(f"trashed {args.name} (restore with 'sneck restore {args.name}')")
     return EXIT_OK
 
 
@@ -389,7 +389,7 @@ def cmd_enable(args, store: Store) -> int:
 
 
 def cmd_validate(args, store: Store) -> int:
-    targets = []
+    targets: list[tuple[str, Path | None]] = []
     if args.path:
         root = Path(args.path).expanduser()
         targets.append((root.name, root))
@@ -411,7 +411,7 @@ def cmd_validate(args, store: Store) -> int:
     if evals_run and len(targets) != 1:
         raise StoreError("--evals-run applies to exactly one skill; pass a single NAME or --path")
     runs_document = _load_eval_runs(evals_run) if evals_run else None
-    results = []
+    results: list[dict] = []
     any_errors = False
     for name, root in targets:
         if root is None or not root.is_dir():
@@ -426,7 +426,7 @@ def cmd_validate(args, store: Store) -> int:
             any_errors = True
             continue
         result = validate_skill(name, root)
-        entry = {
+        entry: dict = {
             "name": name,
             "valid": result.valid,
             "errors": [issue.message for issue in result.errors],
@@ -803,7 +803,7 @@ def cmd_templates_list(args, store: Store) -> int:
         _print_json(names)
         return EXIT_OK
     if not names:
-        print("no templates; create one with 'jackfield templates new NAME'")
+        print("no templates; create one with 'sneck templates new NAME'")
         return EXIT_OK
     for name in names:
         print(name)
@@ -890,6 +890,10 @@ def _report_sync_recovery(result: dict) -> None:
             print(f"  {message} ({_display(scope)}) at {_display(path)}")
 
 
+def _scope_label(row: dict) -> str:
+    return f"{row['label']} (formerly {row['formerly']})" if row["formerly"] else row["label"]
+
+
 def cmd_scopes(args, store: Store) -> int:
     summary = scopes.list_scopes()
     if args.json:
@@ -901,10 +905,10 @@ def cmd_scopes(args, store: Store) -> int:
     show_tokens = not args.no_tokens
     if show_tokens:
         header = ["ID", "LABEL", "COUNT", "TOKENS", "PATH"]
-        table = [[s["id"], s["label"], str(s["count"]), str(s.get("tokens", 0)), _home_display(s["path"])] for s in summary]
+        table = [[s["id"], _scope_label(s), str(s["count"]), str(s.get("tokens", 0)), _home_display(s["path"])] for s in summary]
     else:
         header = ["ID", "LABEL", "COUNT", "PATH"]
-        table = [[s["id"], s["label"], str(s["count"]), _home_display(s["path"])] for s in summary]
+        table = [[s["id"], _scope_label(s), str(s["count"]), _home_display(s["path"])] for s in summary]
     print(_render_table([header] + table))
     return EXIT_OK
 
@@ -1121,15 +1125,15 @@ def cmd_update(args, store: Store) -> int:
                 print(f"warning: {_display(str(result['warning']))}")
         return EXIT_OK
     if operation == "snapshots":
-        result = source_update.list_update_snapshots(
+        snapshots = source_update.list_update_snapshots(
             store.data_dir, args.name, scope, target_path=args.target_path
         )
         if args.json:
-            _print_json(result)
+            _print_json(snapshots)
         else:
-            if not result:
+            if not snapshots:
                 print("no source-update snapshots")
-            for snapshot in result:
+            for snapshot in snapshots:
                 print(f"{_display(str(snapshot.get('snapshot_id', '-')))}  {_display(str(snapshot.get('created_at', '-')))}  {_display(str(snapshot.get('activation_state', '-')))}")
         return EXIT_OK
     raise StoreError("update requires preview, apply, or snapshots")

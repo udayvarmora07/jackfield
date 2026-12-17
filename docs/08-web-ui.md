@@ -1,8 +1,8 @@
-# Web UI — Jackfield
+# Web UI — Sneck
 
 **Version 0.12.1**
 
-**AI manifest**: The GUI of Jackfield is a **local web UI** (browser frontend + Python stdlib backend). It replaces the former GTK4 GUI. This doc is the single source of truth for the web UI: how it runs, what endpoints exist, and how the frontend is structured. Do not re-read source to answer questions this doc already answers.
+**AI manifest**: The GUI of Sneck is a **local web UI** (browser frontend + Python stdlib backend). It replaces the former GTK4 GUI. This doc is the single source of truth for the web UI: how it runs, what endpoints exist, and how the frontend is structured. Do not re-read source to answer questions this doc already answers.
 
 ## 2026-11-17 compatibility follow-ups
 
@@ -187,8 +187,10 @@ request (the `e2e` job in
 lockfile in `tools/e2e_deps` with `npm ci --ignore-scripts` and drives the
 runner's own Chrome; locally use
 `NODE_PATH=tools/e2e_deps/node_modules python3 tools/e2e_v2/run.py --output-dir <private dir>`.
-The runner also accepts `--browser firefox` for local checks with the
-Playwright-managed Firefox build. Setup is in
+The runner also accepts `--browser firefox` with the Playwright-managed
+Firefox build. `firefox-e2e.yml` runs the full suite that way weekly and on
+pull requests that change `tools/e2e_v2` or `tools/e2e_deps` (192/192 passed
+locally on 2026-12-12). Setup is in
 @docs/32-continuation-verification-2026-11-06.md. The runner reports the
 engine and version with its results.
 
@@ -208,8 +210,12 @@ cover part of WCAG only. The screen-reader and perceptual review still require
 a person and remain unclaimed.
 
 The runner stops a browser suite that has not finished in fifteen minutes,
-including the full phone layout sweep. Individual scenario limits and performance
-budgets apply within that window.
+including the full phone layout sweep. Within that window a scenario with no
+result after four minutes is reported as failed by name and ends the run, since
+the shared page is no longer trustworthy. After each navigation the suite waits
+for the new page's API reads only (`tools/e2e_v2/settle.cjs`): Firefox never
+reports an outcome for some requests that a navigation cut off, so waiting for
+the previous page's reads could hang.
 
 **[NOTE]** For a computed-style comparison, collect a fresh baseline and
 candidate with the same snapshot harness revision, operating system, browser
@@ -364,7 +370,7 @@ python3 desktop_launcher.py --plain         # force the default browser
 python3 desktop_launcher.py --print-only    # show what would happen, exit
 ```
 
-It refuses any non-loopback `--host`, and `jackfield webui` stays the supported
+It refuses any non-loopback `--host`, and `sneck webui` stays the supported
 entry point; the launcher never replaces it. Both it and the harness resolve
 Chromium through `launcher_security.trusted_executable()`, so an unsafe PATH
 match is skipped rather than executed. The harness leaves Chrome's renderer
@@ -380,7 +386,7 @@ states by agent. Physical aliases are deduplicated for logical selection.
 Detail and copy actions preserve exact, scope-qualified targeting. Effective
 agent loading and precedence remain unknown.
 
-**[SPEC]** The web UI tracks skills across agent scopes — the same scopes the CLI exposes (`--scope`). Scope ids: `global` (the manager's own store), `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `commandcode`, `agents`, plus project-local scopes. `cursor` maps to `~/.cursor/skills`; `agents` maps to `~/.agents/skills`. Aggregate scope views deduplicate aliases by resolved physical path (first stable descriptor wins), while direct scope ids remain compatible. Rows whose on-disk directory name fails the canonical `NAME_RE` rule are still listed — the filesystem is the source of truth — but carry `addressable: false` and an `unaddressable` instance state, so the UI does not offer a row that would error the moment it is clicked (SCOPE-14). See @docs/ADR-002-root-consumer-effective-state.md and @docs/12-agent-root-discovery-2026-09-08.md.
+**[SPEC]** The web UI tracks skills across agent scopes — the same scopes the CLI exposes (`--scope`). Scope ids: `global` (the manager's own store), `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`, plus project-local scopes. `cursor` maps to `~/.cursor/skills` and is shown as Grok Build (its former name is in `formerly`); `antigravity` maps to `~/.gemini/config/skills`; `agents` maps to `~/.agents/skills`. Aggregate scope views deduplicate aliases by resolved physical path (first stable descriptor wins), while direct scope ids remain compatible. Rows whose on-disk directory name fails the canonical `NAME_RE` rule are still listed — the filesystem is the source of truth — but carry `addressable: false` and an `unaddressable` instance state, so the UI does not offer a row that would error the moment it is clicked (SCOPE-14). See @docs/ADR-002-root-consumer-effective-state.md and @docs/12-agent-root-discovery-2026-09-08.md.
 
 - **Scope switcher** in the topbar (`activeScope` persisted to `localStorage` as `skillsmgr-scope`; default `all`).
 - Agent scopes are read/written directly on disk (no DB index). Disable/enable renames `SKILL.md` <-> `SKILL.md.disabled` in place; remove trashes to `<scope-base>/../trash` (e.g. `~/.agents/trash`).
@@ -390,7 +396,9 @@ agent loading and precedence remain unknown.
 
 `<data>/tracking.json` says which agents, project folders and tool groups the
 **web UI** shows; it never changes a skill on disk, and the CLI never reads it
-(`--scope` is unchanged). `skillsmgr/tracking.py` owns the document; the web
+(`--scope` is unchanged). Antigravity became a built-in agent after this file
+format: when a custom agent already uses its folder, the custom agent keeps the
+column, Trash and snapshots, and the built-in one is left out until it is removed. `skillsmgr/tracking.py` owns the document; the web
 server binds a per-server `tracking.Overlay` in each request thread
 (`context.SCOPE_OVERLAY`, like the bound Store), and `scopes.known_scopes()`
 then returns the tracked view: untracked built-in agents are absent, custom
@@ -400,7 +408,7 @@ appears only while a tracked agent reads it, and project scopes come from
 start-up folder. So `/api/scopes`, `/api/stats`, `/api/skills`, `/api/search`,
 `/api/tokens`, batch, sync and the per-skill read/write/toggle/trash routes all
 filter or refuse on the server; an untracked agent is refused in plain words
-("Cursor isn't tracked. Track it in What to track…"). `/api/workspaces` drops
+("Grok Build isn't tracked. Track it in What to track…"). `/api/workspaces` drops
 the adapter records of untracked built-in agents. A missing file means "track
 everything found" (with the start-up folder as the one project when it holds a
 project skill folder that isn't a built-in root), which is exactly the
@@ -623,7 +631,7 @@ stated beside the setting and in every result.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/search?q=term[&scope=SCOPE]` | search over name/description/body (scope-aware); bounded wildcard failures return the standard JSON `StoreError` 400 |
-| GET | `/api/stats` | Store.stats plus scope/token enrichment: `scopes`, `all_total`, `all_tokens`, `all_avg_tokens`, `window`, `window_tokens`, `all_pct_window`, `largest`, `has_tiktoken`. When an enrichment step fails, the documented keys are still filled with safe fallbacks and the step is named in a `degraded` array (e.g. `"largest"`, `"scopes"`) |
+| GET | `/api/stats` | Store.stats plus scope/token enrichment: `scopes`, `all_total`, `all_tokens`, `all_avg_tokens`, `window`, `window_tokens`, `all_pct_window`, `largest`, `has_tiktoken`, and `about` (`version`, and `data_dir` with the home folder shown as `~`; the Help page reads it). When an enrichment step fails, the documented keys are still filled with safe fallbacks and the step is named in a `degraded` array (e.g. `"largest"`, `"scopes"`) |
 | GET | `/api/doctor[?scope=all]` | Store.doctor (global), including filesystem/index drift and transaction-artifact diagnostics; `?scope=all` adds `scopes` + `duplicates` (`scopes.find_duplicates()`), and on an enrichment failure both are returned as `[]` with an entry appended to `degraded` (`[{"section", "reason"}]`), so a client can tell "no duplicates" from "the scan crashed" |
 | GET | `/api/doctor?scope=SCOPE&hygiene=1` | Adds the bounded, deterministic, read-only Skill Hygiene Report under `hygiene`; uses only configured observed scope records, preserves ordinary Doctor output, rejects unknown scopes and `explain`, and returns degraded/unavailable evidence without a new endpoint or mutation. The report includes an advisory `ignored-frontmatter` finding for a documented behavioural key (`disable-model-invocation`, `allowed-tools`, …) that the reading consumer does not document; scopes without a documented key list (`global`, `commandcode`, `cursor`, project scopes) add a `frontmatter-key-support` unavailable signal instead. The report's `lockfiles` section reads the `skills` CLI's global `.skill-lock.json` and (when a project root is supplied) `skills-lock.json`, comparing declared copies read-only; without the optional contained `project` query, that lock is reported unavailable. The report's `claude_listing` section estimates the Claude Code skill listing from the `claude-code` scope: entries honour `skillOverrides` (`off` excluded, `name-only` counted as its name), the per-entry cap is `skillListingMaxDescChars` (default 1,536) over `description` plus `when_to_use`, and the character budget is `SLASH_COMMAND_TOOL_CHAR_BUDGET` or `skillListingBudgetFraction` times the token window with the character figure marked as an estimate. `status` is `within_budget`, `over_budget_estimate`, or `unknown` when a settings file exists but could not be parsed, and `name_only_candidates` are ordered by description size only because Claude Code's invocation-count order is not observable. Without the optional contained `project` query, project `.claude/skills` instances are reported unavailable. An `agent-parse-risk` warning names instances whose frontmatter a stricter agent parser drops (empty block, unquoted `: `, byte-order mark before `---`). With `scope=codex` or `scope=all`, the read-only `codex_config` section and a `codex-config-dead-entry` warning list Codex `[[skills.config]]` path entries that name a folder, a missing file or a non-`SKILL.md` file and so never apply; Quality lists each with the `SKILL.md` path to use. The read-only `codex_listing` section estimates Codex's `~/.agents/skills` listing in tokens against 2% of the context window, or a positive user `skills.max_context_tokens` capped at 10,000 from the bounded `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). Invalid/unreadable settings give `status: unknown` with null `budget.budget_tokens` and `tokens_to_free`; CLI/profile/managed/project overrides and bundled contents remain unobserved. A `codex-listing-budget` info finding appears only when a known budget is exceeded; skills marked explicit-only in `agents/openai.yaml` are excluded, listed under `explicit_only`, and named by a `codex-explicit-only-skill` info finding (openai/codex#23454), while a `file:` or absolute home-path link target is a `machine-local` broken reference; an `opencode-output-truncation` warning names enabled skills in OpenCode-read scopes whose `SKILL.md` exceeds 2,000 lines or 50 KiB. A `plugin-member-skill` info finding names a skill inside a Claude Code skills-dir plugin folder (`.claude-plugin/plugin.json`), which `sync` would copy without its plugin; with `scope=claude-code` or `scope=all` the read-only `skills_dir_plugins` section lists those `~/.claude/skills` plugin folders. An `opencode-autoinvoke-conflict` warning names a skill whose `disable-model-invocation` and `metadata.opencode/autoinvoke` disagree (OpenCode follows the latter). Quality shows both findings through its generic finding layout. With `scope=all`, the read-only `agents_bridge` section and an `agents-bridge-gap` info finding name enabled `~/.agents/skills` skills that Claude Code cannot see, with the existing `sync` copy as the remedy (other scopes report it unavailable). |
 | GET | `/api/doctor?explain=CONSUMER[&project=DIR][&skill=NAME]` | adds the read-only effective-resolution report (issue #12, `effective.explain`) under `explain`; derived at read time, writes nothing, and reports `unknown-consumer`/`missing-project` as explicit results. **The report is confined to the manager's data directory** plus any extra root the operator passed at server construction; a request cannot widen that boundary (SEC-2/SEC-3): every path outside it is replaced by `<redacted>` with `paths_redacted: true`, and a `project` outside it returns resolution `project-outside-managed-roots` **without being walked** (no nested-root search, no instance read). Consumers include `commandcode`, `codex`, `claude-code`, `gemini`, the corrected `opencode`, `cline`, `kiro`, `amp`, `roo`, `zed`, plus `cursor`, `copilot` and `devin` with `undocumented-precedence`; a documented `home`-relative root is redacted exactly like an absolute `path` root. The CLI passes no boundary and stays fully transparent |
@@ -979,9 +987,9 @@ Trash & backups. Full archives cover manager data.
 
 **[NOTE] Frontend file map.** `index.html` hosts the shell, remaining
 in-document screens and dialogs. `app.js` is a 20-line bootstrap: it checks
-the scripts loaded, then mounts the root app that `Jackfield.compose()` builds
-and `Jackfield.install()` completes. `state.js` provides shared state and
-actions, and the feature registry (`Jackfield.feature`, `compose`,
+the scripts loaded, then mounts the root app that `Sneck.compose()` builds
+and `Sneck.install()` completes. `state.js` provides shared state and
+actions, and the feature registry (`Sneck.feature`, `compose`,
 `register`). The root app is the union of the features' data, computed,
 watch and methods, and a name defined by two features throws at start-up.
 Eight feature files own the behaviour, one per area: `table.js` (the Skills
@@ -997,7 +1005,7 @@ theme and regional format, the command palette, global shortcuts).
 derives the UI model.
 `domain.js` owns transport and document formatting. `screen-skills.js`,
 `screen-new.js`, `screen-why.js`, `screen-attention.js`, `screen-trash.js`,
-`screen-advanced.js` and `screen-not-found.js` register screens. `ui-core.js`,
+`screen-advanced.js`, `screen-help.js` and `screen-not-found.js` register screens. `ui-core.js`,
 `ui-table.js`, `ui-doc.js` and `palette.js` provide shared interface pieces.
 `tool-center.js` provides the shared tool shell, Settings and tool workflows.
 `preferences.js` handles stored appearance and regional preferences.
@@ -1107,6 +1115,19 @@ undeclared custom properties and stray hex colours.
 
 - Undo stays with the changed page or the page shown after the operation
   finishes. A newer undoable change replaces the previous Undo.
+
+## Icons
+
+**[SPEC]** (2026-12-13) Each agent shows its maker's own icon, whole and in its own colours, with no tile around it;
+`system.css` carries the rules built from `branding/sneck/icons/agent-marks.css` (OpenCode and Grok Build have a light
+and a dark file). The shared folder, a project and a custom agent keep the small tile with a Lucide icon (the `<logo>`
+component, `.logo`). Every other icon is Lucide 1.91.0 (ISC), copied exactly: `PATHS` in `ui-core.js` comes from
+`branding/sneck/icons/app-icons.json`, drawn with the app's 1.5px line; the masks in `system.css` and `styles.css`
+use the same files. Nobody draws, traces or recolours an icon. To add one: put its name in `icons.json`, take the file
+unchanged from `lucide-static` 1.91.0, run `python3 branding/sneck/icons/build.py --seal`, then copy its markup into
+`PATHS`. `tools/check_design_match.py` fails on an icon that is not one of those files, and the licence notice
+`static/vendor/lucide-LICENSE.txt` is package data counted by `check_package_data.py`. The shortcuts dialog and the
+README say: "Agent names and logos belong to their owners. Sneck is not made or endorsed by them." The Help page (`#/help`, `screen-help.js`, board TA-23) repeats it, and the `?` dialog links to it with "All help".
 
 ## Tests
 

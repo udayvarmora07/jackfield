@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start here</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.sh{--bg:#F6F6F3;--surface:#FFFFFF;--line:#ECECE9;--ink:#191917;--ink-2:#3B3B37;--mute:#666660;--accent:#205684;--accent-soft:#E9F1F9;--warn:#8A4700;--warn-soft:#FFF7EC;--font-sans:"IBM Plex Sans",system-ui,sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,monospace;box-sizing:border-box;width:1440px;min-height:1620px;background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--font-sans);padding:56px 64px 64px}
+.sh *{box-sizing:border-box}
+.sk-logo{display:block;flex:none;color:var(--ink)}
+.sh h1{margin:28px 0 0;font:600 30px/1.2 var(--font-sans);letter-spacing:-.01em}
+.sh h2{margin:0 0 12px;font:600 19px/1.3 var(--font-sans)}
+.sh h3{margin:0 0 8px;font:600 15px/1.3 var(--font-sans)}
+.sh p{margin:0 0 10px;max-width:620px;color:var(--ink-2)}
+.rule{margin:24px 0 0;max-width:1312px;padding:22px 26px;border-radius:12px;background:var(--accent-soft);font:600 21px/1.4 var(--font-sans);color:var(--ink)}
+.grid{display:grid;grid-template-columns:400px 1fr 1fr;gap:56px;margin-top:40px;align-items:start}
+.col>section{margin:0 0 28px}.col>section:last-child{margin-bottom:0}
+.sh ul{margin:0;padding:0;list-style:none}
+.sh li{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:4px 0;color:var(--ink-2)}
+.id{font:500 12.5px/1.7 var(--font-mono);color:var(--ink)}
+.sh dl{margin:0}.sh dt{margin:14px 0 2px;font:600 14px/1.4 var(--font-sans);color:var(--ink)}.sh dd{margin:0;color:var(--ink-2);max-width:380px}
+.sh code{font:500 12.5px/1.4 var(--font-mono);color:var(--ink)}
+.behind{margin-top:30px;padding:16px 18px;border-radius:10px;background:var(--warn-soft)}
+.behind h3{color:var(--warn)}
+.behind li{grid-template-columns:1fr;padding:3px 0}
+.old{margin-top:40px;max-width:1312px}
+.old p{max-width:1312px;line-height:1.9}
+</style>
+</helmet>
+
+<div class="sh">
+<svg class="sk-logo" width="115" height="30" viewBox="0 -198.86 778.78 202.86" role="img" aria-label="Sneck"><g transform="translate(0 0)"><path fill="currentColor" d="M69.16 3.98Q54.1 3.98 41.18 0.99Q28.25 -1.99 18.73 -8.52Q9.22 -15.06 4.24 -25.99Q-0.73 -36.93 0.12 -52.56L40.18 -55.97Q40.75 -46.59 44.44 -40.48Q48.14 -34.38 54.67 -31.53Q61.2 -28.69 70.58 -28.69Q79.39 -28.69 85.78 -31.68Q92.17 -34.66 92.17 -41.76Q92.17 -45.45 89.9 -47.87Q87.62 -50.28 81.52 -52.41Q75.41 -54.55 63.76 -57.39Q49.27 -61.08 37.62 -64.77Q25.98 -68.47 17.74 -73.58Q9.5 -78.69 5.24 -86.22Q0.98 -93.75 0.98 -104.83Q0.98 -120.45 9.36 -131.39Q17.74 -142.33 32.51 -148.15Q47.28 -153.98 66.6 -153.98Q83.93 -153.98 98.99 -148.58Q114.05 -143.18 122.71 -130.97Q131.37 -118.75 129.1 -98.58L89.9 -94.89Q90.75 -103.13 87.62 -108.95Q84.5 -114.77 78.53 -117.76Q72.57 -120.74 64.05 -120.74Q54.39 -120.74 49.13 -117.19Q43.87 -113.64 43.87 -108.24Q43.87 -103.98 47.14 -100.99Q50.41 -98.01 57.37 -95.88Q64.33 -93.75 75.41 -91.19Q85.07 -89.2 95.58 -86.08Q106.09 -82.95 115.18 -77.7Q124.27 -72.44 129.95 -63.92Q135.64 -55.4 135.64 -42.33Q135.64 -28.41 127.97 -17.9Q120.3 -7.39 105.52 -1.7Q90.75 3.98 69.16 3.98Z"/></g><g transform="translate(149.64 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 0V-150H44V-133C56.85 -147.28 72.45 -154 89.88 -154C133.63 -154 168 -118.06 168 -69.63V0H109V-60A24 24 0 0 0 61 -60V0ZM24 -100A17 17 0 1 0 58 -100A17 17 0 1 0 24 -100ZM112 -100A17 17 0 1 0 146 -100A17 17 0 1 0 112 -100Z"/></g><g transform="translate(331.64 0)"><path fill="currentColor" d="M75.28 3.98Q53.98 3.98 39.63 -2.13Q25.28 -8.24 16.48 -18.89Q7.67 -29.55 3.84 -43.18Q0 -56.82 0 -71.88Q0 -88.07 4.12 -102.84Q8.24 -117.61 16.9 -129.12Q25.57 -140.62 39.35 -147.3Q53.13 -153.98 72.44 -153.98Q91.76 -153.98 105.54 -147.3Q119.32 -140.62 127.56 -128.69Q135.8 -116.76 138.21 -101.14Q140.62 -85.51 137.5 -67.33L44.6 -65.91Q45.74 -49.15 51.99 -40.63Q59.66 -30.11 75.57 -30.11Q82.39 -30.11 86.93 -31.82Q91.48 -33.52 94.32 -36.79Q97.16 -40.06 98.3 -44.74Q99.43 -49.43 99.15 -55.4L141.19 -53.13Q142.05 -43.75 139.35 -33.81Q136.65 -23.86 129.26 -15.34Q121.88 -6.82 108.66 -1.42Q95.45 3.98 75.28 3.98ZM45.45 -90.91 96.88 -92.05Q96.59 -96.02 96.02 -99.72Q93.75 -108.52 88.07 -113.21Q82.39 -117.9 72.44 -117.9Q61.93 -117.9 55.68 -112.5Q49.43 -107.1 46.88 -97.44Q46.02 -94.32 45.45 -90.91Z"/></g><g transform="translate(483.04 0)"><path fill="currentColor" d="M75.85 3.98Q55.68 3.98 41.19 -2.13Q26.7 -8.24 17.61 -19.03Q8.52 -29.83 4.26 -43.75Q0 -57.67 0 -73.3Q0 -89.2 4.26 -103.55Q8.52 -117.9 17.47 -129.4Q26.42 -140.91 40.77 -147.44Q55.11 -153.98 75.28 -153.98Q99.15 -153.98 113.78 -145.03Q128.41 -136.08 134.23 -121.88Q140.06 -107.67 137.5 -91.19L97.73 -88.07Q98.3 -98.3 95.6 -104.97Q92.9 -111.65 87.5 -114.91Q82.1 -118.18 74.43 -118.18Q67.61 -118.18 62.36 -115.62Q57.1 -113.07 53.55 -107.81Q50 -102.56 48.15 -94.6Q46.31 -86.65 46.31 -75.57Q46.31 -61.36 49.57 -51.14Q52.84 -40.91 59.52 -35.51Q66.19 -30.11 76.42 -30.11Q86.93 -30.11 92.33 -35.23Q97.73 -40.34 99.43 -48.15Q101.14 -55.97 100 -63.64L142.33 -61.65Q144.03 -49.15 141.19 -37.36Q138.35 -25.57 130.26 -16.19Q122.16 -6.82 108.66 -1.42Q95.17 3.98 75.85 3.98Z"/></g><g transform="translate(639.01 0)"><path fill="currentColor" d="M0 0V-198.86H44.89V-93.47Q54.55 -98.58 61.51 -105.11Q68.47 -111.65 73.3 -119.18Q78.12 -126.7 81.11 -134.52Q84.09 -142.33 86.08 -150H138.92Q135.8 -138.64 129.97 -127.98Q124.15 -117.33 115.62 -108.1Q107.1 -98.86 95.88 -91.48Q84.66 -84.09 71.02 -79.26V-76.99Q88.64 -79.83 99.86 -77.7Q111.08 -75.57 117.61 -69.74Q124.15 -63.92 127.7 -55.11Q131.25 -46.31 133.24 -35.51L139.77 0H90.06L86.93 -25Q85.8 -34.09 83.81 -42.05Q81.82 -50 76.14 -54.97Q70.45 -59.94 58.24 -59.94H44.89V0Z"/></g></svg>
+<h1>Start here</h1>
+<div class="rule">Build only from the current boards and the design system. If the app and a board disagree, the board wins until the board is changed.</div>
+<div class="grid">
+<div class="col">
+<h2>Where each thing lives</h2>
+<dl>
+<dt>Screens</dt><dd>This canvas. The current boards are listed here. Each has a dark twin with the same number (D, ATD or TD instead of A, ATA or TA).</dd>
+<dt>Look and parts</dt><dd>The Sneck design system: colours, type, spacing and every component. Its values equal <code>design/tokens.json</code>.</dd>
+<dt>Name and logo</dt><dd><code>branding/sneck/kit</code>. The n is a door with a face. Awake on the first-launch card, asleep beside an empty Trash, never on a status square.</dd>
+<dt>Icons</dt><dd><code>branding/sneck/icons</code>: each agent shows its maker’s own icon, whole; every other icon is Lucide 1.91.0, copied exactly. Nobody draws an icon.</dd>
+<dt>Colour and type</dt><dd>Accent #205684 on light, #98C3EC on dark. IBM Plex Sans and IBM Plex Mono only.</dd>
+<dt>Differences from the app</dt><dd><code>designs/SYNC-2026-12-13.md</code> lists every one, with which side is right.</dd>
+</dl>
+<div class="behind">
+<h3>Where the app and these boards still differ</h3>
+<ul>
+<li><span>Small wording and button differences on seven tool pages, listed in section 5 of <code>designs/SYNC-2026-12-13.md</code>. Which side is right is not decided.</span></li>
+</ul>
+</div>
+</div>
+<div class="col"><section><h3>Main screens</h3><ul><li><span class="id">A03</span><span>Skills table · states</span></li><li><span class="id">A04</span><span>Skill page</span></li><li><span class="id">A05</span><span>Editor</span></li><li><span class="id">A06</span><span>New skill</span></li><li><span class="id">A07</span><span>Why isn’t it running?</span></li><li><span class="id">A08</span><span>Needs attention</span></li><li><span class="id">A09</span><span>Trash &amp; backups</span></li><li><span class="id">A13</span><span>Search</span></li><li><span class="id">A14</span><span>Not found</span></li><li><span class="id">A15</span><span>Side panel: evenly split, unknown, working, failed</span></li><li><span class="id">A16</span><span>First launch: Looking for your agents…</span></li></ul></section><section><h3>Agent tracking</h3><ul><li><span class="id">ATA-01</span><span>Skills table (S1+): column menus, project picker, Found Gemini CLI</span></li><li><span class="id">ATA-02</span><span>Skills table · phone: Manage agents</span></li><li><span class="id">ATA-03</span><span>Advanced: switched-off groups absent</span></li><li><span class="id">ATA-05</span><span>What to track + S15 confirm + S17 details</span></li><li><span class="id">ATA-06</span><span>What to track · phone</span></li><li><span class="id">ATA-07</span><span>Add other agent</span></li><li><span class="id">ATA-08</span><span>Add project folder</span></li></ul></section><section><h3>Advanced tools</h3><ul><li><span class="id">TA-01</span><span>Install</span></li><li><span class="id">TA-02</span><span>Templates</span></li><li><span class="id">TA-03</span><span>Profiles</span></li><li><span class="id">TA-04</span><span>Update from folder</span></li><li><span class="id">TA-05</span><span>Skill copies (several at once)</span></li><li><span class="id">TA-05P</span><span>Skill copies · phone</span></li><li><span class="id">TA-06</span><span>Quality</span></li><li><span class="id">TA-06P</span><span>Quality · phone</span></li><li><span class="id">TA-07</span><span>Where agents look</span></li><li><span class="id">TA-08</span><span>Doctor</span></li></ul></section></div><div class="col"><section><h3>Backups and dialogs</h3><ul><li><span class="id">TA-23</span><span>Help and keyboard shortcuts</span></li><li><span class="id">TA-24</span><span>Backups: download and load</span></li><li><span class="id">TA-25</span><span>Empty trash: confirm</span></li><li><span class="id">TA-26</span><span>Add to another agent: choose</span></li><li><span class="id">TA-27</span><span>Move to trash: choose</span></li><li><span class="id">TA-28</span><span>Delete permanently: choose</span></li><li><span class="id">TA-29</span><span>Restore from trash: confirm</span></li><li><span class="id">TA-30</span><span>Make these match: confirm</span></li><li><span class="id">TA-31</span><span>Edit with AI: review</span></li><li><span class="id">TA-32</span><span>Why didn’t this skill run?: simulated</span></li><li><span class="id">TA-33</span><span>Broken copy: what to do</span></li></ul></section><section><h3>AI beside the thing it helps</h3><ul><li><span class="id">TA-34</span><span>Skill page: AI next to Size, Testing, Similar skills</span></li><li><span class="id">TA-35</span><span>Editor: Improve with AI by the description, Edit with AI in the toolbar</span></li><li><span class="id">TA-36</span><span>New skill: write it yourself, or describe it and AI drafts it</span></li><li><span class="id">TA-37</span><span>Skills: ask AI when the filter finds nothing</span></li><li><span class="id">TA-38</span><span>Needs attention: budget and overlap with their AI step</span></li><li><span class="id">TA-39</span><span>Settings: AI service (connection, limits, past runs, on/off)</span></li><li><span class="id">TA-40</span><span>Advanced without the AI group, and where each AI tool went</span></li><li><span class="id">TA-41</span><span>Quality: Fit with AI, second opinion beside findings</span></li><li><span class="id">TA-42</span><span>Where agents look: lines that may disagree, AI judge</span></li><li><span class="id">TA-43</span><span>Add to agent: what changes there, Explain with AI</span></li><li><span class="id">TA-44</span><span>Update review: Explain with AI and Test old vs new</span></li><li><span class="id">TA-45</span><span>Skill copies: explain the differences</span></li><li><span class="id">TA-46C</span><span>Add to agent: a drawer on the dialog</span></li><li><span class="id">TA-47C</span><span>Add to agent: one object</span></li><li><span class="id">TA-48</span><span>Why didn’t it run: drawer</span></li><li><span class="id">TA-49</span><span>Profiles: suggest from a project</span></li><li><span class="id">TA-50</span><span>Add project: two AI steps</span></li><li><span class="id">TA-51</span><span>Install review: explain, second opinion</span></li></ul></section></div>
+</div>
+<div class="old">
+<h2>Still on the canvas, but a later board replaces them</h2>
+<p><span class="id">A01</span> → <span class="id">ATA-01</span>; <span class="id">A02</span> → <span class="id">ATA-02</span>; <span class="id">A10</span> → <span class="id">TA-40</span>; <span class="id">A11</span> → <span class="id">TA-34</span>; <span class="id">A12</span> → <span class="id">TA-39</span>; <span class="id">ATA-04</span> → <span class="id">TA-39</span>; <span class="id">ATA-09</span> → <span class="id">TA-34</span>; <span class="id">TA-00</span> → <span class="id">TA-40</span>; <span class="id">TA-09</span> → <span class="id">TA-39</span>; <span class="id">TA-10</span> → <span class="id">TA-36</span>; <span class="id">TA-11</span> → <span class="id">TA-35</span>; <span class="id">TA-12</span> → <span class="id">TA-03</span>; <span class="id">TA-13</span> → <span class="id">TA-43</span>; <span class="id">TA-14</span> → <span class="id">TA-37</span>; <span class="id">TA-15</span> → <span class="id">TA-34</span>; <span class="id">TA-16</span> → <span class="id">TA-34</span>; <span class="id">TA-17</span> → <span class="id">TA-34</span>; <span class="id">TA-18</span> → <span class="id">TA-34</span>; <span class="id">TA-19</span> → <span class="id">TA-41</span>; <span class="id">TA-20</span> → <span class="id">TA-42</span>; <span class="id">TA-21</span> → <span class="id">TA-38</span>; <span class="id">TA-22</span> → <span class="id">TA-41</span>.</p>
+<p>Open the board on the right of the arrow. The boards in the rows for earlier rounds, and the colour and type explorations, are history. Do not build from them.</p>
+</div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1620}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

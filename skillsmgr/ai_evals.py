@@ -85,7 +85,7 @@ def _observations(recordings: list) -> list:
 
 
 def _by_trial(cases: list, answers: list, trials: int) -> list:
-    runs = [[] for _ in range(trials)]
+    runs: list[list] = [[] for _ in range(trials)]
     for answer in answers:
         runs[answer.trial - 1].append({
             "case": cases[answer.index]["id"], "variant": answer.variant, "output": answer.output,

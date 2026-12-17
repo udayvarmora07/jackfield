@@ -5,6 +5,7 @@ const {execFileSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const {trackRequests} = require('./settle.cjs');
 const root = process.env.BROWSER_TEST_ROOT, base = process.env.BROWSER_TEST_BASE;
 if (!root || !base) throw Error('Use run.py to create a safe isolated fixture');
 if (new URL(base).hostname!=='127.0.0.1' || new URL(base).protocol!=='http:' || fs.readFileSync(path.join(root,'server-url.txt'),'utf8')!==base) throw Error('Use only the isolated loopback server started by run.py');
@@ -40,9 +41,25 @@ const AXE_ROUTES = [
   'tools/templates', 'tools/workspaces', 'tools/settings', 'settings', 'settings/tracking',
   'unknown-fixture',
 ];
+// Playwright protocol calls such as route() and evaluate() have no timeout of
+// their own, so one lost reply would use up the whole run without naming the
+// scenario. The slowest scenario takes about 75 seconds on a hosted runner.
+const SCENARIO_LIMIT_MS = 240000;
 let failed = 0, browser, currentTest;
 function record(name, status, detail='') { results.push({name, status, detail}); console.log(`${status} ${name}${detail ? ': '+detail : ''}`); }
-async function test(name, fn) { if(process.env.BROWSER_TEST_FILTER && !name.includes(process.env.BROWSER_TEST_FILTER)) return; currentTest = name; try { await fn(); record(name, 'PASS'); } catch (e) { failed++; record(name, 'FAIL', String(e.message)); } }
+async function test(name, fn) {
+  if (process.env.BROWSER_TEST_FILTER && !name.includes(process.env.BROWSER_TEST_FILTER)) return;
+  currentTest = name;
+  // The stuck scenario may still hold the shared page, so later results would
+  // mean nothing: name it and stop.
+  const guard = setTimeout(() => {
+    record(name, 'FAIL', `No result after ${SCENARIO_LIMIT_MS / 1000} seconds; the suite stopped here`);
+    process.exit(1);
+  }, SCENARIO_LIMIT_MS);
+  try { await fn(); record(name, 'PASS'); }
+  catch (e) { failed++; record(name, 'FAIL', String(e.message)); }
+  finally { clearTimeout(guard); }
+}
 
 function trackCSS(browser) {
   assert(!process.env.BROWSER_TEST_FILTER, 'CSS coverage requires the complete browser suite');
@@ -209,14 +226,7 @@ async function takeStyleSnapshot(page, label) {
   async function go(route, target = page) {
     // Wait for fixture reads and the render they trigger. A fixed network
     // quiet period on each navigation adds up across the full route matrix.
-    const requests = new Set();
-    const start = request => {
-      if (request.url().startsWith(base + '/api/')) requests.add(request);
-    };
-    const finish = request => requests.delete(request);
-    target.on('request', start);
-    target.on('requestfinished', finish);
-    target.on('requestfailed', finish);
+    const requests = trackRequests(target, base + '/api/');
     try {
       // Set the pointer before navigation, never while inspecting the page.
       if (snapshotDir) await target.mouse.move(0, 0);
@@ -226,20 +236,16 @@ async function takeStyleSnapshot(page, label) {
       // set, so settle only after two consecutive passes with nothing in flight,
       // each separated by the two-animation-frame wait.
       for (let quiet = 0; quiet < 2;) {
-        await Promise.all([...requests].map(async request => (await request.response())?.finished()));
+        await requests.settled();
         await target.evaluate(async () => {
           await document.fonts.ready;
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         });
-        quiet = requests.size ? 0 : quiet + 1;
+        quiet = requests.pending.size ? 0 : quiet + 1;
       }
       if (route.startsWith('skill/')) await target.locator('.jf-reader-heading').waitFor();
       if (snapshotDir) await takeStyleSnapshot(target, route);
-    } finally {
-      target.off('request', start);
-      target.off('requestfinished', finish);
-      target.off('requestfailed', finish);
-    }
+    } finally { requests.stop(); }
   }
   async function theme(mode, explicit = false) {
     const rootElement = page.locator('html');
@@ -258,7 +264,7 @@ async function takeStyleSnapshot(page, label) {
     if (explicit) assert.equal(await rootElement.getAttribute('data-theme'), mode);
   }
   const file=(scope,name='same-everywhere')=>path.join(home,scope,'skills',name,'SKILL.md');
-  const libraryFile = name => path.join(root, 'data', 'jackfield', 'skills', name, 'SKILL.md');
+  const libraryFile = name => path.join(root, 'data', 'sneck', 'skills', name, 'SKILL.md');
   const seedLibraryMtime = name => {
     if (snapshotDir) fs.utimesSync(path.dirname(libraryFile(name)), fixtureTime / 1000, fixtureTime / 1000);
   };
@@ -460,7 +466,7 @@ async function takeStyleSnapshot(page, label) {
         await welcome.getByRole('heading', {name:'Looking for your agents…'}).waitFor({timeout:5000});
         // Finding 12: the wait names the places it reads and says it only reads; it shows no per-folder progress.
         assert.deepEqual(await welcome.locator('.jf-scan-places li').allTextContents(),
-          ['Claude Code','Codex','OpenCode','Cursor','Gemini','Command Code','Shared folder']);
+          ['Claude Code','Codex','OpenCode','Grok Build','Gemini CLI','Antigravity','Command Code','Shared folder']);
         await welcome.getByText('Only reading. Nothing on disk changes.', {exact:true}).waitFor();
         assert.equal(await welcome.locator('.jf-skills-scanning').getAttribute('aria-busy'), 'true');
         assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
@@ -1164,7 +1170,7 @@ async function takeStyleSnapshot(page, label) {
         assert.deepEqual(fs.readFileSync(targetCompanion), notes);
         assert(!fs.existsSync(file('.config/opencode', name)), 'unselected place should remain empty');
 
-        const changedNotes = Buffer.from('Edited outside Jackfield after Save.\n');
+        const changedNotes = Buffer.from('Edited outside Sneck after Save.\n');
         if (changeAfterSave) fs.writeFileSync(targetCompanion, changedNotes);
         await undo.click();
         if (changeAfterSave) {
@@ -1662,7 +1668,7 @@ async function takeStyleSnapshot(page, label) {
   await test('New skill can target the library before it has a folder', async () => {
     const scopes = url => url.pathname === '/api/scopes';
     const records = url => url.pathname === '/api/skills' && url.searchParams.get('scope') === 'all';
-    const library = path.join(root, 'data/jackfield/skills');
+    const library = path.join(root, 'data/sneck/skills');
     const absent = route => route.fulfill({json:[{id:'global', kind:'global', label:'Global', path:library,
       exists:false, writable:true, availability:'missing'}]});
     const empty = route => route.fulfill({json:[]});
@@ -1919,7 +1925,7 @@ async function takeStyleSnapshot(page, label) {
       await panel.waitFor();
       await page.keyboard.press('Escape');
       await panel.waitFor({state:'hidden'});
-      assert(await page.getByRole('link', {name:'Jackfield home'}).isVisible());
+      assert(await page.getByRole('link', {name:'Sneck home'}).isVisible());
     } finally { await page.setViewportSize(DESKTOP); }
   });
   await test('Skill history follows navigation and ignores an older response', async () => {
@@ -2129,6 +2135,27 @@ async function takeStyleSnapshot(page, label) {
     assert.equal(await skipLink.count(), 1);
     assert(await shortcuts.evaluate(element => document.activeElement === element));
   });
+  await test('Help page opens from the shortcuts dialog and shows version, data folder and the owners line', async () => {
+    await go('skills');
+    await page.getByRole('button', {name: 'Keyboard shortcuts', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Keyboard shortcuts'});
+    await dialog.waitFor();
+    await dialog.getByRole('link', {name: 'All help', exact: true}).click();
+    await page.getByRole('heading', {name: 'Help', level: 1}).waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.equal(new URL(page.url()).hash, '#/help');
+    assert.equal(await page.title(), 'Help · Sneck');
+    for (const heading of ['Keyboard shortcuts', 'What the words in the table mean', 'Is it safe to click?', 'About Sneck']) {
+      await page.getByRole('heading', {name: heading, level: 2}).waitFor();
+    }
+    const about = page.locator('.jf-help-kv');
+    await page.waitForFunction(() => !/…/.test(document.querySelector('.jf-help-kv')?.textContent || '…'));
+    assert.match(await about.textContent(), /Version\s*\d+\.\d+\.\d+/);
+    assert.match(await about.textContent(), /Agent names and logos belong to their owners/);
+    assert.equal(await page.locator('.jf-help-mono').count(), 1);
+    assert.equal(await page.locator('nav [aria-current="page"]').count(), 0, 'no place is marked current on Help');
+    await go('skills');
+  });
   await test('Search accepts typing, keyboard navigation and returns all matches', async () => {
     await go('skill/sole-copy');
     await page.getByRole('button',{name:'Search skills and actions'}).click();
@@ -2225,7 +2252,7 @@ async function takeStyleSnapshot(page, label) {
     await page.setViewportSize(PHONE);
     try {
       await openAttention();
-      assert.equal(await page.locator('a.brand').getAttribute('aria-label'), 'Jackfield home');
+      assert.equal(await page.locator('a.brand').getAttribute('aria-label'), 'Sneck home');
       const issues = await attention.getByRole('navigation', {name:'Problems'}).getByRole('button').allTextContents();
       assert(issues.length > 1);
       assert.equal(new Set(issues).size, issues.length);
@@ -2683,7 +2710,7 @@ async function takeStyleSnapshot(page, label) {
       const undo = page.locator('.toast').getByRole('button', {name:'Undo', exact:true});
       await undo.waitFor();
       // The dismiss button is a plain cross (UX round 3, 31), not the circled minus that reads as "remove".
-      assert.equal(await page.locator('.toast').getByRole('button', {name:'Dismiss message', exact:true}).locator('svg path').getAttribute('d'), 'm6 6 12 12M18 6 6 18');
+      assert.deepEqual(await page.locator('.toast').getByRole('button', {name:'Dismiss message', exact:true}).locator('svg path').evaluateAll((paths) => paths.map((path) => path.getAttribute('d'))), ['M18 6 6 18', 'm6 6 12 12']); // Lucide x
       await attention.getByRole('region', {name:'Fixed · 1', exact:true}).locator('[data-attention-id]').waitFor();
       assert.deepEqual(fs.readFileSync(target), fs.readFileSync(file('.claude', name)));
       await undo.click();
@@ -3540,7 +3567,7 @@ async function takeStyleSnapshot(page, label) {
       await (await event).saveAs(saved);
       return saved;
     };
-    const catalog = path.join(root,'data','jackfield','catalog','metadata.json');
+    const catalog = path.join(root,'data','sneck','catalog','metadata.json');
     const savedCatalog = fs.existsSync(catalog) ? fs.readFileSync(catalog) : null;
     try {
       const ordinary = await download('Download backup','unchanged.tar.gz');
@@ -3609,7 +3636,7 @@ async function takeStyleSnapshot(page, label) {
         for (const bad of ['action', 'place']) {
           malformed = bad;
           await preview.click();
-          await section.getByRole('alert').filter({hasText:'Jackfield could not read the backup preview.'}).waitFor();
+          await section.getByRole('alert').filter({hasText:'Sneck could not read the backup preview.'}).waitFor();
           assert.equal(await section.getByRole('button', {name:'Load backup',exact:true}).count(), 0);
           await section.getByText('backup-preview-safety.tar.gz', {exact:true}).waitFor();
           assert(await preview.isEnabled());
@@ -3743,7 +3770,7 @@ async function takeStyleSnapshot(page, label) {
       await load.waitFor();
       const commitResponse = () => page.waitForResponse(response => isImport(response.request()) &&
         !!new URL(response.url()).searchParams.get('plan_id'));
-      const external = Buffer.concat([original, Buffer.from('\nCreated outside Jackfield after preview.\n')]);
+      const external = Buffer.concat([original, Buffer.from('\nCreated outside Sneck after preview.\n')]);
       fs.mkdirSync(path.dirname(installed));
       fs.writeFileSync(installed, external);
       try {
@@ -4227,14 +4254,14 @@ async function takeStyleSnapshot(page, label) {
     await create.getByLabel('Category',{exact:true}).fill('quality');
     await create.getByRole('button',{name:'Create skill',exact:true}).click();
     await page.waitForResponse(r=>r.url().includes('/api/skills?scope=all')).catch(()=>{});
-    const doc=path.join(root,'data/jackfield/skills/v2-browser-created/SKILL.md');
+    const doc=path.join(root,'data/sneck/skills/v2-browser-created/SKILL.md');
     assert(fs.existsSync(doc));assert.match(fs.readFileSync(doc,'utf8'),/Browser template/);assert.match(fs.readFileSync(doc,'utf8'),/category: quality/);
   });
   await test('V2 Profiles stores metadata and executes an exact enable-only plan',async()=>{
     // One member copy is off, so the plan has something to turn on.
     const off=await page.request.post(base+'/api/skills/v2-browser-created/disable?scope=global',{headers:{Origin:base},data:{}});
     assert.equal(off.status(),200,await off.text());
-    const doc=path.join(root,'data/jackfield/skills/v2-browser-created/SKILL.md');
+    const doc=path.join(root,'data/sneck/skills/v2-browser-created/SKILL.md');
     assert(!fs.existsSync(doc));
     await go('tools/profiles');await page.getByRole('button',{name:'New profile',exact:true}).click();
     const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Profile details',exact:true})});
@@ -4419,7 +4446,7 @@ async function takeStyleSnapshot(page, label) {
     await page.getByRole('button',{name:'Retry profiles',exact:true}).click();await page.locator('.tp-picklist').getByText('v2-browser-profile',{exact:true}).waitFor();
   });
   await test('V2 Quality labels APM evidence for the selected project',async()=>{
-    const project=path.join(root,'data','jackfield','apm-fixture');
+    const project=path.join(root,'data','sneck','apm-fixture');
     fs.mkdirSync(project);
     fs.writeFileSync(path.join(project,'apm.yml'),'name: browser-fixture\nversion: 1.0.0\n');
     await go('tools/quality');
@@ -4469,7 +4496,7 @@ async function takeStyleSnapshot(page, label) {
     try {
       await go('advanced/quality');
       await page.locator('summary', {hasText:'Project, document changes and more checks'}).click();
-      await page.getByText('Jackfield could not finish all checks. The saved baseline cannot be updated.').waitFor();
+      await page.getByText('Sneck could not finish all checks. The saved baseline cannot be updated.').waitFor();
       assert(await page.getByRole('button', {name:'Save browser baseline'}).isDisabled());
       await page.getByRole('button', {name:'Statistics', exact:true}).click();
       await page.getByText('Estimated from text length. The available space can vary.').waitFor();
@@ -5994,7 +6021,7 @@ async function takeStyleSnapshot(page, label) {
           try {
             if (method === 'keyboard') { await undo.focus(); await page.keyboard.press('Enter'); } else await undo.click();
             if (delayUndo) {
-              const destination = page.getByRole('link', {name:'Jackfield home'});
+              const destination = page.getByRole('link', {name:'Sneck home'});
               await destination.focus();
               releaseUndo();
               await page.getByRole('button', {name:/code-review in Codex: On/i}).waitFor();
@@ -6902,7 +6929,7 @@ async function takeStyleSnapshot(page, label) {
       await panel.getByRole('button', {name:'Send and prepare proposal', exact:true}).click();
       const alert = panel.getByRole('alert').filter({hasText:'Nothing was changed'});
       await alert.waitFor();
-      assert.match(await alert.innerText(), /not with something Jackfield could use\. Nothing was changed\. Try again, or choose a stronger model in Settings\. \(Model returned no proposed body\.\)/);
+      assert.match(await alert.innerText(), /not with something Sneck could use\. Nothing was changed\. Try again, or choose a stronger model in Settings\. \(Model returned no proposed body\.\)/);
       const box = await alert.boundingBox();
       const view = page.viewportSize();
       assert(box && box.y >= 0 && box.y + box.height <= view.height, 'the message must be on screen: ' + JSON.stringify(box));

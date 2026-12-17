@@ -6,12 +6,13 @@ settings file, or from a model's answer.
 import ast
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from skillsmgr import ai, ai_budget, ai_explain, ai_port, ai_settings, conflicts, evals, source_update, tracking
-from skillsmgr import registry_provenance, sidecar_binding, source_lock
+from skillsmgr import ai, ai_budget, ai_explain, ai_port, ai_settings, ai_transport, conflicts, evals, source_update, tracking
+from skillsmgr import backup_sync, registry, registry_provenance, review_artifacts, sidecar_binding, source_lock
 from skillsmgr.ai_errors import AiError
 from skillsmgr.catalog import CatalogError, update_tags
 from skillsmgr.registry import RegistryError
@@ -76,7 +77,63 @@ class WrongTypedRequestTests(unittest.TestCase):
         self.assertEqual(tracking.load(self.data)[1], "broken")
 
 
+class WrongTypedChoiceTests(unittest.TestCase):
+    """A list where one of a few words belongs cannot be looked up in a set."""
+
+    def refused(self, error, call):
+        for value in NOT_TEXT:
+            with self.subTest(value=value), self.assertRaises(error):
+                call(value)
+
+    def test_status_of_a_saved_review(self):
+        def record(status):
+            return {"version": 1, "review_id": "a" * 32, "status": status, "expires_epoch": time.time() + 60}
+
+        self.refused(backup_sync.BackupSyncError, lambda value: backup_sync._validate_review(record(value)))
+        self.refused(RegistryError, lambda value: registry._validate_review(record(value)))
+
+    def test_status_of_a_saved_update_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data, review_id = Path(tmp).resolve(), "a" * 32
+            folder = source_update._review_dir(data, review_id)
+            review_artifacts.ensure_private_directory(folder.parent)
+            review_artifacts.ensure_private_directory(folder)
+
+            def load(status):
+                (folder / "review.json").write_text(json.dumps(
+                    {"version": 1, "review_id": review_id, "status": status}), encoding="utf-8")
+                source_update.load_record(data, review_id)
+
+            load("pending")
+            self.refused(source_update.SourceUpdateError, load)
+
+    def test_sync_strategy(self):
+        empty = {"skills": {}}
+        self.refused(backup_sync.BackupSyncError,
+                     lambda value: backup_sync.three_way_plan(empty, empty, empty, strategy=value))
+
+    def test_source_lock_kind_and_state(self):
+        self.refused(source_lock.SourceLockError, lambda value: source_lock.source_identity(value, "x"))
+        lock = {"version": 1, "source": {"kind": "local", "value": "x"}, "content_hash": "0" * 64, "target": {"physical_path": "/x"},
+                "checked_at": "2026-12-17T00:00:00Z"}
+        self.assertEqual(source_lock._validate_lock(lock)["state"], "local-only")
+        self.refused(source_lock.SourceLockError,
+                     lambda value: source_lock._validate_lock({**lock, "state": value}))
+
+    def test_registry_cache_state(self):
+        self.refused(RegistryError,
+                     lambda value: registry_provenance._validate_provenance_notes({"cache_state": value}))
+
+
 class WrongTypedModelAnswerTests(unittest.TestCase):
+    def test_answer_text_that_is_not_text(self):
+        for value in (5, None, ["x"], {}):
+            with self.subTest(value=value):
+                blocks = [{"type": "text", "text": value}, {"type": "text", "text": "kept"}]
+                self.assertEqual(ai_transport._anthropic_text({"content": blocks})[0], "kept")
+                message = {"choices": [{"message": {"content": value}}]}
+                self.assertEqual(ai_transport.openai_text(message, {})[0], "")
+
     def test_unreadably_deep_answer(self):
         with self.assertRaisesRegex(AiError, "not JSON"):
             ai.extract_json(TOO_DEEP)

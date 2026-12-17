@@ -1,4 +1,4 @@
-# Contributing to Jackfield
+# Contributing to Sneck
 
 Thanks for considering a contribution. This project is intentionally small and dependency-free — please read this before opening a PR.
 
@@ -29,14 +29,14 @@ python3 -m unittest discover -s tests   # no extra deps needed
 Isolated throwaway runs (never touch your real skills):
 
 ```bash
-export JACKFIELD_DATA=$(mktemp -d)
+export SNECK_DATA=$(mktemp -d)
 python3 -m skillsmgr init
 python3 -m skillsmgr create demo -d "Demo skill"
 python3 -m skillsmgr webui --no-browser
 ```
 
 The manager validates environment-selected roots before use. Keep
-`JACKFIELD_DATA`/`XDG_DATA_HOME` on a private, user-owned directory (the
+`SNECK_DATA`/`XDG_DATA_HOME` on a private, user-owned directory (the
 `mktemp -d` example is appropriate); shared or group/world-writable roots are
 rejected.
 

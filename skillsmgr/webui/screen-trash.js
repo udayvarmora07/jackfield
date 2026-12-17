@@ -114,12 +114,12 @@ window.Jackfield.register((app) => {
           </ul>
           <p v-if="nextTrashCount > 0" class="jf-trash-message"><button type="button" class="sm-btn" @click="showMore('trashLimit', 'trashRows')">Show {{ nextTrashCount }} more {{ nextTrashCount === 1 ? 'trash item' : 'trash items' }}</button> <span class="sm-hint">Showing {{ trashLimit }} of {{ rows.length }}</span></p>
           <p v-if="trashLoading" class="jf-trash-message" role="status">Reading Trash…</p>
-          <p v-else-if="!rows.length && !trashErrors.length" class="jf-trash-message">Trash is empty. Removed skills and copies replaced by a fix appear here.</p>
+          <p v-else-if="!rows.length && !trashErrors.length" class="jf-trash-message"><svg class="jf-face" viewBox="0 0 256 256" aria-hidden="true"><use href="#sneck-asleep-small"></use></svg><span>Trash is empty. Removed skills and copies replaced by a fix appear here.</span></p>
           <div v-if="trashErrors.length" class="jf-trash-error">
             <ul role="alert"><li v-for="entry in trashErrors" :key="entry.scope"><strong>{{ entry.label }}.</strong> {{ entry.message }}</li></ul>
             <button type="button" class="sm-btn" :disabled="disabled || trashLoading" @click="$emit('retry-trash')">Retry trash</button>
           </div>
-          <p class="sm-hint jf-trash-note">Restore uses the original folder when Jackfield recorded it. Older copies return to the place’s usual skill folder.</p>
+          <p class="sm-hint jf-trash-note">Restore uses the original folder when Sneck recorded it. Older copies return to the place’s usual skill folder.</p>
         </section>
 
         <section class="jf-trash-card" aria-labelledby="rec-history">
@@ -201,7 +201,7 @@ window.Jackfield.register((app) => {
                   <button type="button" class="sm-btn sm-btn--accent" :disabled="disabled || !hasPlanChanges" :aria-describedby="hasReplacements ? 'jf-trash-replace-warning' : null" @click="$emit('apply')">{{ applyLabel }}</button>
                   <button type="button" class="sm-btn" :disabled="disabled" @click="cancelPlan">Cancel</button>
                 </div>
-                <p class="sm-hint">Only your Jackfield library changes. Agent folders don’t, until you copy skills to them from the Skills table.</p>
+                <p class="sm-hint">Only your Sneck library changes. Agent folders don’t, until you copy skills to them from the Skills table.</p>
               </section>
             </template>
             <p v-if="importError" class="jf-trash-backup-error" role="alert">{{ importError }}</p>

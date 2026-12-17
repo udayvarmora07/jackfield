@@ -10,3 +10,11 @@ skillsmgr/webui/static/fonts/OFL-IBM-Plex.txt text eol=lf
 /LICENSE text eol=lf
 skillsmgr/completions/* text eol=lf
 skillsmgr/examples/**/*.md text eol=lf
+
+# Official third-party icons and the Lucide set are sealed by SHA256SUMS and
+# compared byte-for-byte by tools/check_design_match.py. Windows checkouts must
+# not turn their LF line endings into CRLF.
+branding/sneck/icons/agents/** -text
+branding/sneck/icons/lucide/** -text
+branding/sneck/icons/SHA256SUMS -text
+skillsmgr/webui/static/vendor/lucide-LICENSE.txt text eol=lf

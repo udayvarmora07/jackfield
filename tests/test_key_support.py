@@ -94,7 +94,7 @@ class TestIgnoredFrontmatterFinding(unittest.TestCase):
         self.assertEqual(evidence["documented_by"], ["OpenCode", "Zed"])
         self.assertEqual(
             evidence["not_documented_by"],
-            ["Amp", "Codex", "Gemini CLI", "Roo Code"],
+            ["Amp", "Antigravity", "Codex", "Gemini CLI", "Roo Code"],
         )
 
     def test_shared_agents_scope_names_who_does_not_document_a_key(self):
@@ -104,7 +104,7 @@ class TestIgnoredFrontmatterFinding(unittest.TestCase):
         self.assertEqual(evidence["documented_by"], [])
         self.assertEqual(
             evidence["not_documented_by"],
-            ["Amp", "Codex", "Gemini CLI", "OpenCode", "Roo Code", "Zed"],
+            ["Amp", "Antigravity", "Codex", "Gemini CLI", "OpenCode", "Roo Code", "Zed"],
         )
 
     def test_opencode_documents_disable_model_invocation(self):

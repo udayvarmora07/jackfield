@@ -1,11 +1,25 @@
-# Approved screens (Jackfield UI)
+# Approved screens (Sneck UI)
 
-Copies of the approved boards on the Design canvas
-(https://claude.ai/artifact/2bRpEoQ192WY2Tp7dYsXdq, version 58, 2026-11-27), for `/build`.
-Each file is a canvas artboard source (`.dc.html`); it renders on the canvas (Play), not as a
-plain web page, because it loads the canvas runtime (`support.js`). Read them for layout, copy,
-states and behaviour; the look comes from the design system v13
-(https://claude.ai/artifact/27HHwcNGwDAZ2cne6xW4ei).
+**Build only from the current boards and the design system. If the app and a board disagree, the board wins until
+the board is changed.** `designs/current-boards.json` lists which boards are current, which a later board replaces
+and which belong to an earlier round. The difference list between these boards and the running app is
+`designs/SYNC-2026-12-13.md`.
+
+Copies of the boards on the Design canvas (titled "Sneck";
+https://claude.ai/artifact/2bRpEoQ192WY2Tp7dYsXdq), for `/build`. Each file is a canvas artboard source
+(`.dc.html`); it renders on the canvas (Play), not as a plain web page, because it loads the canvas runtime
+(`support.js`). Read them for layout, copy, states and behaviour; the look comes from the Sneck design system
+(https://claude.ai/artifact/27HHwcNGwDAZ2cne6xW4ei) and `design/tokens.json`.
+
+**Sneck update (2026-12-13).** The product was renamed from Jackfield to Sneck. Every file here was brought to the
+Sneck look by `designs/sneck_sync/sync_boards.py` (run it again at any time; a second run changes nothing):
+the Cottage-blue accent set (`#205684`, `#E9F1F9`; dark `#98C3EC`, `#0A1F2E`, `#1F2D3A`), the name, the Sneck word
+in the header, the awake face on the first-launch card and the asleep face beside an empty Trash, each agent's own icon
+(no tint, no tile), Lucide 1.91.0 for every other icon, and plain tinted boxes in place of boxes with a
+thick coloured side line. The layout, order and wording of each board are unchanged. The live canvas still shows
+the earlier name until the files in `designs/publish/` are sent (`designs/publish/SEND.md`); these files are what
+will be sent, so they are ahead of the canvas. `TA`/`TD`-46A…51 are new here: they came from the canvas, which
+already had them (Rounds 10 and 11). 46A, 46B, 47A and 47B are earlier options; 46C, 47C and 48–51 are current.
 
 `light/` and `dark/` hold the same screens in the same journey order:
 
@@ -35,13 +49,13 @@ tracking version is the current one.
 **Edited after export (2026-11-27):** in ATA-07, ATA-08, ATD-07 and ATD-08 the sample home path
 in the `norm()` helper was changed to `/home/you/` (and its prefix length from 11 to 10) before
 these files were committed to the public repository. Nothing visible changed; those four files
-no longer match the canvas byte for byte. Every other file is an unmodified copy of canvas v58.
+no longer match the canvas byte for byte.
 
 The build spec that uses these boards is `docs/61-redesign-build-spec-2026-11-27.md`.
 
 ## Wireframe
 
-`designs/wireframe/jackfield-wireframe.html` is a clickable walk-through of every current screen
+`designs/wireframe/sneck-wireframe.html` is a clickable walk-through of every current screen
 on this list, with guided tours. It is built from these files (`node designs/wireframe/build.mjs`):
 each screen runs its board's own markup, styles and logic, so it looks exactly as on the canvas; a
 "Lo-fi" switch shows the same boards greyscale. Open it in a browser; it needs no server. See `designs/wireframe/README.md`.

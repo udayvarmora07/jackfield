@@ -1,4 +1,4 @@
-// Builds designs/wireframe/jackfield-wireframe.html from the finalized canvas boards.
+// Builds designs/wireframe/sneck-wireframe.html from the finalized canvas boards.
 // usage: node designs/wireframe/build.mjs
 // Each board in designs/final/light that src/views.js names is copied in as data (its template,
 // its script and its stylesheet, minus the font links), so every screen is the board itself.
@@ -44,6 +44,6 @@ put('/*@LOFI*/', src('lofi.css'));
 put('/*@OVERLAY*/', src('overlay.css'));
 put('/*@VIEWS*/', views);
 put('/*@APP*/', src('app.js'));
-const dest = path.join(here, 'jackfield-wireframe.html');
+const dest = path.join(here, 'sneck-wireframe.html');
 fs.writeFileSync(dest, out);
 console.log(`wrote ${path.relative(process.cwd(), dest)}: ${wanted.length} boards, ${(out.length / 1024).toFixed(0)} KB`);

@@ -1,4 +1,4 @@
-# AGENTS.md — Jackfield
+# AGENTS.md — Sneck
 
 **Version 0.4.1**
 
@@ -6,9 +6,9 @@
 
 ## What this is
 
-- `jackfield`: a Python CLI plus a **local web UI** for managing AI coding-agent skills: list, create, view, edit, search, validate, enable/disable, trash/restore, import/export, backup/restore, templates, history, db rebuild/resync. Tracks skills across **agent scopes** (claude-code, codex, cursor, opencode, gemini, commandcode, agents, project-local) — see `@docs/08-web-ui.md`.
+- `sneck`: a Python CLI plus a **local web UI** for managing AI coding-agent skills: list, create, view, edit, search, validate, enable/disable, trash/restore, import/export, backup/restore, templates, history, db rebuild/resync. Tracks skills across **agent scopes** (claude-code, codex, cursor, opencode, gemini, antigravity, commandcode, agents, project-local) — see `@docs/08-web-ui.md`.
 - **Data model**: filesystem is the source of truth; SQLite at `<data>/skills-manager.db` is a rebuildable index only (`SCHEMA_VERSION = "1"`). Never trust SQLite over the filesystem; never hand-edit the DB.
-- Skills live at `<data>/skills/<name>/SKILL.md`; disabled skills are `SKILL.md.disabled`. The manager root `<data>` is the selected base (`$JACKFIELD_DATA` -> `$XDG_DATA_HOME` -> `~/.local/share`) plus `/jackfield`; a pre-rename `/skills-manager` root is used in place when no `/jackfield` exists, and `$SKILLS_MANAGER_DATA` is still read when `$JACKFIELD_DATA` is unset.
+- Skills live at `<data>/skills/<name>/SKILL.md`; disabled skills are `SKILL.md.disabled`. The manager root `<data>` is the selected base (`$SNECK_DATA` -> `$XDG_DATA_HOME` -> `~/.local/share`) plus `/sneck`; an existing `/jackfield`, then `/skills-manager`, root is used in place when no `/sneck` exists, and `$JACKFIELD_DATA`, then `$SKILLS_MANAGER_DATA`, are still read when `$SNECK_DATA` is unset.
 - Agent scopes are read and written directly on disk. For example, `list --scope agents` reads `~/.agents/skills`, the Command Code skills directory. Use the web UI to create, edit, remove, or toggle individual agent copies. See @docs/03-cli-surface.md for commands that accept `--scope`.
 
 ## Toolchain
@@ -17,7 +17,7 @@
 - Test suite: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests` (stdlib-only regression/contract tests). CI runs discovery on Ubuntu, macOS and Windows, and a separate job runs `tools/e2e_v2` in headless Chrome (`@docs/08-web-ui.md`). `tests/test_00_portable_environment.py` normalises the temp root and newlines during discovery.
 - For faster local feedback, `python3 tools/parallel_tests.py [--python PY ...]` runs concurrent shards and checks their collected test IDs against discovery under each selected interpreter. CI and release checks use ordinary discovery. The manual CI input `benchmark_windows_shards` adds a timed two-shard run after Windows discovery and installer checks. Smoke tests `python3 smoke_store.py` (Store API) and `python3 smoke_web.py` (web REST API) remain executable end-to-end checks.
 - Docs format: HADS (see `@docs/README.md`). Markers: `[SPEC]` authoritative, `[NOTE]` context, `[?]` uncertainty.
-- Packaging: build only with the pinned, hash-verified toolchain — `python3 -m pip install --require-hashes -r requirements-build.txt` then `python3 -m build --no-isolation --wheel --sdist --outdir dist` (SEC-8). `check_package_data.py` asserts the vendored Vue sha256 (SEC-9) and rejects an artifact shipping `tests/`, `docs/`, `.env`, a database or bytecode (SEC-13); `MANIFEST.in` prunes the suite from the sdist. `skillsmgr/examples/jackfield-management/` is the agent-facing management skill, shipped as **package data** so it reaches every install (a repository-only `examples/` directory did not, in either the wheel or the sdist); `check_package_data.py` proves it is present and readable.
+- Packaging: build only with the pinned, hash-verified toolchain — `python3 -m pip install --require-hashes -r requirements-build.txt` then `python3 -m build --no-isolation --wheel --sdist --outdir dist` (SEC-8). `check_package_data.py` asserts the vendored Vue sha256 (SEC-9) and rejects an artifact shipping `tests/`, `docs/`, `.env`, a database or bytecode (SEC-13); `MANIFEST.in` prunes the suite from the sdist. `skillsmgr/examples/sneck-management/` is the agent-facing management skill, shipped as **package data** so it reaches every install (a repository-only `examples/` directory did not, in either the wheel or the sdist); `check_package_data.py` proves it is present and readable.
 
 ## Research, tools, and setup authorization
 

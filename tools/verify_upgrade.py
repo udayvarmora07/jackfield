@@ -115,9 +115,11 @@ def _seed(python: Path, root: Path, env: dict, data: Path, archive: Path) -> Non
 
 
 def _library(data: Path) -> Path:
-    """The manager directory under ``data``: ``jackfield``, or the pre-rename one kept in place."""
-    current = data / "jackfield"
-    return current if current.exists() or not (data / "skills-manager").exists() else data / "skills-manager"
+    """The manager directory under ``data``: the newest of ``sneck``, ``jackfield`` and ``skills-manager`` that exists."""
+    for name in ("sneck", "jackfield", "skills-manager"):
+        if (data / name).exists():
+            return data / name
+    return data / "sneck"
 
 
 def _contents(data: Path) -> dict[str, bytes]:
@@ -161,7 +163,7 @@ def verify_upgrade(dist_dir: Path, local_wheel: Path | None = None) -> None:
             raise VerificationError("the baseline fixture is missing a document, supporting file, or template")
         _install(python, root, env, candidate, version)
         _check_library(python, root, env, data, expected)
-        if (data / "jackfield").exists():
+        if any((data / name).exists() for name in ("sneck", "jackfield")):
             raise VerificationError("the upgrade created a new library instead of keeping the existing one in place")
         _cli(python, root, env, restored, "import", str(archive), "--full")
         _check_library(python, root, env, restored, expected)

@@ -55,6 +55,7 @@ remaining rules use canonical tokens and keep their stylesheet order.
 | `screen-trash.js` | S8 | Recovery |
 | `screen-advanced.js` | S9 Advanced directory | Tools hub |
 | `screen-not-found.js` | S13 for unknown paths and missing skills | — |
+| `screen-help.js` | Help page (TA-23); owns the shortcut list the `?` dialog shows | `GET /api/stats` for `about` |
 | `screen-tracking.js` (deferred) | S14–S19 stay in `index.html`, `app.js` and the shipped Skills project picker for Phase 7 | tracking page |
 | `palette.js` | S12 search and command palette | header search + palette in `app.js` |
 | `tool-center.js` | S10 tool shell, Settings (S11) and tool workflows | — |
@@ -64,7 +65,7 @@ remaining rules use canonical tokens and keep their stylesheet order.
 **[SPEC]** Load order: `preferences.js` (in `<head>`) → vendor Vue →
 markdown-it → `domain.js` → `model.js` → `state.js` → `router.js` → `ui-*.js` →
 `screen-*.js` → `palette.js` → tool bodies → `app.js`. A component file only
-calls `Jackfield.register(app => app.component(…))`; `app.js` runs the
+calls `Sneck.register(app => app.component(…))`; `app.js` runs the
 registrations after `createApp`, so order inside the `ui-`/`screen-` group does
 not matter.
 
@@ -85,6 +86,7 @@ not matter.
 | `#/advanced` | S9 Advanced | |
 | `#/advanced/<tool-id>` | S10 tool page | Tool ids unchanged (`install`, `quality`, `ai-concise`, …) |
 | `#/settings` | S11 Settings | |
+| `#/help` | Help (board TA-23): shortcuts, status words, about | |
 | `#/settings/tracking` | S14 What to track | `/add-agent`, `/add-project`, `/agent/<id>` exist today; keep |
 | anything else, or a missing skill | S13 Not found | Missing skill: "There's no skill called …" + close-name suggestions |
 
@@ -150,7 +152,7 @@ match wins:
 | 3 | `unreadable` (Can't read) | The copy exists but cannot be read as text: broken link, unaddressable name, invalid UTF-8, read error (today's `BROKEN_WHY` cases) |
 | 4 | `version-1` / `version-2` | The readable copies split evenly between two `content_hash` values (no majority) and this copy holds the first / second |
 | 5 | `different` | A majority `content_hash` exists among readable copies in tracked places and this copy differs from it |
-| 6 | `off` | The file is switched off by Jackfield (`SKILL.md.disabled`) |
+| 6 | `off` | The file is switched off by Sneck (`SKILL.md.disabled`) |
 | 7 | `settings` (Off in settings) | Switched on, and the files declare it disabled (`disabled`, Claude Code’s `off`, OpenCode’s `deny`). A resolved `observed_setting` takes precedence over individual declarations. Conflicting OpenCode declarations are Unknown because cross-file merging is unverified. |
 | 8 | `unknown` | Switched on, but a settings source for this agent exists and could not be read or parsed (`status` not `ok`/`missing`/`unobserved`) |
 | 9 | `on` | Everything above was checked and passed |

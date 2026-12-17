@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import time
 from pathlib import Path, PurePosixPath
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urljoin
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -61,7 +62,7 @@ REGISTRY_REVIEW_DIRNAME = "registry-reviews"
 
 AUTH_REQUIRED_NOTE = (
     "this registry route now requires a skills.sh project token "
-    "(JACKFIELD_REGISTRY_TOKEN or VERCEL_OIDC_TOKEN); a binary cannot "
+    "(SNECK_REGISTRY_TOKEN or VERCEL_OIDC_TOKEN); a binary cannot "
     "mint one. The public catalog is still available -- use 'search' or "
     "'fetch', which need no token."
 )
@@ -91,7 +92,7 @@ def _bounded_text(value: object, label: str, limit: int = MAX_QUERY_LENGTH) -> s
     return value
 
 
-def _cache_ttl(headers: object, default: int) -> int:
+def _cache_ttl(headers: Any, default: int) -> int:
     value = ""
     if headers is not None:
         try:
@@ -276,7 +277,7 @@ def _validate_review(value: object) -> dict:
     review_id = value.get("review_id")
     if not is_valid_review_id(review_id):
         raise RegistryError("registry review id is invalid")
-    if value.get("status") not in {"pending", "committed"}:
+    if value.get("status") not in ("pending", "committed"):
         raise RegistryError("registry review status is invalid")
     expiry = review_expiry(value)
     if expiry is None:
@@ -485,8 +486,8 @@ def _reference(spec: str) -> dict:
         raise RegistryError(str(exc)) from exc
 
 
-# The first set variable wins; SKILLS_MANAGER_REGISTRY_TOKEN is the pre-rename name.
-_TOKEN_VARIABLES = ("JACKFIELD_REGISTRY_TOKEN", "SKILLS_MANAGER_REGISTRY_TOKEN", "VERCEL_OIDC_TOKEN")
+# The first set variable wins; JACKFIELD_ and SKILLS_MANAGER_REGISTRY_TOKEN are earlier names.
+_TOKEN_VARIABLES = ("SNECK_REGISTRY_TOKEN", "JACKFIELD_REGISTRY_TOKEN", "SKILLS_MANAGER_REGISTRY_TOKEN", "VERCEL_OIDC_TOKEN")
 
 
 def _env_token() -> str | None:
@@ -622,7 +623,7 @@ class RegistryClient:
             expires = cached.get("expires_epoch")
             if isinstance(expires, (int, float)) and expires > now:
                 return cached["payload"], {"cache_state": "fresh", "stale": False, "url": url}
-        headers = {"Accept": "application/json", "User-Agent": "jackfield/registry"}
+        headers = {"Accept": "application/json", "User-Agent": "sneck/registry"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         request = Request(url, headers=headers, method="GET")
@@ -778,6 +779,7 @@ class RegistryClient:
 def materialize_snapshot(snapshot: dict, staging_dir: str | Path) -> Path:
     normalized = validate_snapshot(snapshot)
     root = Path(staging_dir).expanduser()
+    published = False
     reject_registry_symlink_ancestors(root)
     if root.exists() and root.is_symlink():
         raise RegistryError("staging directory cannot be a symlink")
@@ -812,7 +814,7 @@ def materialize_snapshot(snapshot: dict, staging_dir: str | Path) -> Path:
             os.replace(root, backup)
         try:
             os.replace(temporary, root)
-            temporary = None
+            published = True
         except OSError:
             if backup is not None and not root.exists():
                 os.replace(backup, root)
@@ -824,7 +826,7 @@ def materialize_snapshot(snapshot: dict, staging_dir: str | Path) -> Path:
     except OSError as exc:
         raise RegistryError(f"could not atomically materialize snapshot: {exc}") from exc
     finally:
-        if temporary is not None:
+        if not published:
             shutil.rmtree(temporary, ignore_errors=True)
     return root
 

@@ -37,7 +37,7 @@ tests. Screen detail: @docs/redesign-build/05-screens.md. Tests:
 | # | Task | Files | Size |
 |---|---|---|---|
 | 0.1 | Re-check the 2026-11-24 High findings that are **not** UI-only on current `main` (History "No recorded changes" after a save; "Turned off 0" count; Contradiction check missing tabs vs spaces; AI "Connected" beside a refused connection). Fix the backend/model ones now; list the UI-only ones against the screen that fixes them | as found | M |
-| 0.2 | Copy DS v13 `tokens.json` → `design/tokens.json` (name "Jackfield"); write `tools/gen_tokens.py`; generate `skillsmgr/webui/tokens.css` | new | S |
+| 0.2 | Copy DS v13 `tokens.json` → `design/tokens.json` (name "Sneck"); write `tools/gen_tokens.py`; generate `skillsmgr/webui/tokens.css` | new | S |
 | 0.3 | Copy `bundle.css` → `skillsmgr/webui/system.css`; verify every agent-mark data URI and the `--ink-2, var(--ink2)` fallback; add `layout.css` skeleton | new | S |
 | 0.4 | Alias every old custom property to its new token (`/* alias: remove in phase 7 */`) so all current screens switch palette at once; remove green (`ok`) as a meaning | `styles.css`, `tools.css` | M |
 | 0.5 | Fonts: OFL licence file, Mono latin-ext `@font-face`, `unicode-range` everywhere | `tokens.css` (generated faces), `static/fonts/` | S |
@@ -54,7 +54,7 @@ gates green; no undeclared `var()`; the old teal and bone appear nowhere.
 | # | Task | Files | Size |
 |---|---|---|---|
 | 1.1 | `router.js`: routes and legacy redirects (table in 04); titles; Not found for unknown routes | `router.js`, `app.js` | M |
-| 1.2 | `state.js` skeleton: move load/refresh/toast/undo out of `app.js`; `Jackfield.register` for components | `state.js`, `app.js` | L |
+| 1.2 | `state.js` skeleton: move load/refresh/toast/undo out of `app.js`; `Sneck.register` for components | `state.js`, `app.js` | L |
 | 1.3 | `jf-nav` desktop header with four places, attention count, search field, theme, help; phone header + `sm-tabs` | `ui-core.js`, `index.html`, `layout.css` | M |
 | 1.4 | `jf-undo-bar` (restyled toast; stays on its page; replaced by a newer change) | `ui-core.js` | S |
 | 1.5 | `jf-notice`, `jf-title-row` + breadcrumb, `jf-empty`, `jf-placeholder`, `jf-sheet`, `jf-menu` | `ui-core.js` | M |
@@ -145,7 +145,7 @@ undeclared tokens, docs gate green.
 | 8.2 | Accessibility pass: keyboard-only through F1–F9 and T1–T9; screen reader spot checks (Orca on Linux, as in earlier release evidence); contrast from the gate | M |
 | 8.3 | Visual check of every screen against its light and dark board at 1440 / 1280 / 1920 / 390 | M |
 | 8.4 | Maintainer's own 20-minute test of five everyday tasks (requirements A14) | maintainer |
-| 8.5 | `/ux-review`, then `/launch` (release gates in `task.md` still apply: PyPI as `jackfield`, trusted publisher) | — |
+| 8.5 | `/ux-review`, then `/launch` (release gates in `task.md` still apply: PyPI as `sneck`, trusted publisher) | — |
 
 ## Order and parallelism
 

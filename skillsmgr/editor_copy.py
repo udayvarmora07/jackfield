@@ -49,7 +49,7 @@ def _active_source(scope: scopes.Scope, name: str, expected_path: str) -> Path:
 
 
 def _prepare_source(scope: scopes.Scope, name: str, expected: tuple[str, str],
-                    fields: dict[str, str], prepared: Path) -> str:
+                    fields: dict, prepared: Path) -> str:
     source = _active_source(scope, name, expected[0])
     with _mutation_lock(scope, source):
         _active_source(scope, name, expected[0])

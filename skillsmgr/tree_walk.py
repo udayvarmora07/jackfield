@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 from pathlib import Path
 
 
-def sorted_tree(root: Path, key: Callable[[Path], object],
+def sorted_tree(root: Path, key: Callable[[Path], Any],
                 keep: Callable[[Path], bool]) -> list[Path]:
     """Entries under *root* passing *keep*, ordered by *key*.
 

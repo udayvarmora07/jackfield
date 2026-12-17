@@ -113,6 +113,10 @@ def _number(value: object) -> float | int | None:
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def _object(value: object) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
 def _child_env(llm: bool) -> dict:
     names = _BASE_ENV + (_LLM_ENV if llm else ())
     return {name: os.environ[name] for name in names if name in os.environ}
@@ -139,11 +143,11 @@ def _terminate(process: subprocess.Popen) -> None:
 
 
 def _run(argv: list[str], *, llm: bool, cwd: Path, stderr_path: Path, timeout: float) -> int | None:
-    extra = {"start_new_session": True} if os.name != "nt" else {}
     with open(stderr_path, "wb") as stderr:
         process = subprocess.Popen(  # nosec B603 - trusted absolute path, argv list, no shell
             argv, cwd=cwd, env=_child_env(llm), stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=stderr, **extra,
+            stdout=subprocess.DEVNULL, stderr=stderr,
+            start_new_session=os.name != "nt",
         )
         try:
             return process.wait(timeout=timeout)
@@ -169,27 +173,23 @@ def _load_report(path: Path) -> dict | None:
 
 
 def _finding(issue: dict) -> dict:
-    location = issue.get("location") if isinstance(issue.get("location"), dict) else {}
-    evidence = issue.get("evidence") if isinstance(issue.get("evidence"), dict) else {}
-    tags = issue.get("tags") if isinstance(issue.get("tags"), list) else []
-    finding = {key: _text(issue.get(key)) for key in _ISSUE_TEXT}
+    location, evidence = _object(issue.get("location")), _object(issue.get("evidence"))
+    tags = issue.get("tags")
+    finding: dict = {key: _text(issue.get(key)) for key in _ISSUE_TEXT}
     finding.update({
         "confidence": _number(issue.get("confidence")),
         "file": _text(location.get("file")),
         "line": _number(location.get("start_line")),
         "llm_review": _text(evidence.get("llm_review_outcome")),
-        "llm_unconfirmed": "llm-unconfirmed" in tags,
+        "llm_unconfirmed": isinstance(tags, list) and "llm-unconfirmed" in tags,
     })
     return finding
 
 
 def _summarise(report: dict, result: dict) -> dict:
-    risk = report.get("risk_assessment") if isinstance(report.get("risk_assessment"), dict) else {}
-    meta = report.get("metadata") if isinstance(report.get("metadata"), dict) else {}
-    completeness = report.get("analysis_completeness")
-    completeness = completeness if isinstance(completeness, dict) else {}
-    provenance = meta.get("llm_provenance") if isinstance(meta.get("llm_provenance"), dict) else {}
-    provider = provenance.get("provider") if isinstance(provenance.get("provider"), dict) else {}
+    risk, meta = _object(report.get("risk_assessment")), _object(report.get("metadata"))
+    completeness = _object(report.get("analysis_completeness"))
+    provider = _object(_object(meta.get("llm_provenance")).get("provider"))
     issues = [item for item in report.get("issues") or [] if isinstance(item, dict)]
     result.update({
         "version": _text(meta.get("skillspector_version")),

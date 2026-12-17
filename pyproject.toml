@@ -20,16 +20,16 @@ extend-exclude = ["designs/generator-round-7"]
 select = ["F"]
 
 [project]
-# The distribution keeps its published name until the release that moves it to
-# `jackfield` on PyPI (installers, upgrade checks and trusted publishing switch together).
+# The distribution keeps its published name until the maintainer decides whether and when to
+# move it on PyPI (installers, upgrade checks and trusted publishing would switch together).
 name = "skill-control-plane"
 version = "1.1.0"
-description = "Jackfield: a local control plane for the skills AI coding agents load; manage SKILL.md across agents from one CLI + web UI"
+description = "Sneck: a local control plane for the skills AI coding agents load; manage SKILL.md across agents from one CLI + web UI"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "Jackfield contributors" }]
+authors = [{ name = "Sneck contributors" }]
 keywords = ["ai-agents", "agent-skills", "skill-management", "cli", "claude-code", "cursor", "opencode"]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -53,8 +53,9 @@ Documentation = "https://github.com/udayvarmora07/jackfield#readme"
 Changelog = "https://github.com/udayvarmora07/jackfield/blob/main/CHANGELOG.md"
 
 [project.scripts]
+sneck = "skillsmgr.cli:main"
+# Earlier command names, kept as aliases so existing scripts and habits keep working.
 jackfield = "skillsmgr.cli:main"
-# Pre-rename command, kept as an alias so existing scripts and habits keep working.
 skills-mgr = "skillsmgr.cli:main"
 
 [tool.setuptools.packages.find]

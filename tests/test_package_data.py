@@ -51,7 +51,8 @@ class PackageDataArchiveTests(unittest.TestCase):
     def _members(self) -> dict[str, bytes]:
         expected = check_package_data.expected_webui_members()
         members = {name: (_VENDORED_VUE if name == check_package_data.VUE_MEMBER else b"asset") for name in expected}
-        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES):
+        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES,
+                     check_package_data.LUCIDE_NOTICES):
             members[name] = (_REPO_ROOT / name).read_bytes()
         for name in ("skills-mgr.bash", "_skills-mgr"):
             path = _REPO_ROOT / "skillsmgr" / "completions" / name
@@ -108,6 +109,26 @@ class PackageDataArchiveTests(unittest.TestCase):
         self.assertGreaterEqual(len(members), 1)
         self.assertIn("skillsmgr/webui/index.html", members)
 
+    def test_wheel_rejects_missing_or_altered_lucide_notice(self):
+        """The icon shapes in the web UI are Lucide's (ISC): the notice must ship, byte for byte."""
+        notice = check_package_data.LUCIDE_NOTICES
+        with tempfile.TemporaryDirectory() as temp:
+            members = self._wheel_members()
+            members[notice] = b"altered"
+            with self.assertRaisesRegex(AssertionError, "Lucide license"):
+                check_package_data.inspect_archive(self._write_wheel(Path(temp), members))
+            members = self._wheel_members()
+            del members[notice]  # a missing file is caught first, by the member-set check
+            with self.assertRaisesRegex(AssertionError, "package-data mismatch.*lucide-LICENSE"):
+                check_package_data.inspect_archive(self._write_wheel(Path(temp), members))
+
+    def test_shipped_lucide_notice_is_the_one_in_the_icon_kit(self):
+        shipped = (_REPO_ROOT / check_package_data.LUCIDE_NOTICES).read_bytes()
+        kit = _REPO_ROOT / "branding" / "sneck" / "icons" / "lucide" / "LICENSE"
+        if kit.is_file():  # the kit is not part of a packaged source tree
+            self.assertEqual(shipped, kit.read_bytes())
+        self.assertIn(b"ISC License", shipped)
+
     def test_wheel_rejects_altered_markdown_vendor_files(self):
         with tempfile.TemporaryDirectory() as temp:
             for member in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES):
@@ -118,7 +139,7 @@ class PackageDataArchiveTests(unittest.TestCase):
 
     # -- packaged example skills (audit A8) ---------------------------------
     #
-    # `examples/jackfield-management/SKILL.md` is the only artifact that
+    # `examples/sneck-management/SKILL.md` is the only artifact that
     # lets an AI agent drive this tool safely.  Before this contract existed the
     # gate was green on artifacts that silently dropped it, so an installed
     # distribution had no agent entry point at all.
@@ -127,7 +148,7 @@ class PackageDataArchiveTests(unittest.TestCase):
         members = check_package_data.expected_example_members()
         self.assertEqual(members, tuple(sorted(members)))
         self.assertTrue(members, "the gate needs at least one packaged example to assert")
-        self.assertIn("skillsmgr/examples/jackfield-management/SKILL.md", members)
+        self.assertIn("skillsmgr/examples/sneck-management/SKILL.md", members)
 
     def test_wheel_and_sdist_carry_the_exact_example_member_set_offline(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -158,7 +179,7 @@ class PackageDataArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             members = self._wheel_members()
-            name = "skillsmgr/examples/jackfield-management/SKILL.md"
+            name = "skillsmgr/examples/sneck-management/SKILL.md"
             original = members[name]
             self.assertIn(b"Manual opt-in installation", original)
             members[name] = original.replace(b"Manual opt-in installation", b"Tampered")
@@ -167,10 +188,10 @@ class PackageDataArchiveTests(unittest.TestCase):
                 check_package_data.inspect_archive(wheel)
 
     def test_example_document_must_be_a_loadable_skill_named_after_its_directory(self):
-        shipped = self._example_members()["skillsmgr/examples/jackfield-management/SKILL.md"]
+        shipped = self._example_members()["skillsmgr/examples/sneck-management/SKILL.md"]
         self.assertIsNone(
             check_package_data.example_document_error(
-                "skillsmgr/examples/jackfield-management/SKILL.md", shipped
+                "skillsmgr/examples/sneck-management/SKILL.md", shipped
             )
         )
         with self.subTest("not utf-8"):
@@ -195,8 +216,10 @@ class PackageDataArchiveTests(unittest.TestCase):
         # install proves an installed distribution actually exposes them. The
         # probe path is package-relative, because `skillsmgr.__file__` already
         # resolves to the installed package directory.
-        self.assertIn("examples/jackfield-management/SKILL.md", check_package_data.INSTALL_PROBE)
+        self.assertIn("examples/sneck-management/SKILL.md", check_package_data.INSTALL_PROBE)
         self.assertIn("webui/static/vendor/vue.global.prod.js", check_package_data.INSTALL_PROBE)
+        for icon in ("favicon.svg", "favicon.ico", "apple-touch-icon.png"):
+            self.assertIn(icon, check_package_data.INSTALL_PROBE)
 
     def test_forbidden_members_are_still_rejected(self):
         forbidden = {

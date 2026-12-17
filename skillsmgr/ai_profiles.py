@@ -60,7 +60,7 @@ def _open_project(project: Path, roots: list[Path]) -> int:
 
 
 def _entry_names(fd: int, state: dict) -> list[str]:
-    names = []
+    names: list = []
     with os.scandir(fd) as entries:
         for entry in entries:
             if len(names) >= MAX_PER_DIR or state['entries_scanned'] + len(names) >= MAX_ENTRIES:
@@ -110,8 +110,8 @@ def _walk(fd: int, depth: int, state: dict) -> None:
 
 
 def _signals(project: Path, roots: list[Path]) -> dict:
-    state = {'extensions': {}, 'manifests': set(), 'top_level_dirs': [],
-             'entries_scanned': 0, 'truncated': False}
+    state: dict = {'extensions': {}, 'manifests': set(), 'top_level_dirs': [],
+                   'entries_scanned': 0, 'truncated': False}
     fd = _open_project(project, roots)
     try:
         try:
@@ -142,7 +142,7 @@ def _usable_record(record: dict) -> bool:
         return False
 
 
-def _skills(data_dir: Path, scope: str) -> list[dict]:
+def _skills(data_dir: Path, scope: object) -> list[dict]:
     if not isinstance(scope, str) or not scope or scope == 'all':
         raise AiError('choose one agent scope', 'ai-input')
     try:
@@ -165,7 +165,7 @@ def _skills(data_dir: Path, scope: str) -> list[dict]:
     return skills
 
 
-def _profile(answer, scope: str, skills: list[dict]) -> tuple[dict, int]:
+def _profile(answer, scope: object, skills: list[dict]) -> tuple[dict, int]:
     if not isinstance(answer, dict) or not isinstance(answer.get('skills'), list):
         raise AiError('the model did not return a profile with a skills list', 'ai-bad-output', 502)
     selected = answer['skills']
@@ -203,8 +203,8 @@ def suggest_profile(data_dir: Path, payload: dict, *, allowed_roots=None) -> dic
     signals = _signals(project, roots)
     scope = payload.get('scope')
     skills = _skills(Path(data_dir), scope)
-    result = {'kind': 'suggest-profile', 'scope': scope, 'status': 'empty', 'signals': signals,
-              'profile': None, 'dropped_names': 0, 'egress': [], 'run': None}
+    result: dict = {'kind': 'suggest-profile', 'scope': scope, 'status': 'empty', 'signals': signals,
+                    'profile': None, 'dropped_names': 0, 'egress': [], 'run': None}
     if not skills:
         return result
     estimate = estimate_flag(payload)

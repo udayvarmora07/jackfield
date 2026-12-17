@@ -1,4 +1,4 @@
-# Docs Index — Jackfield
+# Docs Index — Sneck
 
 **Version 0.4.10**
 
@@ -8,6 +8,7 @@
 
 | Doc | Covers | Load when |
 |---|---|---|
+| @docs/66-grok-build-and-antigravity-2026-12-13.md | Where Grok Build (formerly Cursor), Antigravity and Gemini CLI load skills now, which copy wins, what is unknown, and the proposed app changes | Before changing the `cursor`, `gemini` or `antigravity` agent rows |
 | @docs/65-feature-audit-2026-12-11.md | Feature audit, recovery regressions, browser and package checks, and remaining acceptance | Before using the audit as acceptance evidence |
 | @docs/62-redesign-review-2026-11-28.md | In-depth review of the Paper build at Phase 5: design fidelity, UX, frontend, backend data safety, process; ranked fix-now and before-launch findings | Before Phase 5–8 fix work or the acceptance `/ux-review` |
 | @docs/61-redesign-build-spec-2026-11-27.md | Build spec for the approved redesign (design system v13, one Skills table, four places): sources, tokens, components, architecture, screens, API mapping, phases 0–8, tests, open questions (detail in `docs/redesign-build/`) | Before any redesign build work in `skillsmgr/webui/` |

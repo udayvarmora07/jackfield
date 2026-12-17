@@ -1,10 +1,10 @@
-# CLI Surface — Jackfield
+# CLI Surface — Sneck
 
 **Version 0.6.0**
 
-**AI manifest**: Authoritative inventory of every command, alias, flag, and exit code of the `jackfield` CLI. Facts verified against the parser/handler modules (`cli_parser.py`, `cli_handlers.py`, `cli_output.py` behind the stable `cli.py` adapter) plus live invocations on 2026-09-22. Usage consent, archive lifecycle and reviewed project changes are CLI-only. See @docs/08-web-ui.md for the shared web surface. Do not add commands or flags without updating this doc and @docs/02-modules.md.
+**AI manifest**: Authoritative inventory of every command, alias, flag, and exit code of the `sneck` CLI. Facts verified against the parser/handler modules (`cli_parser.py`, `cli_handlers.py`, `cli_output.py` behind the stable `cli.py` adapter) plus live invocations on 2026-09-22. Usage consent, archive lifecycle and reviewed project changes are CLI-only. See @docs/08-web-ui.md for the shared web surface. Do not add commands or flags without updating this doc and @docs/02-modules.md.
 
-**[SPEC]** Invocation: `python3 -m skillsmgr` (or `jackfield` once installed). argparse `prog="jackfield"`. Command count: **33 top-level commands + 28 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 64 invocable names**. The `gui` alias is a pure alias of `webui` (the GTK GUI is gone).
+**[SPEC]** Invocation: `python3 -m skillsmgr` (or `sneck` once installed; `jackfield` and `skills-mgr` are console-script aliases of the same entry point, not separate commands). argparse `prog="sneck"`. Command count: **33 top-level commands + 28 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 64 invocable names**. The `gui` alias is a pure alias of `webui` (the GTK GUI is gone).
 
 ## Usage, lifecycle and project controls
 
@@ -164,7 +164,7 @@ or mutating the data directory.
 
 - `--color` — force color output.
 - `--no-color` — disable color output. The default is automatic terminal detection.
-- `--scope SCOPE` — scope selector on `list`, `view`, `search`, `doctor`, `stats`. Values: `global` (default; the Store + DB), `all` (aggregate commands only; `view` requires one scope), an agent scope ID (`claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `commandcode`, `agents`), or a discovered project scope. `agents` uses the shared `~/.agents/skills` root.
+- `--scope SCOPE` — scope selector on `list`, `view`, `search`, `doctor`, `stats`. Values: `global` (default; the Store + DB), `all` (aggregate commands only; `view` requires one scope), an agent scope ID (`claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`), or a discovered project scope. `agents` uses the shared `~/.agents/skills` root.
 - Existing `.gemini/skills` and `.commandcode/skills` folders in the current project appear as `project-gemini` and `project-commandcode`. Gemini inventory reads skills in immediate child folders. Command Code inventory also reads grouped skills, stopping at the first active or disabled skill document in each branch of the tree. For a Gemini `SKILL.md` directly in a Gemini or shared skills root, `doctor --explain gemini` reports a read-only file observation. Archive preview marks that root's managed inventory partial.
 
 **[NOTE]** The scope flag is a **per-command flag**, not a global flag — each scope-aware command declares its own `--scope`. `tokens` and `install` also accept `--scope` with their own semantics (see below).
@@ -343,7 +343,7 @@ Search with scoring (see @docs/02-modules.md); `--limit` caps results. `--scope 
 Import a `.tar.gz`/`.tgz`/`.tar` or `.zip` archive of skills into the global
 store. Content is sniffed rather than trusted from the filename. Tar and ZIP
 imports enforce resource budgets, reject traversal/Windows/special members, and
-use a strict versioned `jackfield` manifest contract; `--force` overwrites
+use a strict versioned manifest contract (its `app` field stays `skills-mgr`, so backups made under every earlier name import); `--force` overwrites
 existing names with staged per-skill recovery.
 `--full` restores trash, templates and catalog metadata from a full export.
 It checks any recorded skill checksums before changing the library or its
@@ -401,7 +401,10 @@ stays `unresolved`. Consumers with a recorded precedence row: `commandcode`
 (six-way order), `codex` (explicit no-merge, so no winner is elected),
 `claude-code` (personal > project for the conflict pair, with nested copies
 reported under `also_loads` because they both load), `gemini` (built-in <
-extension < user < workspace, same-tier ties reported as `ambiguous`),
+extension < user < workspace; at the same level `.agents/skills` beats
+`.gemini/skills`), `antigravity` (project > `~/.gemini/config/skills`; a copy in
+`~/.gemini/skills`, which only its terminal reads, or a clash between the project and
+`~/.agents/skills` is `ambiguous`),
 `opencode` (built-in < `.claude/skills` < `.agents/skills` <
 `~/.config/opencode/skills` < project `.opencode/skills` < explicit `skills`
 config; the config tier is unobservable here, so a lower win is provisional),
@@ -500,7 +503,7 @@ readable skills that exist in `~/.agents/skills` but have no copy or link in
 `~/.agents/skills` (@docs/34-agent-skill-loading-research-2026-11-07.md), so it
 does not load them. The section carries the cited source, up to 50 names with
 home-redacted paths plus `missing_total`/`omitted`, and two remedies. One is
-the existing `jackfield sync <name> --from agents --to claude-code` copy. The
+the existing `sneck sync <name> --from agents --to claude-code` copy. The
 other is a manual link, with the caveat that anthropics/claude-code #14836
 reports symlinked skill folders as unreliable. It needs `--scope all`; any
 other scope reports `state: unavailable`, and a scan that hit the instance limit
@@ -529,10 +532,13 @@ manual byte recovery from that file; text restore refuses to rewrite it
 lossily. Sync copies the source enabled/disabled state. Failed backup cleanup
 leaves the installed copy intact and retains `.NAME.skillsmgr-backup` for
 manual review; another sync refuses to discard that backup.
+A target that is damaged, busy or unsafe is left unchanged and listed under
+`skipped` with the reason; the other targets still sync. The command fails only
+when no target was synced.
 
 ### `scopes [--json] [--no-tokens]`
 List known skill scopes and their counts (id, label, path, kind, exists, count, tokens). `--no-tokens` omits token totals from both text and JSON output; document
-scanning and estimation still occur. Scope ids: `global`, `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `commandcode`, `agents`, plus project-local scopes when present.
+scanning and estimation still occur. Scope ids: `global`, `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`, plus project-local scopes when present.
 
 ### `tokens [NAME] [--scope SCOPE] [--text TEXT] [--window WINDOW] [--json]`
 Estimate token/context usage. `NAME` = a skill; omit to aggregate over `--scope` (default `all`). `--text` estimates raw text instead (`@path` reads a UTF-8 file; missing, unreadable or undecodable paths are errors). `--window` selects the context window (claude 1M, claude-haiku 200k, gpt-5.6 1.05M, gpt-5 400k, gpt-4o 128k, gemini 1M, gemini-2m 2M). Uses tiktoken when installed, else chars/4 heuristic.
@@ -570,7 +576,7 @@ remain public, and this client depends only on those:
 `--search` normalizes the public envelope into the same listing shape every
 caller reads, applies the requested `limit` itself, and reports `truncated`
 when the route returned more than asked for. `--browse`/`--curated` still work
-with `JACKFIELD_REGISTRY_TOKEN` or `VERCEL_OIDC_TOKEN` (never persisted);
+with `SNECK_REGISTRY_TOKEN` (or the earlier `JACKFIELD_REGISTRY_TOKEN`) or `VERCEL_OIDC_TOKEN` (never persisted);
 without one they fail with a message naming the token **and** the public
 alternative, rather than an opaque `HTTP 401`.
 

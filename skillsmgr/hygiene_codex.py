@@ -85,7 +85,7 @@ def _codex_budget(window: str, home=None) -> dict:
         basis = (f"2% of an assumed {_CODEX_DEFAULT_WINDOW} context window "
                  f"(the report window '{window}' is not a Codex model)")
         window = _CODEX_DEFAULT_WINDOW
-    tokens = WINDOWS[window] * _CODEX_LISTING_PERCENT // 100
+    tokens: int | None = WINDOWS[window] * _CODEX_LISTING_PERCENT // 100
     config = native_state.observe_codex_listing(home=home)
     if config['status'] not in ('ok', 'missing'):
         tokens = None
@@ -159,7 +159,7 @@ def _codex_unknown_reason(reason: object) -> str:
 def _codex_unknown_metadata_block(unknown: list[tuple], missing_metadata: int) -> dict:
     reason_counts = {"linked": 0, "non_regular": 0, "oversized": 0,
                      "undecodable": 0, "unrecognized_value": 0, "unreadable": 0}
-    unknown_names = []
+    unknown_names: list[str] = []
     for record, reason in unknown:
         reason_counts[_codex_unknown_reason(reason)] += 1
         if len(unknown_names) < MAX_BRIDGE_NAMES:

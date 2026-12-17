@@ -8,15 +8,22 @@ the logo, the status vocabulary and voice. Values are copied from the DS
 artifact's `project/tokens.json` and `README.md` on 2026-11-27. Component
 anatomy is in @docs/redesign-build/03-components.md.
 
+**[SPEC] Where the design truth lives (2026-12-13).** The design system artifact, the
+current boards (`designs/current-boards.json`), `design/tokens.json`, `branding/sneck/kit`
+and `branding/sneck/icons` are the source for the build; the board wins over the app.
+Agents show their makers' own icons and every other icon is Lucide 1.91.0 (decided 2026-12-13). The app's remaining
+differences are listed in `designs/SYNC-2026-12-13.md` §2, and
+`python3 tools/check_design_match.py` names them on every run.
+
 ## Files the build adds or replaces
 
 **[SPEC]**
 
 | File | Role | Source |
 |---|---|---|
-| `design/tokens.json` | Token source of truth in the repo (not shipped) | DS artifact `project/tokens.json`, `name` changed to `"Jackfield"` |
+| `design/tokens.json` | Token source of truth in the repo (not shipped) | DS artifact `project/tokens.json`, `name` changed to `"Sneck"` |
 | `tools/gen_tokens.py` | Stdlib script: `tokens.json` → `tokens.css` | New |
-| `skillsmgr/webui/tokens.css` | Generated custom properties, light on `:root`, dark on `[data-theme="dark"]`, and the `@font-face` rules | Generated, committed, line 1 `/* Jackfield — generated from design/tokens.json; do not edit */` |
+| `skillsmgr/webui/tokens.css` | Generated custom properties, light on `:root`, dark on `[data-theme="dark"]`, and the `@font-face` rules | Generated, committed, line 1 `/* Sneck — generated from design/tokens.json; do not edit */` |
 | `skillsmgr/webui/system.css` | The `sm-*` component classes | DS artifact `project/components/bundle.css` (30,447 bytes, sha256 `7d5905e5…`) |
 | `skillsmgr/webui/layout.css` | Page grid, header, title rows, page widths, breakpoints | New, reads tokens only |
 | `skillsmgr/webui/styles.css`, `skillsmgr/webui/tools.css` | Live screen and tool rules using canonical tokens | Phase 7 removes unused rules and migration aliases |
@@ -46,9 +53,9 @@ the gate). `mark-faint` is for shapes only.
 | `mute` | `#666660` | `#B0B0A9` | Descriptions, counts, captions, Off words |
 | `text-faint` | `#6E6E67` | `#9A9A93` | Paths, Not here; lowest grey allowed for text |
 | `mark-faint` | `#9A9A93` | `#77776F` | Off ring, Not here dash. **Never text** |
-| `accent` | `#2D58D0` | `#8CAEFF` | The one signal: primary action, On mark, links, focus ring, selected square |
-| `on-accent` | `#FFFFFF` | `#0C1430` | Text on accent |
-| `accent-soft` | `#EDF1FC` | `#1C2540` | Selected square, pressed toggle, tip and refresh banners |
+| `accent` | `#205684` | `#98C3EC` | The one signal: primary action, On mark, links, focus ring, selected square |
+| `on-accent` | `#FFFFFF` | `#0A1F2E` | Text on accent |
+| `accent-soft` | `#E9F1F9` | `#1F2D3A` | Selected square, pressed toggle, tip and refresh banners |
 | `warn` | `#8A4700` | `#F2B866` | Different text, attention banner title |
 | `warn-mark` | `#C06A00` | `#F2A33C` | Different / Version diamonds only |
 | `warn-soft` | `#FFF7EC` | `#241B10` | Attention banner ground; `is-camp` squares |
@@ -165,41 +172,57 @@ mechanism, align the set to the DS list:
 - Everyday verbs (Turn off, Compare, Save, Create, Cancel, Skip), desktop
   navigation and headings stay text-only.
 
-## Agent marks
+## Agent icons
 
-**[SPEC]** One colour (`ink-2`), drawn by CSS mask from data URIs in
-`system.css` (`span.sm-ag[data-a]` 20px tile, `span.agm[data-a]` 14px bare
-mark). Decorative (`aria-hidden="true"`); the place name always sits beside
-them; the two-letter monogram stays as fallback text.
+**[SPEC]** Decided 2026-12-13. Each agent shows its maker's own current icon, whole and in its own colours, at 20px
+or larger, with no tint, mask, tile or border (`span.sm-ag[data-a]` and `span.agm[data-a]` both draw it at 20px).
+The old rule "one colour (`ink-2`), never brand colours" is withdrawn. Decorative (`aria-hidden="true"`); the place
+name always sits beside them; the two-letter monogram stays as fallback text. Files and sources:
+`branding/sneck/icons/agents` and its README; the CSS is `branding/sneck/icons/agent-marks.css`. OpenCode and Cursor
+have a light and a dark file. Never in the Sneck logo, a favicon or marketing art. Help and the README say: "Agent
+names and logos belong to their owners. Sneck is not made or endorsed by them." Permission from the makers is still
+to be asked before release.
 
-| Place | `data-a` | Mark | Source |
-|---|---|---|---|
-| Claude Code | `CC` | Claude logo | simple-icons 16.36.0 |
-| Codex | `CX` | Neutral terminal | Drawn (OpenAI asked icon sets to drop its logo; decisions row 45) |
-| OpenCode | `OC` | OpenCode logo | simple-icons 16.36.0 |
-| Cursor | `Cursor` | Cursor logo | simple-icons 16.26.0 (DS README) |
-| Gemini | `Gemini` | Gemini logo | simple-icons 16.26.0 (DS README) |
-| Command Code | `Command Code` | Neutral command glyph | Drawn (no logo source found) |
-| Shared folder | `SH` | Folder | Drawn |
-| This project / project folders | `PJ` | Code brackets | Drawn |
-| Custom agent | `Custom agent` | Dashed square | Drawn |
+| Place | `data-a` | Shows |
+|---|---|---|
+| Claude Code | `CC` | Anthropic's icon |
+| Codex | `CX` | OpenAI's Codex icon |
+| OpenCode | `OC` | OpenCode's own (light and dark) |
+| Cursor | `Cursor` | Cursor's own (light and dark) |
+| Gemini | `Gemini` | Gemini CLI's own |
+| Command Code | `Command Code` | Command Code's own |
+| Shared folder | `SH` | Lucide `folder`, in the small tile |
+| This project / project folders | `PJ` | Lucide `folder-git-2`, in the small tile |
+| Custom agent | `Custom agent` | Lucide `square-dashed`, in the small tile |
+
+**[SPEC]** Every other icon is Lucide 1.91.0 (ISC), copied exactly from `branding/sneck/icons/lucide` and drawn with
+a 1.5px line; never drawn, traced, recoloured or edited. The earlier sections of this file that name drawn or
+Tabler icons are superseded by this one.
 
 **[SPEC]** Today `model.js` `AGENT_ICONS` holds vendored marks; phase 0
 replaces them with the `system.css` mask rules so there is one mark source. The
 mapping from scope id to `data-a` lives in one table in `model.js`
 (`claude-code→CC`, `codex→CX`, `opencode→OC`, `cursor→Cursor`, `gemini→Gemini`,
 `commandcode→Command Code`, `agents→SH`, `project-*→PJ`, `custom-*→Custom agent`).
-Never brand colours (Claude's orange is ΔE 8 from the Different diamond).
-Brand-guideline review before release is open question Q6.
+Permission from the makers is still open (Q6) and is the owner's to ask before release.
 
 ## Logo
 
-**[SPEC]** Use the files in `branding/jackfield/kit/svg/` (the DS Logos group is
-a copy): horizontal lockup in the header (30px tall, 125px wide desktop; 29px /
-121px phone), the symbol below 120px wide, the small symbol below 24px; the
-`-dark` cuts on dark grounds (inline both, let `[data-theme]` pick, `.jf-l` /
-`.jf-d`). Never retype the wordmark, recolour it, or light more than one cell
-blue. Full rules: `branding/jackfield/kit/GUIDELINES.md`.
+**[SPEC]** Sneck (chosen 2026-12-12): the letter n drawn as a door with a face. Eyes open means on, eyes
+closed means off. Use the files in `branding/sneck/kit/` (rules: `branding/sneck/kit/GUIDELINES.md`).
+
+- **Header:** the wordmark (`svg/sneck-wordmark.svg`) inline, filled with `currentColor` so it takes the theme's
+  `ink`, 30px tall (111px wide on a phone). The eyes are real holes in the n, so the page shows through. Below
+  601px wide, and between 601px and 740px, the small symbol replaces the word.
+- **Awake and asleep tiles:** the awake tile marks the first-launch card ("Welcome to Sneck"); the asleep tile
+  sits beside "Trash is empty". Both are inline `<symbol>`s in `index.html`, used with `<use>`. They are
+  decoration beside words, never a status.
+- **Never** put the face on the status squares: every status keeps its dot and its word. Never retype or recolour
+  the wordmark, and never add shadows, gradients or outlines.
+- **Colour:** Cottage blue `#7BA7C9` is for the icon tile and large fields only (2.6 to 1 on white, so never text
+  or thin lines). The app's blue for marks, links and buttons is the deeper `accent` above. Values:
+  `branding/sneck/kit/colours.json`.
+- `skillsmgr/webui/logo.svg` is the theme-following wordmark and `favicon.svg` is the small tile.
 
 ## Status vocabulary
 

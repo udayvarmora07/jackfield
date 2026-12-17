@@ -187,6 +187,14 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("'wcag22aa'", suite)
         self.assertIn("assert.deepEqual(found, [], 'axe-core violations", suite)
 
+    def test_firefox_runs_the_same_suite_weekly_and_when_e2e_tooling_changes(self):
+        text = _workflow_text("firefox-e2e.yml")
+        self.assertRegex(text, r"(?m)^  schedule:\n    - cron: ")
+        self.assertIn("      - tools/e2e_v2/**", text)
+        self.assertIn("npm ci --ignore-scripts", text)
+        self.assertIn("playwright install --with-deps firefox", text)
+        self.assertIn("tools/e2e_v2/run.py --browser firefox", text)
+
     def test_ci_browser_job_runs_harness_and_both_frontend_syntax_checks(self):
         text = _workflow_text("ci.yml")
         browser = text.split("\n  browser:", 1)[1].split("\n  e2e:", 1)[0]
@@ -249,6 +257,18 @@ class CiWorkflowContractTests(unittest.TestCase):
         ids = set(_job_ids(_workflow_text("ci.yml")))
         for expected in ("security-fast", "unit", "adversarial", "package", "docs", "browser", "xplat", "e2e", "http-contracts"):
             self.assertIn(expected, ids, f"CI is missing the {expected!r} job")
+
+    def test_ci_typecheck_job_runs_the_ratchet_from_its_own_lock(self):
+        job = _workflow_text("ci.yml").split("\n  typecheck:\n", 1)[1].split("\n  coverage:\n", 1)[0]
+        self.assertIn("--require-hashes -r requirements-typecheck.txt", job)
+        self.assertIn("tools/typecheck.py'", job)
+        self.assertNotIn("--update", job)
+    def test_ci_perf_gate_compares_pull_requests_with_their_base(self):
+        job = _workflow_text("ci.yml").split("\n  perf-gate:\n", 1)[1].split("\n  coverage:\n", 1)[0]
+        self.assertIn("if: ${{ github.event_name == 'pull_request' }}", job)
+        self.assertIn("fetch-depth: 0", job)
+        self.assertIn("BASE_SHA: ${{ github.event.pull_request.base.sha }}", job)
+        self.assertIn('benchmarks/perf_gate.py --base "$BASE_SHA"', job)
 
     def test_ci_coverage_job_enforces_the_configured_floor(self):
         text = _workflow_text("ci.yml")
@@ -370,7 +390,8 @@ class CrossPlatformContractTests(unittest.TestCase):
             name: (_VENDORED_VUE if name == check_package_data.VUE_MEMBER else b"asset")
             for name in check_package_data.expected_webui_members()
         }
-        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES):
+        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES,
+                     check_package_data.LUCIDE_NOTICES):
             members[name] = (ROOT / name).read_bytes()
         members.update({
             f"skillsmgr/completions/{name}": (ROOT / "skillsmgr" / "completions" / name).read_bytes()
@@ -417,7 +438,8 @@ class CrossPlatformContractTests(unittest.TestCase):
             name: (_VENDORED_VUE if name == check_package_data.VUE_MEMBER else b"asset")
             for name in check_package_data.expected_webui_members()
         }
-        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES):
+        for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES,
+                     check_package_data.LUCIDE_NOTICES):
             members[name] = (ROOT / name).read_bytes()
         members.update({
             f"skillsmgr/completions/{name}": (ROOT / "skillsmgr" / "completions" / name).read_bytes()
@@ -483,6 +505,19 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn("attest-build-provenance", text)
         self.assertIn("test.pypi.org/legacy", text)
 
+    def test_release_writes_attests_and_attaches_an_sbom_outside_dist(self):
+        text = _workflow_text("release.yml")
+        build = text.split("\n  build:\n", 1)[1].split("\n  verify:\n", 1)[0]
+        self.assertLess(build.index("check_package_data.py --dist-dir dist"),
+                        build.index("tools/sbom.py --dist-dir dist --out sbom/"))
+        attest = text.split("\n  attest:\n", 1)[1].split("\n  publish-testpypi:\n", 1)[0]
+        self.assertIn("actions/attest-sbom@", attest)
+        self.assertIn("sbom-path: sbom/skill-control-plane.cdx.json", attest)
+        release = text.split("\n  github-release:\n", 1)[1]
+        self.assertIn("sbom/skill-control-plane.cdx.json", release)
+        # gh-action-pypi-publish uploads every file in dist/.
+        self.assertNotRegex(text, r"--out dist/")
+
     def test_release_verifies_exact_upgrade_on_each_platform_before_attesting(self):
         text = _workflow_text("release.yml")
         verify = text.split("\n  verify:\n", 1)[1].split("\n  attest:\n", 1)[0]
@@ -545,11 +580,11 @@ class ReleaseClaimContractTests(unittest.TestCase):
         self.assertTrue((ROOT / "LICENSE").read_text(encoding="utf-8"))
         self.assertIn("skills-mgr =", pyproject)
         self.assertIn('include = ["skillsmgr*"]', pyproject)
-        self.assertIn('authors = [{ name = "Jackfield contributors" }]', pyproject)
+        self.assertIn('authors = [{ name = "Sneck contributors" }]', pyproject)
         self.assertNotIn('name = "skills-manager"', pyproject.split("[project.urls]", 1)[0])
 
     def test_historical_and_internal_skills_manager_names_are_not_mass_replaced(self):
-        # The Jackfield rename changed the public names only. The
+        # The Sneck rename changed the public names only. The
         # pre-rename library folder, the backup format id, the index filename and
         # the threat-model document keep their names, so existing data, backups
         # and links keep working.

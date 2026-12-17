@@ -1,4 +1,4 @@
-# Pre-Merge Checklist — Jackfield
+# Pre-Merge Checklist — Sneck
 
 **Version 1.1.0**
 

@@ -162,7 +162,8 @@ def _generate(run: AiRun, listing: dict, targets: list[str], near: int) -> list[
     if run.estimate_only:
         return ([{'text': 'x ' * 300, 'expected': n} for n in targets for _ in range(3)]
                 + [{'text': 'x ' * 300, 'expected': None} for _ in range(near)])
-    out, counts = [], {}
+    out: list = []
+    counts: dict = {}
     for item in items(answer, 'prompts'):
         target, text = item.get('skill'), item.get('text')
         if target in targets and usable_prompt(text) and counts.get(target, 0) < 3:
@@ -176,7 +177,7 @@ def _generate(run: AiRun, listing: dict, targets: list[str], near: int) -> list[
 
 
 def _steals(prompts: list[dict], before: dict, after: dict, name: str) -> list[dict]:
-    stolen = {}
+    stolen: dict = {}
     for prompt in prompts:
         old, new = before.get(prompt['id']), after.get(prompt['id'])
         if old and new and old[0] == prompt['expected'] and new[0] == name:
@@ -241,7 +242,7 @@ def draft_skill(data_dir: Path, payload: dict) -> dict:
     run = AiRun(data_dir, 'draft-skill', estimate_only=estimate)
     answer = run.ask_json(_DRAFT_SYSTEM, _draft_request(brief, requested), max_output=MAX_OUTPUT_TOKENS)
     sampled = _sample(listing, brief)
-    result = {'kind': 'draft-skill', 'scope': scope, 'status': 'estimate', 'draft': None,
+    result: dict = {'kind': 'draft-skill', 'scope': scope, 'status': 'estimate', 'draft': None,
               'validation': None, 'verification': None,
               'egress': egress(listing, 3 * (len(sampled) + 2),
                                 ['Your brief and generated draft go to the model for drafting and verification.'], run)}

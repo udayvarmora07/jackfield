@@ -1,4 +1,4 @@
-/* Jackfield frontend domain utilities (no build step). */
+/* Sneck frontend domain utilities (no build step). */
 "use strict";
 
 (function () {

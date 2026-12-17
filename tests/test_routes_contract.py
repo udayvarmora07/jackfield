@@ -46,6 +46,15 @@ console.log(JSON.stringify({{canonical,legacy}}));""")
         for actual, expected in result['legacy']:
             self.assertEqual(actual, expected)
 
+    def test_help_page_route_and_search_entry(self):
+        result = run_js("""
+const route=R.parseRoute('#/help');
+const hit=P.search('help',[],x=>x,[],()=>true).flatMap(group=>group.items||[]).filter(item=>item.path==='#/help');
+console.log(JSON.stringify({route,hit:hit.length}));""")
+        self.assertEqual(result['route']['page'], 'help')
+        self.assertEqual(result['route']['href'], '#/help')
+        self.assertEqual(result['hit'], 1)
+
     def test_aliases_replace_and_preserve_query(self):
         rows = run_js("""
 const cases=['','#/','#/home','#/map','#/inbox','#/recovery','#/tools','#/tools/settings',

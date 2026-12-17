@@ -64,6 +64,7 @@ Jack.register((app) => {
       <div class="trk-peek-head"><logo :agent="mark" size="xs"></logo><h3 tabindex="-1">{{ agent.name }}</h3>
         <button type="button" class="sm-btn sm-btn--quiet" @click="$emit('close')" :aria-label="'Close details for ' + agent.name">Close</button></div>
       <dl>
+        <template v-if="agent.formerly"><dt>Formerly</dt><dd>{{ agent.formerly }}</dd></template>
         <dt>Folder</dt><dd><code translate="no">{{ agent.folder }}</code></dd>
         <template v-if="agent.project_folder"><dt>In projects</dt><dd><code translate="no">{{ agent.project_folder }}</code></dd></template>
         <dt>Skills</dt><dd>{{ status }}</dd>

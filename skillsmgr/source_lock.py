@@ -30,8 +30,9 @@ from .tree_hash import MAX_SOURCE_FILE_BYTES, MAX_SOURCE_FILES, MAX_SOURCE_PATH_
 MAX_DIFF_LINES = 200
 MAX_TOTAL_DIFF_LINES = 1000
 MAX_SOURCE_LOCK_BYTES = 32 * 1024
-_SOURCE_KINDS = frozenset({"local", "git", "archive", "registry"})
-_SOURCE_STATES = frozenset({"local-only", "known-verified", "known-unverified"})
+#: Tuples, not sets: a damaged file can hold an unhashable value here.
+_SOURCE_KINDS = ("local", "git", "archive", "registry")
+_SOURCE_STATES = ("local-only", "known-verified", "known-unverified")
 
 
 class SourceLockError(ValueError):
@@ -64,7 +65,7 @@ def _source_text(value: object, label: str) -> str:
     return value
 
 
-def source_identity(kind: str, value: str, *, revision: str | None = None,
+def source_identity(kind: object, value: object, *, revision: str | None = None,
                     digest: str | None = None) -> dict:
     if kind not in _SOURCE_KINDS:
         raise SourceLockError(f"unsupported source kind {kind!r}")

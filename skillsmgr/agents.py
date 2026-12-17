@@ -16,13 +16,15 @@ class Agent(NamedTuple):
     #: Whether a project discovery scan descends into subfolders.
     recursive: bool = False
     #: Project-relative settings file this tool reads and writes.
-    settings: str | None = None
+    settings: str = ""
     #: User instruction file, relative to the home folder.
     instructions: str | None = None
     #: ``(environment variable, default folder under home)`` for the config root.
     config_root: tuple[str, str] | None = None
     #: Name shown for the agent's own skills folder, and that folder relative to home.
     label: str = ""
+    #: The name the product had before, shown where there is room.
+    formerly: str = ""
     home_skills: str = ""
     #: The skill scope id when it differs from the agent's key.
     scope_id: str | None = None
@@ -42,7 +44,7 @@ AGENTS: dict[str, Agent] = {
         label="Codex", home_skills=".codex/skills"),
     "cursor": Agent(
         reload="startup discovery is documented; refresh behavior is unknown",
-        project_dir=".cursor", recursive=True, label="Cursor", home_skills=".cursor/skills"),
+        project_dir=".cursor", recursive=True, label="Grok Build", formerly="Cursor", home_skills=".cursor/skills"),
     "opencode": Agent(
         reload="runtime loads the winning definition; cross-root refresh is undocumented",
         project_dir=".opencode", recursive=True, settings="opencode.json",
@@ -50,7 +52,10 @@ AGENTS: dict[str, Agent] = {
     "gemini": Agent(
         reload="use /skills reload", project_dir=".gemini",
         settings=".gemini/settings.json", instructions=".gemini/GEMINI.md",
-        label="Gemini", home_skills=".gemini/skills"),
+        label="Gemini CLI", home_skills=".gemini/skills"),
+    "antigravity": Agent(
+        reload="skills are reread before each turn; the terminal list needs /skills reload",
+        label="Antigravity", home_skills=".gemini/config/skills"),
     "commandcode": Agent(
         reload="live discovery and edits are documented", project_dir=".commandcode",
         recursive=True, settings=".commandcode/settings.local.json",
@@ -63,6 +68,10 @@ def home_skill_folders() -> list[tuple[str, str, str, bool, str]]:
     keys = [key for key in AGENTS if key != "shared-agent-skills"] + ["shared-agent-skills"]
     return [(AGENTS[key].scope_id or key, AGENTS[key].label, AGENTS[key].home_skills,
              AGENTS[key].recursive, key) for key in keys]
+
+
+def formerly(scope_id: str) -> str:
+    return AGENTS.get(scope_id, Agent()).formerly
 
 
 def reload_note(agent: str) -> str:

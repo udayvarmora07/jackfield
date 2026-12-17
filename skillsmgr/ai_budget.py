@@ -51,7 +51,8 @@ def _budget(listing: dict, payload: dict) -> dict:
 
 
 def _choose(listing: dict, need: int, limit: int) -> list[dict]:
-    chosen, projected = [], 0
+    chosen: list[dict] = []
+    projected = 0
     for entry in sorted(listing["entries"], key=lambda e: (-len(e["description"]), e["name"])):
         if len(chosen) >= limit or projected >= need:
             break

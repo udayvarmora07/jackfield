@@ -259,9 +259,15 @@
   .v2-tools.page .tp-bullets a { display: inline-flex; align-items: center; min-height: var(--touch); }
 }
 
-.tp-issue { padding-left: 12px; border-left: 3px solid var(--line); font-size: var(--fs-ui); }
-.tp-issue.bad { border-left-color: var(--bad); color: var(--bad); }
-.tp-issue.warn { border-left-color: var(--warn-line); color: var(--warn); }
+/* Issue notes and tool errors are plain tinted boxes. The word at the start says what kind of
+   note it is, so colour is never the only sign. */
+.tp-issue { padding: 8px 12px; border-radius: var(--radius-xs); background: var(--raise); font-size: var(--fs-ui); }
+.tp-issue.bad { background: var(--bad-soft); color: var(--bad); }
+.tp-issue.warn { background: var(--warn-soft); color: var(--warn); }
+.tp-issue.bad::before, .tp-issue.warn::before, .v2-tool-error::before { margin-inline-end: 6px; font-weight: 650; }
+.tp-issue.bad::before { content: "Problem:"; }
+.tp-issue.warn::before { content: "Check:"; }
+.v2-tool-error::before { content: "Problem:"; }
 .tp-issue .tp-mono { overflow-wrap: anywhere; }
 .tp-diff span { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tp-diff .meta { color: var(--ink-2); }
@@ -273,7 +279,7 @@
 .v2-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn-mark); animation: tp-pulse 1.2s ease-in-out infinite; }
 @keyframes tp-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .v2-dot { animation: none; } .tp-drop { transition: none; } }
-.v2-tool-error { margin: 0 0 20px; padding: 12px 16px; border-left: 3px solid var(--bad); border-radius: var(--radius-xs); background: var(--bad-soft); color: var(--bad); font-size: var(--fs-ui); }
+.v2-tool-error { margin: 0 0 20px; padding: 12px 16px; border-radius: var(--radius-xs); background: var(--bad-soft); color: var(--bad); font-size: var(--fs-ui); }
 .v2-tool-error p + p { margin-top: 8px; }
 
 /* Recovery page embed */
@@ -353,7 +359,7 @@
 .ai-table th, .ai-table td { text-align: left; padding: 8px; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
 .ai-cand { display: grid; gap: 8px; padding: 16px 0; border-top: 1px solid var(--line); }
 .ai-cand h3 { display: flex; gap: 12px; align-items: center; font-size: var(--fs-body); }
-.ai-conflict { display: grid; gap: 4px; padding: 12px; border-left: 3px solid var(--line); background: var(--raise); border-radius: var(--radius-md); }
+.ai-conflict { display: grid; gap: 4px; padding: 12px; background: var(--raise); border-radius: var(--radius-md); }
 .ai-brief { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .ai-card-h { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 .v2-tools .ai-card-h h3 { margin: 0; }
@@ -370,7 +376,7 @@
 .tp-hist-group summary { display: block; cursor: pointer; list-style-position: outside; }
 .tp-hist-group p { margin-top: 6px; overflow-wrap: anywhere; }
 .ai-conflicts { list-style: none; padding-left: 0; gap: 14px; }
-.ai-conflicts blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--text-faint); background: var(--raise); overflow-wrap: anywhere; }
+.ai-conflicts blockquote { margin: 6px 0; padding: 8px 12px; border-radius: var(--radius-xs); background: var(--raise); overflow-wrap: anywhere; }
 
 /* ---------- Page frame and sidebar groups ---------- */
 /* One frame for every tool page: the same centred width and left edge, so moving between tools does not shift
@@ -398,7 +404,7 @@
 /* Prose inside tool cards keeps a readable measure and avoids one-word lines. */
 .tp-panel p, .tp-panel li, .tp-set-row small, .tp-fine { max-width: 76ch; }
 .v2-tools .pill .i { width: 14px; height: 14px; }
-.ai-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); border-inline-start: 3px solid var(--warn); background: var(--raise); color: var(--ink-2); max-width: 76ch; }
+.ai-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--ink-2); max-width: 76ch; }
 .ai-warn .i { color: var(--warn); margin-top: 2px; }
 .ai-warn b { color: var(--ink); }
 .tp-panel .ai-warn { max-width: none; }

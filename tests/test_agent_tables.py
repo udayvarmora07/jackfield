@@ -25,7 +25,7 @@ class AgentTableTests(unittest.TestCase):
                             {"commandcode", "copilot", "cursor", "devin"})
 
     def test_transcript_usage_readers(self):
-        self.assert_covered(usage._AGENTS, {"amp", "cline", "copilot", "cursor",
+        self.assert_covered(usage._AGENTS, {"amp", "antigravity", "cline", "copilot", "cursor",
                                             "devin", "kiro", "roo", "zed"})
 
     def test_writable_native_profiles(self):

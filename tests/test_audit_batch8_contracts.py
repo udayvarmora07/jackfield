@@ -26,6 +26,7 @@ EXPECTED_FIRST_PARTY_SHAS = {
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
     "actions/download-artifact": "9000827ccba6bdab643e8b6fd33ac0654aef8333",
     "actions/attest-build-provenance": "4d101475d8b20a2381f78447822ac1eab6504dd8",
+    "actions/attest-sbom": "c604332985a26aa8cf1bdc465b92731239ec6b9e",
     # One SHA for every sub-action (init, analyze, upload-sarif).
     "github/codeql-action": "819595899d1cfe1cc8699600736abce75d59edb3",
 }

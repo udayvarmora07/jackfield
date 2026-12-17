@@ -155,6 +155,21 @@ class AgentScopeTrashTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(rows, [])
 
+    def test_a_listed_copy_reports_its_size_and_the_time_it_was_trashed(self):
+        entry = self.write_trash_entry(OLD_STAMP, "12345")
+        (entry / "notes").mkdir()
+        (entry / "notes" / "a.txt").write_bytes(b"1234567")
+        try:
+            (entry / "linked").symlink_to(self.home / "elsewhere")
+        except OSError:
+            pass  # Windows without the privilege: the sizes below still hold.
+        os.utime(entry, (1_700_000_000, 1_700_000_000))
+        [row] = scopes.scope_trash_list("agents")
+        self.assertEqual(row["size_bytes"], 12)
+        self.assertEqual(row["trashed_at"], "2026-11-07T10:00:00Z")
+        self.assertEqual(row["modified"], "2023-11-14T22:13:20Z")
+        self.assertNotIn("_copy", row)
+
     def test_unparseable_and_invalid_names_are_skipped(self):
         self.trash.mkdir(parents=True)
         self.write_trash_entry(OLD_STAMP, "valid\n")
@@ -272,6 +287,46 @@ class AgentScopeTrashTests(unittest.TestCase):
 
         self.assertTrue(entry.is_symlink())
         self.assertTrue((outside / "SKILL.md").is_file())
+        self.assertFalse((self.skills_dir / "demo").exists())
+
+    def test_a_blank_trash_path_is_refused_before_anything_moves(self):
+        self.write_trash_entry(OLD_STAMP, "kept\n")
+        for blank in ("", "   "):
+            with self.subTest(blank=blank):
+                with self.assertRaisesRegex(StoreError, "^trash_path must be a non-empty string$"):
+                    scopes.restore_trashed("agents", "demo", trash_path=blank)
+        self.assertFalse((self.skills_dir / "demo").exists())
+
+    def test_an_entry_swapped_for_a_link_is_named_as_changed(self):
+        entry = self.write_trash_entry(OLD_STAMP, "trusted trash\n")
+        outside = Path(self.tmp.name) / "outside-swap"
+        outside.mkdir(exist_ok=True)
+        (outside / "SKILL.md").write_text("outside\n", encoding="utf-8")
+        original_select = scopes._select_trash_entry
+
+        def swap_after_selection(candidates, trash_path, scope_id, name):
+            selected = original_select(candidates, trash_path, scope_id, name)
+            entry.rename(entry.with_name(entry.name + ".saved"))
+            entry.symlink_to(outside, target_is_directory=True)
+            return selected
+
+        with mock.patch.object(scopes, "_select_trash_entry", swap_after_selection):
+            with self.assertRaisesRegex(StoreError, "^the trashed copy of 'demo' changed; refresh and retry$"):
+                scopes.restore_trashed("agents", "demo")
+        self.assertFalse((self.skills_dir / "demo").exists())
+
+    def test_a_symlinked_recovery_origin_is_never_followed(self):
+        self.write_skill()
+        self.remove_skill()
+        [entry] = [path for path in self.trash.iterdir() if path.is_dir()]
+        sidecar = entry.with_name(entry.name + scopes._TRASH_ORIGIN_SUFFIX)
+        self.assertTrue(sidecar.is_file(), "removal records where the skill came from")
+        copy = Path(self.tmp.name) / "origin-copy"
+        copy.write_bytes(sidecar.read_bytes())
+        sidecar.unlink()
+        sidecar.symlink_to(copy)
+        with self.assertRaisesRegex(StoreError, "^cannot safely read recovery origin metadata$"):
+            scopes.restore_trashed("agents", "demo")
         self.assertFalse((self.skills_dir / "demo").exists())
 
     # -- cross-volume restore -------------------------------------------

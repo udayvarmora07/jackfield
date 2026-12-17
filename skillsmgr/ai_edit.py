@@ -219,7 +219,7 @@ def _passed(row: dict):
 
 
 def _by_case(rows: list, count: int) -> list:
-    grouped = [{} for _ in range(count)]
+    grouped: list[dict] = [{} for _ in range(count)]
     for row in sorted(rows, key=lambda item: item['trial']):
         entry = grouped[row['case']].setdefault(row['variant'], {
             'output': row['output'], 'complete': row['complete'], 'grade': row['grade'], 'trials': []})

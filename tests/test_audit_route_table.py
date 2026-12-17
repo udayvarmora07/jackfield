@@ -82,7 +82,7 @@ GET_ROUTES = (
      ("name", "scope", "snapshots")),
     # -- stats / tokens ------------------------------------------------------
     ("/api/stats", 200, None, "dict",
-     ("scopes", "all_total", "all_tokens", "window", "window_tokens", "largest")),
+     ("scopes", "all_total", "all_tokens", "window", "window_tokens", "largest", "about")),
     ("/api/stats?window=gpt-5", 200, None, "dict", ("window", "window_tokens")),
     ("/api/stats?window=bogus", 400, "bad_request", "dict", ("code", "error")),
     ("/api/tokens", 200, None, "dict", ("total_tokens", "count", "window", "pct_window")),

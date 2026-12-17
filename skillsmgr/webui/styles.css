@@ -81,7 +81,9 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--
 .pill.ok { background: var(--accent-soft); } .pill.warn { background: var(--warn-soft); } .pill.bad { background: var(--bad-soft); } .pill.off { background: var(--raise); }
 .logo { width: 52px; height: 52px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--ink-2); background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); font-weight: 650; font-size: 17px; flex: none; }
 .logo.xs { width: 24px; height: 24px; border-radius: var(--radius-xs); font-size: 9.5px; }
-/* Real agent marks sit on a neutral tile so monochrome marks follow the theme. */
+/* An agent's own icon sits on no tile (the places keep .logo). */
+.logo-bare { display: inline-grid; place-items: center; flex: none; width: 52px; height: 52px; }
+.logo-bare.xs { width: 24px; height: 24px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); }
 .meter .ml { display: flex; justify-content: space-between; font-size: var(--fs-small); color: var(--ink-2); }
 .meter .ml b { color: var(--ink); font-family: var(--font-sans); font-weight: 600; }
@@ -139,7 +141,7 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--
 .field:not(:disabled) { border-color: var(--text-faint); }
 .field:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; box-shadow: none; }
 textarea.field { height: auto; min-height: 96px; padding: 10px 12px; font-weight: 400; line-height: 1.5; }
-select.field { padding-right: 34px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2355585f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+select.field { padding-right: 34px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2355585f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
 .count { margin-left: auto; color: var(--mute); font-size: var(--fs-ui); }
 .ribbon { margin-top: 14px; padding: 8px 10px 8px 14px; border-radius: var(--radius-md); background: var(--warn-soft); border: 1px solid var(--warn-line); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: var(--fs-ui); }
 .ribbon .i { color: var(--warn); }
@@ -184,9 +186,9 @@ select.field { padding-right: 34px; appearance: none; background-image: url("dat
 .doc .md-align-right { text-align: right; }
 .doc .md-column-label { display: none; }
 .margin { display: flex; flex-direction: column; gap: 24px; padding-top: 6px; font-size: var(--fs-ui); }
-.note { border-left: 2px solid var(--line); padding-left: 16px; }
+.note { padding: 12px 16px; border-radius: var(--radius-sm); background: var(--raise); }
 .note > b { display: block; font-size: var(--fs-small); color: var(--ink-2); font-weight: 600; margin-bottom: 6px; }
-.note.warn { border-left-color: var(--warn-line); } .note.bad { border-left-color: var(--bad); } .note.ok { border-left-color: var(--accent); }
+.note.warn { background: var(--warn-soft); } .note.bad { background: var(--bad-soft); } .note.ok { background: var(--accent-soft); }
 .note.warn p { color: var(--warn); } .note.bad p { color: var(--bad); }
 .note .btn { margin-top: 10px; }
 .uses { display: flex; flex-direction: column; gap: 4px; }
@@ -547,7 +549,7 @@ details > summary::-webkit-details-marker { display: none; }
 /* Description editing: a few wrapped lines instead of one scrolled line. */
 .ed-desc { display: block; min-height: 84px; line-height: 1.5; resize: vertical; }
 /* Search fields: a drawn clear button in the ink colour, not the browser's blue. */
-input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; cursor: pointer; background: var(--mute); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 3l8 8M11 3l-8 8' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 3l8 8M11 3l-8 8' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; cursor: pointer; background: var(--mute); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E") center / 14px no-repeat; }
 
 /* ---------- What to track (agent tracking) ---------- */
 .page.trk { max-width: 1280px; }

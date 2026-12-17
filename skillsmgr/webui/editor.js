@@ -15,8 +15,8 @@ const { plural, join, stripFrontmatter, metadataOf, MAX_DESCRIPTION, textLength 
 function saveFailureText(error, friendly) {
   const noAnswer = !error.status && (error instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(error.message || ""));
   if (!noAnswer) return friendly(error.message);
-  return "Jackfield didn’t get an answer, so it can’t tell whether this was saved. Your edits are still here. "
-    + "Check that Jackfield is still running, then press Save again: it checks the file first and will say if it already changed.";
+  return "Sneck didn’t get an answer, so it can’t tell whether this was saved. Your edits are still here. "
+    + "Check that Sneck is still running, then press Save again: it checks the file first and will say if it already changed.";
 }
 
 

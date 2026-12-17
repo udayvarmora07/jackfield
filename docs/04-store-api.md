@@ -1,4 +1,4 @@
-# Store API — Jackfield
+# Store API — Sneck
 
 **Version 0.2.1**
 
@@ -38,7 +38,7 @@
 
 ## Constructor
 
-`Store(data_dir: Path | None = None)` — resolves `<data>/jackfield`, or a pre-rename `<data>/skills-manager` kept in place (see @docs/01-architecture.md) and assigns the layout paths.  **It does not create the layout or initialise the DB** (STORE-14).  Call `init_db()` explicitly when an empty data directory must exist before the first call.
+`Store(data_dir: Path | None = None)` — resolves `<data>/sneck`, or a pre-rename `<data>/skills-manager` kept in place (see @docs/01-architecture.md) and assigns the layout paths.  **It does not create the layout or initialise the DB** (STORE-14).  Call `init_db()` explicitly when an empty data directory must exist before the first call.
 
 **[SPEC] Reads create nothing (docs/24 §D3-4).** The **write** entry points
 (`create`, `edit`, `remove`, `add`, `import_`, `resync`, `db_rebuild`,
@@ -49,7 +49,7 @@ deliberately do not: they open the index without creating the data layout, the
 database file, or the schema, and a store with no index reads exactly like a
 store with no skills.  `doctor()` is where a missing index is *reported*
 (`db_integrity: "unindexed"`, `ok: false`, and a `repair` line naming
-`jackfield db rebuild`) rather than quietly repaired when skill/trash data
+`sneck db rebuild`) rather than quietly repaired when skill/trash data
 survives or an existing index is unusable. An empty tree with no index is a
 healthy first run (`db_integrity: "unindexed"`, `ok: true`, `repair: []`);
 other filesystem problems still make the report unhealthy. A damaged layout raises `StoreLayoutError` from both read and
@@ -70,7 +70,7 @@ write paths, so the condition has one name wherever a user meets it.
   The index and history writes are prepared in one transaction before the copy
   is published. If publication fails, both writes roll back. If the commit
   fails after publication, the installed copy stays on disk and the error
-  identifies its path. `jackfield db resync` can rebuild the index entry.
+  identifies its path. `sneck db resync` can rebuild the index entry.
 - `remove(self, name, purge=False) -> dict` — trash by default; `purge=True` deletes permanently.
 - `restore(self, name, snapshot=None, *, trash_path=None) -> dict` — restore the
   matching `trash_list()` entry, or, with no path, the copy trashed last (by trash stamp and serial; mtime only breaks ties).

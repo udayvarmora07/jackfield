@@ -337,7 +337,7 @@ def _diagnostic_document_dirs(
     def onerror(_exc):
         _scan_degraded(collector, "recursive directory enumeration failed")
 
-    candidates = set()
+    candidates: set[Path] = set()
     needs_rescan = False
     for directory, dirs, files in os.walk(root, onerror=onerror, followlinks=False):
         folder = Path(directory)
@@ -477,7 +477,7 @@ def scan_dir(
             )
         except ValueError as exc:
             # SCOPE-2: report an out-of-root link as drift rather than hiding it
-            # (``jackfield install`` symlinks unless ``--copy``). A link into a
+            # (``sneck install`` symlinks unless ``--copy``). A link into a
             # peer root is followed read-only.
             followed = _peer_link_record(child, link_roots)
             if followed is not None:

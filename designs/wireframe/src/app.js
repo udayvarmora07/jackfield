@@ -1,4 +1,4 @@
-/* Jackfield wireframe: the shell. Picks a view and state, runs its board in an iframe
+/* Sneck wireframe: the shell. Picks a view and state, runs its board in an iframe
  * (see runtime.js), and keeps the site map, notes, state chips, AI switch, width and tours. */
 const BOARDS = JSON.parse(document.getElementById('boards').textContent);
 const RUNTIME = document.getElementById('runtime').textContent;
@@ -111,7 +111,7 @@ addEventListener('message', (e) => {
     TOUR.on = false; tourRender();
     go(t[0], t[1]);
   } else if (d.dc === 'error') { __wf.errors.push(`${d.id}: ${d.msg}`); console.error('[board ' + d.id + ']', d.msg); }
-  else if (d.dc === 'external') toast('Links outside Jackfield aren’t followed in the wireframe.');
+  else if (d.dc === 'external') toast('Links outside Sneck aren’t followed in the wireframe.');
   else if (d.dc === 'hlres') __wf.hlResults.push({ view: S.view, text: d.text, ok: d.ok });
   else if (d.dc === 'pinres') __wf.pinMiss = d.miss;
 });

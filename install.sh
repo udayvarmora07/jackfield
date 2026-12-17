@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-command installer for Jackfield, formerly Skills Manager (PyPI: skill-control-plane).
+# One-command installer for Sneck, formerly Jackfield and Skills Manager (PyPI: skill-control-plane).
 #
 #   curl -fsSL https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.sh | sh
 #
@@ -16,7 +16,7 @@
 #
 # What it never does: run as root on purpose, edit your shell start-up files,
 # download another installer, or touch your skills or the manager's data
-# directory (~/.local/share/jackfield, or an existing ~/.local/share/skills-manager).
+# directory (~/.local/share/sneck, or an existing ~/.local/share/jackfield or ~/.local/share/skills-manager).
 # Uninstall leaves that data in place.
 #
 # The whole script is a function called on the last line, so a download cut
@@ -31,7 +31,7 @@ VENV_OWNER="skill-control-plane venv 1"
 
 usage() {
     cat <<'EOF'
-Install Jackfield (the `skills-mgr` command; `jackfield` from the next release) in one step.
+Install Sneck (the `skills-mgr` launcher, which every release has; `sneck` and `jackfield` come with the next release) in one step.
 
 Usage: install.sh [options]
 
@@ -185,7 +185,7 @@ install_venv() {
             if [ ! -d "$PREFIX" ] || ! venv_config; then
                 die "$PREFIX exists and is not a virtual environment; refusing to touch it"
             fi
-            legacy_venv || die "$PREFIX does not belong to Jackfield; choose a different --prefix"
+            legacy_venv || die "$PREFIX does not belong to Sneck; choose a different --prefix"
             mark_venv
         fi
     else
@@ -291,6 +291,8 @@ Next steps:
   skills-mgr scopes        # see every agent's skill folder this tool found
   skills-mgr doctor        # health check, changes nothing
   skills-mgr webui         # open the local web UI on 127.0.0.1
+
+The same commands also run as `sneck` once the release that renames the package is out.
 
 Docs: https://github.com/udayvarmora07/jackfield#readme
 EOF

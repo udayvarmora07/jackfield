@@ -1,0 +1,104 @@
+{
+ "library": "Lucide 1.91.0, ISC",
+ "agents": {
+  "CC": [
+   "Claude Code",
+   "claude-code.svg"
+  ],
+  "CX": [
+   "Codex",
+   "codex.png"
+  ],
+  "OC": [
+   "OpenCode",
+   "opencode-light.svg",
+   "opencode-dark.svg"
+  ],
+  "Cursor": [
+   "Cursor",
+   "cursor.png",
+   "cursor-light.png"
+  ],
+  "Gemini": [
+   "Gemini",
+   "gemini-cli.png"
+  ],
+  "Command Code": [
+   "Command Code",
+   "command-code.svg"
+  ],
+  "Antigravity": [
+   "Antigravity",
+   "antigravity.svg"
+  ]
+ },
+ "places": {
+  "SH": [
+   "Shared folder",
+   "folder"
+  ],
+  "PJ": [
+   "This project",
+   "folder-git-2"
+  ],
+  "Custom agent": [
+   "Custom agent",
+   "square-dashed"
+  ]
+ },
+ "app": {
+  "search": "search",
+  "ok": "circle-check",
+  "check": "check",
+  "grid": "layout-grid",
+  "menu": "menu",
+  "warn": "triangle-alert",
+  "bad": "circle-x",
+  "off": "circle-minus",
+  "dash": "minus",
+  "close": "x",
+  "info": "info",
+  "help": "circle-question-mark",
+  "download": "download",
+  "restore": "history",
+  "arrow": "arrow-right",
+  "refresh": "refresh-cw",
+  "undo": "undo-2",
+  "trash": "trash-2",
+  "share": "copy",
+  "list": "list",
+  "map": "map",
+  "tools": "sliders-horizontal",
+  "plus": "plus",
+  "upload": "upload",
+  "sun": "sun",
+  "moon": "moon",
+  "auto": "monitor",
+  "pencil": "pencil",
+  "bolt": "zap"
+ },
+ "other": {
+  "Light": "sun",
+  "Dark": "moon",
+  "Match my computer": "monitor",
+  "Blank": "file",
+  "Step by step": "list-ordered",
+  "Checklist": "list-checks",
+  "file": "file",
+  "file-text": "file-text",
+  "file-code": "file-code",
+  "folded section": "chevron-right",
+  "open section, select": "chevron-down",
+  "check passed": "check",
+  "check failed": "x",
+  "back": "chevron-left",
+  "verified": "shield-check",
+  "add in a circle": "circle-plus",
+  "working": "loader-circle",
+  "table": "table",
+  "clock": "clock",
+  "test, flask": "flask-conical",
+  "plug, connection": "plug",
+  "action": "zap"
+ }
+}

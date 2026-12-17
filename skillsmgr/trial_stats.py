@@ -86,15 +86,16 @@ def _verdict(cases: int, observations: int, interval) -> tuple[str, str]:
 
 
 def _tokens(rows: list, treatment: str, baseline: str) -> dict:
-    means = {}
+    means: dict[str, float | None] = {}
     for variant in (treatment, baseline):
         counts = [row['tokens'] for row in rows
                   if row.get('variant') == variant and isinstance(row.get('tokens'), int)]
         means[variant] = round(_mean(counts), 1) if counts else None
     treated, base = means[treatment], means[baseline]
-    known = treated is not None and base is not None
-    ratio = round(treated / base, 3) if known and base > 0 else None
-    regression = bool(known and treated - base >= TOKEN_MIN_DELTA and (ratio is None or ratio >= TOKEN_RATIO))
+    if treated is None or base is None:
+        return {'mean_output_tokens': means, 'ratio': None, 'regression': False}
+    ratio = round(treated / base, 3) if base > 0 else None
+    regression = treated - base >= TOKEN_MIN_DELTA and (ratio is None or ratio >= TOKEN_RATIO)
     return {'mean_output_tokens': means, 'ratio': ratio, 'regression': regression}
 
 
@@ -123,11 +124,11 @@ def non_discriminating(rows: list) -> list:
 
 def observation(case, variant: str, trial: int, grade: dict | None, tokens) -> dict:
     """One ``summarize`` row from a ``grade_output``-shaped ``grade`` (``None``: not graded)."""
-    graded = bool(grade and grade.get('graded') and grade.get('passed') is not None)
-    return {'case': case, 'variant': variant, 'trial': trial,
-            'passed': evals.all_assertions_passed(grade) if graded else None,
-            'tokens': tokens,
-            'assertions': [item.get('passed') for item in grade.get('assertions') or []] if graded else None}
+    row = {'case': case, 'variant': variant, 'trial': trial, 'passed': None, 'tokens': tokens, 'assertions': None}
+    if grade and grade.get('graded') and grade.get('passed') is not None:
+        row['passed'] = evals.all_assertions_passed(grade)
+        row['assertions'] = [item.get('passed') for item in grade.get('assertions') or []]
+    return row
 
 
 def summarize(rows: list, treatment: str, baseline: str) -> dict:

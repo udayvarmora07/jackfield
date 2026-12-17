@@ -127,6 +127,14 @@ class MutationToolTests(unittest.TestCase):
 
 
 class MutationConfigTests(unittest.TestCase):
+    def test_source_shape_tests_are_deselected_and_still_exist(self):
+        config = mutation.mutmut_config("store", ["docs"])
+        root = Path(mutation.__file__).resolve().parent.parent
+        for node in mutation.SOURCE_SHAPE_TESTS:
+            self.assertIn(f"  --deselect={node}\n", config)
+            path, _cls, name = node.split("::")
+            self.assertIn(f"def {name}(", (root / path).read_text(encoding="utf-8"), node)
+
     def test_only_the_listed_modules_can_be_mutated(self):
         with self.assertRaisesRegex(mutation.MutationError, "unknown module"):
             mutation.mutmut_config("../etc/passwd", ["docs"])

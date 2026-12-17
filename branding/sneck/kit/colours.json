@@ -1,0 +1,7 @@
+{
+  "brand": {"blue": "#7BA7C9", "ink": "#191917", "white": "#FFFFFF", "asleep": "#C9C9C6"},
+  "app": {
+    "light": {"accent": "#205684", "on-accent": "#FFFFFF", "accent-soft": "#E9F1F9"},
+    "dark": {"accent": "#98C3EC", "on-accent": "#0A1F2E", "accent-soft": "#1F2D3A"}
+  }
+}

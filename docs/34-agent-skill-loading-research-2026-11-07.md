@@ -8,6 +8,8 @@
 
 **[NOTE]** Each page was fetched directly on 2026-11-07. Redirects were followed only to the vendor's own documented destination: `developers.openai.com/codex/skills` → `learn.chatgpt.com/docs/build-skills`, `docs.windsurf.com` → `docs.devin.ai`, `docs.roocode.com` → `roocodeinc.github.io/Roo-Code`. Vendor docs change; re-verify a row before relying on it for anything other than the dated observation it is.
 
+**[NOTE]** Cursor became Grok Build and Gemini CLI is being replaced by Antigravity. For those agents, use the newer facts in @docs/66-grok-build-and-antigravity-2026-12-13.md.
+
 ## Same-name precedence
 
 **[SPEC]** "Documented" means the page states the rule. Anything else is undocumented, and `doctor --explain` must not elect a winner for it.

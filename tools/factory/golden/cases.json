@@ -1,0 +1,475 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "search-wildcard-backtracking",
+      "fix": "def659c221fccdbe376e7553d5b4340e05103ebd",
+      "parent": "69a22323e4a939f9cd87eff6e572e9a8c0e64733",
+      "tests": [
+        "tests/test_search_contracts.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_search_contracts.WildcardMatchingTests.test_adversarial_patterns_finish_in_bounded_time"
+      ],
+      "pass_to_pass": [
+        "tests.test_search_contracts.RestSearchContractTests.test_rest_global_agent_and_merged_search_match_body",
+        "tests.test_search_contracts.RestSearchContractTests.test_rest_query_length_and_star_complexity_return_bounded_json_errors",
+        "tests.test_search_contracts.RestSearchContractTests.test_rest_two_servers_keep_global_and_merged_search_isolated",
+        "tests.test_search_contracts.ScopeAndCliSearchTests.test_cli_global_agent_and_merged_search_are_bounded_and_clean",
+        "tests.test_search_contracts.ScopeAndCliSearchTests.test_cli_search_uses_requested_data_dir_for_global_and_merged_scopes",
+        "tests.test_search_contracts.ScopeAndCliSearchTests.test_global_agent_and_merged_search_match_body_and_preserve_ranking",
+        "tests.test_search_contracts.SearchRankingTests.test_body_matching_is_included_in_store_search",
+        "tests.test_search_contracts.SearchRankingTests.test_exact_ranking_is_stable_and_literal",
+        "tests.test_search_contracts.SearchRecordLoadingTests.test_global_search_records_attach_the_indexed_body",
+        "tests.test_search_contracts.SearchRecordLoadingTests.test_global_search_records_do_not_re_read_every_document",
+        "tests.test_search_contracts.SearchRecordLoadingTests.test_search_bodies_are_never_read_from_a_stale_document",
+        "tests.test_search_contracts.SearchRecordLoadingTests.test_the_search_route_has_no_second_unreachable_search_path",
+        "tests.test_search_contracts.WildcardComplexityTests.test_boundary_length_and_star_count_are_accepted",
+        "tests.test_search_contracts.WildcardComplexityTests.test_query_length_and_star_caps_have_clean_store_and_scope_errors",
+        "tests.test_search_contracts.WildcardComplexityTests.test_repeated_stars_are_collapsed_and_alternating_stars_are_bounded",
+        "tests.test_search_contracts.WildcardMatchingTests.test_matches_agree_with_the_naive_translation"
+      ],
+      "issue": "fix: stop wildcard search backtracking catastrophically\n\nEach '*' became '.*', so a failing match retried every split of the text\nbetween the stars: a*a*a*b ran for over 20 seconds on 1024 characters, and\nthe star cap and collapsing did not prevent it.\n\nPlace each segment between stars atomically at its first position and search\nfrom line starts only, so matching time is linear in text length. Ranking,\ncase folding, newline handling and limits are unchanged."
+    },
+    {
+      "id": "restore-snapshot-inside-lock",
+      "fix": "a58ca3b2bb22e93e8577d2c61e072f8725524cb4",
+      "parent": "1fd9c3e860b0fbe13dfd818f5a604ce24e783915",
+      "tests": [
+        "tests/test_store.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_store.TestSnapshots.test_snapshot_restore_racing_a_disable_is_a_store_error"
+      ],
+      "pass_to_pass": [
+        "tests.test_store.TestArchivesAndRecovery.test_create_rolls_back_on_a_driver_failure_as_a_clean_error",
+        "tests.test_store.TestArchivesAndRecovery.test_create_works_on_a_fresh_data_dir_without_init_db",
+        "tests.test_store.TestArchivesAndRecovery.test_doctor_reports_transaction_artifacts_snapshot_issues_and_drift",
+        "tests.test_store.TestArchivesAndRecovery.test_full_export_import_restores_trash_and_templates",
+        "tests.test_store.TestArchivesAndRecovery.test_full_import_rejects_slim_archive",
+        "tests.test_store.TestArchivesAndRecovery.test_plain_import_ignores_full_payload",
+        "tests.test_store.TestCreateGetList.test_create_rejects_duplicate",
+        "tests.test_store.TestEditToggle.test_add_leaves_no_staging_directory_and_fails_cleanly",
+        "tests.test_store.TestEditToggle.test_concurrent_edits_leave_one_complete_document",
+        "tests.test_store.TestEditToggle.test_doctor_reports_a_directory_holding_both_documents",
+        "tests.test_store.TestEditToggle.test_edit_preserves_original_when_atomic_replacement_fails",
+        "tests.test_store.TestEditToggle.test_edit_preserves_unknown_client_frontmatter",
+        "tests.test_store.TestEditToggle.test_edit_rolls_back_when_index_update_fails",
+        "tests.test_store.TestEditToggle.test_remove_waits_for_an_add_of_the_same_skill_to_finish",
+        "tests.test_store.TestFrontmatterSearchUnits.test_adversarial_wildcards_fail_fast",
+        "tests.test_store.TestFrontmatterSearchUnits.test_repeated_wildcards_are_safe_and_normal_patterns_work",
+        "tests.test_store.TestFrontmatterSearchUnits.test_search_scoring_prefers_exact",
+        "tests.test_store.TestSnapshots.test_edit_creates_snapshot_and_restore_rolls_back",
+        "tests.test_store.TestSnapshots.test_snapshot_retention_keeps_newest_five",
+        "tests.test_store.TestSnapshots.test_snapshots_written_within_one_second_stay_in_write_order"
+      ],
+      "issue": "fix: restore --snapshot checks the document inside the lock"
+    },
+    {
+      "id": "snapshot-write-order",
+      "fix": "dc70ad248bddb7ca1858a4d74f0ceb6076f2a7f5",
+      "parent": "a798c2c2ac35b3e39730641c9ca22369ff4ae6ed",
+      "tests": [
+        "tests/test_store.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_store.TestSnapshots.test_snapshots_written_within_one_second_stay_in_write_order"
+      ],
+      "pass_to_pass": [
+        "tests.test_store.TestArchivesAndRecovery.test_create_rolls_back_on_a_driver_failure_as_a_clean_error",
+        "tests.test_store.TestArchivesAndRecovery.test_create_works_on_a_fresh_data_dir_without_init_db",
+        "tests.test_store.TestArchivesAndRecovery.test_doctor_reports_transaction_artifacts_snapshot_issues_and_drift",
+        "tests.test_store.TestArchivesAndRecovery.test_full_export_import_restores_trash_and_templates",
+        "tests.test_store.TestArchivesAndRecovery.test_full_import_rejects_slim_archive",
+        "tests.test_store.TestArchivesAndRecovery.test_plain_import_ignores_full_payload",
+        "tests.test_store.TestCreateGetList.test_create_rejects_duplicate",
+        "tests.test_store.TestEditToggle.test_add_leaves_no_staging_directory_and_fails_cleanly",
+        "tests.test_store.TestEditToggle.test_concurrent_edits_leave_one_complete_document",
+        "tests.test_store.TestEditToggle.test_doctor_reports_a_directory_holding_both_documents",
+        "tests.test_store.TestEditToggle.test_edit_preserves_original_when_atomic_replacement_fails",
+        "tests.test_store.TestEditToggle.test_edit_preserves_unknown_client_frontmatter",
+        "tests.test_store.TestEditToggle.test_edit_rolls_back_when_index_update_fails",
+        "tests.test_store.TestEditToggle.test_remove_waits_for_an_add_of_the_same_skill_to_finish",
+        "tests.test_store.TestFrontmatterSearchUnits.test_adversarial_wildcards_fail_fast",
+        "tests.test_store.TestFrontmatterSearchUnits.test_repeated_wildcards_are_safe_and_normal_patterns_work",
+        "tests.test_store.TestFrontmatterSearchUnits.test_search_scoring_prefers_exact",
+        "tests.test_store.TestSnapshots.test_edit_creates_snapshot_and_restore_rolls_back",
+        "tests.test_store.TestSnapshots.test_snapshot_retention_keeps_newest_five",
+        "tests.test_store.TestTrash.test_purge_trash_waits_for_a_restore_in_progress"
+      ],
+      "issue": "fix: keep snapshots written within one second in write order\n\nSame-second ids sorted by file name, so pruning could delete the newest\nundo snapshot and restore could pick an older one."
+    },
+    {
+      "id": "cli-color-flag-leak",
+      "fix": "9ea8364ffe7350daa9d608fedca41961384f0bc8",
+      "parent": "b89156d1b33ef7650fe7f34606913703148348eb",
+      "tests": [
+        "tests/test_cli_store_binding.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_cli_store_binding.CliGlobalStoreBindingTests.test_color_flags_do_not_leak_into_later_in_process_commands"
+      ],
+      "pass_to_pass": [
+        "tests.test_cli_store_binding.CliGlobalStoreBindingTests.test_binding_is_restored_when_the_command_fails",
+        "tests.test_cli_store_binding.CliGlobalStoreBindingTests.test_previous_binding_is_restored_after_the_command",
+        "tests.test_cli_store_binding.CliGlobalStoreBindingTests.test_stale_bound_store_does_not_hide_the_requested_global_scope"
+      ],
+      "issue": "fix: --color no longer leaks into later in-process main() calls"
+    },
+    {
+      "id": "webapp-normalized-host",
+      "fix": "7346f163f48e90292f127b00f294c17401fcb381",
+      "parent": "6f474802b11c646ff8081a10698e16ac0f5ea2cb",
+      "tests": [
+        "tests/test_webapp.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_webapp.WebAppTestCase.test_host_is_normalized_for_url_and_allowed_hosts"
+      ],
+      "pass_to_pass": [
+        "tests.test_webapp.BrowserOpenerTests.test_missing_opener_and_launch_failure_are_clean",
+        "tests.test_webapp.BrowserOpenerTests.test_trusted_opener_receives_absolute_url_as_one_shell_free_argument",
+        "tests.test_webapp.BrowserOpenerTests.test_unsafe_first_path_match_is_skipped_for_a_safe_later_match",
+        "tests.test_webapp.DoctorScopeEnrichmentSeamTests.test_a_failing_scan_still_reports_degraded_evidence",
+        "tests.test_webapp.DoctorScopeEnrichmentSeamTests.test_enrichment_merges_once_and_reports_identical_values",
+        "tests.test_webapp.RawRouteErrorContractTests.test_a_non_utf8_document_never_leaks_the_codec_message",
+        "tests.test_webapp.RawRouteErrorContractTests.test_an_unreadable_document_is_not_an_unhandled_500",
+        "tests.test_webapp.WebAppTestCase.test_allowed_tools_lists_are_rejected_for_global_and_agent_scopes",
+        "tests.test_webapp.WebAppTestCase.test_client_disconnect_during_response_is_ignored",
+        "tests.test_webapp.WebAppTestCase.test_cross_origin_is_rejected_for_every_mutating_method",
+        "tests.test_webapp.WebAppTestCase.test_cross_origin_purge_is_rejected_before_mutation",
+        "tests.test_webapp.WebAppTestCase.test_cross_site_get_is_rejected_for_every_read_route",
+        "tests.test_webapp.WebAppTestCase.test_encoded_skill_traversal_is_rejected_before_delete",
+        "tests.test_webapp.WebAppTestCase.test_encoded_skill_traversal_is_rejected_before_raw_read",
+        "tests.test_webapp.WebAppTestCase.test_full_import_query_flag_restores_full_archive_payload",
+        "tests.test_webapp.WebAppTestCase.test_history_lists_a_snapshot_that_can_be_restored",
+        "tests.test_webapp.WebAppTestCase.test_host_fetch_metadata_and_referer_checks_reject_cross_site_requests",
+        "tests.test_webapp.WebAppTestCase.test_install_rejects_traversal_absolute_and_oversized_values",
+        "tests.test_webapp.WebAppTestCase.test_install_scalar_types_return_json_400",
+        "tests.test_webapp.WebAppTestCase.test_json_mutation_rejects_browser_form_content_type"
+      ],
+      "issue": "fix: WebAppServer uses the normalized host for url and allowed hosts"
+    },
+    {
+      "id": "archive-unpackable-error",
+      "fix": "036564907fff690531adeea53ab85d586562aa16",
+      "parent": "ab8df44d5b84ce4a79430d590e6a93470d265d30",
+      "tests": [
+        "tests/test_archive_review.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_archive_review.ArchiveReviewTests.test_a_name_the_disk_cannot_hold_is_a_clean_error"
+      ],
+      "pass_to_pass": [
+        "tests.test_archive_review.ArchiveReviewTests.test_changed_target_or_options_refuse_before_writing",
+        "tests.test_archive_review.ArchiveReviewTests.test_checked_add_publish_is_exclusive_after_last_check",
+        "tests.test_archive_review.ArchiveReviewTests.test_checked_add_refuses_an_entry_appearing_after_review",
+        "tests.test_archive_review.ArchiveReviewTests.test_checked_skip_stays_skipped_if_destination_disappears",
+        "tests.test_archive_review.ArchiveReviewTests.test_file_add_is_withdrawn_when_stage_unlink_fails",
+        "tests.test_archive_review.ArchiveReviewTests.test_full_checked_add_does_not_replace_appearing_trash",
+        "tests.test_archive_review.ArchiveReviewTests.test_full_mode_bound_to_plan",
+        "tests.test_archive_review.ArchiveReviewTests.test_preview_and_checked_apply",
+        "tests.test_archive_review.ArchiveReviewTests.test_preview_does_not_create_fresh_data_root",
+        "tests.test_archive_review.ArchiveReviewTests.test_rest_preview_and_checked_apply",
+        "tests.test_archive_review.ArchiveReviewTests.test_restore_does_not_replace_appearing_empty_folder",
+        "tests.test_archive_review.ArchiveReviewTests.test_restore_refuses_live_and_dangling_links",
+        "tests.test_archive_review.ArchiveReviewTests.test_review_uses_same_bytes_for_extraction_and_hash"
+      ],
+      "issue": "fix: report an unpackable archive instead of raising OSError\n\nA zip member name longer than the disk allows reached the caller as a raw\nOSError: a traceback in the CLI and HTTP 500 in the web UI."
+    },
+    {
+      "id": "atomic-write-cleanup-probe",
+      "fix": "1fd9c3e860b0fbe13dfd818f5a604ce24e783915",
+      "parent": "25428f8ecbab0d70f306520a38c3c9a9f38662ca",
+      "tests": [
+        "tests/test_review_artifact_failures.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_review_artifact_failures.ReviewArtifactFailures.test_failed_atomic_write_does_not_walk_the_surrounding_tree"
+      ],
+      "pass_to_pass": [
+        "tests.test_review_artifact_failures.ReviewArtifactFailures.test_atomic_write_cleans_temp_after_directory_move",
+        "tests.test_review_artifact_failures.ReviewArtifactFailures.test_registry_closes_descriptor_if_fchmod_fails",
+        "tests.test_review_artifact_failures.ReviewArtifactFailures.test_sync_rejects_symlink_before_dotdot",
+        "tests.test_review_artifact_failures.ReviewArtifactFailures.test_update_review_is_written_where_fchmod_is_unsupported"
+      ],
+      "issue": "fix: atomic_write_text cleanup probes sibling names instead of walking the parent's parent"
+    },
+    {
+      "id": "ai-non-integer-parameters",
+      "fix": "4ff450dc9e20e4cd2b86816d8ffffad2b3af28ea",
+      "parent": "78b5baffd55d152b7f33c2bb6fef2168e0ec2eda",
+      "tests": [
+        "tests/test_ai_features.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_ai_features.AiFeatureTests.test_numeric_inputs_reject_non_integers_cleanly"
+      ],
+      "pass_to_pass": [
+        "tests.test_ai_features.AiFeatureTests.test_any_truthy_estimate_flag_is_a_free_estimate",
+        "tests.test_ai_features.AiFeatureTests.test_ask_library_cites_only_real_skills_and_sends_no_bodies",
+        "tests.test_ai_features.AiFeatureTests.test_bad_model_and_key_are_refused",
+        "tests.test_ai_features.AiFeatureTests.test_briefing_estimate_and_bad_input",
+        "tests.test_ai_features.AiFeatureTests.test_briefing_keeps_only_quoted_claims_and_never_changes_findings",
+        "tests.test_ai_features.AiFeatureTests.test_changing_the_endpoint_forgets_the_stored_key",
+        "tests.test_ai_features.AiFeatureTests.test_disabled_skills_are_not_listed",
+        "tests.test_ai_features.AiFeatureTests.test_disabling_forgets_everything",
+        "tests.test_ai_features.AiFeatureTests.test_environment_key_takes_precedence",
+        "tests.test_ai_features.AiFeatureTests.test_estimate_sends_nothing",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_flags_a_skill_the_model_no_longer_needs",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_needs_cases",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_records_with_and_without_skill",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_refuses_action_cases_before_provider",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_repeats_trials_as_iterations_with_statistics",
+        "tests.test_ai_features.AiFeatureTests.test_explainer_estimate_sends_nothing_and_clean_skill_makes_no_call",
+        "tests.test_ai_features.AiFeatureTests.test_explainer_opinions_never_change_findings",
+        "tests.test_ai_features.AiFeatureTests.test_extract_json_tolerates_fences_and_rejects_prose",
+        "tests.test_ai_features.AiFeatureTests.test_fit_budget_marks_only_shortenings_that_keep_triggering",
+        "tests.test_ai_features.AiFeatureTests.test_fit_budget_needs_a_budget_for_other_agents"
+      ],
+      "issue": "fix(ai): reject non-integer candidates/per_skill/near_misses with a clean AiError\n\nA JSON list or object used to raise TypeError (HTTP 500); use bounded_int like the sibling fields."
+    },
+    {
+      "id": "ai-token-total-never-lowered",
+      "fix": "cd98a2eca8165ada6c84ab9ea963b226495f9bd9",
+      "parent": "6522ab817f1a9acc64b6045b93e1233d15d8fd14",
+      "tests": [
+        "tests/test_ai_transport.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_ai_transport.UsageCountTests.test_a_reported_zero_or_negative_count_does_not_lower_the_total"
+      ],
+      "pass_to_pass": [
+        "tests.test_ai_transport.CachingTests.test_anthropic_prefix_carries_a_cache_breakpoint",
+        "tests.test_ai_transport.CachingTests.test_cached_anthropic_tokens_still_count_against_the_caps",
+        "tests.test_ai_transport.CachingTests.test_openai_cached_tokens_are_reported_but_already_counted",
+        "tests.test_ai_transport.CachingTests.test_openai_shape_keeps_plain_text_with_the_prefix_first",
+        "tests.test_ai_transport.CachingTests.test_openrouter_cache_writes_are_reported_and_already_counted",
+        "tests.test_ai_transport.CachingTests.test_openrouter_claude_prefix_carries_a_cache_breakpoint",
+        "tests.test_ai_transport.CachingTests.test_openrouter_other_models_and_no_prefix_stay_plain_text",
+        "tests.test_ai_transport.CachingTests.test_routing_caches_the_listing_only_when_it_is_reused",
+        "tests.test_ai_transport.DayCapReservationTests.test_a_concurrent_run_cannot_spend_tokens_another_has_reserved",
+        "tests.test_ai_transport.DayCapReservationTests.test_estimate_mode_reserves_nothing",
+        "tests.test_ai_transport.DayCapReservationTests.test_failed_call_releases_its_reservation",
+        "tests.test_ai_transport.DayCapReservationTests.test_stale_and_corrupt_reservations_are_ignored",
+        "tests.test_ai_transport.DayCapReservationTests.test_unwritable_reservation_fails_closed_without_sending",
+        "tests.test_ai_transport.DayCapReservationTests.test_usage_recorded_by_another_run_is_seen_by_the_next_call",
+        "tests.test_ai_transport.ProviderResponseCleanupTests.test_closes_final_and_retryable_http_errors",
+        "tests.test_ai_transport.RetryTests.test_client_errors_are_not_retried",
+        "tests.test_ai_transport.RetryTests.test_disconnected_client_stops_retrying",
+        "tests.test_ai_transport.RetryTests.test_exhausted_quota_is_not_retried",
+        "tests.test_ai_transport.RetryTests.test_overloaded_then_success_is_retried_once",
+        "tests.test_ai_transport.RetryTests.test_retries_are_bounded"
+      ],
+      "issue": "fix: never lower the AI token total from a service's count\n\nA zero or negative usage figure was trusted, which let a broken or hostile\nendpoint reduce the daily total the token cap reads."
+    },
+    {
+      "id": "refused-request-body-drained",
+      "fix": "435dba94b55a078ee39cd63493990eefeca9f3ce",
+      "parent": "bd90a1fd7b783a9ee71a0e657cb38c467223cc12",
+      "tests": [
+        "tests/test_audit_route_table.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_audit_route_table.RouteTableTestCase.test_a_body_that_never_arrives_does_not_hold_the_connection",
+        "tests.test_audit_route_table.RouteTableTestCase.test_a_refusal_arrives_when_a_large_body_goes_unread"
+      ],
+      "pass_to_pass": [
+        "tests.test_audit_route_table.RouteTableTestCase.test_a_get_does_not_create_anything_on_disk",
+        "tests.test_audit_route_table.RouteTableTestCase.test_a_read_with_a_foreign_host_is_403_not_a_silent_success",
+        "tests.test_audit_route_table.RouteTableTestCase.test_doctor_explain_nests_its_own_report",
+        "tests.test_audit_route_table.RouteTableTestCase.test_every_get_route_answers_its_status_and_shape",
+        "tests.test_audit_route_table.RouteTableTestCase.test_every_post_route_answers_its_status_and_code",
+        "tests.test_audit_route_table.RouteTableTestCase.test_get_near_miss_paths_stay_unrouted",
+        "tests.test_audit_route_table.RouteTableTestCase.test_head_mirrors_get_with_the_body_suppressed",
+        "tests.test_audit_route_table.RouteTableTestCase.test_install_preview_is_not_executed",
+        "tests.test_audit_route_table.RouteTableTestCase.test_options_and_trace_are_json_405_with_allow_and_security_headers",
+        "tests.test_audit_route_table.RouteTableTestCase.test_post_near_miss_paths_stay_unrouted",
+        "tests.test_audit_route_table.RouteTableTestCase.test_post_success_shapes",
+        "tests.test_audit_route_table.RouteTableTestCase.test_purge_path_with_a_body_but_no_scope_restores_and_never_empties",
+        "tests.test_audit_route_table.RouteTableTestCase.test_skill_toggle_lifecycle_routes",
+        "tests.test_audit_route_table.RouteTableTestCase.test_trash_restore_accepts_a_skill_named_purge",
+        "tests.test_audit_route_table.RouteTableTestCase.test_trash_restore_selects_the_requested_global_copy",
+        "tests.test_audit_route_table.RouteTableTestCase.test_trash_restore_without_a_snapshot"
+      ],
+      "issue": "fix: read off a refused request's body before closing the connection\n\nClosing a socket with unread input resets it, so a 404, 415 or 403 sent\nahead of the body could be lost. This was the Windows CI failure in\ntest_post_near_miss_paths_stay_unrouted."
+    },
+    {
+      "id": "sync-outcomes-with-locked-folder",
+      "fix": "758749de21c40b3d5f1d98ce92a762d6b60c8a9f",
+      "parent": "8256cc3c14256ceb3230ff1fb0efb4e19d4c9de2",
+      "tests": [
+        "tests/test_locked_folders.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_locked_folders.LockedSyncTargetTests.test_a_folder_that_cannot_be_entered_does_not_stop_the_others",
+        "tests.test_locked_folders.LockedSyncTargetTests.test_a_project_folder_that_cannot_be_opened_is_named",
+        "tests.test_locked_folders.LockedSyncTargetTests.test_a_writable_folder_that_cannot_be_listed_still_takes_the_copy",
+        "tests.test_locked_folders.LockedSyncTargetTests.test_naming_a_folder_that_is_itself_locked_is_a_skip"
+      ],
+      "pass_to_pass": [
+        "tests.test_locked_folders.LockedPlaceTests.test_a_folder_that_cannot_be_listed_is_named_in_a_warning",
+        "tests.test_locked_folders.LockedPlaceTests.test_every_read_still_answers",
+        "tests.test_locked_folders.LockedPlaceTests.test_the_skills_beside_a_locked_one_stay_listed",
+        "tests.test_locked_folders.LockedSyncTargetTests.test_a_default_sync_names_the_folder_it_could_not_open",
+        "tests.test_locked_folders.LockedSyncTargetTests.test_a_named_locked_folder_does_not_stop_the_others",
+        "tests.test_locked_folders.LockedSyncTargetTests.test_naming_only_a_locked_folder_is_a_clean_failure",
+        "tests.test_locked_folders.NestedDocumentLinkTests.test_over_http_a_nested_project_document_that_links_outside_is_not_read"
+      ],
+      "issue": "fix: keep sync's earlier outcomes while naming folders it cannot open\n\nA locked folder named directly is skipped as before, and a writable one\nthat cannot be listed still takes the copy. Locked project folders are now\nnamed too, and a folder that cannot be entered counts as read-only."
+    },
+    {
+      "id": "locked-folders-and-loops",
+      "fix": "ecae5f393d720edaac7df191aaa459141777ad3a",
+      "parent": "f55de92a3864f0b951960da665a1dfc952782cfe",
+      "tests": [
+        "tests/test_effective_native_evidence.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_effective_native_evidence.LockedProjectTests.test_a_locked_folder_the_report_reads_is_a_warning_not_a_crash",
+        "tests.test_effective_native_evidence.SecondReviewTests.test_a_link_loop_in_a_folder_the_report_reads_does_not_stop_it",
+        "tests.test_effective_native_evidence.SecondReviewTests.test_an_alias_inside_a_searched_folder_keeps_its_own_name",
+        "tests.test_effective_native_evidence.SecondReviewTests.test_over_http_a_project_document_that_links_outside_is_not_read"
+      ],
+      "pass_to_pass": [
+        "tests.test_effective_native_evidence.CodexFolderTests.test_the_warning_says_codex_was_seen_to_load_it",
+        "tests.test_effective_native_evidence.LinkSafetyTests.test_a_link_loop_in_another_agents_folder_does_not_stop_the_report",
+        "tests.test_effective_native_evidence.LinkSafetyTests.test_a_linked_skill_keeps_the_name_of_the_link",
+        "tests.test_effective_native_evidence.LinkSafetyTests.test_a_project_folder_that_links_elsewhere_does_not_widen_what_is_read",
+        "tests.test_effective_native_evidence.LinkSafetyTests.test_one_folder_reached_twice_is_one_copy",
+        "tests.test_effective_native_evidence.LinkSafetyTests.test_over_http_a_link_between_home_folders_is_still_followed",
+        "tests.test_effective_native_evidence.LinkSafetyTests.test_over_http_a_project_folder_that_leaves_the_project_is_not_read",
+        "tests.test_effective_native_evidence.LinkedInRecursiveFolderTests.test_an_outside_link_is_still_reported_by_agents_that_search_subfolders",
+        "tests.test_effective_native_evidence.LinkedSkillTests.test_a_link_into_another_skill_folder_is_loadable",
+        "tests.test_effective_native_evidence.LinkedSkillTests.test_a_link_outside_every_skill_folder_is_called_linked_not_invalid",
+        "tests.test_effective_native_evidence.LinkedSkillTests.test_a_project_link_into_the_project_agents_folder_is_loadable",
+        "tests.test_effective_native_evidence.LockedSkillTests.test_a_locked_skill_folder_is_still_listed",
+        "tests.test_effective_native_evidence.NestedProjectRootTests.test_a_project_folder_named_like_the_agent_folder_is_not_itself_nested",
+        "tests.test_effective_native_evidence.NestedProjectRootTests.test_only_the_agents_own_folder_counts_as_a_nested_root",
+        "tests.test_effective_native_evidence.SkillInsideASkillTests.test_opencode_does_not_load_it_and_codex_does",
+        "tests.test_effective_native_evidence.SubfolderTests.test_codex_searches_subfolders_of_the_shared_user_folder",
+        "tests.test_effective_native_evidence.SubfolderTests.test_opencode_searches_subfolders_of_every_folder"
+      ],
+      "issue": "fix: survive locked folders and loops, and keep aliases listed\n\nA second review found these. Also withhold a project document that links\noutside over HTTP, name a followed link in its detail view, and undo in\none plan unless it is refused."
+    },
+    {
+      "id": "ai-zero-case-limit",
+      "fix": "2b8287c6511157894418ecf819a95e2ca0884a65",
+      "parent": "eb7b6f73fa6d95706ba757938943e484e75575e3",
+      "tests": [
+        "tests/test_ai_features.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_ai_features.AiFeatureTests.test_a_blank_generated_prompt_is_dropped_not_fatal",
+        "tests.test_ai_features.AiFeatureTests.test_a_case_limit_of_zero_is_refused_rather_than_defaulted"
+      ],
+      "pass_to_pass": [
+        "tests.test_ai_features.AiFeatureTests.test_a_damaged_previous_run_does_not_lose_the_new_result",
+        "tests.test_ai_features.AiFeatureTests.test_any_truthy_estimate_flag_is_a_free_estimate",
+        "tests.test_ai_features.AiFeatureTests.test_ask_library_cites_only_real_skills_and_sends_no_bodies",
+        "tests.test_ai_features.AiFeatureTests.test_bad_model_and_key_are_refused",
+        "tests.test_ai_features.AiFeatureTests.test_briefing_estimate_and_bad_input",
+        "tests.test_ai_features.AiFeatureTests.test_briefing_keeps_only_quoted_claims_and_never_changes_findings",
+        "tests.test_ai_features.AiFeatureTests.test_changing_the_endpoint_forgets_the_stored_key",
+        "tests.test_ai_features.AiFeatureTests.test_disabled_skills_are_not_listed",
+        "tests.test_ai_features.AiFeatureTests.test_disabling_forgets_everything",
+        "tests.test_ai_features.AiFeatureTests.test_environment_key_takes_precedence",
+        "tests.test_ai_features.AiFeatureTests.test_estimate_sends_nothing",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_flags_a_skill_the_model_no_longer_needs",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_needs_cases",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_records_with_and_without_skill",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_refuses_action_cases_before_provider",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_repeats_trials_as_iterations_with_statistics",
+        "tests.test_ai_features.AiFeatureTests.test_explainer_estimate_sends_nothing_and_clean_skill_makes_no_call",
+        "tests.test_ai_features.AiFeatureTests.test_explainer_opinions_never_change_findings",
+        "tests.test_ai_features.AiFeatureTests.test_extract_json_tolerates_fences_and_rejects_prose",
+        "tests.test_ai_features.AiFeatureTests.test_fit_budget_marks_only_shortenings_that_keep_triggering"
+      ],
+      "issue": "fix: refuse a zero case limit and drop blank generated prompts\n\nAI evals replaced a max_cases of 0 with the default, while ablation refused it.\nA blank generated prompt passed the routing parser and then failed the whole\ntrigger test after the generation call."
+    },
+    {
+      "id": "cli-global-scope-binding",
+      "fix": "4ec1484c3e3be88f2bc0735647b762eeaac8fb87",
+      "parent": "cdff70ec8f646d8c667656ea5be7938862de6401",
+      "tests": [
+        "tests/test_cli_store_binding.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_cli_store_binding.CliGlobalStoreBindingTests.test_stale_bound_store_does_not_hide_the_requested_global_scope"
+      ],
+      "pass_to_pass": [
+        "tests.test_cli_store_binding.CliGlobalStoreBindingTests.test_binding_is_restored_when_the_command_fails",
+        "tests.test_cli_store_binding.CliGlobalStoreBindingTests.test_previous_binding_is_restored_after_the_command"
+      ],
+      "issue": "fix(cli): resolve the global scope through the invocation's own Store\n\nWebAppServer binds its Store into the scopes ContextVar and leaves it bound,\nso an in-process cli.main on another --data-dir resolved 'global' through a\nstale Store: doctor --scope all listed no duplicates when the registry\nintegration tests ran before the CLI contract tests. cli.main now binds its\nStore for the command and restores the previous binding. Red-first test."
+    },
+    {
+      "id": "ai-key-forgotten-on-endpoint-change",
+      "fix": "b78ee326635412cea0f99c847185cf0fb77f7e64",
+      "parent": "040d36eedf1f5586ae1f5990348e8b82b7ed4645",
+      "tests": [
+        "tests/test_ai_features.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_ai_features.AiFeatureTests.test_changing_the_endpoint_forgets_the_stored_key"
+      ],
+      "pass_to_pass": [
+        "tests.test_ai_features.AiFeatureTests.test_ask_library_cites_only_real_skills_and_sends_no_bodies",
+        "tests.test_ai_features.AiFeatureTests.test_bad_model_and_key_are_refused",
+        "tests.test_ai_features.AiFeatureTests.test_briefing_estimate_and_bad_input",
+        "tests.test_ai_features.AiFeatureTests.test_briefing_keeps_only_quoted_claims_and_never_changes_findings",
+        "tests.test_ai_features.AiFeatureTests.test_disabled_skills_are_not_listed",
+        "tests.test_ai_features.AiFeatureTests.test_disabling_forgets_everything",
+        "tests.test_ai_features.AiFeatureTests.test_environment_key_takes_precedence",
+        "tests.test_ai_features.AiFeatureTests.test_estimate_sends_nothing",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_flags_a_skill_the_model_no_longer_needs",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_needs_cases",
+        "tests.test_ai_features.AiFeatureTests.test_eval_runner_records_with_and_without_skill",
+        "tests.test_ai_features.AiFeatureTests.test_extract_json_tolerates_fences_and_rejects_prose",
+        "tests.test_ai_features.AiFeatureTests.test_fit_budget_marks_only_shortenings_that_keep_triggering",
+        "tests.test_ai_features.AiFeatureTests.test_fit_budget_needs_a_budget_for_other_agents",
+        "tests.test_ai_features.AiFeatureTests.test_fit_budget_within_measured_claude_budget_makes_no_call",
+        "tests.test_ai_features.AiFeatureTests.test_generated_prompts_feed_the_test",
+        "tests.test_ai_features.AiFeatureTests.test_http_routes",
+        "tests.test_ai_features.AiFeatureTests.test_key_goes_only_in_the_auth_header_for_both_shapes",
+        "tests.test_ai_features.AiFeatureTests.test_omitting_key_keeps_it_and_clear_removes_it",
+        "tests.test_ai_features.AiFeatureTests.test_overlap_judge_checks_quotes_and_both_orders"
+      ],
+      "issue": "fix(ai): forget the stored key when the endpoint changes\n\nChanging only the base URL kept the stored key, so a request to the\nloopback API could point the next call, and the key, at another host. A\nstored key now follows neither a provider nor an endpoint change. Records\nthe hostile self-review and the final verification ladder."
+    },
+    {
+      "id": "windows-archive-export",
+      "fix": "1e8bcd19dc53f69df09f92aaa498d0c857bed756",
+      "parent": "92ac8e6741721e49d9539cc6a2cdfbd00d00ec5e",
+      "tests": [
+        "tests/test_archive_contracts.py"
+      ],
+      "fail_to_pass": [
+        "tests.test_archive_contracts.ArchiveContractTests.test_windows_backup_revision_uses_the_same_timestamp_for_paths_and_handles"
+      ],
+      "pass_to_pass": [
+        "tests.test_archive_contracts.ArchiveContractTests.test_absolute_and_traversal_members_are_rejected_before_extraction",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_destination_cannot_replace_files_from_the_library",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_destination_cannot_replace_lifecycle_and_project_state",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_destination_checks_a_linked_parent_before_creating_files",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_destination_keeps_legacy_archives_and_the_backups_directory_usable",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_directory_link_must_not_target_another_managed_subdirectory",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_keeps_previous_archive_if_a_document_disappears_after_inventory",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_keeps_previous_copy_after_a_supporting_file_changes_mid_export",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_records_hardlinked_companions_as_regular_files",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_refuses_unreadable_supporting_directories",
+        "tests.test_archive_contracts.ArchiveContractTests.test_backup_uses_checked_destination_if_linked_parent_moves_during_scan",
+        "tests.test_archive_contracts.ArchiveContractTests.test_compression_ratio_limit_is_rejected",
+        "tests.test_archive_contracts.ArchiveContractTests.test_default_backup_treats_dangling_link_as_an_occupied_name",
+        "tests.test_archive_contracts.ArchiveContractTests.test_duplicate_members_are_rejected",
+        "tests.test_archive_contracts.ArchiveContractTests.test_expanded_size_limit_is_rejected",
+        "tests.test_archive_contracts.ArchiveContractTests.test_explicit_export_of_a_fresh_library_does_not_create_store_state",
+        "tests.test_archive_contracts.ArchiveContractTests.test_export_checks_active_document_bytes_and_accepts_disabled_crlf_documents",
+        "tests.test_archive_contracts.ArchiveContractTests.test_export_omits_manager_sidecars_and_keeps_hash_of_original_skill_bytes",
+        "tests.test_archive_contracts.ArchiveContractTests.test_failed_per_skill_commit_restores_destination_and_reports_result",
+        "tests.test_archive_contracts.ArchiveContractTests.test_failed_skill_rollback_retains_original_through_resync_and_retry"
+      ],
+      "issue": "fix: restore Windows archive export and legacy uninstall"
+    }
+  ]
+}
