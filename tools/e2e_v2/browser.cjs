@@ -271,6 +271,18 @@ async function takeStyleSnapshot(page, label) {
   const seedLibraryMtime = name => {
     if (snapshotDir) fs.utimesSync(path.dirname(libraryFile(name)), fixtureTime / 1000, fixtureTime / 1000);
   };
+  /* Wait for a Node-side observation (such as a file the server is writing)
+   * instead of sleeping a fixed interval. */
+  async function waitUntil(check, message = 'Condition was not met in time') {
+    const deadline = Date.now() + 5000;
+    while (!check()) {
+      if (Date.now() >= deadline) throw Error(message);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+  async function waitForFocus(locator) {
+    await page.waitForFunction(element => element === document.activeElement, await locator.elementHandle());
+  }
   const trashScreen = page.locator('.jf-trash-screen');
   const trashList = trashScreen.locator('section[aria-labelledby="rec-trash"]');
   const restoreButton = (name, place, copy = '') => trashList.getByRole('button', {
@@ -823,12 +835,12 @@ async function takeStyleSnapshot(page, label) {
       // The panel keeps the page: same address, one page heading, focus on the panel heading.
       assert.equal(new URL(page.url()).hash, '#/skills/sole-copy');
       assert.equal(await page.locator('#h1').count(), 1);
-      assert(await panel.getByRole('heading', {name:'Shorten a skill'}).evaluate(element => element === document.activeElement));
+      await waitForFocus(panel.getByRole('heading', {name:'Shorten a skill', exact:true}));
       await panel.locator('#ai-concise-name').waitFor();
       await page.waitForFunction(() => document.getElementById('ai-concise-name')?.value === 'sole-copy');
       await page.keyboard.press('Escape');
       await panel.waitFor({state:'detached'});
-      assert(await shorten.evaluate(element => element === document.activeElement));
+      await waitForFocus(shorten);
       await page.getByRole('button', {name:/ Second opinion on risk$/}).click();
       await panel.getByRole('heading', {name:'Explain risk findings', exact:true}).waitFor();
       await page.waitForFunction(() => document.getElementById('ai-exn')?.value === 'sole-copy');
@@ -978,7 +990,7 @@ async function takeStyleSnapshot(page, label) {
       assert(await page.locator('#main').evaluate(element => element.classList.contains('has-ai-dock')));
       await page.keyboard.press('Escape');
       await dock.waitFor({state:'detached'});
-      assert(await ask.evaluate(element => element === document.activeElement));
+      await waitForFocus(ask);
       // A question-like filter that still matches offers the same step.
       await filter.fill('sole-copy sole-copy sole-copy sole-copy sole-copy');
       await page.getByText('That reads like a question.').waitFor();
@@ -3012,7 +3024,7 @@ async function takeStyleSnapshot(page, label) {
       await page.keyboard.press('Escape');
       await drawer.waitFor({state:'detached'});
       assert.equal(await dialog.count(), 1);
-      assert(await explain.evaluate(element => element === document.activeElement));
+      await waitForFocus(explain);
       await explain.click();
       await drawer.waitFor();
       await page.locator('.pick', {hasText:'Codex'}).locator('input').uncheck();
@@ -3085,7 +3097,7 @@ async function takeStyleSnapshot(page, label) {
       await page.keyboard.press('Escape');
       await drawer.waitFor({state:'detached'});
       assert.equal(await dialog.count(), 1);
-      assert(await test.evaluate(element => element === document.activeElement));
+      await waitForFocus(test);
       await page.keyboard.press('Escape');
       await dialog.waitFor({state:'detached'});
       // Profiles: a header button opens the suggestion beside the page.
@@ -3235,7 +3247,7 @@ async function takeStyleSnapshot(page, label) {
       const dock = page.locator('.jf-ai-dock-host');
       await dock.getByRole('heading', {name:'Improve a description', exact:true}).waitFor();
       await dock.getByText('has changes that are not saved', {exact:false}).waitFor();
-      assert.equal(await dock.locator('#ai-name').inputValue(), 'same-everywhere');
+      await page.waitForFunction(() => document.getElementById('ai-name')?.value === 'same-everywhere');
       assert.deepEqual(writes, []);
       await dock.getByRole('button', {name:'Check what will be sent', exact:true}).click();
       await dock.getByRole('button', {name:'Send and propose', exact:true}).click();
@@ -3264,7 +3276,7 @@ async function takeStyleSnapshot(page, label) {
         await dock.getByRole('button', {name:'Put in the description', exact:true}).click();
         await dock.waitFor({state:'detached'});
         assert.equal(await field.inputValue(), proposal);
-        assert(await field.evaluate(element => element === document.activeElement));
+        await waitForFocus(field);
         assert.deepEqual(writes, []);
       } finally { await page.setViewportSize(DESKTOP); }
       // Leaving still asks about the unsaved description.
@@ -3412,6 +3424,7 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('button', {name:'Shorten with AI', exact:true}).click();
       const panel = page.locator('.jf-ai-panel');
       await panel.getByRole('heading', {name:'Connect an AI service', exact:true}).waitFor();
+      await page.waitForFunction(() => !document.querySelector('.jf-ai-panel .v2-tool-status'));
       const hash = await page.evaluate(() => location.hash);
       assert.equal(await panel.getByRole('button', {name:'Save and continue', exact:true}).isDisabled(), true);
       await panel.locator('#ai-prov').selectOption(local.id);
@@ -3425,7 +3438,7 @@ async function takeStyleSnapshot(page, label) {
       assert.equal('api_key' in saved[0], false);
       assert.equal(await page.evaluate(() => location.hash), hash, 'connecting must not leave the page');
       await panel.getByText('Connected. Check what will be sent next.', {exact:false}).waitFor();
-      assert(await page.evaluate(() => document.activeElement?.id?.startsWith('jf-ai-title')));
+      await page.waitForFunction(() => document.activeElement?.id?.startsWith('jf-ai-title'));
       assert.deepEqual(modelCalls, [], 'connecting sends nothing to the model');
     } finally {
       page.off('request', watch);
@@ -3478,7 +3491,7 @@ async function takeStyleSnapshot(page, label) {
       await page.getByRole('heading', {name:'Similar skills', exact:true}).waitFor();
       await page.getByRole('button', {name:'Ask AI to judge', exact:true}).click();
       await page.locator('.jf-ai-panel').getByRole('heading', {name:'Overlap check', exact:true}).waitFor();
-      assert.equal(await page.locator('.jf-ai-panel select[aria-label="First skill"]').inputValue(), 'same-everywhere');
+      await page.waitForFunction(() => document.querySelector('.jf-ai-panel select[aria-label="First skill"]')?.value === 'same-everywhere');
       // With AI assist off there is no map, but Settings keeps the AI service visible (board TA-39):
       // a "Hidden" pill, a Show AI actions switch, and the connection kept but not edited.
       await write(false);
@@ -4094,7 +4107,7 @@ async function takeStyleSnapshot(page, label) {
       await page.locator('#dialog-drawer').waitFor();
       await page.keyboard.press('Escape');
       await page.locator('#dialog-drawer').waitFor({state:'detached'});
-      assert(await explain.evaluate(element => element === document.activeElement));
+      await waitForFocus(explain);
       await confirm.getByRole('button', {name:'Make these match',exact:true}).click();
       const toast = page.locator('.toast').filter({hasText:'1 copies changed. 1 could not be changed.'});
       await toast.waitFor();
@@ -6916,7 +6929,10 @@ async function takeStyleSnapshot(page, label) {
       const panel = page.locator('.jf-ai-panel');
       await panel.getByRole('heading', {name:'Shorten a skill', exact:true}).waitFor();
       // 25: the page is about one copy, so its folder is already chosen and the first button works.
-      await page.waitForFunction(() => !!document.getElementById('ai-concise-target')?.value);
+      await page.waitForFunction(() => {
+        const target = document.getElementById('ai-concise-target');
+        return !!target?.value && !document.querySelector('.jf-ai-panel .v2-tool-status');
+      });
       const check = panel.getByRole('button', {name:'Check what will be sent', exact:true});
       assert.equal(await check.isDisabled(), false);
       assert.equal(await panel.getByText('Physical copy').count(), 0);
