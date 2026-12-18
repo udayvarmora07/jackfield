@@ -109,24 +109,21 @@ def _scan_project_root(root: Path, degraded: list[dict], home_prefix: str) -> li
     return rows
 
 
-def _project_claude_scan_roots(project_root, degraded: list[dict]) -> list[Path]:
-    roots, complete = _project_claude_roots(project_root)
-    if not complete:
-        degraded.append({
-            "section": "claude-listing",
-            "instance": "project .claude/skills",
-            "reason": (
-                "no .git repository root was found above the project folder, so "
-                "parent .claude/skills folders were not observed"
-            ),
-        })
-    return roots
+def _project_no_git_reason(project_root) -> str | None:
+    _roots, complete = _project_claude_roots(project_root)
+    if complete:
+        return None
+    return (
+        "no .git repository root was found above the project folder, so "
+        "parent .claude/skills folders were not observed"
+    )
 
 
 def _scan_project_claude_listing(project_root, degraded: list[dict],
                                  home_prefix: str = "") -> list[dict]:
+    roots, _complete = _project_claude_roots(project_root)
     rows: list[dict] = []
-    for base in _project_claude_scan_roots(project_root, degraded):
+    for base in roots:
         rows.extend(_scan_project_root(base / ".claude" / "skills", degraded, home_prefix))
     return rows
 
@@ -136,6 +133,16 @@ def _project_scan_reasons(degraded: list[dict], start: int) -> list[str]:
     for item in degraded[start:]:
         if item.get("section") == "claude-listing" and item.get("reason"):
             reasons.append(str(item["reason"]))
+    return reasons
+
+
+def _project_reasons_for_listing(degraded: list[dict], start: int,
+                                 project_root) -> list[str]:
+    reasons = _project_scan_reasons(degraded, start)
+    if project_root is not None:
+        no_git = _project_no_git_reason(project_root)
+        if no_git is not None:
+            reasons.append(no_git)
     return reasons
 
 
@@ -599,7 +606,8 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
     personal, project = _claude_listing_records(
         prepared, project_root, degraded, home_prefix
     )
-    project_reasons = _project_scan_reasons(degraded, before_project_degraded)
+    project_reasons = _project_reasons_for_listing(
+        degraded, before_project_degraded, project_root)
     extra_records, plugin_state = _claude_plugin_listing_records(
         scope, native_home, project_root, degraded
     )

@@ -604,6 +604,8 @@ def _codex_append_project_codex(roots: list, seen: set[str], project_root,
     if not (start / ".codex" / "config.toml").is_file():
         return
     base = start / ".codex" / "skills"
+    if not base.is_dir():
+        return
     _codex_push_root(roots, seen, base, {
         "id": "project_codex", "kind": "folder", "state": "observed",
         "path": _codex_display_path(base, "project .codex/skills", prefix),

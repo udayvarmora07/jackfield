@@ -7,6 +7,12 @@
   description that starts on the next indented line (Prettier writes this, and
   `vercel-react-native-skills` uses it). Sneck had marked such skills malformed. Independent
   review passed; of 1,460 real `SKILL.md` files only that skill changes. See the progress log.
+- [x] Doctor reports every observable Claude and Codex skill listing source (2026-12-18):
+  Claude personal, enabled and synced plugin, synced skill and project sources with bundled
+  skills stated as not counted and the under-budget status incomplete; Codex root order,
+  canonical path de-duplication, enabled plugins and names-only description default; review
+  fixes for project ancestors, managed settings, override immunity and CLI validation text.
+  See the progress log.
 - [x] Design artifacts follow Sneck (2026-12-13, on `main` since 2026-12-13): boards,
   design system, wireframe (republished, private), "Start here" board, brand kit and Name and Logo pages are
   prepared in `designs/publish/` and `designs/final`; the four public artifacts are **not** updated (see
