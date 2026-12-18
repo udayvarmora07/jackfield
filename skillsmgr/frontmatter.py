@@ -306,15 +306,17 @@ class _Parser:
             stripped = line.strip()
             if not self._is_list_marker(stripped):
                 break
-            rest = stripped[1:].lstrip()
+            after_dash = stripped[1:]
+            rest = after_dash.lstrip()
+            key_indent = indent + 1 + len(after_dash) - len(rest)
             idx += 1
             self._check_item()
-            item, idx = self._parse_list_item(idx, indent, rest, depth)
+            item, idx = self._parse_list_item(idx, indent, rest, depth, key_indent)
             items.append(item)
         return items, idx
 
     def _parse_list_item(
-        self, idx: int, indent: int, rest: str, depth: int
+        self, idx: int, indent: int, rest: str, depth: int, key_indent: int
     ) -> tuple[object, int]:
         if rest == "":
             return self._parse_bare_list_item(idx, indent, depth)
@@ -323,7 +325,7 @@ class _Parser:
                 idx, indent, self._strip_inline_comment(rest)
             )
         if self._looks_like_key(rest):
-            return self._parse_inline_mapping(idx, indent + 2, rest, depth + 1)
+            return self._parse_inline_mapping(idx, key_indent, rest, depth + 1)
         return self._parse_list_scalar(idx, indent, rest, depth)
 
     def _parse_bare_list_item(
@@ -339,11 +341,13 @@ class _Parser:
     def _parse_list_scalar(
         self, idx: int, parent_indent: int, rest: str, depth: int
     ) -> tuple[object, int]:
-        visible_raw = self._strip_inline_comment(rest)
+        if rest.lstrip().startswith(("'", '"', "[", "{")):
+            return self._parse_inline(rest), idx
+        visible_raw = self._strip_plain_comment(rest)
         visible = visible_raw.strip()
         if visible == "":
             return self._parse_bare_list_item(idx, parent_indent, depth)
-        if visible[0] in "'\"[{" or visible_raw != rest or not self._plain_start_ok(visible):
+        if visible_raw != rest or not self._plain_start_ok(visible):
             return self._parse_inline(rest), idx
         folded, next_idx = self._collect_plain_continuation(
             idx, parent_indent, [visible]
@@ -377,11 +381,13 @@ class _Parser:
     def _parse_inline_scalar(
         self, idx: int, parent_indent: int, rest: str
     ) -> tuple[object, int]:
-        visible_raw = self._strip_inline_comment(rest)
+        if rest.lstrip().startswith(("'", '"', "[", "{")):
+            return self._parse_inline(rest), idx
+        visible_raw = self._strip_plain_comment(rest)
         visible = visible_raw.strip()
         if visible == "":
             return None, idx
-        if visible[0] in "'\"[{" or visible_raw != rest or not self._plain_start_ok(visible):
+        if visible_raw != rest or not self._plain_start_ok(visible):
             return self._parse_inline(rest), idx
         folded, next_idx = self._collect_plain_continuation(
             idx, parent_indent, [visible]
@@ -392,7 +398,7 @@ class _Parser:
         self, idx: int, parent_indent: int
     ) -> tuple[object, int]:
         line = self.lines[idx]
-        visible_raw = self._strip_inline_comment(line)
+        visible_raw = self._strip_plain_comment(line)
         content = visible_raw.strip()
         next_idx = idx + 1
         if visible_raw != line:
@@ -419,7 +425,7 @@ class _Parser:
                 break
             if line[ind:].startswith("\t"):
                 break
-            visible_raw = self._strip_inline_comment(line)
+            visible_raw = self._strip_plain_comment(line)
             content = visible_raw.strip()
             if not content or _PLAIN_COLON_BREAK_RE.search(content):
                 break
@@ -515,8 +521,13 @@ class _Parser:
             result += part
         return result
 
+    def _strip_value_comment(self, s: str) -> str:
+        if s.lstrip().startswith(("'", '"', "[", "{")):
+            return self._strip_inline_comment(s)
+        return self._strip_plain_comment(s)
+
     def _parse_inline(self, s: str) -> object:
-        s = self._strip_inline_comment(s).strip()
+        s = self._strip_value_comment(s).strip()
         if s == "":
             return None
         if s[0] == "'":
@@ -791,6 +802,14 @@ class _Parser:
             except FrontmatterError:
                 return key[1:-1]
         return key
+
+    @staticmethod
+    def _strip_plain_comment(s: str) -> str:
+        """Comments in a plain scalar start at # at column zero or after white space."""
+        for index, char in enumerate(s):
+            if char == "#" and (index == 0 or s[index - 1] in " \t"):
+                return s[:index]
+        return s
 
     @staticmethod
     def _strip_inline_comment(s: str) -> str:
