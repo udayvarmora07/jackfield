@@ -243,17 +243,24 @@ def render_codex_project_text(section):
               f"{int(section.get('total', 0))} rules declared (session effect unknown)")
 
 def _render_hygiene_findings(findings: list) -> None:
-    validation = [item for item in findings
-                  if isinstance(item, dict) and item.get("category") == "validation"]
-    collapsed = validation if len(validation) > 1 else []
-    if collapsed:
-        explanation = _display(str(collapsed[0].get("explanation", "")))
-        noun = "finding" if len(collapsed) == 1 else "findings"
-        print(f"  [{_display(str(collapsed[0].get('severity', 'error')))}] validation: "
-              f"{len(collapsed)} validation {noun}; {explanation}")
-    skipped = {id(item) for item in collapsed}
+    groups: dict[tuple[str, str], list] = {}
+    order: list[tuple[str, str]] = []
+    for item in findings:
+        if not isinstance(item, dict) or item.get("category") != "validation":
+            continue
+        key = (str(item.get("severity", "error")), str(item.get("explanation", "")))
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(item)
+    collapsed = {id(item) for items in groups.values() for item in items}
+    for severity, explanation in order:
+        count = len(groups[(severity, explanation)])
+        noun = "finding" if count == 1 else "findings"
+        print(f"  [{_display(severity)}] validation: {count} validation {noun}; "
+              f"{_display(explanation)}")
     for finding in findings:
-        if id(finding) in skipped:
+        if id(finding) in collapsed:
             continue
         print(
             f"  [{_display(str(finding.get('severity', 'info')))}] "

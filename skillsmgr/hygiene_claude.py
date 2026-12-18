@@ -56,22 +56,22 @@ def _listing_description(record: dict) -> str:
     return description + (when if isinstance(when, str) else "")
 
 
-def _project_claude_roots(project_root) -> list[Path]:
+def _project_claude_roots(project_root) -> tuple[list[Path], bool]:
     try:
         start = Path(str(project_root)).expanduser().resolve()
     except (OSError, RuntimeError, TypeError, ValueError):
-        return []
+        return [], True
     chain = []
     current = start
     while True:
         chain.append(current)
         if os.path.lexists(current / ".git"):
-            return chain
+            return chain, True
         parent = current.parent
         if parent == current:
             break
         current = parent
-    return [start]
+    return [start], False
 
 
 def _scan_project_root(root: Path, degraded: list[dict], home_prefix: str) -> list[dict]:
@@ -109,12 +109,34 @@ def _scan_project_root(root: Path, degraded: list[dict], home_prefix: str) -> li
     return rows
 
 
+def _project_claude_scan_roots(project_root, degraded: list[dict]) -> list[Path]:
+    roots, complete = _project_claude_roots(project_root)
+    if not complete:
+        degraded.append({
+            "section": "claude-listing",
+            "instance": "project .claude/skills",
+            "reason": (
+                "no .git repository root was found above the project folder, so "
+                "parent .claude/skills folders were not observed"
+            ),
+        })
+    return roots
+
+
 def _scan_project_claude_listing(project_root, degraded: list[dict],
                                  home_prefix: str = "") -> list[dict]:
     rows: list[dict] = []
-    for base in _project_claude_roots(project_root):
+    for base in _project_claude_scan_roots(project_root, degraded):
         rows.extend(_scan_project_root(base / ".claude" / "skills", degraded, home_prefix))
     return rows
+
+
+def _project_scan_reasons(degraded: list[dict], start: int) -> list[str]:
+    reasons = []
+    for item in degraded[start:]:
+        if item.get("section") == "claude-listing" and item.get("reason"):
+            reasons.append(str(item["reason"]))
+    return reasons
 
 
 def _claude_listing_records(prepared: list[dict], project_root,
@@ -341,8 +363,12 @@ def _listing_partial_reasons(unreadable: bool, project_root) -> list[str]:
     return reasons
 
 
-def _claude_partial_reasons(partial: bool, project_root, plugin_state: dict) -> list[str]:
+def _claude_partial_reasons(partial: bool, project_root, plugin_state: dict,
+                             project_reasons: list[str] | None = None) -> list[str]:
     reasons = _listing_partial_reasons(partial, project_root)
+    for reason in project_reasons or []:
+        if reason not in reasons:
+            reasons.append(reason)
     reasons.append(BUNDLED_SKILLS_NOTE)
     reasons.append(
         "command-line --settings and --add-dir settings and non-file managed settings "
@@ -477,10 +503,24 @@ def _split_extra_sources(records: list[dict]) -> tuple[list[dict], list[dict], l
     return plugins, synced_plugins, synced_skills
 
 
+def _claude_project_source(project_root, project_reasons: list[str],
+                           observed: int, listed: int) -> dict:
+    if project_root is None:
+        state = "unavailable"
+    elif project_reasons:
+        state = "partial"
+    else:
+        state = "observed"
+    result = {"state": state, "observed": observed, "listed": listed}
+    if project_reasons:
+        result["reason"] = project_reasons[0]
+    return result
+
+
 def _claude_source_counts(personal: list[dict], plugins: list[dict],
                           synced_plugins: list[dict], synced_skills: list[dict],
                           project: list[dict], project_root, plugin_state: dict,
-                          pairs: list) -> dict:
+                          pairs: list, project_reasons: list[str] | None = None) -> dict:
     listed = {"personal": 0, "plugins": 0, "synced_plugins": 0,
               "synced_skills": 0, "project": 0}
     for entry, _text, _record in pairs:
@@ -496,11 +536,8 @@ def _claude_source_counts(personal: list[dict], plugins: list[dict],
             plugin_state, "synced_plugins", len(synced_plugins), listed["synced_plugins"]),
         "synced_skills": _claude_nested_source_counts(
             plugin_state, "synced_skills", len(synced_skills), listed["synced_skills"]),
-        "project": {
-            "state": "observed" if project_root is not None else "unavailable",
-            "observed": len(project),
-            "listed": listed["project"],
-        },
+        "project": _claude_project_source(
+            project_root, project_reasons or [], len(project), listed["project"]),
         "bundled": {
             "state": "unobserved",
             "counted": False,
@@ -558,9 +595,11 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
     observation = native_state.observe_claude_listing(
         home=native_home, project=project_root
     )
+    before_project_degraded = len(degraded)
     personal, project = _claude_listing_records(
         prepared, project_root, degraded, home_prefix
     )
+    project_reasons = _project_scan_reasons(degraded, before_project_degraded)
     extra_records, plugin_state = _claude_plugin_listing_records(
         scope, native_home, project_root, degraded
     )
@@ -596,13 +635,14 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
         "source": _CLAUDE_LISTING_SOURCE,
         "effective_state": "unknown",
         "confidence": "partial",
-        "partial_reasons": _claude_partial_reasons(partial, project_root, plugin_state),
+        "partial_reasons": _claude_partial_reasons(
+            partial, project_root, plugin_state, project_reasons),
         "status": _listing_status(listing_chars, budget_chars, partial, True),
         "instances_observed": len(combined_records),
         "listed_skills": len(pairs),
         "sources": _claude_source_counts(
             personal, plugin_records, synced_plugin_records, synced_skill_records,
-            project, project_root, plugin_state, pairs
+            project, project_root, plugin_state, pairs, project_reasons
         ),
         "entries": [entry for entry, _text, _record in pairs[:MAX_GROUP_INSTANCES]],
         "entries_total": len(pairs),

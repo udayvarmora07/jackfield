@@ -38,6 +38,24 @@ rejects; 24 were Sneck's existing single-line leniency for invalid `: `, trailin
 `- ` and `? ` values; and 12 were quoted or flow values on the next line, explicit `?` keys, or an
 indentless sequence, which Sneck's subset does not parse.
 
+## 2026-12-18: Second reviewer fixes for Codex roots, project state and validation text
+
+**[SPEC]** The CLI text renderer now groups `validation` findings by severity
+and explanation, printing one summary line per group with its count; the JSON
+report is unchanged. The Codex listing reads the project configuration-layer
+root `<project>/.codex/skills` first when `<project>/.codex/config.toml` exists,
+and walks `.agents/skills` from the repository root down to the supplied
+folder, matching Codex 0.177.4 root order and path de-duplication. Claude
+project scanning now marks the project source `partial` with a stated reason
+when no `.git` repository root is found above the starting folder. Plugin
+skill scans de-duplicate records by resolved path so a symlink alias or loop
+does not inflate `observed`.
+
+**[NOTE]** Added a live test that runs `codex debug prompt-input` in a fake
+home and project and compares root order and skill names with the Doctor
+report. Existing CLI project-root tests now expect the current directory for
+`codex` and `agents` hygiene scopes as well as `claude-code` and `all`.
+
 ## 2026-12-18: Reviewer fixes for listing status, project ancestors and plugin sources
 
 **[SPEC]** An under-budget Claude Code listing is always `incomplete` because

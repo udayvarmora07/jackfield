@@ -547,6 +547,86 @@ def _codex_bundled_state(config: dict) -> str:
     return "disabled" if config.get("bundled_skills_enabled") is False else "enabled"
 
 
+def _codex_root_key(path: Path) -> str:
+    try:
+        return os.path.realpath(str(path))
+    except (OSError, RuntimeError, ValueError):
+        return str(path)
+
+
+def _codex_push_root(roots: list, seen: set[str], path: Path | None, row: dict) -> None:
+    if path is not None:
+        key = _codex_root_key(path)
+        if key in seen:
+            return
+        seen.add(key)
+    roots.append(row)
+
+
+def _codex_agents_chain(project_root) -> list[Path]:
+    try:
+        start = Path(str(project_root)).expanduser().resolve()
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return []
+    current = start
+    repo_root = None
+    while True:
+        if os.path.lexists(current / ".git"):
+            repo_root = current
+            break
+        parent = current.parent
+        if parent == current:
+            break
+        current = parent
+    if repo_root is None:
+        return [start]
+    chain = [repo_root]
+    current = start
+    upwards = []
+    while current != repo_root:
+        upwards.append(current)
+        parent = current.parent
+        if parent == current:
+            break
+        current = parent
+    chain.extend(reversed(upwards))
+    return chain
+
+
+def _codex_append_project_codex(roots: list, seen: set[str], project_root,
+                                prefix: str) -> None:
+    if project_root is None:
+        return
+    try:
+        start = Path(str(project_root)).expanduser()
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return
+    if not (start / ".codex" / "config.toml").is_file():
+        return
+    base = start / ".codex" / "skills"
+    _codex_push_root(roots, seen, base, {
+        "id": "project_codex", "kind": "folder", "state": "observed",
+        "path": _codex_display_path(base, "project .codex/skills", prefix),
+        "records": _codex_scan_root(base, "project_codex"),
+    })
+
+
+def _codex_append_project_agents(roots: list, seen: set[str], project_root,
+                                 home_prefix: str) -> None:
+    if project_root is None:
+        return
+    for index, base_dir in enumerate(_codex_agents_chain(project_root)):
+        base = base_dir / ".agents" / "skills"
+        if not base.is_dir():
+            continue
+        source_id = "project_agents" if index == 0 else f"project_agents_{index + 1}"
+        _codex_push_root(roots, seen, base, {
+            "id": source_id, "kind": "folder", "state": "observed",
+            "path": _codex_display_path(base, "project .agents/skills", home_prefix),
+            "records": _codex_scan_root(base, source_id),
+        })
+
+
 def _codex_root_rows(prepared: list[dict], home, scope: str, project_root,
                      config: dict) -> list[dict]:
     if scope not in ("agents", "codex", "all"):
@@ -555,45 +635,38 @@ def _codex_root_rows(prepared: list[dict], home, scope: str, project_root,
     home_path = _codex_home_path(home)
     prefix = current_home_prefix(home)
     codex_rows, agents_rows = _codex_select_prepared(prepared)
+    roots: list[dict] = []
+    seen_roots: set[str] = set()
+    _codex_append_project_codex(roots, seen_roots, project_root, prefix)
     codex_base = home_path / "skills" if home_path else None
     codex_records = _codex_root_or_prepared(codex_base, codex_rows, "codex_home")
-    roots = [{"id": "codex_home", "kind": "folder", "state": "observed",
-              "path": _codex_display_path(codex_base, "~/.codex/skills", prefix),
-              "records": codex_records}]
+    _codex_push_root(roots, seen_roots, codex_base, {
+        "id": "codex_home", "kind": "folder", "state": "observed",
+        "path": _codex_display_path(codex_base, "~/.codex/skills", prefix),
+        "records": codex_records,
+    })
     agents_base = user_home / ".agents" / "skills" if user_home else None
     agents_records = _codex_root_or_prepared(agents_base, agents_rows, "agents")
-    roots.append({"id": "agents", "kind": "folder", "state": "observed",
-                  "path": _codex_display_path(agents_base, "~/.agents/skills", prefix),
-                  "records": agents_records})
+    _codex_push_root(roots, seen_roots, agents_base, {
+        "id": "agents", "kind": "folder", "state": "observed",
+        "path": _codex_display_path(agents_base, "~/.agents/skills", prefix),
+        "records": agents_records,
+    })
     system_base = (home_path / "skills" / ".system") if home_path else None
     bundled = _codex_bundled_state(config)
     system_state = "observed" if bundled == "enabled" else bundled
     system_records = _codex_scan_root(system_base, "system") if bundled == "enabled" else []
-    roots.append({"id": "system", "kind": "folder", "state": system_state,
-                  "path": _codex_display_path(system_base, "~/.codex/skills/.system", prefix),
-                  "records": system_records})
+    _codex_push_root(roots, seen_roots, system_base, {
+        "id": "system", "kind": "folder", "state": system_state,
+        "path": _codex_display_path(system_base, "~/.codex/skills/.system", prefix),
+        "records": system_records,
+    })
     plugin_records, plugin_info = _codex_plugin_source(home_path, config, prefix)
-    roots.append({**plugin_info, "records": plugin_records})
-    roots.extend(_codex_project_root_rows(project_root, agents_base, prefix))
+    _codex_push_root(roots, seen_roots,
+                     (home_path / "plugins" / "cache") if home_path else None,
+                     {**plugin_info, "records": plugin_records})
+    _codex_append_project_agents(roots, seen_roots, project_root, prefix)
     return roots
-
-
-def _codex_project_root_rows(project_root, agents_base: Path | None,
-                             home_prefix: str) -> list[dict]:
-    if project_root is None:
-        return []
-    path = Path(str(project_root)).expanduser() / ".agents" / "skills"
-    try:
-        if agents_base is not None:
-            if os.path.realpath(str(path)) == os.path.realpath(str(agents_base)):
-                return []
-    except (OSError, RuntimeError, ValueError):
-        return []
-    if not path.is_dir():
-        return []
-    return [{"id": "project_agents", "kind": "folder", "state": "observed",
-             "path": redacted_path(str(path), home_prefix),
-             "records": _codex_scan_root(path, "project_agents")}]
 
 
 def _codex_candidates_for_root(records: list[dict], excluded: dict) -> list[tuple]:

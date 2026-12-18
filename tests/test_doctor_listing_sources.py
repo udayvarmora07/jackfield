@@ -11,6 +11,9 @@ import contextlib
 import io
 import json
 import os
+import re
+import shutil
+import subprocess
 import tempfile
 import time
 import unittest
@@ -31,6 +34,7 @@ class _ListingFixture(unittest.TestCase):
         self.home.mkdir()
         self.project = self.root / "project"
         self.project.mkdir()
+        (self.project / ".git").mkdir()
         self.skills = self.home / ".claude" / "skills"
         self.skills.mkdir(parents=True)
         env = mock.patch.dict(os.environ, {"HOME": str(self.home), "CODEX_HOME": ""})
@@ -586,11 +590,19 @@ class ClaudeReviewFollowupTests(_ListingFixture):
         self.assertEqual((section["sources"]["project"]["observed"],
                           section["sources"]["project"]["listed"]), (2, 2))
 
+    def test_project_without_git_marks_project_partial_with_reason(self):
+        nested = self.root / "nogit" / "app"
+        self.write_skill(nested / ".claude" / "skills", "local-skill")
+        _report, section = self.claude_section(project_root=nested)
+        self.assertEqual(section["sources"]["project"]["state"], "partial")
+        self.assertEqual(section["sources"]["project"]["listed"], 1)
+        self.assertTrue(any(".git" in reason or "repository root" in reason
+                            for reason in section["partial_reasons"]))
+
     @unittest.skipIf(os.name != "posix" or getattr(os, "geteuid", lambda: 0)() == 0,
                      "POSIX permissions are needed and root ignores them")
     def test_unreadable_project_skills_root_degrades(self):
         repo = self.project
-        (repo / ".git").mkdir()
         root = repo / ".claude" / "skills"
         root.mkdir(parents=True)
         root.chmod(0)
@@ -799,11 +811,14 @@ class ClaudeReviewFollowupTests(_ListingFixture):
         skills = plugin / "skills"
         self.write_skill(skills, "one", "Use when one.")
         try:
+            os.symlink(skills / "one", skills / "alias", target_is_directory=True)
             os.symlink(skills, skills / "loop", target_is_directory=True)
         except (OSError, NotImplementedError):
             self.skipTest("symlinks unavailable")
         _report, section = self.claude_section(project_root=self.project)
-        self.assertIn("loop-plug:one", {entry["name"] for entry in section["entries"]})
+        self.assertEqual({entry["name"] for entry in section["entries"]}, {"loop-plug:one"})
+        self.assertEqual(section["sources"]["plugins"]["observed"], 1)
+        self.assertEqual(section["sources"]["plugins"]["listed"], 1)
 
     def test_synced_plugin_non_boolean_default_enabled_degrades(self):
         self.sync_plugin("engineering", "skill-one")
@@ -868,39 +883,124 @@ class CodexReviewFollowupTests(_ListingFixture):
         self.assertIn("user config", info["explanation"])
         self.assertIn("not observed", info["explanation"])
 
+    def test_codex_project_codex_root_is_first_and_agents_walk_to_repo_root(self):
+        repo = self.root / "repo"
+        (repo / ".git").mkdir(parents=True)
+        (repo / ".codex").mkdir()
+        (repo / ".codex" / "config.toml").write_text("# project\n", encoding="utf-8")
+        self.codex_skill(repo / ".codex" / "skills", "project-codex")
+        self.codex_skill(repo / ".agents" / "skills", "project-agents")
+        nested = repo / "packages" / "app"
+        self.codex_skill(nested / ".agents" / "skills", "nested-agents")
+        section = hygiene.hygiene_report(
+            [], scope="codex", home=self.home, project_root=repo)["codex_listing"]
+        active = [row["id"] for row in section["sources"] if row["listed"]]
+        self.assertEqual(active[:1], ["project_codex"])
+        self.assertEqual(active[-1], "project_agents")
+        nested_report = hygiene.hygiene_report(
+            [], scope="codex", home=self.home, project_root=nested)["codex_listing"]
+        nested_ids = [row["id"] for row in nested_report["sources"]
+                      if row["id"].startswith("project_agents")]
+        self.assertEqual([row["listed"] for row in nested_report["sources"]
+                          if row["id"].startswith("project_agents")], [1, 1])
+        self.assertEqual(len(nested_ids), 2)
+
+    @unittest.skipUnless(shutil.which("codex"), "codex CLI is required for live prompt check")
+    def test_codex_roots_match_live_debug_prompt_input_in_fake_home_and_project(self):
+        repo = self.root / "live-repo"
+        (repo / ".git").mkdir(parents=True)
+        (repo / ".codex").mkdir()
+        (repo / ".codex" / "config.toml").write_text(
+            "[features]\nomit_skill_descriptions = false\n", encoding="utf-8")
+        self.codex_skill(self.home / ".codex" / "skills", "live-codex-home")
+        self.codex_skill(self.home / ".agents" / "skills", "live-home-agents")
+        self.codex_skill(repo / ".codex" / "skills", "live-project-codex")
+        self.codex_skill(repo / ".agents" / "skills", "live-project-agents")
+        nested = repo / "packages" / "app"
+        self.codex_skill(nested / ".agents" / "skills", "live-nested-agents")
+        env = {**os.environ, "HOME": str(self.home),
+               "CODEX_HOME": str(self.home / ".codex")}
+        for cwd, project_root in ((repo, repo), (nested, nested)):
+            with self.subTest(cwd=cwd.name):
+                result = subprocess.run(
+                    ["codex", "debug", "prompt-input"], cwd=cwd, env=env,
+                    capture_output=True, text=True, timeout=60)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                prompt = ""
+                for item in json.loads(result.stdout):
+                    if item.get("type") != "message":
+                        continue
+                    for block in item.get("content", []):
+                        if "<skills_instructions>" in block.get("text", ""):
+                            prompt = block["text"]
+                self.assertTrue(prompt)
+                roots = {}
+                for line in prompt.splitlines():
+                    match = re.match(r"- `(r\d+)` = `(.*)`$", line)
+                    if match:
+                        roots[match.group(1)] = Path(match.group(2))
+                prompt_names = []
+                for line in prompt.splitlines():
+                    match = re.match(r"^- (.+?): \(file: r\d+/", line)
+                    if match:
+                        prompt_names.append(match.group(1))
+                section = hygiene.hygiene_report(
+                    [], scope="codex", home=self.home,
+                    project_root=project_root)["codex_listing"]
+                live_roots = [str(roots[key])
+                              for key in sorted(roots, key=lambda k: int(k[1:]))]
+                doctor_roots = [
+                    str(self.home) + row["path"][1:] if row["path"].startswith("~")
+                    else row["path"]
+                    for row in section["sources"] if row["listed"]
+                ]
+                self.assertEqual(len(live_roots), len(doctor_roots))
+                for live, doctor in zip(live_roots, doctor_roots):
+                    self.assertEqual(os.path.realpath(live), os.path.realpath(doctor))
+                self.assertEqual(sorted(prompt_names),
+                                 sorted(entry["name"] for entry in section["entries"]))
+
 
 class HygieneTextOutputTests(unittest.TestCase):
-    def test_repeated_validation_explanation_is_one_summary_line_in_text_only(self):
+    def test_validation_findings_are_grouped_by_severity_and_explanation_in_text_only(self):
         explanation = "The existing validator reported one or more error-level issues for this physical instance."
+        other = "Another validator explanation."
         findings = [
             {"severity": "error", "category": "validation", "title": "alpha has validation errors",
              "explanation": explanation, "instances": [], "recommendation": "Open Validate."},
             {"severity": "error", "category": "validation", "title": "beta has validation errors",
              "explanation": explanation, "instances": [], "recommendation": "Open Validate."},
+            {"severity": "warning", "category": "validation", "title": "delta has validation warnings",
+             "explanation": other, "instances": [], "recommendation": "Open Validate."},
             {"severity": "warning", "category": "unaddressable", "title": "gamma cannot be addressed",
              "explanation": "different explanation", "instances": [], "recommendation": "Rename it."},
         ]
-        summary = {"observed_records": 3, "physical_instances": 3, "logical_names": 3,
-                   "errors": 2, "warnings": 1, "informational": 0, "unavailable": 0,
-                   "finding_count": 3, "findings_returned": 3, "findings_truncated": False}
+        summary = {"observed_records": 4, "physical_instances": 4, "logical_names": 4,
+                   "errors": 2, "warnings": 2, "informational": 0, "unavailable": 0,
+                   "finding_count": 4, "findings_returned": 4, "findings_truncated": False}
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cli_render.render_hygiene_text({"scope": "agent", "summary": summary,
                                             "findings": findings})
         text = out.getvalue()
         self.assertEqual(text.count(explanation), 1)
-        self.assertIn("2 validation", text)
+        self.assertEqual(text.count(other), 1)
+        self.assertIn(f"2 validation findings; {explanation}", text)
+        self.assertIn(f"1 validation finding; {other}", text)
+        self.assertIn("[error] validation:", text)
+        self.assertIn("[warning] validation:", text)
         self.assertIn("gamma cannot be addressed", text)
 
 
 class CliProjectRootTests(unittest.TestCase):
-    def test_hygiene_uses_current_directory_only_for_claude_code_scopes(self):
+    def test_hygiene_uses_current_directory_for_claude_and_codex_scopes(self):
         with mock.patch.object(Path, "cwd", return_value=Path("/tmp/fixture-project")):
-            self.assertEqual(cli_handlers._doctor_hygiene_project_root(True, "claude-code"),
-                             Path("/tmp/fixture-project"))
-            self.assertEqual(cli_handlers._doctor_hygiene_project_root(True, "all"),
-                             Path("/tmp/fixture-project"))
-            self.assertIsNone(cli_handlers._doctor_hygiene_project_root(True, "codex"))
+            for scope in ("claude-code", "all", "codex", "agents"):
+                with self.subTest(scope=scope):
+                    self.assertEqual(
+                        cli_handlers._doctor_hygiene_project_root(True, scope),
+                        Path("/tmp/fixture-project"))
+            self.assertIsNone(cli_handlers._doctor_hygiene_project_root(True, "cursor"))
             self.assertIsNone(cli_handlers._doctor_hygiene_project_root(False, "claude-code"))
 
 

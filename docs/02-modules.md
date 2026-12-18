@@ -262,8 +262,9 @@ skills and synced plugins on disk, and project `.claude/skills` instances when
 the caller supplied a `project_root` (otherwise `project_skills.state` is
 `unavailable` and says so). Project scanning walks from the supplied directory
 through its parents to the nearest `.git` repository root, passes a collector
-so unreadable roots add `claude-listing` degraded evidence, and de-duplicates
-records by identity. The `sources` block reports observed and listed counts for
+so unreadable roots add `claude-listing` degraded evidence, de-duplicates
+records by identity, and marks the project source `partial` with a stated
+reason when no `.git` exists above the start folder. The `sources` block reports observed and listed counts for
 `personal`, `plugins`, `synced_plugins`, `synced_skills`, `project` and
 `bundled`. Plugin skills reuse the existing `.claude-plugin/plugin.json`
 discovery: installed marketplace plugins come from `installed_plugins.json`
@@ -333,11 +334,13 @@ warning when any entry matches no skill; other scopes report it
 `unavailable`. Nothing is written.
 
 **[SPEC] `codex_listing` (2026-11-13, round 2).** Estimates Codex's skill
-listing from the folders and order Codex 0.177.4 reads: `$CODEX_HOME/skills`,
-`~/.agents/skills`, `$CODEX_HOME/skills/.system`, enabled plugin skill roots
-from `$CODEX_HOME/plugins/cache`, and project `.agents/skills` when supplied.
-The same resolved `SKILL.md` in two roots counts once from the first root;
-same names in distinct folders both stay. It excludes `SKILL.md.disabled`,
+listing from the folders and order Codex 0.177.4 reads: project config-layer
+root `<project>/.codex/skills` when `<project>/.codex/config.toml` exists (first),
+`$CODEX_HOME/skills`, `~/.agents/skills`, `$CODEX_HOME/skills/.system`, enabled
+plugin skill roots from `$CODEX_HOME/plugins/cache`, and each repository
+`.agents/skills` from the repository root down to the supplied folder. The same
+resolved `SKILL.md` in two roots counts once from the first root; same names in
+distinct folders both stay. It excludes `SKILL.md.disabled`,
 `[[skills.config]]`-disabled skills and skills whose `agents/openai.yaml` sets
 `policy.allow_implicit_invocation: false`. Each root reports observed, listed
 and duplicate counts under `sources`; system skills follow the user config's

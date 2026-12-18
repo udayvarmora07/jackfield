@@ -455,9 +455,10 @@ def _plugin_skill_records(plugin_root: Path, manifest: dict | None, plugin_name:
             continue
         for record in _load_plugin_root_records(root, scan_errors):
             path = str(record.get("path") or root)
-            if path in seen:
+            key = _path_identity(Path(path))
+            if key in seen:
                 continue
-            seen.add(path)
+            seen.add(key)
             if len(records) >= _MAX_PLUGIN_SKILLS:
                 truncated = True
                 break

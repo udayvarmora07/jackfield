@@ -441,19 +441,21 @@ evidence. The CLI's human output adds one bounded lockfile summary line.
 The report leaves files untouched and offers individual findings;
 findings return exit 0 once the scan completes, while a total acquisition
 failure returns exit 1. `--hygiene` and `--explain` are incompatible and
-produce a clean exit-1 error. In terminal output only, repeated `validation`
-findings sharing the validator explanation are collapsed to one summary line
-with their count; the JSON report keeps every finding.
+produce a clean exit-1 error. In terminal output only, `validation` findings
+are grouped by severity and explanation, with one summary line per group and
+its count; the JSON report keeps every finding.
 
 The report's `claude_listing` section estimates what the Claude Code skill
 listing puts in front of the model: one entry per listed skill from the
 personal `claude-code` scope, enabled Claude Code plugin skills, synced skills
 and synced plugins, and project `.claude/skills` roots. For `doctor --hygiene`
-with scope `claude-code` or `all`, the CLI passes the current working directory
-as the project root; the web UI passes only its selected project. Project
-scanning walks from that directory through its parents up to the nearest `.git`
-repository root. Unreadable project roots add `claude-listing` degraded evidence,
-and identity duplicates across roots count once. The section reports observed
+with scope `claude-code`, `codex`, `agents` or `all`, the CLI passes the
+current working directory as the project root; the web UI passes only its
+selected project. Project scanning walks from that directory through its
+parents up to the nearest `.git` repository root. Unreadable project roots add
+`claude-listing` degraded evidence, and identity duplicates across roots count
+once. With no `.git` above the start folder, the project source is marked
+`partial` with a stated reason and only the start folder is scanned. The section reports observed
 and listed counts per source under `sources`: `personal`, `plugins`,
 `synced_plugins`, `synced_skills`, `project`, and `bundled`. Installed plugin
 skills come from `installed_plugins.json` when `enabledPlugins` enables the
@@ -514,12 +516,13 @@ instead of its `SKILL.md`, a missing file, or another file — and the human
 output prints each with the `SKILL.md` path to use. Nothing is changed.
 
 The report's `codex_listing` section estimates Codex's skill listing from the
-folders Codex 0.177.4 reads, in order: `$CODEX_HOME/skills`,
-`~/.agents/skills`, `$CODEX_HOME/skills/.system`, enabled plugin skill roots
-from `$CODEX_HOME/plugins/cache`, and project `.agents/skills` when a project
-context is supplied. A skill whose resolved `SKILL.md` is the same real file
-in two roots counts once from the first root; skills with the same name in
-different folders are both kept. Each root is listed with its count under
+folders Codex 0.177.4 reads, in order: the project config-layer root
+`<project>/.codex/skills` when `<project>/.codex/config.toml` exists,
+`$CODEX_HOME/skills`, `~/.agents/skills`, `$CODEX_HOME/skills/.system`,
+enabled plugin skill roots from `$CODEX_HOME/plugins/cache`, then each
+`.agents/skills` from the repository root down to the supplied folder. A skill
+whose resolved `SKILL.md` is the same real file in two roots counts once from
+the first root; skills with the same name in different folders are both kept. Each root is listed with its count under
 `sources`, and the terminal line names each folder, for example `Codex listing:
 ~10,600 tokens vs 8,000 budget (2% of the gpt-5 context window, estimate); 40
 skills (~/.codex/skills 12, ~/.agents/skills 20, ~/.codex/skills/.system 4,
