@@ -80,8 +80,9 @@ _CODEX_DESCRIPTION_EXPLANATION = (
     "Codex CLI 0.176.0 and later omit skill descriptions from the model's initial "
     "skill list by default, leaving names and locations only. Set "
     "[features] omit_skill_descriptions = false in the user config.toml to include "
-    "descriptions again. Doctor does not run Codex or read its installed version, "
-    "so this rule is version dependent."
+    "descriptions again. Only the user config layer is read; project, profile, CLI "
+    "and managed feature settings are not observed. Doctor does not run Codex or "
+    "read its installed version, so this rule is version dependent."
 )
 
 

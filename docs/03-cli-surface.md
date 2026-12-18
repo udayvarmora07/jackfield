@@ -441,21 +441,30 @@ evidence. The CLI's human output adds one bounded lockfile summary line.
 The report leaves files untouched and offers individual findings;
 findings return exit 0 once the scan completes, while a total acquisition
 failure returns exit 1. `--hygiene` and `--explain` are incompatible and
-produce a clean exit-1 error.
+produce a clean exit-1 error. In terminal output only, repeated `validation`
+findings sharing the validator explanation are collapsed to one summary line
+with their count; the JSON report keeps every finding.
 
 The report's `claude_listing` section estimates what the Claude Code skill
 listing puts in front of the model: one entry per listed skill from the
-personal `claude-code` scope, enabled Claude Code plugin skills, and the
-project `.claude/skills` root. For `doctor --hygiene` with scope `claude-code`
-or `all`, the CLI passes the current working directory as the project root; the
-web UI passes only its selected project. The section reports observed and
-listed counts per source under `sources`: `personal`, `plugins`,
+personal `claude-code` scope, enabled Claude Code plugin skills, synced skills
+and synced plugins, and project `.claude/skills` roots. For `doctor --hygiene`
+with scope `claude-code` or `all`, the CLI passes the current working directory
+as the project root; the web UI passes only its selected project. Project
+scanning walks from that directory through its parents up to the nearest `.git`
+repository root. Unreadable project roots add `claude-listing` degraded evidence,
+and identity duplicates across roots count once. The section reports observed
+and listed counts per source under `sources`: `personal`, `plugins`,
 `synced_plugins`, `synced_skills`, `project`, and `bundled`. Installed plugin
 skills come from `installed_plugins.json` when `enabledPlugins` enables the
-plugin in user, project or local settings (precedence user, project, local).
-Skills-dir plugins reuse the existing `.claude-plugin/plugin.json` discovery
-and are on unless the manifest sets `defaultEnabled: false` or settings set
-`<name>@skills-dir` to false. Plugin skills are namespaced as
+plugin. `enabledPlugins` is read from user, project, local and the documented
+platform managed-settings file (including `managed-settings.d/*.json`), in that
+precedence order. Command-line `--settings`, `--add-dir` settings and non-file
+managed sources are not observed and are stated in `partial_reasons`. Skills-dir
+plugins reuse the existing `.claude-plugin/plugin.json` discovery and are on
+unless the manifest sets `defaultEnabled: false` or settings set
+`<name>@skills-dir` to false; duplicate plugin roots are compared by resolved
+path and shadowed project copies are skipped. Plugin skills are namespaced as
 `<plugin>:<skill>`. Synced plugins discovered from
 `~/.claude/plugins/synced` default on unless settings set
 `<name>@synced` to false or `syncClaudeAiPlugins` is false; stale plugin
@@ -470,28 +479,34 @@ omits it because users cannot type it. Disabled skills, unreadable documents,
 `disable-model-invocation: true`, `skillOverrides` `off` and
 `user-invocable-only` entries are excluded, and a later source with a duplicate
 listed name is counted under `excluded.duplicate_name` so personal beats
-project. A `name-only` override counts its name; every other entry is capped at
-`skillListingMaxDescChars` (default 1,536) for `description` plus `when_to_use`.
-The character budget comes from `SLASH_COMMAND_TOOL_CHAR_BUDGET` when it is set,
-otherwise `skillListingBudgetFraction` (default 0.01) times the token window,
-with the character figure reported as an estimate because the documented
-conversion is not published. The section also lists name-only candidates
-ordered by description size and an over-cap count. Those candidates are **by
-size only**: Claude Code drops descriptions starting with the least-invoked
-skills, which this tool cannot observe, so it never claims which descriptions
-are dropped. Bundled skills live inside the Claude Code program and are never
-counted; `sources.bundled` says so and the real listing is larger. Confidence
-is `partial` for that reason and when a plugin folder or settings file could
-not be read. The status is `within_budget`, `over_budget_estimate`,
-`incomplete` when the observed listing is at least 80% of the estimated budget
-and the total is incomplete, or `unknown` when settings or plugin evidence
-could not be read. The human output prints one summary line, for example
-`Claude Code listing: 41,200 chars vs ~40,000 budget (estimate); 25 name-only
-candidates`, followed by a `Listing sources:` line with the counts per source
-and the bundled notice. Every number is read-only evidence; no listing is
-edited. The text summary shows candidate counts only at 90% or more of a known
-estimated budget. Unknown budgets and smaller listings omit that advice; the
-JSON candidate evidence remains available at every size.
+project. Marketplace-installed plugin skills ignore `skillOverrides`, as the
+Claude Code docs state. Names containing control or format characters Claude
+Code refuses are excluded and counted under `excluded.refused_name` with
+degraded evidence. A `name-only` override counts its name; every other entry is
+capped at `skillListingMaxDescChars` (default 1,536) for `description` plus
+`when_to_use`. The character budget comes from
+`SLASH_COMMAND_TOOL_CHAR_BUDGET` when it is set, otherwise
+`skillListingBudgetFraction` (default 0.01) times the token window, with the
+character figure reported as an estimate because the documented conversion is
+not published. The section also lists name-only candidates ordered by
+description size and an over-cap count. Those candidates are **by size only**:
+Claude Code drops descriptions starting with the least-invoked skills, which
+this tool cannot observe, so it never claims which descriptions are dropped.
+Bundled skills live inside the Claude Code program and are never counted; the
+observed total is therefore incomplete. `sources.bundled` says so and the real
+listing is larger. Confidence is `partial` for that reason and when a plugin
+folder or settings file could not be read. The status is
+`over_budget_estimate`, `incomplete` whenever the observed listing is within
+the estimated budget but bundled skills remain unseen, or `unknown` when
+settings or plugin evidence could not be read. It no longer reports
+`within_budget` while bundled skills are uncounted. The human output prints one
+summary line, for example `Claude Code listing: 41,200 chars vs ~40,000 budget
+(estimate); 25 name-only candidates`, followed by a `Listing sources:` line
+with the counts per source and the bundled notice. Every number is read-only
+evidence; no listing is edited. The text summary shows candidate counts only
+at 90% or more of a known estimated budget. Unknown budgets and smaller
+listings omit that advice; the JSON candidate evidence remains available at
+every size.
 
 The report's `codex_config` section (`--scope codex` or `all`) names Codex
 `[[skills.config]]` `path` entries that can never match a skill — a folder
@@ -529,7 +544,9 @@ openai/codex#67374). Setting `[features] omit_skill_descriptions = false` in the
 user config turns descriptions back on and makes the estimate count them.
 `mode` is `names-only`, `descriptions`, or `unknown` for an unreadable or
 non-boolean setting, and `descriptions_listed` mirrors that as false, true, or
-null. Doctor does not run Codex or read its installed version, so the rule is
+null. Only the user config layer is read for this setting; project, profile,
+CLI and managed feature settings are not observed, and the explanation says
+so. Doctor does not run Codex or read its installed version, so the rule is
 marked `version_dependent: true`. The terminal output adds a
 `Codex listing descriptions:` line explaining the active rule and, for the
 names-only default, how to turn descriptions back on. Skills whose

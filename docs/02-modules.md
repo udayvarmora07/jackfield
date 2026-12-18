@@ -260,35 +260,46 @@ read-only section estimates Claude Code's skill listing from personal
 `claude-code` scope instances, enabled Claude Code plugin skills, synced
 skills and synced plugins on disk, and project `.claude/skills` instances when
 the caller supplied a `project_root` (otherwise `project_skills.state` is
-`unavailable` and says so). The `sources` block reports observed and listed
-counts for `personal`, `plugins`, `synced_plugins`, `synced_skills`,
-`project` and `bundled`. Plugin skills reuse the existing
-`.claude-plugin/plugin.json` discovery: installed marketplace plugins come
-from `installed_plugins.json` when `enabledPlugins` enables them in user,
-project or local settings (highest precedence wins), and skills-dir plugins use
-`defaultEnabled` unless settings override `<name>@skills-dir`. Synced plugins
-under `~/.claude/plugins/synced` default on unless `<name>@synced` is false or
+`unavailable` and says so). Project scanning walks from the supplied directory
+through its parents to the nearest `.git` repository root, passes a collector
+so unreadable roots add `claude-listing` degraded evidence, and de-duplicates
+records by identity. The `sources` block reports observed and listed counts for
+`personal`, `plugins`, `synced_plugins`, `synced_skills`, `project` and
+`bundled`. Plugin skills reuse the existing `.claude-plugin/plugin.json`
+discovery: installed marketplace plugins come from `installed_plugins.json`
+when `enabledPlugins` enables them in user, project, local or documented
+managed settings (highest precedence wins, including `managed-settings.d`),
+and skills-dir plugins use `defaultEnabled` unless settings override
+`<name>@skills-dir`. Non-boolean `defaultEnabled` values are degraded and not
+counted; relative or root-like install paths without a manifest degrade.
+Plugin roots are de-duplicated by resolved path and shadowed project copies are
+skipped. Command-line `--settings`, `--add-dir` and non-file managed sources
+are not observed and appear in `partial_reasons`. Synced plugins under
+`~/.claude/plugins/synced` default on unless `<name>@synced` is false or
 `syncClaudeAiPlugins` is false; stale folders without `.in_use` are ignored
 when markers exist. Synced skills under `~/.claude/skills/synced` are named
 `anthropic-skills:<name>` and skipped when `syncClaudeAiSkills` is false.
-Plugin skills are namespaced as `<plugin>:<skill>`. Entries are one per listed skill: a `skillOverrides` state
-of `off` or `user-invocable-only`, a disabled or unreadable document, and
-`disable-model-invocation: true` are excluded, `name-only` contributes its name
-only, and every other listed skill contributes its name plus
-`min(len(description + when_to_use), cap)`. A later source with a duplicate
-listed name is excluded and counted under `excluded.duplicate_name`. The cap is
-`skillListingMaxDescChars` from the same settings sources `native_state` reads,
-defaulting to 1,536. `listing_chars` sums the entries,
-`listing_tokens_estimate` comes from `tokens.count_tokens()` with its method
-reported, and the budget is the `SLASH_COMMAND_TOOL_CHAR_BUDGET` value when it
-is a positive integer, otherwise `skillListingBudgetFraction` (default 0.01)
-times `WINDOWS[window]` with `budget_chars_estimate = tokens x 4` and the
-conversion stated as an assumption. Bundled skills ship inside Claude Code and
-are never counted; the real listing is larger. `confidence` is always
-`partial` for that reason and for unreadable plugin or settings evidence.
-`status` is `within_budget`, `over_budget_estimate`, `incomplete` when the
-observed listing is at least 80% of the estimated budget and incomplete, or
-`unknown` when settings or plugin evidence could not be read. It also reports
+Plugin skills are namespaced as `<plugin>:<skill>`. Entries are one per listed
+skill: a `skillOverrides` state of `off` or `user-invocable-only`, a disabled
+or unreadable document, and `disable-model-invocation: true` are excluded,
+`name-only` contributes its name only, and every other listed skill contributes
+its name plus `min(len(description + when_to_use), cap)`. Marketplace-installed
+plugin skills ignore `skillOverrides`. Names with control or format characters
+Claude Code refuses are excluded under `excluded.refused_name` with degraded
+evidence. A later source with a duplicate listed name is excluded and counted
+under `excluded.duplicate_name`. The cap is `skillListingMaxDescChars` from the
+same settings sources `native_state` reads, defaulting to 1,536. `listing_chars`
+sums the entries, `listing_tokens_estimate` comes from
+`tokens.count_tokens()` with its method reported, and the budget is the
+`SLASH_COMMAND_TOOL_CHAR_BUDGET` value when it is a positive integer, otherwise
+`skillListingBudgetFraction` (default 0.01) times `WINDOWS[window]` with
+`budget_chars_estimate = tokens x 4` and the conversion stated as an
+assumption. Bundled skills ship inside Claude Code and are never counted; the
+real listing is larger. `confidence` is always `partial` for that reason and
+for unreadable plugin or settings evidence. `status` is `over_budget_estimate`,
+`incomplete` for every under-budget observed total because bundled skills are
+unseen, or `unknown` when settings or plugin evidence could not be read. It
+also reports
 `chars_to_free`, an `over_cap` count and names, and `name_only_candidates`
 (R13): listed skills sorted by description size, bounded to 25 with
 `total`/`omitted`, each with a home-redacted path and the `freed_chars`

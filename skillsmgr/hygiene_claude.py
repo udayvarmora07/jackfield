@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import unicodedata
 from pathlib import Path
 
 from . import loader, native_state
@@ -20,7 +22,6 @@ _CLAUDE_SYNCED_SKILL_SCOPE = "claude-synced-skill"
 _CLAUDE_LISTING_SOURCE = "https://code.claude.com/docs/en/skills"
 _LISTING_SEPARATOR = "\n"
 LISTING_CHARS_PER_TOKEN = 4
-_NEAR_BUDGET_FRACTION = 0.8
 BUNDLED_SKILLS_NOTE = (
     "Bundled skills ship inside the Claude Code program and cannot be read from "
     "disk; they are not counted, so the real listing is larger."
@@ -55,15 +56,50 @@ def _listing_description(record: dict) -> str:
     return description + (when if isinstance(when, str) else "")
 
 
-def _scan_project_claude_listing(project_root, degraded: list[dict]) -> list[dict]:
+def _project_claude_roots(project_root) -> list[Path]:
     try:
-        root = Path(project_root).expanduser() / ".claude" / "skills"
-        if not root.is_dir():
-            return []
-        rows = loader.scan_dir(root)
-    except (OSError, RuntimeError, ValueError) as exc:
-        degraded.append({"section": "claude-listing", "reason": bounded_text(str(exc))})
+        start = Path(str(project_root)).expanduser().resolve()
+    except (OSError, RuntimeError, TypeError, ValueError):
         return []
+    chain = []
+    current = start
+    while True:
+        chain.append(current)
+        if os.path.lexists(current / ".git"):
+            return chain
+        parent = current.parent
+        if parent == current:
+            break
+        current = parent
+    return [start]
+
+
+def _scan_project_root(root: Path, degraded: list[dict], home_prefix: str) -> list[dict]:
+    if not os.path.lexists(root):
+        return []
+    if not root.is_dir():
+        degraded.append({
+            "section": "claude-listing",
+            "instance": redacted_path(str(root), home_prefix),
+            "reason": "project .claude/skills is not a readable directory",
+        })
+        return []
+    events: list[dict] = []
+    try:
+        rows = loader.scan_dir(root, annotate_paths=True, collector=events)
+    except (OSError, RuntimeError, ValueError) as exc:
+        degraded.append({
+            "section": "claude-listing",
+            "instance": redacted_path(str(root), home_prefix),
+            "reason": bounded_text(str(exc), 256),
+        })
+        return []
+    for event in events:
+        degraded.append({
+            "section": "claude-listing",
+            "instance": redacted_path(str(root), home_prefix),
+            "reason": bounded_text(str(event.get("reason", "project skills scan failed")), 256),
+        })
     for row in rows:
         row["scope"] = _CLAUDE_PROJECT_SCOPE
         row["scope_label"] = "Project .claude"
@@ -73,8 +109,16 @@ def _scan_project_claude_listing(project_root, degraded: list[dict]) -> list[dic
     return rows
 
 
+def _scan_project_claude_listing(project_root, degraded: list[dict],
+                                 home_prefix: str = "") -> list[dict]:
+    rows: list[dict] = []
+    for base in _project_claude_roots(project_root):
+        rows.extend(_scan_project_root(base / ".claude" / "skills", degraded, home_prefix))
+    return rows
+
+
 def _claude_listing_records(prepared: list[dict], project_root,
-                            degraded: list[dict]) -> tuple[list[dict], list[dict]]:
+                            degraded: list[dict], home_prefix: str = "") -> tuple[list[dict], list[dict]]:
     personal, project = [], []
     for record in prepared:
         scopes = record_scopes(record)
@@ -84,7 +128,7 @@ def _claude_listing_records(prepared: list[dict], project_root,
             project.append(record)
     seen = {record_identity(record) for record in personal + project}
     if project_root is not None:
-        for row in _scan_project_claude_listing(project_root, degraded):
+        for row in _scan_project_claude_listing(project_root, degraded, home_prefix):
             if record_identity(row) not in seen:
                 project.append(row)
                 seen.add(record_identity(row))
@@ -147,16 +191,38 @@ def _listing_entry(record: dict, cap: int, state: str | None,
     return entry, text
 
 
+def _claude_name_refused(name: object) -> bool:
+    if not isinstance(name, str) or not name:
+        return True
+    return any(unicodedata.category(ch).startswith("C") for ch in name)
+
+
+def _note_refused_listing_names(records: list[dict], degraded: list[dict]) -> None:
+    count = sum(1 for record in records if _claude_name_refused(record.get("name", "")))
+    if count:
+        degraded.append({
+            "section": "claude-listing",
+            "reason": f"{count} skill name(s) contain characters Claude Code refuses",
+        })
+
+
 def _listing_eligible_records(records: list[dict], settings: dict, excluded: dict):
     seen_names: set[str] = set()
     for record in records:
-        setting = settings.get(str(record.get("name", "")))
-        state = (setting or {}).get("observed_setting")
+        raw_name = record.get("name", "")
+        if _claude_name_refused(raw_name):
+            excluded["refused_name"] += 1
+            continue
+        if record.get("_claude_marketplace_plugin"):
+            state = None
+        else:
+            setting = settings.get(str(raw_name))
+            state = (setting or {}).get("observed_setting")
         hidden = _listing_hidden_reason(record, state)
         if hidden:
             excluded[hidden] += 1
             continue
-        name = bounded_text(record.get("name", ""), 128)
+        name = bounded_text(raw_name, 128)
         if name in seen_names:
             excluded["duplicate_name"] += 1
             continue
@@ -170,7 +236,7 @@ def _collect_listing(records: list[dict], cap: int, settings: dict,
     over_cap: list[str] = []
     excluded = {"disabled": 0, "skillOverrides_off": 0, "unreadable": 0, "name_only": 0,
                 "skillOverrides_user_invocable_only": 0, "disable_model_invocation": 0,
-                "duplicate_name": 0}
+                "duplicate_name": 0, "refused_name": 0}
     for record, state in _listing_eligible_records(records, settings, excluded):
         entry, text = _listing_entry(record, cap, state, excluded, home_prefix)
         pairs.append((entry, text, record))
@@ -248,7 +314,7 @@ def _listing_budget(observation: dict, window: str) -> dict:
 def _listing_verdict(listing_chars: int, budget_chars: int, incomplete: bool) -> str:
     if listing_chars > budget_chars:
         return "over_budget_estimate"
-    if incomplete and listing_chars >= budget_chars * _NEAR_BUDGET_FRACTION:
+    if incomplete:
         return "incomplete"
     return "within_budget"
 
@@ -278,6 +344,10 @@ def _listing_partial_reasons(unreadable: bool, project_root) -> list[str]:
 def _claude_partial_reasons(partial: bool, project_root, plugin_state: dict) -> list[str]:
     reasons = _listing_partial_reasons(partial, project_root)
     reasons.append(BUNDLED_SKILLS_NOTE)
+    reasons.append(
+        "command-line --settings and --add-dir settings and non-file managed settings "
+        "are not observed, so enabledPlugins precedence could differ"
+    )
     state = plugin_state.get("state") if isinstance(plugin_state, dict) else None
     if state == "partial":
         reasons.append("some Claude Code plugin settings or folders could not be read, "
@@ -488,7 +558,9 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
     observation = native_state.observe_claude_listing(
         home=native_home, project=project_root
     )
-    personal, project = _claude_listing_records(prepared, project_root, degraded)
+    personal, project = _claude_listing_records(
+        prepared, project_root, degraded, home_prefix
+    )
     extra_records, plugin_state = _claude_plugin_listing_records(
         scope, native_home, project_root, degraded
     )
@@ -502,6 +574,7 @@ def claude_listing_section(prepared: list[dict], *, home, project_root, window: 
     )
     combined_records = (personal + plugin_records + synced_plugin_records +
                         synced_skill_records + project)
+    _note_refused_listing_names(combined_records, degraded)
     cap = observation.get("max_desc_chars") or native_state.DEFAULT_LISTING_MAX_DESC_CHARS
     names = sorted({str(r.get("name", "")) for r in combined_records if r.get("name")})
     settings = native_state.observe_native_states(

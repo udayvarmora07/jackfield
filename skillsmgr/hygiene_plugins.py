@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import sys
 from pathlib import Path
 
 from . import agents, file_reads, loader, paths
@@ -180,9 +181,10 @@ def skills_dir_plugins_section(scope: str, home, degraded: list[dict]) -> dict:
     return section
 
 
-def _load_claude_json(path: Path) -> tuple[str, dict | None]:
+def _load_claude_json(path: Path, *, follow_symlinks: bool = False) -> tuple[str, dict | None]:
     try:
-        data = file_reads.read_regular_file(path, _CLAUDE_SETTINGS_LIMIT, follow_symlinks=False)
+        data = file_reads.read_regular_file(
+            path, _CLAUDE_SETTINGS_LIMIT, follow_symlinks=follow_symlinks)
     except FileNotFoundError:
         return "missing", None
     except (OSError, UnicodeError, ValueError, RecursionError):
@@ -194,9 +196,38 @@ def _load_claude_json(path: Path) -> tuple[str, dict | None]:
     return ("ok", parsed) if isinstance(parsed, dict) else ("invalid", None)
 
 
+def _claude_managed_settings_paths() -> list[Path]:
+    if sys.platform == "darwin":
+        directory = Path("/Library/Application Support/ClaudeCode")
+    elif os.name == "nt":
+        directory = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "ClaudeCode"
+    else:
+        directory = Path("/etc/claude-code")
+    paths = [directory / "managed-settings.json"]
+    extra = directory / "managed-settings.d"
+    try:
+        if extra.is_dir():
+            for entry in sorted(extra.iterdir(), key=lambda item: item.name):
+                if entry.name.startswith(".") or not entry.name.endswith(".json"):
+                    continue
+                if entry.is_dir():
+                    continue
+                paths.append(entry)
+    except OSError:
+        pass
+    return paths
+
+
 def _plugin_degraded(degraded: list[dict], instance: str, reason: str) -> None:
     degraded.append({"section": "claude-plugins", "instance": instance,
                      "reason": bounded_text(reason, 256)})
+
+
+def _path_identity(path: Path) -> str:
+    try:
+        return os.path.realpath(str(path))
+    except (OSError, RuntimeError, ValueError):
+        return str(path)
 
 
 def _apply_enabled_plugin_entries(data: dict, effective: dict, degraded: list[dict],
@@ -235,17 +266,27 @@ def _apply_synced_settings(data: dict, flags: dict, degraded: list[dict],
     return ok
 
 
+def _claude_settings_sources(config_dir: Path, project_root: Path | None) -> list[tuple[Path, bool]]:
+    sources = [(config_dir / "settings.json", False)]
+    if project_root is not None:
+        sources.extend(((project_root / ".claude" / "settings.json", False),
+                        (project_root / ".claude" / "settings.local.json", False)))
+    sources.extend((path, True) for path in _claude_managed_settings_paths())
+    return sources
+
+
 def _claude_settings(config_dir: Path, project_root: Path | None,
                      degraded: list[dict], home_prefix: str) -> tuple[dict, dict, bool]:
-    sources = [config_dir / "settings.json"]
-    if project_root is not None:
-        sources.extend((project_root / ".claude" / "settings.json",
-                        project_root / ".claude" / "settings.local.json"))
     effective: dict = {}
     flags: dict = {}
     ok = True
-    for path in sources:
-        status, data = _load_claude_json(path)
+    seen_paths: set[str] = set()
+    for path, follow_symlinks in _claude_settings_sources(config_dir, project_root):
+        key = _path_identity(path)
+        if key in seen_paths:
+            continue
+        seen_paths.add(key)
+        status, data = _load_claude_json(path, follow_symlinks=follow_symlinks)
         if status == "missing":
             continue
         if status != "ok":
@@ -269,10 +310,14 @@ def _install_paths(entries: object, degraded: list[dict], instance: str) -> list
     paths: list[Path] = []
     for entry in entries:
         raw = entry.get("installPath") if isinstance(entry, dict) else None
-        if isinstance(raw, str) and raw.strip() and "\x00" not in raw:
-            paths.append(Path(raw).expanduser())
-        else:
+        if not isinstance(raw, str) or not raw.strip() or "\x00" in raw:
             _plugin_degraded(degraded, instance, "an installed plugin record has no installPath")
+            continue
+        expanded = Path(raw).expanduser()
+        if not expanded.is_absolute():
+            _plugin_degraded(degraded, instance, "installPath is not absolute")
+            continue
+        paths.append(expanded)
     return paths
 
 
@@ -448,7 +493,7 @@ def _installed_plugin_records(plugin_root: Path, effective: dict,
             continue
         summary["enabled_plugins"] += 1
         for install_path in installed[plugin_id]:
-            key = str(install_path)
+            key = _path_identity(install_path)
             if key in seen_paths:
                 continue
             seen_paths.add(key)
@@ -457,32 +502,71 @@ def _installed_plugin_records(plugin_root: Path, effective: dict,
                 _plugin_degraded(degraded, redacted_path(str(install_path), home_prefix),
                                  "installed plugin folder is missing or unreadable")
                 continue
-            _present, manifest = _plugin_manifest_data(install_path)
+            present, manifest = _plugin_manifest_data(install_path)
+            if not present:
+                summary["state"] = "partial"
+                _plugin_degraded(degraded, redacted_path(str(install_path), home_prefix),
+                                 "installed plugin folder has no .claude-plugin/plugin.json")
+                continue
             name = _plugin_name_from_manifest(manifest, plugin_id.split("@", 1)[0])
             rows, truncated = _plugin_skill_records(
                 install_path, manifest, name, degraded,
                 redacted_path(str(install_path), home_prefix), home_prefix)
+            for row in rows:
+                row["_claude_marketplace_plugin"] = True
             records.extend(rows)
             if truncated:
                 summary["state"] = "partial"
     return records
 
 
-def _skills_dir_plugin_roots(config_dir: Path, project_root: Path | None) -> list[tuple[Path, dict]]:
+def _manifest_default_enabled(manifest: dict | None, degraded: list[dict],
+                              instance: str) -> tuple[bool, bool]:
+    if not isinstance(manifest, dict) or "defaultEnabled" not in manifest:
+        return True, True
+    value = manifest.get("defaultEnabled")
+    if isinstance(value, bool):
+        return value, True
+    _plugin_degraded(degraded, instance, "plugin defaultEnabled is not true or false")
+    return False, False
+
+
+def _skills_dir_plugin_roots(config_dir: Path, project_root: Path | None,
+                             degraded: list[dict], home_prefix: str,
+                             summary: dict) -> list[tuple[Path, dict]]:
     roots = [config_dir / "skills"]
     if project_root is not None:
-        roots.append(project_root / ".claude" / "skills")
+        roots.append(Path(str(project_root)).expanduser() / ".claude" / "skills")
     found: list[tuple[Path, dict]] = []
+    seen_bases: set[str] = set()
+    seen_folders: set[str] = set()
+    seen_names: set[str] = set()
     for base in roots:
-        if _plugin_directory_status(base) != "ok":
+        base_key = _path_identity(base)
+        if base_key in seen_bases:
+            continue
+        seen_bases.add(base_key)
+        status = _plugin_directory_status(base)
+        if status == "missing":
+            continue
+        if status != "ok":
+            summary["state"] = "partial"
+            _plugin_degraded(degraded, redacted_path(str(base), home_prefix),
+                             "skills-dir plugin folder is unreadable")
             continue
         try:
             with os.scandir(base) as entries:
                 children = sorted(entries, key=lambda entry: entry.name)
         except OSError:
+            summary["state"] = "partial"
+            _plugin_degraded(degraded, redacted_path(str(base), home_prefix),
+                             "skills-dir plugin folder is unreadable")
             continue
         for index, entry in enumerate(children):
             if index >= _MAX_PLUGIN_SCAN:
+                summary["state"] = "partial"
+                _plugin_degraded(degraded, redacted_path(str(base), home_prefix),
+                                 "skills-dir plugin folders were truncated")
                 break
             try:
                 if not entry.is_dir(follow_symlinks=False):
@@ -490,9 +574,18 @@ def _skills_dir_plugin_roots(config_dir: Path, project_root: Path | None) -> lis
             except OSError:
                 continue
             folder = Path(entry.path)
+            folder_key = _path_identity(folder)
+            if folder_key in seen_folders:
+                continue
             present, manifest = _plugin_manifest_data(folder)
-            if present:
-                found.append((folder, manifest))
+            if not present:
+                continue
+            name = _plugin_name_from_manifest(manifest, folder.name)
+            if name in seen_names:
+                continue
+            seen_folders.add(folder_key)
+            seen_names.add(name)
+            found.append((folder, manifest))
     return found
 
 
@@ -500,13 +593,16 @@ def _skills_dir_plugin_records(config_dir: Path, project_root: Path | None,
                                effective: dict, degraded: list[dict],
                                home_prefix: str, summary: dict) -> list[dict]:
     records: list[dict] = []
-    for folder, manifest in _skills_dir_plugin_roots(config_dir, project_root):
+    for folder, manifest in _skills_dir_plugin_roots(
+            config_dir, project_root, degraded, home_prefix, summary):
         name = _plugin_name_from_manifest(manifest, folder.name)
         plugin_id = f"{name}@skills-dir"
         enabled = effective.get(plugin_id)
         if enabled is None:
-            default = manifest.get("defaultEnabled") if isinstance(manifest, dict) else True
-            enabled = default is not False
+            enabled, default_ok = _manifest_default_enabled(
+                manifest, degraded, redacted_path(str(folder), home_prefix))
+            if not default_ok:
+                summary["state"] = "partial"
         if not enabled:
             summary["disabled_plugins"] += 1
             continue
@@ -607,8 +703,10 @@ def _synced_plugin_records(home_path: Path, effective: dict, flags: dict,
         plugin_id = f"{name}@synced"
         enabled = effective.get(plugin_id)
         if enabled is None:
-            default = manifest.get("defaultEnabled") if isinstance(manifest, dict) else True
-            enabled = default is not False
+            enabled, default_ok = _manifest_default_enabled(
+                manifest, degraded, redacted_path(str(folder), home_prefix))
+            if not default_ok:
+                synced["state"] = "partial"
         if not enabled:
             synced["disabled_plugins"] += 1
             continue

@@ -242,6 +242,34 @@ def render_codex_project_text(section):
         print(f"  Codex project: include_instructions={declared}; "
               f"{int(section.get('total', 0))} rules declared (session effect unknown)")
 
+def _render_hygiene_findings(findings: list) -> None:
+    validation = [item for item in findings
+                  if isinstance(item, dict) and item.get("category") == "validation"]
+    collapsed = validation if len(validation) > 1 else []
+    if collapsed:
+        explanation = _display(str(collapsed[0].get("explanation", "")))
+        noun = "finding" if len(collapsed) == 1 else "findings"
+        print(f"  [{_display(str(collapsed[0].get('severity', 'error')))}] validation: "
+              f"{len(collapsed)} validation {noun}; {explanation}")
+    skipped = {id(item) for item in collapsed}
+    for finding in findings:
+        if id(finding) in skipped:
+            continue
+        print(
+            f"  [{_display(str(finding.get('severity', 'info')))}] "
+            f"{_display(str(finding.get('category', '')))}: "
+            f"{_display(str(finding.get('title', '')))}"
+        )
+        print(f"    {_home_display(str(finding.get('explanation', '')))}")
+        for instance in finding.get("instances", []):
+            location = instance.get("physical_path") or instance.get("path") or "path unavailable"
+            print(
+                f"    - {_display(str(instance.get('scope', '')))} / "
+                f"{_display(str(instance.get('name', '')))}: {_home_display(str(location))}"
+            )
+        print(f"    follow-up: {_home_display(str(finding.get('recommendation', '')))}")
+
+
 def render_hygiene_text(report: dict) -> None:
     summary = report.get("summary", {})
     print(colors.COLORS.bold("Skill Hygiene Report"))
@@ -264,20 +292,7 @@ def render_hygiene_text(report: dict) -> None:
     render_codex_project_text(report.get('codex_project_config'))
     if summary.get("findings_truncated"):
         print("  findings returned are bounded; inspect the JSON limits/degraded evidence")
-    for finding in report.get("findings", []):
-        print(
-            f"  [{_display(str(finding.get('severity', 'info')))}] "
-            f"{_display(str(finding.get('category', '')))}: "
-            f"{_display(str(finding.get('title', '')))}"
-        )
-        print(f"    {_home_display(str(finding.get('explanation', '')))}")
-        for instance in finding.get("instances", []):
-            location = instance.get("physical_path") or instance.get("path") or "path unavailable"
-            print(
-                f"    - {_display(str(instance.get('scope', '')))} / "
-                f"{_display(str(instance.get('name', '')))}: {_home_display(str(location))}"
-            )
-        print(f"    follow-up: {_home_display(str(finding.get('recommendation', '')))}")
+    _render_hygiene_findings(report.get("findings", []))
     if report.get("largest_instances"):
         print("  context hotspots:")
         for item in report["largest_instances"]:

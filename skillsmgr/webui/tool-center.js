@@ -429,8 +429,7 @@
       listingVerdict(l){const s=String((l||{}).status||'');
         if(s==='over_budget_estimate')return{text:'Over the listing budget (estimate)',tone:'warn'};
         if(s==='unknown')return{text:"Can't tell — a settings file couldn't be read",tone:'off'};
-        if(s==='incomplete')return{text:'Incomplete: bundled skills are not counted',tone:'off'};
-        if(s==='within_budget')return{text:'Fits the listing budget',tone:'ok'};
+        if(s==='incomplete'||s==='within_budget')return{text:'Incomplete: bundled skills are not counted',tone:'off'};
         return{text:'Budget status not recognised',tone:'off'};},
       listingSources(l){const s=((l||{}).sources||{});const parts=[];
         for(const [k,label] of [['personal','personal'],['plugins','plugins'],['synced_plugins','synced plugins'],['synced_skills','synced skills'],['project','project']]){const i=s[k];if(!i)continue;
@@ -443,7 +442,7 @@
       listingAria(l){return this.fmtN((l||{}).listing_chars)+' of about '+this.fmtN(((l||{}).budget||{}).budget_chars_estimate)+" characters in Claude Code's skill listing";},
       listingSnippet(name){return '"skillOverrides": { '+JSON.stringify(String(name))+': "name-only" }';},
       async copyListingSnippet(name){try{if(navigator.clipboard)await navigator.clipboard.writeText(this.listingSnippet(name))}catch(e){}},
-      listingExcludedLabel(key){return {disabled:'Turned off on disk',skillOverrides_off:'Off in settings',unreadable:'Could not be read',name_only:'Name only',skillOverrides_user_invocable_only:'User-invocable only',disable_model_invocation:'Model invocation disabled',duplicate_name:'Duplicate name'}[key]||this.human(key);},
+      listingExcludedLabel(key){return {disabled:'Turned off on disk',skillOverrides_off:'Off in settings',unreadable:'Could not be read',name_only:'Name only',skillOverrides_user_invocable_only:'User-invocable only',disable_model_invocation:'Model invocation disabled',duplicate_name:'Duplicate name',refused_name:'Refused name'}[key]||this.human(key);},
       toggleProfileTarget(id,checked){const targets=new Set(this.profile.targets.split(',').map(s=>s.trim()).filter(Boolean));if(checked)targets.add(id);else targets.delete(id);this.profile.targets=[...targets].join(', ');},
       retireSource(){const r=this.sourceReview;
       this.sourceReview=null;

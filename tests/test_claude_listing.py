@@ -160,7 +160,7 @@ class ClaudeListingContracts(unittest.TestCase):
         _report, section = self.section()
         self.assertEqual(section["confidence"], "partial")
         self.assertTrue(any("project settings were not read" in r for r in section["partial_reasons"]))
-        self.assertIn(section["status"], ("within_budget", "over_budget_estimate"))
+        self.assertIn(section["status"], ("incomplete", "over_budget_estimate"))
 
     def test_a_disabled_document_is_not_listed(self):
         self.write_skill("alpha", "D" * 100, disabled=True)
@@ -267,7 +267,7 @@ class ClaudeListingContracts(unittest.TestCase):
         self.write_skill("alpha", "D" * 100)
         with mock.patch.dict(os.environ, {native_state.LISTING_BUDGET_ENV: "100000"}):
             report, section = self.section()
-        self.assertEqual(section["status"], "within_budget")
+        self.assertEqual(section["status"], "incomplete")
         self.assertEqual(section["chars_to_free"], 0)
         self.assertEqual(
             [f for f in report["findings"] if f["category"] == "claude-listing-budget"], []

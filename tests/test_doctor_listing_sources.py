@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import cli_handlers, cli_render, hygiene, hygiene_claude, loader, native_state
+from skillsmgr import cli_handlers, cli_render, hygiene, hygiene_claude, hygiene_plugins, loader, native_state
 
 DOC = "---\nname: {name}\ndescription: {description}\n{extra}---\nBody.\n"
 
@@ -52,6 +52,29 @@ class _ListingFixture(unittest.TestCase):
         document.write_text(DOC.format(name=name, description=description, extra=extra),
                             encoding="utf-8")
         return folder
+
+    def codex_skill(self, root: Path, name: str, description: str = "Use when testing.",
+                    extra: str = "") -> Path:
+        return self.write_skill(root, name, description, extra=extra)
+
+    def sync_skill(self, name: str, description: str = "Use when synced.",
+                   extra: str = "") -> Path:
+        folder = self.home / ".claude" / "skills" / "synced" / "fixture-sync" / name
+        return self.write_skill(folder.parent, name, description, extra=extra)
+
+    def sync_plugin(self, plugin_name: str, skill_name: str,
+                    description: str = "Use when synced plugin.", *,
+                    in_use: bool = True, folder_suffix: str = "~fixture",
+                    extra: str = "") -> Path:
+        root = (self.home / ".claude" / "plugins" / "synced" / "fixture-sync" /
+                f"{plugin_name}{folder_suffix}")
+        manifest = root / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text(json.dumps({"name": plugin_name}), encoding="utf-8")
+        if in_use:
+            (root / ".in_use").mkdir(exist_ok=True)
+        self.write_skill(root / "skills", skill_name, description, extra=extra)
+        return root
 
     def personal_records(self):
         if not self.skills.is_dir():
@@ -223,7 +246,7 @@ class ClaudeSourceTests(_ListingFixture):
         _report, section = self.claude_section(project_root=self.project)
         self.assertEqual(section["listed_skills"], 0)
         self.assertEqual(section["sources"]["personal"], {"observed": 0, "listed": 0})
-        self.assertEqual(section["status"], "within_budget")
+        self.assertEqual(section["status"], "incomplete")
         self.assertFalse(section["sources"]["bundled"]["counted"])
 
         self.write_skill(self.skills, "one", "Use when one.")
@@ -247,7 +270,7 @@ class ClaudeSourceTests(_ListingFixture):
 
         with mock.patch.dict(os.environ, {native_state.LISTING_BUDGET_ENV: "10000"}):
             _report, section = self.claude_section(project_root=self.project)
-        self.assertEqual(section["status"], "within_budget")
+        self.assertEqual(section["status"], "incomplete")
         with mock.patch.dict(os.environ, {native_state.LISTING_BUDGET_ENV: "50"}):
             _report, section = self.claude_section(project_root=self.project)
         self.assertEqual(section["status"], "over_budget_estimate")
@@ -540,6 +563,334 @@ class CodexSourceRootTests(_ListingFixture):
         by_id = {row["id"]: row for row in section["sources"]}
         self.assertEqual(by_id["plugins"]["state"], "unavailable")
         self.assertEqual(section["status"], "unknown")
+
+
+class ClaudeReviewFollowupTests(_ListingFixture):
+    def write_installed(self, plugins: dict, *, settings: dict | None = None):
+        path = self.home / ".claude" / "plugins" / "installed_plugins.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"version": 2, "plugins": plugins}), encoding="utf-8")
+        if settings is not None:
+            self.write_settings(settings)
+
+    def test_nested_project_walks_to_repository_root_but_not_above(self):
+        repo = self.root / "repo"
+        (repo / ".git").mkdir(parents=True)
+        nested = repo / "packages" / "app"
+        self.write_skill(repo / ".claude" / "skills", "root-skill")
+        self.write_skill(nested / ".claude" / "skills", "nested-skill")
+        self.write_skill(self.root / ".claude" / "skills", "outside-skill")
+        _report, section = self.claude_section(project_root=nested)
+        names = {entry["name"] for entry in section["entries"]}
+        self.assertEqual(names, {"root-skill", "nested-skill"})
+        self.assertEqual((section["sources"]["project"]["observed"],
+                          section["sources"]["project"]["listed"]), (2, 2))
+
+    @unittest.skipIf(os.name != "posix" or getattr(os, "geteuid", lambda: 0)() == 0,
+                     "POSIX permissions are needed and root ignores them")
+    def test_unreadable_project_skills_root_degrades(self):
+        repo = self.project
+        (repo / ".git").mkdir()
+        root = repo / ".claude" / "skills"
+        root.mkdir(parents=True)
+        root.chmod(0)
+        self.addCleanup(root.chmod, 0o700)
+        report, _section = self.claude_section(project_root=repo)
+        self.assertTrue(any(item.get("section") == "claude-listing"
+                            for item in report["degraded"]))
+        self.assertTrue(report["summary"]["partial"])
+
+    def test_marketplace_plugin_ignores_skill_overrides(self):
+        self.installed_plugin()
+        self.write_settings({
+            "enabledPlugins": {"tool@market": True},
+            "skillOverrides": {"tool:plugin-skill": "off", "plugin-skill": "off"},
+        })
+        _report, section = self.claude_section(project_root=self.project)
+        self.assertEqual([entry["name"] for entry in section["entries"]],
+                         ["tool:plugin-skill"])
+        self.assertEqual(section["excluded"]["skillOverrides_off"], 0)
+        self.assertEqual(section["entries"][0]["listing"], "full")
+
+    def test_managed_settings_enable_and_disable_plugins(self):
+        self.installed_plugin(write_settings=False)
+        managed = self.root / "managed-settings.json"
+        with mock.patch.object(hygiene_plugins, "_claude_managed_settings_paths",
+                               return_value=[managed]):
+            managed.write_text(json.dumps({"enabledPlugins": {"tool@market": True}}),
+                               encoding="utf-8")
+            _report, section = self.claude_section(project_root=self.project)
+            self.assertEqual(section["listed_skills"], 1)
+            self.write_settings({"enabledPlugins": {"tool@market": True}})
+            managed.write_text(json.dumps({"enabledPlugins": {"tool@market": False}}),
+                               encoding="utf-8")
+            _report, section = self.claude_section(project_root=self.project)
+            self.assertEqual(section["listed_skills"], 0)
+            self.assertEqual(section["sources"]["plugins"]["disabled_plugins"], 1)
+        self.assertTrue(any("--settings" in reason and "not observed" in reason
+                            for reason in section["partial_reasons"]))
+
+    def test_relative_and_root_install_paths_degrade(self):
+        plugin = self.installed_plugin(write_settings=False)
+        for raw in ("relative/plugin", str(Path(Path.cwd().anchor))):
+            with self.subTest(raw=raw):
+                self.write_installed({"tool@market": [{
+                    "scope": "user", "installPath": raw, "version": "1.0"}]},
+                    settings={"enabledPlugins": {"tool@market": True}})
+                report, section = self.claude_section(project_root=self.project)
+                self.assertEqual(section["sources"]["plugins"]["state"], "partial")
+                self.assertEqual(section["listed_skills"], 0)
+                self.assertTrue(any(item.get("section") == "claude-plugins"
+                                    for item in report["degraded"]))
+        self.assertTrue(plugin.is_dir())
+
+    def test_oversized_settings_and_installed_plugins_degrade(self):
+        self.installed_plugin(write_settings=False)
+        big = '{"x":"' + "a" * (1024 * 1024 + 10) + '"}'
+        self.write_settings({"enabledPlugins": {}})
+        (self.home / ".claude" / "settings.json").write_text(big, encoding="utf-8")
+        report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["status"], "unknown")
+        self.assertTrue(any(item.get("section") == "claude-plugins"
+                            for item in report["degraded"]))
+        (self.home / ".claude" / "plugins" / "installed_plugins.json").write_text(
+            big, encoding="utf-8")
+        report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["sources"]["plugins"]["state"], "partial")
+        self.assertTrue(any(item.get("section") == "claude-plugins"
+                            for item in report["degraded"]))
+
+    def test_odd_enabled_plugins_types_degrade(self):
+        self.installed_plugin(write_settings=False)
+        for entries in ([], {"tool@market": "yes"}):
+            with self.subTest(entries=entries):
+                self.write_settings({"enabledPlugins": entries})
+                report, section = self.claude_section(project_root=self.project)
+                self.assertEqual(section["sources"]["plugins"]["state"], "partial")
+                self.assertEqual(section["status"], "unknown")
+                self.assertTrue(any(item.get("section") == "claude-plugins"
+                                    for item in report["degraded"]))
+
+    def test_two_plugins_sharing_a_skill_name_both_list(self):
+        root = self.home / ".claude" / "plugins" / "cache"
+        plugins = {}
+        for name in ("first", "second"):
+            folder = root / "market" / name / "1.0"
+            manifest = folder / ".claude-plugin" / "plugin.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(json.dumps({"name": name}), encoding="utf-8")
+            self.write_skill(folder / "skills", "shared", f"Use when {name}.")
+            plugins[f"{name}@market"] = [{
+                "scope": "user", "installPath": str(folder), "version": "1.0"}]
+        self.write_installed(plugins, settings={"enabledPlugins": {
+            "first@market": True, "second@market": True}})
+        _report, section = self.claude_section(project_root=self.project)
+        self.assertEqual({entry["name"] for entry in section["entries"]},
+                         {"first:shared", "second:shared"})
+        self.assertEqual(section["listed_skills"], 2)
+
+    def test_project_equal_home_does_not_double_count(self):
+        self.write_skill(self.skills, "personal-skill", "Use when personal.")
+        plugin = self.skills / "plug"
+        manifest = plugin / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "plug"}), encoding="utf-8")
+        self.write_skill(plugin / "skills", "one", "Use when nested.")
+        _report, section = self.claude_section(project_root=self.home)
+        self.assertEqual(section["listed_skills"], 2)
+        self.assertEqual((section["sources"]["project"]["observed"],
+                          section["sources"]["project"]["listed"]), (0, 0))
+        self.assertEqual((section["sources"]["plugins"]["observed"],
+                          section["sources"]["plugins"]["listed"]), (1, 1))
+
+    def test_shadowed_project_skills_dir_plugin_is_skipped(self):
+        personal = self.skills / "plug"
+        manifest = personal / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "plug"}), encoding="utf-8")
+        self.write_skill(personal / "skills", "personal-one", "Use when personal.")
+        project_plugin = self.project / ".claude" / "skills" / "copy"
+        manifest = project_plugin / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "plug"}), encoding="utf-8")
+        self.write_skill(project_plugin / "skills", "project-two", "Use when project.")
+        _report, section = self.claude_section(project_root=self.project)
+        self.assertEqual({entry["name"] for entry in section["entries"]},
+                         {"plug:personal-one"})
+        self.assertEqual(section["sources"]["plugins"]["listed"], 1)
+
+    def test_control_characters_in_skill_name_are_refused_and_degrade(self):
+        plugin = self.installed_plugin()
+        skill = plugin / "skills" / "plugin-skill" / "SKILL.md"
+        skill.write_text("---\nname: bad\x01name\ndescription: Use when bad.\n---\n",
+                         encoding="utf-8")
+        report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["listed_skills"], 0)
+        self.assertEqual(section["excluded"]["refused_name"], 1)
+        self.assertTrue(any(item.get("section") == "claude-listing"
+                            for item in report["degraded"]))
+
+    def test_claude_config_dir_is_used_for_settings_plugins_and_synced_skills(self):
+        config_dir = self.root / "custom-claude"
+        self.write_settings({"enabledPlugins": {"tool@market": True}},
+                            config_dir / "settings.json")
+        plugin = config_dir / "plugins" / "cache" / "market" / "tool" / "1.0"
+        manifest = plugin / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "tool"}), encoding="utf-8")
+        self.write_skill(plugin / "skills", "plugin-skill", "Use when plugin.")
+        synced = config_dir / "skills" / "synced" / "fixture-sync" / "synced-one"
+        self.write_skill(synced.parent, "synced-one", "Use when synced.")
+        (config_dir / "plugins").mkdir(parents=True, exist_ok=True)
+        (config_dir / "plugins" / "installed_plugins.json").write_text(
+            json.dumps({"version": 2, "plugins": {"tool@market": [{
+                "scope": "user", "installPath": str(plugin), "version": "1.0"}]}}),
+            encoding="utf-8")
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(config_dir)}):
+            _report, section = self.claude_section(project_root=self.project)
+        names = {entry["name"] for entry in section["entries"]}
+        self.assertEqual(names, {"tool:plugin-skill", "anthropic-skills:synced-one"})
+
+    def test_symlink_loops_do_not_crash_or_duplicate(self):
+        self.sync_skill("synced-one")
+        loop = self.home / ".claude" / "skills" / "synced" / "fixture-sync" / "loop"
+        try:
+            os.symlink(loop.parent, loop, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        self.sync_plugin("engineering", "skill-one")
+        _report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["listed_skills"], 2)
+        self.assertEqual(section["sources"]["synced_skills"]["listed"], 1)
+        self.assertEqual(section["sources"]["synced_plugins"]["listed"], 1)
+
+    def test_non_boolean_default_enabled_degrades_and_disables(self):
+        plugin = self.skills / "plug"
+        manifest = plugin / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "plug", "defaultEnabled": "false"}),
+                            encoding="utf-8")
+        self.write_skill(plugin / "skills", "one", "Use when nested.")
+        report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["sources"]["plugins"]["state"], "partial")
+        self.assertEqual(section["sources"]["plugins"]["listed"], 0)
+        self.assertEqual(section["sources"]["plugins"]["disabled_plugins"], 1)
+        self.assertTrue(any(item.get("section") == "claude-plugins"
+                            for item in report["degraded"]))
+
+    def test_managed_settings_d_files_merge_in_order(self):
+        self.installed_plugin(write_settings=False)
+        managed = self.root / "managed-settings.json"
+        extra = self.root / "managed-extra.json"
+        managed.write_text(json.dumps({"enabledPlugins": {"tool@market": False}}),
+                           encoding="utf-8")
+        extra.write_text(json.dumps({"enabledPlugins": {"tool@market": True}}),
+                         encoding="utf-8")
+        with mock.patch.object(hygiene_plugins, "_claude_managed_settings_paths",
+                               return_value=[managed, extra]):
+            _report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["listed_skills"], 1)
+
+    def test_plugin_skill_symlink_loop_does_not_crash(self):
+        plugin = self.skills / "loop-plug"
+        manifest = plugin / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "loop-plug"}), encoding="utf-8")
+        skills = plugin / "skills"
+        self.write_skill(skills, "one", "Use when one.")
+        try:
+            os.symlink(skills, skills / "loop", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        _report, section = self.claude_section(project_root=self.project)
+        self.assertIn("loop-plug:one", {entry["name"] for entry in section["entries"]})
+
+    def test_synced_plugin_non_boolean_default_enabled_degrades(self):
+        self.sync_plugin("engineering", "skill-one")
+        manifest = (self.home / ".claude" / "plugins" / "synced" / "fixture-sync" /
+                    "engineering~fixture" / ".claude-plugin" / "plugin.json")
+        manifest.write_text(json.dumps({"name": "engineering", "defaultEnabled": 0}),
+                            encoding="utf-8")
+        report, section = self.claude_section(project_root=self.project)
+        self.assertEqual(section["sources"]["synced_plugins"]["state"], "partial")
+        self.assertEqual(section["sources"]["synced_plugins"]["listed"], 0)
+        self.assertTrue(any(item.get("section") == "claude-plugins"
+                            for item in report["degraded"]))
+
+    def test_reading_new_sources_creates_no_files(self):
+        self.installed_plugin()
+        self.sync_skill("synced-one")
+        self.sync_plugin("engineering", "skill-one")
+        managed = self.root / "managed-settings.json"
+        with mock.patch.object(hygiene_plugins, "_claude_managed_settings_paths",
+                               return_value=[managed]):
+            before = self.snapshot()
+            self.claude_section(project_root=self.project)
+            self.assertEqual(self.snapshot(), before)
+
+    def snapshot(self):
+        entries = []
+        for path in sorted(self.root.rglob("*")):
+            info = path.lstat()
+            entries.append((str(path.relative_to(self.root)), info.st_size, info.st_mtime_ns))
+        return entries
+
+
+class CodexReviewFollowupTests(_ListingFixture):
+    def test_codex_home_and_config_dirs_are_used(self):
+        codex_home = self.root / "custom-codex"
+        self.codex_skill(codex_home / "skills", "custom-root")
+        self.codex_skill(codex_home / "skills" / ".system", "custom-system")
+        plugin = codex_home / "plugins" / "cache" / "market" / "tool" / "1.0"
+        manifest = plugin / ".codex-plugin" / "plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({"name": "tool", "skills": "./skills/"}),
+                            encoding="utf-8")
+        self.codex_skill(plugin / "skills", "plugin-skill")
+        self.codex_skill(self.home / ".agents" / "skills", "agents-skill")
+        self.codex_skill(self.home / ".codex" / "skills", "decoy-home")
+        (codex_home / "config.toml").write_text(
+            '[plugins."tool@market"]\nenabled = true\n', encoding="utf-8")
+        with mock.patch.dict(os.environ, {"CODEX_HOME": str(codex_home)}):
+            section = self.codex_report()["codex_listing"]
+        by_id = {row["id"]: row for row in section["sources"]}
+        self.assertEqual(by_id["codex_home"]["listed"], 1)
+        self.assertEqual(by_id["system"]["listed"], 1)
+        self.assertEqual(by_id["plugins"]["listed"], 1)
+        self.assertEqual(by_id["agents"]["listed"], 1)
+        names = {entry["name"] for entry in section["entries"]}
+        self.assertIn("custom-root", names)
+        self.assertNotIn("decoy-home", names)
+
+    def test_codex_description_explanation_names_user_config_limit(self):
+        self.write_skill(self.home / ".agents" / "skills", "one")
+        info = self.codex_report()["codex_listing"]["description_listing"]
+        self.assertIn("user config", info["explanation"])
+        self.assertIn("not observed", info["explanation"])
+
+
+class HygieneTextOutputTests(unittest.TestCase):
+    def test_repeated_validation_explanation_is_one_summary_line_in_text_only(self):
+        explanation = "The existing validator reported one or more error-level issues for this physical instance."
+        findings = [
+            {"severity": "error", "category": "validation", "title": "alpha has validation errors",
+             "explanation": explanation, "instances": [], "recommendation": "Open Validate."},
+            {"severity": "error", "category": "validation", "title": "beta has validation errors",
+             "explanation": explanation, "instances": [], "recommendation": "Open Validate."},
+            {"severity": "warning", "category": "unaddressable", "title": "gamma cannot be addressed",
+             "explanation": "different explanation", "instances": [], "recommendation": "Rename it."},
+        ]
+        summary = {"observed_records": 3, "physical_instances": 3, "logical_names": 3,
+                   "errors": 2, "warnings": 1, "informational": 0, "unavailable": 0,
+                   "finding_count": 3, "findings_returned": 3, "findings_truncated": False}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli_render.render_hygiene_text({"scope": "agent", "summary": summary,
+                                            "findings": findings})
+        text = out.getvalue()
+        self.assertEqual(text.count(explanation), 1)
+        self.assertIn("2 validation", text)
+        self.assertIn("gamma cannot be addressed", text)
 
 
 class CliProjectRootTests(unittest.TestCase):

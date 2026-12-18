@@ -592,7 +592,7 @@ class ClaudeListingCardTests(unittest.TestCase):
           const h=mount(ctx.components['tool-center']);
           return ['within_budget','over_budget_estimate','unknown','surprising'].map(s=>h.listingVerdict({status:s}));
         """)
-        self.assertEqual(out[0], {"text": "Fits the listing budget", "tone": "ok"})
+        self.assertEqual(out[0], {"text": "Incomplete: bundled skills are not counted", "tone": "off"})
         self.assertEqual(out[1], {"text": "Over the listing budget (estimate)", "tone": "warn"})
         self.assertEqual(out[2], {"text": "Can't tell — a settings file couldn't be read", "tone": "off"})
         # An unrecognised status must never read as a green "fits".

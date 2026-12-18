@@ -38,6 +38,37 @@ rejects; 24 were Sneck's existing single-line leniency for invalid `: `, trailin
 `- ` and `? ` values; and 12 were quoted or flow values on the next line, explicit `?` keys, or an
 indentless sequence, which Sneck's subset does not parse.
 
+## 2026-12-18: Reviewer fixes for listing status, project ancestors and plugin sources
+
+**[SPEC]** An under-budget Claude Code listing is always `incomplete` because
+bundled skills are never counted; `within_budget` is no longer returned by the
+Claude section and legacy payloads render as incomplete in the Quality card.
+The project Claude skill scan walks from the supplied directory through its
+parents to the nearest `.git` repository root, keeps identity de-duplication,
+and passes the loader error collector so unreadable roots add `claude-listing`
+degraded evidence. Marketplace-installed plugin skills ignore `skillOverrides`.
+Managed `enabledPlugins` are read from the documented platform
+`managed-settings.json` and alphabetical `managed-settings.d/*.json` files;
+command-line `--settings`, `--add-dir` and non-file managed sources are stated
+as unobserved in `partial_reasons`. Relative plugin `installPath` values,
+missing manifests and non-boolean `defaultEnabled` values degrade instead of
+counting. Plugin roots are de-duplicated by resolved path, shadowed project
+skills-dir plugin copies are skipped, and synced skill names with control or
+format characters are excluded under `refused_name` with degraded evidence.
+The Codex description explanation now says only the user config layer is read.
+
+**[NOTE]** The CLI text renderer collapses repeated `validation` findings with
+the shared explanation into one summary line with the count; the JSON report
+is unchanged. Existing tests changed: `test_claude_listing.py` expects
+`incomplete` for under-budget Claude listings, and the branch's Quality-card
+test expects `within_budget` to render as incomplete. New synthetic tests cover
+nested projects, unreadable project roots, managed settings and `.d` files,
+marketplace override immunity, relative and root install paths, oversized
+settings, odd `enabledPlugins` and `defaultEnabled` types, two plugins sharing
+a skill name, project equal to home, shadowed skills-dir plugins, symlink
+loops, control characters, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, read-only
+operation and the collapsed validator line.
+
 ## 2026-12-18: Doctor counts the Codex roots and synced Claude sources
 
 **[SPEC]** The Codex listing section now follows Codex 0.177.4's read-only
@@ -88,9 +119,9 @@ every source Sneck can observe on disk: personal skills, enabled plugin skills
 and the project `.claude/skills` root. The `sources` block reports observed and
 listed counts per source and marks bundled skills as not counted because they
 ship inside the Claude Code program. The real listing is therefore larger, and
-confidence is `partial`. When the observed listing is at least 80% of the
-estimated budget and incomplete, the status is `incomplete` rather than
-`within_budget`. The CLI uses the current working directory as project context
+confidence is `partial`. The later reviewer-fix entry above replaces the
+initial status threshold with `incomplete` for every under-budget observed
+Claude total. The CLI uses the current working directory as project context
 for hygiene with scope `claude-code` or `all`; the web UI keeps its selected
 project context.
 
