@@ -95,14 +95,36 @@ Verified local distribution claims on this tree:
   data directory. The public PyPI release is still 1.0.2.
   [Published wheel](https://pypi.org/project/skill-control-plane/1.0.2/#files)
 
-The manual **Release** workflow builds one candidate wheel and source
-distribution and verifies those exact artifacts on Linux, macOS, and Windows.
-Each runner then upgrades a disposable library from the pinned public 1.0.2
-wheel, restores its full backup, and reinstalls 1.0.2 against the original
-library. The fixture includes active, disabled and trashed skills, binary
-supporting files and a saved template. A manual run stops after verification.
-Attestation and publishing require a matching version tag and a successful
-verification matrix.
+The manual **Release** workflow builds one pure candidate wheel and source
+distribution, then builds the `sneck-pick` binary on versioned native Linux,
+macOS and Windows runners and packs it into eight platform wheels (manylinux
+and musllinux x86_64/aarch64, macOS x86_64/arm64, Windows amd64/arm64). The
+x86_64 macOS wheel uses `macosx_10_13_x86_64` because the Xcode 16.4 linker
+floor is 10.13; each macOS build checks the Mach-O minos against that tag.
+Windows builds link the static CRT and verify that the binary imports no
+vcruntime, msvcp or api-ms-win-crt DLL. Each binary is signed where required
+and runs on its own runner before packing. Each platform wheel also ships the
+embedded-data third-party notices in its `.dist-info/licenses/NOTICE.md`
+metadata; the pure wheel stays unchanged. A gather job stages the base wheel
+and sdist separately from the platform wheels, verifies the base files are
+byte-identical, asserts exactly ten files (pure wheel, eight platform wheels
+and sdist), and writes `dist.sha256` outside `dist/`; artifact IDs flow to
+downstream jobs, and attestation, both publish jobs and the GitHub Release
+verify the checksum before upload. The verification matrix covers all six
+native runners, checks the exact artifact set, installs the matching platform
+wheel and runs its picker binary on Linux, macOS, and Windows, including the
+installed hook's suggestion and per-session repeat suppression for both
+supported agents. Both Linux tags
+use the same static musl-built binary: it has no glibc dependency, so the same
+bytes run in the manylinux2014 and Alpine (musllinux) container smoke steps on
+both architectures. Each runner then upgrades a disposable library from the
+pinned public 1.0.2 wheel, restores its full backup, and reinstalls 1.0.2
+against the original library. The fixture includes active,
+disabled and trashed skills, binary supporting files and a saved template. A
+manual run stops after verification. Attestation and publishing require a
+matching version tag and a successful verification matrix. Unsupported
+platforms resolve the pure wheel, where `sneck-pick` is absent and Sneck's
+Python features still work.
 
 Run the upgrade check locally after building the artifacts:
 

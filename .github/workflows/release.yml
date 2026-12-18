@@ -13,6 +13,7 @@ name: Release
 # attest-build-provenance@v4.2.2 = 4d101475d8b20a2381f78447822ac1eab6504dd8 —
 # reviewed 2026-11-07; attest-sbom@v4.1.0 =
 # c604332985a26aa8cf1bdc465b92731239ec6b9e, reviewed 2026-12-11 (all node24; SHAs cross-checked with git ls-remote);
+# dtolnay/rust-toolchain@v1 = d915a31d3cb64096b97269d1c7dd6373c82e7d31, reviewed 2026-12-17;
 # re-verify SHAs before changing them. A version tag starts publication.
 # A manual run builds and verifies the candidate through the same checks.
 # TestPyPI must succeed before PyPI Trusted Publishing (OIDC) runs in the
@@ -27,13 +28,16 @@ on:
       - "v*"
   workflow_dispatch:
 
+# Versioned runner labels keep the release image and linkers stable; -latest moves.
 jobs:
   build:
     name: build release artifacts
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
+    outputs:
+      base-artifact-id: ${{ steps.upload-base.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
         with:
@@ -66,25 +70,342 @@ jobs:
         # not depend on whatever PyPI serves on the day of the release.
         run: python3 -m pip install --disable-pip-version-check --require-hashes -r requirements-build.txt
       - name: Build wheel and sdist once
-        run: python3 -m build --no-isolation --wheel --sdist --outdir dist
+        run: |
+          set -euo pipefail
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=."
+          source_date_epoch="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH="$source_date_epoch"
+          python3 -m build --no-isolation --wheel --sdist --outdir dist
       - name: Verify package data on the exact artifacts
         run: python3 check_package_data.py --dist-dir dist
+      - name: Upload the pure wheel and sdist for the platform jobs
+        id: upload-base
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — 2026-11-07 reviewed
+        with:
+          name: dist-base
+          path: dist/*
+          if-no-files-found: error
+
+  pick-wheels:
+    name: build sneck-pick wheels (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    needs: build
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            tags: "manylinux_2_17_x86_64 musllinux_1_2_x86_64"
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            tags: "manylinux_2_17_aarch64 musllinux_1_2_aarch64"
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            tags: "macosx_10_13_x86_64"
+            macosx_deploy: "10.13"
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            tags: "macosx_11_0_arm64"
+            macosx_deploy: "11.0"
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            tags: "win_amd64"
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            tags: "win_arm64"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 - 2026-11-07 reviewed
+        with:
+          persist-credentials: false
+      - name: Require the native picker crate and data
+        shell: bash
+        run: |
+          missing=0
+          for path in native/sneck-pick/Cargo.toml native/sneck-pick/Cargo.lock native/sneck-pick/data/NOTICE.md native/sneck-pick/data/rankb.bin; do
+            if [ ! -f "$path" ]; then
+              echo "missing $path; merge the picker crate and its data before building platform wheels" >&2
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 - 2026-11-07 reviewed
+        with:
+          python-version: "3.12"
+      - name: Download the pure wheel built once by the build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 - 2026-11-07 reviewed
+        with:
+          artifact-ids: ${{ needs.build.outputs.base-artifact-id }}
+          path: stage
+      - name: Install the pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 - 2026-12-17 reviewed
+        with:
+          toolchain: "1.100.0"
+          targets: ${{ matrix.target }}
+          components: llvm-tools
+      - name: Build sneck-pick (locked)
+        working-directory: native/sneck-pick
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macosx_deploy }}
+        run: |
+          set -euo pipefail
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=."
+          case "$TARGET" in
+            *-pc-windows-msvc)
+              export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+              ;;
+          esac
+          source_date_epoch="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH="$source_date_epoch"
+          cargo build --release --locked --target "$TARGET"
+      - name: Verify the Windows binary uses the static CRT
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          binary="native/sneck-pick/target/$TARGET/release/sneck-pick.exe"
+          if [ ! -f "$binary" ]; then
+            echo "missing Windows binary: $binary" >&2
+            exit 1
+          fi
+          sysroot="$(rustc --print sysroot)"
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          readobj="$sysroot/lib/rustlib/$host/bin/llvm-readobj.exe"
+          if [ ! -x "$readobj" ]; then
+            readobj="$(command -v llvm-readobj.exe || command -v llvm-readobj || true)"
+          fi
+          if [ -z "$readobj" ] || [ ! -x "$readobj" ]; then
+            echo "llvm-readobj is unavailable; install the llvm-tools component" >&2
+            exit 1
+          fi
+          PATH="$(dirname "$readobj"):$PATH"
+          imports="$(llvm-readobj --coff-imports "$binary")"
+          if printf '%s\n' "$imports" | grep -Eiq '(vcruntime|msvcp|api-ms-win-crt)[^ ]*\.dll'; then
+            echo "Windows binary imports a dynamic CRT DLL:" >&2
+            printf '%s\n' "$imports" | grep -Ei '(vcruntime|msvcp|api-ms-win-crt)[^ ]*\.dll' >&2
+            exit 1
+          fi
+          echo "Windows binary uses the static CRT"
+      - name: Record rustc version from the build
+        working-directory: native/sneck-pick
+        shell: bash
+        run: rustc --version | tee ../../rustc-version.txt
+      - name: Check the macOS binary deployment target
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXPECTED_MINOS: ${{ matrix.macosx_deploy }}
+        run: |
+          set -euo pipefail
+          binary="native/sneck-pick/target/$TARGET/release/sneck-pick"
+          minos="$(vtool -show-build "$binary" | awk '/minos / {print $2; exit}')"
+          if [ -z "$minos" ]; then
+            echo "could not read Mach-O minos for $binary" >&2
+            exit 1
+          fi
+          lowest="$(printf '%s\n%s\n' "$EXPECTED_MINOS" "$minos" | sort -t. -k1,1n -k2,2n | head -n 1)"
+          if [ "$lowest" != "$minos" ]; then
+            echo "Mach-O minos $minos exceeds wheel deployment target $EXPECTED_MINOS" >&2
+            exit 1
+          fi
+          echo "Mach-O minos $minos <= $EXPECTED_MINOS"
+      - name: Ad-hoc sign the macOS binary
+        if: runner.os == 'macOS'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: codesign --force -s - "native/sneck-pick/target/$TARGET/release/sneck-pick"
+      - name: Run the built binary on this runner
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          RUNNER_OS: ${{ runner.os }}
+        run: |
+          set -euo pipefail
+          binary="native/sneck-pick/target/$TARGET/release/sneck-pick"
+          if [ "$RUNNER_OS" = "Windows" ]; then binary="${binary}.exe"; fi
+          output="$("$binary" --version)"
+          echo "$output"
+          case "$output" in
+            sneck-pick\ *) ;;
+            *) echo "unexpected sneck-pick --version output: $output" >&2; exit 1 ;;
+          esac
+      - name: Pack the platform wheels from the pure wheel
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          RUNNER_OS: ${{ runner.os }}
+          TAGS: ${{ matrix.tags }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          binary="native/sneck-pick/target/$TARGET/release/sneck-pick"
+          if [ "$RUNNER_OS" = "Windows" ]; then binary="${binary}.exe"; fi
+          pure=(stage/skill_control_plane-*.whl)
+          if [ "${#pure[@]}" -ne 1 ]; then
+            echo "expected one pure wheel in stage, found ${#pure[@]}" >&2
+            exit 1
+          fi
+          epoch="$(git log -1 --format=%ct)"
+          for tag in $TAGS; do
+            SOURCE_DATE_EPOCH="$epoch" python tools/build_platform_wheels.py \
+              --pure-wheel "${pure[0]}" --binary "$binary" \
+              --notice native/sneck-pick/data/NOTICE.md --tag "$tag" --out-dir dist
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 - 2026-11-07 reviewed
+        with:
+          name: pick-${{ matrix.target }}
+          path: dist/*.whl
+          if-no-files-found: error
+      - name: Upload the rustc version
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 - 2026-11-07 reviewed
+        with:
+          name: rustc-${{ matrix.target }}
+          path: rustc-version.txt
+          if-no-files-found: error
+
+  gather:
+    name: gather and verify the exact release set
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: [build, pick-wheels]
+    permissions:
+      contents: read
+    outputs:
+      sbom-artifact-id: ${{ steps.upload-sbom.outputs.artifact-id }}
+      dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}
+      dist-sha256-artifact-id: ${{ steps.upload-sha256.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 - 2026-11-07 reviewed
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 - 2026-11-07 reviewed
+        with:
+          python-version: "3.12"
+      - name: Download the pure wheel and sdist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 - 2026-11-07 reviewed
+        with:
+          artifact-ids: ${{ needs.build.outputs.base-artifact-id }}
+          path: base-dist
+      - name: Download all platform wheels
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 - 2026-11-07 reviewed
+        with:
+          pattern: pick-*
+          merge-multiple: true
+          path: picked
+      - name: Download the rustc versions from the build runners
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 - 2026-11-07 reviewed
+        with:
+          pattern: rustc-*
+          path: build-info
+      - name: Assemble and verify the exact release file set
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_count="$(find base-dist -maxdepth 1 -type f | wc -l | tr -d ' ')"
+          if [ "$base_count" -ne 2 ]; then
+            echo "expected exactly 2 base release files, found $base_count" >&2
+            find base-dist -maxdepth 1 -type f >&2 || true
+            exit 1
+          fi
+          if [ -z "$(find base-dist -maxdepth 1 -name 'skill_control_plane-*-py3-none-any.whl' -print -quit)" ]; then
+            echo "base artifacts must include the pure wheel" >&2
+            exit 1
+          fi
+          if [ -z "$(find base-dist -maxdepth 1 -name 'skill_control_plane-*.tar.gz' -print -quit)" ]; then
+            echo "base artifacts must include the sdist" >&2
+            exit 1
+          fi
+          pick_count="$(find picked -maxdepth 1 -type f -name '*.whl' | wc -l | tr -d ' ')"
+          if [ "$pick_count" -ne 8 ]; then
+            echo "expected exactly 8 platform wheels, found $pick_count" >&2
+            exit 1
+          fi
+          if [ -n "$(find picked -maxdepth 1 -type f ! -name '*.whl' -print -quit)" ]; then
+            echo "unexpected non-wheel file in picked platform artifacts" >&2
+            exit 1
+          fi
+          mkdir -p dist
+          cp base-dist/* dist/
+          cp picked/*.whl dist/
+          for source in base-dist/*; do
+            name="$(basename "$source")"
+            if ! cmp -s "$source" "dist/$name"; then
+              echo "dist/$name differs from dist-base input" >&2
+              exit 1
+            fi
+          done
+          count="$(find dist -maxdepth 1 -type f | wc -l | tr -d ' ')"
+          if [ "$count" -ne 10 ]; then
+            echo "expected exactly 10 release files, found $count" >&2
+            find dist -maxdepth 1 -type f >&2 || true
+            exit 1
+          fi
+          rustc_files="$(find build-info -type f -name rustc-version.txt | wc -l | tr -d ' ')"
+          if [ "$rustc_files" -ne 6 ]; then
+            echo "expected 6 rustc version files, found $rustc_files" >&2
+            exit 1
+          fi
+          versions="$(find build-info -type f -name rustc-version.txt -print0 | xargs -0 cat)"
+          unique_versions="$(printf '%s\n' "$versions" | sed '/^$/d' | sort -u)"
+          unique_count="$(printf '%s\n' "$unique_versions" | sed '/^$/d' | wc -l | tr -d ' ')"
+          if [ "$unique_count" -ne 1 ]; then
+            echo "build runners reported different rustc versions:" >&2
+            printf '%s\n' "$unique_versions" >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$unique_versions" | grep -Eq '^rustc 1\.100\.0 '; then
+            echo "expected rustc 1.100.0, got: $unique_versions" >&2
+            exit 1
+          fi
+          echo "RUSTC_VERSION=$(printf '%s\n' "$unique_versions" | head -n 1)" >> "$GITHUB_ENV"
+          python3 check_package_data.py --dist-dir dist --require-platform-wheels
+          (
+            cd dist
+            find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | while IFS= read -r name; do
+              sha256sum "$name"
+            done
+          ) > dist.sha256
+          hash_count="$(wc -l < dist.sha256 | tr -d ' ')"
+          if [ "$hash_count" -ne 10 ]; then
+            echo "expected 10 checksum lines, found $hash_count" >&2
+            exit 1
+          fi
       - name: Write the CycloneDX SBOM for the exact artifacts
-        # Kept out of dist/ so the PyPI upload sees only the wheel and sdist.
+        # Kept out of dist/ so the PyPI upload sees only the wheels and sdist.
         run: |
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" \
-            python3 tools/sbom.py --dist-dir dist --out sbom/skill-control-plane.cdx.json
+            python3 tools/sbom.py --dist-dir dist --out sbom/skill-control-plane.cdx.json \
+              --require-platform-wheels --rustc-version "$RUSTC_VERSION"
       - name: Upload the SBOM
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — 2026-11-07 reviewed
+        id: upload-sbom
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 - 2026-11-07 reviewed
         with:
           name: sbom
           path: sbom/skill-control-plane.cdx.json
           if-no-files-found: error
       - name: Upload release artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 — 2026-11-07 reviewed
+        id: upload-dist
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 - 2026-11-07 reviewed
         with:
           name: dist
           path: dist/*
+          if-no-files-found: error
+      - name: Upload the release checksum
+        id: upload-sha256
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 - 2026-11-07 reviewed
+        with:
+          name: dist-sha256
+          path: dist.sha256
           if-no-files-found: error
 
   verify:
@@ -93,11 +414,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+            linux_arch: x86_64
+            manylinux_image: quay.io/pypa/manylinux2014_x86_64@sha256:87d00d62fe5a878c2ac82a1b6dd025b930ff665db6204298eff11f5d13cd0c35
+          - os: ubuntu-24.04-arm
+            arch: arm64
+            linux_arch: aarch64
+            manylinux_image: quay.io/pypa/manylinux2014_aarch64@sha256:3f24d3bca8d61e80cd0fe38806b5f437115066c743d535629ab5c8fa81c4092c
+          - os: macos-15-intel
+            arch: ""
+            linux_arch: ""
+            manylinux_image: ""
+          - os: macos-15
+            arch: ""
+            linux_arch: ""
+            manylinux_image: ""
+          - os: windows-2025
+            arch: ""
+            linux_arch: ""
+            manylinux_image: ""
+          - os: windows-11-arm
+            arch: ""
+            linux_arch: ""
+            manylinux_image: ""
     timeout-minutes: 20
-    needs: build
+    needs: gather
     permissions:
       contents: read
+    outputs:
+      sbom-artifact-id: ${{ needs.gather.outputs.sbom-artifact-id }}
+      dist-artifact-id: ${{ needs.gather.outputs.dist-artifact-id }}
+      dist-sha256-artifact-id: ${{ needs.gather.outputs.dist-sha256-artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
         with:
@@ -108,10 +457,10 @@ jobs:
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
         with:
-          name: dist
+          artifact-ids: ${{ needs.gather.outputs.dist-artifact-id }}
           path: dist
-      - name: Package data and clean recovery on both release artifacts
-        run: python check_package_data.py --dist-dir dist --install --require-build
+      - name: Package data and clean recovery on the release artifacts
+        run: python check_package_data.py --dist-dir dist --install --require-build --require-platform-wheels
       - name: Upgrade and restore from the pinned published wheel
         run: python -m tools.verify_upgrade --dist-dir dist
       - name: Unit tests
@@ -123,23 +472,110 @@ jobs:
       - name: AI CLI on the exact installed wheel (offline fake provider)
         if: runner.os == 'Linux'
         run: python3 tools/verify_ai.py --artifact dist/*.whl
+      - name: Create the picker container fixture
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          smoke="$RUNNER_TEMP/picker-smoke"
+          rm -rf "$smoke"
+          mkdir -p "$smoke/home/.claude/skills/pdf-tools"
+          cat > "$smoke/home/.claude/skills/pdf-tools/SKILL.md" <<'EOF'
+          ---
+          name: pdf-tools
+          description: Fill, merge and extract PDF documents.
+          ---
+          Use this skill when a task is about PDF files.
+          EOF
+      - name: Smoke the musllinux wheel in Alpine
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          ALPINE_IMAGE: alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
+          ARCH: ${{ matrix.arch }}
+          LINUX_ARCH: ${{ matrix.linux_arch }}
+        run: |
+          set -euo pipefail
+          wheel="$(find dist -maxdepth 1 -name "skill_control_plane-*-py3-none-musllinux_1_2_${LINUX_ARCH}.whl" -print -quit)"
+          if [ -z "$wheel" ]; then
+            echo "missing musllinux wheel for $LINUX_ARCH" >&2
+            exit 1
+          fi
+          docker run --rm --platform "linux/$ARCH" \
+            -v "$PWD/dist:/wheels:ro" \
+            -v "$RUNNER_TEMP/picker-smoke:/work:ro" \
+            -e "WHEEL=/wheels/$(basename "$wheel")" \
+            "$ALPINE_IMAGE" sh -eu -c '
+              apk add --no-cache python3 py3-pip >/dev/null
+              python3 -m pip install --break-system-packages --no-cache-dir --no-index --no-deps "$WHEEL" >/dev/null
+              sneck-pick --version
+              printf "%s\n" "fill and merge a pdf document" | HOME=/work/home sneck-pick explain --agent claude-code --data /data > /explain.json
+              python3 -c "import json; data=json.load(open(\"/explain.json\")); assert data[\"pick\"] == \"pdf-tools\", data"
+            '
+      - name: Smoke the manylinux wheel in manylinux2014
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          MANYLINUX_IMAGE: ${{ matrix.manylinux_image }}
+          ARCH: ${{ matrix.arch }}
+          LINUX_ARCH: ${{ matrix.linux_arch }}
+        run: |
+          set -euo pipefail
+          wheel="$(find dist -maxdepth 1 -name "skill_control_plane-*-py3-none-manylinux_2_17_${LINUX_ARCH}.whl" -print -quit)"
+          if [ -z "$wheel" ]; then
+            echo "missing manylinux wheel for $LINUX_ARCH" >&2
+            exit 1
+          fi
+          docker run --rm --platform "linux/$ARCH" \
+            -v "$PWD/dist:/wheels:ro" \
+            -v "$RUNNER_TEMP/picker-smoke:/work:ro" \
+            -e "WHEEL=/wheels/$(basename "$wheel")" \
+            "$MANYLINUX_IMAGE" sh -eu -c '
+              python_bin=""
+              for candidate in /opt/python/cp3*/bin/python; do
+                if [ -x "$candidate" ] && "$candidate" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"; then
+                  python_bin="$candidate"
+                  break
+                fi
+              done
+              if [ -z "$python_bin" ]; then
+                echo "no Python 3.11+ in manylinux2014 image" >&2
+                exit 1
+              fi
+              "$python_bin" -m venv /tmp/venv
+              /tmp/venv/bin/pip install --no-cache-dir --no-index --no-deps "$WHEEL" >/dev/null
+              /tmp/venv/bin/sneck-pick --version
+              printf "%s\n" "fill and merge a pdf document" | HOME=/work/home /tmp/venv/bin/sneck-pick explain --agent claude-code --data /tmp/data > /tmp/explain.json
+              /tmp/venv/bin/python -c "import json; data=json.load(open(\"/tmp/explain.json\")); assert data[\"pick\"] == \"pdf-tools\", data"
+            '
 
   attest:
     name: attest build provenance
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: verify
     permissions:
       contents: read
       id-token: write
       attestations: write
+    outputs:
+      sbom-artifact-id: ${{ needs.verify.outputs.sbom-artifact-id }}
+      dist-artifact-id: ${{ needs.verify.outputs.dist-artifact-id }}
+      dist-sha256-artifact-id: ${{ needs.verify.outputs.dist-sha256-artifact-id }}
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
         with:
-          name: dist
+          artifact-ids: ${{ needs.verify.outputs.dist-artifact-id }}
           path: dist
+      - name: Download the release checksum
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
+        with:
+          artifact-ids: ${{ needs.verify.outputs.dist-sha256-artifact-id }}
+          path: checks
+      - name: Verify the release checksum
+        run: (cd dist && sha256sum --strict -c ../checks/dist.sha256)
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2 — 2026-11-07 reviewed
         with:
@@ -147,7 +583,7 @@ jobs:
       - name: Download the SBOM
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
         with:
-          name: sbom
+          artifact-ids: ${{ needs.verify.outputs.sbom-artifact-id }}
           path: sbom
       - name: Attest the SBOM for the same artifacts
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0 — 2026-12-11 reviewed
@@ -157,19 +593,30 @@ jobs:
 
   publish-testpypi:
     name: publish to TestPyPI
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: attest
     environment: testpypi
     permissions:
       contents: read
       id-token: write
+    outputs:
+      sbom-artifact-id: ${{ needs.attest.outputs.sbom-artifact-id }}
+      dist-artifact-id: ${{ needs.attest.outputs.dist-artifact-id }}
+      dist-sha256-artifact-id: ${{ needs.attest.outputs.dist-sha256-artifact-id }}
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
         with:
-          name: dist
+          artifact-ids: ${{ needs.attest.outputs.dist-artifact-id }}
           path: dist
+      - name: Download the release checksum
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
+        with:
+          artifact-ids: ${{ needs.attest.outputs.dist-sha256-artifact-id }}
+          path: checks
+      - name: Verify the release checksum
+        run: (cd dist && sha256sum --strict -c ../checks/dist.sha256)
       - name: Publish to TestPyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3 — 2026-11-20 reviewed
         with:
@@ -178,19 +625,30 @@ jobs:
 
   publish-pypi:
     name: publish to PyPI
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: publish-testpypi
     environment: release
     permissions:
       contents: read
       id-token: write
+    outputs:
+      sbom-artifact-id: ${{ needs.publish-testpypi.outputs.sbom-artifact-id }}
+      dist-artifact-id: ${{ needs.publish-testpypi.outputs.dist-artifact-id }}
+      dist-sha256-artifact-id: ${{ needs.publish-testpypi.outputs.dist-sha256-artifact-id }}
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
         with:
-          name: dist
+          artifact-ids: ${{ needs.publish-testpypi.outputs.dist-artifact-id }}
           path: dist
+      - name: Download the release checksum
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
+        with:
+          artifact-ids: ${{ needs.publish-testpypi.outputs.dist-sha256-artifact-id }}
+          path: checks
+      - name: Verify the release checksum
+        run: (cd dist && sha256sum --strict -c ../checks/dist.sha256)
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3 — 2026-11-20 reviewed
         with:
@@ -198,7 +656,7 @@ jobs:
 
   github-release:
     name: github release with verified artifacts
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: postpublish-verify
     environment: release
@@ -208,13 +666,20 @@ jobs:
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
         with:
-          name: dist
+          artifact-ids: ${{ needs.postpublish-verify.outputs.dist-artifact-id }}
           path: dist
       - name: Download the SBOM
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
         with:
-          name: sbom
+          artifact-ids: ${{ needs.postpublish-verify.outputs.sbom-artifact-id }}
           path: sbom
+      - name: Download the release checksum
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
+        with:
+          artifact-ids: ${{ needs.postpublish-verify.outputs.dist-sha256-artifact-id }}
+          path: checks
+      - name: Verify the release checksum
+        run: (cd dist && sha256sum --strict -c ../checks/dist.sha256)
       - name: Create GitHub Release with the exact artifacts
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5 — 2026-12-10 reviewed
         with:
@@ -222,14 +687,19 @@ jobs:
             dist/*.whl
             dist/*.tar.gz
             sbom/skill-control-plane.cdx.json
+            checks/dist.sha256
           fail_on_unmatched_files: true
   postpublish-verify:
-    name: verify both published PyPI downloads
-    runs-on: ubuntu-latest
+    name: verify all published PyPI downloads
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs: publish-pypi
     permissions:
       contents: read
+    outputs:
+      sbom-artifact-id: ${{ needs.publish-pypi.outputs.sbom-artifact-id }}
+      dist-artifact-id: ${{ needs.publish-pypi.outputs.dist-artifact-id }}
+      dist-sha256-artifact-id: ${{ needs.publish-pypi.outputs.dist-sha256-artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 — 2026-11-07 reviewed
         with:
@@ -240,7 +710,7 @@ jobs:
       - name: Download tested release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 — 2026-11-07 reviewed
         with:
-          name: dist
+          artifact-ids: ${{ needs.publish-pypi.outputs.dist-artifact-id }}
           path: dist
-      - name: Compare both published files with the tested artifacts
-        run: python3 tools/verify_published.py --dist-dir dist --version "${GITHUB_REF_NAME#v}"
+      - name: Compare every published file with the tested artifacts
+        run: python3 tools/verify_published.py --dist-dir dist --version "${GITHUB_REF_NAME#v}" --require-platform-wheels

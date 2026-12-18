@@ -2,7 +2,7 @@
 _skills_mgr_table() {
     candidates='' value_options=''
     case "$grammar_path" in
-        '') candidates='-h --help --version --data-dir --color --no-color ai usage lock native-profile archive init list ls create add view edit open remove rm disable enable validate search import export backup restore doctor stats trash templates history db sync scopes tokens install update webui gui'; value_options='--data-dir' ;;
+        '') candidates='-h --help --version --data-dir --color --no-color ai usage lock native-profile archive picker init list ls create add view edit open remove rm disable enable validate search import export backup restore doctor stats trash templates history db sync scopes tokens install update webui gui'; value_options='--data-dir' ;;
         'ai') candidates='-h --help trigger-test ablate conflicts'; value_options='' ;;
         'ai/trigger-test') candidates='-h --help --scope --saved --repeats --seed --run --baseline --fail-on-regression --json'; value_options='--scope --repeats --seed --baseline' ;;
         'ai/ablate') candidates='-h --help --section --trials --max-cases --placebo --run --json'; value_options='--section --trials --max-cases' ;;
@@ -26,6 +26,12 @@ _skills_mgr_table() {
         'archive/undo-pin') candidates='-h --help --json --plan-id'; value_options='--plan-id' ;;
         'archive/apply') candidates='-h --help --json --plan-id'; value_options='--plan-id' ;;
         'archive/restore') candidates='-h --help --json'; value_options='' ;;
+        'picker') candidates='-h --help preview install remove status test'; value_options='' ;;
+        'picker/preview') candidates='-h --help --json --agent'; value_options='--agent' ;;
+        'picker/install') candidates='-h --help --json --agent --plan'; value_options='--agent --plan' ;;
+        'picker/remove') candidates='-h --help --json --agent'; value_options='--agent' ;;
+        'picker/status') candidates='-h --help --json --agent'; value_options='--agent' ;;
+        'picker/test') candidates='-h --help --json --agent'; value_options='--agent' ;;
         'init') candidates='-h --help --json'; value_options='' ;;
         'list') candidates='-h --help --json --disabled --category --scope'; value_options='--category --scope' ;;
         'ls') candidates='-h --help --json --disabled --category --scope'; value_options='--category --scope' ;;

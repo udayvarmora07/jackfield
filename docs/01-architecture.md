@@ -1,6 +1,6 @@
 # Architecture — Sneck
 
-**Version 0.7.1**
+**Version 0.7.2**
 
 **AI manifest**: Current architecture and data-flow facts verified against source on September 23, 2026, repo map completed against `skillsmgr/` on December 6, 2026 (repo-map refresh: split CLI/web policy modules, launcher executable trust checks, validated data-root selection, URL-aware validator references, registry network/cache/provenance boundary, bounded source-lock and backup/sync review/apply boundaries, offline HMAC manifest evidence, pinned first-party workflow actions, CODEOWNERS/dependabot governance, sensitive-file ignore rules). The filesystem is the source of truth; SQLite is a rebuildable index; the local web UI is a second front-end over the same Store/scopes layers the CLI uses.
 
@@ -17,6 +17,8 @@ sneck/
     cli_output.py    # JSON/errors/table rendering
     cli_ai.py        # AI CLI: trigger evidence, ablate and retire, contradiction checks
     cli_lifecycle.py # CLI entry points for opt-in usage and exact project previews
+    cli_picker.py    # CLI output and dispatch for picker preview, install, remove, status, test
+    picker.py        # stable picker program copy, agent hook settings and read-only health checks
     cli_render.py    # human-readable text for the report modules
     store.py         # Store: FS + SQLite index (re-exports the errors below)
     errors.py        # leaf exception hierarchy; no package imports
@@ -147,9 +149,10 @@ sneck/
   check_docs.py      # machine-checkable docs/source gate: HADS headers, links/anchors,
                      # table integrity, CLI/REST/Store surface parity, file inventory
   check_complexity.py# AST complexity ratchet (+ complexity-baseline.json)
-  check_package_data.py # wheel/sdist package-data verification + vendored-bundle hash
+  check_package_data.py # pure/platform wheel and sdist package-data verification + vendored-bundle hash
+  tools/build_platform_wheels.py # packs sneck-pick into platform wheels (stdlib)
   requirements-build.txt # pinned, hash-verified build toolchain (SEC-8)
-  MANIFEST.in        # sdist contents — prunes tests/ (SEC-13)
+  MANIFEST.in        # sdist contents: prunes tests/ (SEC-13), grafts native, prunes target/ and crate tests/
   .gitattributes     # keeps the vendored Vue bundle byte-stable (SEC-9)
   AGENTS.md          # hot cache (this repo's operating manual)
   docs/              # HADS docs (this tree)

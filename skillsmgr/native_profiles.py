@@ -100,7 +100,7 @@ def _format(data: bytes | None) -> tuple[dict, tuple]:
         for indent in (None, 1, 2, 3, 4, 8, '\t'):
             for ascii_only in (False, True):
                 for compact in (False, True):
-                    for newline in (False, True):
+                    for newline in (False, True, '\r\n'):
                         style = (indent, ascii_only, compact, newline)
                         if _encode(value, style) == data:
                             return value, style
@@ -113,7 +113,13 @@ def _encode(value: dict, style: tuple) -> bytes:
     indent, ascii_only, compact, newline = style
     text = json.dumps(value, indent=indent, ensure_ascii=ascii_only,
                       separators=(',', ':') if compact else None, allow_nan=False)
-    return (text + ('\n' if newline else '')).encode('utf-8')
+    return _finish_json(text, newline).encode('utf-8')
+
+
+def _finish_json(text: str, newline) -> str:
+    if newline == '\r\n':
+        return text.replace('\n', '\r\n') + '\r\n'
+    return text + ('\n' if newline else '')
 
 
 def _change(config: dict, agent: str, off: list[str]) -> None:
@@ -196,8 +202,8 @@ def _handoff(project: Path, agent: str, names: list[str]) -> dict:
             'note': 'Layer merge behavior is unverified; review existing user and project settings before editing.'}
 
 
-def _review_diff(before: bytes | None, after: bytes, names: list[str]) -> tuple[str, bool]:
-    """Return a zero-context diff only if every changed line is target-only.
+def _review_lines(before: bytes | None, after: bytes, allowed: set[str]) -> tuple[str, bool]:
+    """Return a zero-context diff only if every changed line is allowed.
 
     A compact JSON line or a reordered container can carry arbitrary unrelated
     values. Fail closed when a line cannot be proven to contain just structure
@@ -206,6 +212,16 @@ def _review_diff(before: bytes | None, after: bytes, names: list[str]) -> tuple[
     old = '' if before is None else before.decode('utf-8')
     lines = list(difflib.unified_diff(old.splitlines(True), after.decode('utf-8').splitlines(True),
                                      fromfile='before', tofile='after', n=0))
+    for index, line in enumerate(lines):
+        if index < 2 or line.startswith('@@'):
+            continue
+        if line.startswith(('+', '-')) and line[1:].strip().removesuffix(',') in allowed:
+            continue
+        return '', True
+    return ''.join(lines), False
+
+
+def _review_diff(before: bytes | None, after: bytes, names: list[str]) -> tuple[str, bool]:
     allowed = {'{', '}', '[', ']', '{}', '[]',
                '"skillOverrides": {', '"skills": {', '"disabled": [',
                '"permission": {', '"skill": {', '"permissions": [',
@@ -215,13 +231,7 @@ def _review_diff(before: bytes | None, after: bytes, names: list[str]) -> tuple[
         allowed.update({quoted, '"resource": ' + quoted})
         allowed.update(quoted + ': ' + json.dumps(value) for value in
                        ('on', 'off', 'name-only', 'user-invocable-only', 'allow', 'ask', 'deny'))
-    for index, line in enumerate(lines):
-        if index < 2 or line.startswith('@@'):
-            continue
-        if line.startswith(('+', '-')) and line[1:].strip().removesuffix(',') in allowed:
-            continue
-        return '', True
-    return ''.join(lines), False
+    return _review_lines(before, after, allowed)
 
 def preview_native(project: Path, agent: str, off: list[str]) -> dict:
     project = _canonical_project(project)

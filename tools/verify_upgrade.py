@@ -16,7 +16,12 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import build_opener
 
-from check_package_data import create_install_venv
+from check_package_data import (
+    EXPECTED_PLATFORM_WHEEL_TAGS,
+    PLATFORM_TAGS,
+    create_install_venv,
+    parse_wheel_filename,
+)
 from .verify_published import PROJECT, VerificationError, NoRedirect, read_limited
 
 # Oldest tested upgrade baseline for the 1.1 series. PyPI 1.0.2, 2026-11-21.
@@ -66,13 +71,40 @@ def _baseline_bytes(local_wheel: Path | None) -> bytes:
 
 
 def _candidate_wheel(dist_dir: Path) -> tuple[Path, str]:
-    wheels = list(dist_dir.resolve().glob("*.whl"))
-    if len(wheels) != 1 or not wheels[0].name.startswith("skill_control_plane-"):
-        raise VerificationError("expected exactly one Jackfield wheel in the artifact directory")
-    version = wheels[0].name.split("-", 2)[1]
+    directory = dist_dir.resolve()
+    wheels = sorted(
+        (path for path in directory.glob("*.whl") if path.is_file()),
+        key=lambda path: path.name,
+    )
+    pure: list[tuple[Path, str]] = []
+    platforms: dict[str, Path] = {}
+    for wheel in wheels:
+        try:
+            dist, version, tag = parse_wheel_filename(wheel.name)
+        except AssertionError as exc:
+            raise VerificationError(str(exc)) from exc
+        if dist != PROJECT.replace("-", "_") or not tag.startswith("py3-none-"):
+            raise VerificationError(f"{wheel.name}: unexpected wheel in the artifact directory")
+        platform = tag[len("py3-none-"):]
+        if platform == "any":
+            pure.append((wheel, version))
+        elif platform in PLATFORM_TAGS:
+            if platform in platforms:
+                raise VerificationError(f"{wheel.name}: duplicate platform wheel for tag {platform}")
+            platforms[platform] = wheel
+        else:
+            raise VerificationError(f"{wheel.name}: unexpected platform wheel tag {tag}")
+    if len(pure) != 1:
+        raise VerificationError(
+            "expected exactly one wheel with Tag py3-none-any and the platform set "
+            f"in the artifact directory, found {len(pure)} pure wheel(s)")
+    missing = [tag for tag in EXPECTED_PLATFORM_WHEEL_TAGS if tag not in platforms]
+    if missing and platforms:
+        raise VerificationError(f"missing platform wheel(s): {', '.join(missing)}")
+    candidate, version = pure[0]
     if version == BASELINE_VERSION:
         raise VerificationError("the candidate wheel must differ from the baseline release")
-    return wheels[0], version
+    return candidate.resolve(), version
 
 
 def _run(python: Path, root: Path, env: dict, *args: str) -> str:

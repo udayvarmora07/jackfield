@@ -188,7 +188,7 @@ def _validate_install_combinations(args) -> None:
 
 _NO_INDEX_COMMANDS = frozenset(
     {"list", "ls", "view", "search", "stats", "doctor", "history", "scopes", "tokens",
-     "ai", "usage", "lock", "native-profile", "archive"}
+     "ai", "usage", "lock", "native-profile", "archive", "picker"}
 )
 
 

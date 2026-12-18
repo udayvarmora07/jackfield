@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare public PyPI downloads to the two artifacts from the release build."""
+"""Compare public PyPI downloads to the exact artifacts from the release build."""
 
 from __future__ import annotations
 
@@ -14,6 +14,12 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import check_package_data  # noqa: E402  (repository-root module)
 
 PROJECT = "skill-control-plane"
 METADATA_LIMIT = 512 * 1024
@@ -42,13 +48,15 @@ def read_limited(url, limit, opener):
     return payload
 
 
-def _local_artifacts(directory):
-    wheels = list(directory.glob("*.whl"))
-    sdists = list(directory.glob("*.tar.gz"))
-    if len(wheels) != 1 or len(sdists) != 1:
-        raise VerificationError("expected exactly one built wheel and one built source distribution")
+def _local_artifacts(directory, *, require_platform_wheels: bool = False):
+    try:
+        found = check_package_data.discover_distribution_set(
+            directory, require_platform=require_platform_wheels)
+    except AssertionError as exc:
+        raise VerificationError(str(exc)) from exc
+    paths = [found.pure_wheel, *[path for _tag, path in found.platform_wheels], found.sdist]
     result = {}
-    for path in (*wheels, *sdists):
+    for path in paths:
         size = path.stat().st_size
         if not 0 < size <= ARTIFACT_LIMIT:
             raise VerificationError("built artifact size is outside the verification limit")
@@ -75,10 +83,12 @@ def _release_files(version, expected, opener):
     return files
 
 
-def verify_release(directory: Path, version: str, *, opener=None) -> tuple[str, ...]:
+def verify_release(directory: Path, version: str, *, opener=None,
+                   require_platform_wheels: bool = False) -> tuple[str, ...]:
     if not re.fullmatch(r"[0-9][A-Za-z0-9.!+-]{0,63}", version):
         raise VerificationError("invalid PyPI release version")
-    expected = _local_artifacts(directory)
+    expected = _local_artifacts(
+        directory, require_platform_wheels=require_platform_wheels)
     opener = opener if opener is not None else build_opener(NoRedirect())
     files = _release_files(version, expected, opener)
     if files.keys() != expected.keys():
@@ -105,10 +115,13 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist-dir", required=True, type=Path)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--require-platform-wheels", action="store_true")
     args = parser.parse_args(argv)
     for attempt in range(ATTEMPTS):
         try:
-            names = verify_release(args.dist_dir, args.version)
+            names = verify_release(
+                args.dist_dir, args.version,
+                require_platform_wheels=args.require_platform_wheels)
         except HTTPError as exc:
             retry = exc.code in {404, 429, 500, 502, 503, 504}
             message = f"PyPI request failed with HTTP {exc.code}"

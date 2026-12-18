@@ -1,8 +1,10 @@
 # Task Checklist — Sneck
 
-- [/] Automatic skill selection (2026-12-17): research and a measurement on this machine are in
-  @docs/67-automatic-skill-selection-research-2026-12-17.md. Nothing is built. Waiting on the maintainer:
-  which approach, and approval for any new CLI command or setting it needs.
+- [/] Automatic skill selection (2026-12-17): see the research in
+  @docs/67-automatic-skill-selection-research-2026-12-17.md and the design in
+  @docs/68-skill-picker-design-2026-12-18.md. The integrated Rust hook, CLI
+  and Linux wheels passed local verification. Live-project benchmarks and
+  runtime wheel checks on other platforms remain open before release.
 - [x] Browser e2e waits for observed conditions instead of fixed sleeps (2026-12-18):
   the AI panel waits for settings loading before state checks, fixed sleeps poll
   the file or UI condition, and the full Chromium suite passed 193/193 twice,

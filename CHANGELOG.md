@@ -22,6 +22,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   shown as Gemini CLI. The scope ids `cursor` and `gemini`, the folders and everything saved under them stay the same.
 - For Gemini CLI, `doctor --explain` names the `.agents/skills` copy as the winner over `.gemini/skills` at the
   same level, as Google documents, instead of reporting a tie.
+- Releases now publish the pure wheel plus platform wheels that carry the native `sneck-pick` binary for Linux,
+  macOS and Windows on x86_64 and arm64. Platform wheels ship the embedded-data third-party notices in their
+  licence metadata. Other platforms still install the pure wheel.
 
 ### Added
 

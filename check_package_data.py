@@ -17,10 +17,17 @@ same-origin with access to every local REST endpoint.
 from __future__ import annotations
 
 import argparse
+import base64
+import csv
 from email.parser import BytesParser
 import hashlib
+import io
+import json
 import os
 from pathlib import Path, PurePosixPath
+import platform
+import re
+import stat
 import subprocess
 import sys
 import tarfile
@@ -31,6 +38,13 @@ from typing import Mapping
 
 
 ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools import build_platform_wheels as platform_wheels  # noqa: E402
+
+PLATFORM_TAGS = {item.tag: item for item in platform_wheels.PLATFORM_TAGS}
+EXPECTED_PLATFORM_WHEEL_TAGS = tuple(item.tag for item in platform_wheels.PLATFORM_TAGS)
 WEBUI_ROOT = Path("skillsmgr") / "webui"
 VUE_MEMBER = "skillsmgr/webui/static/vendor/vue.global.prod.js"
 MARKDOWN_MEMBER = "skillsmgr/webui/static/vendor/markdown-it.umd.min.js"
@@ -41,6 +55,9 @@ LUCIDE_NOTICES = "skillsmgr/webui/static/vendor/lucide-LICENSE.txt"
 MARKDOWN_SHA256 = "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e"
 EXAMPLES_ROOT = Path("skillsmgr") / "examples"
 COMPLETION_FILES = ("skills-mgr.bash", "_skills-mgr")
+PICKER_NOTICE = "native/sneck-pick/data/NOTICE.md"
+PICKER_DATA = "native/sneck-pick/data/rankb.bin"
+PICKER_DATA_SHA_RE = re.compile(r"`rankb\.bin`\s*\(SHA-256\s*`([0-9a-fA-F]{64})`")
 
 # The probe runs as installed code, with no source checkout on sys.path.
 INSTALL_PROBE = """
@@ -132,6 +149,18 @@ class ArchiveReport:
     license_expression: str = ""
     license_files: tuple[str, ...] = ()
     example_members: tuple[str, ...] = ()
+    platform_tag: str = ""
+    picker_member: str = ""
+
+
+@dataclass(frozen=True)
+class DistributionSet:
+    directory: Path
+    dist_name: str
+    version: str
+    pure_wheel: Path
+    platform_wheels: tuple[tuple[str, Path], ...]
+    sdist: Path
 
 
 def verify_vendored_vue(payload: bytes, *, source: str) -> int:
@@ -282,35 +311,153 @@ def _canonical_member(name: str, kind: str) -> str | None:
     return rest if sep else name
 
 
-def read_archive_files(path: Path) -> tuple[str, Mapping[str, bytes]]:
+def _unsafe_member_name(name: str) -> bool:
+    return platform_wheels.unsafe_member_name(name)
 
+
+def _record_member_name(source: str, canonical: str, seen: set[str],
+                        seen_casefold: dict[str, str], seen_nfc: dict[str, str]) -> None:
+    if canonical in seen:
+        raise AssertionError(f"{source}: duplicate archive member: {canonical}")
+    folded, normalized = platform_wheels.member_collision_keys(canonical)
+    if folded in seen_casefold:
+        raise AssertionError(
+            f"{source}: archive member name collision: {canonical!r} and {seen_casefold[folded]!r}")
+    if normalized in seen_nfc:
+        raise AssertionError(
+            f"{source}: archive member name collision: {canonical!r} and {seen_nfc[normalized]!r}")
+    seen.add(canonical)
+    seen_casefold[folded] = canonical
+    seen_nfc[normalized] = canonical
+
+
+def _read_archive(path: Path) -> tuple[str, Mapping[str, bytes], Mapping[str, int]]:
     if path.name.endswith(".whl"):
         kind = "wheel"
         with zipfile.ZipFile(path) as archive:
-            files = {
-                canonical: archive.read(name)
-                for name in archive.namelist()
-                if not name.endswith("/")
-                for canonical in [_canonical_member(name, kind)]
-                if canonical is not None
-            }
+            files: dict[str, bytes] = {}
+            modes: dict[str, int] = {}
+            seen: set[str] = set()
+            seen_casefold: dict[str, str] = {}
+            seen_nfc: dict[str, str] = {}
+            for info in archive.infolist():
+                if info.filename.endswith("/"):
+                    if _unsafe_member_name(info.filename):
+                        raise AssertionError(f"{path.name}: unsafe archive member name: {info.filename!r}")
+                    continue
+                if _unsafe_member_name(info.filename):
+                    raise AssertionError(f"{path.name}: unsafe archive member name: {info.filename!r}")
+                canonical = _canonical_member(info.filename, kind)
+                if canonical is None:
+                    continue
+                _record_member_name(path.name, canonical, seen, seen_casefold, seen_nfc)
+                files[canonical] = archive.read(info)
+                modes[canonical] = (info.external_attr >> 16) & 0xFFFF
     elif path.name.endswith(".tar.gz") or path.name.endswith(".tar.bz2") or path.name.endswith(".tar.xz"):
         kind = "sdist"
         with tarfile.open(path, mode="r:*") as archive:
             files = {}
+            modes = {}
+            seen = set()
+            seen_casefold = {}
+            seen_nfc = {}
             for member in archive.getmembers():
+                if _unsafe_member_name(member.name):
+                    raise AssertionError(f"{path.name}: unsafe archive member name: {member.name!r}")
                 if not member.isfile():
                     continue
                 canonical = _canonical_member(member.name, kind)
                 if canonical is None:
                     continue
+                _record_member_name(path.name, canonical, seen, seen_casefold, seen_nfc)
                 extracted = archive.extractfile(member)
                 if extracted is None:
                     raise AssertionError(f"cannot read archive member: {member.name}")
                 files[canonical] = extracted.read()
+                modes[canonical] = member.mode
     else:
         raise AssertionError(f"unsupported distribution archive: {path.name}")
+    return kind, files, modes
+
+
+def read_archive_files(path: Path) -> tuple[str, Mapping[str, bytes]]:
+    kind, files, _modes = _read_archive(path)
     return kind, files
+
+
+def parse_wheel_filename(name: str) -> tuple[str, str, str]:
+    """Return (distribution, version, tag) for a wheel filename, rejecting odd shapes."""
+    if not name.endswith(".whl") or name.count("-") != 4:
+        raise AssertionError(f"malformed wheel filename: {name}")
+    dist, version, python, abi, platform = name[:-4].split("-")
+    if not re.fullmatch(r"[A-Za-z0-9_]+", dist) or not re.fullmatch(r"[A-Za-z0-9.!+_]+", version):
+        raise AssertionError(f"malformed wheel filename: {name}")
+    if not python or not abi or not platform:
+        raise AssertionError(f"malformed wheel filename: {name}")
+    return dist, version, f"{python}-{abi}-{platform}"
+
+
+def _wheel_platform(name: str) -> tuple[str, str, str, str]:
+    dist, version, tag = parse_wheel_filename(name)
+    if not tag.startswith("py3-none-"):
+        raise AssertionError(f"{name}: unsupported wheel tag {tag}")
+    platform = tag[len("py3-none-"):]
+    if platform != "any" and platform not in PLATFORM_TAGS:
+        raise AssertionError(f"{name}: unexpected wheel tag {tag}")
+    return dist, version, platform, tag
+
+
+def discover_distribution_set(directory: Path, *, require_platform: bool = False) -> DistributionSet:
+    """Find exactly one sdist, one pure wheel and either zero or all platform wheels."""
+    directory = Path(directory)
+    if not directory.is_dir():
+        raise AssertionError(f"artifact directory does not exist: {directory}")
+    wheels: list[Path] = []
+    sdists: list[Path] = []
+    unexpected: list[str] = []
+    for path in sorted(directory.iterdir(), key=lambda item: item.name):
+        if path.is_file() and path.name.endswith(".whl"):
+            wheels.append(path)
+        elif path.is_file() and path.name.endswith((".tar.gz", ".tar.bz2", ".tar.xz")):
+            sdists.append(path)
+        else:
+            unexpected.append(path.name)
+    if unexpected:
+        raise AssertionError(
+            f"{directory}: unexpected file(s) in artifact set: {', '.join(unexpected)}")
+    if len(sdists) != 1:
+        raise AssertionError(
+            f"{directory}: expected exactly one wheel set and one sdist, found {len(sdists)} sdist(s)")
+    sdist = sdists[0]
+    suffix = next(item for item in (".tar.gz", ".tar.bz2", ".tar.xz") if sdist.name.endswith(item))
+    stem = sdist.name[:-len(suffix)]
+    dist_name, separator, version = stem.rpartition("-")
+    if not separator or not re.fullmatch(r"[A-Za-z0-9_]+", dist_name) or not re.fullmatch(
+            r"[A-Za-z0-9.!+_]+", version):
+        raise AssertionError(f"{sdist.name}: not a valid distribution sdist name")
+    pure: list[Path] = []
+    platforms: dict[str, Path] = {}
+    for wheel in wheels:
+        wheel_dist, wheel_version, platform, tag = _wheel_platform(wheel.name)
+        if wheel_dist != dist_name or wheel_version != version:
+            raise AssertionError(
+                f"{wheel.name}: unexpected wheel in the release set "
+                f"(expected exactly one wheel per tag for {sdist.name})")
+        if platform == "any":
+            pure.append(wheel)
+        else:
+            if platform in platforms:
+                raise AssertionError(f"{wheel.name}: duplicate platform wheel for tag {platform}")
+            platforms[platform] = wheel
+    if len(pure) != 1:
+        raise AssertionError(
+            f"{directory}: expected exactly one wheel with Tag py3-none-any and the platform set, "
+            f"found {len(pure)} pure wheel(s)")
+    missing = [tag for tag in EXPECTED_PLATFORM_WHEEL_TAGS if tag not in platforms]
+    if missing and (platforms or require_platform):
+        raise AssertionError(f"{directory}: missing platform wheel(s): {', '.join(missing)}")
+    ordered = tuple((tag, platforms[tag]) for tag in EXPECTED_PLATFORM_WHEEL_TAGS if tag in platforms)
+    return DistributionSet(directory, dist_name, version, pure[0], ordered, sdist)
 
 
 #: BUG-13: member shapes that must never appear in a published artifact.
@@ -341,7 +488,7 @@ def unexpected_members(files: Mapping[str, bytes]) -> list[str]:
         if lowered.endswith(_FORBIDDEN_MEMBER_SUFFIXES):
             offenders.append(name)
             continue
-        if parts[-1] in _FORBIDDEN_MEMBER_NAMES:
+        if parts[-1] in _FORBIDDEN_MEMBER_NAMES or "target" in parts[:-1]:
             offenders.append(name)
     return sorted(offenders)
 
@@ -366,7 +513,8 @@ def _license_members(files: Mapping[str, bytes], kind: str, declared: str) -> li
 
 
 def verify_license_metadata(
-    files: Mapping[str, bytes], kind: str, project_root: Path, source: str
+    files: Mapping[str, bytes], kind: str, project_root: Path, source: str, *,
+    expect_notice: bool = False,
 ) -> tuple[str, tuple[str, ...]]:
     license_path = project_root / "LICENSE"
     if not license_path.is_file():
@@ -383,23 +531,327 @@ def verify_license_metadata(
     if expression != "MIT":
         raise AssertionError(f"{source} must declare License-Expression: MIT, got {expression!r}")
     declared = tuple(metadata.get_all("License-File") or ())
-    if declared != ("LICENSE",):
-        raise AssertionError(f"{source} must declare License-File: LICENSE, got {declared!r}")
+    expected_declared = ("LICENSE", "NOTICE.md") if expect_notice else ("LICENSE",)
+    if declared != expected_declared:
+        expected_text = "License-File: LICENSE" + (
+            " and NOTICE.md" if expect_notice else "")
+        raise AssertionError(f"{source} must declare {expected_text}, got {declared!r}")
     legacy = [value for value in metadata.get_all("Classifier") or () if value.startswith("License ::")]
     if legacy:
         raise AssertionError(f"{source} contains deprecated license classifier(s): {legacy}")
-    members = _license_members(files, kind, declared[0])
-    if len(members) != 1:
-        raise AssertionError(f"{source} is missing its declared LICENSE artifact member")
-    member = members[0]
-    if files[member] != license_bytes:
-        raise AssertionError(f"{source} LICENSE bytes differ from the repository LICENSE")
-    return expression, (member,)
+    members = []
+    for filename in expected_declared:
+        candidates = _license_members(files, kind, filename)
+        if len(candidates) != 1:
+            raise AssertionError(
+                f"{source} is missing its declared {filename} artifact member")
+        member = candidates[0]
+        if filename == "LICENSE":
+            if files[member] != license_bytes:
+                raise AssertionError(f"{source} LICENSE bytes differ from the repository LICENSE")
+        else:
+            try:
+                notice_text = files[member].decode("utf-8")
+            except UnicodeError as exc:
+                raise AssertionError(f"{source}: {member} is not valid UTF-8: {exc}") from exc
+            if not PICKER_DATA_SHA_RE.search(notice_text):
+                raise AssertionError(
+                    f"{source}: {member} does not record the rankb.bin SHA-256")
+        members.append(member)
+    return expression, tuple(members)
 
 
-def inspect_archive(path: Path, project_root: Path = ROOT) -> ArchiveReport:
+def verify_picker_data(path: Path, files: Mapping[str, bytes], *, required: bool) -> None:
+    present = [name for name in (PICKER_NOTICE, PICKER_DATA) if name in files]
+    if not present:
+        if required:
+            raise AssertionError(
+                f"{path.name}: sdist is missing {PICKER_DATA} and {PICKER_NOTICE}")
+        return
+    missing = [name for name in (PICKER_NOTICE, PICKER_DATA) if name not in files]
+    if missing:
+        raise AssertionError(
+            f"{path.name}: sdist is missing {' and '.join(missing)}")
+    try:
+        notice_text = files[PICKER_NOTICE].decode("utf-8")
+    except UnicodeError as exc:
+        raise AssertionError(f"{path.name}: {PICKER_NOTICE} is not valid UTF-8: {exc}") from exc
+    match = PICKER_DATA_SHA_RE.search(notice_text)
+    if match is None:
+        raise AssertionError(
+            f"{path.name}: {PICKER_NOTICE} does not record the rankb.bin SHA-256")
+    expected = match.group(1).lower()
+    actual = hashlib.sha256(files[PICKER_DATA]).hexdigest()
+    if actual != expected:
+        raise AssertionError(
+            f"{path.name}: {PICKER_DATA} SHA-256 {actual} differs from "
+            f"{PICKER_NOTICE} {expected}")
 
-    kind, files = read_archive_files(path)
+
+def _reject_picker_members(path: Path, files: Mapping[str, bytes]) -> None:
+    for name in sorted(files):
+        if ".data/scripts/" in name or name.rsplit("/", 1)[-1] in ("sneck-pick", "sneck-pick.exe"):
+            raise AssertionError(
+                f"{path.name}: must not ship a picker binary or script member: {name}")
+
+
+def _record_digest(data: bytes) -> str:
+    digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode("ascii")
+    return "sha256=" + digest
+
+
+def verify_wheel_record(path: Path, files: Mapping[str, bytes]) -> None:
+    candidates = sorted(name for name in files if name.endswith(".dist-info/RECORD"))
+    if len(candidates) != 1:
+        raise AssertionError(f"{path.name}: wheel must contain exactly one RECORD, found {candidates}")
+    record_name = candidates[0]
+    try:
+        raw = files[record_name].decode("utf-8")
+    except UnicodeError as exc:
+        raise AssertionError(f"{path.name}: RECORD is not valid UTF-8: {exc}") from exc
+    try:
+        rows = list(csv.reader(io.StringIO(raw)))
+    except csv.Error as exc:
+        raise AssertionError(f"{path.name}: malformed RECORD: {exc}") from exc
+    entries: dict[str, tuple[str, str]] = {}
+    for row in rows:
+        if len(row) != 3 or not row[0]:
+            raise AssertionError(f"{path.name}: malformed RECORD row: {row!r}")
+        name, digest, size = row
+        if name in entries:
+            raise AssertionError(f"{path.name}: duplicate RECORD entry: {name}")
+        entries[name] = (digest, size)
+    if record_name not in entries:
+        raise AssertionError(f"{path.name}: RECORD does not list itself")
+    for name, (digest, size) in entries.items():
+        if name == record_name:
+            if digest or size:
+                raise AssertionError(f"{path.name}: RECORD must not hash itself")
+            continue
+        if name not in files:
+            raise AssertionError(f"{path.name}: RECORD lists a missing member: {name}")
+        if not digest.startswith("sha256="):
+            raise AssertionError(f"{path.name}: RECORD hash for {name} is not sha256")
+        if str(len(files[name])) != size:
+            raise AssertionError(f"{path.name}: RECORD size differs for {name}")
+        if _record_digest(files[name]) != digest:
+            raise AssertionError(f"{path.name}: RECORD hash differs for {name}")
+    omitted = sorted(set(files) - set(entries))
+    if omitted:
+        raise AssertionError(f"{path.name}: RECORD omits member(s): {', '.join(omitted[:5])}")
+
+
+def _verify_platform_wheel(path: Path, platform: str, files: Mapping[str, bytes],
+                           modes: Mapping[str, int]) -> str:
+    dist, version, _platform, _tag = _wheel_platform(path.name)
+    stem = f"{dist}-{version}.dist-info"
+    wheel_name = f"{stem}/WHEEL"
+    if wheel_name not in files:
+        raise AssertionError(f"{path.name}: platform wheel is missing {wheel_name}")
+    message = BytesParser().parsebytes(files[wheel_name])
+    expected_keys = ["wheel-version", "generator", "root-is-purelib", "tag"]
+    if [key.lower() for key in message.keys()] != expected_keys:
+        raise AssertionError(f"{path.name}: WHEEL header keys differ: {list(message.keys())}")
+    if message.get("Wheel-Version") != "1.0":
+        raise AssertionError(f"{path.name}: WHEEL must declare Wheel-Version: 1.0")
+    if not (message.get("Generator") or "").strip():
+        raise AssertionError(f"{path.name}: WHEEL must declare a Generator")
+    if message.get("Root-Is-Purelib") != "true":
+        raise AssertionError(f"{path.name}: WHEEL must declare Root-Is-Purelib: true")
+    tags = message.get_all("Tag") or []
+    if tags != [f"py3-none-{platform}"]:
+        raise AssertionError(f"{path.name}: WHEEL Tag lines differ: {tags}")
+    tag_object = PLATFORM_TAGS[platform]
+    notice_member = f"{stem}/licenses/NOTICE.md"
+    if notice_member not in files:
+        raise AssertionError(f"{path.name}: platform wheel is missing {notice_member}")
+    binary_member = f"{dist}-{version}.data/scripts/{tag_object.binary_name}"
+    scripts = sorted(name for name in files if ".data/scripts/" in name)
+    if scripts != [binary_member]:
+        if binary_member not in files:
+            raise AssertionError(f"{path.name}: platform wheel is missing {binary_member}")
+        raise AssertionError(f"{path.name}: unexpected .data/scripts member(s): {scripts}")
+    mode = modes.get(binary_member, 0)
+    if stat.S_IFMT(mode) not in (0, stat.S_IFREG) or (mode & 0o111) != 0o111:
+        raise AssertionError(
+            f"{path.name}: {binary_member} is not executable (mode {oct(mode)})")
+    try:
+        platform_wheels.validate_binary_bytes(files[binary_member], tag_object)
+    except platform_wheels.PlatformWheelError as exc:
+        raise AssertionError(f"{path.name}: {exc}") from exc
+    verify_wheel_record(path, files)
+    return binary_member
+
+
+def _canonical_distribution_name(value: str) -> str:
+    return re.sub(r"[-_.]+", "-", value).lower()
+
+
+def _verify_metadata_identity(files: Mapping[str, bytes], kind: str, path: Path) -> None:
+    if kind == "wheel":
+        dist_name, version, _tag = parse_wheel_filename(path.name)
+    else:
+        suffix = next(item for item in (".tar.gz", ".tar.bz2", ".tar.xz")
+                      if path.name.endswith(item))
+        dist_name, separator, version = path.name[:-len(suffix)].rpartition("-")
+        if not separator:
+            raise AssertionError(f"{path.name}: malformed sdist filename")
+    metadata = BytesParser().parsebytes(files[_metadata_member(files, kind, path.name)])
+    name = metadata.get("Name")
+    meta_version = metadata.get("Version")
+    if not name or _canonical_distribution_name(name) != _canonical_distribution_name(dist_name):
+        raise AssertionError(
+            f"{path.name}: METADATA Name {name!r} does not match distribution {dist_name!r}")
+    if not meta_version or meta_version.strip() != version:
+        raise AssertionError(
+            f"{path.name}: METADATA Version {meta_version!r} does not match version {version!r}")
+
+
+def _detect_host_libc() -> str:
+    name, _version = platform.libc_ver()
+    if name:
+        return name.lower()
+    try:
+        if Path("/lib").is_dir() and any(Path("/lib").glob("ld-musl-*.so.1")):
+            return "musl"
+    except OSError:
+        pass
+    return "glibc"
+
+
+def host_platform_tag(platform_name: str | None = None, machine: str | None = None,
+                      libc: tuple[str, str] | None = None) -> str | None:
+    """Return the exact wheel platform tag expected for this host, if supported."""
+    platform_name = sys.platform if platform_name is None else platform_name
+    machine = (platform.machine() if machine is None else machine).lower()
+    if platform_name.startswith("win"):
+        if machine in ("amd64", "x86_64"):
+            return "win_amd64"
+        if machine in ("arm64", "aarch64"):
+            return "win_arm64"
+        return None
+    if platform_name == "darwin":
+        if machine in ("arm64", "aarch64"):
+            return "macosx_11_0_arm64"
+        if machine in ("x86_64", "amd64"):
+            return "macosx_10_13_x86_64"
+        return None
+    if platform_name.startswith("linux"):
+        if machine in ("x86_64", "amd64"):
+            arch = "x86_64"
+        elif machine in ("aarch64", "arm64"):
+            arch = "aarch64"
+        else:
+            return None
+        libc_name = (libc[0] if libc is not None else _detect_host_libc()).lower()
+        if libc_name == "musl":
+            return f"musllinux_1_2_{arch}"
+        if not libc_name or libc_name.startswith("glibc"):
+            return f"manylinux_2_17_{arch}"
+    return None
+
+
+def _verify_pure_wheel_metadata(path: Path, files: Mapping[str, bytes]) -> None:
+    if any(name.endswith(".dist-info/licenses/NOTICE.md") for name in files):
+        raise AssertionError(f"{path.name}: pure wheel must not include platform NOTICE.md")
+    wheels = sorted(name for name in files if name.endswith(".dist-info/WHEEL"))
+    if len(wheels) > 1:
+        raise AssertionError(f"{path.name}: multiple WHEEL files: {wheels}")
+    if wheels:
+        message = BytesParser().parsebytes(files[wheels[0]])
+        if message.get("Root-Is-Purelib") != "true":
+            raise AssertionError(f"{path.name}: pure wheel must declare Root-Is-Purelib: true")
+        if (message.get_all("Tag") or []) != ["py3-none-any"]:
+            raise AssertionError(f"{path.name}: pure wheel must carry only Tag: py3-none-any")
+    if any(name.endswith(".dist-info/RECORD") for name in files):
+        verify_wheel_record(path, files)
+
+
+def _strip_notice_license_line(metadata: bytes, source: str) -> bytes:
+    try:
+        lines = metadata.decode("utf-8").splitlines(keepends=True)
+    except UnicodeError as exc:
+        raise AssertionError(f"{source}: METADATA is not valid UTF-8: {exc}") from exc
+    kept = []
+    removed = 0
+    for line in lines:
+        if line.rstrip("\r\n").strip().lower() == "license-file: notice.md":
+            removed += 1
+            continue
+        kept.append(line)
+    if removed != 1:
+        raise AssertionError(
+            f"{source}: platform wheel METADATA must add exactly one License-File: NOTICE.md")
+    return "".join(kept).encode("utf-8")
+
+
+def verify_wheel_relative_to_pure(pure_path: Path, platform_path: Path) -> tuple[str, str]:
+    _kind, pure_files, pure_modes = _read_archive(pure_path)
+    _kind, platform_files, platform_modes = _read_archive(platform_path)
+    dist, version, platform, _tag = _wheel_platform(platform_path.name)
+    if platform == "any":
+        raise AssertionError(f"{platform_path.name}: not a platform wheel")
+    tag_object = PLATFORM_TAGS[platform]
+    stem = f"{dist}-{version}.dist-info"
+    wheel_member = f"{stem}/WHEEL"
+    record_member = f"{stem}/RECORD"
+    metadata_member = f"{stem}/METADATA"
+    notice_member = f"{stem}/licenses/NOTICE.md"
+    binary_member = f"{dist}-{version}.data/scripts/{tag_object.binary_name}"
+    if notice_member not in platform_files:
+        raise AssertionError(f"{platform_path.name}: platform wheel is missing {notice_member}")
+    if notice_member in pure_files:
+        raise AssertionError(f"{pure_path.name}: pure wheel must not include {notice_member}")
+    pure_common = set(pure_files) - {wheel_member, record_member, metadata_member}
+    platform_common = set(platform_files) - {
+        wheel_member, record_member, metadata_member, notice_member, binary_member,
+    }
+    if pure_common != platform_common:
+        missing = sorted(pure_common - platform_common)
+        unexpected = sorted(platform_common - pure_common)
+        raise AssertionError(
+            f"{platform_path.name}: platform wheel differs from pure wheel: "
+            f"missing={missing} unexpected={unexpected}")
+    for name in sorted(pure_common):
+        if pure_files[name] != platform_files[name]:
+            raise AssertionError(
+                f"{platform_path.name}: platform wheel payload differs from pure wheel at {name}")
+        if pure_modes.get(name, 0) != platform_modes.get(name, 0):
+            raise AssertionError(
+                f"{platform_path.name}: platform wheel mode differs from pure wheel at {name}")
+    pure_metadata = pure_files.get(metadata_member)
+    platform_metadata = platform_files.get(metadata_member)
+    if pure_metadata is None or platform_metadata is None:
+        raise AssertionError(f"{platform_path.name}: missing METADATA for comparison")
+    stripped = _strip_notice_license_line(platform_metadata, platform_path.name)
+    if stripped != pure_metadata:
+        raise AssertionError(
+            f"{platform_path.name}: platform wheel METADATA differs from pure wheel "
+            "beyond License-File: NOTICE.md")
+    return platform, binary_member
+
+
+def _verify_platform_notices(sdist: Path, platform_wheels: list[Path]) -> None:
+    _kind, sdist_files, _modes = _read_archive(sdist)
+    expected = sdist_files.get(PICKER_NOTICE)
+    if expected is None:
+        raise AssertionError(f"{sdist.name}: missing {PICKER_NOTICE}")
+    for platform_wheel in platform_wheels:
+        _kind, files, _modes = _read_archive(platform_wheel)
+        dist, version, _platform, _tag = _wheel_platform(platform_wheel.name)
+        member = f"{dist}-{version}.dist-info/licenses/NOTICE.md"
+        if files.get(member) != expected:
+            raise AssertionError(
+                f"{platform_wheel.name}: platform wheel notice differs from {PICKER_NOTICE} in the sdist")
+
+
+def inspect_archive(path: Path, project_root: Path = ROOT, *,
+                    require_picker_data: bool = False) -> ArchiveReport:
+
+    kind, files, modes = _read_archive(path)
+    platform = ""
+    if kind == "wheel":
+        _dist, _version, platform, _tag = _wheel_platform(path.name)
     offenders = unexpected_members(files)
     if offenders:
         raise AssertionError(
@@ -437,9 +889,22 @@ def inspect_archive(path: Path, project_root: Path = ROOT) -> ArchiveReport:
     lucide = project_root / LUCIDE_NOTICES
     if not lucide.is_file() or files.get(LUCIDE_NOTICES) != lucide.read_bytes():
         raise AssertionError(f"{path.name}: missing or altered Lucide license notice")
-    license_expression, license_files = verify_license_metadata(files, kind, project_root, path.name)
+    expect_notice = kind == "wheel" and platform != "any"
+    license_expression, license_files = verify_license_metadata(
+        files, kind, project_root, path.name, expect_notice=expect_notice)
+    _verify_metadata_identity(files, kind, path)
     example_members = verify_example_documents(files, project_root, path.name)
-    return ArchiveReport(path, kind, actual, vue_size, license_expression, license_files, example_members)
+    picker_member = ""
+    if expect_notice:
+        picker_member = _verify_platform_wheel(path, platform, files, modes)
+    else:
+        _reject_picker_members(path, files)
+        if kind == "wheel":
+            _verify_pure_wheel_metadata(path, files)
+        else:
+            verify_picker_data(path, files, required=require_picker_data)
+    return ArchiveReport(path, kind, actual, vue_size, license_expression, license_files,
+                         example_members, "" if platform == "any" else platform, picker_member)
 
 
 def _build_error(result: subprocess.CompletedProcess[str]) -> RuntimeError:
@@ -491,7 +956,7 @@ def create_install_venv(venv_dir: Path, *, env: Mapping[str, str]) -> Path:
     return _venv_python(venv_dir)
 
 
-def clean_install(artifact: Path, temporary_root: Path, *, wheelhouse: Path | None = None) -> None:
+def clean_install(artifact: Path, temporary_root: Path, *, wheelhouse: Path | None = None) -> Path:
 
     venv_dir = temporary_root / (artifact.stem.replace(".", "-") + "-venv")
     env = os.environ.copy()
@@ -532,13 +997,15 @@ def clean_install(artifact: Path, temporary_root: Path, *, wheelhouse: Path | No
     )
     if probe_result.returncode:
         raise AssertionError(f"clean install probe failed for {artifact.name}: {probe_result.stderr.strip()}")
+    return python
 
 
 def run_check(project_root: Path = ROOT, *, install: bool = False, require_build: bool = False,
-              dist_dir: Path | None = None, wheelhouse: Path | None = None) -> int:
-    """When *dist_dir* is given, the one wheel and one sdist already in it are inspected
-    instead of invoking ``python -m build``. Only ``--require-build`` makes unavailable
-    tooling non-zero.
+              dist_dir: Path | None = None, wheelhouse: Path | None = None,
+              require_platform_wheels: bool = False) -> int:
+    """When *dist_dir* is given, the pure wheel, sdist and platform wheel set already
+    in it are inspected instead of invoking ``python -m build``. Only ``--require-build``
+    makes unavailable tooling non-zero.
     """
 
     try:
@@ -562,21 +1029,20 @@ def run_check(project_root: Path = ROOT, *, install: bool = False, require_build
     if dist_dir is not None:
         # Resolve first: `clean_install` runs pip in a temporary cwd, where a relative path breaks.
         dist_dir = Path(dist_dir).resolve()
-        wheels = sorted(dist_dir.glob("*.whl"))
-        sdists = sorted(
-            [path for pattern in ("*.tar.gz", "*.tar.bz2", "*.tar.xz") for path in dist_dir.glob(pattern)]
-        )
-        if len(wheels) != 1 or len(sdists) != 1:
-            print(
-                f"FAIL: --dist-dir must hold exactly one wheel and one sdist, "
-                f"found {len(wheels)} wheel(s) and {len(sdists)} sdist(s) in {dist_dir}",
-                file=sys.stderr,
-            )
+        try:
+            distribution = discover_distribution_set(
+                dist_dir, require_platform=require_platform_wheels)
+        except AssertionError as exc:
+            print(f"FAIL: {exc}", file=sys.stderr)
             return 1
+        wheels = [distribution.pure_wheel, *[path for _tag, path in distribution.platform_wheels]]
         return _verify_artifacts(
-            wheels[0], sdists[0], project_root=project_root, install=install,
+            wheels, distribution.sdist, project_root=project_root, install=install,
             require_build=require_build, wheelhouse=wheelhouse,
         )
+    if require_platform_wheels:
+        print("FAIL: --require-platform-wheels needs --dist-dir with built artifacts", file=sys.stderr)
+        return 1
     with tempfile.TemporaryDirectory(prefix="skillsmgr-package-check-") as temp:
         output_dir = Path(temp) / "dist"
         try:
@@ -589,21 +1055,115 @@ def run_check(project_root: Path = ROOT, *, install: bool = False, require_build
             print(f"FAIL: {exc}", file=sys.stderr)
             return 1
         return _verify_artifacts(
-            wheel, sdist, project_root=project_root, install=install,
+            [wheel], sdist, project_root=project_root, install=install,
             require_build=require_build, wheelhouse=wheelhouse,
         )
 
 
-def _verify_artifacts(wheel: Path, sdist: Path, *, project_root: Path, install: bool,
+def verify_platform_picker_hook(binary: Path, *, timeout: int = 30) -> None:
+    """Exercise the installed native hook's suggestion and repeat suppression."""
+    skill = (
+        "---\n"
+        "name: pdf-tools\n"
+        "description: Make PDF files from documents\n"
+        "---\n"
+        "pdf pages rendering\n"
+    ).encode("utf-8")
+    expected = {
+        "hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": (
+                "The installed skill `pdf-tools` may help with this task. "
+                "If it fits, load it before starting; otherwise ignore this note."
+            ),
+        },
+    }
+    with tempfile.TemporaryDirectory(prefix="skillsmgr-picker-hook-") as temp:
+        root = Path(temp)
+        home = root / "home"
+        data = root / "data"
+        configs = (root / "claude-config", root / "codex-home")
+        home.mkdir()
+        for config in configs:
+            skill_dir = config / "skills" / "pdf-tools"
+            skill_dir.mkdir(parents=True)
+            (skill_dir / "SKILL.md").write_bytes(skill)
+        env = os.environ.copy()
+        for key in ("SNECK_PICK_DEBUG", "SNECK_PICK_OFF", "HOME", "USERPROFILE",
+                    "CLAUDE_CONFIG_DIR", "CODEX_HOME", "SNECK_DATA",
+                    "JACKFIELD_DATA", "SKILLS_MANAGER_DATA"):
+            env.pop(key, None)
+        env.update({
+            "HOME": str(home),
+            "USERPROFILE": str(home),
+            "CLAUDE_CONFIG_DIR": str(configs[0]),
+            "CODEX_HOME": str(configs[1]),
+            "SNECK_DATA": str(data),
+        })
+
+        def run(agent: str, session: str, label: str):
+            payload = json.dumps(
+                {"prompt": "make a pdf", "session_id": session}).encode("utf-8")
+            try:
+                result = subprocess.run(
+                    [str(binary), "hook", "--agent", agent, "--data", str(data)],
+                    input=payload, capture_output=True, timeout=timeout, env=env, cwd=root,
+                )
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise AssertionError(
+                    f"{binary.name}: {agent} hook {label} could not run: {exc}") from exc
+            if result.returncode != 0 or result.stderr:
+                raise AssertionError(
+                    f"{binary.name}: {agent} hook {label} exited {result.returncode} "
+                    f"with stderr {result.stderr!r}")
+            return result.stdout
+
+        def check_suggestion(agent: str, stdout: bytes, label: str) -> None:
+            if not stdout.endswith(b"\n") or stdout.count(b"\n") != 1:
+                raise AssertionError(
+                    f"{binary.name}: {agent} hook {label} did not return one JSON line: {stdout!r}")
+            try:
+                parsed = json.loads(stdout.decode("utf-8"))
+            except (UnicodeError, json.JSONDecodeError) as exc:
+                raise AssertionError(
+                    f"{binary.name}: {agent} hook {label} returned invalid JSON: {stdout!r}") from exc
+            if parsed != expected:
+                raise AssertionError(
+                    f"{binary.name}: {agent} hook {label} returned unexpected hook JSON: {parsed!r}")
+
+        for agent, prefix in (("claude-code", "release-claude"),
+                              ("codex", "release-codex")):
+            first = run(agent, f"{prefix}-1", "first prompt")
+            check_suggestion(agent, first, "first prompt")
+            repeat = run(agent, f"{prefix}-1", "repeated same-session prompt")
+            if repeat:
+                raise AssertionError(
+                    f"{binary.name}: {agent} hook recorded repeat was not silent; "
+                    f"repeat-suppression recording failed: {repeat!r}")
+            other = run(agent, f"{prefix}-2", "new-session prompt")
+            check_suggestion(agent, other, "new-session prompt")
+
+
+def _verify_artifacts(wheels, sdist: Path, *, project_root: Path, install: bool,
                       require_build: bool, wheelhouse: Path | None) -> int:
+    wheel_list = [wheels] if isinstance(wheels, (str, Path)) else list(wheels)
     try:
-        reports = [inspect_archive(wheel, project_root), inspect_archive(sdist, project_root)]
+        reports = [inspect_archive(wheel, project_root) for wheel in wheel_list]
+        reports.append(inspect_archive(sdist, project_root))
+        if wheel_list[1:]:
+            _kind, sdist_files, _modes = _read_archive(sdist)
+            verify_picker_data(sdist, sdist_files, required=True)
+        for platform_wheel in wheel_list[1:]:
+            verify_wheel_relative_to_pure(wheel_list[0], platform_wheel)
+        if wheel_list[1:]:
+            _verify_platform_notices(sdist, wheel_list[1:])
     except (AssertionError, *_ARCHIVE_ERRORS) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
     for report in reports:
+        tag = f" {report.platform_tag}" if report.platform_tag else ""
         print(
-            f"PASS: {report.kind} {report.path.name} ({len(report.webui_members)} web UI files; "
+            f"PASS: {report.kind}{tag} {report.path.name} ({len(report.webui_members)} web UI files; "
             f"{len(report.example_members)} example files; "
             f"Vue {report.vue_size} bytes; {report.license_expression} license)"
         )
@@ -611,9 +1171,36 @@ def _verify_artifacts(wheel: Path, sdist: Path, *, project_root: Path, install: 
         return 0
     with tempfile.TemporaryDirectory(prefix="skillsmgr-package-install-") as temp:
         try:
-            for artifact in (wheel, sdist):
+            for artifact in (wheel_list[0], sdist):
                 clean_install(artifact, Path(temp), wheelhouse=wheelhouse)
                 print(f"PASS: clean install {artifact.name}")
+            platform_by_tag = {
+                _wheel_platform(path.name)[2]: path for path in wheel_list[1:]
+            }
+            if platform_by_tag:
+                host_tag = host_platform_tag()
+                platform_wheel = platform_by_tag.get(host_tag) if host_tag else None
+                if platform_wheel is None:
+                    print(f"SKIP: no platform wheel for host tag {host_tag!r}")
+                else:
+                    python = clean_install(platform_wheel, Path(temp), wheelhouse=wheelhouse)
+                    print(f"PASS: clean install {platform_wheel.name}")
+                    binary = python.parent / PLATFORM_TAGS[host_tag].binary_name
+                    result = subprocess.run(
+                        [str(binary), "--version"],
+                        capture_output=True, text=True, timeout=30,
+                    )
+                    output = result.stdout.strip()
+                    if result.returncode != 0:
+                        raise AssertionError(
+                            f"{platform_wheel.name}: {binary.name} --version exited "
+                            f"{result.returncode}: {result.stderr.strip()}")
+                    if not re.match(r"^sneck-pick \S+", output):
+                        raise AssertionError(
+                            f"{platform_wheel.name}: unexpected sneck-pick --version output: {output!r}")
+                    print(f"PASS: {binary.name} --version ({output})")
+                    verify_platform_picker_hook(binary)
+                    print(f"PASS: {binary.name} hook suggests, suppresses repeat, suggests new session")
         except (BuildUnavailable, BuildFailed, AssertionError) as exc:
             print(f"UNAVAILABLE: {exc}" if isinstance(exc, BuildUnavailable) else f"FAIL: {exc}", file=sys.stderr)
             return 2 if isinstance(exc, BuildUnavailable) and not require_build else 1
@@ -627,17 +1214,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--wheelhouse", type=Path, help="local wheels for the pinned sdist toolchain (offline)")
     parser.add_argument("--require-build", action="store_true", help="return 2 when optional build tooling is unavailable")
     parser.add_argument(
+        "--require-platform-wheels",
+        action="store_true",
+        help="require the complete set of platform wheels in --dist-dir",
+    )
+    parser.add_argument(
         "--dist-dir",
         type=Path,
         default=None,
-        help="inspect exactly one wheel + one sdist already in DIR instead of building (CI build-once artifact check)",
+        help="inspect built artifacts in DIR (pure wheel, platform set and sdist) instead of building",
     )
     args = parser.parse_args(argv)
     if args.wheelhouse is not None and not args.install:
         parser.error("--wheelhouse requires --install")
     wheelhouse = args.wheelhouse.resolve() if args.wheelhouse is not None else None
     return run_check(args.project_root.resolve(), install=args.install, require_build=args.require_build,
-                     dist_dir=args.dist_dir, wheelhouse=wheelhouse)
+                     dist_dir=args.dist_dir, wheelhouse=wheelhouse,
+                     require_platform_wheels=args.require_platform_wheels)
 
 
 if __name__ == "__main__":

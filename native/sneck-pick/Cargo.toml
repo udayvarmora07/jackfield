@@ -1,0 +1,35 @@
+[package]
+name = "sneck-pick"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Skill picker hook: reads hook JSON and a precomputed index, prints one suggestion or nothing."
+license = "MIT"
+publish = false
+
+[dependencies]
+
+[lib]
+name = "sneck_pick"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sneck-pick"
+path = "src/main.rs"
+
+# Release tuning is chosen by measurement (see FORMAT.md notes in the commit
+# message for this crate). panic stays "unwind" deliberately: the hook must
+# exit 0 even on a panic, which requires catch_unwind in main. With
+# panic="abort" a panic would kill the process with a non-zero status.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+overflow-checks = true
+debug = false
+incremental = false
+strip = "symbols"
+
+[profile.dev]
+overflow-checks = true

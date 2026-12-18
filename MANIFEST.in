@@ -8,6 +8,12 @@
 # pruned here. `tests/` is also on that gate's must-never-ship list.
 prune tests
 
+# The native picker crate ships its sources in the sdist; cargo output and crate
+# tests never do (the suite is repository-only, like the Python tests).
+graft native
+prune native/sneck-pick/target
+prune native/sneck-pick/tests
+
 # Fidelity harness is development-only and can execute an external agent.
 prune tools/ai_fidelity
 prune tools/qa

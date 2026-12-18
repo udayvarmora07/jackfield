@@ -1,10 +1,10 @@
 # CLI Surface — Sneck
 
-**Version 0.6.0**
+**Version 0.6.5**
 
 **AI manifest**: Authoritative inventory of every command, alias, flag, and exit code of the `sneck` CLI. Facts verified against the parser/handler modules (`cli_parser.py`, `cli_handlers.py`, `cli_output.py` behind the stable `cli.py` adapter) plus live invocations on 2026-09-22. Usage consent, archive lifecycle and reviewed project changes are CLI-only. See @docs/08-web-ui.md for the shared web surface. Do not add commands or flags without updating this doc and @docs/02-modules.md.
 
-**[SPEC]** Invocation: `python3 -m skillsmgr` (or `sneck` once installed; `jackfield` and `skills-mgr` are console-script aliases of the same entry point, not separate commands). argparse `prog="sneck"`. Command count: **33 top-level commands + 28 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 64 invocable names**. The `gui` alias is a pure alias of `webui` (the GTK GUI is gone).
+**[SPEC]** Invocation: `python3 -m skillsmgr` (or `sneck` once installed; `jackfield` and `skills-mgr` are console-script aliases of the same entry point, not separate commands). argparse `prog="sneck"`. Command count: **34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names**. The `gui` alias is a pure alias of `webui` (the GTK GUI is gone).
 
 ## Usage, lifecycle and project controls
 
@@ -55,6 +55,170 @@
   the current settings still match the recorded file and bytes. An
   interruption after replacement leaves the backup ID available in the
   diagnostic and the receipt in `native-backups`.
+
+### `picker`
+
+**[SPEC]** CLI-only, no SQLite index, no REST route and no web UI. Supported
+agents are `claude-code` and `codex`. The picker program is found in the
+running environment scripts folder through `sysconfig`, then next to
+`sys.executable` and `sys.argv[0]`; `SNECK_PICK_BIN` is only a development and
+test override. The source is checked with `--version` and a short timeout.
+Preview runs `<candidate> --version` on the candidate path, including a
+`SNECK_PICK_BIN` or `argv[0]` candidate, before any settings change. A blank
+or relative `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is ignored and the default
+home folder is used, matching the hook.
+When it is missing, Sneck says "This install has no picker program for this
+system." and changes nothing. `picker preview`, `picker install` and
+`picker test` exit 1; `picker status` exits 0 and reports the missing program.
+
+- `picker preview --agent AGENT [--json]` is read-only. It shows the settings
+  file, the exact diff when unrelated settings can be excluded, the command
+  that will run on each prompt, the program copy path, the repeat record path
+  and 30-day retention, backup location and retention, the lines to delete by
+  hand, the coverage note, the Codex `/hooks` trust note, and a plan token. It
+  works before the agent's settings folder exists; install creates a missing
+  settings folder with mode 0700 on POSIX. Foreign Sneck entries are reported
+  and left untouched. Malformed or unusual settings are never rewritten:
+  preview reports the lines to add by hand. A compact or reordered diff that
+  could show unrelated settings is suppressed with a note and a semantic
+  change list, following the native profile rule. Claude Code managed settings
+  `strictPluginOnlyCustomization` that locks `hooks` warns that the hook would
+  not run, and a lock on `skills` warns that the picker has nothing to suggest.
+  Preview also runs read-only `index-info` with the trusted source program and
+  reports derived index health in `index`, including the index file size in
+  `size_bytes`. A missing, unreadable, corrupt, partial, stale, incomplete
+  (`building`) or over-cap index up to 128 MiB adds a `rebuild index` change,
+  `index_action: "build"` and status `will-change`; a fresh complete index adds
+  no change. An existing index file over 128 MiB cannot be snapshotted for
+  automatic repair: preview adds a `remove oversized index by hand` change,
+  `index_action: "manual"` and status `manual-index`, and its advice says to
+  remove the derived index file by hand and then run preview and install.
+  Derived index state is not part of the
+  plan token, so a hook that finishes building independently does not stale a
+  preview plan.
+- `picker install --agent AGENT --plan TOKEN [--json]` checks the plan token
+  in constant time, re-previews under the mutation lock, verifies the preimage
+  hash, mode and file revision, keeps a private backup under
+  `DATA/picker-backups`, writes through a staged replace, and verifies the
+  postimage. The revision check catches an inode swap between the preimage
+  check and replacement; a foreign process can still change the file after
+  that final check because it does not share Sneck's mutation lock. It refuses
+  to install when Claude Code managed settings `strictPluginOnlyCustomization`
+  locks `hooks`. It checks that
+  `DATA/picker` is writable and refuses a path that cannot be quoted safely
+  for Codex on Windows. It creates a missing agent settings folder with mode
+  0700 on POSIX. The program is copied to
+  `DATA/picker/bin/sneck-pick` (`.exe` on Windows), mode 0700 on POSIX,
+  through a temporary file and rename, after the source check and before any
+  settings change; the copy is run with `--version` before settings are
+  touched.
+  Private settings backups live under `DATA/picker-backups`; only the last 10
+  per agent are kept, and each contains the old settings file, which can
+  include secrets. After
+  copying the program and before writing settings, install runs
+  `<copy> build --agent AGENT --data DIR` with a 60 second timeout, so the
+  first prompt has a complete index. It prints `Index built: N of M skills.`
+  from the build result. Ordinary `preview` then `install` also rebuilds a
+  missing, unreadable, corrupt, partial, stale or incomplete index when the
+  hook settings and program copy are already current, without rewriting
+  either file; a repair that changes neither file is allowed when the settings
+  file is read-only, and prints `Picker index rebuilt for AGENT.`. The install
+  snapshot accepts index files up to 128 MiB, matching the Rust picker cap.
+  A failed, incomplete or timed-out build restores the previous index bytes,
+  mode and modification time or removes a new index, writes no settings, and
+  restores the previous copy or removes the new one. If the build failed or
+  refused before changing the index, the existing index is left untouched with
+  the same bytes, inode and modification time. If it did change the index, the
+  restored file keeps the snapshot modification time so the picker's racy
+  freshness check sees the previous timestamp. A fresh complete index with
+  current settings and copy is a no-op. If a
+  hook finishes building between preview and install, the plan is still valid
+  and install re-previews under the lock and returns no-op when no repair
+  remains. A catalogue over the 5,000-skill cap or an index over the 128 MiB
+  byte cap fails cleanly with the build's reason and leaves the previous index
+  intact. An existing index file over 128 MiB is not snapshotted or deleted:
+  `install` refuses a `manual-index` preview with advice to remove the derived
+  index file by hand first, changing nothing. On Windows an existing running
+  copy is renamed
+  aside and a clear error is reported if that fails. If the copy succeeds and
+  the settings write fails, the previous copy is restored or the new one is
+  removed. The settings point at this stable copy, so the Codex command string
+  does not change between Sneck releases. Claude Code uses exec form (`command`
+  plus `args`) in `~/.claude/settings.json` or
+  `$CLAUDE_CONFIG_DIR/settings.json`; Codex uses a quoted shell string in
+  `$CODEX_HOME/hooks.json` or `~/.codex/hooks.json`. Both use
+  `UserPromptSubmit` with `timeout` 5 seconds. Other hooks, key order and
+  formatting stay untouched. A file that does not round-trip byte for byte is
+  refused with the lines to add by hand. Installing twice is a no-op when the
+  file already matches, the copy is current, and the index is fresh and
+  complete.
+- `picker remove --agent AGENT [--json]` removes only Sneck's own entry for
+  this copy and data folder even after the user adds other hooks or edits the
+  file, and removes empty hook containers. Foreign Sneck entries from other
+  data folders or paths are reported and left untouched. An emptied settings
+  file is deleted only when a backup receipt records that Sneck created that
+  same file revision and the receipt is not consumed; a file the user created
+  stays even when it becomes `{}`. It removes the settings entry first, then
+  deletes the program copy only when no other entry or raw hook handler in any
+  source file still references it; unreadable or malformed settings count as
+  in use. It never deletes the picker index or sessions and says where they
+  remain.
+- `picker status [--agent AGENT] [--json]` is read-only for the real files. It
+  reports whether each agent is installed, whether the source program exists
+  and its version, whether the configured path works, the program copy version
+  compared with the source program version, index facts from the read-only
+  `sneck-pick index-info` command (existence, format version, skill count,
+  built and total skills, built time, freshness, index file size in
+  `size_bytes`, optional `problem` values
+  `too_many_skills`, `index_too_large` and `building`, `skillLimit` 5000, and
+  derived health `state`, `needs_build`, `summary` and `advice`), the coverage
+  note, stopped settings (`disableAllHooks`, `allowManagedHooksOnly`, Codex
+  `features.hooks = false` and managed hooks requirements), duplicate Sneck
+  entries across the files the agent reads, entries from another data folder,
+  and for Codex the trust state read from `$CODEX_HOME/config.toml`
+  `hooks.state` (or "unknown, check /hooks"). Index text includes the progress
+  counts, for example `74 of 74 skills indexed`, and prints `Index status` and
+  `Index advice` when attention is needed. Missing, unreadable, corrupt,
+  partial, stale or incomplete indexes up to 128 MiB point to `sneck picker
+  preview` then `sneck picker install` for recovery; `building` means the index
+  is incomplete and does not claim a slow disk. `too_many_skills` and
+  `index_too_large` say the hook stays silent over the cap and to reduce
+  candidate skills and retry. An existing index file over 128 MiB cannot be
+  snapshotted for automatic repair: status says so and advises removing the
+  derived index file by hand before preview and install. Older binaries without
+  optional `problem` or `skillLimit` are accepted. It runs only a user-settings
+  entry whose absolute program path canonicalises to the installed copy;
+  every other entry is listed as found but not run with its source, and
+  project, system and config entries are never executed. It reports Claude
+  Code managed settings `strictPluginOnlyCustomization` when it blocks hooks
+  (the hook would not run) or skills (the picker has nothing to suggest), and a
+  symlinked or non-regular program copy is reported as not working without
+  running it. It runs that
+  installed hook command once with a made-up prompt and session id against a
+  temporary data folder and reports whether it answered validly, without
+  touching the real index or sessions. It also reports when the picker is
+  switched off: set
+  `SNECK_PICK_OFF=1` in the hook environment or create the file
+  `DATA/picker/off`. The hook stays silent in both cases; no subcommand is
+  needed. The embedded word data third-party notices can be read with
+  `sneck-pick --notices`; `sneck-pick --version --verbose` also names them.
+- `picker test [PROMPT] --agent AGENT [--json]` reads the prompt from the
+  argument or stdin, runs `sneck-pick explain` and parses its `pick`,
+  `silentReason`, `results` (numeric scores), `skills` and `blockedReasons`.
+  It shows the named skill or the silent reason in plain words, the next
+  results, the skill count and any blocked reasons. A `building` result shows
+  "the skill index is still being built" with the built and total skill counts
+  from read-only `index-info`. A `too_many_skills` result says the limit is
+  5000, the hook stays silent and to reduce candidate skills and retry;
+  `index_too_large` says the index is too large and to reduce candidate skills
+  and retry. `off`, `building`, `too_many_skills` and `index_too_large` print
+  no next-skill or skill-count hints and return empty `results` and `next`, so
+  a cap failure exposes no suggestion. When `explain` reports `off`, it says
+  the picker is switched off and that no index was consulted instead of
+  printing a zero skill count. If Claude Code managed settings lock `skills`,
+  it says the picker has nothing to suggest under that policy. Unreadable or
+  non-UTF-8 stdin is treated as an empty prompt. It does not write a session
+  record.
 
 ### `archive`
 

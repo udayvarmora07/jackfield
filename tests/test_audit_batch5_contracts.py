@@ -196,7 +196,9 @@ class ReleaseWorkflowSplitTests(unittest.TestCase):
         self.assertNotIn("pip install", body)
         self.assertIn("needs: publish-pypi", body)
         self.assertIn("needs: postpublish-verify", jobs["github-release"])
-        self.assertNotIn("run:", jobs["github-release"])
+        self.assertIn("sha256sum --strict -c", jobs["github-release"])
+        self.assertNotIn("pip install", jobs["github-release"])
+        self.assertNotIn("skill-control-plane==", jobs["github-release"])
 
 
 def _build_requires() -> list[str]:

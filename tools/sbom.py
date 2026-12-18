@@ -26,6 +26,7 @@ from pathlib import Path, PurePosixPath
 import re
 import sys
 import tarfile
+import tomllib
 import uuid
 import zipfile
 
@@ -53,20 +54,14 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _artifacts(dist_dir: Path) -> tuple[Path, Path, str]:
-    wheels = sorted(dist_dir.glob("*.whl"))
-    sdists = sorted(dist_dir.glob("*.tar.gz"))
-    if len(wheels) != 1 or len(sdists) != 1:
-        raise SbomError(f"{dist_dir}: expected exactly one wheel and one sdist, "
-                        f"found {len(wheels)} and {len(sdists)}")
-    wheel, sdist = wheels[0], sdists[0]
-    stem = sdist.name[: -len(".tar.gz")]
-    name, _, version = stem.rpartition("-")
-    if name != PROJECT.replace("-", "_") or not version:
-        raise SbomError(f"{sdist.name}: not a {PROJECT} sdist")
-    if not wheel.name.startswith(f"{name}-{version}-"):
-        raise SbomError(f"{wheel.name}: version does not match {sdist.name}")
-    return wheel, sdist, version
+def _artifacts(dist_dir: Path, *, require_platform_wheels: bool = False
+               ) -> tuple[Path, list[tuple[str, Path]], Path, str]:
+    try:
+        found = check_package_data.discover_distribution_set(
+            dist_dir, require_platform=require_platform_wheels)
+    except AssertionError as exc:
+        raise SbomError(str(exc)) from exc
+    return found.pure_wheel, list(found.platform_wheels), found.sdist, found.version
 
 
 def _bundled(path: str) -> bool:
@@ -211,24 +206,152 @@ def _fonts(members: dict[str, bytes]) -> list[dict]:
     ]
 
 
-def build_sbom(dist_dir: Path, *, source_date_epoch: str | None = None) -> dict:
-    wheel, sdist, version = _artifacts(dist_dir)
+def _sdist_picker_metadata(sdist: Path, *, required: bool) -> tuple[str | None, bytes | None]:
+    if not required:
+        return None, None
+    wanted = {
+        "native/sneck-pick/Cargo.toml": 1024 * 1024,
+        "native/sneck-pick/data/NOTICE.md": 16 * 1024 * 1024,
+        "native/sneck-pick/data/rankb.bin": 64 * 1024 * 1024,
+    }
+    found: dict[str, list[bytes]] = {}
+    with tarfile.open(sdist, "r:gz") as archive:
+        for member in archive.getmembers():
+            if not member.isfile():
+                continue
+            parts = PurePosixPath(member.name).parts
+            relative = "/".join(parts[1:])
+            if relative not in wanted:
+                continue
+            if member.size > wanted[relative]:
+                raise SbomError(f"{member.name}: larger than {wanted[relative]} bytes")
+            handle = archive.extractfile(member)
+            if handle is None:
+                raise SbomError(f"{member.name}: unreadable")
+            found.setdefault(relative, []).append(handle.read())
+    for relative in wanted:
+        if relative not in found:
+            if relative == "native/sneck-pick/Cargo.toml":
+                raise SbomError(
+                    "sdist is missing native/sneck-pick/Cargo.toml; "
+                    "the crate version is required when platform wheels are present")
+            raise SbomError(
+                f"sdist is missing {relative}; the embedded data and notice are required "
+                "when platform wheels are present")
+        if len(found[relative]) != 1:
+            raise SbomError(f"sdist lists {relative} more than once")
+    try:
+        data = tomllib.loads(found["native/sneck-pick/Cargo.toml"][0].decode("utf-8"))
+    except (UnicodeError, tomllib.TOMLDecodeError) as exc:
+        raise SbomError(f"native/sneck-pick/Cargo.toml is invalid: {exc}") from exc
+    package = data.get("package")
+    if not isinstance(package, dict) or package.get("name") != "sneck-pick":
+        raise SbomError("native/sneck-pick/Cargo.toml must declare package name sneck-pick")
+    crate_version = package.get("version")
+    if not isinstance(crate_version, str) or not crate_version.strip():
+        raise SbomError("native/sneck-pick/Cargo.toml must declare package version")
+    try:
+        notice_text = found["native/sneck-pick/data/NOTICE.md"][0].decode("utf-8")
+    except UnicodeError as exc:
+        raise SbomError(f"native/sneck-pick/data/NOTICE.md is invalid UTF-8: {exc}") from exc
+    match = check_package_data.PICKER_DATA_SHA_RE.search(notice_text)
+    if match is None:
+        raise SbomError("native/sneck-pick/data/NOTICE.md does not record the rankb.bin SHA-256")
+    blob = found["native/sneck-pick/data/rankb.bin"][0]
+    actual = _sha256(blob)
+    expected = match.group(1).lower()
+    if actual != expected:
+        raise SbomError(f"rankb.bin SHA-256 {actual} differs from NOTICE.md {expected}")
+    return crate_version.strip(), blob
+
+
+def _platform_binaries(wheels: list[tuple[str, Path]], version: str) -> list[tuple[str, Path, str, str]]:
+    found = []
+    for tag, path in wheels:
+        tag_object = check_package_data.PLATFORM_TAGS[tag]
+        member = f"{PROJECT.replace('-', '_')}-{version}.data/scripts/{tag_object.binary_name}"
+        with zipfile.ZipFile(path) as archive:
+            names = [info.filename for info in archive.infolist() if not info.is_dir()]
+            if member not in names:
+                raise SbomError(f"{path.name}: missing picker binary {member}")
+            if names.count(member) != 1:
+                raise SbomError(f"{path.name}: duplicate picker binary {member}")
+            data = archive.read(member)
+        found.append((tag, path, member, _sha256(data)))
+    return found
+
+
+def build_sbom(dist_dir: Path, *, source_date_epoch: str | None = None,
+               require_platform_wheels: bool = False,
+               rustc_version: str | None = None) -> dict:
+    wheel, platform_wheels, sdist, version = _artifacts(
+        dist_dir, require_platform_wheels=require_platform_wheels)
+    crate_version, picker_data = _sdist_picker_metadata(sdist, required=bool(platform_wheels))
     members = _wheel_members(wheel)
     sdist_members = _sdist_members(sdist)
     if members != sdist_members:
         differing = sorted(set(members) ^ set(sdist_members)) or sorted(
             path for path in members if members[path] != sdist_members[path])
         raise SbomError(f"wheel and sdist bundle different bytes: {', '.join(differing[:5])}")
+    for _tag, platform_wheel in platform_wheels:
+        platform_members = _wheel_members(platform_wheel)
+        if platform_members != sdist_members:
+            differing = sorted(set(platform_members) ^ set(sdist_members)) or sorted(
+                path for path in platform_members
+                if platform_members[path] != sdist_members[path])
+            raise SbomError(
+                f"{platform_wheel.name} and sdist bundle different bytes: "
+                f"{', '.join(differing[:5])}")
     known = {check_package_data.VUE_MEMBER, check_package_data.MARKDOWN_MEMBER,
              check_package_data.MARKDOWN_NOTICES, check_package_data.LUCIDE_NOTICES}
     unknown = sorted(path for path in members
                      if path.startswith(VENDOR) and path not in known)
     if unknown:
         raise SbomError(f"unrecognised vendored files need an SBOM entry: {', '.join(unknown)}")
-    wheel_bytes, sdist_bytes = wheel.read_bytes(), sdist.read_bytes()
+    binaries = _platform_binaries(platform_wheels, version)
+    artifact_paths = [wheel, *[path for _tag, path in platform_wheels], sdist]
+    artifact_rows = [(path, path.read_bytes()) for path in artifact_paths]
     components = [_vue(members), _markdown_it(members), _lucide(members), *_fonts(members)]
+    if binaries:
+        crate_ref = f"pkg:cargo/sneck-pick@{crate_version}"
+        properties = [
+            {
+                "name": f"sneck-pick:binary:{tag}",
+                "value": f"{path.name}:{member}:sha256:{digest}",
+            }
+            for tag, path, member, digest in binaries
+        ]
+        if rustc_version and rustc_version.strip():
+            properties.append({
+                "name": "sneck-pick:rustc-version",
+                "value": rustc_version.strip(),
+            })
+        unique_hashes = list(dict.fromkeys(digest for _tag, _path, _member, digest in binaries))
+        components.append({
+            "type": "application",
+            "bom-ref": crate_ref,
+            "name": "sneck-pick",
+            "version": crate_version,
+            "purl": crate_ref,
+            "licenses": _license("MIT"),
+            "hashes": [{"alg": "SHA-256", "content": digest} for digest in unique_hashes],
+            "properties": properties,
+        })
+        components.append({
+            "type": "data",
+            "bom-ref": f"file:{check_package_data.PICKER_DATA}",
+            "name": "rankb.bin",
+            "hashes": _hash(picker_data),
+            "licenses": _license("MIT") + _license("ODC-By-1.0") + _license("PSF-2.0"),
+            "properties": [
+                {"name": "jackfield:path", "value": check_package_data.PICKER_DATA},
+                {"name": "jackfield:notice", "value": check_package_data.PICKER_NOTICE},
+                {"name": "sneck-pick:embedded-in", "value": crate_ref},
+            ],
+        })
     package_ref = f"pkg:pypi/{PROJECT}@{version}"
-    serial = uuid.uuid5(_SERIAL_NAMESPACE, _sha256(wheel_bytes) + _sha256(sdist_bytes))
+    serial = uuid.uuid5(
+        _SERIAL_NAMESPACE, "".join(_sha256(data) for _path, data in artifact_rows))
     metadata: dict = {
         "tools": {"components": [{"type": "application", "name": "jackfield tools/sbom.py"}]},
         "component": {
@@ -245,7 +368,7 @@ def build_sbom(dist_dir: Path, *, source_date_epoch: str | None = None) -> dict:
                     "comment": artifact.name,
                     "hashes": _hash(data),
                 }
-                for artifact, data in ((wheel, wheel_bytes), (sdist, sdist_bytes))
+                for artifact, data in artifact_rows
             ],
         },
     }
@@ -269,9 +392,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dist-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--require-platform-wheels", action="store_true")
+    parser.add_argument("--rustc-version", help="rustc --version recorded from the build")
     args = parser.parse_args(argv)
     try:
-        sbom = build_sbom(args.dist_dir, source_date_epoch=os.environ.get("SOURCE_DATE_EPOCH"))
+        sbom = build_sbom(args.dist_dir, source_date_epoch=os.environ.get("SOURCE_DATE_EPOCH"),
+                          require_platform_wheels=args.require_platform_wheels,
+                          rustc_version=args.rustc_version)
     except (ValueError, OSError, zipfile.BadZipFile, tarfile.TarError) as exc:
         print(f"sbom: {exc}", file=sys.stderr)
         return 1

@@ -1,10 +1,10 @@
 # Modules — Sneck
 
-**Version 0.11.0**
+**Version 0.11.5**
 
 **AI manifest**: Module-by-module inventory of `skillsmgr/`. The 2026-11-09
 module boundaries are recorded in @docs/37-codebase-untangling-2026-11-09.md.
- Facts verified against source 2026-10-06 (CLI 28+10+3=41 via `check_docs._command_inventory` + live parser; safe local source-update review/apply/snapshot orchestration is filesystem-owned; `loader.py` holds a bounded process-local derived-record reuse keyed on the sha256 of the document bytes, with a thrash-cliff guard and an `observed_at` re-stamp; launcher executable discovery rejects unsafe PATH matches; environment data roots are validated; validator references are URL-aware; full-import rollback diagnostics, narrow undefined-name CI checks, reviewed Bandit suppressions, deterministic Markdown discovery, PEP 639 artifact metadata, and package-data/workflow security gates are pinned). Keep this doc updated when module internals change.
+ Facts verified against source 2026-12-18 (CLI 34+33+3=70 via `check_docs._command_inventory` + live parser; safe local source-update review/apply/snapshot orchestration is filesystem-owned; `loader.py` holds a bounded process-local derived-record reuse keyed on the sha256 of the document bytes, with a thrash-cliff guard and an `observed_at` re-stamp; launcher executable discovery rejects unsafe PATH matches; environment data roots are validated; validator references are URL-aware; full-import rollback diagnostics, narrow undefined-name CI checks, reviewed Bandit suppressions, deterministic Markdown discovery, PEP 639 artifact metadata, and package-data/workflow security gates are pinned). Keep this doc updated when module internals change.
 
 ## `__init__.py`
 
@@ -16,7 +16,7 @@ Entry point for `python3 -m skillsmgr`; delegates to `cli.main()`.
 
 ## `cli.py`, `cli_parser.py`, `cli_handlers.py`
 
-The stable `cli.py` adapter exposes `main()`, `build_parser()`, the public `COMMANDS` table, command handler names, and exit constants. `cli_parser.py` owns argparse construction (`prog="sneck"`): 33 top-level commands + 28 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 64 invocable names (see @docs/03-cli-surface.md). `cli_handlers.py` owns command behavior and validates names/data before filesystem work (it also rejects a `--metadata` key containing a control character with a clean exit 1, and both edit paths fail closed on an unparseable document); `cli_output.py` owns JSON/errors/table rendering plus `sanitize_text()`/`truncate()`/`render_table()`, which strip C0/C1/DEL, Unicode line separators, format characters, and lone surrogates from untrusted display fields (`--json` and `view --raw` are deliberately exempt). Exit codes: 0 ok / 1 error / 2 usage / 130 interrupt. Public parser/handler adapters preserve existing imports and contract tests.
+The stable `cli.py` adapter exposes `main()`, `build_parser()`, the public `COMMANDS` table, command handler names, and exit constants. `cli_parser.py` owns argparse construction (`prog="sneck"`): 34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names (see @docs/03-cli-surface.md). `cli_handlers.py` owns command behavior and validates names/data before filesystem work (it also rejects a `--metadata` key containing a control character with a clean exit 1, and both edit paths fail closed on an unparseable document); `cli_output.py` owns JSON/errors/table rendering plus `sanitize_text()`/`truncate()`/`render_table()`, which strip C0/C1/DEL, Unicode line separators, format characters, and lone surrogates from untrusted display fields (`--json` and `view --raw` are deliberately exempt). Exit codes: 0 ok / 1 error / 2 usage / 130 interrupt. Public parser/handler adapters preserve existing imports and contract tests.
 
 ## Usage and reviewed project changes
 
@@ -30,6 +30,49 @@ records its digest, and restores a verified archive to an unoccupied address.
 and undo to reviewed bytes. `native_profiles.py` handles native settings
 previews, guarded apply and undo, and read-only agent handoffs.
 See @docs/54-usage-lifecycle-lock-native-profiles-2026-11-20.md.
+
+## Picker
+
+`cli_picker.py` dispatches `picker preview`, `picker install`,
+`picker remove`, `picker status` and `picker test` without bootstrapping the
+SQLite index and renders sanitized text or versioned JSON. `picker.py` owns
+the `sneck-pick` program lookup and `--version` check, the stable copy under
+`DATA/picker/bin/`, the guarded settings writes and private backups, Codex
+POSIX and Windows shell quoting, missing settings-folder creation with 0700,
+read-only status checks, the installed-hook probe with a temporary data
+folder, Codex hook trust state, index facts from the read-only `index-info`
+command including built and total skills, optional `problem`
+(`too_many_skills`, `building`, `index_too_large`) and `skillLimit`, derived
+index health with preview/install recovery advice, the install-time `build`
+command with a 60 second timeout (including repair of a missing, unreadable,
+partial, stale or incomplete index without rewriting current settings or the
+program copy, and rollback of the copy, index, created directories and
+failed-attempt receipts), and validation of the `explain` contract (`pick`,
+`silentReason` including `building`, `too_many_skills` and `index_too_large`,
+numeric `results` scores, `skills`, `blockedReasons`). The install snapshot
+accepts index files up to 128 MiB, matching the Rust cap; restore leaves an
+unchanged index untouched (preserving bytes, inode and mtime) and restores the
+snapshot bytes, mode and mtime after a partial build. Index files over 128 MiB
+are reported with manual-removal advice (`manual-index` preview, no automatic
+snapshot or deletion). Status executes only the
+canonical user-settings copy entry; foreign and project entries are reported
+but not run, and only the trusted copy or source program runs `index-info`.
+Remove matches
+the exact copy and data folder, scans every raw hook source for copy
+references, keeps the last 10 backups per agent, and ties file-deletion
+receipts to the current file revision. It reads Claude Code managed settings
+from the documented per-OS directories including `managed-settings.d`,
+merging files in order with arrays unioned, nested blocks merged key by key
+and later scalar values replacing earlier ones, and reports
+`strictPluginOnlyCustomization` blocks for hooks or skills. The preview plan
+token binds settings, program and paths but not derived index state, so a hook
+independently finishing an index build does not stale it. It reuses
+`agents.config_root` and ignores relative config environment paths like the
+hook. The embedded word
+data notices are available with `sneck-pick --notices`. It shares format,
+staged replace and
+diff-suppression helpers with `native_profiles.py`. It adds no Store method,
+SQLite schema change, REST route or web UI. See @docs/03-cli-surface.md.
 
 ## `cli_ai.py`
 
@@ -962,7 +1005,9 @@ the retained study's exact hashes and recomputed accounting, and optionally
 probes an explicitly supplied wheel from an isolated virtual environment with
 clean HOME/environment and a fake loopback provider. The existing CI unit matrix
 uses its evidence/no-send check and the package job probes the exact built
-wheel before upload. No real credential or native agent is needed. Invocation
+wheel before upload. `--artifact` accepts several wheels and then requires the
+pure wheel plus the exact eight-wheel platform set. No real credential or
+native agent is needed. Invocation
 and limits: @docs/43-ai-verification-automation-2026-11-10.md.
 
 ## `evals.py`
@@ -1112,9 +1157,10 @@ TTY auto-detect; honors `NO_COLOR` and `FORCE_COLOR`; `color(text, code)` and st
 
 ## Smoke tests
 
-- `check_package_data.py` — verifies the complete web UI inside the built wheel and sdist. `--dist-dir` inspects the exact artifacts CI publishes and, with `--install`, also installs them into fresh temporary venvs. Both installs exercise CLI trash and restore with a supporting file. The sdist environment gets the hash-locked build toolchain before the local install. `--wheelhouse DIR` supplies local build-tool wheels for offline verification. The checker asserts PEP 639 license metadata, byte-identical license payloads and the recorded vendored Vue version, SHA-256 and size (SEC-9). It inspects every archive member for prohibited files (BUG-13/SEC-13). `MANIFEST.in` prunes `tests` from the sdist.
-- `tools/sbom.py` — writes the release CycloneDX 1.6 SBOM (stdlib only). The package has no runtime dependencies, so the SBOM lists what it bundles: Vue, markdown-it and the libraries in its bundle, the copied Lucide icon shapes, and the IBM Plex font files, with the SHA-256 of the bytes in the wheel. It refuses artifacts whose wheel and sdist bundle different bytes, a Vue or markdown-it bundle other than the reviewed upstream artifact, and an unlisted vendored file. The release build writes it outside `dist/`; the attest job attests it for the same artifacts and the GitHub Release attaches it.
-- `tools/verify_published.py` — compares PyPI's listed file sizes and SHA-256 values, and both actual downloads, with the tested workflow artifacts. The read-only job completes before GitHub Release creation.
+- `check_package_data.py`: verifies the complete web UI inside the pure wheel, the exact expected platform wheel set, and the sdist. `--dist-dir` inspects the exact artifacts CI publishes and, with `--install`, installs the pure wheel, the sdist, and the exact platform wheel matching the host tag into fresh temporary venvs, then runs `sneck-pick --version` from that venv and exercises the installed hook at runtime: in an isolated temporary `HOME`/`USERPROFILE`/`CLAUDE_CONFIG_DIR`/`CODEX_HOME`/`SNECK_DATA` with one tiny `pdf-tools` skill, both `claude-code` and `codex` hooks must suggest it once, be silent for the same session and prompt (repeat suppression), suggest again in a new session, exit 0 with empty stderr and only the hook-specific JSON. Pure wheel installs do not run this platform-only check. The wheel installs exercise CLI trash and restore with a supporting file. The sdist environment gets the hash-locked build toolchain before the local install. `--wheelhouse DIR` supplies local build-tool wheels for offline verification. `--require-platform-wheels` requires all eight platform wheels; a partial or extra set fails. The checker asserts PEP 639 license metadata, METADATA Name/Version against filenames, byte-identical license payloads and the recorded vendored Vue version, SHA-256 and size (SEC-9) on every wheel. Each platform wheel must carry `.dist-info/licenses/NOTICE.md` with `License-File: NOTICE.md` metadata, notice text that records the `rankb.bin` SHA-256, and notice bytes matching the sdist. When platform wheels exist the sdist must include `native/sneck-pick/data/rankb.bin` and `native/sneck-pick/data/NOTICE.md`, and the blob SHA-256 must match the value in `NOTICE.md`. It verifies each platform wheel's WHEEL metadata, RECORD, executable picker mode and binary header, and requires its payload to match the pure wheel except for the picker binary, notice and WHEEL/RECORD/metadata that follow from them. It rejects unsafe traversal, Windows reserved or trailing-dot/space parts, and casefold or NFC name collisions. It inspects every archive member for prohibited files (BUG-13/SEC-13). `MANIFEST.in` prunes `tests`, `native/sneck-pick/target` and `native/sneck-pick/tests` from the sdist and grafts `native`.
+- `tools/build_platform_wheels.py`: stdlib-only repack tool. It copies the pure wheel, reads the binary once, validates those bytes, adds the finished binary as `<dist>.data/scripts/sneck-pick` (`.exe` on Windows) with mode 100755, and when given `--notice` installs it as `<dist>.dist-info/licenses/NOTICE.md` with `License-File: NOTICE.md` in METADATA. It writes spec-valid WHEEL (`Wheel-Version`, `Generator`, `Root-Is-Purelib: true`, `Tag` lines) and recomputes RECORD. It reads ELF, Mach-O and PE headers to refuse a wrong format, processor, Mach-O subtype or PE optional header, refuses dynamic ELF for every Linux tag because the workflow builds one static musl binary with no glibc dependency for both Linux tags, rejects unsafe names including Windows reserved, trailing-dot/space, casefold and NFC collisions, refuses a wheel that already holds a binary, and produces byte-identical output for the same inputs using `SOURCE_DATE_EPOCH`.
+- `tools/sbom.py`: writes the release CycloneDX 1.6 SBOM (stdlib only). The package has no runtime dependencies, so the SBOM lists what it bundles: Vue, markdown-it and the libraries in its bundle, the copied Lucide icon shapes, and the IBM Plex font files, with the SHA-256 of the bytes in every wheel. It refuses artifacts whose wheels and sdist bundle different bytes, a Vue or markdown-it bundle other than the reviewed upstream artifact, and an unlisted vendored file. When platform wheels are present it reads the `sneck-pick` version from `native/sneck-pick/Cargo.toml` in the sdist, fails if that file is absent, adds a `sneck-pick` crate component with the per-target binary SHA-256 values and the `rustc --version` recorded from the build runners, adds a `data` component for `rankb.bin` with its SHA-256 and MIT, ODC-By-1.0 and PSF-2.0 licences, and lists every artifact in external references. The release build writes it outside `dist/`; the attest job attests it for the same artifacts and the GitHub Release attaches it.
+- `tools/verify_published.py`: compares PyPI's listed file sizes and SHA-256 values, and every actual download, with the tested workflow artifacts (pure wheel, exact platform wheel set and sdist). The read-only job completes before GitHub Release creation.
 - `browser_harness.py` — dev-only system-Chrome CDP probe (sandbox enabled, loopback-only ephemeral port, trusted executable discovery). `desktop_launcher.py` uses the same resolver.
 - `smoke_store.py` — exercises the Store API (init, add, list, get, search, disable, enable, trash, restore, purge, export, import round-trip, stats, history, resync, db_rebuild). Must pass after any `store.py` change.
 - `smoke_web.py` — starts `WebAppServer` on an ephemeral port and hits every REST endpoint (static, CRUD, search, validate, toggle, stats/doctor/history, templates, export→import, trash/restore/purge, rebuild/resync, multipart upload, error paths). Must pass after any `webapp.py` change.

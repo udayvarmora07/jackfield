@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from . import cli_lifecycle as lifecycle
+from . import cli_picker as picker_cli
 from .ai_limits import DEFAULT_MAX_CASES, DEFAULT_MAX_PAIRS, DEFAULT_VOTES, MAX_REPEATS, MAX_SEED, MAX_TRIALS
 from .limits import HISTORY_DEFAULT_LIMIT
 from .tokens import WINDOWS
@@ -156,6 +157,23 @@ def _pin_flags(parser):
     parser.add_argument("--plan-id", help="apply the matching preview")
 
 
+def _register_picker_commands(sub):
+    picker = sub.add_parser("picker", help="install and check the local skill picker hook")
+    picker_sub = picker.add_subparsers(dest="picker_action", required=True)
+    p = _lifecycle_action(picker_sub.add_parser("preview", help="show the hook change and plan token"), picker_cli.picker_command)
+    p.add_argument("--agent", required=True, choices=picker_cli.picker.AGENTS)
+    p = _lifecycle_action(picker_sub.add_parser("install", help="install a matching hook preview"), picker_cli.picker_command)
+    p.add_argument("--agent", required=True, choices=picker_cli.picker.AGENTS)
+    p.add_argument("--plan", required=True, metavar="TOKEN")
+    p = _lifecycle_action(picker_sub.add_parser("remove", help="remove Sneck's picker hook entry"), picker_cli.picker_command)
+    p.add_argument("--agent", required=True, choices=picker_cli.picker.AGENTS)
+    p = _lifecycle_action(picker_sub.add_parser("status", help="report picker install and health without writing"), picker_cli.picker_command)
+    p.add_argument("--agent", choices=picker_cli.picker.AGENTS)
+    p = _lifecycle_action(picker_sub.add_parser("test", help="try the picker with one prompt"), picker_cli.picker_command)
+    p.add_argument("prompt", nargs="?")
+    p.add_argument("--agent", required=True, choices=picker_cli.picker.AGENTS)
+
+
 class _SuggestingParser(argparse.ArgumentParser):
 
     def __init__(self, *args, **kwargs):
@@ -203,6 +221,7 @@ def build_parser(commands) -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     _add_ai_parser(sub, commands)
     _register_lifecycle_commands(sub)
+    _register_picker_commands(sub)
 
     p = sub.add_parser("init", help="create the data directories and database")
     p.add_argument("--json", action="store_true")

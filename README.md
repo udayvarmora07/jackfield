@@ -410,7 +410,7 @@ It will **not**:
 
 - send telemetry, analytics, crash reports or update checks;
 - run in the background or install a daemon;
-- write an agent's native settings files (Claude Code `skillOverrides`, OpenCode `permission.skill`, Codex `config.toml` and similar are read for display only);
+- write an agent's native settings files without a reviewed preview: `native-profile apply` writes the selected project's native skill settings and `picker install` adds one prompt hook to the user settings file, both only after a read-only preview and a matching plan token; outside those reviewed commands, native settings files (Claude Code settings, OpenCode permissions, Codex `config.toml` and similar) are read for display only;
 - pick a winner where an agent's loading order is undocumented;
 - delete a skill outright unless you ask it to purge (removal goes to trash);
 - listen on anything but loopback.

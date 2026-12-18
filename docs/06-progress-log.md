@@ -7,6 +7,22 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-18: Skill picker local integration
+
+**[SPEC]** `sneck picker` installs a Rust prompt hook for Claude Code and
+Codex. The picker uses personal skills only and suggests at most one validated
+skill name. Above 5,000 candidate skill folders, the hook stays silent and
+status explains the limit. A fresh preview and install can rebuild an
+incomplete index without changing an already-current hook configuration.
+See @docs/68-skill-picker-design-2026-12-18.md.
+
+**[NOTE]** Local verification ran 136 Rust tests and 3,080 Python tests
+(16 skipped, no failures). The Linux x86_64 wheels passed package checks,
+and the installed manylinux wheel passed the repeat-window check for both
+agents. Chromium closed late during the combined gate; a standalone rerun on
+the same code passed all 193 browser checks. Live-project benchmarks and
+runtime wheel checks on other platforms remain open.
+
 ## 2026-12-18: Browser e2e waits for observed UI and file conditions
 
 **[SPEC]** `tools/e2e_v2/browser.cjs` now waits for the AI panel's loading

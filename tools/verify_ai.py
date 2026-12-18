@@ -21,6 +21,7 @@ EVIDENCE_SHA256 = ('689478e1307680ec906bb7b3c66dc706975f364dba9775cb7dd942f7d493
                    'd883349c691d62185f9965bb68c210daddfd591ec9e45f38bae1d1788c45a42b',
                    'faf64a11f771784aebc7ac52e633c5bcebd7a0354f21c5e5663036a6d7c866e5')
 sys.path.insert(0, str(ROOT))
+import check_package_data  # noqa: E402
 from tools.ai_fidelity import run as fidelity  # noqa: E402
 
 
@@ -183,27 +184,67 @@ def _install_and_probe(wheel, root, server):
     _run_artifact(python, root, server)
 
 
-def check_artifact(wheel):
+def _select_release_wheels(paths):
+    names = set()
+    pure = []
+    platforms = {}
+    for path in paths:
+        if path.name in names:
+            raise ValueError('duplicate wheel in the release set')
+        names.add(path.name)
+        dist, _version, tag = check_package_data.parse_wheel_filename(path.name)
+        if dist != 'skill_control_plane' or not tag.startswith('py3-none-'):
+            raise ValueError('unexpected wheel in the release set')
+        platform = tag[len('py3-none-'):]
+        if platform == 'any':
+            pure.append(path)
+        elif platform in check_package_data.PLATFORM_TAGS:
+            if platform in platforms:
+                raise ValueError('duplicate platform wheel in the release set')
+            platforms[platform] = path
+        else:
+            raise ValueError('unexpected platform wheel tag')
+    missing = [tag for tag in check_package_data.EXPECTED_PLATFORM_WHEEL_TAGS
+               if tag not in platforms]
+    if missing:
+        raise ValueError('missing platform wheel(s): ' + ', '.join(missing))
+    if len(pure) != 1:
+        raise ValueError('expected exactly one pure wheel in the release set')
+    return pure[0]
+
+
+def check_artifacts(wheels):
     try:
-        wheel = wheel.resolve(strict=True)
-        with zipfile.ZipFile(wheel) as archive:
-            if any('ai_fidelity' in Path(name).parts or Path(name).name == 'verify_ai.py'
-                   or 'tests' in Path(name).parts for name in archive.namelist()):
-                raise ValueError('development files packaged')
+        paths = [wheel.resolve(strict=True) for wheel in wheels]
+        probe = paths[0] if len(paths) == 1 else _select_release_wheels(paths).resolve(strict=True)
+        for wheel in paths:
+            with zipfile.ZipFile(wheel) as archive:
+                if any('ai_fidelity' in Path(name).parts or Path(name).name == 'verify_ai.py'
+                       or 'tests' in Path(name).parts for name in archive.namelist()):
+                    raise ValueError('development files packaged')
         with tempfile.TemporaryDirectory(prefix='skills-ai-wheel-') as directory:
             server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), FakeProvider)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                _install_and_probe(wheel, Path(directory), server)
+                _install_and_probe(probe, Path(directory), server)
             finally:
                 server.shutdown()
                 server.server_close()
                 thread.join()
         return True
-    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, subprocess.SubprocessError):
+    except (OSError, ValueError, KeyError, TypeError, AssertionError,
+            zipfile.BadZipFile, subprocess.SubprocessError):
         print('Installed wheel AI verification failed.', file=sys.stderr)
         return False
+
+
+def check_artifact(wheel):
+    return check_artifacts([wheel])
+
+
+def _artifact_check(paths):
+    return check_artifact(paths[0]) if len(paths) == 1 else check_artifacts(paths)
 
 
 def _dry_fixture():
@@ -220,7 +261,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tests', action='store_true')
     parser.add_argument('--evidence', action='store_true')
-    parser.add_argument('--artifact', type=Path, metavar='WHEEL')
+    parser.add_argument('--artifact', type=Path, nargs='+', metavar='WHEEL')
     args = parser.parse_args(argv)
     default = not (args.tests or args.evidence or args.artifact)
     checks = []
@@ -230,7 +271,7 @@ def main(argv=None):
         checks.append(check_evidence())
         checks.append(_dry_fixture())
     if args.artifact:
-        checks.append(check_artifact(args.artifact))
+        checks.append(_artifact_check(args.artifact))
     print('AI verification ' + ('passed' if all(checks) else 'failed'))
     return 0 if all(checks) else 1
 

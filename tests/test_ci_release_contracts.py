@@ -521,9 +521,10 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
     def test_release_verifies_exact_upgrade_on_each_platform_before_attesting(self):
         text = _workflow_text("release.yml")
         verify = text.split("\n  verify:\n", 1)[1].split("\n  attest:\n", 1)[0]
-        for runner in ("ubuntu-latest", "macos-latest", "windows-latest"):
+        for runner in ("ubuntu-24.04", "ubuntu-24.04-arm", "macos-15-intel",
+                       "macos-15", "windows-2025", "windows-11-arm"):
             self.assertIn(runner, verify)
-        self.assertIn("needs: build", verify)
+        self.assertIn("needs: gather", verify)
         self.assertIn("runs-on: ${{ matrix.os }}", verify)
         self.assertIn("python -m tools.verify_upgrade --dist-dir dist", verify)
         self.assertNotIn("continue-on-error", verify)

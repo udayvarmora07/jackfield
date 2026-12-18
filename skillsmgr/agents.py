@@ -89,14 +89,27 @@ def _agent_config(agent: str) -> tuple[str, str]:
     return entry.config_root
 
 
-def config_root(agent: str, home: Path, *, blank_is_unset: bool = False) -> Path:
+def _config_value(variable: str, *, blank_is_unset: bool, absolute_only: bool):
+    raw = os.environ.get(variable)
+    if absolute_only:
+        return raw if raw and os.path.isabs(raw) else None
+    if blank_is_unset:
+        return (raw or "").strip() or None
+    return raw
+
+
+def config_root(agent: str, home: Path, *, blank_is_unset: bool = False,
+                absolute_only: bool = False) -> Path:
     """The agent's config folder: its environment variable, else ``home/<default>``.
 
     ``blank_is_unset``: usage scanning takes an empty value as the current
-    directory, settings observation ignores it.
+    directory, settings observation ignores it. ``absolute_only`` ignores a
+    blank or relative environment value, as the picker hook does.
     """
     variable, default = _agent_config(agent)
-    if blank_is_unset:
-        value = (os.environ.get(variable) or "").strip()
-        return Path(value).expanduser() if value else home / default
-    return Path(os.environ.get(variable, str(home / default))).expanduser()
+    value = _config_value(
+        variable, blank_is_unset=blank_is_unset, absolute_only=absolute_only
+    )
+    if value is not None:
+        return Path(value).expanduser()
+    return home / default
