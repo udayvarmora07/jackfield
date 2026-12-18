@@ -23,6 +23,10 @@ agents. Chromium closed late during the combined gate; a standalone rerun on
 the same code passed all 193 browser checks. Live-project benchmarks and
 runtime wheel checks on other platforms remain open.
 
+**[SPEC]** Static shell completions use the built-in scope catalogue plus the
+supported project scope names. Generating them from a project with skill folders
+no longer duplicates those names or offers project scopes as `sync --from` sources.
+
 ## 2026-12-18: Browser e2e waits for observed UI and file conditions
 
 **[SPEC]** `tools/e2e_v2/browser.cjs` now waits for the AI panel's loading

@@ -112,7 +112,7 @@ def _choices(parser, option: str) -> list[str]:
 
 
 def _values(parser) -> dict[str, str]:
-    agents = [scope.id for scope in scopes.known_scopes()]
+    agents = [scope.id for scope in scopes.base_agent_scopes()]
     projects = [scopes.project_scope_id(label) for label, *_ in root_discovery.project_scope_specs()]
     named = [*agents, *projects]
     return {

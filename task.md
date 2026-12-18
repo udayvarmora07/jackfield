@@ -5,6 +5,8 @@
   @docs/68-skill-picker-design-2026-12-18.md. The integrated Rust hook, CLI
   and Linux wheels passed local verification. Live-project benchmarks and
   runtime wheel checks on other platforms remain open before release.
+- [x] Make the shell completion generator independent of local project skill folders (2026-12-18).
+  The checked-in scripts stayed unchanged; the generator now checks cleanly in a project with skills.
 - [x] Browser e2e waits for observed conditions instead of fixed sleeps (2026-12-18):
   the AI panel waits for settings loading before state checks, fixed sleeps poll
   the file or UI condition, and the full Chromium suite passed 193/193 twice,

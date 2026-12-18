@@ -10,7 +10,9 @@ import subprocess
 import tempfile
 import os
 import unittest
+from unittest import mock
 
+from skillsmgr import scopes
 from skillsmgr.cli import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +50,12 @@ class ShellCompletionTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("gen_completions", ROOT / "tools" / "gen_completions.py")
         generator = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(generator)
-        self.assertEqual(generator.stale(), [])
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp)
+            with mock.patch.object(scopes, "working_directory", return_value=project):
+                self.assertEqual(generator.stale(), [])
+                (project / ".claude" / "skills").mkdir(parents=True)
+                self.assertEqual(generator.stale(), [])
 
     def test_supported_suggestions_are_in_root_and_nested_errors(self):
         parser = build_parser()
