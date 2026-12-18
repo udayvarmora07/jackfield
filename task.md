@@ -3,6 +3,10 @@
 - [/] Automatic skill selection (2026-12-17): research and a measurement on this machine are in
   @docs/67-automatic-skill-selection-research-2026-12-17.md. Nothing is built. Waiting on the maintainer:
   which approach, and approval for any new CLI command or setting it needs.
+- [x] Accept YAML plain multi-line values in skill frontmatter (2026-12-18), such as a
+  description that starts on the next indented line (Prettier writes this, and
+  `vercel-react-native-skills` uses it). Sneck had marked such skills malformed. Independent
+  review passed; of 1,460 real `SKILL.md` files only that skill changes. See the progress log.
 - [x] Design artifacts follow Sneck (2026-12-13, on `main` since 2026-12-13): boards,
   design system, wireframe (republished, private), "Start here" board, brand kit and Name and Logo pages are
   prepared in `designs/publish/` and `designs/final`; the four public artifacts are **not** updated (see
