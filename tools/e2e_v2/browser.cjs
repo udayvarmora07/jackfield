@@ -1721,7 +1721,7 @@ async function takeStyleSnapshot(page, label) {
       const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/templates');
       release();
       await response;
-      await page.waitForTimeout(200);
+      await create.locator('.jf-create-template option').filter({hasText:'delayed-fixture'}).waitFor({state:'attached'});
       assert.equal(detailReads, 0, 'a delayed lookup must not apply a template over typed instructions');
       assert.equal(await create.getByLabel('Instructions', {exact:true}).inputValue(), 'Typed before template lookup finished.');
       await create.getByRole('button', {name:'Cancel', exact:true}).click();
@@ -1734,7 +1734,7 @@ async function takeStyleSnapshot(page, label) {
     await page.locator('#trk-name').fill('Unfinished agent');
     await page.evaluate(() => { location.hash = '#/settings/tracking/add-agent?source=fixture'; });
     await page.waitForURL(url => url.hash === '#/settings/tracking/add-agent?source=fixture');
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => document.activeElement?.id === 'h1');
     assert.equal(await page.locator('#trk-name').inputValue(), 'Unfinished agent');
     await page.locator('.trk-form').getByRole('button', {name:'Cancel'}).click();
     await page.getByRole('dialog', {name:/Discard/}).getByRole('button', {name:'Discard'}).click();
@@ -1959,16 +1959,18 @@ async function takeStyleSnapshot(page, label) {
         page.waitForRequest(request => request.url().includes('/api/history?limit=20&name=sole-copy')),
         page.evaluate(() => { location.hash = '#/skills/sole-copy'; }),
       ]);
+      const details = page.getByRole('complementary', {name:'Details'});
       await Promise.all([
         page.waitForResponse(response => response.url().includes('/api/history?limit=20&name=same-everywhere')),
         page.evaluate(() => { location.hash = '#/skills/same-everywhere'; }),
       ]);
+      await details.getByText(/fixture-same-everywhere/).waitFor();
       const older = page.waitForResponse(response => response.url().includes('/api/history?limit=20&name=sole-copy'));
       release();
-      await older;
-      await page.waitForTimeout(200);
-      assert.match(await page.getByRole('complementary', {name:'Details'}).innerText(), /fixture-same-everywhere/);
-      assert.doesNotMatch(await page.getByRole('complementary', {name:'Details'}).innerText(), /fixture-sole-copy/);
+      const stale = await older;
+      await stale.finished();
+      assert.match(await details.innerText(), /fixture-same-everywhere/);
+      assert.doesNotMatch(await details.innerText(), /fixture-sole-copy/);
     } finally { release(); await page.unroute(matches, handler); }
   });
   await test('Retired /v2 and /classic addresses open the interface at / keeping query and hash', async () => {
@@ -2119,7 +2121,7 @@ async function takeStyleSnapshot(page, label) {
       fs.writeFileSync(target, original);
     }
   });
-  await test('Skip link keeps the current page and focuses its heading (SR-2)',async()=>{await go('skill/same-everywhere');await page.locator('a.skip').focus();await page.keyboard.press('Enter');await page.waitForTimeout(200);assert(page.url().endsWith('#/skills/same-everywhere'),page.url());assert.equal(await page.evaluate(()=>document.activeElement&&document.activeElement.id),'h1');});
+  await test('Skip link keeps the current page and focuses its heading (SR-2)',async()=>{await go('skill/same-everywhere');await page.locator('a.skip').focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>document.activeElement?.id==='h1');assert(page.url().endsWith('#/skills/same-everywhere'),page.url());});
   await test('Navigation names the Needs attention count and stays outside the dialog tab order', async () => {
     await go('skills');
     const badge = page.locator('.tabs a[href="#/attention"] .sm-nav__count');
@@ -2304,7 +2306,7 @@ async function takeStyleSnapshot(page, label) {
       assert(await group.getByRole('button', {name:/many-problems-50/}).evaluate(button => button === document.activeElement));
     } finally { await page.unroute(matches, inventoryFixture); }
   });
-  await test('An Undo toast stays while focused (SR-3)',async()=>{await go('skill/same-everywhere');await turnOffCodexFromReader();const undo=page.locator('.toast button').filter({hasText:'Undo'}).last();await undo.waitFor();await undo.focus();const held=await page.evaluate(()=>!!document.activeElement.closest('.toast'));assert(held);await undo.click();await page.waitForTimeout(700);assert(fs.existsSync(file('.codex')));});
+  await test('An Undo toast stays while focused (SR-3)',async()=>{await go('skill/same-everywhere');await turnOffCodexFromReader();const undo=page.locator('.toast button').filter({hasText:'Undo'}).last();await undo.waitFor();await undo.focus();const held=await page.evaluate(()=>!!document.activeElement.closest('.toast'));assert(held);await undo.click();await waitUntil(()=>fs.existsSync(file('.codex')),'Undo did not restore the Codex copy');});
   await test('Reader replacement previews before writing and ignores a repeated confirmation', async () => {
     await go('skill/majority-minor');
     const review = page.getByRole('region', {name:'Copies differ'}).getByRole('button', {name:'Compare the copies'});
@@ -2628,10 +2630,10 @@ async function takeStyleSnapshot(page, label) {
       assert(fs.existsSync(disabled));
     } finally { if (fs.existsSync(disabled) && !fs.existsSync(active)) fs.renameSync(disabled, active); }
   });
-  await test('Stale file toggle reports error without resurrecting fixture',async()=>{await go('skill/same-everywhere');const f=file('.codex'),old=fs.readFileSync(f);fs.unlinkSync(f);try{await turnOffCodexFromReader();await page.waitForTimeout(600);assert(!fs.existsSync(f));assert(!fs.existsSync(f+'.disabled'));await page.locator('.jf-panel').getByRole('alert').waitFor();}finally{fs.writeFileSync(f,old);}});
-  await test('Native setting evidence is partial and file switch Undo preserves files',async()=>{await go('skill/same-everywhere');await page.locator('.native-settings summary').click();let t=await page.locator('.native-settings').innerText();assert.match(t,/partial/i);assert.match(t,/loading is unknown/i);assert.match(t,/Declared setting: off/);assert.match(t,/Declared setting: deny/);const f=file('.codex');await turnOffCodexFromReader();await page.waitForTimeout(500);assert(fs.existsSync(f+'.disabled'));await page.locator('.toast button').filter({hasText:'Undo'}).last().click();await page.waitForTimeout(600);assert(fs.existsSync(f));assert(!fs.existsSync(f+'.disabled'));});
+  await test('Stale file toggle reports error without resurrecting fixture',async()=>{await go('skill/same-everywhere');const f=file('.codex'),old=fs.readFileSync(f);fs.unlinkSync(f);try{await turnOffCodexFromReader();await page.locator('.jf-panel').getByRole('alert').waitFor();assert(!fs.existsSync(f));assert(!fs.existsSync(f+'.disabled'));}finally{fs.writeFileSync(f,old);}});
+  await test('Native setting evidence is partial and file switch Undo preserves files',async()=>{await go('skill/same-everywhere');await page.locator('.native-settings summary').click();let t=await page.locator('.native-settings').innerText();assert.match(t,/partial/i);assert.match(t,/loading is unknown/i);assert.match(t,/Declared setting: off/);assert.match(t,/Declared setting: deny/);const f=file('.codex');await turnOffCodexFromReader();await waitUntil(()=>fs.existsSync(f+'.disabled'),'Codex copy was not disabled');assert(fs.existsSync(f+'.disabled'));await page.locator('.toast button').filter({hasText:'Undo'}).last().click();await waitUntil(()=>fs.existsSync(f)&&!fs.existsSync(f+'.disabled'),'Codex copy was not restored');assert(fs.existsSync(f));assert(!fs.existsSync(f+'.disabled'));});
   await test('Native invalid and unavailable settings render without exposing values',async()=>{let config=path.join(home,'.config/opencode/opencode.json'),saved=fs.readFileSync(config),claude=path.join(home,'.claude/settings.json'),oldClaude=fs.readFileSync(claude);fs.writeFileSync(config,'{"private":"fixture-secret",');fs.writeFileSync(claude,JSON.stringify({skillOverrides:{'majority-minor':'invalid-fixture-value'}}));try{await go('skill/majority-minor');await page.locator('.native-settings summary').click();let t=await page.locator('.native-settings').innerText();assert.match(t,/invalid/);assert.match(t,/unavailable/);assert.doesNotMatch(t,/fixture-secret|invalid-fixture-value/);}finally{fs.writeFileSync(config,saved);fs.writeFileSync(claude,oldClaude);}});
-  await test('Discard navigation, dialog focus trap and cancellation',async()=>{await go('skill/same-everywhere');await page.getByRole('button',{name:'Edit',exact:true}).click();assert(await page.locator('#ed-desc').evaluate(e=>e===document.activeElement));await page.locator('.ed-area').fill('Unsaved browser fixture');await page.locator('.tabs a').filter({hasText:'Skills'}).click();await page.locator('.dlg').waitFor();for(let i=0;i<10;i++){await page.keyboard.press('Tab');assert(await page.evaluate(()=>document.querySelector('.dlg').contains(document.activeElement)));}await page.getByRole('button',{name:'Keep editing'}).click();assert(await page.locator('.ed-area').isVisible());await page.locator('.tabs a').filter({hasText:'Skills'}).click();await page.getByRole('button',{name:'Discard changes'}).click();await page.waitForTimeout(300);assert(page.url().endsWith('#/skills'));});
+  await test('Discard navigation, dialog focus trap and cancellation',async()=>{await go('skill/same-everywhere');await page.getByRole('button',{name:'Edit',exact:true}).click();assert(await page.locator('#ed-desc').evaluate(e=>e===document.activeElement));await page.locator('.ed-area').fill('Unsaved browser fixture');await page.locator('.tabs a').filter({hasText:'Skills'}).click();await page.locator('.dlg').waitFor();for(let i=0;i<10;i++){await page.keyboard.press('Tab');assert(await page.evaluate(()=>document.querySelector('.dlg').contains(document.activeElement)));}await page.getByRole('button',{name:'Keep editing'}).click();assert(await page.locator('.ed-area').isVisible());await page.locator('.tabs a').filter({hasText:'Skills'}).click();await page.getByRole('button',{name:'Discard changes'}).click();await page.waitForFunction(()=>location.hash==='#/skills');assert(page.url().endsWith('#/skills'));});
   await test('Trash & backups restores a library folder from the merged list', async () => {
     const target = libraryFile('library-fixture'), original = fs.readFileSync(target);
     seedLibraryMtime('library-fixture');
@@ -2798,7 +2800,7 @@ async function takeStyleSnapshot(page, label) {
       const refreshed = page.waitForResponse(response => response.url().includes('/api/skills?scope=all&body=0'));
       release();
       await refreshed;
-      await page.waitForTimeout(250);
+      await page.getByRole('button', {name, exact:true}).first().waitFor();
       assert.equal(new URL(page.url()).hash, '#/skills');
       assert.equal(await page.locator('.toast').getByText(name + ' created in 1 place.', {exact:true}).count(), 0);
       assert.equal(await page.locator('#app > .sr-only[aria-live]').textContent(), '');
@@ -2964,7 +2966,7 @@ async function takeStyleSnapshot(page, label) {
     const f=file('.config/opencode','share-three');assert(!fs.existsSync(f));
     await page.getByRole('button',{name:'Add to agent',exact:true}).click();
     await page.locator('.dlg-f button').filter({hasText:/^Add$/}).click();
-    await page.waitForTimeout(500);assert(fs.existsSync(f));
+    await waitUntil(()=>fs.existsSync(f),'Add to agent did not create the copy');assert(fs.existsSync(f));
     await page.getByRole('button',{name:'Undo',exact:true}).click();
     await page.locator('.toast').getByText('Undone',{exact:true}).waitFor();
     assert(!fs.existsSync(f));
@@ -4234,7 +4236,7 @@ async function takeStyleSnapshot(page, label) {
     const baseline=await page.evaluate(()=>devicePixelRatio),samples=[];
     for(const [percent,keys] of [[200,5],[400,3]]){
       for(let n=0;n<keys;n++)execFileSync('xdotool',['key','--clearmodifiers','ctrl+equal']);
-      await page.waitForTimeout(350);
+      await page.waitForFunction(({baseline, percent}) => Math.abs(devicePixelRatio / baseline - percent / 100) < 0.05, {baseline, percent});
       const sample=await page.evaluate(()=>({dpr:devicePixelRatio,width:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
       assert(Math.abs(sample.dpr/baseline-percent/100)<0.05,JSON.stringify({percent,baseline,...sample}));
       assert(sample.scroll<=sample.client+1,JSON.stringify(sample));samples.push({percent,...sample});
@@ -4358,8 +4360,9 @@ async function takeStyleSnapshot(page, label) {
     assert(await targets.getByRole('checkbox',{name:/Shared folder/}).isChecked());
     await page.locator('#ed-body').fill('# Updated by the owner UI\n');
     await page.locator('.savebar button').filter({hasText:'Save'}).click();
-    await page.waitForTimeout(500);
-    assert.match(fs.readFileSync(path.join(target,'SKILL.md'),'utf8'),/Updated by the owner UI/);
+    const targetFile = path.join(target, 'SKILL.md');
+    await waitUntil(() => /Updated by the owner UI/.test(fs.readFileSync(targetFile, 'utf8')), 'Owner save was not written');
+    assert.match(fs.readFileSync(targetFile,'utf8'),/Updated by the owner UI/);
     assert.match(fs.readFileSync(path.join(link,'SKILL.md'),'utf8'),/Updated by the owner UI/);
   });
   await test('Trash & backups restores an exact agent folder and preserves both on conflict', async () => {
@@ -4377,7 +4380,9 @@ async function takeStyleSnapshot(page, label) {
     await page.getByRole('button',{name:'Undo',exact:true}).last().waitFor().catch(async error => { throw Error(error.message + ' | toast: ' + await page.locator('.toasts').innerText() + ' | route: ' + page.url()); });
     assert(!fs.existsSync(filePath));
     await page.getByRole('button',{name:'Undo',exact:true}).last().click();
-    await page.waitForTimeout(500);
+    await waitUntil(() => fs.existsSync(filePath) && fs.existsSync(companion)
+      && fs.readFileSync(filePath).equals(original) && fs.readFileSync(companion).equals(originalNotes),
+      'Undo did not restore the exact agent folder');
     assert(fs.existsSync(filePath));
     assert.deepEqual(fs.readFileSync(filePath),original);
     assert.deepEqual(fs.readFileSync(companion), originalNotes);
@@ -4385,14 +4390,14 @@ async function takeStyleSnapshot(page, label) {
     await go('skill/'+name);
     await page.getByRole('button',{name:'Move to Trash',exact:true}).click();
     await page.locator('.dlg-f .btn-danger').click();
-    await page.waitForTimeout(500);
+    await waitUntil(() => !fs.existsSync(filePath), 'Move to Trash did not remove the agent copy');
     assert(!fs.existsSync(filePath));
     const replacement=await page.request.post(base+'/api/skills?scope=agents',{data:{name,description:'Second archive fixture.',body:'# Newer text\n'}});
     assert(replacement.ok(),await replacement.text());
     await go('skill/'+name);
     await page.getByRole('button',{name:'Move to Trash',exact:true}).click();
     await page.locator('.dlg-f .btn-danger').click();
-    await page.waitForTimeout(500);
+    await waitUntil(() => !fs.existsSync(filePath), 'Move to Trash did not remove the newer agent copy');
     assert(!fs.existsSync(filePath));
     await go('trash');
     const older = restoreButton(name, 'Shared folder', 'copy 2 of 2');
