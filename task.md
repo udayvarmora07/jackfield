@@ -3,6 +3,10 @@
 - [/] Automatic skill selection (2026-12-17): research and a measurement on this machine are in
   @docs/67-automatic-skill-selection-research-2026-12-17.md. Nothing is built. Waiting on the maintainer:
   which approach, and approval for any new CLI command or setting it needs.
+- [x] Browser e2e waits for observed conditions instead of fixed sleeps (2026-12-18):
+  the AI panel waits for settings loading before state checks, fixed sleeps poll
+  the file or UI condition, and the full Chromium suite passed 193/193 twice,
+  once under one-core CPU pressure. See the progress log.
 - [x] Accept YAML plain multi-line values in skill frontmatter (2026-12-18), such as a
   description that starts on the next indented line (Prettier writes this, and
   `vercel-react-native-skills` uses it). Sneck had marked such skills malformed. Independent

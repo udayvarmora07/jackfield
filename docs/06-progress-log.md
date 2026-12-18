@@ -7,6 +7,25 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-18: Browser e2e waits for observed UI and file conditions
+
+**[SPEC]** `tools/e2e_v2/browser.cjs` now waits for the AI panel's loading
+status to clear before asserting Shorten form state and the inline connection
+form's disabled state. The preselected concise folder, overlap skill, AI
+panel values and restored focus are read through condition waits rather than
+immediate checks. Fixed sleeps for file writes, restores, navigation,
+template-lookup completion, stale history, Undo, Skip link and zoom use
+observed DOM or filesystem conditions (`waitForFunction`, `waitFor`,
+`response.finished()`, and a bounded `waitUntil` poll at 25 ms / 5 s). The
+simulated slow `/api/batch/execute` route delay and the focused "F makes no
+retry while an error is shown" wait remain deliberate timing checks.
+
+**[NOTE]** With a 200 ms delay in the test's `/api/ai/settings` route, the
+original enabled-state test failed 2/2 (`true !== false`) and the fixed test
+passed 2/2. The full headless Chromium suite passed 193/193 scenarios twice
+(`failures: 0`): once clean and once with one bounded busy loop pinned to
+CPU 0 (load1 3.85 at start). `check_docs.py` passed.
+
 ## 2026-12-18: Plain multi-line frontmatter scalars
 
 **[SPEC]** A plain YAML scalar in frontmatter may continue on following lines indented more than its
