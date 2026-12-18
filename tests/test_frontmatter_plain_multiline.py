@@ -190,6 +190,35 @@ class PlainMultilineValueTests(unittest.TestCase):
         self.assertEqual(parsed, {"description": "One line Two lines"})
         self.assertEqual(body, "body\n")
 
+    def test_quotes_are_ordinary_characters_in_plain_continuations(self):
+        data = self.parse(
+            "description: One\n"
+            "  It's ok # note\n"
+        )
+        self.assertEqual(data, {"description": "One It's ok"})
+        data = self.parse(
+            "description:\n"
+            "  It's ok # note\n"
+        )
+        self.assertEqual(data, {"description": "It's ok"})
+        data = self.parse(
+            'description: One\n'
+            '  He said "hello" # note\n'
+        )
+        self.assertEqual(data, {"description": 'One He said "hello"'})
+
+    def test_inline_list_mapping_uses_the_real_key_column(self):
+        data = self.parse(
+            "maps:\n"
+            "  -   key: value\n"
+            "        continued\n"
+            "      other: x\n"
+        )
+        self.assertEqual(
+            data,
+            {"maps": [{"key": "value continued", "other": "x"}]},
+        )
+
     def test_tabs_inside_content_survive_and_trailing_whitespace_is_dropped(self):
         data = self.parse(
             "description: One line\n"
@@ -299,10 +328,65 @@ class PlainMultilineRejectionTests(unittest.TestCase):
             "description: [one, two]\n  Second line\n", "unexpected indentation"
         )
 
+    def test_continuation_comment_with_quotes_ends_the_scalar(self):
+        self.assert_frontmatter_error(
+            "description: One\n  It's ok # note\n  Two\n",
+            "unexpected indentation",
+        )
+        self.assert_frontmatter_error(
+            'description: say "hello # world"\n  Second\n',
+            "unexpected indentation",
+        )
+        self.assert_frontmatter_error(
+            "items:\n  - One\n    It's ok # note\n    Two\n",
+            "unexpected indentation",
+        )
+
+    def test_inline_list_mapping_rejects_continuation_at_key_column(self):
+        self.assert_frontmatter_error(
+            "maps:\n  -   key: value\n      continued\n",
+            "malformed mapping line",
+        )
+
     def test_colon_space_on_first_line_stops_multiline_continuation(self):
         self.assert_frontmatter_error(
             "description: One line: two\n  Second line\n", "unexpected indentation"
         )
+
+
+class PlainInlineCommentTests(unittest.TestCase):
+    def parse(self, frontmatter: str, body: str = "# Body\n"):
+        data, parsed_body = parse_frontmatter(document(frontmatter, body))
+        self.assertEqual(parsed_body, body)
+        return data
+
+    def test_quotes_are_ordinary_characters_in_single_line_plain_values(self):
+        cases = {
+            "description: It's ok # note\n": {"description": "It's ok"},
+            'description: say "hello # world"\n': {"description": 'say "hello'},
+            "description: a ' quote # note\n": {"description": "a ' quote"},
+            'description: a " quote # note\n': {"description": 'a " quote'},
+            "description: a#b # note\n": {"description": "a#b"},
+            "items:\n  - It's ok # note\n": {"items": ["It's ok"]},
+        }
+        for frontmatter, expected in cases.items():
+            with self.subTest(frontmatter=frontmatter):
+                self.assertEqual(self.parse(frontmatter), expected)
+
+    def test_quoted_and_flow_values_keep_hashes_inside_quotes(self):
+        cases = {
+            'description: "quoted # not comment"\n': {"description": "quoted # not comment"},
+            "description: 'quoted # not comment'\n": {"description": "quoted # not comment"},
+            'description: [a, "b # c"]\n': {"description": ["a", "b # c"]},
+            'description: {a: "b # c"}\n': {"description": {"a": "b # c"}},
+        }
+        for frontmatter, expected in cases.items():
+            with self.subTest(frontmatter=frontmatter):
+                self.assertEqual(self.parse(frontmatter), expected)
+
+    def test_comment_on_first_line_with_quotes_stops_continuation(self):
+        with self.assertRaisesRegex(FrontmatterError, "unexpected indentation"):
+            parse_frontmatter(document("description: It's ok # note\n  Second\n"))
 
 
 class PlainMultilineEditTests(unittest.TestCase):
@@ -349,7 +433,7 @@ class PlainMultilineEditTests(unittest.TestCase):
                     (source, False),
                 )
 
-    def test_body_only_edit_preserves_the_folded_description(self):
+    def test_body_only_edit_keeps_the_folded_description(self):
         for source in (self.INLINE, self.NEXT_LINE):
             with self.subTest(source=source):
                 content, changed = edited_skill_text(
@@ -361,6 +445,21 @@ class PlainMultilineEditTests(unittest.TestCase):
                 self.assertEqual(data["license"], "MIT")
                 self.assertEqual(data["custom"], {"keep": True})
                 self.assertEqual(body, "# Changed\n")
+
+    def test_body_only_edit_does_not_save_plain_comment_text(self):
+        source = (
+            "---\n"
+            "name: folded\n"
+            "description: One\n"
+            "  It's ok # note\n"
+            "---\n"
+            "# Body\n"
+        )
+        content, changed = edited_skill_text(source, "folded", body="# Changed\n")
+        self.assertTrue(changed)
+        data, body = parse_frontmatter(content)
+        self.assertEqual(data["description"], "One It's ok")
+        self.assertEqual(body, "# Changed\n")
 
     def test_description_only_edit_replaces_it_and_keeps_other_fields(self):
         content, changed = edited_skill_text(
