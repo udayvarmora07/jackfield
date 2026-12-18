@@ -23,10 +23,17 @@ tabs inside scalar content are preserved. This fixes the Prettier-wrapped form u
 `name: valid` followed by an indented line, which is now valid YAML plain folding. It uses a key-like
 continuation instead, which stays malformed.
 
+**[SPEC]** Review follow-up: plain scalars now use a plain-only comment splitter, so `'` and `"` are
+ordinary characters there and a later ` #` still starts a comment. This fixes multi-line comments
+that were previously folded into the value and fixes the same single-line fault in plain mapping
+values, nested values, inline mappings, and list items. Quoted and flow values keep the quote-aware
+splitter. Inline list mappings now pass the real key column after `-` and any padding spaces, so a
+line at that column is rejected as a malformed key instead of forming a continuation.
+
 **[NOTE]** Edits keep the folded value when the body or another field changes, and a no-op edit
-leaves the file bytes unchanged. Compared with PyYAML 6.0.1 in a throwaway environment over 772
-generated documents: 293 agreed on value, 431 were rejected by both, and 48 differed. Of the
-differences, 12 were tabs in scalar content or after a colon, which YAML 1.2 allows and PyYAML
+leaves the file bytes unchanged. Compared with PyYAML 6.0.1 in a throwaway environment over 975
+generated documents: 353 agreed on value, 572 were rejected by both, and 50 differed. Of the
+differences, 14 were tabs in scalar content or after a colon, which YAML 1.2 allows and PyYAML
 rejects; 24 were Sneck's existing single-line leniency for invalid `: `, trailing `:`, or leading
 `- ` and `? ` values; and 12 were quoted or flow values on the next line, explicit `?` keys, or an
 indentless sequence, which Sneck's subset does not parse.
