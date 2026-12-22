@@ -7,6 +7,17 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-22: Installer folders are never group-writable
+
+**[SPEC]** With umask 002 (common on Ubuntu) and no `~/.local/share` yet,
+`install.sh`, uv and pipx created `~/.local` and `~/.local/share` with mode 775,
+so the install succeeded and the first `sneck list` stopped with "unsafe data
+root". The script now starts with `umask g-w,o-w`, which its child programs
+inherit; a stricter umask is kept. Folders that already exist are not changed:
+Sneck still prints the `chmod` to run. Real installs with the venv and uv
+methods in temporary homes failed before and worked after; a later real pipx
+run with umask 002 passed too. `install.ps1` has no umask and is unchanged.
+
 ## 2026-12-22: Intermittent browser-suite timeout fixed
 
 **[SPEC]** "Trash & backups restores an exact agent folder" sometimes waited
@@ -37,7 +48,8 @@ and `skills-mgr` commands; the archive `app` value `skills-mgr`; on-disk names
 
 **[NOTE]** Before this code is pushed: rename the GitHub repository to `sneck`
 and publish `sneck` on PyPI before `main` carries the new installers
-(`branding/sneck/RELEASE-STEPS.md`). Nothing is committed or published.
+(`branding/sneck/RELEASE-STEPS.md`). Committed locally; nothing pushed or
+published.
 
 ## 2026-12-22: Recovery when the settings file changed
 

@@ -290,7 +290,8 @@ class InstallShTests(unittest.TestCase):
             target.unlink()
         _write_exe(target, body)
 
-    def run_sh(self, *args: str, expect: int | None = 0, extra_env: dict | None = None) -> subprocess.CompletedProcess:
+    def run_sh(self, *args: str, expect: int | None = 0, extra_env: dict | None = None,
+               umask: int = -1) -> subprocess.CompletedProcess:
         env = {
             "PATH": str(self.bin),
             "HOME": str(self.home),
@@ -306,6 +307,7 @@ class InstallShTests(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=60,
+            umask=umask,
         )
         if expect is not None:
             self.assertEqual(
@@ -342,6 +344,36 @@ class InstallShTests(unittest.TestCase):
             text=True,
             timeout=60,
         )
+
+    # --- folder permissions -------------------------------------------------
+
+    def modes(self, *folders: Path) -> list[str]:
+        return [oct(stat.S_IMODE(folder.stat().st_mode)) for folder in folders]
+
+    def test_new_folders_are_never_writable_by_other_users(self):
+        """Sneck refuses a data folder below one that other users can write to."""
+        self.add_fake("python3", FAKE_PYTHON)
+        local = self.home / ".local"
+        for umask, mode in ((0o002, "0o755"), (0o000, "0o755"), (0o077, "0o700")):
+            with self.subTest(umask=oct(umask)):
+                shutil.rmtree(local, ignore_errors=True)
+                self.run_sh("--method", "venv", umask=umask)
+                self.assertEqual(self.modes(local, local / "share", local / "bin"), [mode] * 3)
+
+    def test_tools_the_installer_runs_create_private_folders_too(self):
+        for name, body, folder in (("uv", FAKE_UV, "uv-tools-dir"), ("pipx", FAKE_PIPX, "pipx-venvs")):
+            with self.subTest(method=name):
+                self.add_fake(name, body)
+                self.run_sh("--method", name, umask=0o002)
+                self.assertEqual(self.modes(self.state / folder), ["0o755"])
+
+    def test_an_existing_folder_keeps_its_permissions(self):
+        self.add_fake("python3", FAKE_PYTHON)
+        share = self.home / ".local" / "share"
+        share.mkdir(parents=True)
+        share.chmod(0o775)
+        self.run_sh("--method", "venv", umask=0o002)
+        self.assertEqual(self.modes(share), ["0o775"])
 
     # --- method selection -------------------------------------------------
 

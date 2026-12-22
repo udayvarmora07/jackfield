@@ -37,6 +37,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   macOS and Windows on x86_64 and arm64. Platform wheels ship the embedded-data third-party notices in their
   licence metadata. Other platforms still install the pure wheel.
 
+- The one-command installer no longer creates folders that other users can write to. Where new folders are
+  group-writable by default (common on Ubuntu), Sneck refused to start after a first install.
 - The one-command installer ends with a working `sneck`, checks itself and prints one next step. It can fetch a
   private, checksum-verified Python when none is suitable, and it never replaces another program called `sneck`.
 - The Skills table appears without waiting for History, and lists of 2,000 or more skills need about a fifth less

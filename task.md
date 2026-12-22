@@ -18,8 +18,8 @@
   - [x] Skills come back when another program changed the settings file
   - [x] Release name settled as `sneck` (2026-12-22); package, folder, web
         page code, installers, links and current docs renamed
-  - [ ] Nothing is committed or published; the GitHub repository rename and
-        the PyPI publishers are the owner's steps
+  - [ ] Committed locally, not pushed or published; the GitHub repository
+        rename and the PyPI publishers are the owner's steps
   - [ ] Before release: remove the README's "from the next release" marks
 
 - [/] Automatic skill selection (2026-12-17): see the research in
