@@ -30,13 +30,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import context
-from skillsmgr import cli, scopes
-from skillsmgr.frontmatter import dump_frontmatter
-from skillsmgr.loader import load_skill, scan_dir
-from skillsmgr.root_discovery import annotate_instance_states
-from skillsmgr.store import Store, StoreError, read_snapshot, write_snapshot
-from skillsmgr.validator import validate_skill
+from sneck import context
+from sneck import cli, scopes
+from sneck.frontmatter import dump_frontmatter
+from sneck.loader import load_skill, scan_dir
+from sneck.root_discovery import annotate_instance_states
+from sneck.store import Store, StoreError, read_snapshot, write_snapshot
+from sneck.validator import validate_skill
 
 
 def document(name: str, description: str = "A useful skill", body: str = "Body.\n") -> str:
@@ -286,7 +286,7 @@ class TestRestSurfacesStayClean(unittest.TestCase):
         import threading
         import urllib.request
 
-        from skillsmgr.webapp import WebAppServer
+        from sneck.webapp import WebAppServer
 
         cls._urllib = urllib.request
         cls.tmp = tempfile.TemporaryDirectory()

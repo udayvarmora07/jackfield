@@ -2,7 +2,7 @@
 import threading
 import unittest
 
-from skillsmgr.ai_study import (OpenRouterStudyBudget, OpenRouterStudyRoute, StudyBudgetError,
+from sneck.ai_study import (OpenRouterStudyBudget, OpenRouterStudyRoute, StudyBudgetError,
                                 active_study_budget, active_study_route, study_route)
 
 ROUTE = OpenRouterStudyRoute('deepseek/deepseek-v4.1-flash', 'backend', 'Backend')

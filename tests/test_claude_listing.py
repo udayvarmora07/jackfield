@@ -19,8 +19,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import hygiene, hygiene_claude, loader, native_state
-from skillsmgr.frontmatter import dump_frontmatter
+from sneck import hygiene, hygiene_claude, loader, native_state
+from sneck.frontmatter import dump_frontmatter
 
 
 class ClaudeListingContracts(unittest.TestCase):

@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import effective
-from skillsmgr.errors import StoreError
+from sneck import effective
+from sneck.errors import StoreError
 
 
 class VisibleInstancesTests(unittest.TestCase):

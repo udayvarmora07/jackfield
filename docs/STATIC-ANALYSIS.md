@@ -3,7 +3,7 @@
 **Version 1.1.0**
 
 **AI manifest**: Maintained record of the pyflakes (`F`) gate and the
-dated Bandit review for skills-manager. Re-run the commands below after
+dated Bandit review for Sneck. Re-run the commands below after
 changes to the owning symbols; do not treat this document as a security
 certificate.
 
@@ -26,14 +26,14 @@ runtime or build dependency, and CI does not auto-fix or format files.
 
 ```text
 ruff 0.16.8
-ruff check --select F skillsmgr tests smoke_store.py smoke_web.py browser_harness.py desktop_launcher.py check_complexity.py check_docs.py check_package_data.py
+ruff check --select F sneck tests smoke_store.py smoke_web.py browser_harness.py desktop_launcher.py check_complexity.py check_docs.py check_package_data.py
 ```
 
 The reviewed Bandit command is:
 
 ```text
 bandit 1.9.4
-bandit -r skillsmgr -q
+bandit -r sneck -q
 ```
 
 No baseline, global skip list, severity threshold, or bare `# nosec` is
@@ -48,11 +48,11 @@ line numbers are intentionally not the identity because source lines move.
 
 | Rule | Module / symbol | Disposition | Rationale and regression anchor |
 |---|---|---|---|
-| B202 | `skillsmgr.archive.extract_members` | accepted | Tar members pass path, type, count, depth, size, duplicate, and layout validation; Python versions with `data_filter` use it and older versions use the contained-path fallback. `tests.test_archive_contracts` covers traversal, links, devices, size, and compression limits. |
-| B404 | `skillsmgr.backup_sync` subprocess import | accepted | Remote operations use the trusted Git executable and bounded, list-based argv. `tests.test_backup_sync_contracts` covers Git metadata/fetch and credential redaction. |
+| B202 | `sneck.archive.extract_members` | accepted | Tar members pass path, type, count, depth, size, duplicate, and layout validation; Python versions with `data_filter` use it and older versions use the contained-path fallback. `tests.test_archive_contracts` covers traversal, links, devices, size, and compression limits. |
+| B404 | `sneck.backup_sync` subprocess import | accepted | Remote operations use the trusted Git executable and bounded, list-based argv. `tests.test_backup_sync_contracts` covers Git metadata/fetch and credential redaction. |
 | B603 | `backup_sync._run_git` | accepted | Repository paths, timeout, executable, prompts, output size, and Git arguments are controlled before the shell-free call. `tests.test_backup_sync_contracts` covers the real local Git seam. |
 | B105 | `bundles.verify_manifest` | accepted | `secret_redacted` is a boolean trust-report field, not a credential. Bundle verification tests assert the public safety explanation and never carry secret material. |
-| B404 | `skillsmgr.cli_handlers` subprocess import | accepted | The module has two separately reviewed boundaries: explicit editor launch and allowlisted installer execution. CLI contracts assert their command construction. |
+| B404 | `sneck.cli_handlers` subprocess import | accepted | The module has two separately reviewed boundaries: explicit editor launch and allowlisted installer execution. CLI contracts assert their command construction. |
 | B603 | `cli_handlers.cmd_open` | accepted | Opening `$EDITOR`/`$VISUAL` is the command's explicit purpose; `shlex.split` produces list argv and the skill path is one final argument with shell execution disabled by default. `tests.test_cli_contract` covers the adapter. |
 | B110 | `cli_handlers.cmd_doctor` JSON duplicate enrichment | fixed | The best-effort duplicate scan now emits a diagnostic, preserves `duplicates: []`, and adds an existing-style `degraded` entry rather than claiming complete evidence. Doctor JSON contracts cover the response shape. |
 | B110 | `cli_handlers.cmd_doctor` text scope enrichment | fixed | The human path now emits a diagnostic and a concise stderr notice while preserving the base Doctor result. CLI Doctor scope tests cover clean output and exit behavior. |
@@ -62,7 +62,7 @@ line numbers are intentionally not the identity because source lines move.
 | B110 | `scopes.get_skill` scoped metadata enrichment | fixed | Optional frontmatter/token enrichment now reports through diagnostics and retains the loaded record. Scope contracts cover malformed and readable documents. |
 | B608 | `store._live_index_totals` disabled query | accepted | Only an internally generated comma-separated sequence of literal `?` placeholders enters SQL; all skill names remain DB-API parameters. Store stats contracts cover live-name totals. |
 | B608 | `store._live_index_totals` category query | accepted | The category query uses the same bounded placeholder construction and parameter binding. Store stats/category contracts cover the result. |
-| B404 | `skillsmgr.webapp` subprocess import | accepted | The only process boundaries are the allowlisted installer and the trusted browser opener, each reviewed at its call site. REST install contracts cover the former and browser opener contracts cover the latter. |
+| B404 | `sneck.webapp` subprocess import | accepted | The only process boundaries are the allowlisted installer and the trusted browser opener, each reviewed at its call site. REST install contracts cover the former and browser opener contracts cover the latter. |
 | B603 | `webapp` install runner execution | accepted | Runner/options are allowlisted and argv is built without a shell; timeout and output are bounded. Web install preview/execution contracts cover this path. |
 | B607 | `webapp._open_browser` | fixed | The unresolved `xdg-open` PATH lookup was replaced with `launcher_security.trusted_executable`, which checks ownership, permissions, and every PATH candidate. `tests.test_webapp.BrowserOpenerTests` covers unsafe-first, missing, and trusted cases. |
 | B603 | `webapp._open_browser` | accepted | The opener receives an absolute executable and one URL argument with `shell=False`; browser opening is optional and launch errors are diagnosed. `tests.test_webapp.BrowserOpenerTests` covers argv and failure behavior. |
@@ -109,7 +109,7 @@ repository. Neither tool belongs in `[project].dependencies`, the wheel, or
 the installed CLI import path.
 
 **[SPEC] Gradual type checking (2026-12-12).** CI's `typecheck` job runs mypy
-2.4.1 (hash-locked in `requirements-typecheck.txt`) on `skillsmgr` at Python
+2.4.1 (hash-locked in `requirements-typecheck.txt`) on `sneck` at Python
 3.11 through `tools/typecheck.py`. `typecheck-baseline.json` records each file's
 error count when the ratchet started: 253 errors in 60 of 122 files.
 The last ones were cleared on 2026-12-17 and the baseline is empty. A file
@@ -123,7 +123,7 @@ maintainer decision.
 **[SPEC] CodeQL and OpenSSF Scorecard (2026-12-11).** `codeql.yml` runs
 CodeQL on Python, JavaScript and the workflow files on every push to `main`,
 on pull requests and weekly. It skips the vendored browser libraries under
-`skillsmgr/webui/static/vendor` (`.github/codeql/codeql-config.yml`), because
+`sneck/webui/static/vendor` (`.github/codeql/codeql-config.yml`), because
 their pinned upstream bytes cannot be fixed here. `scorecard.yml` runs OpenSSF
 Scorecard weekly and on pushes to `main`, keeps the SARIF report for 30 days
 and publishes the score. Both send findings to the repository's Security tab

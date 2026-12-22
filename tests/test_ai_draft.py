@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_draft
-from skillsmgr.atomic_io import register_lock_root
+from sneck import ai, ai_draft
+from sneck.atomic_io import register_lock_root
 from test_ai_features import FakeProvider
 
 
@@ -187,7 +187,7 @@ class DraftTests(unittest.TestCase):
     def test_http_route_estimate(self):
         import urllib.request
         from smoke_fixtures import start_server, stop_server
-        from skillsmgr.store import Store
+        from sneck.store import Store
         server, thread = start_server(Store(self.root))
         try:
             body = json.dumps({'scope': 'agents', 'brief': 'Build reports', 'estimate': True}).encode()

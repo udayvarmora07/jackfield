@@ -11,8 +11,8 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import quote
 
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 from smoke_fixtures import start_server_thread
 
 

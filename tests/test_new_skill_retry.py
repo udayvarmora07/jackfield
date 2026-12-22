@@ -17,11 +17,11 @@ class NewSkillRetryTests(unittest.TestCase):
 const fs = require('fs'), vm = require('vm');
 let component, reply, calls = [];
 const ctx = {window: {
-  Jackfield: {register(fn) { fn({component(name, value) { component = value; }}); }},
+  Sneck: {register(fn) { fn({component(name, value) { component = value; }}); }},
   SkillManagerDomain: {enc: encodeURIComponent, api: async (url, opts) => { calls.push({url, opts}); return reply; }},
   SkillsV2Model: {validName: () => true, shortPath: v => v, stripFrontmatter: v => v},
 }, document: {activeElement: null}, console};
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/screen-new.js', 'utf8'), ctx);
+vm.runInNewContext(fs.readFileSync('sneck/webui/screen-new.js', 'utf8'), ctx);
 function mount() {
   const h = Object.assign(component.data(), {agents: [{id:'codex', path:'/new'}],
     scopes: [{id:'codex', path:'/new'}], records: [], loading:false, inventoryError:'',
@@ -60,14 +60,14 @@ function mount() {
 const fs = require('fs'), vm = require('vm');
 let component, calls = [], pendingRead = null, readReply = {path:"/old", occupied:false};
 const ctx = {window: {
-  Jackfield: {register(fn) { fn({component(name, value) { component = value; }}); }},
+  Sneck: {register(fn) { fn({component(name, value) { component = value; }}); }},
   SkillManagerDomain: {enc: encodeURIComponent, api: async (url, opts) => {
     calls.push({url, opts});
     return url.includes('view=create-place') ? (pendingRead || readReply) : {name:'sample'};
   }},
   SkillsV2Model: {validName: () => true, homePath: v => v, stripFrontmatter: v => v, textLength: v => v.length, MAX_DESCRIPTION:1024},
 }, document: {activeElement: null}, console};
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/screen-new.js', 'utf8'), ctx);
+vm.runInNewContext(fs.readFileSync('sneck/webui/screen-new.js', 'utf8'), ctx);
 function mount() {
   const h = Object.assign(component.data(), {agents:[{id:'gone',path:'/old'},{id:'other',path:'/other'}],
     scopes:[{id:'gone',path:'/old'},{id:'other',path:'/other'}], records:[], loading:false, inventoryError:'',

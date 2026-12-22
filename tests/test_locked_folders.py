@@ -9,7 +9,7 @@ import json
 import os
 import unittest
 
-from skillsmgr import scopes
+from sneck import scopes
 from tests.test_effective_explain_contracts import ExplainCase, skill
 
 LOCKABLE = unittest.skipUnless(

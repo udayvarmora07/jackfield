@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WEBUI = ROOT / "skillsmgr" / "webui"
+WEBUI = ROOT / "sneck" / "webui"
 NODE = shutil.which("node") is not None
 
 HARNESS = r"""
@@ -33,7 +33,7 @@ const ctx={window:{},console,Intl,URLSearchParams,location:{hash:''},
   navigator:{clipboard:{writeText:async(text)=>{clipboard.push(text)}}}};
 ctx.window.window=ctx.window;
 ctx.window.SkillManagerDomain=Domain;
-ctx.window.Jackfield={register(fn){fn({component(name,def){components[name]=def}})}};
+ctx.window.Sneck={register(fn){fn({component(name,def){components[name]=def}})}};
 vm.createContext(ctx);
 for(const file of ['model.js','screen-rules-to-skills.js']) vm.runInContext(fs.readFileSync(webui+'/'+file,'utf8'),ctx);
 
@@ -103,11 +103,11 @@ class RegistrationTests(unittest.TestCase):
 const fs=require('fs'),vm=require('vm');
 const ctx={window:{},URLSearchParams,location:{hash:''},history:{state:null,replaceState(){}}};
 vm.createContext(ctx);
-ctx.window.Jackfield={};ctx.window.SkillManagerDomain={};
-vm.runInContext(fs.readFileSync('skillsmgr/webui/model.js','utf8'),ctx);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/router.js','utf8'),ctx);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/palette.js','utf8'),ctx);
-const M=ctx.window.SkillsV2Model,R=ctx.window.Jackfield.router,P=ctx.window.Jackfield.palette;
+ctx.window.Sneck={};ctx.window.SkillManagerDomain={};
+vm.runInContext(fs.readFileSync('sneck/webui/model.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('sneck/webui/router.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('sneck/webui/palette.js','utf8'),ctx);
+const M=ctx.window.SkillsV2Model,R=ctx.window.Sneck.router,P=ctx.window.Sneck.palette;
 const hit=P.search('move rules',[],()=>'',M.toolItems,()=>true).flatMap(g=>g.items).filter(i=>i.path==='#/advanced/rules-to-skills');
 console.log(JSON.stringify({route:R.parseRoute('#/advanced/rules-to-skills'),href:R.toolHref('rules-to-skills'),
   title:R.title(R.parseRoute('#/advanced/rules-to-skills')),hit}));
@@ -126,10 +126,10 @@ console.log(JSON.stringify({route:R.parseRoute('#/advanced/rules-to-skills'),hre
         lctx.window.SkillManagerDomain={api:async()=>[],post:async()=>{},batchPlan:async()=>{}};
         lctx.window.SkillsV2Model={};
         vm.createContext(lctx);
-        for(const file of ['state.js','lazy.js']) vm.runInContext(fs.readFileSync('skillsmgr/webui/'+file,'utf8'),lctx);
-        const lazy=lctx.window.Jackfield.lazy;
+        for(const file of ['state.js','lazy.js']) vm.runInContext(fs.readFileSync('sneck/webui/'+file,'utf8'),lctx);
+        const lazy=lctx.window.Sneck.lazy;
         const registered=[];
-        lctx.window.Jackfield.install({component:(name)=>registered.push(name)});
+        lctx.window.Sneck.install({component:(name)=>registered.push(name)});
         return {scripts:lazy.scripts,registered};
         """)
         self.assertEqual(out["scripts"].get("screen-rules-to-skills.js"), ["jf-rules-to-skills-screen"])
@@ -452,10 +452,10 @@ const ctx={window:{},Vue:{markRaw:x=>x},console,document:{addEventListener(){},q
 ctx.window.window=ctx.window;
 ctx.window.SkillManagerDomain={api:async()=>({})};
 ctx.window.SkillsV2Model=new Proxy({},{get:()=>()=>{}});
-ctx.window.JackfieldPrefs={get:()=>''};
-ctx.window.Jackfield={router:{go:(h)=>gone.push(h),current:()=>({}),replace(){},toolHref(){return ''}},feature:(def)=>{feature=def}};
+ctx.window.SneckPrefs={get:()=>''};
+ctx.window.Sneck={router:{go:(h)=>gone.push(h),current:()=>({}),replace(){},toolHref(){return ''}},feature:(def)=>{feature=def}};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/shell.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('sneck/webui/shell.js','utf8'),ctx);
 """
 
     def run_shell(self, body: str):
@@ -490,10 +490,10 @@ vm.runInContext(fs.readFileSync('skillsmgr/webui/shell.js','utf8'),ctx);
         self.assertEqual(out, {"kept": True, "left": False})
 
     def test_the_unfinished_mark_is_the_one_the_server_writes(self):
-        from skillsmgr import rule_sections
+        from sneck import rule_sections
         text = "## Release\n1. Tag.\n"
         draft = rule_sections.build_draft(text, rule_sections.split_sections(text)[0])
-        source = (ROOT / "skillsmgr/webui/screen-new.js").read_text(encoding="utf-8")
+        source = (ROOT / "sneck/webui/screen-new.js").read_text(encoding="utf-8")
         mark = re.search(r'const UNFINISHED = "([^"]+)"', source).group(1)
         self.assertIn(mark, draft["description"])
 
@@ -501,11 +501,11 @@ vm.runInContext(fs.readFileSync('skillsmgr/webui/shell.js','utf8'),ctx);
         script = r"""
 const fs=require('fs'),vm=require('vm');
 let component;
-const ctx={window:{Jackfield:{register(fn){fn({component(name,value){component=value}})},router:{go(){}}},
+const ctx={window:{Sneck:{register(fn){fn({component(name,value){component=value}})},router:{go(){}}},
   SkillManagerDomain:{enc:encodeURIComponent,api:async()=>({templates:[]})},
   SkillsV2Model:{validName:()=>true,shortPath:v=>v,homePath:v=>v,stripFrontmatter:v=>v,textLength:v=>v.length,MAX_DESCRIPTION:1024,MAX_NAME:64,NAME_RE:/^[a-z0-9-]+$/}},
   document:{activeElement:null},console};
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/screen-new.js','utf8'),ctx);
+vm.runInNewContext(fs.readFileSync('sneck/webui/screen-new.js','utf8'),ctx);
 function mount(handoff){
   const emitted=[],focused=[];
   const h=Object.assign(component.data(),{agents:[{id:'codex',path:'/n'}],scopes:[{id:'codex',path:'/n'}],records:[],loading:false,

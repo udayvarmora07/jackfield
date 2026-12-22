@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from skillsmgr.bundles import BundleError, bundle_digest, canonical_manifest, sign_manifest, verify_manifest
+from sneck.bundles import BundleError, bundle_digest, canonical_manifest, sign_manifest, verify_manifest
 
 
 class BundleContracts(unittest.TestCase):

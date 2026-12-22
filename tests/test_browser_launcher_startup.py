@@ -40,8 +40,8 @@ class BrowserLauncherStartupTests(unittest.TestCase):
                     return stream.write(text)
 
             with mock.patch.dict(os.environ, {"BROWSER_TEST_ROOT": str(root)}), \
-                 mock.patch("skillsmgr.store.Store"), \
-                 mock.patch("skillsmgr.webapp.WebAppServer", return_value=server), \
+                 mock.patch("sneck.store.Store"), \
+                 mock.patch("sneck.webapp.WebAppServer", return_value=server), \
                  mock.patch.object(Path, "write_text", autospec=True, side_effect=observe_write):
                 exec(server_program(launcher), {})
             self.assertEqual(started_urls, ["http://127.0.0.1:12345"])

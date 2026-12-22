@@ -17,10 +17,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import install, registry
-from skillsmgr.source_lock import source_lock_status
-from skillsmgr.store import Store, StoreError
-from skillsmgr.web_upload import upload_folder
+from sneck import install, registry
+from sneck.source_lock import source_lock_status
+from sneck.store import Store, StoreError
+from sneck.web_upload import upload_folder
 
 PROVENANCE = ".skillsmgr-provenance.json"
 LOCK = ".skillsmgr-source-lock.json"
@@ -152,7 +152,7 @@ class IntakeStripsSidecars(unittest.TestCase):
     def test_registry_install_is_undone_when_provenance_cannot_be_recorded(self) -> None:
         client = mock.Mock()
         client.fetch.return_value = _snapshot()
-        with mock.patch("skillsmgr.install.registry_client", return_value=client):
+        with mock.patch("sneck.install.registry_client", return_value=client):
             review = install.prepare_registry_review(
                 self.store, "owner/repo/demo", expected_hash=None, allow_stale=False
             )

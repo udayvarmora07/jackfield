@@ -1,4 +1,4 @@
-"""Contracts for the optional SkillSpector hook (``skillsmgr.external_scan``).
+"""Contracts for the optional SkillSpector hook (``sneck.external_scan``).
 
 A fake ``skillspector`` program is placed on a private PATH. Its behaviour is
 read from a ``mode`` file beside it, because the hook deliberately runs the tool
@@ -24,10 +24,10 @@ import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from skillsmgr import context
-from skillsmgr import cli, external_scan, source_update
-from skillsmgr.webapp import WebAppServer
-from skillsmgr.store import Store, StoreError
+from sneck import context
+from sneck import cli, external_scan, source_update
+from sneck.webapp import WebAppServer
+from sneck.store import Store, StoreError
 
 FAKE = textwrap.dedent(
     """\
@@ -93,7 +93,7 @@ FAKE = textwrap.dedent(
 )
 class _FakeScannerCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="skillsmgr-extscan-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="sneck-extscan-"))
         self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp, ignore_errors=True))
         self.bin = self.tmp / "bin"
         self.bin.mkdir(mode=0o700)
@@ -287,7 +287,7 @@ class ExternalScanFlowTests(_FakeScannerCase):
 
         fake = mock.Mock()
         fake.fetch.return_value = _snapshot()
-        with mock.patch("skillsmgr.install.registry_client", return_value=fake):
+        with mock.patch("sneck.install.registry_client", return_value=fake):
             code, out, _ = self.invoke(["install", "--fetch", "owner/repo/demo",
                                         "--external-scan-llm", "--json"])
             self.assertEqual(code, cli.EXIT_OK, out)
@@ -319,7 +319,7 @@ class ExternalScanFlowTests(_FakeScannerCase):
 
             fake = mock.Mock()
             fake.fetch.return_value = _snapshot()
-            with mock.patch("skillsmgr.install.registry_client", return_value=fake):
+            with mock.patch("sneck.install.registry_client", return_value=fake):
                 status, body = post({"fetch": True, "source": "owner/repo/demo", "external_scan": "yes"})
                 self.assertEqual(status, 400)
                 self.assertIn("external_scan", body["error"])

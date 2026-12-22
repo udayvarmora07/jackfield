@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr.frontmatter import dump_frontmatter
-from skillsmgr.validator import validate_skill
+from sneck.frontmatter import dump_frontmatter
+from sneck.validator import validate_skill
 
 
 class ValidatorDirectoryNameTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-# Progress Log — Skills Manager
+# Progress Log — Sneck
 
 **Version 0.8.6**
 
@@ -6,6 +6,38 @@
 Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-17.md;
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
+
+## 2026-12-22: Intermittent browser-suite timeout fixed
+
+**[SPEC]** "Trash & backups restores an exact agent folder" sometimes waited
+30 s for three reads. A test-helper fault, not a product fault: the old page can
+start reads after the new page's response arrives and before the browser
+switches documents, and Chrome reports no outcome for them. The new page's own
+reads finished and it showed its data. `tools/e2e_v2/settle.cjs` now also
+forgets pending reads once at that switch, matched by address so hash changes do
+not count. Repeating the steps, the old helper hung twice (rounds 3 and 27);
+the fixed one ran 193 rounds. `tests/test_browser_suite_settle.py` fails without
+the fix.
+
+## 2026-12-22: The name `sneck` everywhere
+
+**[SPEC]** The owner settled the release name: `sneck`. The PyPI project is
+`sneck`, the import package and folder are `sneck` (no `skillsmgr` shim), the
+web page globals and browser storage keys use Sneck names (old keys are moved
+once), and project links point to `github.com/udayvarmora07/sneck`. Both
+installers replace an existing `skill-control-plane` install; their private
+folder is `sneck-app`, because `<base>/sneck` holds the library. The upgrade
+check still installs the published 1.0.2 as `skill-control-plane` / `skillsmgr`.
+
+**[NOTE]** Kept on purpose: the old data folders and variables; the `jackfield`
+and `skills-mgr` commands; the archive `app` value `skills-mgr`; on-disk names
+(`skills-manager.db`, `.skillsmgr-*` sidecars, locks and leftovers,
+`.jackfield-edit*` staging, installer marker files); the `--json` consumer value
+`skills-manager`; past records and design artifacts.
+
+**[NOTE]** Before this code is pushed: rename the GitHub repository to `sneck`
+and publish `sneck` on PyPI before `main` carries the new installers
+(`branding/sneck/RELEASE-STEPS.md`). Nothing is committed or published.
 
 ## 2026-12-22: Recovery when the settings file changed
 

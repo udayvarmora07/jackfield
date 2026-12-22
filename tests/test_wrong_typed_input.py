@@ -11,12 +11,12 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from skillsmgr import ai, ai_budget, ai_explain, ai_port, ai_settings, ai_transport, conflicts, evals, source_update, tracking
-from skillsmgr import backup_sync, registry, registry_provenance, review_artifacts, sidecar_binding, source_lock
-from skillsmgr.ai_errors import AiError
-from skillsmgr.catalog import CatalogError, update_tags
-from skillsmgr.registry import RegistryError
-from skillsmgr.store import Store
+from sneck import ai, ai_budget, ai_explain, ai_port, ai_settings, ai_transport, conflicts, evals, source_update, tracking
+from sneck import backup_sync, registry, registry_provenance, review_artifacts, sidecar_binding, source_lock
+from sneck.ai_errors import AiError
+from sneck.catalog import CatalogError, update_tags
+from sneck.registry import RegistryError
+from sneck.store import Store
 
 #: Deeper than the JSON reader can follow.
 TOO_DEEP = "[" * 100_000
@@ -222,7 +222,7 @@ class EveryJsonReadTests(unittest.TestCase):
             yield function, node.lineno, caught
 
     def test_too_deep_nesting_is_handled_wherever_json_is_read(self):
-        package = Path(__file__).resolve().parents[1] / "skillsmgr"
+        package = Path(__file__).resolve().parents[1] / "sneck"
         missing = [f"{path.name}:{line} in {function}"
                    for path in sorted(package.rglob("*.py"))
                    for function, line, caught in self.reads(ast.parse(path.read_text(encoding="utf-8")))

@@ -17,8 +17,8 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from skillsmgr import ai, ai_ledger, ai_routing, ai_transport
-from skillsmgr.atomic_io import register_lock_root
+from sneck import ai, ai_ledger, ai_routing, ai_transport
+from sneck.atomic_io import register_lock_root
 
 SECRET = "sk-test-0123456789abcdefSECRET"
 

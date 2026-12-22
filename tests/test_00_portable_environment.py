@@ -11,7 +11,7 @@ module directly bypasses it; on macOS or Windows run through discovery.
    symlinked staging ancestors and reports resolved paths, so a test that builds
    fixtures under an unresolved temp directory and compares paths textually
    fails for a reason unrelated to the code under test.  The product itself is
-   covered separately: ``skillsmgr.path_safety.canonical_mkdtemp`` exists so
+   covered separately: ``sneck.path_safety.canonical_mkdtemp`` exists so
    real uploads and registry fetches do not trip on the same symlink.
 
 2. **POSIX newlines from ``Path.write_text``.**  On Windows ``write_text``
@@ -56,10 +56,10 @@ tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 for _name in ("SNECK_DATA", "JACKFIELD_DATA"):
     os.environ.pop(_name, None)
 
-from skillsmgr import scopes as _scopes  # noqa: E402  (after the env reset)
+from sneck import scopes as _scopes  # noqa: E402  (after the env reset)
 
 _CHECKOUT = os.path.realpath(Path(__file__).resolve().parent.parent)
-_EMPTY_PROJECT = Path(tempfile.mkdtemp(prefix="jackfield-suite-project-"))
+_EMPTY_PROJECT = Path(tempfile.mkdtemp(prefix="sneck-suite-project-"))
 atexit.register(shutil.rmtree, _EMPTY_PROJECT, True)
 _original_cwd = _scopes.working_directory
 

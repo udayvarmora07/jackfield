@@ -25,8 +25,8 @@ from threading import Thread
 from urllib.request import urlopen
 
 from smoke_fixtures import start_server_thread, stop_server
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 try:
     import resource
@@ -315,7 +315,7 @@ def _peak_rss_bytes() -> int | None:
 
 
 def _run_inventory_size(size: int, samples: int, timeout_s: int, deadline: float) -> dict:
-    workspace = Path(tempfile.mkdtemp(prefix=f"skillsmgr-inventory-{size}-"))
+    workspace = Path(tempfile.mkdtemp(prefix=f"sneck-inventory-{size}-"))
     original_environment = {key: os.environ.get(key) for key in ("HOME", "XDG_DATA_HOME", "SNECK_DATA", "JACKFIELD_DATA", "SKILLS_MANAGER_DATA")}
     try:
         os.environ["HOME"] = str(workspace / "home")
@@ -450,7 +450,7 @@ def _get_json(url: str, timeout: int = 15) -> tuple[dict | list, float]:
 
 def run_fixture(kind: str) -> dict:
     original_home = os.environ.get("HOME")
-    workspace = Path(tempfile.mkdtemp(prefix=f"skillsmgr-baseline-{kind}-"))
+    workspace = Path(tempfile.mkdtemp(prefix=f"sneck-baseline-{kind}-"))
     server = None
     thread = None
     try:

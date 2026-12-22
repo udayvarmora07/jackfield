@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import backup_sync
+from sneck import backup_sync
 
 
 # Declared literally rather than read from the module under test: a test that

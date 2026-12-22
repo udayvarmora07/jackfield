@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gradual type checking for ``skillsmgr`` with a per-file ratchet.
+"""Gradual type checking for ``sneck`` with a per-file ratchet.
 
     python3 tools/typecheck.py            # check against typecheck-baseline.json
     python3 tools/typecheck.py --update   # record files that now have fewer errors
@@ -27,7 +27,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "typecheck-baseline.json"
-TARGET = "skillsmgr"
+TARGET = "sneck"
 PYTHON_FLOOR = "3.11"
 _ERROR_RE = re.compile(r"^(?P<path>[^:\n]+\.py):\d+(?::\d+)?: error: ")
 

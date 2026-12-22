@@ -13,8 +13,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from skillsmgr.store import Store, StoreError
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store, StoreError
+from sneck.webapp import WebAppServer
 
 
 def _has_ipv6_loopback() -> bool:

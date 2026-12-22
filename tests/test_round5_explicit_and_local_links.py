@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import hygiene, loader, native_state, validator
+from sneck import hygiene, loader, native_state, validator
 
 DOC = "---\nname: {n}\ndescription: {d}\n---\n{b}\n"
 
@@ -191,7 +191,7 @@ class CodexExplicitCliTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_render
+        from sneck import cli_render
 
         section = {
             "status": "unknown", "listed_skills": 3, "listing_tokens_estimate": 123,
@@ -211,7 +211,7 @@ class CodexExplicitCliTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_render
+        from sneck import cli_render
 
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
@@ -227,7 +227,7 @@ class CodexExplicitCliTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_render
+        from sneck import cli_render
 
         section = {"status": "no_instances", "explicit_only": {
             "names": [f"q{i}\x1b[2K" for i in range(7)], "total": 9, "omitted": 2}}

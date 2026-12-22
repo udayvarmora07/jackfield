@@ -23,7 +23,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import hygiene, hygiene_plugins, loader
+from sneck import hygiene, hygiene_plugins, loader
 
 DOC = "---\nname: {n}\ndescription: Use when {n}.\n{extra}---\nBody\n"
 
@@ -111,7 +111,7 @@ class HostileManifestTests(_Fixture):
         self.assertEqual(self.report(root, "claude-code")["skills_dir_plugins"]["total"], 0)
 
     def test_an_unresolvable_home_degrades_instead_of_raising(self):
-        with patch("skillsmgr.paths.home_dir", side_effect=RuntimeError("no home")):
+        with patch("sneck.paths.home_dir", side_effect=RuntimeError("no home")):
             section = hygiene_plugins.skills_dir_plugins_section("claude-code", None, [])
         self.assertEqual(section["state"], "unavailable")
 
@@ -142,7 +142,7 @@ class SkillsDirPluginSectionTests(_Fixture):
         self.assertEqual(self.report(root, "agents")["skills_dir_plugins"]["state"], "unavailable")
 
     def test_terminal_line_is_silent_without_plugins(self):
-        from skillsmgr import cli_render
+        from sneck import cli_render
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cli_render.render_skills_dir_plugins_text({"state": "observed", "total": 0, "plugins": []})

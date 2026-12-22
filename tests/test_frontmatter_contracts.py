@@ -2,7 +2,7 @@
 
 import unittest
 
-from skillsmgr.frontmatter import (
+from sneck.frontmatter import (
     FrontmatterError,
     MAX_COLLECTION_ITEMS,
     MAX_DOCUMENT_CHARS,

@@ -13,7 +13,7 @@ from unittest import mock
 
 import browser_harness
 import desktop_launcher
-from skillsmgr.launcher_security import trusted_executable
+from sneck.launcher_security import trusted_executable
 
 
 ROOT = Path(__file__).resolve().parent.parent

@@ -7,8 +7,8 @@ import subprocess
 import sys
 import unittest
 
-from skillsmgr.authoring import authoring_hint_findings
-from skillsmgr.hygiene import hygiene_report
+from sneck.authoring import authoring_hint_findings
+from sneck.hygiene import hygiene_report
 
 
 class AuthoringHintTests(unittest.TestCase):
@@ -57,7 +57,7 @@ See [details](references/setup.md).
     def test_many_blank_lines_do_not_make_example_detection_pathological(self):
         # A regex with a leading \s* rescans the newline run from every line start.
         code = (
-            "from skillsmgr.authoring import authoring_hint_findings; "
+            "from sneck.authoring import authoring_hint_findings; "
             "assert authoring_hint_findings([{'name': 'blank', 'body': '\\n' * 180000 + 'ordinary'}])"
         )
         subprocess.run([sys.executable, "-c", code], check=True, timeout=5)

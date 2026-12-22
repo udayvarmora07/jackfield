@@ -19,12 +19,12 @@ from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr.frontmatter import dump_frontmatter, parse_frontmatter
-from skillsmgr.loader import load_skill
-from skillsmgr.scopes import known_scopes
-from skillsmgr.search import rank_results
-from skillsmgr import atomic_io, context, scopes, store as store_module
-from skillsmgr.store import (
+from sneck.frontmatter import dump_frontmatter, parse_frontmatter
+from sneck.loader import load_skill
+from sneck.scopes import known_scopes
+from sneck.search import rank_results
+from sneck import atomic_io, context, scopes, store as store_module
+from sneck.store import (
     SkillNotFound,
     Store,
     StoreError,
@@ -33,7 +33,7 @@ from skillsmgr.store import (
     read_snapshot,
     write_snapshot,
 )
-from skillsmgr.validator import description_score, validate_skill, validate_text
+from sneck.validator import description_score, validate_skill, validate_text
 
 
 def _skill_body(name="demo", description="Demo skill"):
@@ -134,7 +134,7 @@ class TestEditToggle(IsolatedStoreTestCase):
         self.store.create("demo", "Demo skill", body="Original body")
         original = (self.store.skills_dir / "demo" / "SKILL.md").read_text(encoding="utf-8")
 
-        with mock.patch("skillsmgr.store.os.replace", side_effect=OSError("replace failed")):
+        with mock.patch("sneck.store.os.replace", side_effect=OSError("replace failed")):
             with self.assertRaises(StoreError):
                 self.store.edit("demo", description="Changed")
 
@@ -213,7 +213,7 @@ class TestEditToggle(IsolatedStoreTestCase):
             finally:
                 removed.set()
 
-        with mock.patch("skillsmgr.store.shutil.copytree", side_effect=paused_copytree):
+        with mock.patch("sneck.store.shutil.copytree", side_effect=paused_copytree):
             adder = threading.Thread(target=add)
             adder.start()
             self.assertTrue(copying.wait(timeout=10))
@@ -234,7 +234,7 @@ class TestEditToggle(IsolatedStoreTestCase):
         source.mkdir(parents=True)
         (source / "SKILL.md").write_text(_skill_body("staged"), encoding="utf-8")
 
-        with mock.patch("skillsmgr.store.os.replace", side_effect=OSError("replace failed")):
+        with mock.patch("sneck.store.os.replace", side_effect=OSError("replace failed")):
             with self.assertRaises(StoreError) as ctx:
                 self.store.add(source, name="staged")
         self.assertIn("could not install skill 'staged'", str(ctx.exception))
@@ -263,7 +263,7 @@ class TestAddTransactions(IsolatedStoreTestCase):
         self.assertEqual(list(self.store.skills_dir.iterdir()), [])
 
     def test_publish_failure_rolls_back_index_and_history(self):
-        with mock.patch("skillsmgr.store.os.replace", side_effect=OSError("publish failed")):
+        with mock.patch("sneck.store.os.replace", side_effect=OSError("publish failed")):
             with self.assertRaisesRegex(StoreError, "publish failed"):
                 self.store.add(self.source, name="demo")
         self.assertTrue((self.source / "SKILL.md").is_file())
@@ -313,7 +313,7 @@ class TestTrash(IsolatedStoreTestCase):
         self.store.remove("demo")
         source = next(p for p in self.store.trash_dir.iterdir() if p.is_dir())
 
-        with mock.patch("skillsmgr.atomic_io.rename_new_directory", side_effect=FileNotFoundError("gone")):
+        with mock.patch("sneck.atomic_io.rename_new_directory", side_effect=FileNotFoundError("gone")):
             with self.assertRaises(StoreError) as ctx:
                 self.store.restore("demo")
         self.assertIn("cannot restore 'demo'", str(ctx.exception))
@@ -347,7 +347,7 @@ class TestTrash(IsolatedStoreTestCase):
             outcome["purged"] = self.store.purge_trash()["purged"]
             purged.set()
 
-        with mock.patch("skillsmgr.atomic_io.rename_new_directory", side_effect=paused_rename):
+        with mock.patch("sneck.atomic_io.rename_new_directory", side_effect=paused_rename):
             restorer = threading.Thread(target=self.store.restore, args=("demo",))
             restorer.start()
             self.assertTrue(moving.wait(timeout=10))
@@ -474,7 +474,7 @@ class TestSnapshots(IsolatedStoreTestCase):
     def test_snapshot_retention_keeps_newest_five(self):
         self.store.create("demo", "Original", body="old")
         seconds = [f"2026-09-08_00-00-{i:02d}Z" for i in range(7)]
-        with mock.patch("skillsmgr.snapshots.stamp", side_effect=seconds):
+        with mock.patch("sneck.snapshots.stamp", side_effect=seconds):
             for i in range(7):
                 self.store.edit("demo", body=f"body-{i}")
         kept = [
@@ -490,7 +490,7 @@ class TestSnapshots(IsolatedStoreTestCase):
 
     def test_snapshots_written_within_one_second_stay_in_write_order(self):
         self.store.create("demo", "Original", body="body-0")
-        with mock.patch("skillsmgr.snapshots.stamp", return_value="2026-09-08_00-00-00Z"):
+        with mock.patch("sneck.snapshots.stamp", return_value="2026-09-08_00-00-00Z"):
             for i in range(1, 13):
                 self.store.edit("demo", body=f"body-{i}")
                 newest = list_snapshots(self.store.data_dir, "global", "demo")[0]

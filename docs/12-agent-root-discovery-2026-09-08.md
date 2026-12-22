@@ -172,7 +172,7 @@ approximations, not the documented discovery sets. Correcting them (e.g. adding
 `.agents/` project walks, `/etc/codex/skills`, extras) changes user-visible scope
 semantics and still needs the approval-gated `ConsumerRootBinding` runtime work.
 The read-only half **shipped 2026-09-11** as `doctor --explain CONSUMER
-[--project DIR] [--skill NAME]` (`skillsmgr/effective.py`, also
+[--project DIR] [--skill NAME]` (`sneck/effective.py`, also
 `GET /api/doctor?explain=…`): it derives the winner per consumer at read time
 from the rows recorded above, persists nothing, and reports a *separate* read
 surface rather than changing the facade. Correction of the adapters themselves
@@ -188,7 +188,7 @@ consumer's precedence algorithm; `effective_state` is therefore reported as
 first deterministic discovered instance for recursive roots.
 
 One surface is deliberately narrower and stronger than that: `effective.explain`
-(`skillsmgr/effective.py`) *does* apply a precedence rule — but only for the
+(`sneck/effective.py`) *does* apply a precedence rule — but only for the
 consumers with a recorded row in this document's table above, only for one
 `(consumer, project, skill)` triple, only at read time, and it returns
 `undocumented-precedence` for `cursor`, `copilot` and `devin` (whose same-name

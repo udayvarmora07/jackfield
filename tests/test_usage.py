@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import usage, usage_parsers
+from sneck import usage, usage_parsers
 
 
 def _line(obj: dict) -> bytes:

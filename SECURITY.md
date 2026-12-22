@@ -10,7 +10,7 @@
 ## Reporting a vulnerability
 
 **Do not open a public issue for security reports.** Use
-[private vulnerability reporting](https://github.com/udayvarmora07/jackfield/security/advisories/new)
+[private vulnerability reporting](https://github.com/udayvarmora07/sneck/security/advisories/new)
 (or email the maintainer) with:
 
 - What you found and where (file + line if possible).
@@ -65,7 +65,7 @@ destination, while partial success is explicitly returned as imported/skipped.
 The dev-only `browser_harness.py` keeps Chrome's renderer sandbox enabled and
 binds its temporary DevTools endpoint explicitly to `127.0.0.1` on an
 OS-selected ephemeral port. `browser_harness.py` and the optional
-`desktop_launcher.py` share `skillsmgr.launcher_security.trusted_executable()`:
+`desktop_launcher.py` share `sneck.launcher_security.trusted_executable()`:
 unsafe PATH matches are skipped, and POSIX executable files and parent
 directories must pass ownership and write-permission checks. The CDP endpoint
 is an intentionally local, unauthenticated developer seam; it is not exposed

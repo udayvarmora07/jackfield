@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 import desktop_launcher as launcher
-from skillsmgr import cli
+from sneck import cli
 
 
 class PureHelperTests(unittest.TestCase):
@@ -191,13 +191,13 @@ class UnbundledBoundaryTests(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom) and node.module:
                 imported.add(node.module.split(".")[0])
         third_party = {name for name in imported if name not in sys.stdlib_module_names}
-        # ``skillsmgr`` is the product itself, imported lazily inside run().
-        self.assertEqual(third_party, {"skillsmgr"}, sorted(third_party))
+        # ``sneck`` is the product itself, imported lazily inside run().
+        self.assertEqual(third_party, {"sneck"}, sorted(third_party))
 
     def test_launcher_is_not_packaged(self):
         self.assertEqual(
             self.pyproject()["tool"]["setuptools"]["packages"]["find"]["include"],
-            ["skillsmgr*"],
+            ["sneck*"],
             "the launcher must stay outside the wheel (issue #9 verdict)",
         )
 
@@ -205,7 +205,7 @@ class UnbundledBoundaryTests(unittest.TestCase):
         # `sneck` and its earlier names `jackfield` and `skills-mgr` are one CLI entry point.
         self.assertEqual(
             self.pyproject()["project"]["scripts"],
-            {"sneck": "skillsmgr.cli:main", "jackfield": "skillsmgr.cli:main", "skills-mgr": "skillsmgr.cli:main"},
+            {"sneck": "sneck.cli:main", "jackfield": "sneck.cli:main", "skills-mgr": "sneck.cli:main"},
             "no new console entry point: `sneck webui` remains canonical",
         )
 
@@ -216,7 +216,7 @@ class UnbundledBoundaryTests(unittest.TestCase):
 
     def test_no_webview_dependency_or_import_exists(self):
         root = Path(launcher.__file__).parent
-        for path in sorted((root / "skillsmgr").glob("*.py")):
+        for path in sorted((root / "sneck").glob("*.py")):
             text = path.read_text(encoding="utf-8")
             with self.subTest(module=path.name):
                 self.assertNotIn("import webview", text)

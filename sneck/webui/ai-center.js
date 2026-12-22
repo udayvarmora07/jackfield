@@ -1,0 +1,1264 @@
+/* AI assist pages (docs/39). Bring your own key; every model answer is shown as
+ * text and labelled as an estimate. Nothing here writes a skill except the
+ * explicit "Use this description" action, which goes through the ordinary
+ * PATCH edit route (snapshot + Undo in Recovery). */
+(function () {
+  const { api, enc, post, discardReview } = window.SkillManagerDomain;
+  const { savePromptSet, confirmedRequest } = window.SneckAi;
+  const scopeChoice = (s) => ({ id: s.id, label: s.id === "global" ? "Your library" : s.label || s.id });
+  const pct = (v) => (v == null ? "–" : Math.round(v * 100) + "%");
+  const HANDOFF = window.SneckPrefs.keys.aiTarget;
+  /* The connection fields, shared by Settings and the inline "Connect an AI service" form. They are never on screen together. */
+const CONNECT_FIELDS = `<div class="ai-conn" v-if="settings">
+            <div class="ai-fields">
+              <div class="ai-field"><label for="ai-prov">Provider</label>
+                <select id="ai-prov" class="field" v-model="form.provider" @change="pickProvider()"><option value="">Choose…</option><option v-for="p in settings.providers" :key="p.id" :value="p.id">{{ p.label }}</option></select></div>
+              <div class="ai-field" v-if="form.provider"><label for="ai-model">Model</label>
+                <input id="ai-model" class="field" v-model.trim="form.model" list="ai-models" autocomplete="off" spellcheck="false"><datalist id="ai-models"><option v-for="m in (provider && provider.suggested_models) || []" :key="m" :value="m"></option></datalist></div>
+              <div class="ai-field" v-if="form.provider"><label for="ai-base">Endpoint</label>
+                <input id="ai-base" class="field tp-mono" v-model.trim="form.base_url" autocomplete="off" spellcheck="false" aria-describedby="ai-base-v">
+                <small id="ai-base-v">Must be https, or http on this computer only.</small></div>
+              <div class="ai-field" v-if="form.provider && (!provider || provider.needs_key || form.provider==='custom')"><label for="ai-key">API key</label>
+                <input id="ai-key" class="field tp-mono" type="password" v-model="form.api_key" autocomplete="off" spellcheck="false" placeholder="Paste key" aria-describedby="ai-key-v">
+                <small id="ai-key-v"><template v-if="settings.key_source==='settings' && settings.provider===form.provider">A key ending {{ settings.key_hint }} is stored. {{ connectionEndpointChanged ? 'Saving a different endpoint removes it.' : 'Leave blank to keep it.' }}</template>
+                  <template v-else-if="settings.key_source && settings.key_source.startsWith('env:') && settings.provider===form.provider">Using {{ settings.key_source.slice(4) }} from the environment; it takes precedence.</template>
+                  <template v-else-if="provider && provider.env.length">Or set {{ provider.env.join(' / ') }} before starting the app, and leave this blank.</template></small></div>
+            </div>
+            <div class="ai-fields ai-caps">
+              <div class="ai-field"><label for="ai-run">Cap per run</label>
+                <input id="ai-run" class="field num" inputmode="numeric" autocomplete="off" :value="capText(form.max_run_tokens)" @change="form.max_run_tokens = capValue($event.target.value)" aria-describedby="ai-run-v">
+                <small id="ai-run-v">Input tokens one test may send. A run that would exceed it is refused before anything is sent.</small></div>
+              <div class="ai-field"><label for="ai-day">Cap per day</label>
+                <input id="ai-day" class="field num" inputmode="numeric" autocomplete="off" :value="capText(form.max_day_tokens)" @change="form.max_day_tokens = capValue($event.target.value)" aria-describedby="ai-day-v">
+                <small id="ai-day-v">Today so far: {{ fmt(usage && usage.input_tokens) }} input tokens in {{ fmt(usage && usage.calls) }} calls.</small></div>
+            </div>
+            <progress v-if="usage && settings.max_day_tokens" class="ai-meter" :max="settings.max_day_tokens" :value="usage.input_tokens || 0" aria-label="Today’s input tokens against the daily cap"></progress>
+          </div>`;
+
+/* Saved runs: a section of its own on the AI pages, a disclosure inside the AI service card in Settings. */
+const PAST_RUNS = `<div class="tp-acts"><p class="tp-fine">Latest 20 saved runs across AI tools.</p>
+          <button type="button" class="btn btn-line btn-sm" :disabled="historyBusy" @click="loadRuns()">Refresh past runs</button></div>
+        <p v-if="historyError" class="v2-tool-error" role="alert">{{ historyError }}</p>
+        <p v-if="historyBusy" class="tp-fine" role="status">Loading past runs…</p>
+        <p v-else-if="!pastRuns.length" class="tp-empty">No saved runs yet.</p>
+        <ul class="tp-rows"><li v-for="r in pastRuns" :key="r.run_id" class="v2-tool-row">
+          <span class="tp-row-main"><strong>{{ r.kind }}<span v-if="r.status==='disconnected'" class="pill off ai-partial">Partial run</span></strong><small>{{ [r.started, r.model, r.scope, r.name].filter(Boolean).join(', ') }}</small></span>
+          <button type="button" class="btn btn-line btn-sm" :disabled="historyBusy" :aria-label="'View run ' + r.run_id" @click="openRun(r.run_id)">View</button>
+        </li></ul>
+        <div v-if="pastRun" aria-live="polite"><h3>Saved run details</h3><p class="tp-fine">Saved model output, shown as text. Results are estimates.</p>
+          <pre class="ai-run-text tp-mono" tabindex="0" aria-label="Saved run details">{{ runText(pastRun) }}</pre></div>`;
+
+const LEAVES = `<ul class="tp-fine ai-list">
+            <li>Nothing, until you run a test. Each test shows exactly what it will send and its token estimate first.</li>
+            <li>The trigger test sends skill names, descriptions and test prompts. Improving a description also sends the start of that one skill's body.</li>
+            <li>A local provider (Ollama, LM Studio) keeps everything on this computer.</li>
+            <li>{{ settings ? settings.storage : '' }} It is never shown again, logged or exported.</li>
+          </ul>`;
+
+const NO_LOGIN = `<p class="ai-warn" role="note"><span><b>This app has no login.</b> It relies on listening only on this computer, so any program you run can reach it and could spend this key up to your caps. Keep the caps low.</span></p>`;
+
+const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's native skill-selection system or establish which skill it would actually load.";
+
+  /* Every panel that can send a request to the model, in one table. body(v,
+   * estimate, local) is the request; `estimate`/`result` name the fields that
+   * hold the preview and the answer; ready() gates both steps. Flags: plan
+   * (the send carries the preview's plan), keepLate (the answer is kept even
+   * if inputs changed while it ran), keepResult (starting a preview keeps the
+   * current result), keepEstimate (the preview stays after the send). settle()
+   * says what a preview response is; accept() filters the send response;
+   * discard() undoes server-side work for an answer thrown away; reset() drops
+   * the panel's results; done() runs after a kept answer. */
+  const estimateOnly = (r) => r.status === "estimate" && "estimate";
+  const dropReview = (v, result, owned) => { if (owned && result) v.cancelConciseReview(result); };
+  const PANELS = {
+    trigger: { page: "ai-trigger", url: "/api/ai/trigger-test", estimate: "estimate", result: "result", keepLate: true,
+      body: (v, est) => v.triggerBody(est), extraKey: (v) => (v.mode === "saved" ? v.savedPrompts : null),
+      reset: (v) => { v.result = null; }, done: (v) => v.load() },
+    evals: { page: "ai-evals", url: "/api/ai/evals", estimate: "evalEstimate", result: "evalResult", keepLate: true,
+      body: (v, est) => v.evalBody(est), reset: (v) => { v.evalResult = null; }, done: (v) => v.load() },
+    budget: { page: "ai-budget", url: "/api/ai/fit-budget", estimate: "budgetEstimate", result: "budget", keepLate: true,
+      body: (v, est) => v.budgetBody(est), reset: (v) => { v.budget = null; v.appliedNames = []; }, done: (v) => v.load() },
+    overlap: { page: "ai-overlap", url: "/api/ai/overlap-judge", estimate: "overlapEstimate", result: "overlap", keepLate: true,
+      body: (v, est) => v.overlapBody(est), reset: (v) => { v.overlap = null; }, done: (v) => v.load() },
+    improve: { page: "ai-improve", url: "/api/ai/improve-description", estimate: "improveEstimate", result: "improve", keepLate: true,
+      body: (v, est) => v.improveBody(est), reset: (v) => { v.improve = null; v.applied = ""; }, done: (v) => v.load() },
+    conflicts: { page: "ai-conflicts", url: "/api/ai/conflicts", estimate: "conflictsEstimate", result: "conflictsReport", keepLate: true, keepResult: true, plan: true,
+      body: (v, est) => v.conflictJudgeBody(est), reset: (v) => { v.conflictsReport = null; }, done: (v) => v.loadRuns() },
+    draft: { page: "ai-draft", url: "/api/ai/draft-skill", estimate: "draftEstimate", result: "draftResult", keepLate: true,
+      ready: (v) => !!(v.draftBrief.trim() && v.draftScope), body: (v, est) => v.draftBody(est), settle: estimateOnly,
+      accept: (r) => ["verified", "invalid", "unverified"].includes(r.status), reset: (v) => { v.draftResult = null; }, done: (v) => v.loadRuns() },
+    concise: { page: "ai-concise", url: "/api/ai/concise", estimate: "conciseEstimate", result: "conciseResult", plan: true,
+      ready: (v) => !!v.conciseTarget, body: (v, est) => v.conciseBody(est), settle: estimateOnly,
+      accept: (r) => ["review-required", "blocked", "no-change"].includes(r.status), discard: (v, r) => v.cancelConciseReview(r),
+      reset: (v) => { dropReview(v, v.conciseResult, v.conciseReviewOwned); v.conciseResult = null; v.conciseReviewOwned = true; v.conciseOpening = false; }, done: (v) => v.loadRuns() },
+    profile: { page: "ai-profile", url: "/api/ai/suggest-profile", estimate: "profileEstimate", result: "profileResult",
+      ready: (v) => !!(v.profileProject.trim() && v.profileScope), body: (v, est) => v.profileBody(est),
+      settle: (r) => (r.status === "estimate" ? "estimate" : r.status === "empty" ? "result" : null),
+      accept: (r) => ["suggested", "empty"].includes(r.status),
+      reset: (v) => { v.profileResult = null; v.profileName = ""; v.profileDescription = ""; v.profileSkills = []; },
+      done: (v, r) => {
+        if (r.status === "suggested" && r.profile) {
+          const known = (name) => typeof name === "string" && v.records.some((x) => x.scope === v.profileScope && x.name === name);
+          v.profileName = typeof r.profile.name === "string" ? r.profile.name : "";
+          v.profileDescription = typeof r.profile.description === "string" ? r.profile.description : "";
+          v.profileSkills = [...new Set((Array.isArray(r.profile.skills) ? r.profile.skills : []).filter(known))];
+        }
+        v.loadRuns();
+      } },
+    ablate: { page: "ai-ablate", url: "/api/ai/ablate", estimate: "ablateEstimate", result: "ablateResult", plan: true,
+      body: (v, est) => v.ablateBody(est ? { estimate: true } : {}), discard: (v, r) => r.proposal && v.cancelConciseReview(r.proposal),
+      reset: (v) => { dropReview(v, v.ablateResult && v.ablateResult.proposal, v.ablateReviewOwned); v.ablateResult = null; v.ablateReviewOwned = true; }, done: (v) => v.loadRuns() },
+    ask: { page: "ai-ask", url: "/api/ai/ask", estimate: "askEstimate", result: "asked", plan: true, keepEstimate: true,
+      ready: (v) => !!v.question.trim(), body: (v, est) => ({ question: v.question, scope: v.askScope, reviewed: true, estimate: est }),
+      reset: (v) => { v.asked = null; } },
+    port: { page: "ai-port", url: "/api/ai/porting-notes", estimate: "portEstimate", result: "ported", plan: true, keepResult: true,
+      ready: (v, local) => !!(v.portName && (local || v.configured)),
+      body: (v, est, local) => ({ scope: v.scope, name: v.portName, target: v.portTarget, local_only: local, estimate: est, reviewed: true }),
+      settle: (r) => (r.run ? "estimate" : "result"), reset: (v) => { v.ported = null; }, done: (v) => v.load() },
+    explain: { page: "ai-explain", url: "/api/ai/explain-findings", estimate: "explainEstimate", result: "explained", plan: true, keepResult: true,
+      ready: (v, local) => !!(v.explainName && (local || v.configured)),
+      body: (v, est, local) => ({ scope: v.scope, name: v.explainName, local_only: local, estimate: est, reviewed: true }),
+      settle: (r) => (r.run ? "estimate" : "result"), reset: (v) => { v.explained = null; }, done: (v) => v.load() },
+  };
+
+  const AiCenter = {
+    props: { page: String, toolName: String, toolLede: String, records: { type: Array, default: () => [] }, scopes: { type: Array, default: () => [] }, target: Object, seed: { type: String, default: "" }, inPanel: { type: Boolean, default: false }, compact: { type: Boolean, default: false },
+      fillDescription: { type: Boolean, default: false }, section: { type: Boolean, default: false }, actionsShown: { type: Boolean, default: true }, actionsReady: { type: Boolean, default: true }, descriptionUnsaved: { type: Boolean, default: false }, fieldDescription: { type: String, default: "" } },
+    emits: ["changed", "use-draft", "open-source-review", "open-record", "use-description", "connected", "toggle-actions"],
+    data() {
+      return {
+        settings: null, form: { provider: "", model: "", base_url: "", api_key: "", max_run_tokens: 300000, max_day_tokens: 2000000 },
+        busy: false, inflight: 0, error: "", note: "", connection: null, connectionRequest: 0,
+        scope: "", mode: "generate", chosen: [], filter: "", perSkill: 3, nearMisses: 2, promptText: "", repeats: 1,
+        estimate: null, result: null, previewKeys: {}, requests: {},
+        portName: "", portTarget: "codex", ported: null, portEstimate: null,
+        explainName: "", explained: null, explainEstimate: null,
+        question: "", askScope: "all", asked: null, askEstimate: null,
+        evalName: "", evalMax: 10, evalTrials: 3, evalResult: null, evalEstimate: null,
+        ablateName: "", ablateSection: "", ablateTrials: 3, ablateMax: 10, ablatePlacebo: false, ablateSections: [], ablateEstimate: null,
+        ablateResult: null, ablateReviewOwned: true,
+        conflictsScope: "global", conflictsProject: "", conflictsMax: 20, conflictsVotes: 2, conflictsReport: null, conflictsEstimate: null,
+        savedCount: 0, savedPrompts: [], savedNote: "", savedError: "", savedBusy: false, savedRequest: 0,
+        pastRuns: [], pastRun: null, historyError: "", historyBusy: false, historyRequest: 0,
+        draftScope: "", draftName: "", draftBrief: "", draftEstimate: null, draftResult: null,
+        conciseScope: "", conciseName: "", conciseTargetKey: "", conciseEstimate: null, conciseResult: null, conciseReviewOwned: true, conciseOpening: false,
+        profileProject: "", profileScope: "", profileEstimate: null, profileResult: null,
+        profileName: "", profileDescription: "", profileSkills: [], profileSaving: false,
+        budgetChars: "", budgetMax: 5, budget: null, budgetEstimate: null, appliedNames: [],
+        overlapLimit: 6, pairA: "", pairB: "", pairs: [], overlap: null, overlapEstimate: null,
+        improveName: "", candidates: 2, improve: null, improveEstimate: null, applied: "",
+      };
+    },
+    computed: {
+      routingNotice() { return ROUTING_NOTICE; },
+      /* Settings with AI actions hidden: the connection is kept and stays visible, but is not edited here. */
+      actionsHidden() { return this.section && !this.actionsShown; },
+      hiddenSummary() {
+        const s = this.settings; if (!s || !s.provider) return "No AI service is connected.";
+        const label = ((s.providers || []).find((p) => p.id === s.provider) || {}).label || s.provider;
+        const key = s.key_source === "settings" ? "key stored here" : s.key_source && s.key_source.startsWith("env:") ? "key from " + s.key_source.slice(4) : "";
+        return [label, s.model, key].filter(Boolean).join(" · ") + ". Kept while AI actions are hidden.";
+      },
+      provider() { return ((this.settings && this.settings.providers) || []).find((p) => p.id === this.form.provider) || null; },
+      configured() { return !!(this.settings && this.settings.configured); },
+      connectionStatus() {
+        if (this.configured) return "Configured";
+        return this.settings?.provider ? "Needs setup" : "Off";
+      },
+      connectionEndpointChanged() {
+        const endpoint = value => (value || "").trim().replace(/\/+$/, "");
+        return !!this.settings && endpoint(this.form.base_url) !== endpoint(this.settings.base_url);
+      },
+      connectionDirty() {
+        const { form, settings } = this;
+        if (!settings) return false;
+        return form.provider !== (settings.provider || "") || form.model !== (settings.model || "")
+          || this.connectionEndpointChanged || !!form.api_key;
+      },
+      agentScopes() {
+        const counts = new Map();
+        for (const r of this.records) if (!r.disabled) counts.set(r.scope, (counts.get(r.scope) || 0) + 1);
+        return this.scopes.filter((s) => s.id !== "all" && counts.get(s.id)).map((s) => ({ ...scopeChoice(s), count: counts.get(s.id) }));
+      },
+      scopeSkills() {
+        const seen = new Set(); const out = [];
+        for (const r of this.records) if (r.scope === this.scope && !r.disabled && !seen.has(r.name)) { seen.add(r.name); out.push(r.name); }
+        return out.sort();
+      },
+      pickable() {
+        const q = this.filter.trim().toLowerCase(), names = new Set();
+        for (const r of this.records) {
+          if (r.scope !== this.scope || typeof r.name !== "string" || r.disabled || r.decode_error || r.document_missing || r.addressable === false || r.malformed) continue;
+          if ([r.portable_frontmatter, r.frontmatter_extensions].some(m => m && m["disable-model-invocation"] === true)) continue;
+          if (!q || r.name.includes(q)) names.add(r.name);
+        }
+        return [...names].sort();
+      },
+      parsedPrompts() {
+        return this.promptText.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
+          const m = line.match(/^(.*?)\s*=>\s*([a-z0-9-]+|none)\s*$/);
+          return m ? { text: m[1], expected: m[2] === "none" ? null : m[2] } : { text: line, expected: null };
+        });
+      },
+      troubled() { return ((this.result && this.result.skills) || []).filter((s) => s.verdict !== "fires"); },
+      usage() { return (this.settings && this.settings.usage) || null; },
+      draftScopes() {
+        return this.scopes.filter((s) => s.writable && s.availability !== "read-only")
+          .map((s) => ({ ...scopeChoice(s), count: Number(s.count) || 0 }));
+      },
+      canUseDraft() {
+        const draft = this.draftResult && this.draftResult.draft;
+        return !!(this.draftResult && this.draftResult.status === "verified" && this.draftResult.validation
+          && this.draftResult.validation.valid === true && draft
+          && ["name", "description", "body"].every((key) => typeof draft[key] === "string"));
+      },
+      conciseScopes() { const ids = new Set(this.records.filter((r) => this.conciseWritable(r)).map((r) => r.scope)); return this.scopes.filter((s) => ids.has(s.id)).map(scopeChoice); },
+      conciseNames() { return [...new Set(this.records.filter((r) => r.scope === this.conciseScope && this.conciseWritable(r)).map((r) => r.name))].sort(); },
+      conciseRecords() {
+        const seen = new Set(); const out = [];
+        for (const r of this.records) { if (r.scope !== this.conciseScope || r.name !== this.conciseName || !this.conciseWritable(r)) continue;
+          const path = r.physical_path || r.path; const key = JSON.stringify([r.scope, r.name, path]);
+          if (!seen.has(key)) { seen.add(key); out.push({ record: r, key, path }); }
+        }
+        return out;
+      },
+      conciseTarget() { return this.conciseRecords.find((x) => x.key === this.conciseTargetKey) || null; },
+      canOpenConciseReview() { return !!(!this.conciseOpening && this.conciseResult && this.conciseResult.status === "review-required" && this.conciseResult.review && this.conciseResult.review.review_id && this.conciseTarget); },
+      profileScopes() { return this.scopes.filter((s) => s.writable && s.availability !== "read-only").map(scopeChoice); },
+      profileNameValid() { return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(this.profileName.trim()); },
+      profileProposalValid() {
+        const p = this.profileResult && this.profileResult.profile;
+        const allExisting = new Set(this.records.filter((r) => r.scope === this.profileScope).map((r) => r.name));
+        return !!(this.profileResult && this.profileResult.status === "suggested" && p && this.profileNameValid
+          && this.profileDescription.length <= 500 && Array.isArray(this.profileSkills) && this.profileSkills.length > 0
+          && this.profileSkills.every((name) => typeof name === "string" && allExisting.has(name)));
+      },
+      profileDroppedCount() { const value = this.profileResult && this.profileResult.dropped_names; return Array.isArray(value) ? value.length : Number(value) || 0; },
+    },
+    watch: {
+      page: { immediate: true, handler(next, previous) { if (previous === "ai-port" || previous === "ai-explain") { this.clear("port"); this.clear("explain"); } if (previous === "ai-concise" && next !== "ai-concise") this.clear("concise"); if (previous === "ai-profile" && next !== "ai-profile") this.clear("profile"); if (previous === "ai-ablate" && next !== "ai-ablate") this.clear("ablate"); this.error = ""; this.note = ""; this.load(); this.takeHandoff(); this.loadSaved(); } },
+      connectionDirty(dirty) { if (dirty) this.connection = null; },
+      explainName() { this.clear("explain"); },
+      portName() { this.clear("port"); },
+      portTarget() { this.clear("port"); },
+      scope() { for (const id of ["port", "explain", "budget", "overlap", "trigger", "improve"]) this.clear(id); this.portName = ""; this.explainName = ""; this.loadSaved(); this.pairs = []; this.chosen = []; },
+      draftScope() { this.clear("draft"); },
+      draftName() { this.clear("draft"); },
+      draftBrief() { this.clear("draft"); },
+      conciseScope() { this.conciseName = ""; this.conciseTargetKey = ""; this.clear("concise"); },
+      conciseName() { this.conciseTargetKey = ""; this.clear("concise"); this.$nextTick(() => this.pickConciseFolder()); },
+      conciseTargetKey() { this.clear("concise"); },
+      /* The message sits above the form; a person pressing Send further down must see it. */
+      error(text) { if (text) this.$nextTick(() => this.$refs.errNote?.scrollIntoView({ block: "nearest" })); },
+      records() { if (this.page === "ai-concise" && this.conciseTargetKey && !this.conciseTarget) this.clear("concise"); },
+      profileProject() { this.clear("profile"); },
+      profileScope() { this.clear("profile"); },
+      profileScopes: { immediate: true, handler(list) { if (!list.some((s) => s.id === this.profileScope)) this.profileScope = (list[0] || {}).id || ""; } },
+      conciseScopes: { immediate: true, handler(list) { if (!list.some((s) => s.id === this.conciseScope)) this.conciseScope = (list[0] || {}).id || ""; } },
+      /* Default the agent pickers. "Your library" can be empty, which left the
+       * Contradiction check's "Skills from" select blank; fall back to the
+       * first agent folder that has skills. */
+      agentScopes: { immediate: true, handler(list) { if (!this.scope && list.length) this.scope = (list.find((s) => s.id === "claude-code") || list[0]).id; if (list.length && !list.some((sc) => sc.id === this.conflictsScope)) this.conflictsScope = list[0].id; } },
+      draftScopes: { immediate: true, handler(list) { if (!list.some((s) => s.id === this.draftScope)) this.draftScope = (list.find((s) => s.id === "global") || list[0] || {}).id || ""; } },
+    },
+    methods: {
+      /* The page's one-line purpose, from the shared tool catalog, so a page
+       * reached with AI off still says what it is for. */
+      toolItem(id) { return window.SkillsV2Model.toolItem(id); },
+      plural(n, one, many) { return window.SkillsV2Model.plural(n, one, many); },
+      pct,
+      fmt(n) { return n == null ? "–" : window.SkillManagerDomain.formatNumber(Number(n), window.SneckPrefs.get("locale")); },
+      /* The caps read as "300,000 tokens". Only whole numbers, grouped the way
+       * they are shown, are read back: anything else stays as typed and is refused. */
+      capText(value) { return Number.isInteger(value) ? this.fmt(value) + " tokens" : String(value ?? ""); },
+      capValue(text) {
+        const group = this.fmt(1000).replace(/\d/g, "");
+        let digits = String(text).replace(/tokens/i, "").replace(/\s/g, "");
+        if (group.trim()) digits = digits.split(group).join("");
+        return /^\d+$/.test(digits) ? Number(digits) : String(text);
+      },
+      relationTone(r) { return { "same-purpose": "bad", overlapping: "warn", uncertain: "note", distinct: "ok" }[r] || "off"; },
+      relationLabel(r) { return { "same-purpose": "Same purpose", overlapping: "Overlapping", uncertain: "Uncertain: depends on order", distinct: "Distinct", unknown: "No clear answer" }[r] || r; },
+      actionLabel(a) { return { merge: "Merge them", "narrow-descriptions": "Sharpen both descriptions", "keep-both": "Keep both as they are", review: "Answers disagreed: review yourself" }[a] || a; },
+      previewKey(id) {
+        const p = PANELS[id], s = this.settings;
+        return JSON.stringify([this.page, s && [s.provider, s.model, s.base_url], p.body(this, true, false), p.extraKey ? p.extraKey(this) : null]);
+      },
+      previewCurrent(id) { return !!this[PANELS[id].estimate] && this.previewKeys[id] === this.previewKey(id); },
+      bump(id) { return (this.requests[id] = (this.requests[id] || 0) + 1); },
+      cancel(id) { this.bump(id); this[PANELS[id].estimate] = null; this.previewKeys[id] = ""; },
+      clear(id) { this.cancel(id); PANELS[id].reset(this); },
+      stale(id, key, token, local) {
+        const p = PANELS[id];
+        return token !== this.requests[id] || key !== this.previewKey(id) || !!(p.ready && !p.ready(this, local));
+      },
+      /* The one path to a model call: preview what would be sent, then send
+       * exactly that. A response is kept only if the inputs, the model
+       * connection and the page are still the ones it was asked for. */
+      async preview(id, local) {
+        const p = PANELS[id];
+        if (this.busy || this.page !== p.page || (p.ready && !p.ready(this, local))) return;
+        const key = this.previewKey(id), token = this.bump(id);
+        this[p.estimate] = null; this.previewKeys[id] = "";
+        if (!p.keepResult) p.reset(this);
+        const r = await this.guard(() => post(p.url, p.body(this, !local, !!local)));
+        if (!r || this.stale(id, key, token, local)) return;
+        const kind = local ? "result" : p.settle ? p.settle(r) : "estimate";
+        if (kind === "estimate") { this[p.estimate] = r; this.previewKeys[id] = key; }
+        else if (kind === "result") this[p.result] = r;
+      },
+      async send(id) {
+        const p = PANELS[id], estimate = this[p.estimate];
+        if (this.busy || this.page !== p.page || (p.ready && !p.ready(this)) || !this.previewCurrent(id) || (p.plan && !estimate.plan)) return;
+        const key = this.previewKey(id), token = this.bump(id);
+        const r = await this.guard(async () => {
+          try { return await post(p.url, { ...p.body(this, false, false), ...(p.plan ? { plan: estimate.plan } : {}) }); }
+          catch (error) {
+            if (p.plan && error.status === 409 && token === this.requests[id]) this.cancel(id);
+            throw error;
+          }
+        });
+        if (!r) return;
+        if (!p.keepLate && this.stale(id, key, token)) { if (p.discard) await p.discard(this, r); return; }
+        if (p.accept && !p.accept(r)) return;
+        this[p.result] = r;
+        if (!p.keepEstimate) { this[p.estimate] = null; this.previewKeys[id] = ""; }
+        if (p.done) p.done(this, r);
+      },
+      budgetBody(estimate) { const b = { scope: this.scope, max_skills: Number(this.budgetMax), estimate }; if (String(this.budgetChars).trim()) b.budget_chars = Number(this.budgetChars); return b; },
+      async applyShort(p) {
+        if (!p.expected || !p.expected.path || !p.expected.content_hash) return;
+        if (!confirm("Replace the description of " + p.name + " in " + this.budget.scope + " with the shorter version? A snapshot of the current file is kept.")) return;
+        const ok = await this.guard(() => api("/api/skills/" + enc(p.name) + "?scope=" + enc(this.budget.scope), { method: "PATCH", body: JSON.stringify({ description: p.proposed, expected: p.expected }) }));
+        if (ok) { this.appliedNames.push(p.name); this.note = "Saved " + p.name + ". The previous version is in Recovery → history."; this.$emit("changed"); }
+      },
+      opinionFor(i) { return ((this.explained && this.explained.opinions) || []).find((o) => o.index === i) || null; },
+      opinionLabel(o) { return { "likely-real": ["warn", "Likely a real concern"], "likely-false-positive": ["ok", "Likely a false positive"], unclear: ["off", "No clear opinion"] }[o] || ["off", o]; },
+      matchingCopies(match) {
+        return this.records.filter(r => r.name === match.name && match.scopes.includes(r.scope) && !r.disabled).slice(0, 12);
+      },
+      librarySkills() { return [...new Set(this.records.filter((r) => r.scope === "global").map((r) => r.name))].sort(); },
+      ablateBody(extra) {
+        return { name: this.ablateName, section: this.ablateSection === "" ? null : Number(this.ablateSection),
+          trials: Number(this.ablateTrials), max_cases: Number(this.ablateMax), placebo: !!this.ablatePlacebo, ...extra };
+      },
+      async chooseAblateSkill() {
+        this.clear("ablate"); this.ablateSection = ""; this.ablateSections = [];
+        if (!this.ablateName) return;
+        const token = this.requests.ablate; const name = this.ablateName;
+        const r = await this.guard(() => post("/api/ai/ablate", this.ablateBody({ section: null, estimate: true })));
+        if (r && token === this.requests.ablate && name === this.ablateName) this.ablateSections = r.sections || [];
+      },
+      openAblateReview() {
+        const r = this.ablateResult; const review = r && r.proposal && r.proposal.review;
+        const record = this.records.find((x) => x.scope === "global" && x.name === r.name);
+        if (!review || !record) return;
+        this.ablateReviewOwned = false;
+        this.$emit("open-source-review", { target: record, reviewId: review.review_id });
+      },
+      ablateDecision(d) {
+        return { remove: ["warn", "Little or no loss without it: removal proposed"], keep: ["ok", "It helps: keep it"],
+          uncertain: ["off", "Uncertain: removal not shown to be safe"], untested: ["warn", "Untested: these cases cannot show its effect"], "not-enough-evidence": ["off", "Not enough evidence"] }[d] || ["off", d];
+      },
+      conflictsBody(extra) { return { scope: this.conflictsScope, project: this.conflictsProject.trim() || null, ...extra }; },
+      async findConflicts() {
+        this.clear("conflicts"); const token = this.requests.conflicts;
+        const r = await this.guard(() => post("/api/ai/conflicts", this.conflictsBody({})));
+        if (token === this.requests.conflicts) this.conflictsReport = r;
+      },
+      conflictJudgeBody(estimate) { return this.conflictsBody({ judge: true, max_pairs: Number(this.conflictsMax), votes: Number(this.conflictsVotes), ...(estimate ? { estimate: true } : {}) }); },
+      conflictLabel(pair) {
+        const j = pair.judge;
+        if (!j) return ["off", pair.kind === "choice" ? "Possible clash (word pattern)" : "Possible clash (opposite wording)"];
+        return { conflict: ["bad", "AI: conflict"], compatible: ["ok", "AI: compatible"], unclear: ["warn", "AI: unclear"] }[j.verdict] || ["off", j.verdict];
+      },
+      evalBody(estimate) { return { name: this.evalName, max_cases: Number(this.evalMax), trials: Number(this.evalTrials), estimate }; },
+      evalVerdict(v) { return { helps: ["ok", "The skill helps"], "not-needed": ["warn", "Passes without the skill: it may no longer be needed"], "no-gain": ["warn", "No difference with the skill"], hurts: ["bad", "Worse with the skill"], ungraded: ["off", "No assertions to grade"] }[v] || ["off", v]; },
+      addPair() { if (this.pairA && this.pairB && this.pairA !== this.pairB && this.pairs.length < 12) { this.pairs.push([this.pairA, this.pairB]); this.pairA = this.pairB = ""; } },
+      overlapBody(estimate) { return { scope: this.scope, max_pairs: Number(this.overlapLimit), pairs: this.pairs, estimate }; },
+      verdictTone(v) { return v === "fires" ? "ok" : v === "never-fires" ? "bad" : "warn"; },
+      verdictLabel(v) { return { fires: "Selected in simulation", "never-fires": "Not selected in simulation", unreliable: "Mixed simulation results", unknown: "Unknown" }[v] || v; },
+      skillLabel(n) { return n === "(none)" ? "no skill" : n; },
+      choiceList(choices) { return Object.entries(choices || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => this.skillLabel(k) + (n > 1 ? " ×" + n : "")).join(", "); },
+      /* Choose the folder when there is no real choice: the one the page is about, or the only one. */
+      pickConciseFolder(path) {
+        if (this.conciseTargetKey || !this.conciseName) return;
+        const list = this.conciseRecords;
+        const hit = (path && list.find((x) => x.path === path)) || (list.length === 1 ? list[0] : null);
+        if (hit) this.conciseTargetKey = hit.key;
+      },
+      conciseWritable(r) { return !!(r && r.addressable !== false && (r.physical_path || r.path) && this.scopes.some((s) => s.id === r.scope && s.writable)); },
+      async cancelConciseReview(result) {
+        const review = result && result.review;
+        if (!review || !review.review_id || review.review_state !== "pending") return;
+        try { await discardReview(review.review_id); }
+        catch (e) { this.error = "Could not cancel an unused review: " + ((e && e.message) || String(e)); }
+      },
+      conciseBody(estimate) { const t = this.conciseTarget; return { scope: this.conciseScope, name: this.conciseName, target_path: t && t.path, estimate }; },
+      openConciseReview() {
+        if (!this.canOpenConciseReview) return;
+        this.conciseOpening = true;
+        this.conciseReviewOwned = false;
+        this.$emit("open-source-review", { target: this.conciseTarget.record, reviewId: this.conciseResult.review.review_id });
+      },
+      profileBody(estimate) { return { project: this.profileProject.trim(), scope: this.profileScope, estimate }; },
+      toggleProfileSuggestionSkill(name, checked) {
+        if (!this.profileSkills.includes(name) && checked) this.profileSkills = [...this.profileSkills, name];
+        else if (!checked) this.profileSkills = this.profileSkills.filter((item) => item !== name);
+      },
+      async saveSuggestedProfile() {
+        if (!this.profileProposalValid || this.profileSaving) return;
+        const request = this.requests.profile; const key = this.previewKey("profile"); const draftKey = JSON.stringify([this.profileName, this.profileDescription, this.profileSkills]); this.profileSaving = true; this.error = "";
+        const unchanged = () => draftKey === JSON.stringify([this.profileName, this.profileDescription, this.profileSkills]);
+        try {
+          const catalog = await api("/api/catalog");
+          if (request !== this.requests.profile || key !== this.previewKey("profile") || !unchanged() || !this.profileProposalValid) return;
+          const name = this.profileName.trim(); const exists = Object.prototype.hasOwnProperty.call((catalog && catalog.profiles) || {}, name);
+          const previous = exists ? catalog.profiles[name] : null;
+          const clearing = previous?.native?.off?.length ? " This also clears its saved native off list." : "";
+          const action = exists ? "Replace the saved profile named \"" + name + "\" with this suggestion?" + clearing : "Save the profile \"" + name + "\"?";
+          if (!confirm(action)) return;
+          if (request !== this.requests.profile || key !== this.previewKey("profile") || !unchanged() || !this.profileProposalValid) return;
+          const saved = await post("/api/catalog/profiles", {
+            name, description: this.profileDescription.trim(), skills: [...this.profileSkills],
+            targets: [this.profileScope], native: {off: []}, expected_profile: previous,
+          });
+          if (request === this.requests.profile && key === this.previewKey("profile")) {
+            this.note = (exists ? "Updated" : "Saved") + " profile \"" + name + "\". The suggestion did not apply any settings or change skill files.";
+            this.$emit("changed", saved);
+          }
+        } catch (e) { if (request === this.requests.profile) this.error = this.aiErrorText(e); }
+        finally { this.profileSaving = false; }
+      },
+      draftBody(estimate) { return { scope: this.draftScope, brief: this.draftBrief.trim(), name: this.draftName.trim() || undefined, estimate }; },
+      useDraft() {
+        if (!this.canUseDraft) return;
+        const draft = this.draftResult.draft || {};
+        if (!["name", "description", "body"].every((key) => typeof draft[key] === "string")) return;
+        // The receiver takes the fields the New skill form has and ignores the rest.
+        this.$emit("use-draft", { ...draft, scope: this.draftResult.scope });
+      },
+      stolenPromptText(prompt) {
+        if (typeof prompt === "string") return prompt;
+        if (!prompt || typeof prompt !== "object") return String(prompt == null ? "" : prompt);
+        return typeof prompt.text === "string" ? prompt.text : JSON.stringify(prompt);
+      },
+      takeHandoff() {
+        let t = null;
+        try { t = JSON.parse(sessionStorage.getItem(HANDOFF) || "null"); sessionStorage.removeItem(HANDOFF); } catch (e) { t = null; }
+        if (this.seed && this.page === "ai-ask") this.prepareAsk(this.seed.slice(0, 500));
+        /* Add project folder: the folder being added is the project to look at. */
+        if (this.seed && this.page === "ai-profile") this.profileProject = this.seed.slice(0, 4096);
+        if (this.seed && this.page === "ai-conflicts") this.conflictsProject = this.seed.slice(0, 4096);
+        /* Needs attention: a pair that may overlap is chosen, so the person only reviews what will be sent. */
+        if (this.target && this.page === "ai-overlap") {
+          const target = this.target, scope = target.scope, seed = this.seed;
+          this.scope = scope;
+          this.$nextTick(() => {
+            if (this.page !== "ai-overlap" || this.target !== target || this.scope !== scope) return;
+            /* Opened from a skill's own page: that skill is the first of the two to compare. */
+            if (!seed) { if (target.name && !this.pairA) this.pairA = target.name; return; }
+            try {
+              const pair = JSON.parse(seed);
+              if (Array.isArray(pair) && pair.length === 2 && pair.every((name) => typeof name === "string")) this.pairs = [pair];
+            } catch (error) { /* a malformed seed leaves the pair to choose by hand */ }
+          });
+        }
+        if (this.target && this.page === "ai-ask") {
+          this.question = `Find skills related to ${this.target.name}. ${this.target.description || ''}`.slice(0, 500);
+          this.askScope = "all";
+        }
+        if (this.target && this.page === "ai-port") {
+          const target = this.target, scope = target.scope, name = target.name, agent = this.seed;
+          if (agent) this.portTarget = agent;
+          this.scope = scope;
+          this.$nextTick(() => {
+            const still = () => this.page === "ai-port" && this.target === target && this.scope === scope && target.scope === scope && target.name === name;
+            if (!still()) return;
+            this.portName = name;
+            /* Opened from Add to agent for one agent: the facts are free, so look them up as soon as the
+             * tool is idle and leave the person only the "what will be sent" step. */
+            if (agent) {
+              const lookup = () => { if (still() && this.portName === name && this.portTarget === agent) this.preview("port", true); };
+              /* The connection settings are part of the request's identity, so wait for them (or their error). */
+              const settled = () => !this.busy && !!(this.settings || this.error);
+              this.$nextTick(() => {
+                if (settled()) return lookup();
+                const stop = this.$watch(settled, (ok) => { if (ok) { stop(); lookup(); } });
+              });
+            }
+          });
+        }
+        if (this.target && ["ai-concise", "ai-explain", "ai-evals", "ai-ablate", "ai-trigger"].includes(this.page)) this.preselectTarget(this.page, this.target);
+        if (!t && this.target && this.page === "ai-improve") t = { scope: this.target.scope, name: this.target.name };
+        if (t && t.scope) { this.scope = t.scope; this.$nextTick(() => { if (t.name) this.improveName = t.name; }); }
+      },
+      /* The words came from the table's "Ask AI which skill fits": open on "What will be sent".
+       * Preparing the preview sends nothing to the AI service; that waits for the Send button. */
+      prepareAsk(question) {
+        this.question = question;
+        const ready = () => !this.busy && !!(this.settings || this.error);
+        const run = () => { if (this.page === "ai-ask" && this.question === question && this.settings?.configured) this.preview("ask"); };
+        this.$nextTick(() => {
+          if (ready()) return run();
+          const stop = this.$watch(ready, (ok) => { if (ok) { stop(); run(); } });
+        });
+      },
+      /* A skill page opened this tool for one skill: choose it, so the person
+       * only reviews what will be sent. The tool's own watchers reset the
+       * dependent choices when a scope changes, so each name waits a tick. */
+      preselectTarget(page, target) {
+        const scope = target.scope, name = target.name;
+        const still = () => this.page === page && this.target === target;
+        if (page === "ai-concise") {
+          this.conciseScope = scope;
+          this.$nextTick(() => {
+            if (!still() || this.conciseScope !== scope) return;
+            this.conciseName = name;
+            /* The skill page is about one copy: choose it, so the first step is already done. */
+            this.$nextTick(() => { if (still() && this.conciseName === name) this.pickConciseFolder(target.physical_path || target.path); });
+          });
+        } else if (page === "ai-explain") {
+          this.scope = scope;
+          this.$nextTick(() => { if (still() && this.scope === scope) this.explainName = name; });
+        } else if (page === "ai-trigger") {
+          this.scope = scope;
+        } else if (target.scope === "global") {
+          if (page === "ai-evals") this.evalName = name;
+          else { this.ablateName = name; this.chooseAblateSkill(); }
+        }
+      },
+      handoff(name) { try { sessionStorage.setItem(HANDOFF, JSON.stringify({ scope: this.scope, name })); } catch (e) { /* optional */ } window.Sneck.router.go("#/advanced/ai-improve"); },
+      /* `busy` stays true until every overlapping request finishes: a single
+       * boolean re-enabled the buttons (paid model calls) while another
+       * request was still in flight. */
+      /* An answer the app could not use is the service's doing, not the person's: say what happened,
+       * that nothing changed, and what to try, with the detail last. */
+      aiErrorText(e) {
+        const raw = (e && e.message) || String(e);
+        if (e && e.code === "ai-bad-output") {
+          return `The AI service answered, but not with something Sneck could use. Nothing was changed. Try again, or choose a stronger model in Settings. (${raw.charAt(0).toUpperCase() + raw.slice(1).replace(/\.$/, "")}.)`;
+        }
+        return raw;
+      },
+      begin() { this.inflight += 1; this.busy = true; this.error = ""; this.note = ""; },
+      end() { this.inflight = Math.max(0, this.inflight - 1); if (!this.inflight) this.busy = false; },
+      async guard(fn) {
+        this.begin();
+        try { return await fn(); } catch (e) { this.error = this.aiErrorText(e); return null; } finally { this.end(); }
+      },
+      clearConnectionResult() {
+        this.connection = null;
+        return ++this.connectionRequest;
+      },
+      async load() {
+        this.clearConnectionResult();
+        const s = await this.guard(() => api("/api/ai/settings"));
+        if (!s) return;
+        this.settings = s;
+        this.form = { provider: s.provider || "", model: s.model || "", base_url: s.base_url || "", api_key: "", max_run_tokens: s.max_run_tokens, max_day_tokens: s.max_day_tokens };
+        this.loadRuns();
+      },
+      pickProvider() {
+        const p = this.provider; if (!p) return;
+        this.form.base_url = p.default_base_url; this.form.model = (p.suggested_models || [])[0] || "";
+      },
+      async save() {
+        this.clearConnectionResult();
+        if (![this.form.max_run_tokens, this.form.max_day_tokens].every(Number.isInteger)) {
+          this.error = "Enter each cap as a whole number of tokens.";
+          return;
+        }
+        const body = { provider: this.form.provider, model: this.form.model, base_url: this.form.base_url,
+          max_run_tokens: Number(this.form.max_run_tokens), max_day_tokens: Number(this.form.max_day_tokens) };
+        if (this.form.api_key) body.api_key = this.form.api_key;
+        const s = await this.guard(() => post("/api/ai/settings", body));
+        if (!s) return;
+        this.settings = s;
+        if (this.form.provider === body.provider && this.form.base_url === body.base_url) this.form.base_url = s.base_url || "";
+        if (this.form.api_key === (body.api_key || "")) this.form.api_key = "";
+        this.note = "Saved.";
+      },
+      /* The inline form: save the connection, and when that makes the service usable carry on with the tool. */
+      async connectHere() {
+        await this.save();
+        if (!this.configured) return;
+        this.note = "Connected. Check what will be sent next.";
+        this.$emit("connected");
+        if (!this.inPanel) this.$nextTick(() => document.getElementById("h1")?.focus());
+      },
+      async clearKey() {
+        this.clearConnectionResult();
+        const s = await this.guard(() => post("/api/ai/settings", { clear_key: true }));
+        if (s) { this.settings = s; this.note = "Stored key removed."; }
+      },
+      async turnOff() {
+        this.clearConnectionResult();
+        const s = await this.guard(() => post("/api/ai/settings", { provider: null }));
+        if (s) { this.settings = s; this.load(); this.note = "AI features are off and the stored key is deleted."; }
+      },
+      async testConnection() {
+        if (this.busy || !this.configured || this.connectionDirty) return;
+        const request = this.clearConnectionResult();
+        const r = await this.guard(() => post("/api/ai/test-connection", {}));
+        if (!r || request !== this.connectionRequest) return;
+        if (!this.connectionDirty) this.connection = r;
+        /* Refresh the saved status only; reloading the form would wipe unsaved
+         * edits, including a freshly typed API key. */
+        const s = await this.guard(() => api("/api/ai/settings"));
+        if (s && request === this.connectionRequest) { this.settings = s; this.loadRuns(); }
+      },
+      async loadRuns() {
+        const request = ++this.historyRequest;
+        this.historyBusy = true; this.historyError = ""; this.pastRun = null;
+        try { const r = await api("/api/ai/runs"); if (request === this.historyRequest) this.pastRuns = r.runs; }
+        catch (e) { if (request === this.historyRequest) this.historyError = e.message || String(e); }
+        finally { if (request === this.historyRequest) this.historyBusy = false; }
+      },
+      async openRun(id) {
+        const request = ++this.historyRequest;
+        this.historyBusy = true; this.historyError = ""; this.pastRun = null;
+        try { const r = await api("/api/ai/runs/" + enc(id)); if (request === this.historyRequest) this.pastRun = r; }
+        catch (e) { if (request === this.historyRequest) this.historyError = e.message || String(e); }
+        finally { if (request === this.historyRequest) this.historyBusy = false; }
+      },
+      runText(run) { return JSON.stringify(run, null, 2); },
+      async loadSaved() {
+        const request = ++this.savedRequest; const scope = this.scope;
+        this.savedPrompts = []; this.savedCount = 0; this.savedNote = ""; this.savedError = "";
+        this.savedBusy = false;
+        if (!scope) return;
+        this.savedBusy = true;
+        try { const r = await api("/api/ai/prompt-sets/" + enc(scope)); if (request === this.savedRequest) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; } }
+        catch (e) { if (request === this.savedRequest) this.savedError = e.message || String(e); }
+        finally { if (request === this.savedRequest) this.savedBusy = false; }
+      },
+      async removePrompt(prompt) {
+        if (this.savedBusy || !confirm("Remove this saved regression prompt?")) return;
+        const scope = this.scope; const previous = this.savedPrompts;
+        const request = ++this.savedRequest;
+        let failure = "";
+        this.savedBusy = true; this.savedError = ""; this.savedNote = "";
+        const prompts = previous.filter((p) => p.text !== prompt.text || p.expected !== prompt.expected);
+        try {
+          const r = await savePromptSet(scope, prompts, { replace: true, expected_prompts: previous });
+          if (request === this.savedRequest) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; this.estimate = null; this.savedNote = "Prompt removed."; }
+        } catch (e) {
+          failure = e.message || String(e);
+        } finally {
+          if (request === this.savedRequest && failure) { await this.loadSaved(); if (scope === this.scope) this.savedError = failure; }
+          else if (request === this.savedRequest) this.savedBusy = false;
+          else if (scope === this.scope) await this.loadSaved();
+        }
+      },
+      async saveTests() {
+        if (this.savedBusy) return;
+        ++this.savedRequest;
+        const prompts = this.result.prompts.map((p) => ({ text: p.text, expected: p.expected }));
+        const r = await this.guard(() => savePromptSet(this.result.scope, prompts));
+        if (r && r.scope === this.scope) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; this.savedNote = "Saved. " + this.plural(r.prompts.length, "regression prompt") + " for this agent; re-run after edits or a model change."; }
+      },
+      triggerBody(estimate) {
+        const body = { scope: this.scope, repeats: Number(this.repeats), estimate };
+        if (this.mode === "saved") body.saved = true;
+        else if (this.mode === "generate") Object.assign(body, { generate_for: this.chosen, per_skill: Number(this.perSkill), near_misses: Number(this.nearMisses) });
+        else body.prompts = this.parsedPrompts;
+        return body;
+      },
+      improveBody(estimate) { return { scope: this.scope, name: this.improveName, candidates: Number(this.candidates), repeats: Number(this.repeats), estimate }; },
+      /* Saved, or (in the editor) sitting in the field right now: editing the field afterwards makes the button live again. */
+      inPlace(c) { return this.applied === c.description && (!this.fillDescription || this.fieldDescription === c.description); },
+      async applyCandidate(c) {
+        if (this.fillDescription) {
+          this.applied = c.description;
+          this.note = "Description filled in. Save the editor to keep it.";
+          this.$emit("use-description", c.description);
+          return;
+        }
+        if (!confirm("Replace the description of " + this.improve.name + " in " + this.improve.scope + "? A snapshot of the current file is kept and you can restore it from Recovery.")) return;
+        const ok = await this.guard(() => api("/api/skills/" + enc(this.improve.name) + "?scope=" + enc(this.improve.scope), { method: "PATCH", body: JSON.stringify({ description: c.description }) }));
+        if (ok) { this.applied = c.description; this.note = "Description saved. The previous version is in Recovery → history."; this.$emit("changed"); }
+      },
+    },
+    template: `
+    <div class="ai-center">
+      <p v-if="error" ref="errNote" class="v2-tool-error" role="alert">{{ error }}</p>
+      <p v-if="note" class="tp-fine" role="status">{{ note }}</p>
+      <p v-if="busy" class="v2-tool-status" role="status"><span class="v2-dot" aria-hidden="true"></span>Working… model calls can take a minute.</p>
+
+      <template v-if="page==='ai-settings'">
+        <h1 v-if="!inPanel && !section" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p v-if="!section" class="lede">Connect your own model to test and improve how agents pick your skills. Off until you choose a provider.</p>
+        <section class="card tp-panel" aria-labelledby="ai-conn-h">
+          <header class="tp-panel-h"><h2 id="ai-conn-h">{{ section ? 'AI service' : 'Model connection' }}</h2>
+            <span class="pill">{{ actionsHidden ? 'Hidden' : connectionStatus }}</span></header>
+          <template v-if="section">
+            <p class="tp-fine">AI actions appear next to the features they help: on a skill’s page, in the editor, in New skill, in Needs attention and in reviews. Each one shows what it will send first.</p>
+            <label class="hl-row"><input type="checkbox" class="sm-check" role="switch" aria-describedby="ai-show-hint" :checked="actionsShown" :disabled="!actionsReady" :aria-disabled="busy ? 'true' : null" @change="$event.target.checked = actionsShown; if (!busy) $emit('toggle-actions', !actionsShown)"> Show AI actions</label>
+            <p id="ai-show-hint" class="tp-fine">This is the AI assist group in What to track. Off hides every AI button on every page. The connection, caps and past runs below are kept and stay visible.</p>
+          </template>
+          <template v-if="actionsHidden">
+            <p class="tp-fine" id="ai-kept-line">{{ hiddenSummary }}</p>
+            <p v-if="settings" class="tp-fine">Cap per run {{ fmt(settings.max_run_tokens) }} tokens · cap per day {{ fmt(settings.max_day_tokens) }} tokens. Today so far: {{ fmt(usage && usage.input_tokens) }} input tokens in {{ fmt(usage && usage.calls) }} calls.</p>
+          </template>
+          <template v-else>
+          ${CONNECT_FIELDS}
+          <p v-if="connection" class="ai-status" role="status"><span v-if="connection.ok" class="pill">Works</span> {{ connection.ok ? 'Connection test passed' : 'The model answered, but not with the expected JSON; try a stronger model' }} · {{ connection.run.model }} · {{ fmt(connection.run.input_tokens) }} tokens in.</p>
+          <div class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" :disabled="busy || !form.provider || !form.model" @click="save()">Save</button>
+            <button type="button" class="sm-btn" :disabled="busy || !configured || connectionDirty" @click="testConnection()">Test connection</button>
+            <button type="button" class="sm-btn" v-if="settings && settings.key_source==='settings'" :disabled="busy" @click="clearKey()">Remove stored key</button>
+            <button type="button" class="sm-btn" v-if="settings && settings.provider" :disabled="busy" @click="turnOff()">Turn AI off</button></div>
+          <p v-if="connectionDirty" class="tp-fine">Save changes before testing.</p>
+          <p class="tp-fine">Test sends one small request that asks for <code>{"ok": true}</code> as JSON. Turn AI off forgets the provider and any stored key; Show AI actions only hides the buttons.</p>
+          </template>
+          ${NO_LOGIN}
+          <template v-if="section">
+            <details class="ai-more"><summary>Past AI runs on this computer ({{ pastRuns.length }})</summary>${PAST_RUNS}</details>
+            <details class="ai-more"><summary>What leaves this computer</summary>${LEAVES}</details>
+          </template>
+        </section>
+        <section v-if="!section" class="card tp-panel" aria-labelledby="ai-priv-h">
+          <h2 id="ai-priv-h">What leaves this computer</h2>
+          ${LEAVES}
+        </section>
+      </template>
+
+      <template v-else-if="!configured && settings && !toolItem(page)?.localFirst">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName || 'AI assist' }}</h1>
+        <p class="lede">{{ toolLede }}</p>
+        <section class="card tp-panel ai-off" aria-labelledby="ai-off-h">
+          <h2 id="ai-off-h">Connect an AI service</h2>
+          <p class="tp-fine">Your own Anthropic or OpenAI-compatible key, or a model running on this computer. Nothing is sent until you check what a request will send and confirm it.</p>
+          ${CONNECT_FIELDS}
+          <p class="ai-warn" role="note"><ic name="warn"></ic><span><b>This app has no login.</b> Any program on this computer could use a stored key up to these caps, so keep them low.</span></p>
+          <p v-if="settings.provider" class="tp-fine">Saved, but it still needs an API key before it can be used.</p>
+          <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !form.provider || !form.model" @click="connectHere()">Save and continue</button>
+            <a class="btn btn-line" href="#/settings">More settings</a></div>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-trigger'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Simulate which skill your configured model selects for a request, using an observed list of skill names and descriptions.</p>
+        <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
+        <p v-if="descriptionUnsaved" class="tp-issue warn" role="note">The description in the editor has changes that are not saved. This test uses the saved description.</p>
+        <section class="card tp-panel" aria-labelledby="ai-tt-h">
+          <h2 id="ai-tt-h">Set up</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-scope"><b>Agent</b><small>Whose skill list to test.</small></label>
+              <select id="ai-scope" class="field" v-model="scope"><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }})</option></select></div>
+            <div class="tp-set-row"><span><b>Test prompts</b><small>Let the model write realistic requests, or write your own.</small></span>
+              <div class="seg" role="group" aria-label="Prompt source"><button type="button" :aria-pressed="mode==='generate'" @click="mode='generate'">Generate</button><button type="button" :aria-pressed="mode==='manual'" @click="mode='manual'">Write my own</button><button type="button" :aria-pressed="mode==='saved'" :disabled="!savedCount" @click="mode='saved'">Saved tests ({{ savedCount }})</button></div></div>
+            <div class="tp-set-row"><label for="ai-rep"><b>Repeats</b><small>Answers vary; repeating shows how stable a choice is. The skill order is shuffled each time.</small></label>
+              <select id="ai-rep" class="field" v-model.number="repeats"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select></div>
+          </div>
+          <template v-if="mode==='generate'">
+            <div class="ai-pick">
+              <input class="field" v-model="filter" placeholder="Filter skills" aria-label="Filter skills">
+              <p class="tp-fine">{{ chosen.length }} of at most 40 chosen. <button class="btn btn-line btn-sm" type="button" @click="chosen = pickable.slice(0, 40)">Choose shown</button> <button class="btn btn-line btn-sm" type="button" @click="chosen = []">Clear</button></p>
+              <div class="ai-checks"><label v-for="n in pickable" :key="n"><input type="checkbox" :value="n" v-model="chosen" :disabled="!chosen.includes(n) && chosen.length>=40"> <span class="tp-mono">{{ n }}</span></label></div>
+            </div>
+            <div class="tp-set">
+              <div class="tp-set-row"><label for="ai-per"><b>Prompts per skill</b></label><select id="ai-per" class="field" v-model.number="perSkill"><option v-for="n in 6" :key="n" :value="n">{{ n }}</option></select></div>
+              <div class="tp-set-row"><label for="ai-nm"><b>Near-miss prompts</b><small>Requests that look related but should not load any chosen skill.</small></label><select id="ai-nm" class="field" v-model.number="nearMisses"><option v-for="n in [0,1,2,3,4,5,6,7,8,9,10]" :key="n" :value="n">{{ n }}</option></select></div>
+            </div>
+          </template>
+          <p v-else-if="mode==='saved'" class="tp-fine">Re-runs {{ plural(savedCount, 'saved prompt') }} and compares each skill with the last saved-test run, so a description edit or a model change that breaks triggering shows up.</p>
+          <template v-else>
+            <label for="ai-prompts" class="tp-fine">One request per line. End a line with <code>=&gt; skill-name</code> for the skill it should load, or <code>=&gt; none</code>.</label>
+            <textarea id="ai-prompts" class="field ai-text" v-model="promptText" rows="8" placeholder="fill in this tax form PDF => pdf-forms"></textarea>
+          </template>
+          <details class="tp-more">
+            <summary>Saved regression prompts ({{ savedCount }})</summary>
+            <p v-if="!savedPrompts.length && !savedBusy" class="tp-empty">No saved prompts for this agent.</p>
+            <ul class="tp-rows"><li v-for="(p,i) in savedPrompts" :key="JSON.stringify([p.text,p.expected])" class="v2-tool-row">
+              <span class="tp-row-main"><strong>{{ p.text }}</strong><small>Should load: {{ p.expected || 'none' }}</small></span>
+              <button class="btn btn-line btn-sm" :disabled="busy || savedBusy" :aria-label="'Remove saved prompt ' + (i+1)" @click="removePrompt(p)">Remove</button>
+            </li></ul>
+            <button class="btn btn-line btn-sm" :disabled="busy || savedBusy" @click="loadSaved()">Refresh saved prompts</button>
+          </details>
+          <p v-if="savedBusy" class="tp-fine" role="status">Loading saved prompts…</p>
+          <p v-if="savedError" class="v2-tool-error" role="alert">{{ savedError }}</p>
+          <p v-if="savedNote" class="tp-fine" role="status">{{ savedNote }}</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope || (mode==='generate' ? !chosen.length : mode==='saved' ? !savedCount : !parsedPrompts.length)" @click="preview('trigger')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('trigger')" :estimate="estimate" :busy="busy" send="Send and run test" @send="send('trigger')" @cancel="cancel('trigger')">
+            <p class="tp-fine">At most about {{ fmt(estimate.run.estimated_input_tokens) }} tokens to {{ estimate.run.model }}<span v-if="estimate.over_cap.length">; {{ plural(estimate.over_cap.length, 'description') }} {{ estimate.over_cap.length === 1 ? 'is longer than the agent’s cap and is cut' : 'are longer than the agent’s cap and are cut' }}, as the agent would.</span></p>
+          </ai-confirm>
+        </section>
+
+        <section v-if="result" class="card tp-panel" aria-labelledby="ai-res-h" aria-live="polite">
+          <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
+          <header class="tp-panel-h"><div><h2 id="ai-res-h">Result</h2><p>{{ plural(result.listed, 'skill') }} listed · {{ plural(result.prompts.length, 'prompt') }} × {{ result.repeats }} · {{ result.run.model }}</p></div>
+            <span :class="['pill', troubled.length ? 'warn' : 'ok']">{{ troubled.length ? troubled.length + ' need review' : 'All selected in simulation' }}</span></header>
+          <div class="ai-stats"><div><b class="num">{{ pct(result.recall) }}</b><small>of prompts picked the right skill</small></div>
+            <div v-if="result.false_trigger_rate!=null"><b class="num">{{ pct(result.false_trigger_rate) }}</b><small>of near-misses selected a skill in simulation</small></div>
+            <div><b class="num">{{ fmt(result.run.input_tokens) }}</b><small>input tokens used<template v-if="result.run.cached_input_tokens">, {{ fmt(result.run.cached_input_tokens) }} read from the provider's cache</template><template v-if="result.run.retries"> · {{ fmt(result.run.retries) }} busy-provider {{ result.run.retries === 1 ? 'retry' : 'retries' }}</template></small></div></div>
+          <div v-if="result.prompt_source==='saved'" class="ai-confirm">
+            <p v-if="!result.compared_with" class="tp-fine">First saved-test run for this agent; the next one will be compared with it.</p>
+            <p v-else-if="!result.changes.length" class="tp-fine">No skill changed since the last saved-test run.</p>
+            <p v-for="c in result.changes" :key="c.name" class="tp-fine"><span :class="['pill', c.regressed ? 'bad' : 'ok']">{{ c.regressed ? 'Worse' : 'Better' }}</span> <span class="tp-mono">{{ c.name }}</span>: {{ pct(c.before) }} → {{ pct(c.after) }}</p>
+          </div>
+          <ul class="tp-rows">
+            <li v-for="s in result.skills" :key="s.name" class="v2-tool-row">
+              <span class="tp-row-main"><strong class="tp-mono">{{ s.name }}</strong><small>Won {{ pct(s.hit_rate) }} of its {{ plural(s.prompts, 'prompt') }}<span v-if="s.lost_to.length">; lost to {{ s.lost_to.map(l => skillLabel(l.name) + ' ×' + l.count).join(', ') }}</span></small></span>
+              <span class="ai-row-acts"><span :class="['pill', verdictTone(s.verdict)]">{{ verdictLabel(s.verdict) }}</span><button v-if="s.verdict!=='fires'" class="btn btn-line btn-sm" @click="handoff(s.name)">Improve</button></span>
+            </li>
+          </ul>
+          <details class="tp-more"><summary>Every prompt and what was chosen</summary>
+            <table class="ai-table"><thead><tr><th>Prompt</th><th>Should load</th><th>Chosen</th></tr></thead>
+              <tbody><tr v-for="p in result.prompts" :key="p.id"><td>{{ p.text }}</td><td class="tp-mono">{{ p.expected || 'none' }}</td><td class="tp-mono">{{ choiceList(p.choices) }}</td></tr></tbody></table></details>
+          <div class="tp-acts" v-if="result.prompt_source!=='saved'"><button class="btn btn-line btn-sm" :disabled="busy || savedBusy" @click="saveTests()">Save these prompts as regression tests</button></div>
+          <p class="tp-fine">{{ result.run.advisory }} Invalid answers: {{ result.invalid_answers }}.</p>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-concise'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Ask for a shorter primary document. Any new reference files and the exact folder change go through the normal source-update review.</p>
+        <section class="card tp-panel" aria-labelledby="ai-concise-form-h">
+          <h2 id="ai-concise-form-h">Choose the exact skill copy</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-concise-scope"><b>Scope</b></label><select id="ai-concise-scope" class="field" v-model="conciseScope" :disabled="busy"><option value="">Choose…</option><option v-for="s in conciseScopes" :key="s.id" :value="s.id">{{s.label}}</option></select></div>
+            <div class="tp-set-row"><label for="ai-concise-name"><b>Skill</b></label><select id="ai-concise-name" class="field" v-model="conciseName" :disabled="busy||!conciseScope"><option value="">Choose…</option><option v-for="n in conciseNames" :key="n" :value="n">{{n}}</option></select></div>
+            <div class="tp-set-row"><label for="ai-concise-target"><b>Folder</b><small>Turned-off copies are listed too. Choose which folder when the skill is in more than one place.</small></label><select id="ai-concise-target" class="field" v-model="conciseTargetKey" :disabled="busy||!conciseName"><option value="">Choose a folder…</option><option v-for="t in conciseRecords" :key="t.key" :value="t.key">{{t.path}}</option></select></div>
+          </div>
+          <p class="tp-fine">The selected skill document is sent to your configured model. The token comparison covers the primary document plus newly added references; it does not establish semantic equivalence.</p>
+          <p v-if="conciseName && !conciseTarget" id="ai-concise-need" class="tp-fine">Choose a folder to continue.</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy||!conciseTarget" :aria-describedby="conciseName && !conciseTarget ? 'ai-concise-need' : null" @click="preview('concise')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('concise')" :estimate="conciseEstimate" :busy="busy" label="What will be sent" send="Send and prepare proposal" @send="send('concise')" @cancel="cancel('concise')">
+            <template #intro><h3>What will be sent</h3><p class="tp-fine">Copy: <span class="tp-mono">{{conciseTarget.path}}</span></p></template>
+            <p class="tp-fine">To {{conciseEstimate.run.model}} at <span class="tp-mono">{{conciseEstimate.destination}}</span>.</p>
+            <p class="tp-fine">Estimated request allowance: {{fmt(conciseEstimate.run.estimated_input_tokens)}} tokens including up to {{fmt(conciseEstimate.request_preview.max_output_tokens)}} output tokens.</p>
+            <details class="tp-more"><summary>Read the exact request text</summary>
+              <h4>System instructions</h4><pre class="ai-run-text tp-mono">{{conciseEstimate.request_preview.system}}</pre>
+              <h4>Request and selected skill document</h4><pre class="ai-run-text tp-mono">{{conciseEstimate.request_preview.user}}</pre>
+            </details>
+          </ai-confirm>
+        </section>
+        <section v-if="conciseResult" class="card tp-panel" aria-live="polite" aria-labelledby="ai-concise-result-h">
+          <header class="tp-panel-h"><div><h2 id="ai-concise-result-h">Conciseness proposal</h2><p>{{conciseResult.name}} · {{conciseResult.scope}} · {{conciseResult.run&&conciseResult.run.model}}</p></div><span :class="['pill',conciseResult.status==='review-required'?'warn':conciseResult.status==='no-change'?'off':'bad']">{{conciseResult.status==='review-required'?'Review required':conciseResult.status==='no-change'?'No change':'Blocked'}}</span></header>
+          <div v-if="conciseResult.tokens" class="ai-stats"><div><b class="num">{{fmt(conciseResult.tokens.primary_before)}} → {{fmt(conciseResult.tokens.primary_after)}}</b><small>primary document tokens</small></div><div><b class="num">{{fmt(conciseResult.tokens.reference_added)}}</b><small>new reference tokens</small></div><div><b class="num">{{fmt(conciseResult.tokens.total_before)}} → {{fmt(conciseResult.tokens.total_after)}}</b><small>primary + new references</small></div></div>
+          <p v-if="conciseResult.tokens&&conciseResult.tokens.primary_saved!=null" class="tp-fine">Primary document change: {{conciseResult.tokens.primary_saved>0?conciseResult.tokens.primary_saved+' tokens saved':conciseResult.tokens.primary_saved<0?Math.abs(conciseResult.tokens.primary_saved)+' tokens added':'no token change'}}. Overall: {{conciseResult.tokens.total_saved>0?conciseResult.tokens.total_saved+' tokens saved':conciseResult.tokens.total_saved<0?Math.abs(conciseResult.tokens.total_saved)+' tokens added':'no token savings'}} across the primary document and new references.</p>
+          <p v-if="conciseResult.tokens&&conciseResult.tokens.total_saved<=0" class="tp-issue warn">This proposal does not reduce the combined token count.</p>
+          <p v-if="conciseResult.tokens" class="tp-fine">{{conciseResult.tokens.method}}</p>
+          <h3>Sections</h3><div v-if="(conciseResult.sections||[]).length" class="tp-rows"><div v-for="(s,i) in conciseResult.sections" :key="i" class="v2-tool-row"><span class="tp-row-main"><strong>{{s.heading}}</strong><small>Body line {{s.line}} · {{fmt(s.tokens)}} tokens</small></span></div></div><p v-else class="tp-empty">No section counts returned.</p>
+          <section v-if="conciseResult.proposal" aria-label="Proposed text"><h3>Proposed SKILL.md body</h3><pre class="ai-run-text tp-mono">{{conciseResult.proposal.body||''}}</pre>
+            <template v-if="(conciseResult.proposal.references||[]).length"><h3>New references</h3><details v-for="(ref,i) in conciseResult.proposal.references" :key="i" class="tp-more"><summary>{{ref.path}} · {{fmt(ref.tokens)}} tokens</summary><pre class="ai-run-text tp-mono">{{ref.text||''}}</pre></details></template>
+          </section>
+          <p v-if="conciseResult.status==='blocked'" class="tp-issue bad">The proposal is blocked by validation. Review the source and try again.</p><p v-else-if="conciseResult.status==='no-change'" class="tp-fine">The proposal produced no file changes.</p>
+          <p v-if="conciseResult.run&&conciseResult.run.advisory" class="tp-fine">{{conciseResult.run.advisory}}</p>
+          <div class="tp-acts"><button class="btn btn-ink" :disabled="busy||!canOpenConciseReview" @click="openConciseReview()">Open source-update review</button><span v-if="canOpenConciseReview" class="tp-fine">Nothing is applied here. Inspect the exact diff and approve it in Source update.</span></div>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-draft'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Describe a task or workflow. The draft is checked and tested against the selected scope before it can fill the New skill form.</p>
+        <section class="card tp-panel" aria-labelledby="ai-draft-h">
+          <h2 id="ai-draft-h">Describe the skill</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-draft-scope"><b>Test against</b><small>Choose where this skill would be used. Empty writable scopes are included.</small></label>
+              <select id="ai-draft-scope" class="field" v-model="draftScope" :disabled="busy"><option v-for="s in draftScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }} {{ s.count === 1 ? 'skill' : 'skills' }})</option></select></div>
+            <div class="tp-set-row"><label for="ai-draft-name"><b>Skill name</b><small>Optional. Leave blank to let the model suggest one.</small></label><input id="ai-draft-name" class="field" v-model.trim="draftName" maxlength="64" autocomplete="off" spellcheck="false" :disabled="busy"></div>
+          </div>
+          <label class="tp-field" for="ai-draft-brief">What should the skill help an agent do?</label>
+          <textarea id="ai-draft-brief" class="field ai-text" v-model="draftBrief" rows="7" maxlength="10000" placeholder="Describe the task, when the agent should use this skill, and any steps or constraints to follow." :disabled="busy"></textarea>
+          <p class="tp-fine">The brief goes to your configured model. The app then validates the draft and checks its trigger against generated requests and near-misses.</p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !draftScope || !draftBrief.trim()" @click="preview('draft')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('draft')" :estimate="draftEstimate" :busy="busy" label="Before sending the draft request" send="Send and verify draft" @send="send('draft')" @cancel="cancel('draft')">
+            <p class="tp-fine">About {{ fmt(draftEstimate.run && draftEstimate.run.estimated_input_tokens) }} input tokens to {{ draftEstimate.run && draftEstimate.run.model }}. No draft has been generated yet.</p>
+          </ai-confirm>
+        </section>
+        <section v-if="draftResult" class="card tp-panel" aria-labelledby="ai-draft-result-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-draft-result-h">Draft result</h2><p>{{ draftResult.scope }} · {{ draftResult.run && draftResult.run.model }}</p></div>
+            <span :class="['pill', draftResult.status === 'verified' && draftResult.validation && draftResult.validation.valid === true ? 'ok' : 'warn']">{{ draftResult.status === 'verified' ? 'Verified' : draftResult.status === 'unverified' ? 'Not verified' : 'Needs work' }}</span></header>
+          <div v-if="draftResult.draft" class="ai-cand">
+            <h3>{{ draftResult.draft.name || 'Unnamed draft' }}</h3>
+            <p>{{ draftResult.draft.description }}</p>
+            <details class="tp-more"><summary>Full SKILL.md draft</summary><pre class="ai-run-text tp-mono">{{ draftResult.draft.text || draftResult.draft.body || '' }}</pre></details>
+          </div>
+          <p v-else class="tp-fine">The model did not return a usable draft.</p>
+          <section aria-labelledby="ai-draft-validation-h"><h3 id="ai-draft-validation-h">Validation</h3>
+            <p v-if="draftResult.validation && draftResult.validation.valid" class="tp-fine">The draft passed document validation.</p>
+            <p v-for="(issue,i) in (draftResult.validation && draftResult.validation.issues) || []" :key="i" :class="['tp-issue', issue.level === 'error' ? 'bad' : 'warn']">{{ issue.level || 'Issue' }} · {{ issue.key || 'draft' }}: {{ issue.message }}</p>
+            <p v-if="draftResult.validation && !draftResult.validation.valid && !(draftResult.validation.issues || []).length" class="tp-issue bad">The draft did not pass validation; no issue details were returned.</p>
+          </section>
+          <section v-if="draftResult.verification" aria-labelledby="ai-draft-verification-h"><h3 id="ai-draft-verification-h">Trigger check</h3>
+            <div class="ai-stats"><div><b class="num">{{ pct(draftResult.verification.draft_hit_rate) }}</b><small>generated requests that picked this draft</small></div>
+              <div><b class="num">{{ pct(draftResult.verification.near_miss_false_trigger_rate) }}</b><small>near-misses that picked it</small></div>
+              <div><b class="num">{{ fmt(draftResult.verification.existing_skills_sampled) }} / {{ fmt(draftResult.verification.existing_skills_total) }}</b><small>existing skills sampled / total</small></div></div>
+            <p class="tp-fine">Missing answers: {{ fmt(draftResult.verification.missing_answers) }} · Invalid answers: {{ fmt(draftResult.verification.invalid_answers) }}</p>
+            <h4>Existing skills whose requests the draft also won</h4>
+            <p v-if="!(draftResult.verification.stolen || []).length" class="tp-empty">No stolen prompts were reported.</p>
+            <ul v-else class="tp-rows"><li v-for="s in draftResult.verification.stolen" :key="s.name" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{ s.name }}</strong><small>{{ fmt(s.count) }} prompt(s)</small>
+              <small v-for="(p,i) in (s.prompts || [])" :key="i">{{ stolenPromptText(p) }}</small></span></li></ul>
+          </section>
+          <p v-if="draftResult.run && draftResult.run.advisory" class="tp-fine">{{ draftResult.run.advisory }}</p>
+          <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !canUseDraft" @click="useDraft()">Use this draft in New skill</button>
+            <span v-if="!canUseDraft" class="tp-fine">This draft must pass validation and trigger checks before it can be used.</span></div>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-explain'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">The pattern scanner runs first, without AI, over one installed skill. Your model then gives a second opinion on each finding. An opinion is shown beside its finding and never changes its severity; calling something a false positive needs a quote from the file.</p>
+        <section class="card tp-panel" aria-labelledby="ai-ex-h">
+          <h2 id="ai-ex-h">Choose a skill</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-scope6"><b>Agent</b></label><select id="ai-scope6" class="field" v-model="scope"><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }})</option></select></div>
+            <div class="tp-set-row"><label for="ai-exn"><b>Skill</b></label><select id="ai-exn" class="field" v-model="explainName"><option value="">Choose…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select></div>
+          </div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !explainName" @click="preview('explain', true)">Scan</button></div>
+        </section>
+        <section v-if="explained" class="card tp-panel" aria-labelledby="ai-exr-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-exr-h">{{ explained.name }}</h2><p>{{ explained.policy }}</p></div>
+            <span :class="['pill', explained.clean ? 'ok' : 'warn']">{{ explained.clean ? 'No findings' : explained.findings_total + ' finding(s)' }}</span></header>
+          <ul v-if="explained.findings.length" class="tp-rows"><li v-for="(f, i) in explained.findings" :key="i" class="v2-tool-row"><span class="tp-row-main">
+            <strong>{{ f.severity }} · {{ f.kind }}: {{ f.why }}</strong><small class="tp-mono">{{ f.evidence }}</small>
+            <small v-if="opinionFor(i)"><span :class="['pill', opinionLabel(opinionFor(i).opinion)[0]]">{{ opinionLabel(opinionFor(i).opinion)[1] }}</span> {{ opinionFor(i).why }}<template v-if="opinionFor(i).quote"> · quotes <span class="tp-mono">{{ opinionFor(i).file }}</span>: “{{ opinionFor(i).quote }}”</template></small></span></li></ul>
+          <p v-if="explained.findings_total > explained.findings_shown" class="tp-fine">Showing the first {{ explained.findings_shown }} of {{ plural(explained.findings_total, 'finding') }}.</p>
+          <p v-if="explained.files_unread !== 0" class="tp-fine">{{ explained.files_unread === null ? 'Only the instructions were scanned: the folder’s files could not be listed.' : explained.files_unread + ' file(s) were not read by this scan.' }}</p>
+          <template v-if="!explained.clean && !explained.opinions">
+            <p v-if="!configured" class="tp-fine">For an optional second opinion, <a href="#/settings">connect a model</a>.</p>
+            <div v-else-if="!previewCurrent('explain')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('explain')">Preview AI request</button></div>
+            <ai-confirm v-else :estimate="explainEstimate" :busy="busy" label="" no-cancel send="Send for a second opinion" @send="send('explain')">
+              <p class="tp-fine">About {{ fmt(explainEstimate.run.estimated_input_tokens) }} tokens to {{ explainEstimate.run.model }} at <code>{{ explainEstimate.destination }}</code>.</p>
+            </ai-confirm>
+          </template>
+          <p v-if="explained.uncited_demoted" class="tp-fine">{{ explained.uncited_demoted }} false-positive claim(s) without a matching quote were shown as “no clear opinion”.</p>
+          <p v-if="explained.dropped_opinions" class="tp-fine">{{ explained.dropped_opinions }} opinion(s) about findings that do not exist were dropped.</p>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-port'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p v-if="!compact" class="lede">Before copying a skill to another agent: which of its settings that agent does not document, and which parts of its text assume a particular agent. The facts are found without AI; your model only explains them.</p>
+        <section v-if="!(inPanel && seed && ported)" class="card tp-panel" aria-labelledby="ai-po-h">
+          <h2 id="ai-po-h">Choose a skill and a target</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-scope5"><b>From</b></label><select id="ai-scope5" class="field" v-model="scope"><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }})</option></select></div>
+            <div class="tp-set-row"><label for="ai-pon"><b>Skill</b></label><select id="ai-pon" class="field" v-model="portName"><option value="">Choose…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-pot"><b>Target agent</b><small>Agents whose documented frontmatter keys are recorded.</small></label><select id="ai-pot" class="field" v-model="portTarget"><option v-for="c in (settings && settings.consumers) || []" :key="c.id" :value="c.id">{{ c.label }}</option></select></div>
+          </div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !portName" @click="preview('port', true)">Find the facts</button></div>
+        </section>
+        <section v-if="ported" class="card tp-panel" aria-labelledby="ai-por-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-por-h">{{ ported.name }} → {{ ported.target_label }}</h2><p v-if="ported.source">Key list from <span class="tp-mono">{{ ported.source }}</span></p></div>
+            <span :class="['pill', ported.portable ? 'ok' : 'warn']">{{ ported.portable ? 'Nothing agent-specific found' : ported.facts.length + ' thing(s) to check' }}</span></header>
+          <ul v-if="ported.facts.length" class="tp-rows"><li v-for="f in ported.facts" :key="f.id" class="v2-tool-row"><span class="tp-row-main"><strong>{{ f.kind==='frontmatter' ? 'Setting' : 'Text' }}: <jf-inline-code :text="f.detail"></jf-inline-code></strong><small v-if="f.line" class="tp-mono">{{ f.line }}</small>
+            <small v-for="n in (ported.notes||[]).filter(n => n.fact===f.id)" :key="n.fact + n.suggestion">{{ n.explanation }} <b>Suggestion:</b> {{ n.suggestion }}</small></span></li></ul>
+          <template v-if="!ported.portable && !ported.notes">
+            <p v-if="!configured" class="tp-fine">For optional explanations, <a href="#/settings">connect a model</a>.</p>
+            <div v-else-if="!previewCurrent('port')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('port')">Preview AI request</button></div>
+            <ai-confirm v-else :estimate="portEstimate" :busy="busy" label="" no-cancel send="Send and explain" @send="send('port')">
+              <p class="tp-fine">About {{ fmt(portEstimate.run.estimated_input_tokens) }} tokens to {{ portEstimate.run.model }} at <code>{{ portEstimate.destination }}</code>.</p>
+            </ai-confirm>
+          </template>
+          <p v-if="ported.summary" class="tp-fine">{{ ported.summary }}</p>
+          <p v-if="ported.dropped_notes" class="tp-fine">{{ ported.dropped_notes }} note(s) about things not in the facts were dropped.</p>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-ask'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Describe a task in your own words and get the skills that fit it. Every suggested skill is checked against your real library.</p>
+        <section class="card tp-panel" aria-labelledby="ai-ask-h">
+          <h2 id="ai-ask-h" class="sr-only">Question</h2>
+          <form class="tp-stack" @submit.prevent="preview('ask')">
+            <label for="ai-q" class="tp-fine">Question</label>
+            <input id="ai-q" class="field" v-model="question" maxlength="500" placeholder="Which skill helps me write release notes?" autocomplete="off">
+            <div class="tp-set"><div class="tp-set-row"><label for="ai-asks"><b>Search</b></label><select id="ai-asks" class="field" v-model="askScope"><option value="all">All agents</option><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }}</option></select></div></div>
+            <p class="tp-fine">Sends your question with skill names and the first 300 characters of each description; never skill bodies. At most 300 skills, narrowed by matching words first.</p>
+            <div class="tp-acts"><button class="btn btn-ink" type="submit" :disabled="busy || !question.trim()">Preview AI request</button></div>
+          </form>
+          <ai-confirm v-if="previewCurrent('ask') && !asked" :estimate="askEstimate" :busy="busy" label="" no-cancel send="Ask with this shortlist" @send="send('ask')">
+            <details class="tp-more"><summary>Skill shortlist</summary><p>{{ askEstimate.shortlist.join(', ') }}</p></details>
+          </ai-confirm>
+        </section>
+        <section v-if="asked && previewCurrent('ask')" class="card tp-panel" aria-labelledby="ai-ans-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-ans-h">Answer</h2><p>Searched {{ plural(asked.searched, 'skill') }}, sent {{ asked.sent }} · {{ asked.run.model }}</p></div></header>
+          <p>{{ asked.answer }}</p>
+          <p v-if="!asked.matches.length" class="tp-empty">No match suggested from the shortlist. <a class="tp-link" href="#/advanced/install">Browse the registry</a></p>
+          <ul class="tp-rows"><li v-for="m in asked.matches" :key="m.name" class="v2-tool-row">
+            <span class="tp-row-main"><strong class="tp-mono">{{ m.name }}</strong><small>{{ m.why }}</small>
+              <button v-for="copy in matchingCopies(m)" :key="copy.scope + ':' + (copy.physical_path || copy.path)" type="button" class="btn btn-line btn-sm" @click="$emit('open-record', copy)" :title="copy.physical_path || copy.path">Open {{ copy.scope }} copy</button></span></li></ul>
+          <p v-if="asked.dropped_unknown" class="tp-fine">{{ asked.dropped_unknown }} suggestion(s) were dropped because no such skill exists.</p>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-profile'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Use repository structure to suggest a named set of existing skills. You can edit it before saving; this does not apply settings or change any skills.</p>
+        <section class="card tp-panel" aria-labelledby="ai-profile-setup-h">
+          <h2 id="ai-profile-setup-h">Choose project and scope</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-profile-project"><b>Project folder</b><small>Must be inside a managed project root. Only file extensions, known manifest names, and top-level directory names are summarized; project file contents and absolute paths are not sent to the model.</small></label><input id="ai-profile-project" class="field tp-mono" v-model.trim="profileProject" placeholder="/path/to/project" autocomplete="off" spellcheck="false" :disabled="busy||profileSaving"></div>
+            <div class="tp-set-row"><label for="ai-profile-scope"><b>Skill scope</b><small>The proposed profile will target only this writable scope. Empty scopes are included.</small></label><select id="ai-profile-scope" class="field" v-model="profileScope" :disabled="busy||profileSaving"><option value="">Choose…</option><option v-for="s in profileScopes" :key="s.id" :value="s.id">{{s.label}}</option></select></div>
+          </div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy||profileSaving||!profileProject.trim()||!profileScope" @click="preview('profile')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('profile')" :estimate="profileEstimate" :busy="busy" label="Before sending the profile request" send="Send and suggest profile" @send="send('profile')" @cancel="cancel('profile')">
+            <p class="tp-fine">Project path is used locally for a contained metadata scan. The model receives project signal names and counts plus skill names and descriptions from the selected scope, not project file contents or absolute paths.</p>
+            <p class="tp-fine">About {{fmt(profileEstimate.run&&profileEstimate.run.estimated_input_tokens)}} input tokens to {{profileEstimate.run&&profileEstimate.run.model}}. No profile has been suggested yet.</p>
+          </ai-confirm>
+        </section>
+        <section v-if="profileResult" class="card tp-panel" aria-live="polite" aria-labelledby="ai-profile-result-h">
+          <header class="tp-panel-h"><div><h2 id="ai-profile-result-h">Profile suggestion</h2><p>{{profileScope}}<span v-if="profileResult.run"> · {{profileResult.run.model}}</span></p></div><span :class="['pill',profileResult.status==='suggested'?'ok':profileResult.status==='empty'?'off':'warn']">{{profileResult.status==='suggested'?'Suggested':profileResult.status==='empty'?'No skills found':'Estimate'}}</span></header>
+          <section v-if="profileResult.signals" aria-label="Project metadata signals">
+            <h3>Project signals</h3><p class="tp-fine">{{fmt(profileResult.signals.entries_scanned)}} entries scanned<span v-if="profileResult.signals.truncated"> · scan was truncated</span></p>
+            <p class="tp-fine"><b>File extensions:</b> <template v-if="(profileResult.signals.extensions||[]).length"><span v-for="(entry,i) in profileResult.signals.extensions" :key="i">{{entry.extension||'(no extension)'}} ({{fmt(entry.count)}}){{i+1<(profileResult.signals.extensions||[]).length?', ':''}}</span></template><span v-else>none found</span></p>
+            <p class="tp-fine"><b>Manifest names:</b> {{(profileResult.signals.manifests||[]).join(', ')||'none found'}}</p>
+            <p class="tp-fine"><b>Top-level folders:</b> {{(profileResult.signals.top_level_dirs||[]).join(', ')||'none found'}}</p>
+          </section>
+          <p v-if="profileResult.status==='empty'" class="tp-empty">No existing skills were available in this scope, so the model was not asked to invent a profile.</p>
+          <template v-if="profileResult.status==='suggested'&&profileResult.profile">
+            <p class="tp-fine">{{profileDroppedCount}} unknown skill name(s) were dropped. Only existing skill names are included below.</p>
+            <label class="tp-field" for="ai-profile-name">Profile name <input id="ai-profile-name" class="field" v-model.trim="profileName" maxlength="64" autocomplete="off" :disabled="profileSaving"></label>
+            <label class="tp-field" for="ai-profile-description">Description <textarea id="ai-profile-description" class="field ai-text" v-model="profileDescription" maxlength="500" rows="3" :disabled="profileSaving"></textarea><small>{{profileDescription.length}} / 500 characters</small></label>
+            <fieldset class="tp-pick"><legend>Verified existing skills <span class="tp-count">{{profileSkills.length}} selected</span></legend>
+              <div class="tp-pick-list"><label v-for="name in (profileResult.profile.skills||[])" :key="name" class="tp-check"><input type="checkbox" :checked="profileSkills.includes(name)" :disabled="profileSaving" @change="toggleProfileSuggestionSkill(name,$event.target.checked)"><span class="tp-mono">{{name}}</span><small v-if="records.filter(r=>r.scope===profileScope&&r.name===name).every(r=>r.disabled)"> · disabled copy</small></label><p v-if="!(profileResult.profile.skills||[]).length" class="tp-empty">No verified existing skills were suggested.</p></div>
+            </fieldset>
+            <p v-if="!profileNameValid" class="tp-issue bad">Use 1–64 letters, digits, periods, underscores or hyphens; the first character must be a letter or digit.</p>
+            <p v-if="profileDescription.length>500" class="tp-issue bad">Description is too long.</p>
+            <p v-if="!profileSkills.length" class="tp-issue warn">Select at least one verified skill before saving.</p>
+            <p v-if="profileResult.run&&profileResult.run.advisory" class="tp-fine">{{profileResult.run.advisory}}</p>
+            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy||profileSaving||!profileProposalValid" @click="saveSuggestedProfile()">Save profile…</button><span class="tp-fine">Saving asks for confirmation. Existing profiles with the same name require a separate overwrite confirmation.</span></div>
+          </template>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-evals'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Runs a skill's own <code>evals/evals.json</code> cases through your model twice, with and without the skill, and grades both with the cases' own assertions. Results are saved in the skill's eval workspace.</p>
+        <section class="card tp-panel" aria-labelledby="ai-ev-h">
+          <h2 id="ai-ev-h">Choose a skill</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-evn"><b>Skill</b><small>Skills in your library. Add cases in <code>evals/evals.json</code> inside the skill's folder first.</small></label><select id="ai-evn" class="field" v-model="evalName"><option value="">Choose…</option><option v-for="n in librarySkills()" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-evm"><b>Cases</b><small>At most this many, in file order.</small></label><select id="ai-evm" class="field" v-model.number="evalMax"><option v-for="n in [1,3,5,10,15,20]" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-evt"><b>Repeats</b><small>Model answers vary. Repeats show whether a difference holds up; each repeat is saved as its own iteration.</small></label><select id="ai-evt" class="field" v-model.number="evalTrials" @change="cancel('evals')"><option :value="1">Once</option><option :value="3">3 times</option><option :value="5">5 times</option></select></div>
+          </div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !evalName" @click="preview('evals')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('evals')" :estimate="evalEstimate" :busy="busy" send="Send and run" @send="send('evals')" @cancel="cancel('evals')">
+            <p class="tp-fine">At most about {{ fmt(evalEstimate.run.estimated_input_tokens) }} tokens to {{ evalEstimate.run.model }}.</p>
+          </ai-confirm>
+        </section>
+        <section v-if="evalResult" class="card tp-panel" aria-labelledby="ai-evr-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-evr-h">{{ evalResult.name }} · {{ (evalResult.iterations || [evalResult.iteration]).length > 1 ? 'iterations ' + evalResult.iterations[0] + '–' + evalResult.iterations[evalResult.iterations.length - 1] : 'iteration ' + evalResult.iteration }}</h2><p>{{ evalResult.cases }} cases · {{ evalResult.run.model }} · {{ fmt(evalResult.run.input_tokens) }} input tokens</p></div>
+            <span v-if="(evalResult.trials || 1) === 1" :class="['pill', evalVerdict(evalResult.verdict)[0]]">{{ evalVerdict(evalResult.verdict)[1] }}</span></header>
+          <trial-stats v-if="evalResult.statistics" :stats="evalResult.statistics" title="With the skill compared with without it, across every repeat" :labels="{ with_skill: 'With the skill', without_skill: 'Without it' }"></trial-stats>
+          <p v-if="(evalResult.trials || 1) > 1" class="tp-fine">The figures and table below show the first repeat.</p>
+          <div class="ai-stats">
+            <div><b class="num">{{ pct((evalResult.benchmark.variants.with_skill||{}).pass_rate) }}</b><small>cases passed with the skill</small></div>
+            <div><b class="num">{{ pct((evalResult.benchmark.variants.without_skill||{}).pass_rate) }}</b><small>without it</small></div>
+          </div>
+          <table class="ai-table"><thead><tr><th>Case</th><th>With skill</th><th>Without</th></tr></thead>
+            <tbody><tr v-for="c in [...new Set(evalResult.results.map(r => r.case))]" :key="c"><td class="tp-mono">{{ c }}</td>
+              <td v-for="v in ['with_skill','without_skill']" :key="v">{{ (r => !r ? '–' : !r.graded ? 'Not graded' : r.passed + ' / ' + r.total + ' assertions')(evalResult.results.find(r => r.case===c && r.variant===v)) }}</td></tr></tbody></table>
+          <p class="tp-fine">Graded only by the assertions in evals.json; ungraded cases: {{ evalResult.benchmark.ungraded_cases }}. {{ evalResult.run.advisory }}</p>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-ablate'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Runs a skill's own <code>evals/evals.json</code> cases with the whole skill and without one section, or without the skill at all. If results are not worse without it, removal is proposed: ties go to removal. Nothing changes until you review and save.</p>
+        <section class="card tp-panel" aria-labelledby="ai-ab-h">
+          <h2 id="ai-ab-h">Choose what to test</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-abn"><b>Skill</b><small>A turned-on skill in your library with cases in <code>evals/evals.json</code>.</small></label><select id="ai-abn" class="field" v-model="ablateName" @change="chooseAblateSkill()"><option value="">Choose…</option><option v-for="n in librarySkills()" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-abs"><b>Remove</b><small>A section includes its subsections.</small></label><select id="ai-abs" class="field" v-model="ablateSection" @change="clear('ablate')" :disabled="!ablateName"><option value="">The whole skill</option><option v-for="sec in ablateSections" :key="sec.index" :value="String(sec.index)">{{ '#'.repeat(sec.level) }} {{ sec.heading }} (~{{ fmt(sec.tokens) }} tokens)</option></select></div>
+            <div class="tp-set-row"><label for="ai-abm"><b>Cases</b><small>At least 3 graded cases are needed for a decision.</small></label><select id="ai-abm" class="field" v-model.number="ablateMax" @change="clear('ablate')"><option v-for="n in [3,5,10,15,20]" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-abp"><b>Same-length filler</b><small>Also run with neutral filler of the same length in its place, to tell "this text matters" from "any text this long matters". Adds a third of the calls.</small></label><input id="ai-abp" type="checkbox" v-model="ablatePlacebo" @change="clear('ablate')"></div>
+            <div class="tp-set-row"><label for="ai-abt"><b>Repeats</b><small>Model answers vary; repeats narrow the range.</small></label><select id="ai-abt" class="field" v-model.number="ablateTrials" @change="clear('ablate')"><option :value="1">Once</option><option :value="3">3 times</option><option :value="5">5 times</option></select></div>
+          </div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !ablateName" @click="preview('ablate')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('ablate')" :estimate="ablateEstimate" :busy="busy" send="Send and run" @send="send('ablate')" @cancel="cancel('ablate')">
+            <p class="tp-fine">{{ ablateEstimate.calls_planned }} model calls, at most about {{ fmt(ablateEstimate.run.estimated_input_tokens) }} tokens to {{ ablateEstimate.run.model }}. Removing it would save about {{ fmt(ablateEstimate.saves_tokens) }} tokens.</p>
+          </ai-confirm>
+        </section>
+        <section v-if="ablateResult" class="card tp-panel" aria-labelledby="ai-abr-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-abr-h">{{ ablateResult.name }} · {{ ablateResult.section ? ablateResult.section.heading : 'whole skill' }}</h2><p>{{ plural(ablateResult.cases_count, 'case') }} × {{ ablateResult.trials }} · {{ ablateResult.run.model }}<template v-if="ablateResult.status==='partial'"> · some answers missing</template></p></div>
+            <span :class="['pill', ablateDecision(ablateResult.decision)[0]]">{{ ablateDecision(ablateResult.decision)[1] }}</span></header>
+          <p class="tp-fine">{{ ablateResult.reason }}.</p>
+          <p v-if="ablateResult.previous" :class="ablateResult.previous.same_model && ablateResult.previous.same_revision ? 'tp-fine' : 'tp-issue warn'">Last time: {{ ablateDecision(ablateResult.previous.decision)[1] }} with {{ ablateResult.previous.model }}<template v-if="!ablateResult.previous.same_model"> (a different model; skill effects often differ between models)</template><template v-if="!ablateResult.previous.same_revision"> on an earlier version of the skill</template>.</p>
+          <p v-if="ablateResult.coverage_warning" class="tp-issue warn">{{ ablateResult.coverage_warning }}</p>
+          <trial-stats v-if="ablateResult.statistics" :stats="ablateResult.statistics" title="With it compared with without it" :labels="{ full: 'With it', ablated: 'Without it' }"></trial-stats>
+          <trial-stats v-if="ablateResult.placebo_statistics" :stats="ablateResult.placebo_statistics" title="With it compared with same-length filler" :labels="{ full: 'With it', placebo: 'Filler' }"></trial-stats>
+          <table class="ai-table"><thead><tr><th>Case</th><th>With it</th><th>Without it</th><th v-if="ablateResult.variants && ablateResult.variants.includes('placebo')">Filler</th></tr></thead>
+            <tbody><tr v-for="c in ablateResult.cases" :key="c.case"><td class="tp-mono">{{ c.case }}</td>
+              <td v-for="v in (ablateResult.variants || ['full','ablated'])" :key="v">{{ c[v].graded ? c[v].passed + ' / ' + c[v].graded + ' passed' : 'Not graded' }}</td></tr></tbody></table>
+          <template v-if="ablateResult.proposal && ablateResult.proposal.kind==='remove-section'">
+            <p class="tp-fine">A removal of this section is staged. Review the exact change; the current copy is kept in Recovery when you save.</p>
+            <div class="tp-acts"><button class="btn btn-ink" :disabled="busy || !ablateReviewOwned" @click="openAblateReview()">Review the removal…</button></div>
+          </template>
+          <template v-if="ablateResult.proposal && ablateResult.proposal.kind==='retire'">
+            <h3>Step it down instead of deleting it</h3>
+            <ol class="ai-list"><li v-for="step in ablateResult.proposal.ladder" :key="step.step"><b>{{ step.step }}</b>: {{ step.effect }} <span class="tp-mono">{{ step.action }}</span> <small>({{ step.applies_to }})</small></li></ol>
+          </template>
+          <p v-if="ablateResult.proposal_error" class="tp-issue warn">{{ ablateResult.proposal_error }}</p>
+          <p class="tp-fine">Graded only by the assertions in evals.json, for these requests only. {{ ablateResult.run.advisory }}</p>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-conflicts'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Finds lines in CLAUDE.md, AGENTS.md and GEMINI.md that may disagree with each other or with your skills. Finding candidates uses word patterns only and sends nothing. Optionally, your model judges the top pairs.</p>
+        <section class="card tp-panel" aria-labelledby="ai-cf-h">
+          <h2 id="ai-cf-h">Set up</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-cfs"><b>Skills from</b><small>Instruction files are compared with the skills in this agent folder.</small></label><select id="ai-cfs" class="field" v-model="conflictsScope" @change="conflictsReport=null; cancel('conflicts')"><option v-for="sc in agentScopes" :key="sc.id" :value="sc.id">{{ sc.label }} ({{ sc.count }})</option></select></div>
+            <div class="tp-set-row"><label for="ai-cfp"><b>Project folder</b><small>Optional. Also reads that project's CLAUDE.md, AGENTS.md and GEMINI.md. It must be inside the folders this app may read.</small></label><input id="ai-cfp" class="field" type="text" v-model="conflictsProject" @change="conflictsReport=null; cancel('conflicts')" placeholder="/path/to/project"></div>
+          </div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !conflictsScope" @click="findConflicts()">Find possible contradictions</button></div>
+        </section>
+        <section v-if="conflictsReport" class="card tp-panel" aria-labelledby="ai-cfr-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-cfr-h">{{ conflictsReport.candidates.length }} possible contradiction{{ conflictsReport.candidates.length===1?'':'s' }}</h2><p>{{ conflictsReport.sources.length }} source{{ conflictsReport.sources.length===1?'':'s' }} read<template v-if="conflictsReport.unreadable.length"> · {{ conflictsReport.unreadable.length }} unreadable</template><template v-if="conflictsReport.candidates_truncated"> · list cut at {{ conflictsReport.candidates.length }}</template></p></div></header>
+          <p v-if="conflictsReport.unreadable.length" class="tp-fine">Not read: <span class="tp-mono">{{ conflictsReport.unreadable.join(', ') }}</span></p>
+          <p v-for="(line,i) in (conflictsReport.inputs_limited || [])" :key="'lim'+i" class="tp-issue warn">{{ line }}</p>
+          <details v-if="(conflictsReport.density || []).length" class="listing-cuts"><summary>Directives per always-loaded file<template v-if="conflictsReport.density.some(d => d.dense)"> · {{ conflictsReport.density.filter(d => d.dense).length }} over {{ conflictsReport.dense_threshold }}</template></summary>
+            <p class="tp-fine">Every directive in these files is read in every session. Research finds compliance falls as directives accumulate, with early ones favoured past about {{ conflictsReport.dense_threshold }}. Agents also followed "if…, do…" and "never…" wording less often than plain rules, though the effect differs by model.</p>
+            <ul><li v-for="d in conflictsReport.density" :key="d.source"><span class="tp-mono">{{ d.source }}</span>: {{ d.directives }}{{ d.capped ? '+' : '' }} directive line{{ d.directives === 1 && !d.capped ? '' : 's' }}, {{ d.with_reason || 0 }} with a reason, {{ d.conditional || 0 }} conditional ("if…"), {{ d.prohibitive || 0 }} prohibitive ("never…")<span v-if="d.dense" class="pill warn">dense</span></li></ul></details>
+          <template v-if="(conflictsReport.stale_references || []).length">
+            <h3>{{ conflictsReport.stale_references.length }} stale reference{{ conflictsReport.stale_references.length === 1 ? '' : 's' }} in project instructions</h3>
+            <p class="tp-fine">Checked against the project without a model. An agent that follows a stale path or command wastes tool calls and gets no error.</p>
+            <ul class="ai-list"><li v-for="row in conflictsReport.stale_references" :key="row.source + row.line + row.reference"><span class="tp-mono">{{ row.reference }}</span>: {{ row.reason }} <small class="tp-mono">({{ row.source }}:{{ row.line }})</small></li></ul>
+          </template>
+          <p class="tp-fine">{{ conflictsReport.limits }}</p>
+          <div v-if="configured && conflictsReport.candidates.length" class="tp-set">
+            <div class="tp-set-row"><label for="ai-cfn"><b>Pairs to judge</b><small>Only the two quoted lines of each pair are sent, never whole files.</small></label><select id="ai-cfn" class="field" v-model.number="conflictsMax" @change="cancel('conflicts')"><option v-for="n in [5,10,20,40]" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-cfv"><b>Votes per pair</b><small>Each pair is always asked in both orders. A third vote catches answers that flip between runs; every vote must agree.</small></label><select id="ai-cfv" class="field" v-model.number="conflictsVotes" @change="cancel('conflicts')"><option :value="2">2 (both orders)</option><option :value="3">3 (both orders and a repeat)</option></select></div>
+          </div>
+          <div v-if="configured && conflictsReport.candidates.length && !previewCurrent('conflicts')" class="tp-acts"><button class="btn btn-line" :disabled="busy" @click="preview('conflicts')">Ask your model to judge…</button></div>
+          <p v-else-if="!configured && conflictsReport.candidates.length" class="tp-fine">To have a model judge these pairs, <a href="#/settings">choose one in Connection</a>.</p>
+          <ai-confirm v-if="previewCurrent('conflicts') && conflictsEstimate.status==='estimate'" :estimate="conflictsEstimate" :busy="busy" send="Send and judge" @send="send('conflicts')" @cancel="cancel('conflicts')">
+            <p class="tp-fine">At most about {{ fmt(conflictsEstimate.run.estimated_input_tokens) }} tokens to {{ conflictsEstimate.run.model }}.</p>
+          </ai-confirm>
+          <p v-if="conflictsReport.judged != null" class="tp-fine">{{ conflictsReport.judged }} pair{{ conflictsReport.judged===1?'':'s' }} judged; {{ conflictsReport.conflicts.length }} judged a conflict. {{ conflictsReport.run.advisory }}</p>
+          <ul class="ai-list ai-conflicts">
+            <li v-for="pair in conflictsReport.candidates" :key="pair.id">
+              <p><span :class="['pill', conflictLabel(pair)[0]]">{{ conflictLabel(pair)[1] }}</span> <template v-if="pair.facet">{{ pair.facet }}: </template>{{ pair.judge ? pair.judge.why : pair.detail }}</p>
+              <blockquote v-for="side in [pair.a, pair.b]" :key="side.source + side.line"><small class="tp-mono">{{ side.source }}:{{ side.line }} · {{ side.layer }}</small><br>{{ side.quote }}</blockquote>
+              <p class="tp-fine">Which one wins is not documented by any agent; the model sees both.</p>
+            </li>
+          </ul>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-budget'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Propose shorter descriptions to fit an estimated listing budget, then compare their simulated selection rates with the original descriptions.</p>
+        <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
+        <section class="card tp-panel" aria-labelledby="ai-bu-h">
+          <h2 id="ai-bu-h">Set up</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-scope4"><b>Agent</b></label><select id="ai-scope4" class="field" v-model="scope"><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }})</option></select></div>
+            <div class="tp-set-row"><label for="ai-bch"><b>Budget in characters</b><small>Leave blank for Claude Code to use its measured estimate. Other agents need a number (Codex uses 2% of its context).</small></label><input id="ai-bch" class="field num" type="number" min="100" v-model="budgetChars" placeholder="Measured"></div>
+            <div class="tp-set-row"><label for="ai-bmax"><b>Descriptions to shorten</b><small>Largest first.</small></label><select id="ai-bmax" class="field" v-model.number="budgetMax"><option v-for="n in 10" :key="n" :value="n">{{ n }}</option></select></div>
+          </div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope" @click="preview('budget')">Measure and check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('budget')" :estimate="budgetEstimate" :busy="busy" :send="['within-budget', 'nothing-to-shorten'].includes(budgetEstimate.status) ? '' : 'Send, shorten and re-test'" @send="send('budget')" @cancel="cancel('budget')">
+            <template #intro>
+              <p class="tp-fine">Listing: {{ fmt(budgetEstimate.listing_chars) }} characters; budget: {{ fmt(budgetEstimate.budget_chars) }} ({{ budgetEstimate.source }}).</p>
+              <p v-if="budgetEstimate.status==='within-budget'" class="tp-fine">Already within budget. Nothing to do and nothing will be sent.</p>
+              <p v-else-if="budgetEstimate.status==='nothing-to-shorten'" class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over, but no description is long enough to shorten usefully. Consider turning some skills off or name-only instead.</p>
+              <p v-else class="tp-fine">{{ fmt(budgetEstimate.chars_to_free) }} characters over. Would shorten: <span class="tp-mono">{{ budgetEstimate.chosen.join(', ') }}</span>.</p>
+            </template>
+            <p v-if="budgetEstimate.run" class="tp-fine">At most about {{ fmt(budgetEstimate.run.estimated_input_tokens) }} tokens to {{ budgetEstimate.run.model }}.</p>
+          </ai-confirm>
+        </section>
+        <section v-if="budget && budget.proposals" class="card tp-panel" aria-labelledby="ai-bur-h" aria-live="polite">
+          <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
+          <header class="tp-panel-h"><div><h2 id="ai-bur-h">Shorter descriptions</h2><p>Versions that passed the simulation free {{ fmt(budget.safe_savings) }} of {{ fmt(budget.chars_to_free) }} characters needed.</p></div>
+            <span :class="['pill', budget.fits ? 'ok' : 'warn']">{{ budget.fits ? 'Would fit' : 'Still over' }}</span></header>
+          <div v-for="p in budget.proposals" :key="p.name" class="ai-cand">
+            <h3><span class="tp-mono">{{ p.name }}</span> <span :class="['pill', p.safe ? 'ok' : 'bad']">{{ p.safe ? 'Simulation retained' : 'Lower simulated selection' }}</span></h3>
+            <p>{{ p.proposed }}</p>
+            <p class="tp-fine">Saves {{ fmt(p.saves_chars) }} characters. Won {{ pct(p.recall_before) }} of its prompts before, {{ pct(p.recall_after) }} after.</p>
+            <details class="tp-more"><summary>Current description</summary><p>{{ p.current }}</p></details>
+            <p v-if="!p.expected" class="tp-fine">This file could not be identified reliably. Refresh files and run the simulation again before editing.</p>
+            <div class="tp-acts"><button class="btn" :class="p.safe ? 'btn-ink' : 'btn-line'" :disabled="busy || !p.expected || appliedNames.includes(p.name)" @click="applyShort(p)">{{ appliedNames.includes(p.name) ? 'Saved' : 'Use shorter version' }}</button></div>
+          </div>
+          <p v-if="!budget.fits" class="tp-fine">Not enough to fit. Turning rarely used skills off, or name-only in Claude Code settings (see Quality → What Claude Code sees), frees more.</p>
+          <p class="tp-fine">{{ budget.run.advisory }}</p>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-overlap'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Pairs of skills an agent could confuse, or whose instructions contradict each other. Each pair is judged twice with the order swapped, and quoted conflicts must appear word for word in the files.</p>
+        <section class="card tp-panel" aria-labelledby="ai-ov-h">
+          <h2 id="ai-ov-h">Set up</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-scope3"><b>Agent</b></label><select id="ai-scope3" class="field" v-model="scope"><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }})</option></select></div>
+            <div class="tp-set-row"><label for="ai-ovn"><b>Pairs to judge</b><small>The most similar pairs are found without AI first; only these are sent.</small></label><select id="ai-ovn" class="field" v-model.number="overlapLimit"><option v-for="n in 12" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><span><b>Also compare</b><small>Optional: two skills you suspect overlap.</small></span>
+              <span class="ai-row-acts"><select class="field" v-model="pairA" aria-label="First skill"><option value="">Skill…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select><select class="field" v-model="pairB" aria-label="Second skill"><option value="">Skill…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select><button class="btn btn-line btn-sm" type="button" :disabled="!pairA||!pairB||pairA===pairB" @click="addPair()">Add</button></span></div>
+          </div>
+          <p v-if="pairs.length" class="tp-fine">Chosen: <span v-for="(p,i) in pairs" :key="i" class="tp-mono">{{ p[0] }} + {{ p[1] }}<button class="btn btn-line btn-sm" type="button" @click="pairs.splice(i,1)" :aria-label="'Remove ' + p.join(' and ')">×</button> </span></p>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope" @click="preview('overlap')">Find pairs and check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('overlap')" :estimate="overlapEstimate" :busy="busy" :disabled="!overlapEstimate.pairs_judged" send="Send and judge" @send="send('overlap')" @cancel="cancel('overlap')">
+            <template #intro>
+              <p class="tp-fine">{{ overlapEstimate.candidates_found }} candidate pair{{ overlapEstimate.candidates_found===1?'':'s' }} found; {{ overlapEstimate.pairs_judged===1 ? 'this one' : 'the top ' + overlapEstimate.pairs_judged }} would be judged:</p>
+              <ul class="tp-fine ai-list"><li v-for="p in overlapEstimate.pairs" :key="p.skills.join('+')"><span class="tp-mono">{{ p.skills.join(' + ') }}</span> ({{ p.sources.join(', ') }})</li></ul>
+            </template>
+            <p class="tp-fine">At most about {{ fmt(overlapEstimate.run.estimated_input_tokens) }} tokens to {{ overlapEstimate.run.model }}.</p>
+          </ai-confirm>
+        </section>
+        <section v-if="overlap" class="card tp-panel" aria-labelledby="ai-ovr-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-ovr-h">Judged pairs</h2><p>{{ overlap.pairs_judged }} pair{{ overlap.pairs_judged===1?'':'s' }} · {{ overlap.run.model }} · {{ fmt(overlap.run.input_tokens) }} input tokens</p></div></header>
+          <p v-if="!overlap.judgements.length" class="tp-empty">No pairs were judged.</p>
+          <div v-for="j in overlap.judgements" :key="j.skills.join('+')" class="ai-cand">
+            <h3><span class="tp-mono">{{ j.skills[0] }}</span> + <span class="tp-mono">{{ j.skills[1] }}</span> <span :class="['pill', relationTone(j.relation)]">{{ relationLabel(j.relation) }}</span></h3>
+            <p class="tp-fine">Found by {{ j.sources.join(', ') }}. Suggestion: {{ actionLabel(j.recommendation) }}<span v-if="j.router_confusion">; an agent could pick the wrong one</span>.</p>
+            <p v-if="j.shared_requests.length" class="tp-fine">Requests both could claim: {{ j.shared_requests.join(' · ') }}</p>
+            <div v-for="(c,i) in j.conflicts" :key="i" class="ai-conflict"><p><b>{{ j.skills[0] }}:</b> <q>{{ c.a_quote }}</q></p><p><b>{{ j.skills[1] }}:</b> <q>{{ c.b_quote }}</q></p><p class="tp-fine">{{ c.why }}</p></div>
+            <p v-if="j.unverified_quotes" class="tp-fine">{{ j.unverified_quotes }} quoted conflict(s) were dropped because the text is not in the files.</p>
+            <template v-for="n in j.skills" :key="n"><p v-if="j.boundaries[n]" class="tp-fine">Could add to <span class="tp-mono">{{ n }}</span>: “{{ j.boundaries[n] }}” <button class="btn btn-line btn-sm" @click="handoff(n)">Improve {{ n }}</button></p></template>
+            <p v-if="j.merged_description" class="tp-fine">Merged description idea: {{ j.merged_description }}</p>
+          </div>
+          <p class="tp-fine">{{ overlap.run.advisory }}</p>
+        </section>
+      </template>
+
+      <template v-else-if="page==='ai-improve'">
+        <h1 v-if="!inPanel" class="h1" id="h1" tabindex="-1">{{ toolName }}</h1>
+        <p class="lede">Your model proposes new descriptions, then each one is re-tested against prompts it never saw. Only a measurable improvement is recommended.</p>
+        <p v-if="fillDescription && descriptionUnsaved" class="tp-issue warn" role="note">The description in the editor has changes that are not saved. Proposals are written and tested from the saved description, so they do not include those changes.</p>
+        <section class="card tp-panel" aria-labelledby="ai-im-h">
+          <h2 id="ai-im-h">Choose a skill</h2>
+          <div class="tp-set">
+            <div class="tp-set-row"><label for="ai-scope2"><b>Agent</b></label><select id="ai-scope2" class="field" v-model="scope"><option v-for="s in agentScopes" :key="s.id" :value="s.id">{{ s.label }} ({{ s.count }})</option></select></div>
+            <div class="tp-set-row"><label for="ai-name"><b>Skill</b></label><select id="ai-name" class="field" v-model="improveName"><option value="">Choose…</option><option v-for="n in scopeSkills" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-cand"><b>Proposals</b></label><select id="ai-cand" class="field" v-model.number="candidates"><option v-for="n in 3" :key="n" :value="n">{{ n }}</option></select></div>
+            <div class="tp-set-row"><label for="ai-rep2"><b>Repeats</b></label><select id="ai-rep2" class="field" v-model.number="repeats"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select></div>
+          </div>
+          <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !improveName" @click="preview('improve')">Check what will be sent</button></div>
+          <ai-confirm v-if="previewCurrent('improve')" :estimate="improveEstimate" :busy="busy" send="Send and propose" @send="send('improve')" @cancel="cancel('improve')">
+            <p class="tp-fine">About {{ fmt(improveEstimate.run.estimated_input_tokens) }} tokens to {{ improveEstimate.run.model }}.</p>
+          </ai-confirm>
+        </section>
+        <section v-if="improve" class="card tp-panel" aria-labelledby="ai-cands-h" aria-live="polite">
+          <header class="tp-panel-h"><div><h2 id="ai-cands-h">Proposals for {{ improve.name }}</h2><p>{{ plural(improve.prompt_count, 'test prompt') }}, half held back from the model when it wrote these.</p></div>
+            <span :class="['pill', improve.verdict==='improved' ? 'ok' : 'warn']">{{ improve.verdict==='improved' ? 'Better description found' : 'Nothing beat the current one' }}</span></header>
+          <div class="ai-cand"><h3>Current</h3><p>{{ improve.current }}</p>
+            <p class="tp-fine">Picked for {{ pct(improve.baseline.overall.recall) }} of its prompts ({{ pct(improve.baseline.holdout.recall) }} held-out); stayed out of {{ pct(improve.baseline.overall.near_miss_avoided) }} of the others.</p></div>
+          <div v-for="(c,i) in improve.candidates" :key="i" class="ai-cand">
+            <p v-if="i===0 && improve.selection_note" class="tp-fine">{{ improve.selection_note }}</p>
+            <h3>Proposal {{ i+1 }} <span :class="['pill', c.recommended ? 'ok' : 'off']">{{ c.recommended ? 'Recommended' : 'Not better' }}</span></h3>
+            <p>{{ c.description }}</p>
+            <p class="tp-fine">Picked for {{ pct(c.overall.recall) }} ({{ pct(c.holdout.recall) }} held-out); stayed out of {{ pct(c.overall.near_miss_avoided) }} of the others. {{ c.chars }} characters. {{ c.rationale }}</p>
+            <p v-if="c.overfit" class="tp-issue warn">It does {{ Math.round(c.gap * 100) }} points better on the prompts it was written from than on held-out prompts, so it may fit those examples more than new requests.</p>
+            <div class="tp-acts"><button class="btn" :class="c.recommended ? 'btn-ink' : 'btn-line'" :disabled="busy || inPlace(c)" @click="applyCandidate(c)">{{ inPlace(c) ? (fillDescription ? 'In the field' : 'Saved') : (fillDescription ? 'Put in the description' : 'Use this description') }}</button></div>
+          </div>
+          <p class="tp-fine">{{ improve.run.advisory }} {{ fmt(improve.run.input_tokens) }} input tokens used.</p>
+        </section>
+      </template>
+
+      <section class="card tp-panel" aria-labelledby="ai-history-h" v-if="!compact && !section && (configured || pastRuns.length || historyError)">
+        <h2 id="ai-history-h">Past runs</h2>
+        ${PAST_RUNS}
+      </section>
+    </div>`,
+  };
+  window.Sneck.register((app) => {
+    app.component("ai-center", AiCenter);
+  });
+})();

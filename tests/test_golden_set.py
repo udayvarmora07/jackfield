@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 _BUGGY = "def add(a, b):\n    return a - b\n"
 _FIXED = "def add(a, b):\n    return a + b\n"
 _TEST_BEFORE = (
-    "import unittest\nfrom skillsmgr import calc\n\n"
+    "import unittest\nfrom sneck import calc\n\n"
     "class CalcTests(unittest.TestCase):\n"
     "    def test_exists(self):\n        self.assertTrue(callable(calc.add))\n"
 )
@@ -41,17 +41,17 @@ class GoldenSetTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.base = Path(self._tmp.name)
         self.repo = self.base / "repo"
-        (self.repo / "skillsmgr").mkdir(parents=True)
+        (self.repo / "sneck").mkdir(parents=True)
         (self.repo / "tests").mkdir()
         _git(self.repo, "init", "-q", "-b", "main")
-        (self.repo / "skillsmgr" / "__init__.py").write_text("", encoding="utf-8")
-        (self.repo / "skillsmgr" / "calc.py").write_text(_BUGGY, encoding="utf-8")
+        (self.repo / "sneck" / "__init__.py").write_text("", encoding="utf-8")
+        (self.repo / "sneck" / "calc.py").write_text(_BUGGY, encoding="utf-8")
         (self.repo / "tests" / "__init__.py").write_text("", encoding="utf-8")
         (self.repo / "tests" / "test_calc.py").write_text(_TEST_BEFORE, encoding="utf-8")
         _git(self.repo, "add", "-A")
         _git(self.repo, "commit", "-q", "-m", "feat: add calc")
         self.parent = _git(self.repo, "rev-parse", "HEAD").strip()
-        (self.repo / "skillsmgr" / "calc.py").write_text(_FIXED, encoding="utf-8")
+        (self.repo / "sneck" / "calc.py").write_text(_FIXED, encoding="utf-8")
         (self.repo / "tests" / "test_calc.py").write_text(_TEST_AFTER, encoding="utf-8")
         _git(self.repo, "commit", "-qam", "fix: add numbers instead of subtracting\n\n"
              "calc.add returned a - b.\n\nCo-Authored-By: Someone <x@example.invalid>")
@@ -77,7 +77,7 @@ class GoldenSetTests(unittest.TestCase):
         self.assertEqual(_git(self.repo, "worktree", "list").count("\n"), 1, "no worktree left behind")
 
     def test_mine_refuses_a_commit_whose_tests_pass_without_it(self):
-        (self.repo / "skillsmgr" / "calc.py").write_text(_FIXED + "\n# comment\n", encoding="utf-8")
+        (self.repo / "sneck" / "calc.py").write_text(_FIXED + "\n# comment\n", encoding="utf-8")
         (self.repo / "tests" / "test_calc.py").write_text(_TEST_AFTER + "\n", encoding="utf-8")
         _git(self.repo, "commit", "-qam", "fix: nothing that a test sees")
         with self.assertRaisesRegex(golden.GoldenError, "no test fails without the fix"):
@@ -99,7 +99,7 @@ class GoldenSetTests(unittest.TestCase):
             self.assertNotIn("test_add", (tree / "tests" / "test_calc.py").read_text(encoding="utf-8"))
             report = golden.score_tree(self.repo, case, tree)
             self.assertEqual((report["status"], report["f2p"], report["p2p"]), ("UNRESOLVED", "0/1", "1/1"))
-            (tree / "skillsmgr" / "calc.py").write_text(_FIXED, encoding="utf-8")
+            (tree / "sneck" / "calc.py").write_text(_FIXED, encoding="utf-8")
             report = golden.score_tree(self.repo, case, tree)
             self.assertEqual((report["status"], report["f2p"], report["p2p"]), ("RESOLVED", "1/1", "1/1"))
             # Scoring copies the tree, so the agent's tree keeps no hidden tests.

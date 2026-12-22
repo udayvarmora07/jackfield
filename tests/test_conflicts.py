@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_conflicts, conflicts, context, ai_runs
+from sneck import ai, ai_conflicts, conflicts, context, ai_runs
 
 _CONFIG = {'provider': 'custom', 'label': 'Fake', 'model': 'primary-model', 'local': True,
            'base_url': 'http://127.0.0.1:9/v1', 'max_run_tokens': 10 ** 9, 'max_day_tokens': 10 ** 9}
@@ -125,7 +125,7 @@ class CheckTests(ConflictFixture):
                 self.assertEqual(lines[side['line'] - 1].strip(), side['quote'])
 
     def test_library_skills_are_read_from_disk(self):
-        from skillsmgr.store import Store
+        from sneck.store import Store
         store = Store(self.data)
         context.set_active_store(store)
         store.create('lib-node', 'Use for node.', body='Intro.\n\n- Run `npm ci` first.\n')
@@ -353,7 +353,7 @@ class ConflictsCliTests(ConflictFixture):
         import contextlib
         import io
 
-        from skillsmgr import cli
+        from sneck import cli
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:

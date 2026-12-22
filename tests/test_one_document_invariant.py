@@ -15,9 +15,9 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from skillsmgr import context
-from skillsmgr import scopes
-from skillsmgr.store import SkillNotFound, Store, StoreError
+from sneck import context
+from sneck import scopes
+from sneck.store import SkillNotFound, Store, StoreError
 
 ACTIVE = "SKILL.md"
 DISABLED = "SKILL.md.disabled"

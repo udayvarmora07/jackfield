@@ -11,11 +11,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import compiled_ui, webapp
-from skillsmgr.store import Store
+from sneck import compiled_ui, webapp
+from sneck.store import Store
 from smoke_fixtures import start_server_thread
 
-WEBUI = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
+WEBUI = Path(__file__).resolve().parents[1] / "sneck" / "webui"
 REBUILD = "run: npm ci --ignore-scripts --prefix tools/webui_build && node tools/webui_build/build.mjs"
 
 

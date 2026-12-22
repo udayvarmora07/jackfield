@@ -62,7 +62,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/security"
           "$RUNNER_TEMP/security/bin/python" -m pip install --require-hashes -r requirements-security.txt
       - name: Bandit (reviewed nosec dispositions in docs/STATIC-ANALYSIS.md)
-        run: '"$RUNNER_TEMP/security/bin/bandit" -r skillsmgr -q'
+        run: '"$RUNNER_TEMP/security/bin/bandit" -r sneck -q'
       - name: pip-audit every hash-locked toolchain
         run: |
           "$RUNNER_TEMP/security/bin/pip-audit" --strict --require-hashes --disable-pip -r requirements-build.txt
@@ -73,7 +73,7 @@ jobs:
       - name: Verify gitleaks and scan the full history and the checkout
         shell: bash
         run: |
-          leaks_dir=$(mktemp -d /tmp/skillsmgr-gitleaks.XXXXXX)
+          leaks_dir=$(mktemp -d /tmp/sneck-gitleaks.XXXXXX)
           trap 'rm -r -- "$leaks_dir"' EXIT
           asset=gitleaks_8.30.1_linux_x64.tar.gz
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
@@ -162,7 +162,7 @@ jobs:
           retention-days: 30
 
   coverage:
-    name: coverage gate (skillsmgr statements, floor in .coveragerc)
+    name: coverage gate (sneck statements, floor in .coveragerc)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -328,7 +328,7 @@ jobs:
         shell: pwsh
         run: |
           $venv = Join-Path $env:RUNNER_TEMP 'scp-venv'
-          $bin = Join-Path $env:LOCALAPPDATA 'skill-control-plane\bin'
+          $bin = Join-Path $env:LOCALAPPDATA 'sneck-app\bin'
           ./install.ps1 -Method venv -From "$PWD" -Prefix $venv
           & (Join-Path $venv 'Scripts\skills-mgr.exe') --version
           if ($LASTEXITCODE -ne 0) { throw "installed skills-mgr exited $LASTEXITCODE" }
@@ -344,7 +344,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         env:
-          SKILLSMGR_TEST_POWERSHELL: powershell
+          SNECK_TEST_POWERSHELL: powershell
         run: python -m unittest tests.test_install_script.PowerShellInstallerRuntimeTests
       - name: Benchmark two unittest shards on Windows
         if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && inputs.benchmark_windows_shards
@@ -406,7 +406,7 @@ jobs:
         run: python3 -c "import browser_harness as b; print(b.node_executable()); print(b.chrome_executable())"
       - name: Frontend syntax and browser harness
         run: |
-          for f in skillsmgr/webui/*.js; do node --check "$f"; done
+          for f in sneck/webui/*.js; do node --check "$f"; done
           python3 browser_harness.py
 
   http-contracts:
@@ -428,7 +428,7 @@ jobs:
       - name: Verify Hurl and run the synthetic HTTP contracts
         shell: bash
         run: |
-          hurl_dir=$(mktemp -d /tmp/skillsmgr-hurl.XXXXXX)
+          hurl_dir=$(mktemp -d /tmp/sneck-hurl.XXXXXX)
           trap 'rm -r -- "$hurl_dir"' EXIT
           asset=hurl-8.1.0-x86_64-unknown-linux-gnu
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \

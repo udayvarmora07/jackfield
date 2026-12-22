@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import document_cache, loader
+from sneck import document_cache, loader
 
 
 def _write_doc(directory: Path, name: str = "alpha", body: str = "body\n") -> Path:

@@ -1,10 +1,10 @@
 /* Compile the web UI ahead of time (developer tool; users never run it).
  *
  *   npm ci --ignore-scripts --prefix tools/webui_build
- *   node tools/webui_build/build.mjs            write skillsmgr/webui/compiled/
+ *   node tools/webui_build/build.mjs            write sneck/webui/compiled/
  *   node tools/webui_build/build.mjs --check    fail when that folder is out of date
  *
- * The sources in skillsmgr/webui/ stay the only thing anyone edits. The output
+ * The sources in sneck/webui/ stay the only thing anyone edits. The output
  * holds the same scripts with every Vue template already turned into its render
  * function, so the browser neither compiles templates on each load nor needs
  * the `unsafe-eval` permission. manifest.json records the exact inputs; the
@@ -23,7 +23,7 @@ const { compile } = require("@vue/compiler-dom");
 const esbuild = require("esbuild");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const SRC = path.join(ROOT, "skillsmgr/webui");
+const SRC = path.join(ROOT, "sneck/webui");
 const OUT = path.join(SRC, "compiled");
 const HEAD_SCRIPT = "preferences.js"; // sets the theme before first paint; stays separate
 const VENDORED_VUE = "static/vendor/vue.global.prod.js";
@@ -101,7 +101,7 @@ function evaluate(file) {
 }
 vm.runInContext(source(HEAD_SCRIPT), page, { filename: HEAD_SCRIPT });
 own.forEach(evaluate);
-const deferred = Object.keys(page.Jackfield.lazy.scripts);
+const deferred = Object.keys(page.Sneck.lazy.scripts);
 for (const file of deferred) { code[file] = source(file); evaluate(file); }
 
 /* ---- Compile ------------------------------------------------------------ */
@@ -139,7 +139,7 @@ function compiled(file) {
 
 const output = {};
 output["app.js"] = [
-  'window.JackfieldScriptBase="compiled/";',
+  'window.SneckScriptBase="compiled/";',
   fs.readFileSync(runtimeFile, "utf8"), ...vendored.map(source), ...own.map(compiled),
 ].map((part) => part.trimEnd()).join("\n;\n") + "\n";
 for (const file of deferred) output[file] = compiled(file);

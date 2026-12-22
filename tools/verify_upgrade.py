@@ -27,6 +27,9 @@ from .verify_published import PROJECT, VerificationError, NoRedirect, read_limit
 # Oldest tested upgrade baseline for the 1.1 series. PyPI 1.0.2, 2026-11-21.
 # It predates the Jackfield rename, so its library lives in ``<base>/skills-manager``.
 BASELINE_VERSION = "1.0.2"
+# 1.0.2 was published under the earlier package name.
+BASELINE_PROJECT = "skill-control-plane"
+BASELINE_MODULE = "skillsmgr"
 BASELINE_NAME = f"skill_control_plane-{BASELINE_VERSION}-py3-none-any.whl"
 BASELINE_URL = (
     "https://files.pythonhosted.org/packages/3a/f4/"
@@ -118,30 +121,39 @@ def _run(python: Path, root: Path, env: dict, *args: str) -> str:
     return result.stdout.decode("utf-8")
 
 
-def _install(python: Path, root: Path, env: dict, wheel: Path, version: str) -> None:
+def _install(python: Path, root: Path, env: dict, wheel: Path, project: str, version: str) -> None:
+    # Both names ship the same commands, so an upgrade removes the other package
+    # first, as the installers and the README do.
+    other = BASELINE_PROJECT if project == PROJECT else PROJECT
+    _run(python, root, env, "-m", "pip", "--isolated", "--disable-pip-version-check",
+         "uninstall", "--yes", other)
     _run(python, root, env, "-m", "pip", "--isolated", "--disable-pip-version-check",
          "install", "--no-index", "--no-deps", "--force-reinstall", str(wheel))
     actual = _run(python, root, env, "-c",
-                  f"from importlib.metadata import version; print(version({PROJECT!r}))").strip()
-    if actual != version:
-        raise VerificationError(f"installed {actual!r} where {version!r} was expected")
+                  "from importlib.metadata import distributions, version; "
+                  f"print(version({project!r})); "
+                  f"print(sum(d.metadata['Name'] == {other!r} for d in distributions()))").split()
+    if actual != [version, "0"]:
+        raise VerificationError(
+            f"expected only {project} {version}, found {project} {actual[:1]} and {other} {actual[1:]}")
 
 
-def _cli(python: Path, root: Path, env: dict, data: Path, *args: str) -> str:
-    return _run(python, root, env, "-m", "skillsmgr", "--data-dir", str(data), *args)
+def _cli(python: Path, root: Path, env: dict, data: Path, *args: str, module: str = "sneck") -> str:
+    return _run(python, root, env, "-m", module, "--data-dir", str(data), *args)
 
 
 def _seed(python: Path, root: Path, env: dict, data: Path, archive: Path) -> None:
+    old = {"module": BASELINE_MODULE}
     for name in (ACTIVE, DISABLED, TRASHED):
         _cli(python, root, env, data, "create", name, "-d", f"{name} description",
-             "--body", f"{name} body")
+             "--body", f"{name} body", **old)
         asset = _library(data) / "skills" / name / "references" / "fixture.bin"
         asset.parent.mkdir()
         asset.write_bytes(name.encode("ascii") + b"\x00\xff\r\n")
-    _cli(python, root, env, data, "disable", DISABLED)
-    _cli(python, root, env, data, "remove", TRASHED, "--trash")
-    _cli(python, root, env, data, "templates", "new", TEMPLATE, "--body", "Synthetic template.")
-    _cli(python, root, env, data, "export", "--full", "--dest", str(archive))
+    _cli(python, root, env, data, "disable", DISABLED, **old)
+    _cli(python, root, env, data, "remove", TRASHED, "--trash", **old)
+    _cli(python, root, env, data, "templates", "new", TEMPLATE, "--body", "Synthetic template.", **old)
+    _cli(python, root, env, data, "export", "--full", "--dest", str(archive), **old)
     if not archive.is_file():
         raise VerificationError("the baseline export did not create an archive")
 
@@ -161,12 +173,14 @@ def _contents(data: Path) -> dict[str, bytes]:
             for item in (library / folder).rglob("*") if item.is_file()}
 
 
-def _check_library(python: Path, root: Path, env: dict, data: Path, expected: dict) -> None:
+def _check_library(python: Path, root: Path, env: dict, data: Path, expected: dict,
+                   module: str = "sneck") -> None:
     try:
         rows = {row["name"]: bool(row["disabled"])
-                for row in json.loads(_cli(python, root, env, data, "list", "--json"))}
-        trashed = {row["name"] for row in json.loads(_cli(python, root, env, data, "trash", "list", "--json"))}
-        templates = json.loads(_cli(python, root, env, data, "templates", "list", "--json"))
+                for row in json.loads(_cli(python, root, env, data, "list", "--json", module=module))}
+        trashed = {row["name"] for row in json.loads(
+            _cli(python, root, env, data, "trash", "list", "--json", module=module))}
+        templates = json.loads(_cli(python, root, env, data, "templates", "list", "--json", module=module))
     except (KeyError, TypeError, json.JSONDecodeError) as exc:
         raise VerificationError("listing returned invalid library, trash, or template records") from exc
     if rows != {ACTIVE: False, DISABLED: True} or trashed != {TRASHED} or templates != [TEMPLATE]:
@@ -180,7 +194,7 @@ def verify_upgrade(dist_dir: Path, local_wheel: Path | None = None) -> None:
     baseline = _baseline_bytes(local_wheel)
     env = os.environ.copy()
     env["PIP_CONFIG_FILE"] = os.devnull
-    with tempfile.TemporaryDirectory(prefix="skillsmgr-upgrade-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sneck-upgrade-") as temporary:
         root = Path(temporary).resolve()
         old_wheel = root / BASELINE_NAME
         old_wheel.write_bytes(baseline)
@@ -188,20 +202,20 @@ def verify_upgrade(dist_dir: Path, local_wheel: Path | None = None) -> None:
         data, restored, archive = root / "existing", root / "restored", root / "before.tar.gz"
         data.mkdir(mode=0o700)
         restored.mkdir(mode=0o700)
-        _install(python, root, env, old_wheel, BASELINE_VERSION)
+        _install(python, root, env, old_wheel, BASELINE_PROJECT, BASELINE_VERSION)
         _seed(python, root, env, data, archive)
         expected = _contents(data)
         if len(expected) != 7:
             raise VerificationError("the baseline fixture is missing a document, supporting file, or template")
-        _install(python, root, env, candidate, version)
+        _install(python, root, env, candidate, PROJECT, version)
         _check_library(python, root, env, data, expected)
         if any((data / name).exists() for name in ("sneck", "jackfield")):
             raise VerificationError("the upgrade created a new library instead of keeping the existing one in place")
         _cli(python, root, env, restored, "import", str(archive), "--full")
         _check_library(python, root, env, restored, expected)
         print(f"PASS: {BASELINE_VERSION} to {version} preserved an existing library and restored its full backup")
-        _install(python, root, env, old_wheel, BASELINE_VERSION)
-        _check_library(python, root, env, data, expected)
+        _install(python, root, env, old_wheel, BASELINE_PROJECT, BASELINE_VERSION)
+        _check_library(python, root, env, data, expected, module=BASELINE_MODULE)
         print(f"PASS: {BASELINE_VERSION} reopened the original library after reinstall")
 
 

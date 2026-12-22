@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 import check_package_data
-from skillsmgr import __version__, archive, path_safety, paths
+from sneck import __version__, archive, path_safety, paths
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -27,10 +27,10 @@ _THIRD_PARTY_PIN_RE = re.compile(
     r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^\s@#]+)?)@([^\s#]+)"
 )
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-_FIXTURE_ARTIFACT_STEM = "skill_control_plane-1.0.2"
+_FIXTURE_ARTIFACT_STEM = "sneck-1.0.2"
 _FIXTURE_METADATA = (
     "Metadata-Version: 2.4\n"
-    "Name: skill-control-plane\n"
+    "Name: sneck\n"
     "Version: 1.0.2\n"
     "License-Expression: MIT\n"
     "License-File: LICENSE\n"
@@ -199,7 +199,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         text = _workflow_text("ci.yml")
         browser = text.split("\n  browser:", 1)[1].split("\n  e2e:", 1)[0]
         self.assertIn("python3 browser_harness.py", browser)
-        self.assertIn('for f in skillsmgr/webui/*.js; do node --check "$f"; done', browser)
+        self.assertIn('for f in sneck/webui/*.js; do node --check "$f"; done', browser)
 
     def test_ci_checks_the_hurl_asset_before_running_contracts_and_retains_failures(self):
         text = _workflow_text("ci.yml")
@@ -224,7 +224,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("fetch-depth: 0", job)
         self.assertNotIn("permissions:", job)
         self.assertIn("pip install --require-hashes -r requirements-security.txt", job)
-        self.assertLess(job.index("--require-hashes -r requirements-security.txt"), job.index("bandit\" -r skillsmgr"))
+        self.assertLess(job.index("--require-hashes -r requirements-security.txt"), job.index("bandit\" -r sneck"))
         self.assertIn("pip-audit\" --strict --require-hashes --disable-pip -r requirements-build.txt", job)
         self.assertIn("for lock in requirements-*.txt; do", job)  # every other lock, new ones included
         self.assertLess(job.index("sha256sum --check"), job.index("tar -xOzf"))
@@ -248,7 +248,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertRegex(nightly, r"(?m)^  schedule:\n    - cron: ")
         lock = (ROOT / "requirements-property.txt").read_text(encoding="utf-8")
         self.assertRegex(lock, r"(?m)^hypothesis==[0-9.]+ \\$")
-        for folder in ("skillsmgr", "tests"):
+        for folder in ("sneck", "tests"):
             for path in (ROOT / folder).rglob("*.py"):
                 self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?m)^\s*(from|import) hypothesis",
                                     f"{path.relative_to(ROOT)} imports Hypothesis")
@@ -278,7 +278,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertLess(job.index("coverage run -m unittest discover -s tests"), job.index("coverage report"))
         self.assertNotIn("--fail-under", job)
         config = (ROOT / ".coveragerc").read_text(encoding="utf-8")
-        self.assertRegex(config, r"(?m)^source = skillsmgr$")
+        self.assertRegex(config, r"(?m)^source = sneck$")
         floor = int(re.search(r"(?m)^fail_under = (\d+)$", config).group(1))
         self.assertGreaterEqual(floor, 88, "the coverage floor only moves up")
         lock = (ROOT / "requirements-coverage.txt").read_text(encoding="utf-8")
@@ -322,7 +322,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertRegex(text, r"(?m)^permissions:\n  contents: read$")
         self.assertIn("security-events: write", text)
         config = (ROOT / ".github" / "codeql" / "codeql-config.yml").read_text(encoding="utf-8")
-        self.assertIn("- skillsmgr/webui/static/vendor", config)
+        self.assertIn("- sneck/webui/static/vendor", config)
 
     def test_scorecard_job_keeps_the_shape_its_publisher_accepts(self):
         text = _workflow_text("scorecard.yml")
@@ -351,7 +351,7 @@ class MutationWorkflowContractTests(unittest.TestCase):
         self.assertIn("tools/mutation.py \"$MODULE\"", text)
         lock = (ROOT / "requirements-mutation.txt").read_text(encoding="utf-8")
         self.assertRegex(lock, r"(?m)^mutmut==[0-9.]+ \\$")
-        for folder in ("skillsmgr", "tests"):
+        for folder in ("sneck", "tests"):
             for path in (ROOT / folder).rglob("*.py"):
                 text = path.read_text(encoding="utf-8")
                 if "# mutmut generated" in text:
@@ -362,13 +362,13 @@ class MutationWorkflowContractTests(unittest.TestCase):
 
 class CrossPlatformContractTests(unittest.TestCase):
     def test_contained_path_enforces_nt_separators_on_all_platforms(self):
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         with self.assertRaises(ValueError):
             path_safety.contained_path(Path("/tmp/xyz-skills-root"), "a\\b")
 
     def test_archive_member_backslash_is_always_unsafe(self):
-        from skillsmgr import archive
+        from sneck import archive
 
         with self.assertRaises(archive.ArchiveError):
             archive.normalize_member_name("skills\\evil")
@@ -394,8 +394,8 @@ class CrossPlatformContractTests(unittest.TestCase):
                      check_package_data.LUCIDE_NOTICES):
             members[name] = (ROOT / name).read_bytes()
         members.update({
-            f"skillsmgr/completions/{name}": (ROOT / "skillsmgr" / "completions" / name).read_bytes()
-            for name in ("skills-mgr.bash", "_skills-mgr")
+            f"sneck/completions/{name}": (ROOT / "sneck" / "completions" / name).read_bytes()
+            for name in ("sneck.bash", "_sneck")
         })
         # A valid artifact also ships the packaged example (audit A8).
         members.update(
@@ -442,8 +442,8 @@ class CrossPlatformContractTests(unittest.TestCase):
                      check_package_data.LUCIDE_NOTICES):
             members[name] = (ROOT / name).read_bytes()
         members.update({
-            f"skillsmgr/completions/{name}": (ROOT / "skillsmgr" / "completions" / name).read_bytes()
-            for name in ("skills-mgr.bash", "_skills-mgr")
+            f"sneck/completions/{name}": (ROOT / "sneck" / "completions" / name).read_bytes()
+            for name in ("sneck.bash", "_sneck")
         })
         # A valid artifact also ships the packaged example (audit A8).
         members.update(
@@ -512,9 +512,9 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
                         build.index("tools/sbom.py --dist-dir dist --out sbom/"))
         attest = text.split("\n  attest:\n", 1)[1].split("\n  publish-testpypi:\n", 1)[0]
         self.assertIn("actions/attest-sbom@", attest)
-        self.assertIn("sbom-path: sbom/skill-control-plane.cdx.json", attest)
+        self.assertIn("sbom-path: sbom/sneck.cdx.json", attest)
         release = text.split("\n  github-release:\n", 1)[1]
-        self.assertIn("sbom/skill-control-plane.cdx.json", release)
+        self.assertIn("sbom/sneck.cdx.json", release)
         # gh-action-pypi-publish uploads every file in dist/.
         self.assertNotRegex(text, r"--out dist/")
 
@@ -557,22 +557,24 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
 class ReleaseClaimContractTests(unittest.TestCase):
     def test_pypi_claims_confirm_publication_and_install_paths(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("The `skill-control-plane` distribution is available on PyPI", readme)
-        self.assertIn("pip install skill-control-plane", readme)
-        self.assertIn("pipx install skill-control-plane", readme)
-        self.assertIn("Python import package remains `skillsmgr`", readme)
+        self.assertIn("From the next release the PyPI package is `sneck`", readme)
+        self.assertIn("Release 1.0.2 was published as `skill-control-plane`", readme)
+        self.assertIn("pip uninstall skill-control-plane", readme)
+        self.assertIn("pip install sneck", readme)
+        self.assertIn("pipx install sneck", readme)
+        self.assertIn("releases up to 1.0.2 used `skillsmgr`, which no longer exists", readme)
         self.assertNotIn("not on PyPI yet", readme)
         self.assertNotIn("future release", readme)
 
     def test_pypi_badge_links_to_published_project(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("img.shields.io/pypi/v/skill-control-plane.svg", readme)
-        self.assertIn("https://pypi.org/project/skill-control-plane/", readme)
+        self.assertIn("img.shields.io/pypi/v/sneck.svg", readme)
+        self.assertIn("https://pypi.org/project/sneck/", readme)
 
     def test_distribution_metadata_matches_the_published_identity(self):
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         project_name, project_version = _project_identity(pyproject)
-        self.assertEqual(project_name, "skill-control-plane")
+        self.assertEqual(project_name, "sneck")
         self.assertEqual(project_version, __version__)
         project_table = pyproject.split("[project]", 1)[1].split("\n[", 1)[0]
         self.assertIn('license = "MIT"', project_table)
@@ -580,7 +582,7 @@ class ReleaseClaimContractTests(unittest.TestCase):
         self.assertNotRegex(project_table, r'(?m)^\s*"License ::')
         self.assertTrue((ROOT / "LICENSE").read_text(encoding="utf-8"))
         self.assertIn("skills-mgr =", pyproject)
-        self.assertIn('include = ["skillsmgr*"]', pyproject)
+        self.assertIn('include = ["sneck*"]', pyproject)
         self.assertIn('authors = [{ name = "Sneck contributors" }]', pyproject)
         self.assertNotIn('name = "skills-manager"', pyproject.split("[project.urls]", 1)[0])
 
@@ -590,7 +592,7 @@ class ReleaseClaimContractTests(unittest.TestCase):
         # the threat-model document keep their names, so existing data, backups
         # and links keep working.
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("udayvarmora07/jackfield", readme)
+        self.assertIn("udayvarmora07/sneck", readme)
         self.assertIn("~/.local/share/skills-manager", readme)
         self.assertIn("skills-manager-threat-model.md", readme)
         self.assertEqual("skills-mgr", archive.new_manifest([], full=False)["app"])

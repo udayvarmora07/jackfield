@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
+from sneck import context
 
 
 class BatchFourCase(unittest.TestCase):
@@ -51,7 +51,7 @@ class UnaddressableNamesTests(BatchFourCase):
         self._scope_skill("good", "A perfectly good skill.")
         self._scope_skill(".hidden-skill", "A hidden directory skill.")
 
-        from skillsmgr import scopes
+        from sneck import scopes
 
         rows = {row["name"]: row for row in scopes.scan_scope("agents")}
 
@@ -64,7 +64,7 @@ class UnaddressableNamesTests(BatchFourCase):
     def test_a_non_canonical_name_keeps_its_content_and_is_not_a_link_escape(self):
         self._scope_skill("Upper-Case", "An upper-case directory name.")
 
-        from skillsmgr import scopes
+        from sneck import scopes
 
         row = next(r for r in scopes.scan_scope("agents") if r["name"] == "Upper-Case")
         self.assertFalse(row.get("link_escape"))
@@ -83,7 +83,7 @@ class UnaddressableNamesTests(BatchFourCase):
             "---\nname: imagegen\ndescription: Bundled.\n---\nbody\n", encoding="utf-8"
         )
 
-        from skillsmgr import scopes
+        from sneck import scopes
 
         rows = [r for r in scopes.scan_scope("codex") if r["name"] == ".system"]
         self.assertEqual(len(rows), 1)
@@ -102,7 +102,7 @@ class UnaddressableNamesTests(BatchFourCase):
             b"---\nname: badenc\ndescription: \xff\xff bad\n---\nbody\n"
         )
 
-        from skillsmgr import scopes
+        from sneck import scopes
 
         row = next(r for r in scopes.scan_scope("agents") if r["name"] == "badenc")
         self.assertTrue(row["malformed"])
@@ -113,7 +113,7 @@ class UnaddressableNamesTests(BatchFourCase):
 
 class RogueIndexRowTests(BatchFourCase):
     def _store_with_rogue_row(self):
-        from skillsmgr.store import Store
+        from sneck.store import Store
 
         store = Store()
         store.init_db()
@@ -134,7 +134,7 @@ class RogueIndexRowTests(BatchFourCase):
         return store
 
     def test_one_rogue_row_no_longer_kills_every_global_aggregate(self):
-        from skillsmgr import scopes
+        from sneck import scopes
 
         store = self._store_with_rogue_row()
         context.set_active_store(store)
@@ -151,7 +151,7 @@ class RogueIndexRowTests(BatchFourCase):
                 call()
 
     def test_the_rogue_row_is_reported_as_unaddressable_residue(self):
-        from skillsmgr import scopes
+        from sneck import scopes
 
         store = self._store_with_rogue_row()
         context.set_active_store(store)
@@ -168,7 +168,7 @@ class RogueIndexRowTests(BatchFourCase):
 
 class BudgetEnforcementTests(BatchFourCase):
     def test_the_both_load_scan_respects_max_instances(self):
-        from skillsmgr import effective
+        from sneck import effective
 
         project = self.base / "mono"
         for i in range(effective.MAX_ROOTS):
@@ -195,7 +195,7 @@ class BudgetEnforcementTests(BatchFourCase):
 
 class HomeAndRelativeRootTests(BatchFourCase):
     def test_an_empty_home_does_not_relocate_scopes_to_the_root(self):
-        from skillsmgr import paths, scopes
+        from sneck import paths, scopes
 
         self.addCleanup(os.environ.__setitem__, "HOME", str(self.home))
         os.environ["HOME"] = ""
@@ -209,7 +209,7 @@ class HomeAndRelativeRootTests(BatchFourCase):
             )
 
     def test_a_whitespace_home_is_treated_as_unset(self):
-        from skillsmgr import paths
+        from sneck import paths
 
         self.addCleanup(os.environ.__setitem__, "HOME", str(self.home))
         os.environ["HOME"] = "   "
@@ -225,7 +225,7 @@ class FlatPathShortCircuitTests(BatchFourCase):
             encoding="utf-8",
         )
 
-        from skillsmgr import scopes
+        from sneck import scopes
 
         listed = scopes.scan_scope("cursor")
         self.assertEqual([row["name"] for row in listed], ["deploy"])
@@ -237,7 +237,7 @@ class FlatPathShortCircuitTests(BatchFourCase):
 
 class TemplateCreationTests(BatchFourCase):
     def test_create_template_still_works_and_rejects_duplicates(self):
-        from skillsmgr import templates
+        from sneck import templates
 
         target = templates.create_template(self.base / "t", "demo")
         self.assertTrue(target.is_file())
@@ -247,12 +247,12 @@ class TemplateCreationTests(BatchFourCase):
 
 class BoundedLockTableTests(BatchFourCase):
     def _lock(self, name: str):
-        from skillsmgr import atomic_io
+        from sneck import atomic_io
 
         return atomic_io.mutation_lock(self.base / name / "SKILL.md")
 
     def _churn(self):
-        from skillsmgr import atomic_io
+        from sneck import atomic_io
 
         for index in range(atomic_io.MAX_MUTATION_LOCKS * 3):
             self._lock(f"churn-{index}")
@@ -273,7 +273,7 @@ class BoundedLockTableTests(BatchFourCase):
         self.assertIs(self._lock("held"), held, "a held lock was evicted, which would break exclusion")
 
     def test_a_lock_held_twice_is_not_free_after_one_release(self):
-        from skillsmgr import atomic_io
+        from sneck import atomic_io
 
         held = self._lock("held-twice")
         held.acquire()
@@ -287,7 +287,7 @@ class BoundedLockTableTests(BatchFourCase):
             held.release()
 
     def test_a_lock_held_by_another_thread_is_not_free(self):
-        from skillsmgr import atomic_io
+        from sneck import atomic_io
 
         held = self._lock("held-by-other")
         acquired = threading.Event()
@@ -310,7 +310,7 @@ class BoundedLockTableTests(BatchFourCase):
         self.assertFalse(thread.is_alive())
 
     def test_a_released_lock_is_free(self):
-        from skillsmgr import atomic_io
+        from sneck import atomic_io
 
         lock = self._lock("released")
         lock.acquire()
@@ -321,7 +321,7 @@ class BoundedLockTableTests(BatchFourCase):
 class WebAppHardeningTests(BatchFourCase):
     @classmethod
     def _serve(cls, store):
-        from skillsmgr import webapp
+        from sneck import webapp
 
         server = webapp.WebAppServer(store, port=0)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -329,7 +329,7 @@ class WebAppHardeningTests(BatchFourCase):
         return server, thread
 
     def _store(self):
-        from skillsmgr.store import Store
+        from sneck.store import Store
 
         store = Store()
         store.init_db()
@@ -351,7 +351,7 @@ class WebAppHardeningTests(BatchFourCase):
         self.addCleanup(thread.join, 5)
         self.addCleanup(server.shutdown)
 
-        with mock.patch("skillsmgr.scopes.list_scopes", side_effect=RuntimeError("boom")):
+        with mock.patch("sneck.scopes.list_scopes", side_effect=RuntimeError("boom")):
             status, body, headers = self._request(server.port, "GET", "/api/stats?scope=all")
 
         self.assertEqual(status, 200)
@@ -382,7 +382,7 @@ class ReusableWorkflowPinTests(unittest.TestCase):
 
 class DocumentedStoreContractTests(BatchFourCase):
     def test_create_and_edit_return_their_documented_shapes(self):
-        from skillsmgr.store import Store
+        from sneck.store import Store
 
         store = Store()
         store.init_db()
@@ -392,7 +392,7 @@ class DocumentedStoreContractTests(BatchFourCase):
         self.assertEqual(sorted(edited), ["changed", "name"])
 
     def test_a_failed_recreate_keeps_the_original_history_record(self):
-        from skillsmgr.store import Store, StoreError
+        from sneck.store import Store, StoreError
 
         store = Store()
         store.init_db()
@@ -408,7 +408,7 @@ class DocumentedStoreContractTests(BatchFourCase):
         self.assertIn("create", actions, "the original creation record was erased")
 
     def test_a_users_own_tmp_file_is_not_a_transaction_artifact(self):
-        from skillsmgr.store import Store
+        from sneck.store import Store
 
         store = Store()
         store.init_db()

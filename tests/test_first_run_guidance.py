@@ -10,8 +10,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import cli, cli_render, cli_output, context, scopes
-from skillsmgr.store import Store
+from sneck import cli, cli_render, cli_output, context, scopes
+from sneck.store import Store
 
 
 class FirstRunGuidanceTests(unittest.TestCase):
@@ -172,14 +172,14 @@ class FirstRunGuidanceTests(unittest.TestCase):
         self.assertIn("Compare the exact copies in the web UI Skills table", text)
         self.assertNotIn("sync map", (raw + text).lower())
         # The web UI's Quality screen renders the same finding from /api/doctor.
-        from skillsmgr import webapp
+        from sneck import webapp
         web = webapp._doctor_payload(self.store, {"scope": ["all"], "hygiene": ["1"]})
         finding = next(f for f in web["hygiene"]["findings"] if f["category"] == "divergent-name")
         self.assertIn("Compare the exact copies in the web UI Skills table", finding["recommendation"])
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission remedy")
     def test_sticky_shared_root_never_gets_a_chmod_recommendation(self):
-        from skillsmgr.path_safety import trusted_root
+        from sneck.path_safety import trusted_root
 
         shared = self.root / "shared"
         shared.mkdir()
@@ -202,7 +202,7 @@ class FirstRunGuidanceTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "OSError text embeds repr(path), with doubled backslashes on Windows, which the display shortener does not match (cosmetic)")
     def test_unreadable_scope_reason_uses_a_short_home_path_in_text(self):
-        from skillsmgr import doctor
+        from sneck import doctor
 
         root = self.home / ".claude/skills"
         root.mkdir(parents=True)

@@ -17,8 +17,8 @@ from pathlib import Path
 from unittest import mock
 from urllib.request import Request, urlopen
 
-from skillsmgr import cli, insights, install, registry
-from skillsmgr.errors import StoreError
+from sneck import cli, insights, install, registry
+from sneck.errors import StoreError
 
 
 class RegistryReferenceTests(unittest.TestCase):
@@ -291,7 +291,7 @@ class InstallPreviewCliTests(unittest.TestCase):
         self.assertIn("unsupported registry host", err)
         self.assertNotIn("Traceback", err)
 
-    @mock.patch("skillsmgr.install.subprocess.run")
+    @mock.patch("sneck.install.subprocess.run")
     def test_list_only_executes_runner_with_list_flag_and_reports_output(self, run):
         run.return_value = mock.Mock(returncode=0, stdout="available-skill\n", stderr="")
 
@@ -310,7 +310,7 @@ class InstallPreviewCliTests(unittest.TestCase):
         self.assertIn("available-skill", out)
         self.assertEqual(err, "")
 
-    @mock.patch("skillsmgr.install.subprocess.run")
+    @mock.patch("sneck.install.subprocess.run")
     def test_list_only_returns_runner_exit_behavior_and_json_output(self, run):
         run.return_value = mock.Mock(returncode=7, stdout="partial\n", stderr="runner failed\n")
 
@@ -328,7 +328,7 @@ class InstallPreviewCliTests(unittest.TestCase):
         })
         self.assertEqual(err, "")
 
-    @mock.patch("skillsmgr.install.subprocess.run")
+    @mock.patch("sneck.install.subprocess.run")
     def test_dry_run_does_not_execute_runner(self, run):
         code, out, err = self.invoke([
             "install", "vercel-labs/agent-skills", "--dry-run",
@@ -346,8 +346,8 @@ class InstallPreviewRestTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
         os.environ["SKILLS_MANAGER_DATA"] = self._tmp.name
-        from skillsmgr.store import Store
-        from skillsmgr.webapp import WebAppServer
+        from sneck.store import Store
+        from sneck.webapp import WebAppServer
 
         self.store = Store(data_dir=self._tmp.name)
         self.store.init_db()

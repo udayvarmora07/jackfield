@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import atomic_io, backup_sync, registry, source_update
-from skillsmgr.store import Store
+from sneck import atomic_io, backup_sync, registry, source_update
+from sneck.store import Store
 
 
 class ReviewArtifactFailures(unittest.TestCase):
@@ -30,7 +30,7 @@ class ReviewArtifactFailures(unittest.TestCase):
                 directory.rename(moved)
                 raise OSError('simulated concurrent move')
 
-            with mock.patch('skillsmgr.atomic_io.os.fsync', side_effect=move_then_fail):
+            with mock.patch('sneck.atomic_io.os.fsync', side_effect=move_then_fail):
                 with self.assertRaises(OSError):
                     atomic_io.atomic_write_text(directory / 'review.json', '{}')
             self.assertEqual([], list(moved.iterdir()))
@@ -45,8 +45,8 @@ class ReviewArtifactFailures(unittest.TestCase):
             walked = AssertionError('walked the tree')
             with mock.patch.object(Path, 'rglob', side_effect=walked), \
                     mock.patch.object(Path, 'glob', side_effect=walked), \
-                    mock.patch('skillsmgr.atomic_io.os.walk', side_effect=walked), \
-                    mock.patch('skillsmgr.atomic_io._replace', side_effect=OSError('boom')):
+                    mock.patch('sneck.atomic_io.os.walk', side_effect=walked), \
+                    mock.patch('sneck.atomic_io._replace', side_effect=OSError('boom')):
                 with self.assertRaises(OSError):
                     atomic_io.atomic_write_text(target, '{}')
             self.assertEqual([], list(target.parent.iterdir()))
@@ -61,7 +61,7 @@ class ReviewArtifactFailures(unittest.TestCase):
                 captured.append(fd)
                 raise OSError('simulated fchmod failure')
 
-            with mock.patch('skillsmgr.review_artifacts.os.fchmod', side_effect=fail, create=True):
+            with mock.patch('sneck.review_artifacts.os.fchmod', side_effect=fail, create=True):
                 with self.assertRaises(OSError):
                     registry.write_private_bytes(root / 'review.json', b'{}')
             self.assertEqual(1, len(captured))

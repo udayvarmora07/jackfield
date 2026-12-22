@@ -20,7 +20,7 @@ from tools import check_design_match as cdm  # noqa: E402
 
 COPY = (
     "design/tokens.json",
-    "skillsmgr/webui",
+    "sneck/webui",
     "branding/sneck/kit/svg",
     "branding/sneck/icons",
     "designs/current-boards.json",
@@ -62,7 +62,7 @@ class RealTree(unittest.TestCase):
             dst.parent.mkdir(parents=True, exist_ok=True)
             if src.is_dir():
                 # the check reads the app's stylesheets, scripts and page, and its Lucide notice, not the fonts or Vue
-                keep = shutil.ignore_patterns("fonts", "vue.global.prod.js", "markdown-it.umd.min.js") if rel == "skillsmgr/webui" else None
+                keep = shutil.ignore_patterns("fonts", "vue.global.prod.js", "markdown-it.umd.min.js") if rel == "sneck/webui" else None
                 shutil.copytree(src, dst, ignore=keep)
             else:
                 shutil.copy2(src, dst)
@@ -195,23 +195,23 @@ class RealTree(unittest.TestCase):
         self.assertIn("known gap 'old-thing' no longer exists", self.messages(report))
 
     def test_a_drawn_icon_in_the_app_fails(self):
-        path = self.root / "skillsmgr/webui/ui-core.js"
+        path = self.root / "sneck/webui/ui-core.js"
         report = self.broken(path, lambda t: t.replace("<path d=\"M20 6 9 17l-5-5\"/>", "<path d=\"m5 12.5 4.5 4.5L19 7.5\"/>", 1))
         self.assertIn("a PATHS icon that is not an exact Lucide shape", self.messages(report))
 
     def test_a_drawn_inline_icon_in_the_app_fails(self):
-        path = self.root / "skillsmgr/webui/ui-table.js"
+        path = self.root / "sneck/webui/ui-table.js"
         report = self.broken(path, lambda t: t.replace("<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>", "<path d=\"M5 12h14M13 6l6 6-6 6\"/>", 1))
         self.assertIn("ui-table.js: an inline icon that is not an exact Lucide shape", self.messages(report))
 
     def test_a_drawn_starter_layout_icon_fails(self):
-        path = self.root / "skillsmgr/webui/screen-new.js"
+        path = self.root / "sneck/webui/screen-new.js"
         drawn = '{ title: "Blank", hint: "Just a title", icon: "<path d=\\"M6 3h8\\"/>'
         report = self.broken(path, lambda t: t.replace('{ title: "Blank", hint: "Just a title", icon: "', drawn, 1))
         self.assertIn("a starter-layout icon that is not an exact Lucide shape", self.messages(report))
 
     def test_the_apps_lucide_notice_must_be_the_kits(self):
-        path = self.root / "skillsmgr/webui/static/vendor/lucide-LICENSE.txt"
+        path = self.root / "sneck/webui/static/vendor/lucide-LICENSE.txt"
         report = self.broken(path, lambda t: t + "\nextra")
         self.assertIn("lucide-LICENSE.txt is missing or is not the licence", self.messages(report))
 

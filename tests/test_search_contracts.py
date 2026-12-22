@@ -20,11 +20,11 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
 
-from skillsmgr import context
-from skillsmgr import cli, scopes
-from skillsmgr.search import MAX_SEARCH_LENGTH, compile_wildcard, rank_results
-from skillsmgr.store import Store, StoreError
-from skillsmgr.webapp import WebAppServer
+from sneck import context
+from sneck import cli, scopes
+from sneck.search import MAX_SEARCH_LENGTH, compile_wildcard, rank_results
+from sneck.store import Store, StoreError
+from sneck.webapp import WebAppServer
 
 
 class SearchContractCase(unittest.TestCase):
@@ -112,7 +112,7 @@ class WildcardMatchingTests(unittest.TestCase):
         # A child process, because a runaway match holds the GIL and cannot be
         # interrupted from this one, and SIGALRM does not exist on Windows.
         probe = r"""
-from skillsmgr.search import compile_wildcard, rank_results
+from sneck.search import compile_wildcard, rank_results
 
 def score(field, text, term):
     ranked = rank_results([{"name": "v", field: text}], term)

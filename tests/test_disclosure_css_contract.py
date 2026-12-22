@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 
-WEB = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
+WEB = Path(__file__).resolve().parents[1] / "sneck" / "webui"
 
 
 class DisclosureCssContract(unittest.TestCase):

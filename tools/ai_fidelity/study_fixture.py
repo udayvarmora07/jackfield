@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from skillsmgr import ai_routing, ai_skills  # noqa: E402
+from sneck import ai_routing, ai_skills  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run as fidelity  # noqa: E402
 

@@ -4,7 +4,7 @@
 
 **AI manifest**: Authoritative inventory of every command, alias, flag, and exit code of the `sneck` CLI. Facts verified against the parser/handler modules (`cli_parser.py`, `cli_handlers.py`, `cli_output.py` behind the stable `cli.py` adapter) plus live invocations on 2026-09-22. Usage consent, archive lifecycle and reviewed project changes are CLI-only. See @docs/08-web-ui.md for the shared web surface. Do not add commands or flags without updating this doc and @docs/02-modules.md.
 
-**[SPEC]** Invocation: `python3 -m skillsmgr` (or `sneck` once installed; `jackfield` and `skills-mgr` are console-script aliases of the same entry point, not separate commands). argparse `prog="sneck"`. Command count: **34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names**. The `gui` alias is a pure alias of `webui` (the GTK GUI is gone).
+**[SPEC]** Invocation: `python3 -m sneck` (or `sneck` once installed; `jackfield` and `skills-mgr` are console-script aliases of the same entry point, not separate commands). argparse `prog="sneck"`. Command count: **34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names**. The `gui` alias is a pure alias of `webui` (the GTK GUI is gone).
 
 ## Usage, lifecycle and project controls
 
@@ -285,9 +285,9 @@ For the current shell, source the matching file (after `compinit` in Zsh):
 
 ```bash
 # Bash
-source "$(python3 -c 'import pathlib, skillsmgr; print(pathlib.Path(skillsmgr.__file__).parent / "completions/skills-mgr.bash")')"
+source "$(python3 -c 'import pathlib, sneck; print(pathlib.Path(sneck.__file__).parent / "completions/sneck.bash")')"
 # Zsh
-source "$(python3 -c 'import pathlib, skillsmgr; print(pathlib.Path(skillsmgr.__file__).parent / "completions/_skills-mgr")')"
+source "$(python3 -c 'import pathlib, sneck; print(pathlib.Path(sneck.__file__).parent / "completions/_sneck")')"
 ```
 
 Completion offers command names, options and common scope values from a static

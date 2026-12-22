@@ -12,11 +12,11 @@ ROOT = Path(__file__).resolve().parent.parent
 def run_js(body):
     script = r"""
 const fs=require('fs'),vm=require('vm');
-const ctx={window:{Jackfield:{},SkillsV2Model:{toolIds:['install','settings'],toolItems:[]}}, URLSearchParams,
+const ctx={window:{Sneck:{},SkillsV2Model:{toolIds:['install','settings'],toolItems:[]}}, URLSearchParams,
   location:{hash:''},history:{state:null,replaceState(_s,_t,href){ctx.location.hash=href}}};
 vm.createContext(ctx);
-for(const f of ['router.js','palette.js']) vm.runInContext(fs.readFileSync('skillsmgr/webui/'+f,'utf8'),ctx);
-const R=ctx.window.Jackfield.router,P=ctx.window.Jackfield.palette;
+for(const f of ['router.js','palette.js']) vm.runInContext(fs.readFileSync('sneck/webui/'+f,'utf8'),ctx);
+const R=ctx.window.Sneck.router,P=ctx.window.Sneck.palette;
 """ + body
     result = subprocess.run(['node', '-e', script], cwd=ROOT, text=True, capture_output=True, check=True)
     return json.loads(result.stdout)

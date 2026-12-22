@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, scopes, tracking
+from sneck import context, scopes, tracking
 
 
 def _skill(root: Path, name: str, description: str = "test skill") -> Path:
@@ -59,7 +59,7 @@ class TrackingServerCase(unittest.TestCase):
             _skill(self.home / ".cursor/skills", name)
         _skill(self.home / ".gemini/skills", "gem")
         _skill(self.home / ".kilo/skills", "kilo-one")
-        from skillsmgr.webapp import WebAppServer
+        from sneck.webapp import WebAppServer
         from smoke_fixtures import start_server_thread
 
         self.store = scopes.Store()

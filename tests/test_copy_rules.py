@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 
-WEBUI = Path(__file__).resolve().parent.parent / "skillsmgr" / "webui"
+WEBUI = Path(__file__).resolve().parent.parent / "sneck" / "webui"
 
 
 class VisibleCopy(HTMLParser):

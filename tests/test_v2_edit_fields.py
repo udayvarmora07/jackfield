@@ -8,9 +8,9 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import editor_copy, scopes
-from skillsmgr.frontmatter import dump_frontmatter, parse_frontmatter
-from skillsmgr.webapp import WebAppServer
+from sneck import editor_copy, scopes
+from sneck.frontmatter import dump_frontmatter, parse_frontmatter
+from sneck.webapp import WebAppServer
 from smoke_fixtures import start_server_thread
 from tests.test_web_scopes import ScopedHomeTestCase
 
@@ -115,7 +115,7 @@ class EditFieldsTests(ScopedHomeTestCase):
             target.mkdir()
             publish(stage, target)
 
-        with patch("skillsmgr.editor_copy.rename_new_directory", side_effect=occupied_at_publish):
+        with patch("sneck.editor_copy.rename_new_directory", side_effect=occupied_at_publish):
             status, result = self.copy_edit("global", source, {"codex": codex_root}, body="# Edited")
         self.assertEqual(status, 200)
         self.assertEqual(result["synced"], [])

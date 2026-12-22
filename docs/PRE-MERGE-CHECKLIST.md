@@ -44,7 +44,7 @@ changes. A change is not ready to merge merely because its branch tests pass.
 
 ## Verification ladder
 
-- [ ] `PYTHONDONTWRITEBYTECODE=1 python3 -m py_compile skillsmgr/*.py smoke_*.py tests/*.py check_*.py`
+- [ ] `PYTHONDONTWRITEBYTECODE=1 python3 -m py_compile sneck/*.py smoke_*.py tests/*.py check_*.py`
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests`
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 smoke_store.py`
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 smoke_web.py`
@@ -58,9 +58,9 @@ changes. A change is not ready to merge merely because its branch tests pass.
 - [ ] `PYTHONDONTWRITEBYTECODE=1 python3 check_package_data.py`
       (`UNAVAILABLE` when the optional `build` tooling is absent is standing
       behaviour, not a regression)
-- [ ] `for f in skillsmgr/webui/*.js; do node --check "$f"; done` when
+- [ ] `for f in sneck/webui/*.js; do node --check "$f"; done` when
       frontend code or package data changed.
-- [ ] `PYTHONDONTWRITEBYTECODE=1 python3 -m skillsmgr --help`
+- [ ] `PYTHONDONTWRITEBYTECODE=1 python3 -m sneck --help`
 - [ ] Hermetic temporary-data and temporary-HOME runs cover changed destructive
       paths; no test relies on real user skills.
 - [ ] If the UI changed, run the supported browser click-through and inspect

@@ -9,7 +9,7 @@ import json
 import re
 import threading
 
-from skillsmgr.ai_study import StudyBudgetError, valid_backend_name
+from sneck.ai_study import StudyBudgetError, valid_backend_name
 
 from . import opencode_wire
 from .opencode_evidence import observe_request

@@ -14,8 +14,8 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import web_security
-from skillsmgr.web_security import RequestError, connection_owner_uid, require_same_user
+from sneck import web_security
+from sneck.web_security import RequestError, connection_owner_uid, require_same_user
 
 HEADER = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
 
@@ -76,7 +76,7 @@ class PeerUserTests(unittest.TestCase):
 
     def test_the_server_refuses_a_foreign_owner_and_serves_its_own(self):
         from smoke_fixtures import start_server, stop_server
-        from skillsmgr.store import Store
+        from sneck.store import Store
 
         store = Store(self.dir / "data" / "skills-manager")
         store.init_db()

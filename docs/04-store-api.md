@@ -19,11 +19,11 @@
 ## Exceptions
 
 **[SPEC]** The exception classes are defined in the leaf module
-`skillsmgr.errors` and re-exported from `skillsmgr.store`, so
-`from skillsmgr.store import StoreError` and
-`from skillsmgr.errors import StoreError` name the same class (R15).
+`sneck.errors` and re-exported from `sneck.store`, so
+`from sneck.store import StoreError` and
+`from sneck.errors import StoreError` name the same class (R15).
 
-- `StoreError` (defined in `skillsmgr/errors.py`) — generic store failure (duplicate, invalid state, I/O).
+- `StoreError` (defined in `sneck/errors.py`) — generic store failure (duplicate, invalid state, I/O).
 - `SkillNotFound` (subclasses `StoreError`) — skill absent or unavailable (e.g. disabled).
 - `LockTimeoutError` (subclasses `StoreError`, `status = 409`) — another
   process held a mutation lock past `atomic_io.MUTATION_LOCK_TIMEOUT`; retry
@@ -168,7 +168,7 @@ write paths, so the condition has one name wherever a user meets it.
 - `db_rebuild(self) -> dict` — delete the index file (plus `-journal`/`-wal`/`-shm`) and rebuild it entirely from the tree, returning `{"added", "updated", "removed"}`. Also runs under the library-wide index lock.
 - `init_db(self) -> None` — create the data directories, tables and metadata if missing. Every public entry point calls it itself, so it is only needed when an empty data directory must exist before the first call.
 
-**[SPEC]** Eval harness results are **not** Store data: `skillsmgr/evals.py`
+**[SPEC]** Eval harness results are **not** Store data: `sneck/evals.py`
 reads `evals/evals.json` from a skill directory and writes run results under
 `<data>/evals/<name>-workspace/iteration-N/…` as files. No `Store` method,
 SQLite table, or `SCHEMA_VERSION` change was added for it, and a score never

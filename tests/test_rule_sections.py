@@ -11,10 +11,10 @@ import time
 import unittest
 from unittest import mock
 
-from skillsmgr import rule_sections as rs
-from skillsmgr.names import NAME_RE, validate_skill_name
-from skillsmgr.frontmatter import dump_frontmatter
-from skillsmgr.validator import validate_text
+from sneck import rule_sections as rs
+from sneck.names import NAME_RE, validate_skill_name
+from sneck.frontmatter import dump_frontmatter
+from sneck.validator import validate_text
 
 
 def lines_of(text: str) -> list[str]:
@@ -324,7 +324,7 @@ class SortTests(unittest.TestCase):
         self.assertEqual(rs.analyse(text), rs.analyse(text))
 
     def test_token_and_line_counts_come_from_the_existing_estimator(self):
-        from skillsmgr import tokens
+        from sneck import tokens
         text = "## A\n" + "word " * 100 + "\n"
         row = rs.analyse(text)[0]
         self.assertEqual(row["tokens"], tokens.count_tokens(rs.section_text(text, row))[0])

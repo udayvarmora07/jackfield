@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from skillsmgr import doctor, loader, scopes
+from sneck import doctor, loader, scopes
 
 
 class DoctorScanReuseTests(unittest.TestCase):

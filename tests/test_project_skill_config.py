@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from skillsmgr.project_config import MAX_BYTES, MAX_RULES, _supported, observe_project_skill_config
+from sneck.project_config import MAX_BYTES, MAX_RULES, _supported, observe_project_skill_config
 
 
 @unittest.skipUnless(_supported(), 'requires safe descriptor-based config reads')
@@ -92,8 +92,8 @@ class ProjectSkillConfigTests(unittest.TestCase):
 
 class UnsupportedPlatformTests(unittest.TestCase):
     def test_returns_before_opening_files(self):
-        with mock.patch('skillsmgr.project_config._supported', return_value=False), \
-             mock.patch('skillsmgr.project_config.os.open') as open_file:
+        with mock.patch('sneck.project_config._supported', return_value=False), \
+             mock.patch('sneck.project_config.os.open') as open_file:
             result = observe_project_skill_config(Path('/project'))
         self.assertEqual(result['state'], 'unavailable')
         open_file.assert_not_called()

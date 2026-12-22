@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare what installed agents load with what Jackfield says they load.
+"""Compare what installed agents load with what Sneck says they load.
 
     python3 tools/native_discovery.py
 
@@ -119,14 +119,14 @@ AGENTS = {"claude-code": ("claude", _claude), "codex": ("codex", _codex),
 
 
 #: Deliberate gaps. Codex's documentation does not list its .codex folders, so
-#: Jackfield warns about them instead of counting them. Exact names: a disabled
+#: Sneck warns about them instead of counting them. Exact names: a disabled
 #: or inner skill listed from those folders is still a difference.
 UNCOUNTED = {"codex": {"nv-codex", "nv-codex-nested", "nv-codex-outside", "nv-projcodex", "nv-projcodex-nested"}}
 
 
 def reported(agent: str, project: Path) -> tuple[set[str], set[str]]:
-    """``(loadable, linked)``: names Jackfield says load, and links it says it did not open."""
-    from skillsmgr import effective
+    """``(loadable, linked)``: names Sneck says load, and links it says it did not open."""
+    from sneck import effective
 
     report = effective.explain(agent, project)
     linked = {item["name"] for tier in report.get("tiers", []) for item in tier["skipped"]
@@ -148,7 +148,7 @@ def compare(agent: str, program: str, listing, project: Path, env: dict[str, str
     missing, extra = native - ours - known, ours - native
     if not missing and not extra:
         return f"agrees on {len(native & ours)} skills, {len(known)} known gaps {sorted(known)} [{version}]"
-    return f"DIFFERS [{version}]\n    only the agent: {sorted(missing)}\n    only Jackfield: {sorted(extra)}"
+    return f"DIFFERS [{version}]\n    only the agent: {sorted(missing)}\n    only Sneck: {sorted(extra)}"
 
 
 def main() -> int:
@@ -156,7 +156,7 @@ def main() -> int:
         print("skipped: no network namespace, so no agent was run")
         return 2
     differs = compared = False
-    with tempfile.TemporaryDirectory(prefix="jackfield-native-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sneck-native-") as temporary:
         root = Path(temporary).resolve()
         home, project = build(root)
         # Command Code's launcher finds its Node install here; read before HOME changes.

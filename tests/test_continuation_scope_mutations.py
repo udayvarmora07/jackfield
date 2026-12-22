@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import scopes, skill_create, snapshots
-from skillsmgr.documents import skill_lock
+from sneck import context
+from sneck import scopes, skill_create, snapshots
+from sneck.documents import skill_lock
 
 
 class ScopeMutationTests(unittest.TestCase):
@@ -97,7 +97,7 @@ class ScopeMutationTests(unittest.TestCase):
             created = scopes.create_skill("agents", "demo", "original")
             directory = Path(created["path"])
             (directory.parent / "alias").symlink_to(directory, target_is_directory=True)
-            code = 'from skillsmgr import scopes; print("ready", flush=True); scopes.toggle_skill("agents", "alias", enable=False)'
+            code = 'from sneck import scopes; print("ready", flush=True); scopes.toggle_skill("agents", "alias", enable=False)'
             process = None
             try:
                 with skill_lock(directory):
@@ -189,7 +189,7 @@ class ScopeMutationTests(unittest.TestCase):
             self.addCleanup(context.set_active_store, None)
             directory = Path(scopes.create_skill("agents", "demo", "original")["path"])
             snapshot = scopes.library_store().data_dir
-            from skillsmgr.store import write_snapshot
+            from sneck.store import write_snapshot
             snapshot = write_snapshot(snapshot, "agents", "demo", (directory / "SKILL.md").read_text())
             entered, release, done = threading.Event(), threading.Event(), threading.Event()
             errors = []
@@ -299,7 +299,7 @@ class ScopeMutationTests(unittest.TestCase):
             scopes.create_skill("agents", "demo", "source")
             target = Path(scopes.create_skill("codex", "demo", "target")["path"])
             original = (target / "SKILL.md").read_bytes()
-            with mock.patch("skillsmgr.scopes.write_snapshot_bytes", side_effect=OSError("private bytes")):
+            with mock.patch("sneck.scopes.write_snapshot_bytes", side_effect=OSError("private bytes")):
                 with self.assertRaisesRegex(scopes.StoreError, "could not snapshot") as error:
                     scopes.sync_skill("demo", "agents", ["codex"], force=True)
             self.assertNotIn("private bytes", str(error.exception))
@@ -377,7 +377,7 @@ class ScopeMutationTests(unittest.TestCase):
                     raise OSError("cleanup failed")
                 return real_rmtree(path, *args, **kwargs)
 
-            with mock.patch("skillsmgr.scopes.shutil.rmtree", side_effect=fail_cleanup):
+            with mock.patch("sneck.scopes.shutil.rmtree", side_effect=fail_cleanup):
                 result = scopes.sync_skill("demo", "agents", ["codex"], force=True)
             self.assertEqual(result["synced"], ["codex"])
             self.assertEqual(scopes.get_skill("codex", "demo")["description"], "new source")
@@ -406,7 +406,7 @@ class ScopeMutationTests(unittest.TestCase):
                     raise OSError("install failed")
                 return real_move(src, dst, *args, **kwargs)
 
-            with mock.patch("skillsmgr.scopes.shutil.move", side_effect=fail_stage):
+            with mock.patch("sneck.scopes.shutil.move", side_effect=fail_stage):
                 with self.assertRaises(scopes.StoreError):
                     scopes.sync_skill("demo", "agents", ["codex"], force=True)
             self.assertEqual(scopes.get_skill("codex", "demo")["description"], "old target")

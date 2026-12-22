@@ -8,8 +8,8 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlencode
 
-from skillsmgr import scopes
-from skillsmgr.webapp import WebAppServer
+from sneck import scopes
+from sneck.webapp import WebAppServer
 from tests.test_web_scopes import ScopedHomeTestCase
 
 

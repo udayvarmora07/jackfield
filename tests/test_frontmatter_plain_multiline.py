@@ -12,15 +12,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.frontmatter import (
+from sneck.frontmatter import (
     FrontmatterError,
     parse_frontmatter,
     split_document,
 )
-from skillsmgr.loader import load_skill
-from skillsmgr.skill_create import edited_skill_text
-from skillsmgr.store import Store
-from skillsmgr.validator import validate_text
+from sneck.loader import load_skill
+from sneck.skill_create import edited_skill_text
+from sneck.store import Store
+from sneck.validator import validate_text
 
 
 def document(frontmatter: str, body: str = "# Body\n\nInstructions.\n") -> str:

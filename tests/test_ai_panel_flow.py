@@ -7,7 +7,7 @@ from pathlib import Path
 SCRIPT = r"""
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 let calls=[], pending=[];
-const components={},ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:(url,opts)=>{calls.push({url,method:opts.method,body:opts.body&&JSON.parse(opts.body)});return new Promise(r=>pending.push(r));}}},console};
+const components={},ctx={components,window:{Sneck:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:(url,opts)=>{calls.push({url,method:opts.method,body:opts.body&&JSON.parse(opts.body)});return new Promise(r=>pending.push(r));}}},console};
 vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});d.discardReview=id=>d.api('/api/source-updates/reviews/'+d.enc(id),{method:'DELETE'});}
 vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'preferences.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'ai-request.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
 const lines=(egress)=>ctx.components['ai-confirm'].computed.egressLines.call({estimate:{egress}});
@@ -48,7 +48,7 @@ const answer=async(value)=>{await Promise.resolve();pending.shift()(value);};
 @unittest.skipUnless(shutil.which("node"), "node is required")
 class AiPanelFlowTests(unittest.TestCase):
     def test_send_matches_preview(self):
-        script = Path(__file__).resolve().parent.parent / "skillsmgr/webui/ai-center.js"
+        script = Path(__file__).resolve().parent.parent / "sneck/webui/ai-center.js"
         out = subprocess.run(["node", "-e", SCRIPT, str(script)], capture_output=True, text=True, timeout=20)
         self.assertEqual(out.returncode, 0, out.stderr)
         # Node exits 0 when an awaited promise never settles, skipping the later assertions.

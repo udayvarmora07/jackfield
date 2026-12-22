@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import hygiene, loader
+from sneck import hygiene, loader
 
 DOC = "---\nname: {name}\ndescription: {description}\n---\nBody\n"
 

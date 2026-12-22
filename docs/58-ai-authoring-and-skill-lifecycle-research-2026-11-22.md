@@ -69,11 +69,11 @@ study. The prior research and pilot plan are available in
 
 | Existing behavior | Gap to close |
 |---|---|
-| The v2 AI Tools page already drafts from a brief, validates the result, runs sampled routing simulation, and hands a successful draft to New skill. [Draft backend](../skillsmgr/ai_draft.py), [AI view](../skillsmgr/webui/ai-center.js), [Create form](../skillsmgr/webui/app.js) | Start directly from New skill. Add optional source excerpts and example outputs. Give the user an editable draft while showing routing coverage separately. Current draft status `verified` reflects completed sampled simulation after validation. Use separate checks for useful output and native activation. |
-| Description improvements already use held-out routing cases. Conciseness already stages a reviewed candidate for an exact physical copy, including reference-file changes. The normal reader has a manual editor. [Routing and rewrites](../skillsmgr/ai_skills.py), [Conciseness](../skillsmgr/ai_concise.py), [Reader and editor](../skillsmgr/webui/index.html) | Generalize the reviewed edit workflow to an instruction or selected section. The existing description apply sends the generated description by name and scope through a PATCH. Use an exact, revision-bound review for the new workflow and route that existing action through it when parity is available. |
-| Saved routing prompts, simulation comparisons, and a no-send CLI/CI path exist. The AI output eval compares a global library skill's text in the system prompt against a bare baseline with deterministic assertions. [AI CI contract](42-ai-cli-ci-2026-11-09.md), [Output eval runner](../skillsmgr/ai_evals.py) | Add the current copy versus the staged candidate, agent-scoped copy selection, and human-reviewed assertions. Add a separate native run for questions about discovery or behavior with the full bundle. |
-| Doctor computes effective discovery facts, Ask your library narrows and recommends existing skills, porting notes use a documented key table, and profiles use bounded project signals. [Effective discovery](../skillsmgr/effective.py), [Library Q&A](../skillsmgr/ai_ask.py), [Porting](../skillsmgr/ai_port.py), [Profiles](../skillsmgr/ai_profiles.py) | Connect these facts to the selected project and copy. Let a user move from a failed run to the relevant diagnostic, edit, or deployment preview. |
-| Source reviews, scoped snapshots, Recovery, diff comparison, and an evidence-linked AI review briefing exist. [Source update flow](../skillsmgr/source_update.py), [AI review](../skillsmgr/ai_review.py), [Web UI map](08-web-ui.md) | Carry a reviewed AI edit through the same snapshot and conflict protections. Show where a change came from and what evidence went with it in Recovery. |
+| The v2 AI Tools page already drafts from a brief, validates the result, runs sampled routing simulation, and hands a successful draft to New skill. [Draft backend](../sneck/ai_draft.py), [AI view](../sneck/webui/ai-center.js), [Create form](../sneck/webui/app.js) | Start directly from New skill. Add optional source excerpts and example outputs. Give the user an editable draft while showing routing coverage separately. Current draft status `verified` reflects completed sampled simulation after validation. Use separate checks for useful output and native activation. |
+| Description improvements already use held-out routing cases. Conciseness already stages a reviewed candidate for an exact physical copy, including reference-file changes. The normal reader has a manual editor. [Routing and rewrites](../sneck/ai_skills.py), [Conciseness](../sneck/ai_concise.py), [Reader and editor](../sneck/webui/index.html) | Generalize the reviewed edit workflow to an instruction or selected section. The existing description apply sends the generated description by name and scope through a PATCH. Use an exact, revision-bound review for the new workflow and route that existing action through it when parity is available. |
+| Saved routing prompts, simulation comparisons, and a no-send CLI/CI path exist. The AI output eval compares a global library skill's text in the system prompt against a bare baseline with deterministic assertions. [AI CI contract](42-ai-cli-ci-2026-11-09.md), [Output eval runner](../sneck/ai_evals.py) | Add the current copy versus the staged candidate, agent-scoped copy selection, and human-reviewed assertions. Add a separate native run for questions about discovery or behavior with the full bundle. |
+| Doctor computes effective discovery facts, Ask your library narrows and recommends existing skills, porting notes use a documented key table, and profiles use bounded project signals. [Effective discovery](../sneck/effective.py), [Library Q&A](../sneck/ai_ask.py), [Porting](../sneck/ai_port.py), [Profiles](../sneck/ai_profiles.py) | Connect these facts to the selected project and copy. Let a user move from a failed run to the relevant diagnostic, edit, or deployment preview. |
+| Source reviews, scoped snapshots, Recovery, diff comparison, and an evidence-linked AI review briefing exist. [Source update flow](../sneck/source_update.py), [AI review](../sneck/ai_review.py), [Web UI map](08-web-ui.md) | Carry a reviewed AI edit through the same snapshot and conflict protections. Show where a change came from and what evidence went with it in Recovery. |
 
 The latest paid HTTP study matched 36 authored labels in 36 synthetic
 observations from four skills, twelve prompts, and three repeats. The separately
@@ -206,7 +206,7 @@ model from the simulator measures a different condition.
   validate locally on every provider. Tool execution is unnecessary for the
   authoring model. Provider capabilities and spend accounting vary, so show the
   destination and estimates and distinguish observed usage from billing.
-  [Provider code](../skillsmgr/ai.py), [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs),
+  [Provider code](../sneck/ai.py), [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs),
   [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs),
   [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility).
 - **Prepare context locally.** Pin the selected copy, scope, revision and
@@ -224,7 +224,7 @@ model from the simulator measures a different condition.
   for long-lived receipts. Revalidate according to the full target
   scope when a user starts a separate deployment review. Filesystem ownership,
   the SQLite schema and the public Store and CLI contracts remain the repository
-  constraints for the proposed first slice. [Review infrastructure](../skillsmgr/review_artifacts.py),
+  constraints for the proposed first slice. [Review infrastructure](../sneck/review_artifacts.py),
   [Repository rules](../AGENTS.md).
 - **Keep the existing local service boundary explicit.** The localhost binding
   is the only security boundary for the unauthenticated web UI. Other local
@@ -240,7 +240,7 @@ model from the simulator measures a different condition.
   submissions, keep run and day reservations, and make partial coverage explicit.
   Keep lightweight drafting on the existing request path until this complexity
   is justified. Native adapters and provider batching are optional later
-  extensions with separate execution and data handling. [Existing web routes](../skillsmgr/webapp.py),
+  extensions with separate execution and data handling. [Existing web routes](../sneck/webapp.py),
   [OpenAI background mode](https://developers.openai.com/api/docs/guides/background),
   [Anthropic message batches](https://platform.claude.com/docs/en/build-with-claude/batch-processing).
 

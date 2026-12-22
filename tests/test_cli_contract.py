@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import cli
+from sneck import cli
 
 
 class CliContractTests(unittest.TestCase):
@@ -366,7 +366,7 @@ class DoctorScopeCliTests(unittest.TestCase):
                 self.assertNotIn("Traceback", err)
 
     def test_view_raw_and_json_are_rejected_together_for_agent_scope(self):
-        from skillsmgr import scopes
+        from sneck import scopes
 
         scopes.create_skill("agents", "agent-view", "Agent view", body="agent body")
 
@@ -422,7 +422,7 @@ class DoctorScopeCliTests(unittest.TestCase):
         self.assertEqual(report["duplicates"][0]["scopes"], ["agents", "global"])
 
     def test_scope_all_json_reports_duplicate_enrichment_degradation(self):
-        with mock.patch("skillsmgr.scopes.find_duplicates", side_effect=RuntimeError("boom")):
+        with mock.patch("sneck.scopes.find_duplicates", side_effect=RuntimeError("boom")):
             code, out, err = self.invoke(["doctor", "--scope", "all", "--json"])
         self.assertEqual(code, cli.EXIT_OK)
         report = json.loads(out)

@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.validator import validate_skill
+from sneck.validator import validate_skill
 
 EMPTY_FRAGMENT = "frontmatter block is present but empty"
 COLON_FRAGMENT = "value contains an unquoted ': '"

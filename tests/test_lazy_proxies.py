@@ -9,7 +9,7 @@ import sys
 import unittest
 import unittest.mock
 
-from skillsmgr import cli, lazy
+from sneck import cli, lazy
 
 
 class LazyProxyTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class LazyProxyTests(unittest.TestCase):
 
     def test_proxy_resolves_the_real_handler_when_called(self):
         proxy = lazy.lazy_callable(".names", "validate_skill_name")
-        from skillsmgr.names import validate_skill_name
+        from sneck.names import validate_skill_name
 
         self.assertIs(proxy.resolve(), validate_skill_name)
         self.assertEqual(proxy("ok-name"), validate_skill_name("ok-name"))
@@ -35,21 +35,21 @@ class LazyProxyTests(unittest.TestCase):
         self.assertIs(group.validate_skill_name, group.validate_skill_name)
 
     def test_building_the_parser_still_imports_no_handler_module(self):
-        code = ("import sys; from skillsmgr import cli; cli.build_parser().parse_args(['list']); "
-                "print('skillsmgr.cli_handlers' in sys.modules, 'skillsmgr.store' in sys.modules)")
+        code = ("import sys; from sneck import cli; cli.build_parser().parse_args(['list']); "
+                "print('sneck.cli_handlers' in sys.modules, 'sneck.store' in sys.modules)")
         done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
         self.assertEqual(done.stdout.split(), ["False", "False"])
 
 
 class LazyAiOpenerTests(unittest.TestCase):
     def test_starting_the_web_server_module_builds_no_tls_opener(self):
-        code = ("import skillsmgr.webapp; from skillsmgr import ai_transport; "
+        code = ("import sneck.webapp; from sneck import ai_transport; "
                 "print(ai_transport._OPENER._opener is None)")
         done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
         self.assertEqual(done.stdout.strip(), "True")
 
     def test_the_opener_is_built_once_and_refuses_redirects(self):
-        from skillsmgr import ai_transport
+        from sneck import ai_transport
 
         opener = ai_transport._LazyOpener()
         built = []

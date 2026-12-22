@@ -16,9 +16,9 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
 
-from skillsmgr import effective, project_sets, tracking
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import effective, project_sets, tracking
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 ENV_KEYS = (
     "HOME",

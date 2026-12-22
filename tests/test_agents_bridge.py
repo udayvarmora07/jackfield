@@ -12,8 +12,8 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from skillsmgr import context
-from skillsmgr import cli_render, hygiene, scopes
+from sneck import context
+from sneck import cli_render, hygiene, scopes
 
 DOCUMENT = "---\nname: {name}\ndescription: Use {name} when testing the bridge.\n---\n# {name}\n"
 

@@ -6,7 +6,7 @@ import unittest
 
 
 def _load_insights():
-    from skillsmgr import insights  # noqa: F401
+    from sneck import insights  # noqa: F401
 
     return insights
 
@@ -467,8 +467,8 @@ class TestInsightsDeepE2E(unittest.TestCase):
         os.environ["HOME"] = os.path.join(tmp.name, "home")
         os.environ["SKILLS_MANAGER_DATA"] = os.path.join(tmp.name, "data")
         os.makedirs(os.environ["HOME"], exist_ok=True)
-        from skillsmgr import context, scopes
-        from skillsmgr.store import Store
+        from sneck import context, scopes
+        from sneck.store import Store
 
         store = Store()
         store.init_db()
@@ -604,7 +604,7 @@ class TestInsightsDeepE2E(unittest.TestCase):
         insights = _load_insights()
         from pathlib import Path
 
-        from skillsmgr.validator import validate_skill
+        from sneck.validator import validate_skill
 
         _store, scopes = self._world()
         record = dict(scopes.get_skill("global", "e2e-clean"))

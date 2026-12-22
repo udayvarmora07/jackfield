@@ -17,9 +17,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, path_safety
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import context, path_safety
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 def _memo_active() -> bool:

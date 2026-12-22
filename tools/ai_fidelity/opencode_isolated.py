@@ -29,7 +29,7 @@ def _sandbox(binary, root, fd, model):
         '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
         '--ro-bind', '/usr/bin', '/usr/bin', '--ro-bind', '/usr/lib', '/usr/lib',
         '--ro-bind-try', '/lib', '/lib', '--ro-bind-try', '/lib64', '/lib64',
-        '--ro-bind', str(_REPO / 'skillsmgr'), '/repo/skillsmgr',
+        '--ro-bind', str(_REPO / 'sneck'), '/repo/sneck',
         '--ro-bind', str(_REPO / 'tools/ai_fidelity'), '/repo/tools/ai_fidelity',
         '--ro-bind', str(binary), '/opencode', '--bind', str(root), '/case',
         '--chdir', '/case', '/usr/bin/python3', '-I', '-B', '-c',

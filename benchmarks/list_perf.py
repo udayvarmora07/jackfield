@@ -102,8 +102,8 @@ def _environ(root: Path) -> None:
 
 
 def _server(root: Path):
-    from skillsmgr.store import Store
-    from skillsmgr.webapp import WebAppServer
+    from sneck.store import Store
+    from sneck.webapp import WebAppServer
     import threading
 
     store = Store(data_dir=str(root / "data"))
@@ -172,10 +172,10 @@ def cmd_profile(root: Path, top: int) -> None:
 
     _environ(root)
     store, server = _server(root)
-    from skillsmgr import scopes
-    from skillsmgr.catalog import enrich_rows
-    from skillsmgr.web_serialization import json_bytes
-    from skillsmgr import webapp
+    from sneck import scopes
+    from sneck.catalog import enrich_rows
+    from sneck.web_serialization import json_bytes
+    from sneck import webapp
 
     def work():
         rows = scopes.list_all()

@@ -12,11 +12,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import scopes
-from skillsmgr.atomic_io import atomic_write_text
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import context
+from sneck import scopes
+from sneck.atomic_io import atomic_write_text
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 class ConcurrencyContractTests(unittest.TestCase):
@@ -297,7 +297,7 @@ class ConcurrencyContractTests(unittest.TestCase):
     def test_remove_and_edit_race_leaves_no_residue_or_raw_errors(self):
         # Whole-directory moves must serialize with file writes, or a temp file
         # is stranded in a trash copy and a raw FileNotFoundError escapes.
-        from skillsmgr.store import SkillNotFound, StoreError
+        from sneck.store import SkillNotFound, StoreError
 
         self.store.create("raced", "seed", body="seed")
         errors = []

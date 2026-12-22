@@ -17,7 +17,7 @@ approval exists.
 
 ## Decision
 
-`skillsmgr.source_lock` owns a bounded, stdlib-only inspection seam:
+`sneck.source_lock` owns a bounded, stdlib-only inspection seam:
 
 - local candidates are represented by a canonical regular-file manifest,
   SHA-256 file hashes, a framed whole-tree digest, and explicit source identity;

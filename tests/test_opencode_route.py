@@ -6,8 +6,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_skills, ai_transport
-from skillsmgr.ai_study import OPENROUTER_BASE, OpenRouterStudyBudget, OpenRouterStudyRoute
+from sneck import ai, ai_skills, ai_transport
+from sneck.ai_study import OPENROUTER_BASE, OpenRouterStudyBudget, OpenRouterStudyRoute
 from tools.ai_fidelity import opencode_route
 from tools.ai_fidelity.run import FidelityError
 

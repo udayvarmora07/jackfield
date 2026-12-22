@@ -16,10 +16,10 @@ from threading import Barrier, Event, Thread
 from types import SimpleNamespace
 from unittest import mock
 
-from skillsmgr import __version__
-from skillsmgr import archive as archive_mod
-from skillsmgr import store as store_mod
-from skillsmgr.archive import (
+from sneck import __version__
+from sneck import archive as archive_mod
+from sneck import store as store_mod
+from sneck.archive import (
     MAX_ARCHIVE_MEMBER_BYTES,
     MAX_ARCHIVE_MEMBERS,
     MAX_ARCHIVE_NESTING,
@@ -27,9 +27,9 @@ from skillsmgr.archive import (
     MAX_ZIP_ARCHIVE_MEMBERS,
     normalize_member_name,
 )
-from skillsmgr.atomic_io import tree_content_hash
-from skillsmgr.sidecar_binding import PROVENANCE_FILENAME, SOURCE_LOCK_FILENAME
-from skillsmgr.store import Store, StoreError
+from sneck.atomic_io import tree_content_hash
+from sneck.sidecar_binding import PROVENANCE_FILENAME, SOURCE_LOCK_FILENAME
+from sneck.store import Store, StoreError
 
 
 _CREATED = "2026-09-08T00:00:00Z"
@@ -497,7 +497,7 @@ class ArchiveContractTests(unittest.TestCase):
             ("skills/demo/references/two/file.txt", b"second", None),
         ], names=("demo",))
         target = self._store()
-        with mock.patch("skillsmgr.archive.MAX_ARCHIVE_DIRECTORIES", 4):
+        with mock.patch("sneck.archive.MAX_ARCHIVE_DIRECTORIES", 4):
             with self.assertRaisesRegex(StoreError, "too many directories"):
                 target.import_(archive)
         self.assertEqual(target.list(), [])
@@ -522,14 +522,14 @@ class ArchiveContractTests(unittest.TestCase):
 
     def test_windows_member_names_reject_device_names_and_invalid_components(self):
         invalid = ("CON.txt", "COM².md", "notes:other.txt", "trailing.md ", "trailing.")
-        with mock.patch("skillsmgr.archive._WINDOWS_PATHS", True):
+        with mock.patch("sneck.archive._WINDOWS_PATHS", True):
             for filename in invalid:
                 with self.subTest(filename=filename):
                     with self.assertRaisesRegex(StoreError, "unsafe archive member"):
                         normalize_member_name(f"skills/demo/references/{filename}")
             self.assertEqual(normalize_member_name("skills/demo/references/ordinary.md"),
                              "skills/demo/references/ordinary.md")
-        with mock.patch("skillsmgr.archive._WINDOWS_PATHS", False):
+        with mock.patch("sneck.archive._WINDOWS_PATHS", False):
             self.assertEqual(normalize_member_name("skills/demo/references/local:notes.md"),
                              "skills/demo/references/local:notes.md")
 
@@ -539,7 +539,7 @@ class ArchiveContractTests(unittest.TestCase):
             ("Examples/one.md", "examples/two.md", "directory aliases"),
         )
         target = self._store()
-        with mock.patch("skillsmgr.archive._WINDOWS_PATHS", True):
+        with mock.patch("sneck.archive._WINDOWS_PATHS", True):
             for label, writer in (("tar.gz", _write_tar), ("zip", _write_zip)):
                 for first, second, error in pairs:
                     with self.subTest(format=label, first=first):
@@ -579,7 +579,7 @@ class ArchiveContractTests(unittest.TestCase):
             ("MAX_ARCHIVE_COMPRESSION_RATIO", 1, "compression ratio"),
         ):
             with self.subTest(setting=setting):
-                with mock.patch(f"skillsmgr.archive.{setting}", value):
+                with mock.patch(f"sneck.archive.{setting}", value):
                     with self.assertRaisesRegex(StoreError, error):
                         store.backup(destination)
                 self.assertEqual(destination.read_bytes(), b"previous backup")
@@ -596,7 +596,7 @@ class ArchiveContractTests(unittest.TestCase):
             ready.wait(timeout=10)
 
         with (
-            mock.patch("skillsmgr.store.stamp", return_value="2026-11-20_12-00-00Z"),
+            mock.patch("sneck.store.stamp", return_value="2026-11-20_12-00-00Z"),
             mock.patch.object(archive_mod, "verify_export", side_effect=verify_together),
             ThreadPoolExecutor(max_workers=2) as executor,
         ):
@@ -619,7 +619,7 @@ class ArchiveContractTests(unittest.TestCase):
         except OSError as exc:
             self.skipTest(f"symlink creation is unavailable: {exc}")
 
-        with mock.patch("skillsmgr.store.stamp", return_value="2026-11-20_12-00-00Z"):
+        with mock.patch("sneck.store.stamp", return_value="2026-11-20_12-00-00Z"):
             created = store.backup()
         self.assertEqual(created.name, "export-2026-11-20_12-00-00Z-1.tar.gz")
         self.assertTrue(link.is_symlink())
@@ -907,7 +907,7 @@ class ArchiveContractTests(unittest.TestCase):
             (Path(dst) / "partial").write_text("torn", encoding="utf-8")
             raise OSError(5, "Input/output error")
 
-        with mock.patch("skillsmgr.archive.shutil.copytree", side_effect=partial_copy):
+        with mock.patch("sneck.archive.shutil.copytree", side_effect=partial_copy):
             result = target.import_(archive, force=True)
 
         self.assertEqual(result["imported"], [])
@@ -940,7 +940,7 @@ class ArchiveContractTests(unittest.TestCase):
                 raise OSError(28, "No space left on device")
             return real_copyfile(src, dst, **kwargs)
 
-        with mock.patch("skillsmgr.archive.shutil.copyfile", side_effect=fail_second_template):
+        with mock.patch("sneck.archive.shutil.copyfile", side_effect=fail_second_template):
             with self.assertRaisesRegex(StoreError, "full archive payload"):
                 target.import_(archive, force=True, full=True)
 
@@ -975,7 +975,7 @@ class ArchiveContractTests(unittest.TestCase):
                 raise OSError("injected publication failure")
             return real_replace(staged, dest)
 
-        with mock.patch("skillsmgr.archive.os.replace", side_effect=fail_publication):
+        with mock.patch("sneck.archive.os.replace", side_effect=fail_publication):
             with self.assertRaisesRegex(StoreError, "injected publication failure"):
                 target.import_(archive, full=True, force=True)
 
@@ -1070,7 +1070,7 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertIn("old", target.get("demo")["body"])
 
     def test_full_import_checks_all_recorded_skill_hashes_before_restoring(self):
-        from skillsmgr.catalog import catalog_path, update_tags
+        from sneck.catalog import catalog_path, update_tags
 
         target = self._store()
         target.create("good", "Installed skill", body="keep original")
@@ -1102,7 +1102,7 @@ class ArchiveContractTests(unittest.TestCase):
                 self.assertFalse((target.skills_dir / "bad").exists())
 
     def test_full_import_restores_catalog_file_without_replacing_its_directory(self):
-        from skillsmgr.catalog import catalog_path, load_catalog, update_tags
+        from sneck.catalog import catalog_path, load_catalog, update_tags
 
         source = self._store("catalog-file-source")
         update_tags(source.data_dir, ["demo"], "replace", ["imported"])
@@ -1348,7 +1348,7 @@ class ArchiveContractTests(unittest.TestCase):
                 raise OSError("injected replacement and rollback failure")
             return real_replace(src, dest)
 
-        with mock.patch("skillsmgr.archive.os.replace", side_effect=blocked):
+        with mock.patch("sneck.archive.os.replace", side_effect=blocked):
             with mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
                 result = target.import_(archive, force=True)
         retained, = target.skills_dir.glob(".skillsmgr-backup.*/old")

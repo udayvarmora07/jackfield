@@ -1,4 +1,4 @@
-"""List class selectors without a token reference in Jackfield's UI source."""
+"""List class selectors without a token reference in Sneck's UI source."""
 
 import argparse
 import json
@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 
-UI = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
+UI = Path(__file__).resolve().parents[1] / "sneck" / "webui"
 SHEETS = ("styles.css", "tools.css", "layout.css")
 # system.css is the approved component bundle: its unused classes are reported
 # but never feed the coverage inventory (--rules).

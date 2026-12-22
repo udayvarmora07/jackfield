@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.source_lock import (
+from sneck.source_lock import (
     MAX_DIFF_LINES,
     MAX_TOTAL_DIFF_LINES,
     SourceLockError,

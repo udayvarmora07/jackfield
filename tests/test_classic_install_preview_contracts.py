@@ -11,8 +11,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 from test_v2_tool_behaviors import run_node
 
 

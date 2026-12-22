@@ -1,7 +1,9 @@
 #!/bin/sh
-# One-command installer for Sneck, formerly Jackfield and Skills Manager (PyPI: skill-control-plane).
+# One-command installer for Sneck, formerly Jackfield and Skills Manager.
+# PyPI package: sneck. Releases up to 1.0.2 are called skill-control-plane; an
+# install of that name is replaced, never left beside the new one.
 #
-#   curl -fsSL https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.sh | sh
 #
 # Pass options after `sh -s --`, for example:
 #
@@ -14,7 +16,8 @@
 #   3. a private virtual environment plus links in ~/.local/bin, using a Python
 #      >= 3.11 it finds. When no suitable Python is found it downloads a
 #      private CPython from python-build-standalone (about 20-32 MB, SHA-256
-#      checked) into ~/.local/share/skill-control-plane/python.
+#      checked) into ~/.local/share/sneck-app/python. An install that already
+#      lives in ~/.local/share/skill-control-plane stays there.
 #
 # It also creates a `sneck` alias beside `skills-mgr` when the installed
 # release does not ship a `sneck` command yet.
@@ -30,11 +33,16 @@
 
 set -eu
 
-DIST="skill-control-plane"
+NEW_DIST="sneck"
+# Releases up to 1.0.2.
+OLD_DIST="skill-control-plane"
+DIST=$NEW_DIST
+OTHER_DIST=$OLD_DIST
 COMMAND="skills-mgr"
 SNECK="sneck"
 LEGACY_COMMAND="jackfield"
-SOURCE_ARCHIVE="https://github.com/udayvarmora07/jackfield/archive/refs/heads/main.tar.gz"
+SOURCE_ARCHIVE="https://github.com/udayvarmora07/sneck/archive/refs/heads/main.tar.gz"
+# Ownership records already on users' disks. Changing them would orphan them.
 VENV_OWNER="skill-control-plane venv 1"
 PYTHON_OWNER="skill-control-plane python 1"
 PYTHON_VERSION="3.13.18"
@@ -50,12 +58,13 @@ Usage: install.sh [options]
 
   --method M        uv, pipx or venv (default: reuse an existing install, else the first available)
   --version V       install this PyPI release instead of the latest
+                    (1.0.2 and earlier install as skill-control-plane)
   --source          install the current GitHub main branch instead of PyPI
   --from SPEC       install from any pip spec: a local checkout, a URL, a wheel
   --with-tiktoken   also install tiktoken for exact token counts
                     (it downloads one encoding file the first time it is used)
   --prefix DIR      venv method: where the environment lives
-                    (default: $XDG_DATA_HOME/skill-control-plane/venv)
+                    (default: $XDG_DATA_HOME/sneck-app/venv)
   --bin-dir DIR     venv method: where the sneck and skills-mgr links go
                     (default: ~/.local/bin)
   --dry-run         print the commands and the Python download step, change nothing
@@ -410,9 +419,9 @@ pick_method() {
     fi
     if [ ! -L "$PREFIX" ] && { marked_venv || legacy_venv; }; then
         METHOD=venv
-    elif have uv && uv_holds_dist; then
+    elif have uv && { uv_holds "$DIST" || uv_holds "$OTHER_DIST"; }; then
         METHOD=uv
-    elif have pipx && pipx_holds_dist; then
+    elif have pipx && { pipx_holds "$DIST" || pipx_holds "$OTHER_DIST"; }; then
         METHOD=pipx
     elif have uv; then
         METHOD=uv
@@ -486,9 +495,13 @@ holds_only_sneck() {
         [ -d "$hs_info" ] || continue
         hs_name=${hs_info##*/}
         case "$hs_name" in
-            skill_control_plane-*)
+            skill_control_plane-*|sneck-*)
+                case "$hs_name" in
+                    sneck-*) hs_dist=$NEW_DIST ;;
+                    *) hs_dist=$OLD_DIST ;;
+                esac
                 [ ! -L "$hs_info" ] && [ ! -L "$hs_info/METADATA" ] &&
-                    grep -qx "Name: $DIST" "$hs_info/METADATA" 2>/dev/null || return 1
+                    grep -qx "Name: $hs_dist" "$hs_info/METADATA" 2>/dev/null || return 1
                 hs_found=0 ;;
             pip-*|setuptools-*|wheel-*) ;;
             tiktoken-*|regex-*|requests-*|urllib3-*|certifi-*|idna-*|charset_normalizer-*) ;;
@@ -588,8 +601,8 @@ uv_bin_dir() {
     printf '%s' "$dir"
 }
 
-uv_holds_dist() {
-    uv tool list 2>/dev/null | grep -q "^$DIST "
+uv_holds() {
+    uv tool list 2>/dev/null | grep -q "^$1 "
 }
 
 uv_listed_commands() {
@@ -615,7 +628,8 @@ is_ours_uv_path() {
     fi
     if [ -L "$path" ]; then
         target=$(readlink "$path" 2>/dev/null || true)
-        if [ -n "$target" ] && path_under "$target" "$tools/skill-control-plane"; then
+        if [ -n "$target" ] && { path_under "$target" "$tools/$NEW_DIST" ||
+            path_under "$target" "$tools/$OLD_DIST"; }; then
             return 0
         fi
     fi
@@ -643,7 +657,7 @@ ensure_uv_links() {
     if [ "$DRY_RUN" = 0 ]; then
         [ -f "$bin/$COMMAND" ] && [ -x "$bin/$COMMAND" ] || die "the package did not install a $COMMAND launcher"
     fi
-    real="$tools/skill-control-plane/bin/$SNECK"
+    real="$tools/$DIST/bin/$SNECK"
     provides_sneck=0
     if uv_listed_commands | grep -qx "$SNECK"; then
         provides_sneck=1
@@ -683,7 +697,16 @@ install_uv() {
         set -- "$@" --with tiktoken
     fi
     set -- "$@" "$SPEC"
+    had_other=0
+    if uv_holds "$OTHER_DIST"; then had_other=1; fi
     if run "$@"; then :; else status=$?; fail_install "$status" "uv tool install"; fi
+    if [ "$had_other" = 1 ] && { [ "$DRY_RUN" = 1 ] || uv_holds "$DIST"; }; then
+        say "replacing the earlier $OTHER_DIST install"
+        if run uv tool uninstall "$OTHER_DIST"; then :; else status=$?; fail_install "$status" "uv tool uninstall"; fi
+        # uv removes the earlier tool's commands by name, including the ones
+        # this install just took over, so put them back.
+        if run "$@"; then :; else status=$?; fail_install "$status" "uv tool install"; fi
+    fi
     LAUNCHER="$METHOD_BIN/$COMMAND"
     ensure_uv_links "$METHOD_BIN" "$UV_TOOLS"
     if [ "$DRY_RUN" = 0 ]; then
@@ -705,8 +728,8 @@ pipx_local_venvs() {
     printf '%s' "$dir"
 }
 
-pipx_holds_dist() {
-    pipx list --short 2>/dev/null | grep -q "^$DIST "
+pipx_holds() {
+    pipx list --short 2>/dev/null | grep -q "^$1 "
 }
 
 is_ours_pipx_path() {
@@ -718,7 +741,8 @@ is_ours_pipx_path() {
     fi
     if [ -L "$path" ]; then
         target=$(readlink "$path" 2>/dev/null || true)
-        if [ -n "$target" ] && path_under "$target" "$venvs/skill-control-plane"; then
+        if [ -n "$target" ] && { path_under "$target" "$venvs/$NEW_DIST" ||
+            path_under "$target" "$venvs/$OLD_DIST"; }; then
             return 0
         fi
     fi
@@ -746,7 +770,7 @@ ensure_pipx_links() {
     if [ "$DRY_RUN" = 0 ]; then
         [ -f "$bin/$COMMAND" ] && [ -x "$bin/$COMMAND" ] || die "the package did not install a $COMMAND launcher"
     fi
-    real="$venvs/skill-control-plane/bin/$SNECK"
+    real="$venvs/$DIST/bin/$SNECK"
     provides_sneck=0
     if [ -f "$real" ] && [ -x "$real" ]; then
         provides_sneck=1
@@ -785,7 +809,18 @@ install_pipx() {
         set -- "$@" --python "$python"
     fi
     set -- "$@" "$SPEC"
+    had_other=0
+    if pipx_holds "$OTHER_DIST"; then had_other=1; fi
     if run "$@"; then :; else status=$?; fail_install "$status" "pipx install"; fi
+    if [ "$had_other" = 1 ] && { [ "$DRY_RUN" = 1 ] || pipx_holds "$DIST"; }; then
+        say "replacing the earlier $OTHER_DIST install"
+        if run pipx uninstall "$OTHER_DIST"; then :; else status=$?; fail_install "$status" "pipx uninstall"; fi
+        # pipx keeps links this install took over. Where it removes commands
+        # by name (copied launchers), put them back.
+        if [ "$DRY_RUN" = 0 ] && [ ! -x "$METHOD_BIN/$COMMAND" ]; then
+            if run "$@"; then :; else status=$?; fail_install "$status" "pipx install"; fi
+        fi
+    fi
     if [ "$WITH_TIKTOKEN" = 1 ]; then
         if run pipx inject "$DIST" tiktoken; then :; else status=$?; fail_install "$status" "pipx inject"; fi
     fi
@@ -875,6 +910,41 @@ ensure_venv_links() {
     fi
 }
 
+venv_has_dist() {
+    case "$1" in
+        "$OLD_DIST") vh_name=skill_control_plane ;;
+        *) vh_name=$1 ;;
+    esac
+    for vh_info in "$PREFIX"/lib*/python*/site-packages/"$vh_name"-*.dist-info \
+        "$PREFIX"/Lib/site-packages/"$vh_name"-*.dist-info; do
+        [ -d "$vh_info" ] && return 0
+    done
+    return 1
+}
+
+# Both package names ship the same commands. Keep only the one just installed.
+# pip removes commands and files by name, so reinstall after removing the other
+# one, and also when an earlier run stopped between those two steps.
+replace_other_dist() {
+    ro_python="$(venv_bin)/python"
+    ro_reinstall=0
+    if venv_has_dist "$OTHER_DIST" && { [ "$DRY_RUN" = 1 ] || venv_has_dist "$DIST"; }; then
+        say "replacing the earlier $OTHER_DIST install"
+        if run "$ro_python" -m pip uninstall -y --disable-pip-version-check "$OTHER_DIST"; then
+            ro_reinstall=1
+        else
+            status=$?; fail_install "$status" "removing $OTHER_DIST with pip"
+        fi
+    fi
+    if [ "$DRY_RUN" = 0 ] && venv_has_dist "$DIST" && [ ! -x "$(venv_bin)/$COMMAND" ]; then
+        ro_reinstall=1
+    fi
+    [ "$ro_reinstall" = 1 ] || return 0
+    if run "$ro_python" -m pip install --force-reinstall --no-deps --disable-pip-version-check "$SPEC"; then :; else
+        status=$?; fail_install "$status" "reinstalling $SPEC with pip"
+    fi
+}
+
 create_venv() {
     if run "$PYTHON" -m venv "$PREFIX"; then :; else status=$?; fail_install "$status" "creating the virtual environment"; fi
 }
@@ -928,6 +998,7 @@ install_venv() {
         set -- "$@" tiktoken
     fi
     if run "$@"; then :; else status=$?; fail_install "$status" "installing $SPEC with pip"; fi
+    replace_other_dist
     ensure_venv_links
     LAUNCHER="$BIN_DIR/$COMMAND"
     if [ "$DRY_RUN" = 0 ]; then
@@ -1009,14 +1080,17 @@ remove_owned_links_under() {
 uninstall_uv() {
     uv_bin=$(uv_bin_dir 2>/dev/null || true)
     uv_tools=$(uv tool dir 2>/dev/null || true)
-    if have uv && uv_holds_dist; then
-        if run uv tool uninstall "$DIST"; then :; else status=$?; fail_install "$status" "uv tool uninstall"; fi
-        removed=1
-    fi
+    for dist in "$NEW_DIST" "$OLD_DIST"; do
+        if have uv && uv_holds "$dist"; then
+            if run uv tool uninstall "$dist"; then :; else status=$?; fail_install "$status" "uv tool uninstall"; fi
+            removed=1
+        fi
+    done
     if [ -n "$uv_bin" ]; then
         remove_owned_alias "$uv_bin"
         if [ -n "$uv_tools" ]; then
-            remove_owned_links_under "$uv_bin" "$uv_tools/skill-control-plane"
+            remove_owned_links_under "$uv_bin" "$uv_tools/$NEW_DIST"
+            remove_owned_links_under "$uv_bin" "$uv_tools/$OLD_DIST"
         fi
     fi
 }
@@ -1024,14 +1098,17 @@ uninstall_uv() {
 uninstall_pipx() {
     pipx_bin=$(pipx_bin_dir 2>/dev/null || true)
     pipx_venvs=$(pipx_local_venvs 2>/dev/null || true)
-    if have pipx && pipx_holds_dist; then
-        if run pipx uninstall "$DIST"; then :; else status=$?; fail_install "$status" "pipx uninstall"; fi
-        removed=1
-    fi
+    for dist in "$NEW_DIST" "$OLD_DIST"; do
+        if have pipx && pipx_holds "$dist"; then
+            if run pipx uninstall "$dist"; then :; else status=$?; fail_install "$status" "pipx uninstall"; fi
+            removed=1
+        fi
+    done
     if [ -n "$pipx_bin" ]; then
         remove_owned_alias "$pipx_bin"
         if [ -n "$pipx_venvs" ]; then
-            remove_owned_links_under "$pipx_bin" "$pipx_venvs/skill-control-plane"
+            remove_owned_links_under "$pipx_bin" "$pipx_venvs/$NEW_DIST"
+            remove_owned_links_under "$pipx_bin" "$pipx_venvs/$OLD_DIST"
         fi
     fi
 }
@@ -1092,6 +1169,15 @@ uninstall() {
     fi
     if [ "$METHOD" = "" ] || [ "$METHOD" = venv ]; then
         uninstall_venv
+        # The other default folder, if an install of each name is present.
+        other_app=$NEW_APP_DIR
+        [ "$APP_DIR" != "$NEW_APP_DIR" ] || other_app=$OLD_APP_DIR
+        if [ "$PREFIX" = "$DEFAULT_PREFIX" ] && { [ -e "$other_app" ] || [ -L "$other_app" ]; }; then
+            PREFIX="$other_app/venv"
+            PYTHON_DIR="$other_app/python"
+            marker="$PREFIX/.skills-manager-install"
+            uninstall_venv
+        fi
     fi
     if [ "$removed" = 0 ]; then
         say "nothing installed by this script was found"
@@ -1181,10 +1267,17 @@ main() {
         EXPLICIT_METHOD=1
     fi
     data_home="${XDG_DATA_HOME:-${HOME:?HOME is not set}/.local/share}"
-    DEFAULT_PREFIX="$data_home/skill-control-plane/venv"
+    # Not "$data_home/sneck": that folder holds the manager's data.
+    NEW_APP_DIR="$data_home/sneck-app"
+    OLD_APP_DIR="$data_home/skill-control-plane"
+    APP_DIR=$NEW_APP_DIR
+    if [ ! -e "$NEW_APP_DIR" ] && [ -d "$OLD_APP_DIR" ]; then
+        APP_DIR=$OLD_APP_DIR
+    fi
+    DEFAULT_PREFIX="$APP_DIR/venv"
     PREFIX="${SKILLS_MGR_INSTALL_PREFIX:-$DEFAULT_PREFIX}"
     BIN_DIR="${SKILLS_MGR_INSTALL_BIN_DIR:-${HOME:?HOME is not set}/.local/bin}"
-    PYTHON_DIR="$data_home/skill-control-plane/python"
+    PYTHON_DIR="$APP_DIR/python"
     VERSION=""
     SPEC=""
     WITH_TIKTOKEN=0
@@ -1228,8 +1321,14 @@ main() {
         case "$VERSION" in
             *[!0-9A-Za-z.+!-]*|-*) die "invalid --version '$VERSION'" ;;
         esac
+        case "$VERSION" in
+            0.*|1.0|1.0.*) DIST=$OLD_DIST; OTHER_DIST=$NEW_DIST ;;
+        esac
         SPEC="$DIST==$VERSION"
     fi
+    case "${SPEC##*/}" in
+        skill_control_plane-*|skill-control-plane*) DIST=$OLD_DIST; OTHER_DIST=$NEW_DIST ;;
+    esac
     [ -n "$SPEC" ] || SPEC="$DIST"
     case "$SPEC" in
         -*) die "a package spec cannot start with '-'" ;;

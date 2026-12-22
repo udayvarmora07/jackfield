@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import scopes
-from skillsmgr.store import Store, StoreError
+from sneck import context
+from sneck import scopes
+from sneck.store import Store, StoreError
 
 
 class BatchSixCase(unittest.TestCase):
@@ -374,7 +374,7 @@ class MultipartFidelityTests(unittest.TestCase):
         return body
 
     def _parse(self, raw: bytes):
-        from skillsmgr.web_upload import parse_multipart as _parse_multipart
+        from sneck.web_upload import parse_multipart as _parse_multipart
 
         return _parse_multipart(raw, self.BOUNDARY)
 

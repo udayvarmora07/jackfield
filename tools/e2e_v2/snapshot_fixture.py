@@ -6,7 +6,7 @@ from datetime import datetime
 
 
 def configure(seed, root):
-    from skillsmgr import clock, hygiene_base
+    from sneck import clock, hygiene_base
 
     original_iso = clock.iso
     instant = datetime.fromisoformat(seed.replace('Z', '+00:00'))

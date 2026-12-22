@@ -17,9 +17,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import problem_skill, project_plans, project_sets, skill_recovery, tracking
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import problem_skill, project_plans, project_sets, skill_recovery, tracking
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 ALL_AGENTS = ['claude-code', 'codex', 'cursor', 'opencode', 'gemini', 'antigravity', 'commandcode']
 WRITE_AGENTS = ('claude-code', 'gemini', 'opencode')

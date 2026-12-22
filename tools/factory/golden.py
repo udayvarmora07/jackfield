@@ -246,8 +246,8 @@ def mine(repo: Path, commit: str, *, pass_to_pass_limit: int = 20) -> dict:
     tests = sorted(p for p in changed if _TEST_PATH_RE.match(p))
     if not tests:
         raise GoldenError(f"{commit}: changes no tests/test_*.py file")
-    if not any(p.startswith("skillsmgr/") for p in changed):
-        raise GoldenError(f"{commit}: changes nothing under skillsmgr/")
+    if not any(p.startswith("sneck/") for p in changed):
+        raise GoldenError(f"{commit}: changes nothing under sneck/")
     modules = sorted({_module(t) for t in tests})
     with _Worktree(repo, parents[0]) as tree:
         _overlay_tests(repo, tree, fix, tests)

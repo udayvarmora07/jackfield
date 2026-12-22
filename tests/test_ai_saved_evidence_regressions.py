@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import ai, ai_review, ai_runs, registry
+from sneck import ai, ai_review, ai_runs, registry
 
 
 class SavedEvidenceTests(unittest.TestCase):

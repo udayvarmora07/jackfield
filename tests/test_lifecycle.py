@@ -9,8 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import lifecycle
-from skillsmgr.errors import StoreError
+from sneck import lifecycle
+from sneck.errors import StoreError
 
 
 class LifecycleTests(unittest.TestCase):

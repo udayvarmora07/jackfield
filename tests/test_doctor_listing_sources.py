@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import cli_handlers, cli_render, hygiene, hygiene_claude, hygiene_plugins, loader, native_state
+from sneck import cli_handlers, cli_render, hygiene, hygiene_claude, hygiene_plugins, loader, native_state
 
 DOC = "---\nname: {name}\ndescription: {description}\n{extra}---\nBody.\n"
 

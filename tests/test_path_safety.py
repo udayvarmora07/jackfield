@@ -11,18 +11,18 @@ from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
 
-from skillsmgr import cli
-from skillsmgr.loader import scan_dir
-from skillsmgr.path_safety import contained_path
-from skillsmgr.scopes import (
+from sneck import cli
+from sneck.loader import scan_dir
+from sneck.path_safety import contained_path
+from sneck.scopes import (
     edit_skill,
     get_raw,
     remove_skill,
     toggle_skill,
 )
-from skillsmgr.context import set_active_store
-from skillsmgr.store import Store, StoreError
-from skillsmgr.validator import validate_skill_name
+from sneck.context import set_active_store
+from sneck.store import Store, StoreError
+from sneck.validator import validate_skill_name
 
 
 class TestSkillNameValidation(unittest.TestCase):
@@ -433,7 +433,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
             self.skipTest("symlinks need extra privilege here")
 
     def test_a_part_with_a_separator_cannot_take_the_lexical_path_through_a_link(self):
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         self._escape_link()
         # Windows turns "/" into "\\" and refuses it earlier, for another reason.
@@ -445,7 +445,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
 
     def test_plain_names_take_the_lexical_path_without_resolving(self):
         from unittest import mock
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         if os.name != "posix":
             self.skipTest("the lexical shortcut is POSIX-only")
@@ -457,7 +457,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
                          self.root / "plain" / "missing")
 
     def test_a_bare_drive_and_an_empty_entry_are_refused_with_the_same_reason(self):
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         for parts in (("C:",), ("c:skill",), ("/abs",)):
             with self.subTest(parts=parts):
@@ -468,7 +468,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
 
     def test_a_new_trash_path_never_reuses_an_existing_entry(self):
         from unittest import mock
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         with mock.patch.object(path_safety, "trash_stamp", return_value="2026-12-12_00-00-00Z-1"):
             (self.root / "demo-2026-12-12_00-00-00Z-1").mkdir()
@@ -476,7 +476,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
                 path_safety.new_trash_path(self.root, "demo")
 
     def test_a_target_in_a_later_peer_root_is_still_found(self):
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         first, second = self.root / "first", self.root / "second"
         first.mkdir()
@@ -485,7 +485,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
         self.assertEqual(found, (second, second / "skill"))
 
     def test_a_peer_root_itself_does_not_hide_a_wider_peer_root(self):
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         skill = self.root / "skill"
         skill.mkdir()
@@ -494,7 +494,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
 
     def test_a_folder_created_by_someone_else_meanwhile_is_accepted(self):
         from unittest import mock
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         real = Path.mkdir
 
@@ -510,7 +510,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix" and os.geteuid() != 0, "POSIX ownership")
     def test_a_root_owned_by_another_user_is_named_and_never_tightened(self):
         from unittest import mock
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         (self.root / "skills").mkdir()  # recognisably a data root
         self.root.chmod(0o770)
@@ -529,7 +529,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "POSIX permission bits")
     def test_a_root_that_cannot_be_written_is_named(self):
         from unittest import mock
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         with mock.patch.object(path_safety.os, "access", return_value=False):
             with self.assertRaisesRegex(ValueError, f"unsafe data root: {self.root} is not writable$"):
@@ -537,7 +537,7 @@ class PathSafetyMutationGapTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission bits")
     def test_a_world_writable_ancestor_without_the_sticky_bit_is_refused(self):
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         shared = self.root / "shared"
         data = shared / "data"
@@ -556,7 +556,7 @@ class LinkDetectionTests(unittest.TestCase):
         import stat
         from types import SimpleNamespace
         from unittest import mock
-        from skillsmgr import path_safety
+        from sneck import path_safety
 
         reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
         junction = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=reparse)

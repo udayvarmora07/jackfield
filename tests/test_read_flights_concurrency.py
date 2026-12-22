@@ -10,7 +10,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-from skillsmgr import read_flights
+from sneck import read_flights
 
 
 class CoalescedReadContracts(unittest.TestCase):

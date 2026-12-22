@@ -1,15 +1,15 @@
 # The vendored JavaScript bundles are verified by sha256 (check_package_data.py).
 # End-of-line translation must never rewrite those bytes, or the recorded hash
 # would only hold on the platform that last vendored it.
-skillsmgr/webui/static/vendor/vue.global.prod.js -text
-skillsmgr/webui/static/vendor/markdown-it.umd.min.js -text
-skillsmgr/webui/static/vendor/markdown-it-LICENSES.txt text eol=lf
-skillsmgr/webui/static/fonts/OFL-IBM-Plex.txt text eol=lf
+sneck/webui/static/vendor/vue.global.prod.js -text
+sneck/webui/static/vendor/markdown-it.umd.min.js -text
+sneck/webui/static/vendor/markdown-it-LICENSES.txt text eol=lf
+sneck/webui/static/fonts/OFL-IBM-Plex.txt text eol=lf
 
 # Hosted verification compares these members against a Linux-built artifact.
 /LICENSE text eol=lf
-skillsmgr/completions/* text eol=lf
-skillsmgr/examples/**/*.md text eol=lf
+sneck/completions/* text eol=lf
+sneck/examples/**/*.md text eol=lf
 
 # Official third-party icons and the Lucide set are sealed by SHA256SUMS and
 # compared byte-for-byte by tools/check_design_match.py. Windows checkouts must
@@ -17,7 +17,7 @@ skillsmgr/examples/**/*.md text eol=lf
 branding/sneck/icons/agents/** -text
 branding/sneck/icons/lucide/** -text
 branding/sneck/icons/SHA256SUMS -text
-skillsmgr/webui/static/vendor/lucide-LICENSE.txt text eol=lf
+sneck/webui/static/vendor/lucide-LICENSE.txt text eol=lf
 
 # Written by tools/webui_build and compared byte for byte by its --check.
-skillsmgr/webui/compiled/** text eol=lf linguist-generated -whitespace
+sneck/webui/compiled/** text eol=lf linguist-generated -whitespace

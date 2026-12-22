@@ -2,15 +2,15 @@
 
 **Version 0.7.2**
 
-**AI manifest**: Current architecture and data-flow facts verified against source on September 23, 2026, repo map completed against `skillsmgr/` on December 6, 2026 (repo-map refresh: split CLI/web policy modules, launcher executable trust checks, validated data-root selection, URL-aware validator references, registry network/cache/provenance boundary, bounded source-lock and backup/sync review/apply boundaries, offline HMAC manifest evidence, pinned first-party workflow actions, CODEOWNERS/dependabot governance, sensitive-file ignore rules). The filesystem is the source of truth; SQLite is a rebuildable index; the local web UI is a second front-end over the same Store/scopes layers the CLI uses.
+**AI manifest**: Current architecture and data-flow facts verified against source on September 23, 2026, repo map completed against `sneck/` on December 6, 2026 (repo-map refresh: split CLI/web policy modules, launcher executable trust checks, validated data-root selection, URL-aware validator references, registry network/cache/provenance boundary, bounded source-lock and backup/sync review/apply boundaries, offline HMAC manifest evidence, pinned first-party workflow actions, CODEOWNERS/dependabot governance, sensitive-file ignore rules). The filesystem is the source of truth; SQLite is a rebuildable index; the local web UI is a second front-end over the same Store/scopes layers the CLI uses.
 
 ## Repo map
 
 ```text
 sneck/
-  skillsmgr/
+  sneck/
     __init__.py      # __version__ = "1.1.0"
-    __main__.py      # entry: python3 -m skillsmgr -> cli.main()
+    __main__.py      # entry: python3 -m sneck -> cli.main()
     cli.py           # stable adapter: main/build_parser + public handler exports
     cli_parser.py    # argparse construction; command inventory in docs/03
     cli_handlers.py  # command behavior + name/data validation
@@ -319,7 +319,7 @@ returned lock is not constrained by it.
 roots. Root identity is `Path.resolve()`: aggregate listings and sync planning
 collapse aliases by resolved physical path, keeping the first stable descriptor
 for display while direct lookups by an existing scope id stay compatible
-(`skillsmgr/root_discovery.py`). `ADR-002-root-consumer-effective-state.md` defines the approval-gated
+(`sneck/root_discovery.py`). `ADR-002-root-consumer-effective-state.md` defines the approval-gated
 future vocabulary (`SkillRoot`, `Consumer`, `ConsumerRootBinding`,
 `SkillInstance`, and `EffectiveSkill`). Until that model is approved, aggregate
 scope listings and sync planning deduplicate resolved physical paths without
@@ -328,7 +328,7 @@ adding new public entities or SQLite state. Discovery research is recorded in
 
 ## GUI relationship
 
-**[NOTE]** The GUI is the local web UI (`skillsmgr/webapp.py` + vendored Vue; see @docs/08-web-ui.md). It uses Store/scopes public behavior and surfaces `StoreError`/`SkillNotFound` as clean JSON/UI errors, never raw tracebacks. The GTK proposal remains historical in @docs/05-gui-plan.md.
+**[NOTE]** The GUI is the local web UI (`sneck/webapp.py` + vendored Vue; see @docs/08-web-ui.md). It uses Store/scopes public behavior and surfaces `StoreError`/`SkillNotFound` as clean JSON/UI errors, never raw tracebacks. The GTK proposal remains historical in @docs/05-gui-plan.md.
 
 ## Constraints
 

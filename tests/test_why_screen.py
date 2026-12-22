@@ -18,7 +18,7 @@ const calls=[];
 const sandbox={console,URLSearchParams,setTimeout,clearTimeout,Promise};
 sandbox.window={};sandbox.window.window=sandbox.window;
 let component=null;
-sandbox.window.Jackfield={register(fn){fn({component(name,options){component=options;}});},
+sandbox.window.Sneck={register(fn){fn({component(name,options){component=options;}});},
   router:{skillHref(name,screen='',query){return '#/skills/'+encodeURIComponent(name)+(screen?'/'+screen:'');},
     toolHref(id){return id==='settings'?'#/settings':'#/advanced/'+encodeURIComponent(id);}}};
 sandbox.window.SkillManagerDomain={
@@ -32,7 +32,7 @@ sandbox.window.SkillsV2Model={settingBlocks:new Set(['off','deny']),
     return folder?'This project · '+folder:'This project';},
   homePath(p){return String(p||'');}};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/screen-why.js','utf8'),sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/screen-why.js','utf8'),sandbox);
 const C=component.computed, M=component.methods;
 const makeCtx=(extra)=>Object.assign({name:'deploy',scopes:[],records:[],project:'',busy:false,error:'',
   readerHref:'',reports:new Map(),listingState:{},generation:0,checking:false,waitingForInventory:false,
@@ -227,7 +227,7 @@ class WhyScreenAnswersTests(unittest.TestCase):
         self.assertEqual(out["failed"], {"line": "whether the skill list fits its budget", "tone": "unknown"})
 
     def test_codex_hint_says_descriptions_once_and_keeps_config_key(self):
-        backend = (ROOT / "skillsmgr" / "skill_checks.py").read_text(encoding="utf-8")
+        backend = (ROOT / "sneck" / "skill_checks.py").read_text(encoding="utf-8")
         self.assertIn("[features] omit_skill_descriptions = false in ~/.codex/config.toml", backend)
         self.assertNotIn("descriptions listed", backend)
         out = _node_why(BASIC_SCOPE + """

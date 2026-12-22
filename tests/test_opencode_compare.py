@@ -7,7 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from skillsmgr.ai_study import OPENROUTER_ENDPOINT_SHA256
+from sneck.ai_study import OPENROUTER_ENDPOINT_SHA256
 from tools.ai_fidelity import opencode_compare as comparator
 from tools.ai_fidelity import run
 

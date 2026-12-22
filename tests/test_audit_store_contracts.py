@@ -13,10 +13,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr.atomic_io import mutation_lock
-from skillsmgr.tree_hash import tree_content_hash
-from skillsmgr.store import SkillNotFound, Store, StoreError
-from skillsmgr import store as store_mod
+from sneck.atomic_io import mutation_lock
+from sneck.tree_hash import tree_content_hash
+from sneck.store import SkillNotFound, Store, StoreError
+from sneck import store as store_mod
 
 
 class AuditStoreTestCase(unittest.TestCase):

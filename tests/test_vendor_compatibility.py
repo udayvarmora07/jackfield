@@ -8,7 +8,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from skillsmgr import cli_render, effective, native_state
+from sneck import cli_render, effective, native_state
 from tests.test_codex_listing_and_size import _Fixture
 from tests.test_effective_explain_contracts import ExplainCase, tree_digest
 

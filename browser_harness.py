@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dev-only Chromium smoke harness for the local Jackfield UI.
+"""Dev-only Chromium smoke harness for the local Sneck UI.
 
 This intentionally uses the system Chrome DevTools Protocol instead of adding
 runtime or test dependencies. It starts a hermetic web server, launches
@@ -27,9 +27,9 @@ from pathlib import Path
 from contextlib import contextmanager
 
 from smoke_fixtures import start_server_thread, stop_server
-from skillsmgr.launcher_security import trusted_executable, untrusted_reason
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.launcher_security import trusted_executable, untrusted_reason
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 ROOT = Path(__file__).resolve().parent
 VIEWPORTS = ((320, 700), (400, 800), (640, 900), (900, 800), (1280, 900), (1440, 900))
@@ -342,7 +342,7 @@ def _launch_chrome(profile: Path, log, attempts: int = 3, timeout: float = 30.0)
 
 @contextmanager
 def _browser_workspace():
-    directory = tempfile.TemporaryDirectory(prefix="skillsmgr-browser-")
+    directory = tempfile.TemporaryDirectory(prefix="sneck-browser-")
     try:
         yield directory.name
     finally:
@@ -390,9 +390,9 @@ def run() -> int:
         store.create("recoverable-probe", "A recoverable fixture skill")
         store.remove("recoverable-probe")
         store.create("long-context-skill-name-for-responsive-proof", "A deliberately long description that checks wrapping and reflow without hiding the action text on narrow screens.", body="# Long context\n\nThis fixture keeps the overview and Library honest at narrow widths.\n")
-        from skillsmgr import scopes
+        from sneck import scopes
 
-        from skillsmgr.context import bound_store
+        from sneck.context import bound_store
 
         with bound_store(store):
             scopes.create_skill("agents", "browser-probe", "A divergent agent copy of the browser probe", body="# Browser probe\n\nDivergent copy.\n")

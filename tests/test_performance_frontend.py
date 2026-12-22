@@ -22,7 +22,7 @@ class FrontendPerformanceBehaviorTests(unittest.TestCase):
         result = run_frontend(r'''
 const fs = require('node:fs'), vm = require('node:vm');
 const context = vm.createContext({window:{}});
-vm.runInContext(fs.readFileSync('skillsmgr/webui/model.js','utf8'), context);
+vm.runInContext(fs.readFileSync('sneck/webui/model.js','utf8'), context);
 const model = context.window.SkillsV2Model;
 const agents = ['claude-code','codex','opencode','agents'].map(id => ({id,name:id}));
 let copyReads = 0;
@@ -53,7 +53,7 @@ class CountedNumber extends NativeNumber { constructor(...args){ super(...args);
 class CountedDate extends NativeDate { constructor(...args){ super(...args); dateBuilds++; } }
 const sandbox = {window:{}, Intl:{NumberFormat:CountedNumber,DateTimeFormat:CountedDate}};
 const context=vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js','utf8'), context);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js','utf8'), context);
 const d = sandbox.window.SkillManagerDomain;
 const first = d.numberFormatter('en-IN').format(1234567);
 const second = d.numberFormatter('en-IN').format(1234567);

@@ -10,7 +10,7 @@ import json
 import re
 import sys
 
-from skillsmgr.ai_study import OPENROUTER_ENDPOINT_SHA256, OPENROUTER_STUDY_MODELS, route_from_provenance, valid_backend_name
+from sneck.ai_study import OPENROUTER_ENDPOINT_SHA256, OPENROUTER_STUDY_MODELS, route_from_provenance, valid_backend_name
 
 from . import run as fidelity
 from .opencode_evidence import listing_fingerprint

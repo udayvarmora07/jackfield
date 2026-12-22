@@ -10,10 +10,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-import skillsmgr.path_safety as path_safety_module
-from skillsmgr import clock, document_cache, documents, loader, root_discovery, scopes
-from skillsmgr.store import SkillNotFound, Store
+from sneck import context
+import sneck.path_safety as path_safety_module
+from sneck import clock, document_cache, documents, loader, root_discovery, scopes
+from sneck.store import SkillNotFound, Store
 
 
 class ScopeReadCase(unittest.TestCase):
@@ -375,7 +375,7 @@ class DocumentReuseStaysAuthoritativeTests(ScopeReadCase):
         import hashlib
         import json
 
-        from skillsmgr import registry
+        from sneck import registry
 
         skill = self._skill(self.base / "skills" / "fetched", "fetched")
         self.assertNotIn("registry_provenance", loader.load_skill(skill))
@@ -417,7 +417,7 @@ class DocumentReuseStaysAuthoritativeTests(ScopeReadCase):
         self.assertNotIn("registry_provenance", loader.load_skill(skill))
 
     def test_a_malformed_sidecar_after_a_warm_read_is_reported_as_drift(self):
-        from skillsmgr import registry
+        from sneck import registry
 
         skill = self._skill(self.base / "skills" / "drifted", "drifted")
         self.assertFalse(loader.load_skill(skill)["malformed"])

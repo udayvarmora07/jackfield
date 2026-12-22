@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from skillsmgr.ai_study import OPENROUTER_ENDPOINT_SHA256, OpenRouterStudyBudget, OpenRouterStudyRoute
+from sneck.ai_study import OPENROUTER_ENDPOINT_SHA256, OpenRouterStudyBudget, OpenRouterStudyRoute
 from tools.ai_fidelity import opencode_compare, opencode_native, opencode_route
 from tools.ai_fidelity.opencode_evidence import listing_fingerprint
 from tools.ai_fidelity.opencode_probe import _load_replay, _STUDY

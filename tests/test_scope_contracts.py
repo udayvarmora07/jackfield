@@ -13,10 +13,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import scopes
-from skillsmgr import tokens
-from skillsmgr.store import SkillNotFound, StoreError
+from sneck import context
+from sneck import scopes
+from sneck import tokens
+from sneck.store import SkillNotFound, StoreError
 
 
 class IsolatedScopeTestCase(unittest.TestCase):
@@ -188,8 +188,8 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         self.assertTrue(scopes.get_skill("agents", "broken")["malformed"])
 
     def test_the_loader_and_the_validator_agree_about_an_invalid_document(self):
-        from skillsmgr.loader import load_skill
-        from skillsmgr.validator import validate_skill
+        from sneck.loader import load_skill
+        from sneck.validator import validate_skill
 
         no_frontmatter = Path(self._tmp.name) / ".agents" / "skills" / "nofm"
         no_frontmatter.mkdir(parents=True)
@@ -204,7 +204,7 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         self.assertEqual(entry["malformed"], not verdict.valid)
 
     def test_effective_does_not_offer_an_invalid_document_as_a_candidate(self):
-        from skillsmgr import effective
+        from sneck import effective
 
         target = Path(self._tmp.name) / ".cursor" / "skills" / "broken"
         target.mkdir(parents=True)
@@ -251,7 +251,7 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         unsupported = scopes.Scope(
             "unsupported", "Unsupported", Path(self._tmp.name) / "unsupported", "agent", True, supported=False
         )
-        with mock.patch("skillsmgr.scopes.known_scopes", return_value=[missing, readonly, unsupported]):
+        with mock.patch("sneck.scopes.known_scopes", return_value=[missing, readonly, unsupported]):
             descriptors = {
                 item["id"]: item for item in scopes.list_scopes(include_missing=True)
             }

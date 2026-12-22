@@ -174,11 +174,11 @@ def _parse_module_symbols(path: Path) -> set[str]:
 
 def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
     """Unqualified prose is deliberately not guessed: only ``Store.method`` and
-    ``module.symbol`` references have an unambiguous owner; ``skillsmgr/foo.py`` is a path.
+    ``module.symbol`` references have an unambiguous owner; ``sneck/foo.py`` is a path.
     """
     errors: list[str] = []
     docs = [(root / name) for name in CURRENT_DOCS]
-    store_path = root / "skillsmgr" / "store.py"
+    store_path = root / "sneck" / "store.py"
     store_methods: set[str] = set()
     if store_path.is_file():
         tree = ast.parse(store_path.read_text(encoding="utf-8"))
@@ -192,14 +192,14 @@ def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
                 store_methods.update(t.id for t in targets if isinstance(t, ast.Name))
 
     module_symbols: dict[str, set[str]] = {}
-    package = root / "skillsmgr"
+    package = root / "sneck"
     for path in package.glob("*.py"):
         module_symbols[path.stem] = _parse_module_symbols(path)
 
-    source_path_pattern = re.compile(r"`(skillsmgr/[A-Za-z0-9_]+\.py)`")
+    source_path_pattern = re.compile(r"`(sneck/[A-Za-z0-9_]+\.py)`")
     store_ref_pattern = re.compile(r"\bStore\.([A-Za-z_]\w*)")
     module_ref_pattern = re.compile(
-        r"(?<![A-Za-z0-9_/-])(?:skillsmgr/)?(" + "|".join(sorted(module_symbols)) + r")\.(?!py\b)([A-Za-z_]\w*)"
+        r"(?<![A-Za-z0-9_/-])(?:sneck/)?(" + "|".join(sorted(module_symbols)) + r")\.(?!py\b)([A-Za-z_]\w*)"
     )
     for path in docs:
         if not path.is_file():
@@ -223,7 +223,7 @@ def check_documented_source_symbols(root: Path = ROOT) -> list[str]:
 
 
 def _command_inventory(root: Path = ROOT) -> tuple[int, int, int, int]:
-    cli_path = root / "skillsmgr" / "cli_parser.py"
+    cli_path = root / "sneck" / "cli_parser.py"
     tree = ast.parse(cli_path.read_text(encoding="utf-8"), filename=str(cli_path))
     top_level = 0
     nested = 0
@@ -280,7 +280,7 @@ def check_current_claims(root: Path = ROOT) -> list[str]:
         text = architecture.read_text(encoding="utf-8")
         if "skills-manager.db" not in text or "skills.db`" in text:
             errors.append("docs/01-architecture.md: database path disagrees with store.py")
-        if "local web UI" not in text or "skillsmgr/webapp.py" not in text:
+        if "local web UI" not in text or "sneck/webapp.py" not in text:
             errors.append("docs/01-architecture.md: current web architecture is missing")
         if "GTK4, in progress" in text or "GUI toolkit: GTK4" in text:
             errors.append("docs/01-architecture.md: stale GTK architecture claim")
@@ -302,7 +302,7 @@ def check_current_claims(root: Path = ROOT) -> list[str]:
     web_doc = root / "docs/08-web-ui.md"
     if web_doc.is_file():
         text = web_doc.read_text(encoding="utf-8")
-        if "skillsmgr/webapp.py" not in text or "skillsmgr/webui/" not in text:
+        if "sneck/webapp.py" not in text or "sneck/webui/" not in text:
             errors.append("docs/08-web-ui.md: current web UI source paths are missing")
         if "127.0.0.1" not in text or "8765" not in text:
             errors.append("docs/08-web-ui.md: current loopback/default-port claim is missing")
@@ -310,7 +310,7 @@ def check_current_claims(root: Path = ROOT) -> list[str]:
 
 
 def _package_version(root: Path) -> str | None:
-    init = root / "skillsmgr" / "__init__.py"
+    init = root / "sneck" / "__init__.py"
     if not init.is_file():
         return None
     tree = ast.parse(init.read_text(encoding="utf-8"))
@@ -335,11 +335,11 @@ def check_version_alignment(root: Path = ROOT) -> list[str]:
     source_version = _package_version(root)
     declared = project_version(root)
     if source_version is None:
-        errors.append("skillsmgr/__init__.py: missing string __version__")
+        errors.append("sneck/__init__.py: missing string __version__")
     if declared is None:
         errors.append("pyproject.toml: missing project version")
     if source_version and declared and source_version != declared:
-        errors.append(f"version mismatch: skillsmgr.__version__={source_version!r}, pyproject project.version={declared!r}")
+        errors.append(f"version mismatch: sneck.__version__={source_version!r}, pyproject project.version={declared!r}")
 
     for name in ("docs/01-architecture.md", "docs/02-modules.md"):
         path = root / name
@@ -440,8 +440,8 @@ def check_public_readme_links(root: Path = ROOT) -> list[str]:
     if not readme.is_file():
         return []
     branch_urls = (
-        "https://github.com/udayvarmora07/jackfield/blob/main/",
-        "https://raw.githubusercontent.com/udayvarmora07/jackfield/main/",
+        "https://github.com/udayvarmora07/sneck/blob/main/",
+        "https://raw.githubusercontent.com/udayvarmora07/sneck/main/",
     )
     no_examples = re.sub(r"(?ms)^```[^\n]*\n.*?^```\s*$", "", readme.read_text(encoding="utf-8"))
     targets = re.findall(r'\]\(([^)\s]+)\)|<img\b[^>]*?\bsrc="([^"]+)"', no_examples)
@@ -467,7 +467,7 @@ def check_public_readme_links(root: Path = ROOT) -> list[str]:
 def check_surface_parity(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
 
-    webapp = root / "skillsmgr" / "webapp.py"
+    webapp = root / "sneck" / "webapp.py"
     web_doc = root / "docs" / "08-web-ui.md"
     if webapp.is_file() and web_doc.is_file():
         tree = ast.parse(webapp.read_text(encoding="utf-8"), filename=str(webapp))
@@ -487,7 +487,7 @@ def check_surface_parity(root: Path = ROOT) -> list[str]:
         for name in sorted(documented - implemented):
             errors.append(f"docs/08-web-ui.md: /api/{name} is documented but not implemented")
 
-    store_path = root / "skillsmgr" / "store.py"
+    store_path = root / "sneck" / "store.py"
     store_doc = root / "docs" / "04-store-api.md"
     if store_path.is_file() and store_doc.is_file():
         tree = ast.parse(store_path.read_text(encoding="utf-8"), filename=str(store_path))
@@ -505,7 +505,7 @@ def check_surface_parity(root: Path = ROOT) -> list[str]:
             if name not in public:
                 errors.append(f"docs/04-store-api.md: documents Store.{name}() which does not exist")
 
-    cli_path = root / "skillsmgr" / "cli_parser.py"
+    cli_path = root / "sneck" / "cli_parser.py"
     cli_doc = root / "docs" / "03-cli-surface.md"
     if cli_path.is_file() and cli_doc.is_file():
         tree = ast.parse(cli_path.read_text(encoding="utf-8"), filename=str(cli_path))

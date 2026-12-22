@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import evals, file_reads, lockfiles, native_state
+from sneck import evals, file_reads, lockfiles, native_state
 
 
 def _claude_settings_status(home):

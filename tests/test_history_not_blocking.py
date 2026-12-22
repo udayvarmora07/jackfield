@@ -9,12 +9,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-V2 = ROOT / "skillsmgr" / "webui"
+V2 = ROOT / "sneck" / "webui"
 NODE = shutil.which("node")
 
 HARNESS = r"""
 const fs=require('fs'),vm=require('vm');
-const loadJackfield=require('./tests/fixtures/load_jackfield.cjs');
+const loadSneck=require('./tests/fixtures/load_sneck.cjs');
 let calls=[],handler=async()=>({});
 const api=async(url,opts={})=>{calls.push({url,opts});return handler(url,opts)};
 const components={};
@@ -44,7 +44,7 @@ function mount(component,props={}){
 const settle=async()=>{await new Promise(r=>setTimeout(r,0));await new Promise(r=>setTimeout(r,0));};
 function loadApp(){
   const before=calls.length;
-  loadJackfield(ctx, V2+'/app.js');
+  loadSneck(ctx, V2+'/app.js');
   return mount(ctx.appDef);
 }
 """

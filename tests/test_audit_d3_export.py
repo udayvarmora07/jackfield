@@ -12,9 +12,9 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr.archive import ExportWriter
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.archive import ExportWriter
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 class ExportDownloadTests(unittest.TestCase):

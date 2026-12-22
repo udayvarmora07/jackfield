@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 import unittest
 
-from skillsmgr.risk import risk_scan
+from sneck.risk import risk_scan
 
 
 class TestRiskScan(unittest.TestCase):

@@ -20,7 +20,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from skillsmgr import ai, ai_settings, ai_transport  # noqa: E402
+from sneck import ai, ai_settings, ai_transport  # noqa: E402
 
 CUSTOM = "https://attacker.example/v1"
 
@@ -53,7 +53,7 @@ class EnvKeyEndpointTests(unittest.TestCase):
         ai.save_settings(self.data, payload)
 
     def _assert_no_leak(self, exc, *parts):
-        from skillsmgr.webapp import _error_payload
+        from sneck.webapp import _error_payload
 
         body = json.dumps(_error_payload(400, exc))
         for text in (str(exc), repr(exc), body):

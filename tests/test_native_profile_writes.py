@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr.native_profiles import NativeProfileError, apply_native, preview_native, undo_native
+from sneck.native_profiles import NativeProfileError, apply_native, preview_native, undo_native
 
 
 @unittest.skipUnless(os.name == "posix" and hasattr(os, "O_NOFOLLOW"), "guarded directory descriptors")
@@ -97,7 +97,7 @@ class NativeWrites(unittest.TestCase):
             if destination == self.path.name:
                 raise KeyboardInterrupt
 
-        with mock.patch("skillsmgr.native_profiles.os.replace", side_effect=interrupt_after_replace):
+        with mock.patch("sneck.native_profiles.os.replace", side_effect=interrupt_after_replace):
             with self.assertRaises(KeyboardInterrupt):
                 self.apply(plan)
         receipt, = (self.data / "native-backups").glob("*.json")
@@ -197,7 +197,7 @@ class NativeWrites(unittest.TestCase):
                 raise OSError('simulated crash')
             return real_replace(source, destination, **kwargs)
 
-        with mock.patch('skillsmgr.native_profiles.os.replace', side_effect=fail_record_update):
+        with mock.patch('sneck.native_profiles.os.replace', side_effect=fail_record_update):
             with self.assertRaises(NativeProfileError):
                 undo_native(second['backup_id'], self.data)
         self.assertEqual(json.loads(self.path.read_text())['skillOverrides'], {'alpha': 'off'})
@@ -245,7 +245,7 @@ class NativeWrites(unittest.TestCase):
                 self._swap_claude_folder()
             return real_replace(source, destination, **kwargs)
 
-        with mock.patch('skillsmgr.native_profiles.os.replace', side_effect=replace_then_swap):
+        with mock.patch('sneck.native_profiles.os.replace', side_effect=replace_then_swap):
             with self.assertRaises(NativeProfileError) as ctx:
                 self.apply(plan, names=['alpha'])
         backup, = (self.data / 'native-backups').glob('*.json')
@@ -266,7 +266,7 @@ class NativeWrites(unittest.TestCase):
                 self._swap_claude_folder()
             return real_replace(source, destination, **kwargs)
 
-        with mock.patch('skillsmgr.native_profiles.os.replace', side_effect=replace_then_swap):
+        with mock.patch('sneck.native_profiles.os.replace', side_effect=replace_then_swap):
             with self.assertRaises(NativeProfileError) as ctx:
                 undo_native(applied['backup_id'], self.data)
         self.assertIn('uncertain', str(ctx.exception).lower())
@@ -283,7 +283,7 @@ class NativeWrites(unittest.TestCase):
                 self._swap_claude_folder()
             return real_unlink(path, *args, **kwargs)
 
-        with mock.patch('skillsmgr.native_profiles.os.unlink', side_effect=unlink_then_swap):
+        with mock.patch('sneck.native_profiles.os.unlink', side_effect=unlink_then_swap):
             with self.assertRaises(NativeProfileError) as ctx:
                 undo_native(applied['backup_id'], self.data)
         self.assertIn('uncertain', str(ctx.exception).lower())
@@ -372,11 +372,11 @@ class NativeWrites(unittest.TestCase):
     def test_recheck_refuses_concurrent_write_after_backup(self):
         self.path.write_text('{}')
         plan = self.preview()
-        from skillsmgr import native_profiles
+        from sneck import native_profiles
         original = native_profiles._write_new
         def mutate(fd, name, data, mode):
             info = original(fd, name, data, mode)
-            if name.startswith('.skills-manager-'):
+            if name.startswith('.sneck-'):
                 self.path.write_text('{"other": 3}')
             return info
         with mock.patch.object(native_profiles, '_write_new', side_effect=mutate):
@@ -631,7 +631,7 @@ class NativeWrites(unittest.TestCase):
             preview_native(self.project, 'claude-code', ['deploy'])
 
     def test_engine_readers_accept_written_shapes(self):
-        from skillsmgr import native_state
+        from sneck import native_state
         home = self.root / 'home'
         home.mkdir()
         opencode = self.project / 'opencode.json'

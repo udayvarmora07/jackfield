@@ -15,15 +15,15 @@ from pathlib import Path
 from urllib.parse import quote
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr.store import Store
+from sneck import context
+from sneck.store import Store
 
-from skillsmgr.webapp import WebAppHandler, WebAppServer
+from sneck.webapp import WebAppHandler, WebAppServer
 
 
 class BrowserOpenerTests(unittest.TestCase):
     def test_trusted_opener_receives_absolute_url_as_one_shell_free_argument(self):
-        from skillsmgr import webapp
+        from sneck import webapp
 
         with mock.patch.object(webapp, "trusted_executable", return_value="/safe/xdg-open"):
             with mock.patch.object(webapp.subprocess, "Popen") as popen:
@@ -35,7 +35,7 @@ class BrowserOpenerTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "the opener search uses POSIX PATH (:) and mode bits, and xdg-open is not a Windows opener")
     def test_unsafe_first_path_match_is_skipped_for_a_safe_later_match(self):
-        from skillsmgr import webapp
+        from sneck import webapp
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -57,7 +57,7 @@ class BrowserOpenerTests(unittest.TestCase):
             self.assertEqual(popen.call_args.args[0][0], str(safe.resolve()))
 
     def test_missing_opener_and_launch_failure_are_clean(self):
-        from skillsmgr import webapp
+        from sneck import webapp
 
         with mock.patch.object(webapp, "trusted_executable", return_value=None):
             with mock.patch.object(webapp.subprocess, "Popen") as popen:
@@ -111,7 +111,7 @@ class SlimListShapeTests(unittest.TestCase):
     def test_slim_drops_only_the_named_unread_fields(self):
         import copy
 
-        from skillsmgr import webapp
+        from sneck import webapp
 
         original = self._rows()
         rows = copy.deepcopy(original)
@@ -138,7 +138,7 @@ class SlimListShapeTests(unittest.TestCase):
     def test_default_and_slim_zero_keep_every_field(self):
         import copy
 
-        from skillsmgr import webapp
+        from sneck import webapp
 
         for qs in ({}, {"slim": ["0"]}, {"body": ["1"], "slim": ["0"]}):
             with self.subTest(qs=qs):
@@ -149,7 +149,7 @@ class SlimListShapeTests(unittest.TestCase):
     def test_slim_applies_after_paging_without_changing_the_total(self):
         import copy
 
-        from skillsmgr import webapp
+        from sneck import webapp
 
         page, total = webapp._list_page(
             copy.deepcopy(self._rows()),
@@ -163,14 +163,14 @@ class SlimListShapeTests(unittest.TestCase):
     def test_slim_without_body_zero_keeps_the_document(self):
         import copy
 
-        from skillsmgr import webapp
+        from sneck import webapp
 
         page, _total = webapp._list_page(copy.deepcopy(self._rows()), {"slim": ["1"]})
         self.assertEqual(page[0]["body"], "# Demo\n")
         self.assertNotIn("provenance", page[0])
 
     def test_slim_replaces_rather_than_mutates_a_shared_native_state(self):
-        from skillsmgr import webapp
+        from sneck import webapp
 
         rows = self._rows()
         shared = rows[0]["native_state"]
@@ -185,8 +185,8 @@ class SlimListShapeTests(unittest.TestCase):
     def test_invalid_slim_values_are_a_clean_400_before_any_row_is_touched(self):
         import copy
 
-        from skillsmgr import webapp
-        from skillsmgr.errors import StoreError
+        from sneck import webapp
+        from sneck.errors import StoreError
 
         for qs in ({"slim": ["2"]}, {"slim": [""]}, {"slim": ["yes"]},
                    {"slim": ["1", "0"]}):
@@ -307,7 +307,7 @@ class WebAppTestCase(unittest.TestCase):
         self.assertNotIn("unavailable_signal_groups", off)
 
     def test_safe_local_update_rest_review_apply_and_snapshots(self):
-        boundary = "skillsmgr-update-test"
+        boundary = "sneck-update-test"
         document = b"---\nname: demo\ndescription: Demo skill\n---\nupdated\n"
         body = b"".join([
             b"--" + boundary.encode() + b"\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\ndemo\r\n",
@@ -324,7 +324,7 @@ class WebAppTestCase(unittest.TestCase):
         review = json.loads(body)
         self.assertEqual(review["review_state"], "pending")
         self.assertEqual(review["source"]["value"], "browser-upload")
-        self.assertNotIn("skillsmgr-update-", json.dumps(review))
+        self.assertNotIn("sneck-update-", json.dumps(review))
         status, body, _ = self._request(
             "POST", f"/api/source-updates/reviews/{review['review_id']}/commit",
             body={"name": "demo", "scope": "global", "approve": True},
@@ -794,8 +794,8 @@ class DoctorScopeEnrichmentSeamTests(unittest.TestCase):
         self.addCleanup(context.set_active_store, None)
 
     def test_enrichment_merges_once_and_reports_identical_values(self):
-        from skillsmgr import scopes
-        from skillsmgr import doctor
+        from sneck import scopes
+        from sneck import doctor
 
         calls = []
         real_list_all = scopes.list_all
@@ -820,8 +820,8 @@ class DoctorScopeEnrichmentSeamTests(unittest.TestCase):
         self.assertTrue(report["scopes"])
 
     def test_a_failing_scan_still_reports_degraded_evidence(self):
-        from skillsmgr import scopes
-        from skillsmgr import doctor
+        from sneck import scopes
+        from sneck import doctor
 
         with unittest.mock.patch.object(
             scopes, "list_all", unittest.mock.Mock(side_effect=OSError("scan failed"))

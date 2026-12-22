@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import cli_render, hygiene, loader
+from sneck import cli_render, hygiene, loader
 
 DOC = "---\nname: {n}\ndescription: {d}\n---\nBody.\n"
 

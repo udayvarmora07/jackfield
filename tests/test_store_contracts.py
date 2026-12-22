@@ -16,9 +16,9 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import atomic_io
-from skillsmgr.frontmatter import dump_frontmatter, parse_frontmatter
-from skillsmgr.store import (
+from sneck import atomic_io
+from sneck.frontmatter import dump_frontmatter, parse_frontmatter
+from sneck.store import (
     SkillNotFound,
     Store,
     StoreError,
@@ -244,7 +244,7 @@ class TestStoreLifecycle(StoreContractCase):
         self.assertEqual(self.store.trash_list(), [])
 
     def test_purge_trash_dedupes_repeated_skill_names(self):
-        with mock.patch("skillsmgr.clock.stamp", return_value="2026-09-08_19-13-21Z"):
+        with mock.patch("sneck.clock.stamp", return_value="2026-09-08_19-13-21Z"):
             self.store.create("demo", "First", body="v1")
             self.store.remove("demo")
             self.store.create("demo", "Second", body="v2")
@@ -394,7 +394,7 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
         source.init_db()
         source.create("demo", "Replacement", body="new")
         archive = source.export(Path(self.tmp.name) / "bfail.tar.gz")
-        with mock.patch("skillsmgr.archive.os.replace", side_effect=OSError(5, "Input/output error")):
+        with mock.patch("sneck.archive.os.replace", side_effect=OSError(5, "Input/output error")):
             result = self.store.import_(archive, force=True)
         self.assertNotIn("demo", result["imported"])
         self.assertTrue(any("demo" in item for item in result["skipped"]))
@@ -435,7 +435,7 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
         for i in range(3):
             self.store.create(f"t{i}", f"d{i}")
             self.store.remove(f"t{i}")
-        with mock.patch("skillsmgr.store.shutil.rmtree", side_effect=OSError(5, "Input/output error")):
+        with mock.patch("sneck.store.shutil.rmtree", side_effect=OSError(5, "Input/output error")):
             with self.assertRaisesRegex(StoreError, "could not purge trash"):
                 self.store.purge_trash()
         self.assertEqual(len(self.store.trash_list()), 3)
@@ -453,9 +453,9 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
 
     def test_same_second_remove_does_not_reuse_a_restored_trash_path(self):
         with (
-            mock.patch("skillsmgr.clock.stamp", return_value="2026-09-08_19-13-21Z"),
-            mock.patch("skillsmgr.clock.monotonic_ns", return_value=12345),
-            mock.patch("skillsmgr.clock.randbelow", side_effect=[1, 2]),
+            mock.patch("sneck.clock.stamp", return_value="2026-09-08_19-13-21Z"),
+            mock.patch("sneck.clock.monotonic_ns", return_value=12345),
+            mock.patch("sneck.clock.randbelow", side_effect=[1, 2]),
         ):
             self.store.create("demo", "First version", body="v1")
             old_path = self.store.remove("demo")["trash_path"]
@@ -541,7 +541,7 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
         instead of counting ``Path.stat`` calls (pathlib's internal probes
         differ between Python versions).
         """
-        import skillsmgr.store as store_module
+        import sneck.store as store_module
         real_name = store_module.trash_entry_name
 
         def name_then_vanish(path):
@@ -622,8 +622,8 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
             return real_rename(source, destination)
 
         with (
-            mock.patch("skillsmgr.atomic_io.rename_new_directory", side_effect=publish),
-            mock.patch("skillsmgr.atomic_io.os.rename", side_effect=rename),
+            mock.patch("sneck.atomic_io.rename_new_directory", side_effect=publish),
+            mock.patch("sneck.atomic_io.os.rename", side_effect=rename),
         ):
             yield
 
@@ -666,7 +666,7 @@ class TestStoreSnapshotsAndArchives(StoreContractCase):
 
         with (
             self._cross_volume_rename(trash_path, live),
-            mock.patch("skillsmgr.store.shutil.copytree", side_effect=corrupt_copy),
+            mock.patch("sneck.store.shutil.copytree", side_effect=corrupt_copy),
         ):
             with self.assertRaisesRegex(StoreError, "did not match"):
                 self.store.restore("demo", trash_path=str(trash_path))

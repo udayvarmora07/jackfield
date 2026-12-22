@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_explain, ai_port
+from sneck import ai, ai_explain, ai_port
 
 
 class LocalOnlyTests(unittest.TestCase):

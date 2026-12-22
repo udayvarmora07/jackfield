@@ -13,9 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import cli, colors, scopes
-from skillsmgr.store import Store
+from sneck import context
+from sneck import cli, colors, scopes
+from sneck.store import Store
 
 
 class CliGlobalStoreBindingTests(unittest.TestCase):

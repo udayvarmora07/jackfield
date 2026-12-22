@@ -12,9 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from unittest.mock import patch
 
-from skillsmgr import lifecycle, lifecycle_archive as archive
-from skillsmgr.errors import StoreError
-from skillsmgr.store import Store
+from sneck import lifecycle, lifecycle_archive as archive
+from sneck.errors import StoreError
+from sneck.store import Store
 
 
 class ArchiveTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class ArchiveTests(unittest.TestCase):
 
     def cli(self, *arguments, code=0):
         result = subprocess.run(
-            [sys.executable, "-m", "skillsmgr", "--data-dir", str(self.base),
+            [sys.executable, "-m", "sneck", "--data-dir", str(self.base),
              "archive", *arguments, "--json"], capture_output=True, text=True, timeout=20,
         )
         self.assertEqual(result.returncode, code, result.stderr)

@@ -14,7 +14,7 @@ implicit approval or background sync.
 
 ## Decision
 
-`skillsmgr.backup_sync` owns bounded, deterministic planning over caller-owned
+`sneck.backup_sync` owns bounded, deterministic planning over caller-owned
 manifests:
 
 - manifests contain sorted canonical skill names, SHA-256 content/metadata

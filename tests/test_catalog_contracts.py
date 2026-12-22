@@ -9,17 +9,17 @@ import threading
 import unittest
 import urllib.request
 
-from skillsmgr import context
-from skillsmgr.adapters import catalog as adapter_catalog, project_observation
-from skillsmgr.catalog import (
+from sneck import context
+from sneck.adapters import catalog as adapter_catalog, project_observation
+from sneck.catalog import (
     catalog_path,
     load_catalog,
     profile_preview,
     save_profile,
     update_tags,
 )
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 class CatalogContractTests(unittest.TestCase):

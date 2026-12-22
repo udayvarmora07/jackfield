@@ -9,10 +9,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import scopes, source_update
-from skillsmgr.scopes import Scope
-from skillsmgr.source_update import (
+from sneck import context
+from sneck import scopes, source_update
+from sneck.scopes import Scope
+from sneck.source_update import (
     SourceUpdateError,
     cancel_update_review,
     commit_update_review,
@@ -21,8 +21,8 @@ from skillsmgr.source_update import (
     prepare_snapshot_update,
     read_update_review,
 )
-from skillsmgr.sidecar_binding import SOURCE_LOCK_FILENAME
-from skillsmgr.store import Store
+from sneck.sidecar_binding import SOURCE_LOCK_FILENAME
+from sneck.store import Store
 
 
 class SourceUpdateContracts(unittest.TestCase):

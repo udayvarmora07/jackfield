@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.risk import risk_file_listing
-from skillsmgr.source_lock import preview_local_update
+from sneck.risk import risk_file_listing
+from sneck.source_lock import preview_local_update
 
 SKILL = "---\nname: demo\ndescription: {desc}\n---\nA harmless body.\n"
 

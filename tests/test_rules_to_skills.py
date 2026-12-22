@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import conflicts, rule_sections, rules_to_skills, tokens, tracking
-from skillsmgr.errors import StoreError
-from skillsmgr.project_sets import ProjectSetError
+from sneck import conflicts, rule_sections, rules_to_skills, tokens, tracking
+from sneck.errors import StoreError
+from sneck.project_sets import ProjectSetError
 
 AGENTS = ['claude-code', 'codex', 'gemini']
 
@@ -344,8 +344,8 @@ class SectionTests(RulesFixture):
         self.assertEqual(caught.exception.code, 'file_unreadable')
 
     def test_the_draft_goes_through_the_skill_validator(self):
-        from skillsmgr.frontmatter import dump_frontmatter
-        from skillsmgr.validator import validate_text
+        from sneck.frontmatter import dump_frontmatter
+        from sneck.validator import validate_text
         draft = self.read('2')['draft']
         document = dump_frontmatter({'name': draft['name'], 'description': draft['description']}) + draft['body']
         self.assertEqual(validate_text(document, draft['name']).errors, [])

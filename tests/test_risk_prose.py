@@ -11,9 +11,9 @@ from contextlib import nullcontext
 from unittest.mock import patch
 from pathlib import Path
 
-from skillsmgr import risk
-from skillsmgr.file_reads import FileTooLarge
-from skillsmgr.risk import risk_file_listing, risk_scan
+from sneck import risk
+from sneck.file_reads import FileTooLarge
+from sneck.risk import risk_file_listing, risk_scan
 
 
 def _kinds(record):
@@ -117,7 +117,7 @@ class ProseRiskTests(unittest.TestCase):
         self.assertTrue(all(item["advisory"] for item in findings))
 
     def test_nested_url_prefixes_cannot_make_endpoint_matching_quadratic(self):
-        script = 'from skillsmgr.risk import risk_scan; risk_scan({"body": "https://"*12000})'
+        script = 'from sneck.risk import risk_scan; risk_scan({"body": "https://"*12000})'
         result = subprocess.run([sys.executable, "-c", script], capture_output=True,
                                 text=True, timeout=3)
         self.assertEqual(result.returncode, 0, result.stderr)

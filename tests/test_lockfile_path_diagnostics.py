@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from skillsmgr import lockfiles
+from sneck import lockfiles
 
 
 class LockfilePathDiagnosticsTests(unittest.TestCase):

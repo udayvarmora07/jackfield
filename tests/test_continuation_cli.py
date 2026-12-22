@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import context
-from skillsmgr import cli, scopes
-from skillsmgr.store import Store
+from sneck import context
+from sneck import cli, scopes
+from sneck.store import Store
 
 
 class CliContinuationTests(unittest.TestCase):
@@ -83,7 +83,7 @@ class CliContinuationTests(unittest.TestCase):
     def test_doctor_reports_unreadable_scope_as_incomplete(self):
         root = self.root / "home/.claude/skills"
         root.mkdir(parents=True)
-        from skillsmgr import doctor
+        from sneck import doctor
 
         real_scandir = doctor.os.scandir
         def blocked(path):
@@ -114,7 +114,7 @@ class CliContinuationTests(unittest.TestCase):
         from subprocess import CompletedProcess
 
         result = CompletedProcess([], 0, stdout="old" + "o" * 9000, stderr="old" + "e" * 9000)
-        with patch("skillsmgr.install.subprocess.run", return_value=result):
+        with patch("sneck.install.subprocess.run", return_value=result):
             code, out, err = self.invoke(["install", "owner/repo", "--json"])
         self.assertEqual((code, err), (0, ""))
         report = json.loads(out)

@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, scopes, tracking
-from skillsmgr.risk import risk_scan
-from skillsmgr.store import Store
+from sneck import context, scopes, tracking
+from sneck.risk import risk_scan
+from sneck.store import Store
 
 
 class _Case(unittest.TestCase):

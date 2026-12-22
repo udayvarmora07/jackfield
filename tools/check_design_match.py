@@ -4,7 +4,7 @@
 A repository check, not a product command; stdlib only. It looks at:
 
   1. design/tokens.json against the design system's tokens.json (they must be equal);
-  2. the design system's components/bundle.css against skillsmgr/webui/system.css, rule by rule;
+  2. the design system's components/bundle.css against sneck/webui/system.css, rule by rule;
   3. every board listed as current in designs/current-boards.json (light and dark): no old colour, no old name,
      no icon that is not an agent's own file or an exact Lucide shape, no font but IBM Plex, the Sneck word and faces equal to the kit's;
   4. the app's own icons (stylesheets, templates, PATHS, starter layouts) and its Lucide licence notice;
@@ -291,7 +291,7 @@ def check_tokens(root: Path, report: Report) -> None:
 
 def check_css(root: Path, report: Report) -> None:
     bundle = root / "designs/publish/design-system/project/components/bundle.css"
-    system = root / "skillsmgr/webui/system.css"
+    system = root / "sneck/webui/system.css"
     if not bundle.is_file() or not system.is_file():
         report.fail("bundle.css or system.css is missing")
         return
@@ -307,7 +307,7 @@ LAYOUT_ICON = re.compile(r'icon: "((?:[^"\\]|\\.)*)"')
 def check_app_icons(root: Path, report: Report) -> None:
     """The app's own icons: the stylesheets, the templates, PATHS in ui-core.js and the starter-layout icons."""
     icons = load_icons(root)
-    webui = root / "skillsmgr/webui"
+    webui = root / "sneck/webui"
     for f in sorted(webui.glob("*.css")) + sorted(webui.glob("*.js")) + [webui / "index.html"]:
         text = f.read_text(encoding="utf-8")
         rel = f.relative_to(root).as_posix()
@@ -327,7 +327,7 @@ def check_app_icons(root: Path, report: Report) -> None:
     notice = webui / "static/vendor/lucide-LICENSE.txt"
     kit = root / "branding/sneck/icons/lucide/LICENSE"
     if not notice.is_file() or (kit.is_file() and notice.read_bytes() != kit.read_bytes()):
-        report.fail("skillsmgr/webui/static/vendor/lucide-LICENSE.txt is missing or is not the licence in branding/sneck/icons/lucide")
+        report.fail("sneck/webui/static/vendor/lucide-LICENSE.txt is missing or is not the licence in branding/sneck/icons/lucide")
 
 
 def check_texts(root: Path, report: Report) -> None:

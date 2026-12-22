@@ -16,24 +16,24 @@ from unittest import mock
 from tools import typecheck
 
 _OUTPUT = """\
-skillsmgr/store.py:10: error: Incompatible types in assignment  [assignment]
-skillsmgr/store.py:12:5: error: Missing return statement  [return]
-skillsmgr/store.py:13: note: See https://mypy.readthedocs.io
-skillsmgr\\scopes.py:4: error: Name "x" is not defined  [name-defined]
+sneck/store.py:10: error: Incompatible types in assignment  [assignment]
+sneck/store.py:12:5: error: Missing return statement  [return]
+sneck/store.py:13: note: See https://mypy.readthedocs.io
+sneck\\scopes.py:4: error: Name "x" is not defined  [name-defined]
 """
 
 
 class TypecheckRatchetTests(unittest.TestCase):
     def test_counts_errors_per_file_and_ignores_notes(self):
-        self.assertEqual(typecheck.count_errors(_OUTPUT), {"skillsmgr/scopes.py": 1, "skillsmgr/store.py": 2})
+        self.assertEqual(typecheck.count_errors(_OUTPUT), {"sneck/scopes.py": 1, "sneck/store.py": 2})
 
     def test_a_file_may_not_gain_errors_and_a_new_file_must_have_none(self):
         regressions, improvements = typecheck.compare(
-            {"skillsmgr/store.py": 2, "skillsmgr/old.py": 3},
-            {"skillsmgr/store.py": 3, "skillsmgr/new.py": 1, "skillsmgr/old.py": 1})
-        self.assertEqual(regressions, ["skillsmgr/new.py: 1 errors, baseline 0",
-                                       "skillsmgr/store.py: 3 errors, baseline 2"])
-        self.assertEqual(improvements, ["skillsmgr/old.py: 1 errors, baseline 3"])
+            {"sneck/store.py": 2, "sneck/old.py": 3},
+            {"sneck/store.py": 3, "sneck/new.py": 1, "sneck/old.py": 1})
+        self.assertEqual(regressions, ["sneck/new.py: 1 errors, baseline 0",
+                                       "sneck/store.py: 3 errors, baseline 2"])
+        self.assertEqual(improvements, ["sneck/old.py: 1 errors, baseline 3"])
 
     def test_update_only_lowers_counts_and_drops_clean_files(self):
         self.assertEqual(
@@ -57,24 +57,24 @@ class TypecheckRatchetTests(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_main_fails_on_a_regression_and_passes_otherwise(self):
-        baseline = self._baseline({"skillsmgr/store.py": 2, "skillsmgr/scopes.py": 1})
+        baseline = self._baseline({"sneck/store.py": 2, "sneck/scopes.py": 1})
         code, out, _ = self._main(baseline, _OUTPUT)
         self.assertEqual(code, 0)
         self.assertIn("TYPECHECK: status=GREEN errors=3 baseline=3", out)
-        baseline = self._baseline({"skillsmgr/store.py": 1, "skillsmgr/scopes.py": 1})
+        baseline = self._baseline({"sneck/store.py": 1, "sneck/scopes.py": 1})
         code, out, _ = self._main(baseline, _OUTPUT)
         self.assertEqual(code, 1)
-        self.assertIn("REGRESSION skillsmgr/store.py: 2 errors, baseline 1", out)
+        self.assertIn("REGRESSION sneck/store.py: 2 errors, baseline 1", out)
 
     def test_main_update_writes_only_the_lowered_counts(self):
-        baseline = self._baseline({"skillsmgr/store.py": 5, "skillsmgr/scopes.py": 1})
+        baseline = self._baseline({"sneck/store.py": 5, "sneck/scopes.py": 1})
         code, out, _ = self._main(baseline, _OUTPUT, "--update")
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(baseline.read_text(encoding="utf-8"))["files"],
-                         {"skillsmgr/scopes.py": 1, "skillsmgr/store.py": 2})
+                         {"sneck/scopes.py": 1, "sneck/store.py": 2})
 
     def test_a_different_mypy_version_is_refused(self):
-        code, _, err = self._main(self._baseline({"skillsmgr/store.py": 2}), _OUTPUT, version="9.9")
+        code, _, err = self._main(self._baseline({"sneck/store.py": 2}), _OUTPUT, version="9.9")
         self.assertEqual(code, 1)
         self.assertIn("recorded with mypy 2.4.1", err)
 
@@ -84,7 +84,7 @@ class TypecheckRatchetTests(unittest.TestCase):
         lock = (typecheck.ROOT / "requirements-typecheck.txt").read_text(encoding="utf-8")
         self.assertIn(f"mypy=={data['mypy']} \\", lock)
         for path in data["files"]:
-            self.assertTrue(path.startswith("skillsmgr/") and (typecheck.ROOT / path).is_file(), path)
+            self.assertTrue(path.startswith("sneck/") and (typecheck.ROOT / path).is_file(), path)
 
 
 if __name__ == "__main__":

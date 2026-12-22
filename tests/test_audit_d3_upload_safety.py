@@ -12,9 +12,9 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from skillsmgr.store import Store, StoreError
-from skillsmgr.web_upload import staged_single_skill, upload_folder
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store, StoreError
+from sneck.web_upload import staged_single_skill, upload_folder
+from sneck.webapp import WebAppServer
 
 SKILL_BYTES = b"---\nname: good\ndescription: A good skill.\n---\nbody\n"
 

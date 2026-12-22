@@ -13,8 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.tree_hash import tree_content_hash
-from skillsmgr.store import Store
+from sneck.tree_hash import tree_content_hash
+from sneck.store import Store
 
 
 class LegacyWindowsHashTests(unittest.TestCase):

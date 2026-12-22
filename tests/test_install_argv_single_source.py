@@ -14,9 +14,9 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import install
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import install
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 UVX_ERROR = (
@@ -234,7 +234,7 @@ class InstallArgvSingleSourceTests(unittest.TestCase):
     def test_timeout_retains_command_and_execution_evidence(self):
         argv = ["npx", "skills", "add", "owner/repo", "-g"]
         timeout = subprocess.TimeoutExpired(argv, 120)
-        with mock.patch("skillsmgr.install.subprocess.run", side_effect=timeout):
+        with mock.patch("sneck.install.subprocess.run", side_effect=timeout):
             status, body = self._post({"source": "owner/repo", "run": True})
         self.assertEqual(status, 500)
         self.assertEqual(body, {
@@ -243,7 +243,7 @@ class InstallArgvSingleSourceTests(unittest.TestCase):
         })
 
     def test_missing_runner_is_a_clean_error_without_execution_claim(self):
-        with mock.patch("skillsmgr.install.subprocess.run", side_effect=FileNotFoundError("missing")):
+        with mock.patch("sneck.install.subprocess.run", side_effect=FileNotFoundError("missing")):
             status, body = self._post({"source": "owner/repo", "run": True})
         self.assertEqual(status, 400)
         self.assertIn("runner not found", body["error"])
@@ -292,7 +292,7 @@ class InstallArgvSingleSourceTests(unittest.TestCase):
         }
         completed = mock.Mock(returncode=0, stdout="ok\n", stderr="")
         with mock.patch(
-            "skillsmgr.install.subprocess.run", return_value=completed
+            "sneck.install.subprocess.run", return_value=completed
         ) as run:
             status, body = self._post(payload)
         self.assertEqual(status, 200)

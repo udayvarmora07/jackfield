@@ -14,7 +14,7 @@ class SquareStatusCases(unittest.TestCase):
         script = r'''
 const fs = require('fs'), vm = require('vm');
 const sandbox = {window: {}, document: {}};
-for (const f of ['domain.js', 'model.js']) vm.runInNewContext(fs.readFileSync(process.argv[1] + '/skillsmgr/webui/' + f, 'utf8'), sandbox);
+for (const f of ['domain.js', 'model.js']) vm.runInNewContext(fs.readFileSync(process.argv[1] + '/sneck/webui/' + f, 'utf8'), sandbox);
 const M = sandbox.window.SkillsV2Model, cases = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const scopes = ['a','b','c'].map(id => ({id, label:id, kind:'agent', exists:true}));
 for (const c of cases) {
@@ -37,7 +37,7 @@ for (const c of cases) {
         script = r"""
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const ctx = {window:{}, document:{}};
-for (const f of ['domain.js','model.js']) vm.runInNewContext(fs.readFileSync(process.argv[1]+'/skillsmgr/webui/'+f, 'utf8'),ctx);
+for (const f of ['domain.js','model.js']) vm.runInNewContext(fs.readFileSync(process.argv[1]+'/sneck/webui/'+f, 'utf8'),ctx);
 const M = ctx.window.SkillsV2Model;
 const scopes = [{id:'a', kind:'agent'}, {id:'b', kind:'agent'}, {id:'project-claude', kind:'project'}, {id:'project-codex', kind:'project'}];
 const rec = (scope, hash, path) => ({name:'demo', scope, content_hash:hash, physical_path:path});

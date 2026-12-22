@@ -74,7 +74,7 @@ function trackCSS(browser) {
   const inventory = JSON.parse(execFileSync(process.env.BROWSER_TEST_PYTHON,
     [path.join(__dirname, '../css_unused.py'), '--rules'], {encoding:'utf8'}));
   const sources = Object.fromEntries(Object.keys(inventory).map(name =>
-    [name, fs.readFileSync(path.join(__dirname, '../../skillsmgr/webui', name), 'utf8')]));
+    [name, fs.readFileSync(path.join(__dirname, '../../sneck/webui', name), 'utf8')]));
   const observed = new Set();
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...args) => {
@@ -141,7 +141,7 @@ async function takeStyleSnapshot(page, label) {
     const visited = new Set();
     const originalText = new Map();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const fixtureLabel = '/tmp/jackfield-e2e/skillsmgr-e2e-fixture0';
+    const fixtureLabel = '/tmp/sneck-e2e/sneck-e2e-fixture0';
     // Run folders are randomized for isolation. That changes wrapping in
     // displayed paths, so give only their temporary prefix a consistent width.
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -3698,7 +3698,7 @@ async function takeStyleSnapshot(page, label) {
   });
   await test('Trash backup preview distinguishes no changes from full metadata additions', async () => {
     await go('trash');
-    const downloadPreference = 'jackfield-last-library-backup';
+    const downloadPreference = 'sneck-last-library-backup';
     const previousDownload = await page.evaluate(key => localStorage.getItem(key), downloadPreference);
     const backup = trashScreen.locator('section[aria-labelledby="rec-backup"]');
     const input = backup.locator('#imp-file');
@@ -3735,7 +3735,7 @@ async function takeStyleSnapshot(page, label) {
   });
   await test('Backup preview explains replacements and rejects malformed mixed plans', async () => {
     await go('trash');
-    const key = 'jackfield-last-library-backup';
+    const key = 'sneck-last-library-backup';
     const previousDownload = await page.evaluate(key => localStorage.getItem(key), key);
     try {
       const section = trashScreen.locator('section[aria-labelledby="rec-backup"]');
@@ -4440,8 +4440,8 @@ async function takeStyleSnapshot(page, label) {
     assert.equal(await page.getByLabel('Theme',{exact:true}).inputValue(), await page.locator('html').getAttribute('data-theme-preference'));
     await page.getByLabel('Theme',{exact:true}).selectOption('dark');
     await page.evaluate(() => {
-      localStorage.setItem('skillsmgr-text-size', 'large');
-      window.dispatchEvent(new StorageEvent('storage', {key:'skillsmgr-text-size', newValue:'large'}));
+      localStorage.setItem('sneck-text-size', 'large');
+      window.dispatchEvent(new StorageEvent('storage', {key:'sneck-text-size', newValue:'large'}));
     });
     assert.equal(await page.getByLabel('Text size',{exact:true}).inputValue(),'large');
     await page.getByLabel('Text size',{exact:true}).selectOption('large');await page.getByLabel('Regional format',{exact:true}).selectOption('en-IN');
@@ -4531,7 +4531,7 @@ async function takeStyleSnapshot(page, label) {
     await page.keyboard.press('Enter');
     const review=page.getByRole('dialog',{name:`Restore ${name}?`});
     assert.match(await review.innerText(), /supporting files[\s\S]*copy 2 of 2/);
-    assert.doesNotMatch(await review.innerText(), /skillsmgr-e2e-|\/trash\//);
+    assert.doesNotMatch(await review.innerText(), /sneck-e2e-|\/trash\//);
     const entries=await (await page.request.get(base+'/api/trash?scope=agents')).json();
     const [newer, olderEntry] = entries.filter(row => row.name === name);
     const savedFolder = olderEntry.trash_path;
@@ -6843,7 +6843,7 @@ async function takeStyleSnapshot(page, label) {
       for (const mode of ['light','dark']) {
         await page.setViewportSize(PHONE);
         await go('settings'); await theme(mode);
-        await page.evaluate(() => localStorage.setItem('skillsmgr-text-size','large'));
+        await page.evaluate(() => localStorage.setItem('sneck-text-size','large'));
         await page.setViewportSize({width:320,height:568});
         for (const route of routes) {
           await go(route);
@@ -6856,7 +6856,7 @@ async function takeStyleSnapshot(page, label) {
         }
       }
     } finally {
-      await page.evaluate(() => localStorage.setItem('skillsmgr-text-size','standard'));
+      await page.evaluate(() => localStorage.setItem('sneck-text-size','standard'));
       await page.setViewportSize(DESKTOP);
     }
     assert.deepEqual(findings, [], findings.join('\n'));
@@ -6871,7 +6871,7 @@ async function takeStyleSnapshot(page, label) {
       'skills/split-even','new','attention','trash','advanced','settings','settings/tracking',
       'settings/tracking/add-agent','settings/tracking/add-project','not-a-real-page',
       ...toolIds.map(id => 'advanced/' + id)];
-    const oldFirstTable = await page.evaluate(() => localStorage.getItem('jackfield-first-table'));
+    const oldFirstTable = await page.evaluate(() => localStorage.getItem('sneck-first-table'));
     const audit = async state => {
       for (const [width,height] of widths) {
         await page.setViewportSize({width,height});
@@ -7003,7 +7003,7 @@ async function takeStyleSnapshot(page, label) {
         await page.setViewportSize(PHONE);
 
         // Fresh first launch is controlled by the same key the application reads.
-        await page.evaluate(() => localStorage.removeItem('jackfield-first-table'));
+        await page.evaluate(() => localStorage.removeItem('sneck-first-table'));
         await go('skills');
         await page.getByRole('button',{name:'Show my skills'}).waitFor();
         await audit('Skills first launch');
@@ -7024,7 +7024,7 @@ async function takeStyleSnapshot(page, label) {
       assert.deepEqual(findings, [], findings.join('\n'));
     } finally {
       await page.unroute(scopes);
-      await page.evaluate(value => value === null ? localStorage.removeItem('jackfield-first-table') : localStorage.setItem('jackfield-first-table',value), oldFirstTable);
+      await page.evaluate(value => value === null ? localStorage.removeItem('sneck-first-table') : localStorage.setItem('sneck-first-table',value), oldFirstTable);
       await page.setViewportSize(DESKTOP); await theme('light');
     }
   });
@@ -7192,7 +7192,7 @@ async function takeStyleSnapshot(page, label) {
       'ai-center.js', 'ai-panel.js', 'library-tools.js', 'tool-center.js'];
     const fresh = await browser.newContext({viewport: DESKTOP});
     try {
-      await fresh.addInitScript(() => { try { localStorage.setItem('jackfield-first-table', 'yes'); } catch (e) {} });
+      await fresh.addInitScript(() => { try { localStorage.setItem('sneck-first-table', 'yes'); } catch (e) {} });
       const view = await fresh.newPage();
       view.setDefaultTimeout(10000);
       const requested = [];
@@ -7234,7 +7234,7 @@ async function takeStyleSnapshot(page, label) {
 
     const retryContext = await browser.newContext({viewport: DESKTOP});
     try {
-      await retryContext.addInitScript(() => { try { localStorage.setItem('jackfield-first-table', 'yes'); } catch (e) {} });
+      await retryContext.addInitScript(() => { try { localStorage.setItem('sneck-first-table', 'yes'); } catch (e) {} });
       const view = await retryContext.newPage();
       view.setDefaultTimeout(10000);
       await view.route('**/tool-center.js', route => route.abort('failed'));
@@ -7266,7 +7266,7 @@ async function takeStyleSnapshot(page, label) {
   await test('The narrow AI dock stays keyboard-dismissible when a deferred script fails', async () => {
     const narrow = await browser.newContext({viewport: PHONE});
     try {
-      await narrow.addInitScript(() => localStorage.setItem('jackfield-first-table', 'yes'));
+      await narrow.addInitScript(() => localStorage.setItem('sneck-first-table', 'yes'));
       await narrow.route('**/api/tracking', async route => {
         const response = await route.fetch();
         const data = await response.json();

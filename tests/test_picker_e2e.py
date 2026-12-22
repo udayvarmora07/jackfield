@@ -77,7 +77,7 @@ class RealPickerEndToEnd(unittest.TestCase):
         env = self.env.copy()
         env.update(env_extra or {})
         result = subprocess.run(
-            [sys.executable, "-m", "skillsmgr", "--data-dir", str(self.data_base),
+            [sys.executable, "-m", "sneck", "--data-dir", str(self.data_base),
              *map(str, args)],
             text=True, capture_output=True, timeout=30, env=env,
             cwd=self.project, input=input_text,
@@ -228,7 +228,7 @@ class RealPickerEndToEnd(unittest.TestCase):
         self.assertIn("switched off", off_status_text)
 
         raw = subprocess.run(
-            [sys.executable, "-m", "skillsmgr", "--data-dir", str(self.data_base),
+            [sys.executable, "-m", "sneck", "--data-dir", str(self.data_base),
              "picker", "test", "--agent", "claude-code", "--json"],
             input=b"\xff\xfe", capture_output=True, timeout=30, env=self.env,
             cwd=self.project,

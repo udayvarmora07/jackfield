@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import project_plans, project_sets, tracking
-from skillsmgr.errors import StoreError
-from skillsmgr.native_profiles import NativeProfileError
+from sneck import project_plans, project_sets, tracking
+from sneck.errors import StoreError
+from sneck.native_profiles import NativeProfileError
 
 ALL_AGENTS = ['claude-code', 'codex', 'cursor', 'opencode', 'gemini', 'antigravity', 'commandcode']
 
@@ -326,7 +326,7 @@ class ProjectListingTests(ProjectSetCase):
     def test_windows_like_platform_blocks_writes_with_reason_and_snippet(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
-        with mock.patch('skillsmgr.native_profiles.writes_supported', return_value=False):
+        with mock.patch('sneck.native_profiles.writes_supported', return_value=False):
             payload = self.get()
             claude = next(row for row in payload['agents'] if row['id'] == 'claude-code')
             self.assertEqual(claude['status'], 'blocked')
@@ -781,7 +781,7 @@ class AlreadyOffTurnOffTests(ProjectSetCase):
         self.add_skill(self.project / '.claude/skills', 'gamma')
         self.settings('.claude/settings.local.json').write_text(
             json.dumps({'skillOverrides': {'gamma': 'off'}}))
-        with mock.patch('skillsmgr.native_profiles.writes_supported', return_value=False):
+        with mock.patch('sneck.native_profiles.writes_supported', return_value=False):
             preview = self.preview(['deploy'], ['claude-code'])
         agent = preview['agents'][0]
         self.assertEqual(agent['status'], 'blocked')
@@ -924,7 +924,7 @@ class ApplySafetyTests(ProjectSetCase):
             return real_unlink(path, *args, **kwargs)
 
         with mock.patch.object(project_plans, 'apply_native', side_effect=fail_gemini), \
-                mock.patch('skillsmgr.native_profiles.os.unlink', side_effect=unlink_then_swap):
+                mock.patch('sneck.native_profiles.os.unlink', side_effect=unlink_then_swap):
             with self.assertRaises(StoreError) as ctx:
                 self.apply(['deploy'], ['claude-code', 'gemini'], preview['plan_id'])
         message = str(ctx.exception)
@@ -947,7 +947,7 @@ class ApplySafetyTests(ProjectSetCase):
                 (self.project / '.gemini/settings.json').write_text('{"external": true}\n')
             return real_replace(source, destination, **kwargs)
 
-        with mock.patch('skillsmgr.native_profiles.os.replace', side_effect=replace_then_swap):
+        with mock.patch('sneck.native_profiles.os.replace', side_effect=replace_then_swap):
             with self.assertRaises(StoreError) as ctx:
                 self.apply(['deploy'], ['claude-code', 'gemini'], preview['plan_id'])
         message = str(ctx.exception)
@@ -984,7 +984,7 @@ class ApplySafetyTests(ProjectSetCase):
 import os, sys
 from unittest import mock
 from pathlib import Path
-from skillsmgr import project_plans, project_sets
+from sneck import project_plans, project_sets
 real = project_plans.apply_native
 def kill_on_gemini(project, agent, *args, **kwargs):
     if agent == 'gemini':

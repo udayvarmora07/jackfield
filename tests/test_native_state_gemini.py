@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import context
-from skillsmgr import native_state, scopes
-from skillsmgr.native_state import observe_native_state, observe_native_states
+from sneck import context
+from sneck import native_state, scopes
+from sneck.native_state import observe_native_state, observe_native_states
 
 _SYSTEM_ENV = {
     'GEMINI_CLI_SYSTEM_DEFAULTS_PATH': 'system-defaults.json',

@@ -4,9 +4,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from skillsmgr.loader import scan_dir
-from skillsmgr import doctor, loader, scopes
-from skillsmgr.errors import SkillNotFound
+from sneck.loader import scan_dir
+from sneck import doctor, loader, scopes
+from sneck.errors import SkillNotFound
 
 
 class ScanDegradationTests(unittest.TestCase):

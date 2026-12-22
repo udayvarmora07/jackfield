@@ -45,16 +45,16 @@ from tools import build_platform_wheels as platform_wheels  # noqa: E402
 
 PLATFORM_TAGS = {item.tag: item for item in platform_wheels.PLATFORM_TAGS}
 EXPECTED_PLATFORM_WHEEL_TAGS = tuple(item.tag for item in platform_wheels.PLATFORM_TAGS)
-WEBUI_ROOT = Path("skillsmgr") / "webui"
-VUE_MEMBER = "skillsmgr/webui/static/vendor/vue.global.prod.js"
-MARKDOWN_MEMBER = "skillsmgr/webui/static/vendor/markdown-it.umd.min.js"
-MARKDOWN_NOTICES = "skillsmgr/webui/static/vendor/markdown-it-LICENSES.txt"
+WEBUI_ROOT = Path("sneck") / "webui"
+VUE_MEMBER = "sneck/webui/static/vendor/vue.global.prod.js"
+MARKDOWN_MEMBER = "sneck/webui/static/vendor/markdown-it.umd.min.js"
+MARKDOWN_NOTICES = "sneck/webui/static/vendor/markdown-it-LICENSES.txt"
 #: Lucide (ISC) icon shapes are copied into the web UI; the licence notice must travel with them.
 LUCIDE_VERSION = "1.91.0"
-LUCIDE_NOTICES = "skillsmgr/webui/static/vendor/lucide-LICENSE.txt"
+LUCIDE_NOTICES = "sneck/webui/static/vendor/lucide-LICENSE.txt"
 MARKDOWN_SHA256 = "391f2aa638e75e6c7859d0a5c5650ef0956722a45998f17e05b83bc655778e1e"
-EXAMPLES_ROOT = Path("skillsmgr") / "examples"
-COMPLETION_FILES = ("skills-mgr.bash", "_skills-mgr")
+EXAMPLES_ROOT = Path("sneck") / "examples"
+COMPLETION_FILES = ("sneck.bash", "_sneck")
 PICKER_NOTICE = "native/sneck-pick/data/NOTICE.md"
 PICKER_DATA = "native/sneck-pick/data/rankb.bin"
 PICKER_DATA_SHA_RE = re.compile(r"`rankb\.bin`\s*\(SHA-256\s*`([0-9a-fA-F]{64})`")
@@ -69,18 +69,18 @@ import subprocess
 import sys
 import tempfile
 
-import skillsmgr
+import sneck
 
-root = Path(skillsmgr.__file__).parent
+root = Path(sneck.__file__).parent
 assert root.is_relative_to(Path(sys.prefix)), root
-assert version('skill-control-plane') == skillsmgr.__version__
+assert version('sneck') == sneck.__version__
 vue = root / 'webui/static/vendor/vue.global.prod.js'
 skill = root / 'examples/sneck-management/SKILL.md'
 assert vue.is_file() and vue.stat().st_size > 0, vue
 assert skill.is_file() and skill.read_bytes().startswith(b'---'), skill
 completion = root / 'completions'
 assert all((completion / name).is_file() and (completion / name).stat().st_size
-           for name in ('skills-mgr.bash', '_skills-mgr')), completion
+           for name in ('sneck.bash', '_sneck')), completion
 fonts = root / 'webui/static/fonts'
 faces = sorted(fonts.glob('*.woff2'))
 assert len(faces) >= 8 and all(face.stat().st_size > 1000 for face in faces), faces
@@ -94,13 +94,13 @@ assert all(icon.is_file() and icon.stat().st_size > 0 for icon in icons), 'a bro
 html = (root / 'webui/index.html').read_text(encoding='utf-8')
 scripts = re.findall(r'<script src="([^"]+)"', html)
 assert scripts and all((root / 'webui' / name).is_file() for name in scripts), 'index.html loads a script that was not shipped'
-from skillsmgr.compiled_ui import CompiledPage
+from sneck.compiled_ui import CompiledPage
 assert CompiledPage(root / 'webui').index(), 'the compiled web page is missing or does not match its sources'
 
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as data:
     def cli(*args):
         result = subprocess.run(
-            [sys.executable, '-I', '-m', 'skillsmgr', '--data-dir', data, *args],
+            [sys.executable, '-I', '-m', 'sneck', '--data-dir', data, *args],
             capture_output=True, timeout=20,
         )
         assert result.returncode == 0, result.stderr.decode('utf-8', 'replace')
@@ -206,7 +206,7 @@ def expected_webui_members(project_root: Path = ROOT) -> tuple[str, ...]:
     if not webui.is_dir():
         raise AssertionError(f"missing web UI source directory: {webui}")
     files = sorted(
-        "skillsmgr/webui/" + path.relative_to(webui).as_posix()
+        "sneck/webui/" + path.relative_to(webui).as_posix()
         for path in webui.rglob("*")
         if path.is_file()
     )
@@ -250,7 +250,7 @@ def _frontmatter_name(text: str) -> str | None:
 
 def example_document_error(member: str, payload: bytes) -> str | None:
     """Only ``SKILL.md`` documents are loadable. The rule is deliberately local:
-    ``skillsmgr.validator`` stays the authority, and importing the package under inspection
+    ``sneck.validator`` stays the authority, and importing the package under inspection
     would couple the gate to the code it packages.
     """
 
@@ -303,7 +303,7 @@ def verify_example_documents(
 
 def _canonical_member(name: str, kind: str) -> str | None:
     """Every regular sdist member is kept with its ``<name>-<version>/`` root removed, so
-    non-``skillsmgr/`` members reach the forbidden-member policy (SEC-13).
+    non-``sneck/`` members reach the forbidden-member policy (SEC-13).
     """
 
     name = PurePosixPath(name).as_posix()
@@ -862,7 +862,7 @@ def inspect_archive(path: Path, project_root: Path = ROOT, *,
             + (f" (+{len(offenders) - 5} more)" if len(offenders) > 5 else "")
         )
     expected = expected_webui_members(project_root)
-    actual = tuple(sorted(name for name in files if name.startswith("skillsmgr/webui/")))
+    actual = tuple(sorted(name for name in files if name.startswith("sneck/webui/")))
     if actual != expected:
         missing = sorted(set(expected) - set(actual))
         unexpected = sorted(set(actual) - set(expected))
@@ -872,11 +872,11 @@ def inspect_archive(path: Path, project_root: Path = ROOT, *,
         if unexpected:
             details.append(f"unexpected={unexpected}")
         raise AssertionError(f"{path.name} web UI package-data mismatch: " + "; ".join(details))
-    completion_members = {f"skillsmgr/completions/{name}" for name in COMPLETION_FILES}
-    if {name for name in files if name.startswith("skillsmgr/completions/")} != completion_members:
+    completion_members = {f"sneck/completions/{name}" for name in COMPLETION_FILES}
+    if {name for name in files if name.startswith("sneck/completions/")} != completion_members:
         raise AssertionError(f"{path.name} completion package-data members differ from expected")
     for name in COMPLETION_FILES:
-        member = f"skillsmgr/completions/{name}"
+        member = f"sneck/completions/{name}"
         source = project_root / member
         if not source.is_file() or files.get(member) != source.read_bytes():
             raise AssertionError(f"{path.name} missing or altered completion package data: {member}")
@@ -1045,7 +1045,7 @@ def run_check(project_root: Path = ROOT, *, install: bool = False, require_build
     if require_platform_wheels:
         print("FAIL: --require-platform-wheels needs --dist-dir with built artifacts", file=sys.stderr)
         return 1
-    with tempfile.TemporaryDirectory(prefix="skillsmgr-package-check-") as temp:
+    with tempfile.TemporaryDirectory(prefix="sneck-package-check-") as temp:
         output_dir = Path(temp) / "dist"
         try:
             wheel, sdist = build_distributions(project_root, output_dir)
@@ -1080,7 +1080,7 @@ def verify_platform_picker_hook(binary: Path, *, timeout: int = 30) -> None:
             ),
         },
     }
-    with tempfile.TemporaryDirectory(prefix="skillsmgr-picker-hook-") as temp:
+    with tempfile.TemporaryDirectory(prefix="sneck-picker-hook-") as temp:
         root = Path(temp)
         home = root / "home"
         data = root / "data"
@@ -1171,7 +1171,7 @@ def _verify_artifacts(wheels, sdist: Path, *, project_root: Path, install: bool,
         )
     if not install:
         return 0
-    with tempfile.TemporaryDirectory(prefix="skillsmgr-package-install-") as temp:
+    with tempfile.TemporaryDirectory(prefix="sneck-package-install-") as temp:
         try:
             for artifact in (wheel_list[0], sdist):
                 clean_install(artifact, Path(temp), wheelhouse=wheelhouse)

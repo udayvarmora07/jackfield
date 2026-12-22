@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import project_sets, tracking
+from sneck import project_sets, tracking
 
 AGENTS = ('claude-code', 'codex', 'opencode', 'gemini', 'commandcode')
 WRITE_AGENTS = ('claude-code', 'gemini', 'opencode')

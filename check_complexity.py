@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent
 BASELINE_PATH = ROOT / "complexity-baseline.json"
 # Every package module is guarded, so a new or moved one can never escape the ratchet.
 TARGET_FILES = (
-    *sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "skillsmgr").glob("*.py")),
+    *sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "sneck").glob("*.py")),
     "tools/ai_fidelity/run.py",
     "tools/ai_fidelity/study_fixture.py",
     "tools/verify_ai.py",

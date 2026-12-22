@@ -2,7 +2,7 @@
 
 **Version 0.11.5**
 
-**AI manifest**: Module-by-module inventory of `skillsmgr/`. The 2026-11-09
+**AI manifest**: Module-by-module inventory of `sneck/`. The 2026-11-09
 module boundaries are recorded in @docs/37-codebase-untangling-2026-11-09.md.
  Facts verified against source 2026-12-18 (CLI 34+33+3=70 via `check_docs._command_inventory` + live parser; safe local source-update review/apply/snapshot orchestration is filesystem-owned; `loader.py` holds a bounded process-local derived-record reuse keyed on the sha256 of the document bytes, with a thrash-cliff guard and an `observed_at` re-stamp; launcher executable discovery rejects unsafe PATH matches; environment data roots are validated; validator references are URL-aware; full-import rollback diagnostics, narrow undefined-name CI checks, reviewed Bandit suppressions, deterministic Markdown discovery, PEP 639 artifact metadata, and package-data/workflow security gates are pinned). Keep this doc updated when module internals change.
 
@@ -12,7 +12,7 @@ module boundaries are recorded in @docs/37-codebase-untangling-2026-11-09.md.
 
 ## `__main__.py`
 
-Entry point for `python3 -m skillsmgr`; delegates to `cli.main()`.
+Entry point for `python3 -m sneck`; delegates to `cli.main()`.
 
 ## `cli.py`, `cli_parser.py`, `cli_handlers.py`
 
@@ -170,7 +170,7 @@ Stdlib web backend for the web UI: `WebAppHandler` (routes under `/api/`, static
 
 ## `webui/` (frontend)
 
-**[NOTE]** `/` serves the Paper interface from `skillsmgr/webui/`. Legacy
+**[NOTE]** `/` serves the Paper interface from `sneck/webui/`. Legacy
 `/v2/` and `/classic/` paths redirect there. The four places are Skills,
 Needs attention, Trash & backups and Advanced.
 
@@ -200,9 +200,9 @@ Paper's token, component and layout styles load before `styles.css` and
 
 Leaf module holding the exception hierarchy: `StoreError`, `SkillNotFound`,
 `LockTimeoutError` (`status = 409`) and `StoreLayoutError` (`status = 404`). It
-imports nothing from `skillsmgr`, so modules that only need to raise or catch
+imports nothing from `sneck`, so modules that only need to raise or catch
 these errors do not import the whole Store and the import cycle is broken.
-`store.py` re-exports all four, so `from skillsmgr.store import StoreError`
+`store.py` re-exports all four, so `from sneck.store import StoreError`
 keeps working and both paths name the same class (R15).
 
 ## `store.py`

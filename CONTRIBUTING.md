@@ -5,9 +5,9 @@ Thanks for considering a contribution. This project is intentionally small and d
 ## Ways to contribute
 
 - Bug reports with reproduction steps (data-dir layout, command, expected vs actual).
-- Skill-scope support for new agents (new entry in `skillsmgr/scopes.py` + docs).
+- Skill-scope support for new agents (new entry in `sneck/scopes.py` + docs).
 - Validation rules aligned with the [Agent Skills spec](https://agentskills.io/specification).
-- Frontend polish in `skillsmgr/webui/` (no new runtime deps; rebuild the compiled page as described below).
+- Frontend polish in `sneck/webui/` (no new runtime deps; rebuild the compiled page as described below).
 - Tests: `tests/` uses stdlib `unittest` only (no third-party deps, no network); smoke scripts stay as the E2E layer.
 
 ## Locked constraints (non-negotiable without maintainer approval)
@@ -16,15 +16,15 @@ Thanks for considering a contribution. This project is intentionally small and d
 2. SQLite schema / `SCHEMA_VERSION` unchanged.
 3. CLI stays stdlib-only.
 4. Web UI: stdlib backend, no build step for users, no new runtime deps, Vue vendored, binds `127.0.0.1`.
-   After editing `skillsmgr/webui/`, run `npm ci --ignore-scripts --prefix tools/webui_build` once and
+   After editing `sneck/webui/`, run `npm ci --ignore-scripts --prefix tools/webui_build` once and
    `node tools/webui_build/build.mjs`; CI fails when `webui/compiled/` is out of date.
 5. **No new CLI commands or Store methods without approval** — propose the change in an issue or draft PR and wait for maintainer approval before implementing it.
 
 ## Development setup
 
 ```bash
-git clone https://github.com/udayvarmora07/jackfield
-cd jackfield
+git clone https://github.com/udayvarmora07/sneck
+cd sneck
 python3 -m unittest discover -s tests   # no extra deps needed
 ```
 
@@ -32,9 +32,9 @@ Isolated throwaway runs (never touch your real skills):
 
 ```bash
 export SNECK_DATA=$(mktemp -d)
-python3 -m skillsmgr init
-python3 -m skillsmgr create demo -d "Demo skill"
-python3 -m skillsmgr webui --no-browser
+python3 -m sneck init
+python3 -m sneck create demo -d "Demo skill"
+python3 -m sneck webui --no-browser
 ```
 
 The manager validates environment-selected roots before use. Keep
@@ -42,12 +42,12 @@ The manager validates environment-selected roots before use. Keep
 `mktemp -d` example is appropriate); shared or group/world-writable roots are
 rejected.
 
-Static shell completion is documented in [the CLI surface](docs/03-cli-surface.md#shell-completion). Do not hand-edit the two completion scripts: when parser commands or options change, run `python3 tools/gen_completions.py`, which regenerates `skillsmgr/completions/skills-mgr.bash` and `skillsmgr/completions/_skills-mgr` from `build_parser()` (scope ids, runners and token windows come from the modules that own them), and `python3 tools/gen_completions.py --check` exits 1 when a checked-in script is stale. `tests/test_shell_completion.py` runs the same staleness check as a test.
+Static shell completion is documented in [the CLI surface](docs/03-cli-surface.md#shell-completion). Do not hand-edit the two completion scripts: when parser commands or options change, run `python3 tools/gen_completions.py`, which regenerates `sneck/completions/sneck.bash` and `sneck/completions/_sneck` from `build_parser()` (scope ids, runners and token windows come from the modules that own them), and `python3 tools/gen_completions.py --check` exits 1 when a checked-in script is stale. `tests/test_shell_completion.py` runs the same staleness check as a test.
 
 ## Checks (all must pass)
 
 ```bash
-python3 -m py_compile skillsmgr/*.py smoke_*.py tests/*.py check_complexity.py check_docs.py
+python3 -m py_compile sneck/*.py smoke_*.py tests/*.py check_complexity.py check_docs.py
 python3 check_complexity.py
 python3 check_docs.py
 python3 check_package_data.py   # verifies the vendored Vue hash, then reports UNAVAILABLE when build tooling is absent
@@ -55,13 +55,13 @@ python3 check_package_data.py --dist-dir dist   # build-once check on CI-built a
 python3 -m unittest discover -s tests
 python3 smoke_store.py
 python3 smoke_web.py
-for f in skillsmgr/webui/*.js; do node --check "$f"; done   # if node is available
+for f in sneck/webui/*.js; do node --check "$f"; done   # if node is available
 ```
 
 CI's `coverage` job runs the unit suite under Coverage.py and fails below the
-`fail_under` floor in `.coveragerc` (88% of `skillsmgr` statements; 90%
+`fail_under` floor in `.coveragerc` (88% of `sneck` statements; 90%
 measured on 2026-12-11). Raise the floor only, in its own reviewed change.
-Code that tests run in a child process (`python3 -m skillsmgr ...`) is not
+Code that tests run in a child process (`python3 -m sneck ...`) is not
 recorded, so CLI entry points read lower than they are. To reproduce:
 
 ```bash
@@ -101,12 +101,12 @@ that step with the full discovery step in the same job.
 Disposable static-analysis environment:
 
 ```bash
-python3 -m venv /tmp/skillsmgr-analysis
-/tmp/skillsmgr-analysis/bin/python -m pip install --require-hashes -r requirements-security.txt
-/tmp/skillsmgr-analysis/bin/python -m pip install ruff==0.16.8
-/tmp/skillsmgr-analysis/bin/ruff check
-/tmp/skillsmgr-analysis/bin/bandit -r skillsmgr -q
-/tmp/skillsmgr-analysis/bin/pip-audit --strict --require-hashes --disable-pip -r requirements-build.txt
+python3 -m venv /tmp/sneck-analysis
+/tmp/sneck-analysis/bin/python -m pip install --require-hashes -r requirements-security.txt
+/tmp/sneck-analysis/bin/python -m pip install ruff==0.16.8
+/tmp/sneck-analysis/bin/ruff check
+/tmp/sneck-analysis/bin/bandit -r sneck -q
+/tmp/sneck-analysis/bin/pip-audit --strict --require-hashes --disable-pip -r requirements-build.txt
 gitleaks git --redact --no-banner .   # gitleaks 8.30.1; reads .gitleaks.toml and .gitleaksignore
 ```
 
@@ -173,7 +173,7 @@ python3 -m venv /tmp/sm-mutation
 
 ## PR process
 
-1. For anything beyond a trivial fix, discuss the scope in an [issue](https://github.com/udayvarmora07/jackfield/issues) first. If you cannot create an issue, open a draft PR with the proposal; wait for maintainer approval before changing a locked constraint.
+1. For anything beyond a trivial fix, discuss the scope in an [issue](https://github.com/udayvarmora07/sneck/issues) first. If you cannot create an issue, open a draft PR with the proposal; wait for maintainer approval before changing a locked constraint.
 2. Keep PRs focused; include the verification output (compile + unittest + smokes).
 3. Update `CHANGELOG.md` under `Unreleased`.
 

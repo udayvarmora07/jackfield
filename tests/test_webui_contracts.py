@@ -1,7 +1,7 @@
 """Shared frontend contracts: the domain seam, preferences bootstrap, the
 Markdown renderer and the browser harness helpers.
 
-Stdlib unittest only, no browser: Node runs the checked-in ``skillsmgr/webui``
+Stdlib unittest only, no browser: Node runs the checked-in ``sneck/webui``
 sources. Interface behaviour is pinned in
 ``test_v2_interface_contracts`` and ``test_v2_tool_behaviors``.
 """
@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WEBUI = ROOT / "skillsmgr" / "webui"
+WEBUI = ROOT / "sneck" / "webui"
 INDEX_HTML = WEBUI / "index.html"
 
 
@@ -97,7 +97,7 @@ class FrontendSourceContractTests(unittest.TestCase):
         script = r'''
 const fs = require('fs'), vm = require('vm');
 const sandbox = {window:{}, document:{}};
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const format = sandbox.window.SkillManagerDomain.formatCompat;
 console.log(JSON.stringify([format(['codex', 'cursor']), format({python: '3.11', node: '22'}), format('any'), format(null)]));
 '''
@@ -114,11 +114,11 @@ console.log(JSON.stringify([format(['codex', 'cursor']), format({python: '3.11',
 const fs = require('fs'), vm = require('vm');
 function run(savedTheme, savedSize, dark, fail) {
   const root = {dataset:{}};
-  const saved = {'skillsmgr-theme': savedTheme, 'skillsmgr-text-size': savedSize};
+  const saved = {'sneck-theme': savedTheme, 'sneck-text-size': savedSize};
   const sandbox = {document:{documentElement:root}, window:{
     localStorage:{getItem(key){if (fail) throw new Error('storage'); return saved[key] ?? null;}},
     matchMedia(query){if (fail) throw new Error('media'); return {matches: dark && query === '(prefers-color-scheme: dark)'};}}};
-  vm.runInNewContext(fs.readFileSync('skillsmgr/webui/preferences.js', 'utf8'), sandbox);
+  vm.runInNewContext(fs.readFileSync('sneck/webui/preferences.js', 'utf8'), sandbox);
   return root.dataset;
 }
 console.log(JSON.stringify([run('dark','large',false,false), run('system','bad',true,false), run('invalid','invalid',true,true)]));
@@ -170,8 +170,8 @@ class MarkdownRendererEscapingTests(unittest.TestCase):
         script = r"""
 const fs = require('fs'), vm = require('vm');
 const sandbox = { window: {} };
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/static/vendor/markdown-it.umd.min.js', 'utf8'), sandbox);
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync('sneck/webui/static/vendor/markdown-it.umd.min.js', 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const render = sandbox.window.SkillManagerDomain.renderMarkdown;
 const payloads = JSON.parse(process.argv[1]);
 console.log(JSON.stringify(payloads.map(payload => render(payload))));
@@ -219,8 +219,8 @@ console.log(JSON.stringify(payloads.map(payload => render(payload))));
         script = r"""
 const fs = require('fs'), vm = require('vm');
 const sandbox = { window: {} };
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/static/vendor/markdown-it.umd.min.js', 'utf8'), sandbox);
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync('sneck/webui/static/vendor/markdown-it.umd.min.js', 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 console.log(JSON.stringify(sandbox.window.SkillManagerDomain.renderMarkdown(
   '<script>alert(1)</script>')));
 """

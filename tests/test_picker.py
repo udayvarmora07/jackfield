@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import __version__, picker
-from skillsmgr.picker import PickerError
+from sneck import __version__, picker
+from sneck.picker import PickerError
 
 
 FAKE_PROGRAM = '''#!/usr/bin/env python3
@@ -279,9 +279,9 @@ class PickerUnitTests(unittest.TestCase):
         write_fake_program(exe / "sneck-pick", "2.0.0")
         write_fake_program(argv_dir / "sneck-pick", "3.0.0")
         os.environ.pop("SNECK_PICK_BIN")
-        with mock.patch("skillsmgr.picker.sysconfig.get_path", return_value=str(scripts)), \
-                mock.patch("skillsmgr.picker.sys.executable", str(exe / "python")), \
-                mock.patch("skillsmgr.picker.sys.argv", [str(argv_dir / "sneck")]):
+        with mock.patch("sneck.picker.sysconfig.get_path", return_value=str(scripts)), \
+                mock.patch("sneck.picker.sys.executable", str(exe / "python")), \
+                mock.patch("sneck.picker.sys.argv", [str(argv_dir / "sneck")]):
             found = picker.resolve_program(windows=False)
             self.assertEqual(found["version"], "1.0.0")
             (scripts / "sneck-pick").unlink()
@@ -1474,7 +1474,7 @@ class PickerUnitTests(unittest.TestCase):
                 raise PermissionError("file is in use")
             return real_replace(source, target)
 
-        with mock.patch("skillsmgr.picker.os.replace", side_effect=fail_new):
+        with mock.patch("sneck.picker.os.replace", side_effect=fail_new):
             with self.assertRaisesRegex(PickerError, "running picker program copy"):
                 picker._apply_program_copy(dest, data, "2.0.0", windows=True)
         self.assertEqual(dest.read_bytes(), old_bytes)

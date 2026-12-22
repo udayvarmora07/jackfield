@@ -13,9 +13,9 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import loader, scopes
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import loader, scopes
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 class LazyObservationTestCase(unittest.TestCase):
@@ -155,7 +155,7 @@ class ListRowsCarryTheObservedFields(LazyObservationTestCase):
         self.assertEqual(row["provenance"]["path"], str(store.skills_dir / "alpha"))
 
     def test_registry_provenance_is_kept_when_a_sidecar_exists(self):
-        from skillsmgr import registry
+        from sneck import registry
 
         store = self.store()
         directory = self.write_skill(store, "alpha", "prose " * 40)

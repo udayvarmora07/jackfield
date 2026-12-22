@@ -16,7 +16,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parent.parent
-V2 = ROOT / "skillsmgr" / "webui"
+V2 = ROOT / "sneck" / "webui"
 LEGACY = ROOT / "tests" / "fixtures" / "model_legacy_build.cjs"
 
 HARNESS = r"""

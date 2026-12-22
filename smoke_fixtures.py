@@ -9,8 +9,8 @@ import time
 from pathlib import Path
 from urllib.request import urlopen
 
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 def make_store(prefix: str) -> tuple[str, Store]:

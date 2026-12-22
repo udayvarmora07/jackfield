@@ -12,19 +12,19 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, read_flights, webapp
-from skillsmgr.errors import StoreError
-from skillsmgr.store import Store
+from sneck import context, read_flights, webapp
+from sneck.errors import StoreError
+from sneck.store import Store
 
 ROOT = Path(__file__).resolve().parents[1]
-WEBUI = ROOT / "skillsmgr" / "webui"
+WEBUI = ROOT / "sneck" / "webui"
 
 
 class StartUpImportTests(unittest.TestCase):
     def test_the_server_starts_without_the_ai_modules(self):
         code = (
-            "import sys, skillsmgr.webapp\n"
-            "print([n for n in sys.modules if n.startswith('skillsmgr.ai')])"
+            "import sys, sneck.webapp\n"
+            "print([n for n in sys.modules if n.startswith('sneck.ai')])"
         )
         out = subprocess.run(
             [sys.executable, "-B", "-c", code], cwd=ROOT, capture_output=True, text=True, check=True,

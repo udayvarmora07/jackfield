@@ -46,11 +46,30 @@ class VerifyUpgradeTests(unittest.TestCase):
             dist = Path(directory)
             baseline = dist / upgrade.BASELINE_NAME
             baseline.touch()
+            with self.assertRaisesRegex(upgrade.VerificationError, "unexpected wheel"):
+                upgrade._candidate_wheel(dist)
+            baseline.unlink()
+            baseline = dist / f"sneck-{upgrade.BASELINE_VERSION}-py3-none-any.whl"
+            baseline.touch()
             with self.assertRaisesRegex(upgrade.VerificationError, "differ from the baseline"):
                 upgrade._candidate_wheel(dist)
-            candidate = dist / "skill_control_plane-1.1.0-py3-none-any.whl"
+            candidate = dist / "sneck-1.1.0-py3-none-any.whl"
             candidate.touch()
             with self.assertRaisesRegex(upgrade.VerificationError, "exactly one"):
                 upgrade._candidate_wheel(dist)
             baseline.unlink()
             self.assertEqual(upgrade._candidate_wheel(dist), (candidate.resolve(), "1.1.0"))
+
+    def test_each_install_removes_the_other_package_name_first(self):
+        for project, other in (("sneck", "skill-control-plane"), ("skill-control-plane", "sneck")):
+            with self.subTest(project=project), \
+                    patch.object(upgrade, "_run", return_value="1.1.0\n0\n") as run:
+                upgrade._install(Path("python"), Path("."), {}, Path("x.whl"), project, "1.1.0")
+                removed, installed = run.call_args_list[0].args, run.call_args_list[1].args
+                self.assertEqual(removed[-3:], ("uninstall", "--yes", other))
+                self.assertEqual(installed[-1], "x.whl")
+
+    def test_two_package_names_side_by_side_are_refused(self):
+        with patch.object(upgrade, "_run", return_value="1.1.0\n1\n"):
+            with self.assertRaisesRegex(upgrade.VerificationError, "expected only sneck"):
+                upgrade._install(Path("python"), Path("."), {}, Path("x.whl"), "sneck", "1.1.0")

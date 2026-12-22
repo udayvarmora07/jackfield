@@ -21,11 +21,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import __version__, catalog, clock, context, document_cache, inventory, scopes, tokens
-from skillsmgr.cli_output import home_display
-from skillsmgr.frontmatter import parse_frontmatter
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import __version__, catalog, clock, context, document_cache, inventory, scopes, tokens
+from sneck.cli_output import home_display
+from sneck.frontmatter import parse_frontmatter
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 class _FrozenClock:
@@ -333,7 +333,7 @@ class WarmEndpointCharacterization(unittest.TestCase):
 
 class SkillsTreeSizeTests(unittest.TestCase):
     def test_skills_tree_size_matches_the_is_file_sum_on_links_and_nesting(self):
-        from skillsmgr import store as store_module
+        from sneck import store as store_module
 
         with tempfile.TemporaryDirectory(prefix="sneck-size-") as tmp:
             root = Path(tmp)

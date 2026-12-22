@@ -6,7 +6,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from skillsmgr import hygiene, hygiene_base, read_flights
+from sneck import hygiene, hygiene_base, read_flights
 
 
 class CoalescingContracts(unittest.TestCase):

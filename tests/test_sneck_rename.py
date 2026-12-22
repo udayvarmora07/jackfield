@@ -20,9 +20,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import ai_settings, cli, paths
-from skillsmgr.ai_errors import AiError
-from skillsmgr.registry import RegistryClient, RegistryError
+from sneck import ai_settings, cli, paths
+from sneck.ai_errors import AiError
+from sneck.registry import RegistryClient, RegistryError
 
 DATA_VARIABLES = ("SNECK_DATA", "JACKFIELD_DATA", "SKILLS_MANAGER_DATA", "XDG_DATA_HOME")
 

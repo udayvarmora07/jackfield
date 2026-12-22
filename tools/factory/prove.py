@@ -69,7 +69,7 @@ def prove(repo: Path, base: str, tests: list[str], command: list[str]) -> int:
     reverted = [name for name in changed if not _is_test(name, tests)]
     if not reverted:
         return _result("MISCONFIGURED", "reason=nothing-to-remove")
-    with tempfile.TemporaryDirectory(prefix="jackfield-proof-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sneck-proof-") as temporary:
         tree = Path(temporary) / "tree"
         _git(repo, "worktree", "add", "--quiet", "--detach", str(tree), "HEAD")
         try:

@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import hygiene, loader
+from sneck import hygiene, loader
 
 GOOD = "---\nname: {n}\ndescription: Use when testing the parse risk finding in hygiene reports.\n---\nBody {n}\n"
 

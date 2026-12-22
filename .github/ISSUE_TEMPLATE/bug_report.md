@@ -11,7 +11,7 @@ labels: bug
 ```bash
 # commands run, starting with:
 export SNECK_DATA=$(mktemp -d)
-python3 -m skillsmgr init
+python3 -m sneck init
 # ...
 ```
 
@@ -20,5 +20,5 @@ python3 -m skillsmgr init
 ## Environment
 
 - `python3 --version`:
-- `sneck` version (`python3 -m skillsmgr --version` or commit):
+- `sneck` version (`python3 -m sneck --version` or commit):
 - OS:

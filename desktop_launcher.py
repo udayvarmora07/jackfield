@@ -24,8 +24,8 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from skillsmgr.launcher_security import trusted_executable
-from skillsmgr.web_security import DEFAULT_PORT, is_loopback_host, url_host
+from sneck.launcher_security import trusted_executable
+from sneck.web_security import DEFAULT_PORT, is_loopback_host, url_host
 
 #: Chromium-family launchers in preference order; ``--app=`` gives a chromeless window.
 CHROMIUM_CANDIDATES = (
@@ -134,8 +134,8 @@ def run(argv: list[str] | None = None, *, server_factory=None,
         return EXIT_OK
 
     if server_factory is None:
-        from skillsmgr.store import Store
-        from skillsmgr.webapp import WebAppServer
+        from sneck.store import Store
+        from sneck.webapp import WebAppServer
 
         store = Store(data_dir=Path(args.data_dir) if args.data_dir else None)
         server_factory = lambda: WebAppServer(store, host, args.port)  # noqa: E731

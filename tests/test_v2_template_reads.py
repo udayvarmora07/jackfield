@@ -8,8 +8,8 @@ import unittest
 import urllib.error
 import urllib.request
 
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 
 class TemplateReadTests(unittest.TestCase):

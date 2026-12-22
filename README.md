@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/skillsmgr/webui/logo.svg" width="72" height="72" alt="">
+<img src="https://raw.githubusercontent.com/udayvarmora07/sneck/main/sneck/webui/logo.svg" width="72" height="72" alt="">
 
 # Sneck
 
@@ -9,29 +9,29 @@
 A local CLI and web UI for Claude Code, Codex, Grok Build (formerly Cursor), OpenCode, Gemini CLI, Antigravity, Command Code and anything that reads `~/.agents/skills`.
 No account, no telemetry, no runtime dependencies.
 
-<img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/claude-code.svg" width="28" height="28" alt="Claude Code" title="Claude Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/codex.png" width="28" height="28" alt="Codex" title="Codex"> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor-light.png"><img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/cursor.png" width="28" height="28" alt="Grok Build (formerly Cursor)" title="Grok Build (formerly Cursor)"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode-dark.svg"><img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/opencode-light.svg" width="28" height="28" alt="OpenCode" title="OpenCode"></picture> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/gemini-cli.png" width="28" height="28" alt="Gemini CLI" title="Gemini CLI"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/command-code.svg" width="28" height="28" alt="Command Code" title="Command Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/agents/antigravity.svg" width="28" height="28" alt="Antigravity" title="Antigravity">
+<img src="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/claude-code.svg" width="28" height="28" alt="Claude Code" title="Claude Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/codex.png" width="28" height="28" alt="Codex" title="Codex"> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/cursor-light.png"><img src="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/cursor.png" width="28" height="28" alt="Grok Build (formerly Cursor)" title="Grok Build (formerly Cursor)"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/opencode-dark.svg"><img src="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/opencode-light.svg" width="28" height="28" alt="OpenCode" title="OpenCode"></picture> <img src="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/gemini-cli.png" width="28" height="28" alt="Gemini CLI" title="Gemini CLI"> <img src="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/command-code.svg" width="28" height="28" alt="Command Code" title="Command Code"> <img src="https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/agents/antigravity.svg" width="28" height="28" alt="Antigravity" title="Antigravity">
 
 Agent names and logos belong to their owners. Sneck is not made or endorsed by them.
 
-[![CI](https://github.com/udayvarmora07/jackfield/actions/workflows/ci.yml/badge.svg)](https://github.com/udayvarmora07/jackfield/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/skill-control-plane.svg)](https://pypi.org/project/skill-control-plane/)
-[![Python](https://img.shields.io/badge/python-%3E%3D3.11-blue.svg)](https://github.com/udayvarmora07/jackfield/blob/main/pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/udayvarmora07/jackfield/blob/main/LICENSE)
-[![Dependencies: none](https://img.shields.io/badge/runtime%20deps-0-brightgreen.svg)](https://github.com/udayvarmora07/jackfield/blob/main/pyproject.toml)
+[![CI](https://github.com/udayvarmora07/sneck/actions/workflows/ci.yml/badge.svg)](https://github.com/udayvarmora07/sneck/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/sneck.svg)](https://pypi.org/project/sneck/)
+[![Python](https://img.shields.io/badge/python-%3E%3D3.11-blue.svg)](https://github.com/udayvarmora07/sneck/blob/main/pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/udayvarmora07/sneck/blob/main/LICENSE)
+[![Dependencies: none](https://img.shields.io/badge/runtime%20deps-0-brightgreen.svg)](https://github.com/udayvarmora07/sneck/blob/main/pyproject.toml)
 
 [Install](#install) · [Quickstart](#quickstart) · [Web UI](#the-web-ui) · [Recipes](#recipes) · [Privacy](#what-it-will-not-do-and-what-leaves-your-machine) · [Docs](#documentation-map) · [Contributing](#contributing)
 
-![Skills table in light mode](https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/paper-skills-light.png)
+![Skills table in light mode](https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/paper-skills-light.png)
 
-![Skills table in dark mode](https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/paper-skills-dark.png)
+![Skills table in dark mode](https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/paper-skills-dark.png)
 
-![Skills table on a phone](https://raw.githubusercontent.com/udayvarmora07/jackfield/main/docs/images/paper-skills-phone.png)
+![Skills table on a phone](https://raw.githubusercontent.com/udayvarmora07/sneck/main/docs/images/paper-skills-phone.png)
 
 <sub>Skills table views captured with synthetic fixtures. No personal skills are shown.</sub>
 
 </div>
 
-> **Names at a glance.** Sneck was called Jackfield until December 2026, and Skills Manager before that. The command is `sneck`; `jackfield` and `skills-mgr` still work as aliases. The `skill-control-plane` distribution is available on PyPI; release 1.0.2 installs only `skills-mgr`. The one-command installer creates a `sneck` alias for it; `pipx install` and `pip install` of 1.0.2 give you only `skills-mgr` (check with `skills-mgr --version`). The next release ships all three commands and also keeps an existing library in `~/.local/share/jackfield` working and reads the older `JACKFIELD_*` variables. The Python import package remains `skillsmgr`; `~/.local/share/skills-manager` and `SKILLS_MANAGER_*` keep working.
+> **Names at a glance.** Sneck was called Jackfield until December 2026, and Skills Manager before that. From the next release the PyPI package is `sneck` and the command is `sneck`; `jackfield` and `skills-mgr` still work as aliases. Release 1.0.2 was published as `skill-control-plane` and installs only `skills-mgr` (check with `skills-mgr --version`). The next release also keeps an existing library in `~/.local/share/jackfield` working and reads the older `JACKFIELD_*` variables. The Python import package is now `sneck` (`python3 -m sneck`; releases up to 1.0.2 used `skillsmgr`, which no longer exists). `~/.local/share/skills-manager` and `SKILLS_MANAGER_*` keep working.
 
 ---
 
@@ -86,30 +86,32 @@ Sneck inventories copies in supported skill folders. It shows where they differ 
 
 ## Install
 
-PyPI publishes the latest release (1.0.2). This guide also marks features that
-arrive in the next release. [Release history](https://github.com/udayvarmora07/jackfield/releases)
+PyPI publishes release 1.0.2 under the earlier name `skill-control-plane`. This
+guide also marks features that arrive in the next release. [Release history](https://github.com/udayvarmora07/sneck/releases)
 
 ### One command
 
 Linux and macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.ps1 | iex"
 ```
 
-The installer reuses an existing Sneck installation, otherwise `uv`, `pipx` or
-a private virtual environment under `~/.local/share/skill-control-plane`
-(Windows: `%LOCALAPPDATA%\skill-control-plane`). It creates a `sneck` alias
-beside `skills-mgr` when the installed release does not ship `sneck` yet, and
-never edits your PATH, shell start-up files or skills. If the private method
-finds no Python 3.11 or newer with `venv` and `pip`, it downloads a private
-Python 3.13 (about 20-32 MB, SHA-256 checked) into the same folder.
+The installer reuses an existing installation, otherwise `uv`, `pipx` or a
+private virtual environment under `~/.local/share/sneck-app` (Windows:
+`%LOCALAPPDATA%\sneck-app`). An install of `skill-control-plane` is replaced by
+`sneck`, so the two are never left side by side; a private environment in the
+old `skill-control-plane` folder stays in that folder. The installer creates a
+`sneck` alias beside `skills-mgr` when the installed release does not ship
+`sneck`, and never edits your PATH, shell start-up files or skills. If the
+private method finds no Python 3.11 or newer with `venv` and `pip`, it downloads
+a private Python 3.13 (about 20-32 MB, SHA-256 checked) into the same folder.
 
 Then open the app:
 
@@ -123,12 +125,12 @@ If your shell answers "command not found", `~/.local/bin` is not on your PATH.
 Use the full command the installer printed as its next step, or add the
 `export PATH=...` line it printed to your shell's start-up file.
 
-Prefer to read it first? Download [`install.sh`](https://github.com/udayvarmora07/jackfield/blob/main/install.sh) or [`install.ps1`](https://github.com/udayvarmora07/jackfield/blob/main/install.ps1), look at it, then run it.
+Prefer to read it first? Download [`install.sh`](https://github.com/udayvarmora07/sneck/blob/main/install.sh) or [`install.ps1`](https://github.com/udayvarmora07/sneck/blob/main/install.ps1), look at it, then run it.
 
 | Option (`install.sh` / `install.ps1`) | What it does |
 |---|---|
 | `--with-tiktoken` / `-WithTiktoken` | Also install `tiktoken` for exact token counts. It downloads one encoding file on first use. |
-| `--version 1.0.2` / `-Version 1.0.2` | Install that release instead of the latest. |
+| `--version 1.0.2` / `-Version 1.0.2` | Install that release instead of the latest. 1.0.2 and earlier install as `skill-control-plane`. |
 | `--source` / `-Source` | Install the current `main` branch from GitHub instead of PyPI. |
 | `--from SPEC` / `-From SPEC` | Install from a local checkout, a URL or a wheel. |
 | `--method uv\|pipx\|venv` / `-Method …` | Pick the method instead of reusing an existing install or the first one available. |
@@ -138,36 +140,39 @@ Prefer to read it first? Download [`install.sh`](https://github.com/udayvarmora0
 Pass options to the piped form like this:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.sh | sh -s -- --with-tiktoken
+curl -fsSL https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.sh | sh -s -- --with-tiktoken
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.ps1))) -WithTiktoken
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.ps1))) -WithTiktoken
 ```
 
 ### With pipx or pip
 
+From the next release:
+
 ```bash
-pipx install skill-control-plane   # isolated app environment
+pipx install sneck   # isolated app environment
 # or
-pip install skill-control-plane
+pip install sneck
 ```
 
-The published 1.0.2 release installs only the `skills-mgr` command; check it
-with `skills-mgr --version`. The one-command installer above also creates a
-`sneck` alias for that release. The next release adds `sneck` and `jackfield`
-to the package itself.
+If you installed 1.0.2 by hand, remove it first, because both packages provide
+`skills-mgr`: `pipx uninstall skill-control-plane` or
+`pip uninstall skill-control-plane`. Your skills are not touched. Until the next
+release, install `skill-control-plane` with either command; it provides only
+`skills-mgr`.
 
 <details>
 <summary><b>Run from source instead</b></summary>
 
 ```bash
-git clone https://github.com/udayvarmora07/jackfield
-cd jackfield
-python3 -m skillsmgr --help   # nothing to install; stdlib only
+git clone https://github.com/udayvarmora07/sneck
+cd sneck
+python3 -m sneck --help   # nothing to install; stdlib only
 ```
 
-Anywhere this README says `sneck`, you can use `python3 -m skillsmgr`.
+Anywhere this README says `sneck`, you can use `python3 -m sneck`.
 
 </details>
 
@@ -200,7 +205,7 @@ sneck --data-dir "$demo" view demo-review --raw
 Windows (PowerShell):
 
 ```powershell
-$demo = Join-Path ([System.IO.Path]::GetTempPath()) ('skillsmgr-demo-' + [guid]::NewGuid())
+$demo = Join-Path ([System.IO.Path]::GetTempPath()) ('sneck-demo-' + [guid]::NewGuid())
 [void] [System.IO.Directory]::CreateDirectory($demo)
 sneck --data-dir "$demo" create demo-review -d "Reviews a sample change. Use when trying Sneck." --body "Check the sample diff before approval."
 sneck --data-dir "$demo" remove demo-review --trash
@@ -240,7 +245,7 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 
 Project-local folders (for example `<project>/.claude/skills`) appear as extra scopes when present. `sneck scopes` lists what exists on your machine.
 
-`list`, `view`, `search`, `doctor` and `stats` take `--scope`. `sync` copies between scopes, and `tokens` and `install` have their own `--scope` meanings. Details: [CLI reference](https://github.com/udayvarmora07/jackfield/blob/main/docs/03-cli-surface.md).
+`list`, `view`, `search`, `doctor` and `stats` take `--scope`. `sync` copies between scopes, and `tokens` and `install` have their own `--scope` meanings. Details: [CLI reference](https://github.com/udayvarmora07/sneck/blob/main/docs/03-cli-surface.md).
 
 ## The web UI
 
@@ -265,7 +270,7 @@ The next release groups these into four places: Skills, Needs attention, Trash &
 
 Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> for the command palette and <kbd>?</kbd> for shortcuts.
 
-> ⚠️ **The web UI has no login.** It binds to `127.0.0.1`, and that binding is its only security boundary. Any program on your machine can reach it. Never forward, tunnel or publish the port. See the [threat model](https://github.com/udayvarmora07/jackfield/blob/main/skills-manager-threat-model.md).
+> ⚠️ **The web UI has no login.** It binds to `127.0.0.1`, and that binding is its only security boundary. Any program on your machine can reach it. Never forward, tunnel or publish the port. See the [threat model](https://github.com/udayvarmora07/sneck/blob/main/skills-manager-threat-model.md).
 
 <details>
 <summary><b>Open it as a desktop window</b></summary>
@@ -281,7 +286,7 @@ python3 desktop_launcher.py
 <details>
 <summary><b>Build on top of it (REST API)</b></summary>
 
-The same server is a JSON REST API for local scripts and editor extensions. Call it at `127.0.0.1` or `localhost` (same port) from a host process, not from a web page. Contract: [docs/08-web-ui.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/08-web-ui.md#local-client-integration-contract-non-browser-clients--issue-8).
+The same server is a JSON REST API for local scripts and editor extensions. Call it at `127.0.0.1` or `localhost` (same port) from a host process, not from a web page. Contract: [docs/08-web-ui.md](https://github.com/udayvarmora07/sneck/blob/main/docs/08-web-ui.md#local-client-integration-contract-non-browser-clients--issue-8).
 
 </details>
 
@@ -381,14 +386,14 @@ Or hand off to the `skills` CLI, previewing first:
 sneck install vercel-labs/agent-skills --dry-run
 ```
 
-Background and limits: [ADR-005](https://github.com/udayvarmora07/jackfield/blob/main/docs/ADR-005-registry-network-and-provenance.md).
+Background and limits: [ADR-005](https://github.com/udayvarmora07/sneck/blob/main/docs/ADR-005-registry-network-and-provenance.md).
 
 </details>
 
 <details>
 <summary><b>Lint skills in CI</b></summary>
 
-A copy-paste pull-request check built on `sneck validate --path`: [docs/36-skill-ci-recipe-2026-11-08.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/36-skill-ci-recipe-2026-11-08.md).
+A copy-paste pull-request check built on `sneck validate --path`: [docs/36-skill-ci-recipe-2026-11-08.md](https://github.com/udayvarmora07/sneck/blob/main/docs/36-skill-ci-recipe-2026-11-08.md).
 
 </details>
 
@@ -402,7 +407,7 @@ sneck validate deploy-staging --evals
 sneck validate deploy-staging --evals-run runs.json   # grades with/without-skill outputs
 ```
 
-Scores are written as files under the data directory. They are advisory and never block an install or edit. See [ADR-003](https://github.com/udayvarmora07/jackfield/blob/main/docs/ADR-003-registry-bridge-and-eval-harness.md).
+Scores are written as files under the data directory. They are advisory and never block an install or edit. See [ADR-003](https://github.com/udayvarmora07/sneck/blob/main/docs/ADR-003-registry-bridge-and-eval-harness.md).
 
 </details>
 
@@ -423,11 +428,11 @@ From the CLI or CI (estimate by default; `--run` sends):
 sneck ai trigger-test --scope claude-code --saved --json   # from the next release
 ```
 
-Details: [AI CLI/CI contract](https://github.com/udayvarmora07/jackfield/blob/main/docs/42-ai-cli-ci-2026-11-09.md) and [AI features research](https://github.com/udayvarmora07/jackfield/blob/main/docs/39-ai-features-research-and-catalogue-2026-11-09.md).
+Details: [AI CLI/CI contract](https://github.com/udayvarmora07/sneck/blob/main/docs/42-ai-cli-ci-2026-11-09.md) and [AI features research](https://github.com/udayvarmora07/sneck/blob/main/docs/39-ai-features-research-and-catalogue-2026-11-09.md).
 
 ## What it will not do, and what leaves your machine
 
-Checked against the source. Only `skillsmgr/registry.py` and the optional AI client open network connections themselves. Every other connection below comes from a program you chose to run.
+Checked against the source. Only `sneck/registry.py` and the optional AI client open network connections themselves. Every other connection below comes from a program you chose to run.
 
 It will **not**:
 
@@ -472,7 +477,7 @@ Network traffic happens **only** in these cases:
 - **Locking:** a CLI process and a web UI process on the same data directory exclude each other through advisory file locks.
 - **Safety:** every skill name is validated before it becomes a path, and every path is checked to stay inside its root. Uploads and archives are size-bounded. Skill text is escaped everywhere it is displayed.
 
-Deeper reading: [architecture](https://github.com/udayvarmora07/jackfield/blob/main/docs/01-architecture.md) · [modules](https://github.com/udayvarmora07/jackfield/blob/main/docs/02-modules.md) · [Store API and schema](https://github.com/udayvarmora07/jackfield/blob/main/docs/04-store-api.md).
+Deeper reading: [architecture](https://github.com/udayvarmora07/sneck/blob/main/docs/01-architecture.md) · [modules](https://github.com/udayvarmora07/sneck/blob/main/docs/02-modules.md) · [Store API and schema](https://github.com/udayvarmora07/sneck/blob/main/docs/04-store-api.md).
 
 ## Troubleshooting and FAQ
 
@@ -533,7 +538,7 @@ No, unless you use one of the opt-in features listed in [what leaves your machin
 <details>
 <summary><b>Exit codes and machine-readable output</b></summary>
 
-`0` ok · `1` error · `2` usage · `130` interrupted. Most commands accept `--json`. See the full [CLI reference](https://github.com/udayvarmora07/jackfield/blob/main/docs/03-cli-surface.md).
+`0` ok · `1` error · `2` usage · `130` interrupted. Most commands accept `--json`. See the full [CLI reference](https://github.com/udayvarmora07/sneck/blob/main/docs/03-cli-surface.md).
 
 </details>
 
@@ -541,22 +546,22 @@ No, unless you use one of the opt-in features listed in [what leaves your machin
 
 | If you want to… | Read |
 |---|---|
-| Learn every command and flag | [docs/03-cli-surface.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/03-cli-surface.md) |
-| Understand the design | [docs/01-architecture.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/01-architecture.md) |
-| Use the REST API or web UI internals | [docs/08-web-ui.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/08-web-ui.md) |
-| Migrate hand-managed skill folders safely | [docs/17-adoption-and-distribution.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/17-adoption-and-distribution.md) |
-| See why decisions were made | the `docs/ADR-*.md` files, starting at [docs/README.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/README.md) |
-| Know what changed in each release | [CHANGELOG.md](https://github.com/udayvarmora07/jackfield/blob/main/CHANGELOG.md) |
-| Work on the code with an AI agent | [AGENTS.md](https://github.com/udayvarmora07/jackfield/blob/main/AGENTS.md) and [docs/SESSION-CONTEXT.md](https://github.com/udayvarmora07/jackfield/blob/main/docs/SESSION-CONTEXT.md) |
+| Learn every command and flag | [docs/03-cli-surface.md](https://github.com/udayvarmora07/sneck/blob/main/docs/03-cli-surface.md) |
+| Understand the design | [docs/01-architecture.md](https://github.com/udayvarmora07/sneck/blob/main/docs/01-architecture.md) |
+| Use the REST API or web UI internals | [docs/08-web-ui.md](https://github.com/udayvarmora07/sneck/blob/main/docs/08-web-ui.md) |
+| Migrate hand-managed skill folders safely | [docs/17-adoption-and-distribution.md](https://github.com/udayvarmora07/sneck/blob/main/docs/17-adoption-and-distribution.md) |
+| See why decisions were made | the `docs/ADR-*.md` files, starting at [docs/README.md](https://github.com/udayvarmora07/sneck/blob/main/docs/README.md) |
+| Know what changed in each release | [CHANGELOG.md](https://github.com/udayvarmora07/sneck/blob/main/CHANGELOG.md) |
+| Work on the code with an AI agent | [AGENTS.md](https://github.com/udayvarmora07/sneck/blob/main/AGENTS.md) and [docs/SESSION-CONTEXT.md](https://github.com/udayvarmora07/sneck/blob/main/docs/SESSION-CONTEXT.md) |
 
-An agent-facing management skill ships inside the package at `skillsmgr/examples/sneck-management/`. Copy it into your agent's skills folder to let the agent drive this tool with preview-first, approval-gated steps.
+An agent-facing management skill ships inside the package at `sneck/examples/sneck-management/`. Copy it into your agent's skills folder to let the agent drive this tool with preview-first, approval-gated steps.
 
 ## Contributing
 
-Contributions are welcome. Bug reports, new agent scopes, validation rules, UI polish and tests are especially useful. Start with [CONTRIBUTING.md](https://github.com/udayvarmora07/jackfield/blob/main/CONTRIBUTING.md), which covers setup and every check CI runs.
+Contributions are welcome. Bug reports, new agent scopes, validation rules, UI polish and tests are especially useful. Start with [CONTRIBUTING.md](https://github.com/udayvarmora07/sneck/blob/main/CONTRIBUTING.md), which covers setup and every check CI runs.
 
 ```bash
-git clone https://github.com/udayvarmora07/jackfield && cd jackfield
+git clone https://github.com/udayvarmora07/sneck && cd sneck
 python3 -m unittest discover -s tests   # stdlib only, no network
 python3 smoke_store.py && python3 smoke_web.py
 python3 check_docs.py && python3 check_complexity.py
@@ -568,16 +573,16 @@ The project holds a few deliberate constraints, and changes to them need maintai
 2. The SQLite schema stays unchanged.
 3. The CLI stays stdlib-only.
 4. The web UI keeps a stdlib backend, no build step for users, no new runtime dependencies and a loopback bind.
-5. No new CLI commands or Store methods without approval. Propose them in an [issue](https://github.com/udayvarmora07/jackfield/issues) or a draft PR first.
+5. No new CLI commands or Store methods without approval. Propose them in an [issue](https://github.com/udayvarmora07/sneck/issues) or a draft PR first.
 
 ## Security
 
-Please report vulnerabilities privately, as described in [SECURITY.md](https://github.com/udayvarmora07/jackfield/blob/main/SECURITY.md). Design notes: [threat model](https://github.com/udayvarmora07/jackfield/blob/main/skills-manager-threat-model.md) · [security review](https://github.com/udayvarmora07/jackfield/blob/main/security_best_practices_report.md) · [static analysis policy](https://github.com/udayvarmora07/jackfield/blob/main/docs/STATIC-ANALYSIS.md). Release artifacts are built with a hash-pinned toolchain and carry build provenance attestations.
+Please report vulnerabilities privately, as described in [SECURITY.md](https://github.com/udayvarmora07/sneck/blob/main/SECURITY.md). Design notes: [threat model](https://github.com/udayvarmora07/sneck/blob/main/skills-manager-threat-model.md) · [security review](https://github.com/udayvarmora07/sneck/blob/main/security_best_practices_report.md) · [static analysis policy](https://github.com/udayvarmora07/sneck/blob/main/docs/STATIC-ANALYSIS.md). Release artifacts are built with a hash-pinned toolchain and carry build provenance attestations.
 
 ## Roadmap
 
-See [ROADMAP.md](https://github.com/udayvarmora07/jackfield/blob/main/ROADMAP.md) for what is shipped, what is next and what is still a proposal.
+See [ROADMAP.md](https://github.com/udayvarmora07/sneck/blob/main/ROADMAP.md) for what is shipped, what is next and what is still a proposal.
 
 ## License
 
-[MIT](https://github.com/udayvarmora07/jackfield/blob/main/LICENSE). Built on the open [Agent Skills](https://agentskills.io) format. Thanks to everyone who files issues and shares skills.
+[MIT](https://github.com/udayvarmora07/sneck/blob/main/LICENSE). Built on the open [Agent Skills](https://agentskills.io) format. Thanks to everyone who files issues and shares skills.

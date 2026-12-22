@@ -15,10 +15,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import scopes
-from skillsmgr.store import Store, StoreError
-from skillsmgr.webapp import WebAppServer
+from sneck import context
+from sneck import scopes
+from sneck.store import Store, StoreError
+from sneck.webapp import WebAppServer
 
 DOCUMENT = "---\nname: demo\ndescription: Demo skill\n---\nbody\n"
 
@@ -185,9 +185,9 @@ class AgentScopeTrashTests(unittest.TestCase):
         endpoint = "/api/trash/demo?scope=agents"
         self.write_skill(before)
         with (
-            mock.patch("skillsmgr.clock.stamp", return_value=OLD_STAMP),
-            mock.patch("skillsmgr.clock.monotonic_ns", return_value=12345),
-            mock.patch("skillsmgr.clock.randbelow", side_effect=[1, 2]),
+            mock.patch("sneck.clock.stamp", return_value=OLD_STAMP),
+            mock.patch("sneck.clock.monotonic_ns", return_value=12345),
+            mock.patch("sneck.clock.randbelow", side_effect=[1, 2]),
         ):
             old_path = self.remove_skill()["trash_path"]
             status, payload = self.request("POST", endpoint, {"trash_path": old_path})
@@ -208,9 +208,9 @@ class AgentScopeTrashTests(unittest.TestCase):
         before = "---\nname: demo\ndescription: Demo skill\n---\nfirst version\n"
         after = before.replace("first version", "second version")
         with (
-            mock.patch("skillsmgr.clock.stamp", return_value=OLD_STAMP),
-            mock.patch("skillsmgr.clock.monotonic_ns", side_effect=[12345, 12346]),
-            mock.patch("skillsmgr.clock.randbelow", side_effect=[999_999, 0]),
+            mock.patch("sneck.clock.stamp", return_value=OLD_STAMP),
+            mock.patch("sneck.clock.monotonic_ns", side_effect=[12345, 12346]),
+            mock.patch("sneck.clock.randbelow", side_effect=[999_999, 0]),
         ):
             self.write_skill(before)
             older = self.remove_skill()["trash_path"]
@@ -341,7 +341,7 @@ class AgentScopeTrashTests(unittest.TestCase):
                 raise PermissionError(errno.EACCES, "fixture park refused")
             return real_rename(source, destination)
 
-        return mock.patch("skillsmgr.atomic_io.os.rename", side_effect=rename)
+        return mock.patch("sneck.atomic_io.os.rename", side_effect=rename)
 
     def test_restore_across_volumes_copies_verifies_and_retires_the_original(self):
         entry = self.write_trash_entry(OLD_STAMP, "cross volume\n")
@@ -369,7 +369,7 @@ class AgentScopeTrashTests(unittest.TestCase):
 
         with (
             self._cross_volume_rename(entry, live),
-            mock.patch("skillsmgr.atomic_io.shutil.copytree", side_effect=corrupt_copy),
+            mock.patch("sneck.atomic_io.shutil.copytree", side_effect=corrupt_copy),
         ):
             with self.assertRaisesRegex(StoreError, "did not match"):
                 scopes.restore_trashed("agents", "demo")

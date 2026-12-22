@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from skillsmgr import cli_render, discovery_diagnostics, hygiene, project_config
+from sneck import cli_render, discovery_diagnostics, hygiene, project_config
 
 
 class CompatibilityReportTests(unittest.TestCase):

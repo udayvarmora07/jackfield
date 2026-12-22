@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import __version__
+from sneck import __version__
 from tests.test_picker import write_fake_program
 
 
@@ -50,7 +50,7 @@ class PickerCliTests(unittest.TestCase):
         env.update(env_extra or {})
         base = self.data_base if data_base is None else data_base
         result = subprocess.run(
-            [sys.executable, "-m", "skillsmgr", "--data-dir", str(base), *map(str, args)],
+            [sys.executable, "-m", "sneck", "--data-dir", str(base), *map(str, args)],
             text=True, capture_output=True, timeout=30, env=env,
             cwd=cwd or self.project, input=input_text,
         )
@@ -280,7 +280,7 @@ class PickerCliTests(unittest.TestCase):
     def test_concurrent_install_serializes_and_leaves_one_hook(self):
         preview = self.json_cli("picker", "preview", "--agent", "claude-code")
         command = [
-            sys.executable, "-m", "skillsmgr", "--data-dir", str(self.data_base),
+            sys.executable, "-m", "sneck", "--data-dir", str(self.data_base),
             "picker", "install", "--agent", "claude-code", "--plan", preview["plan"], "--json",
         ]
         first = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -389,7 +389,7 @@ class PickerCliTests(unittest.TestCase):
         codex_entry = json.loads(self.codex_settings().read_text(encoding="utf-8"))[
             "hooks"]["UserPromptSubmit"][0]["hooks"][0]
         key = f"{self.codex_settings()}:user_prompt_submit:0:0"
-        from skillsmgr.picker import _codex_trust_hash
+        from sneck.picker import _codex_trust_hash
         config_path.write_text(
             f'[hooks.state.{json.dumps(key)}]\ntrusted_hash = '
             f'{json.dumps(_codex_trust_hash(codex_entry["command"], timeout=5))}\n',
@@ -557,7 +557,7 @@ class PickerCliTests(unittest.TestCase):
         env = self.env.copy()
         env["FAKE_TRACE"] = str(trace)
         result = subprocess.run(
-            [sys.executable, "-m", "skillsmgr", "--data-dir", str(self.data_base),
+            [sys.executable, "-m", "sneck", "--data-dir", str(self.data_base),
              "picker", "test", "--agent", "claude-code", "--json"],
             input=b"\xff\xfe\x00", capture_output=True, timeout=30, env=env,
             cwd=self.project,

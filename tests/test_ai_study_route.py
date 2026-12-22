@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from skillsmgr import ai, ai_skills, ai_transport
-from skillsmgr.ai_study import (OPENROUTER_BASE, OpenRouterStudyBudget, OpenRouterStudyRoute,
+from sneck import ai, ai_skills, ai_transport
+from sneck.ai_study import (OPENROUTER_BASE, OpenRouterStudyBudget, OpenRouterStudyRoute,
                                 study_route)
 
 

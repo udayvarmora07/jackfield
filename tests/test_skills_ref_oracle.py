@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.validator import validate_skill
+from sneck.validator import validate_skill
 
 ORACLE = os.environ.get("SKILLS_REF_PYTHON", "")
 

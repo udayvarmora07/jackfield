@@ -102,7 +102,7 @@ optional selected project. Acquisition failures also mark the fingerprints and
 summary partial. No server file is created or changed by this read.
 
 **[SPEC]** Save browser baseline stores one versioned blob per browser origin,
-under `skillsmgr-document-baseline-v1`. It contains only the opaque context ID,
+under `sneck-document-baseline-v1`. It contains only the opaque context ID,
 an ISO timestamp and pairs of opaque instance IDs and document hashes. It
 stores no skill names, paths, descriptions, bodies, scripts or credentials.
 The project path control is still not persisted; its derived context digest
@@ -219,7 +219,7 @@ changes inspection only; the filesystem remains authoritative.
 ## Architecture
 
 **[SPEC] 2026-11-23 one interface.** `/` serves the interface directly from
-`skillsmgr/webui/`. The classic interface was removed; `/v2`, `/v2/`,
+`sneck/webui/`. The classic interface was removed; `/v2`, `/v2/`,
 `/v2/index.html`, `/classic`, `/classic/` and `/index.html` answer a `307` to
 `/` (query kept, fixed local `Location`), and `/v2/<asset>` still serves the
 asset for old links. Its look is specified in `DESIGN.md`. Skill detail exposes
@@ -368,8 +368,8 @@ webapp.py (http.server ThreadingHTTPServer, 127.0.0.1)
 store.py ──> filesystem (source of truth) + SQLite index
 ```
 
-- **Backend**: `skillsmgr/webapp.py`. Stdlib only. Serves the static frontend from `skillsmgr/webui/` and a REST API under `/api/`. Request security, JSON serialization/body parsing, and multipart folder-upload staging live in private `web_security.py`, `web_serialization.py`, and `web_upload.py` modules; `webapp.py` keeps the route and compatibility interfaces. Safe local source updates delegate to the filesystem-owned `source_update.py` review/snapshot service; scope-aware endpoints delegate to the `scopes` layer (`skillsmgr/scopes.py`), which reads/writes agent skill dirs directly (no DB).
-- **Frontend**: `skillsmgr/webui/` contains the pages, styles and scripts. The interface loads the vendored Vue and Markdown parser from local static files. `domain.js` owns transport, formatting, frontmatter and Markdown rendering. `app.js` mounts the composed Vue features. Plain script loading keeps the UI offline and requires no build step.
+- **Backend**: `sneck/webapp.py`. Stdlib only. Serves the static frontend from `sneck/webui/` and a REST API under `/api/`. Request security, JSON serialization/body parsing, and multipart folder-upload staging live in private `web_security.py`, `web_serialization.py`, and `web_upload.py` modules; `webapp.py` keeps the route and compatibility interfaces. Safe local source updates delegate to the filesystem-owned `source_update.py` review/snapshot service; scope-aware endpoints delegate to the `scopes` layer (`sneck/scopes.py`), which reads/writes agent skill dirs directly (no DB).
+- **Frontend**: `sneck/webui/` contains the pages, styles and scripts. The interface loads the vendored Vue and Markdown parser from local static files. `domain.js` owns transport, formatting, frontmatter and Markdown rendering. `app.js` mounts the composed Vue features. Plain script loading keeps the UI offline and requires no build step.
 - **Compiled page**: users install nothing extra and no CDN is contacted. The
   sources are plain HTML, CSS and JS; `tools/webui_build/build.mjs` (developer
   only, npm packages locked by hash) writes `webui/compiled/`, which holds the
@@ -408,10 +408,10 @@ and a socket-level bind failure becomes a clean `StoreError` naming the host
 rather than the interpreter's `gaierror` (docs/24 §D3-12).
 
 ```bash
-python3 -m skillsmgr webui            # serves on http://127.0.0.1:8765, opens browser
-python3 -m skillsmgr gui              # alias (same thing)
-python3 -m skillsmgr webui --no-browser
-python3 -m skillsmgr webui --port 9000
+python3 -m sneck webui            # serves on http://127.0.0.1:8765, opens browser
+python3 -m sneck gui              # alias (same thing)
+python3 -m sneck webui --no-browser
+python3 -m sneck webui --port 9000
 ```
 
 `gui` remains as an alias of `webui` so old muscle memory and scripts keep working.
@@ -448,7 +448,7 @@ agent loading and precedence remain unknown.
 
 **[SPEC]** The web UI tracks skills across agent scopes — the same scopes the CLI exposes (`--scope`). Scope ids: `global` (the manager's own store), `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`, plus project-local scopes. `cursor` maps to `~/.cursor/skills` and is shown as Grok Build (its former name is in `formerly`); `antigravity` maps to `~/.gemini/config/skills`; `agents` maps to `~/.agents/skills`. Aggregate scope views deduplicate aliases by resolved physical path (first stable descriptor wins), while direct scope ids remain compatible. Rows whose on-disk directory name fails the canonical `NAME_RE` rule are still listed — the filesystem is the source of truth — but carry `addressable: false` and an `unaddressable` instance state, so the UI does not offer a row that would error the moment it is clicked (SCOPE-14). See @docs/ADR-002-root-consumer-effective-state.md and @docs/12-agent-root-discovery-2026-09-08.md.
 
-- **Scope switcher** in the topbar (`activeScope` persisted to `localStorage` as `skillsmgr-scope`; default `all`).
+- **Scope switcher** in the topbar (`activeScope` persisted to `localStorage` as `sneck-scope`; default `all`).
 - Agent scopes are read/written directly on disk (no DB index). Disable/enable renames `SKILL.md` <-> `SKILL.md.disabled` in place; remove trashes to `<scope-base>/../trash` (e.g. `~/.agents/trash`).
 - Global scope is the manager's Store + SQLite index; export is global-only.
 
@@ -458,7 +458,7 @@ agent loading and precedence remain unknown.
 **web UI** shows; it never changes a skill on disk, and the CLI never reads it
 (`--scope` is unchanged). Antigravity became a built-in agent after this file
 format: when a custom agent already uses its folder, the custom agent keeps the
-column, Trash and snapshots, and the built-in one is left out until it is removed. `skillsmgr/tracking.py` owns the document; the web
+column, Trash and snapshots, and the built-in one is left out until it is removed. `sneck/tracking.py` owns the document; the web
 server binds a per-server `tracking.Overlay` in each request thread
 (`context.SCOPE_OVERLAY`, like the bound Store), and `scopes.known_scopes()`
 then returns the tracked view: untracked built-in agents are absent, custom
@@ -708,7 +708,7 @@ validation, readiness, `commit_allowed` or the commit/apply path, and commit and
 apply never re-run it. The LLM mode uses the server process's environment
 (`SKILLSPECTOR_PROVIDER` and that provider's key); no key is accepted over HTTP,
 stored, or returned. The Settings page stores the choice in
-`skillsmgr-external-scan` (browser-local), and both review panels render the
+`sneck-external-scan` (browser-local), and both review panels render the
 evidence as escaped text with bidi-isolated matched snippets. Data egress is
 stated beside the setting and in every result.
 
@@ -1347,7 +1347,7 @@ links to Microsoft's APM audit reference.
 ## Design system
 
 **[SPEC]** `design/tokens.json` holds the approved Paper values. Run
-`python3 tools/gen_tokens.py` to regenerate `skillsmgr/webui/tokens.css`.
+`python3 tools/gen_tokens.py` to regenerate `sneck/webui/tokens.css`.
 The page loads the generated sheet, `system.css` (v13 components), `layout.css`,
 `styles.css` and `tools.css` in order. Page styles use canonical tokens.
 The IBM Plex faces and their OFL licence are shipped locally.

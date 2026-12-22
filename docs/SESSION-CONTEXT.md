@@ -45,7 +45,7 @@ isolated installed-package probe. Existing CI jobs share the runner and keep
 paid native measurements manual. Contract: @docs/43-ai-verification-automation-2026-11-10.md.
 
 **Current UI anchor — 2026-11-29.** Paper is served at `/` from
-`skillsmgr/webui/`. Legacy `/v2/` and `/classic/` links redirect there.
+`sneck/webui/`. Legacy `/v2/` and `/classic/` links redirect there.
 The desktop header and phone tab bar open Skills, Needs attention,
 Trash & backups and Advanced. `DESIGN.md` describes the design and
 `check_design_tokens.py` verifies the generated values from
@@ -177,19 +177,19 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 @docs/ADR-003-registry-bridge-and-eval-harness.md.)
 ## What exists today (2026-10-04)
 
-- **CLI**: `python3 -m skillsmgr` — 34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names (`prog="sneck"`); exit codes 0/1/2/130. Parser/handlers/output split behind the stable `skillsmgr.cli` adapter (`cli_parser.py`, `cli_handlers.py`, `cli_output.py`). Works. See @docs/03-cli-surface.md.
-- **Scopes**: `skillsmgr/scopes.py` — global store + per-agent filesystem roots. `--scope agents` = `~/.agents/skills` (Command Code's live skills dir), read/written directly on disk, no DB. Other agent scopes: claude-code, codex, cursor, opencode, gemini, antigravity, commandcode. `--scope all` merges everything. `sync`/`scopes`/`tokens`/`install` commands are scope-aware. Discovery research: @docs/12-agent-root-discovery-2026-09-08.md v1.3.0 (all three `[?]`s closed 2026-09-09; consumer rows extended 2026-11-07; facade ids are compat-only). The read-only `doctor --explain` diagnostic shipped 2026-09-11 (`skillsmgr/effective.py`; per-consumer rules cited from that doc, `unknown-consumer`/`undocumented-precedence` instead of a guess, nothing persisted). See @docs/03-cli-surface.md.
-- **Effective-resolution diagnostic (2026-09-11, #12; consumers extended 2026-11-07)**: `python3 -m skillsmgr doctor --explain commandcode --project DIR [--skill NAME] [--json]` (also `GET /api/doctor?explain=…&project=…&skill=…`). Policies: `commandcode` six-way order, `codex` no-merge (no winner elected), `claude-code` personal > project with nested copies in `also_loads`, `gemini` built-in < extension < user < workspace (`.agents/skills` above `.gemini/skills` at the same level), `opencode` built-in < `.claude/skills` < `.agents/skills` < `~/.config/opencode/skills` < project `.opencode/skills` < explicit `skills` config (config tier unobservable ⇒ lower win provisional; await 2026-11-07 correction, the row was previously `undocumented-precedence`), `cline` global > project (project roots tie), `kiro` workspace > global, `amp` first documented search order, `roo` project > global / `.roo` > `.agents` / mode-specific > generic (four unobservable mode tiers), `zed` project > user; `cursor`/`copilot`/`devin` `undocumented-precedence`. Root specs are `scope`, `rel`, absolute `path`, or `home` (resolved via `paths.home_dir()`; redacted over HTTP exactly like `path`). `unknown-consumer`/`missing-project` → exit 1, everything else → exit 0. `skillsmgr/effective.py`; the documented-key table behind the hygiene finding is `skillsmgr/key_support.py`. Over HTTP the report is **confined to the manager's data directory** (plus only those extra roots the operator configured at server construction): paths outside it are replaced by `<redacted>` (with `paths_redacted: true`), and an out-of-boundary `project` returns `project-outside-managed-roots` **without walking it** (SEC-2/SEC-3); the CLI passes no boundary and stays fully transparent.
-- **Store**: `skillsmgr/store.py` — FS source of truth + SQLite index. Public API in @docs/04-store-api.md. **Signatures that surprise people** (docs used to lie about these, fixed on 2026-08-14):
+- **CLI**: `python3 -m sneck` — 34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names (`prog="sneck"`); exit codes 0/1/2/130. Parser/handlers/output split behind the stable `sneck.cli` adapter (`cli_parser.py`, `cli_handlers.py`, `cli_output.py`). Works. See @docs/03-cli-surface.md.
+- **Scopes**: `sneck/scopes.py` — global store + per-agent filesystem roots. `--scope agents` = `~/.agents/skills` (Command Code's live skills dir), read/written directly on disk, no DB. Other agent scopes: claude-code, codex, cursor, opencode, gemini, antigravity, commandcode. `--scope all` merges everything. `sync`/`scopes`/`tokens`/`install` commands are scope-aware. Discovery research: @docs/12-agent-root-discovery-2026-09-08.md v1.3.0 (all three `[?]`s closed 2026-09-09; consumer rows extended 2026-11-07; facade ids are compat-only). The read-only `doctor --explain` diagnostic shipped 2026-09-11 (`sneck/effective.py`; per-consumer rules cited from that doc, `unknown-consumer`/`undocumented-precedence` instead of a guess, nothing persisted). See @docs/03-cli-surface.md.
+- **Effective-resolution diagnostic (2026-09-11, #12; consumers extended 2026-11-07)**: `python3 -m sneck doctor --explain commandcode --project DIR [--skill NAME] [--json]` (also `GET /api/doctor?explain=…&project=…&skill=…`). Policies: `commandcode` six-way order, `codex` no-merge (no winner elected), `claude-code` personal > project with nested copies in `also_loads`, `gemini` built-in < extension < user < workspace (`.agents/skills` above `.gemini/skills` at the same level), `opencode` built-in < `.claude/skills` < `.agents/skills` < `~/.config/opencode/skills` < project `.opencode/skills` < explicit `skills` config (config tier unobservable ⇒ lower win provisional; await 2026-11-07 correction, the row was previously `undocumented-precedence`), `cline` global > project (project roots tie), `kiro` workspace > global, `amp` first documented search order, `roo` project > global / `.roo` > `.agents` / mode-specific > generic (four unobservable mode tiers), `zed` project > user; `cursor`/`copilot`/`devin` `undocumented-precedence`. Root specs are `scope`, `rel`, absolute `path`, or `home` (resolved via `paths.home_dir()`; redacted over HTTP exactly like `path`). `unknown-consumer`/`missing-project` → exit 1, everything else → exit 0. `sneck/effective.py`; the documented-key table behind the hygiene finding is `sneck/key_support.py`. Over HTTP the report is **confined to the manager's data directory** (plus only those extra roots the operator configured at server construction): paths outside it are replaced by `<redacted>` (with `paths_redacted: true`), and an out-of-boundary `project` returns `project-outside-managed-roots` **without walking it** (SEC-2/SEC-3); the CLI passes no boundary and stays fully transparent.
+- **Store**: `sneck/store.py` — FS source of truth + SQLite index. Public API in @docs/04-store-api.md. **Signatures that surprise people** (docs used to lie about these, fixed on 2026-08-14):
   - `export()` / `backup()` return a **Path**, not a dict.
   - `db_rebuild()` returns `{"added", "updated", "removed"}` (no `"skills"` key).
   - `doctor()` returns `ok`/`db_integrity` etc. (no `trash_mismatch`/`db_rebuilt` keys).
 - **GUI**: **local web UI** (see @docs/08-web-ui.md). Replaced GTK4 (`gui.py` deleted 2026-08-14; @docs/05-gui-plan.md kept as a labelled historical record). `webui` is the command, `gui` is its alias.
-  - Backend: `skillsmgr/webapp.py` (stdlib `ThreadingHTTPServer`, 127.0.0.1, port 8765 default) + private policy modules `web_security.py` / `web_serialization.py` / `web_upload.py`.
-  - Frontend: `skillsmgr/webui/`. `preferences.js` applies theme and text size
+  - Backend: `sneck/webapp.py` (stdlib `ThreadingHTTPServer`, 127.0.0.1, port 8765 default) + private policy modules `web_security.py` / `web_serialization.py` / `web_upload.py`.
+  - Frontend: `sneck/webui/`. `preferences.js` applies theme and text size
     before the stylesheets load. `domain.js` loads before `app.js`. Vue 3.5.13
     is vendored. The Skills table provides agent and project controls.
-    Settings stores the regional format in `skillsmgr-locale`.
+    Settings stores the regional format in `sneck-locale`.
 - **Tests**: stdlib `unittest` regression/contract suite — **1,141 tests green 2026-10-06** (`python3 -m unittest discover -s tests`, 120.0 s on `b50ca1e`), plus `python3 smoke_store.py` (Store API), `python3 smoke_web.py` (REST API, shared `smoke_fixtures.py` lifecycle helpers), and repository gates `python3 check_docs.py`, `python3 check_complexity.py` (**2,193 functions across 124 files** at 2026-12-06, budget ≤ 15, and a hard failure on any baseline key that no longer resolves), and `python3 check_package_data.py` (vendored Vue sha256 passes; the optional `python3 -m build` tool is unavailable in this environment). Dev-only `browser_harness.py` (system-Chrome CDP with sandbox enabled, explicit loopback binding, trusted PATH discovery, 320/400/640/900/1280/1440px) is green; the current Lighthouse snapshot reports zero failed audits.
 - **Agent-scope read cost (2026-10-06, §D1 second half)**: `loader.py` holds a
   bounded, process-local reuse of the derived document record, keyed on the
@@ -223,7 +223,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
   **not** packaged, no new dependency) serves the stdlib UI on loopback and opens it in a
   Chromium `--app=` window, falling back to the default browser. `sneck webui`/`gui`
   remains canonical; `pywebview` stays rejected (```tests/test_desktop_launcher_contracts.py```).
-  Chromium discovery uses `skillsmgr.launcher_security.trusted_executable()` and skips
+  Chromium discovery uses `sneck.launcher_security.trusted_executable()` and skips
   unsafe PATH matches rather than executing them.
 - **Data-root trust (SEC-19)**: `SNECK_DATA` (earlier names `JACKFIELD_DATA`, `SKILLS_MANAGER_DATA`) and `XDG_DATA_HOME` are
   canonicalized and fail closed when the selected base or manager root is a
@@ -233,16 +233,16 @@ advisory eval harness, both shipped by extending existing surfaces only — see
   injection remains an internal/test seam.
 - **Team sharing (policy resolved 2026-09-20, #11)**: @docs/ADR-004-team-sharing-signed-bundles.md
   selects HMAC shared-secret integrity, file-only offline distribution, and
-  content-only signed metadata; `skillsmgr/bundles.py` provides detached
+  content-only signed metadata; `sneck/bundles.py` provides detached
   canonical-manifest evidence. Archive, key transport, distribution,
   approval-state, CLI, and Store integration remain unimplemented, but ADR-004
   §6 is resolved.
-- **Install and risk (2026-11-09)**: `skillsmgr/install.py` owns the runner allowlist, value guard, argv renderer, offline bridge plan and the two-step registry fetch/commit for both front-ends. `skillsmgr/risk.py` owns advisory `risk_scan` and its bounded file listing. `skillsmgr/insights.py` serves the compatibility API.
-- **Source/update evidence (2026-09-20)**: `skillsmgr/source_lock.py` compares bounded complete candidate trees against an explicit physical target with validation and advisory risk evidence, persists bounded `.skillsmgr-source-lock.json` evidence, and provides explicit review-id/apply/rollback operations with complete-tree snapshots. `skillsmgr/backup_sync.py` adds safe Git remote metadata/fetch delegation, private expiring sync reviews, candidate revalidation, and snapshot-backed apply through that source-lock seam. Neither module adds a CLI command, Store method, SQLite schema, runtime dependency, or credential persistence path.
-- **Safe local source updates (2026-09-22)**: `skillsmgr/source_update.py` now binds the existing source-lock seam to one observed physical instance, private expiring review artifacts, activation-preserving staged candidates, exact-target apply, global-only resync, five-snapshot retention, and previewed rollback. The `update` CLI/REST/UI surfaces expose evidence and require explicit approval; browser uploads use a non-path source identity. No network update, Store method, SQLite schema, or background job was added.
-- **Skill Hygiene Report (2026-09-22)**: `skillsmgr/hygiene.py` provides deterministic read-only evidence for malformed/unreadable documents, validator references and descriptions, exact duplicates, same-name drift, bounded heuristic near duplicates, context limits/hotspots, and source-lock state. `doctor --hygiene` and `GET /api/doctor?scope=SCOPE&hygiene=1` reuse the same report, while Quality loads it on entry/scope changes and keeps retry, filters, exact-instance navigation, degraded evidence, and unavailable signals separate from Library observations. No new command, Store method, schema, cache, network, or mutation was added.
-- **Registry bridge (network/provenance, 2026-09-19)**: `skillsmgr/registry.py` backs the existing `install`/`POST /api/install` surfaces with bounded skills.sh browse/search/fetch, explicit trust confirmation, auth-isolated cache, stale-cache opt-in, response/path/resource limits, upstream-compatible hash comparison, atomic materialization, credential-free provenance sidecars, and pre-Store validation plus advisory risk evidence. See @docs/ADR-005-registry-network-and-provenance.md.
-- **Eval harness (file-based, advisory, 2026-09-10)**: `skillsmgr/evals.py` reads `evals/evals.json` from a skill dir and records `iteration-N/eval-<slug>/{with_skill,without_skill}/{outputs/output.txt,grading.json,timing.json}` plus a per-iteration `benchmark.json` (per-variant case pass rate and the `with_skill` − `without_skill` delta). Surfaces: `validate --evals`, `validate --evals-run FILE [--workspace DIR]`, `POST /api/validate {evals|runs}`. Workspaces default to `<data>/evals/<name>-workspace` (outside `skills/`; `--path` uses beside-the-skill only outside the store's `skills/` tree). Scores never change `valid`, never gate installs/edits, never enter SQLite (#4).
+- **Install and risk (2026-11-09)**: `sneck/install.py` owns the runner allowlist, value guard, argv renderer, offline bridge plan and the two-step registry fetch/commit for both front-ends. `sneck/risk.py` owns advisory `risk_scan` and its bounded file listing. `sneck/insights.py` serves the compatibility API.
+- **Source/update evidence (2026-09-20)**: `sneck/source_lock.py` compares bounded complete candidate trees against an explicit physical target with validation and advisory risk evidence, persists bounded `.skillsmgr-source-lock.json` evidence, and provides explicit review-id/apply/rollback operations with complete-tree snapshots. `sneck/backup_sync.py` adds safe Git remote metadata/fetch delegation, private expiring sync reviews, candidate revalidation, and snapshot-backed apply through that source-lock seam. Neither module adds a CLI command, Store method, SQLite schema, runtime dependency, or credential persistence path.
+- **Safe local source updates (2026-09-22)**: `sneck/source_update.py` now binds the existing source-lock seam to one observed physical instance, private expiring review artifacts, activation-preserving staged candidates, exact-target apply, global-only resync, five-snapshot retention, and previewed rollback. The `update` CLI/REST/UI surfaces expose evidence and require explicit approval; browser uploads use a non-path source identity. No network update, Store method, SQLite schema, or background job was added.
+- **Skill Hygiene Report (2026-09-22)**: `sneck/hygiene.py` provides deterministic read-only evidence for malformed/unreadable documents, validator references and descriptions, exact duplicates, same-name drift, bounded heuristic near duplicates, context limits/hotspots, and source-lock state. `doctor --hygiene` and `GET /api/doctor?scope=SCOPE&hygiene=1` reuse the same report, while Quality loads it on entry/scope changes and keeps retry, filters, exact-instance navigation, degraded evidence, and unavailable signals separate from Library observations. No new command, Store method, schema, cache, network, or mutation was added.
+- **Registry bridge (network/provenance, 2026-09-19)**: `sneck/registry.py` backs the existing `install`/`POST /api/install` surfaces with bounded skills.sh browse/search/fetch, explicit trust confirmation, auth-isolated cache, stale-cache opt-in, response/path/resource limits, upstream-compatible hash comparison, atomic materialization, credential-free provenance sidecars, and pre-Store validation plus advisory risk evidence. See @docs/ADR-005-registry-network-and-provenance.md.
+- **Eval harness (file-based, advisory, 2026-09-10)**: `sneck/evals.py` reads `evals/evals.json` from a skill dir and records `iteration-N/eval-<slug>/{with_skill,without_skill}/{outputs/output.txt,grading.json,timing.json}` plus a per-iteration `benchmark.json` (per-variant case pass rate and the `with_skill` − `without_skill` delta). Surfaces: `validate --evals`, `validate --evals-run FILE [--workspace DIR]`, `POST /api/validate {evals|runs}`. Workspaces default to `<data>/evals/<name>-workspace` (outside `skills/`; `--path` uses beside-the-skill only outside the store's `skills/` tree). Scores never change `valid`, never gate installs/edits, never enter SQLite (#4).
 - **Release and remaining work**: `v1.0.2` was published and verified on
   2026-11-18. Refer to @docs/06-progress-log.md for the release receipt and
   `task.md` for open work, including external screenshots and consented
@@ -253,25 +253,25 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 
 | Want | Do |
 |---|---|
-| Run the UI | `python3 -m skillsmgr webui` |
+| Run the UI | `python3 -m sneck webui` |
 | Run UI without browser | `--no-browser` |
-| Track Command Code's skills (CLI) | `python3 -m skillsmgr list --scope agents` (also create/edit/remove/toggle) |
+| Track Command Code's skills (CLI) | `python3 -m sneck list --scope agents` (also create/edit/remove/toggle) |
 | Track Command Code's skills (UI) | Skills → **Manage agents** |
-| Copy a skill between scopes | `python3 -m skillsmgr sync NAME --from global --to agents` (or UI Sync modal) |
-| Change an API endpoint | `skillsmgr/webapp.py` route methods + `smoke_web.py` + re-run both smokes |
-| Change a screen or behavior | `skillsmgr/webui/` (`index.html`, the feature file that owns it: `table.js`, `webui/tracking.js`, `attention.js`, `reader.js`, `editor.js`, `recovery.js`, `dialog.js` or `shell.js`; `state.js`, `model.js`, `styles.css`, `tools.css` and the tool modules listed in @docs/08-web-ui.md). `app.js` is only the bootstrap |
-| Add a field to a skill form | Trace the create or edit handler in the selected front end to the field policy in `skillsmgr/webapp.py` |
+| Copy a skill between scopes | `python3 -m sneck sync NAME --from global --to agents` (or UI Sync modal) |
+| Change an API endpoint | `sneck/webapp.py` route methods + `smoke_web.py` + re-run both smokes |
+| Change a screen or behavior | `sneck/webui/` (`index.html`, the feature file that owns it: `table.js`, `webui/tracking.js`, `attention.js`, `reader.js`, `editor.js`, `recovery.js`, `dialog.js` or `shell.js`; `state.js`, `model.js`, `styles.css`, `tools.css` and the tool modules listed in @docs/08-web-ui.md). `app.js` is only the bootstrap |
+| Add a field to a skill form | Trace the create or edit handler in the selected front end to the field policy in `sneck/webapp.py` |
 | Anything touching store.py | @docs/04-store-api.md + `python3 smoke_store.py` |
 | Open the UI as a desktop window | `python3 desktop_launcher.py` (`--plain` for the browser, `--print-only` to preview) |
 | Integrate a local client (editor/extension) | @docs/08-web-ui.md → "Local client integration contract" + `tests/test_web_client_contracts.py` |
-| Explain which skill copy an agent actually loads | `python3 -m skillsmgr doctor --explain <consumer> --project DIR [--skill NAME]` (`skillsmgr/effective.py`) |
-| Inspect bounded read-only hygiene evidence | `python3 -m skillsmgr doctor --hygiene --scope all --json` or Quality → Skill Hygiene Report (`@docs/20-skill-hygiene-report-implementation-plan.md`) |
+| Explain which skill copy an agent actually loads | `python3 -m sneck doctor --explain <consumer> --project DIR [--skill NAME]` (`sneck/effective.py`) |
+| Inspect bounded read-only hygiene evidence | `python3 -m sneck doctor --hygiene --scope all --json` or Quality → Skill Hygiene Report (`@docs/20-skill-hygiene-report-implementation-plan.md`) |
 | CLI surface question | @docs/03-cli-surface.md |
 
 ## Design system (short form)
 
 - See `DESIGN.md` for Paper's status, typography and interaction guidance.
-  `design/tokens.json` is the source for `skillsmgr/webui/tokens.css`. The document root
+  `design/tokens.json` is the source for `sneck/webui/tokens.css`. The document root
   carries `data-theme` and `data-text-size`.
 - The Skills table opens details in a side panel or a phone sheet. Page
   and tool styles use canonical tokens. Keep loading, empty, error, disabled,
@@ -286,7 +286,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 5. **webapp.py static route** must join all `parts[1:]` for nested paths (e.g. `/static/vendor/vue.global.prod.js`).
 6. **Trash routes**: `/api/trash/<name>` restore (POST, 3 parts), `/api/trash/purge` purge (POST, also 3 parts — check `parts[2] == "purge"` first).
 7. **Mobile topbar** overflowed at 400px before the `max-width: 640px` rules; keep brand text/stat-pill hidden there.
-8. Vue is **vendored** — bump it by replacing `skillsmgr/webui/static/vendor/vue.global.prod.js`, not by adding a CDN script.
+8. Vue is **vendored** — bump it by replacing `sneck/webui/static/vendor/vue.global.prod.js`, not by adding a CDN script.
 9. **Agent-scope writes go straight to the agent dir** (no DB): disable/enable renames `SKILL.md` <-> `SKILL.md.disabled` in place; remove trashes to `<scope-base>/../trash` (e.g. `~/.agents/trash`), NOT the global store trash. Export is global-only.
 10. **A non-UTF8 `SKILL.md` must never raise a raw `UnicodeDecodeError`** (#13). Read/report paths go through `documents.read_skill_text()` (U+FFFD text + a message) and mark the row `malformed` with `decode_error`; `doctor` reports it under `undecodable_documents` and `ok` is False. Any path that rewrites a document must call `documents.read_skill_text_strict()` so lossy replacement characters can never be written back — never use a bare `read_text(encoding="utf-8")` on a skill document.
 11. **Out-of-root links warn, they never fail `validate`** (#7 verdict, pinned by `tests/test_link_severity_contracts.py`). Promoting them to errors would break legitimate sibling/monorepo references; the enforcement signal is `risk_scan()`'s medium finding. Changing this needs a new maintainer decision plus an allowlist key.
@@ -299,7 +299,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 18. **The vendored Vue file is pinned by sha256** (SEC-9): `check_package_data.py` holds `VUE_VERSION`/`VUE_UPSTREAM_URL`/`VUE_SHA256`/`VUE_SIZE` and verifies the checked-in file plus the payload inside every artifact (pure wheel, each platform wheel and sdist), before the optional build step. A Vue bump updates all four values in one commit, and `.gitattributes` keeps the file `-text` so EOL translation cannot break the hash.
 19. **Developer launchers do not trust the first PATH match** (SEC-15/SEC-16). `browser_harness.py` keeps Chrome's sandbox enabled, binds its ephemeral CDP listener to `127.0.0.1`, and uses `launcher_security.trusted_executable()` for Chrome and Node. `desktop_launcher.py` uses the same resolver; POSIX checks ownership and write permissions and allows a safe later PATH match when an earlier one is unsafe.
 20. **Environment-selected data roots are validated** (SEC-19). `paths.data_dir()` canonicalizes the selected base and appended manager directory, rejects unsafe ownership/permissions and broad roots, fails closed rather than falling back, and creates missing components privately. Validator local references are URL-decoded and ignore fragments, queries, and prose punctuation when checking existing targets (FM-19).
-21. **Hygiene is evidence, not a score or cleanup action** (HY-13). `doctor --hygiene` and Quality share `skillsmgr/hygiene.py`; missing source-lock, usage, freshness, trust, usefulness, arbitrary effective-load, and runtime-readiness signals remain explicitly unavailable. Near-duplicate results are bounded heuristics, and any degraded/truncated evidence must stay visible.
+21. **Hygiene is evidence, not a score or cleanup action** (HY-13). `doctor --hygiene` and Quality share `sneck/hygiene.py`; missing source-lock, usage, freshness, trust, usefulness, arbitrary effective-load, and runtime-readiness signals remain explicitly unavailable. Near-duplicate results are bounded heuristics, and any degraded/truncated evidence must stay visible.
 22. **Trust gates stay narrow and artifact-facing** (P0). Ruff CI selects the pyflakes `F` rules (`pyproject.toml`); Bandit decisions and named suppressions live in @docs/STATIC-ANALYSIS.md. `check_docs.py` checks tracked Markdown plus `docs/` and explicit first-party top-level files, and `check_package_data.py` verifies SPDX license metadata and exact `LICENSE` bytes in wheels and sdists.
 
 23. **The frontend's observed state has exactly one source.** Five hand-copied
@@ -380,14 +380,14 @@ drift row into a raised error. Probe with `os.stat`, and frame-scope any
 monkeypatch of a stdlib method to your own call sites.
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python3 -m py_compile skillsmgr/*.py smoke_*.py tests/*.py check_*.py
+PYTHONDONTWRITEBYTECODE=1 python3 -m py_compile sneck/*.py smoke_*.py tests/*.py check_*.py
 PYTHONDONTWRITEBYTECODE=1 python3 check_complexity.py
 PYTHONDONTWRITEBYTECODE=1 python3 check_docs.py
 PYTHONDONTWRITEBYTECODE=1 python3 check_package_data.py  # UNAVAILABLE if optional build tooling is absent
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
 PYTHONDONTWRITEBYTECODE=1 python3 smoke_store.py          # "ALL STORE SMOKE TESTS PASSED"
 PYTHONDONTWRITEBYTECODE=1 python3 smoke_web.py            # "ALL WEB SMOKE TESTS PASSED"
-PYTHONDONTWRITEBYTECODE=1 python3 -m skillsmgr --help   # webui (gui) listed, no tracebacks
+PYTHONDONTWRITEBYTECODE=1 python3 -m sneck --help   # webui (gui) listed, no tracebacks
 ```
 
 Optional differential oracle (R17): install the reference validator into a
@@ -403,7 +403,7 @@ Pinned static-analysis checks (run in a disposable environment) are:
 
 ```bash
 ruff check
-bandit -r skillsmgr -q
+bandit -r sneck -q
 ```
 
 The exact versions and the full-SHA Ruff action are recorded in
@@ -423,12 +423,12 @@ and alias with a `###` heading in @docs/03-cli-surface.md, and every file named 
 this doc's inventory existing on disk. Each check has a regression test in
 `tests/test_docs_consistency.py`.
 
-Browser click-through (when UI changed): `PYTHONDONTWRITEBYTECODE=1 python3 browser_harness.py` starts a hermetic server and system Chrome CDP probe, captures console/runtime/network failures, and checks 320/400/640/900/1280px viewports. For interactive debugging use `python3 -m skillsmgr webui --no-browser` + Chrome DevTools: exercise create/edit/disable/remove+undo/restore/trash-purge/validate/doctor/stats/history/templates/import/export/theme-toggle. The harness is dev-only and adds no runtime dependency.
+Browser click-through (when UI changed): `PYTHONDONTWRITEBYTECODE=1 python3 browser_harness.py` starts a hermetic server and system Chrome CDP probe, captures console/runtime/network failures, and checks 320/400/640/900/1280px viewports. For interactive debugging use `python3 -m sneck webui --no-browser` + Chrome DevTools: exercise create/edit/disable/remove+undo/restore/trash-purge/validate/doctor/stats/history/templates/import/export/theme-toggle. The harness is dev-only and adds no runtime dependency.
 
 ## File inventory (build-relevant)
 
 ```text
-skillsmgr/
+sneck/
   webapp.py + web_security.py  # backend: routing + server + loopback mutation policy
       web_serialization.py     # JSON body/response helpers
       web_upload.py            # multipart folder-upload staging policy

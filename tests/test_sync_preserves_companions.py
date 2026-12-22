@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, errors
-from skillsmgr import scopes
+from sneck import context, errors
+from sneck import scopes
 
 
 class SyncPreservesCompanionsTests(unittest.TestCase):

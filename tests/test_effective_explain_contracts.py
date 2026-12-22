@@ -28,8 +28,8 @@ import unittest
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import cli, effective
-from skillsmgr.frontmatter import dump_frontmatter
+from sneck import cli, effective
+from sneck.frontmatter import dump_frontmatter
 
 
 def document(name: str, description: str) -> str:
@@ -582,8 +582,8 @@ class TestCliExplainSurface(ExplainCase):
 class TestRestExplainSurface(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from skillsmgr.store import Store
-        from skillsmgr.webapp import WebAppServer
+        from sneck.store import Store
+        from sneck.webapp import WebAppServer
 
         cls.tmp = tempfile.TemporaryDirectory()
         cls.base = Path(cls.tmp.name)

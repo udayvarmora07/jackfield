@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import hygiene, hygiene_opencode, loader
+from sneck import hygiene, hygiene_opencode, loader
 
 DOC = "---\nname: {n}\ndescription: {d}\n---\n{b}\n"
 
@@ -173,7 +173,7 @@ class CodexListingTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_render
+        from sneck import cli_render
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cli_render.render_codex_listing_text({"status": "over_budget_estimate", "listed_skills": 40,
@@ -187,7 +187,7 @@ class CodexListingTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_render
+        from sneck import cli_render
         entries = [{"name": f"s{i}", "description_chars": 2000, "cut_chars": 100 * i} for i in range(8)]
         entries.append({"name": "evil\x1b[2J", "description_chars": 3000, "cut_chars": 2000})
         out = io.StringIO()

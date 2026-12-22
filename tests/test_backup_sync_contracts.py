@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.backup_sync import (
+from sneck.backup_sync import (
     BackupSyncError,
     build_manifest,
     commit_sync_review,
@@ -20,7 +20,7 @@ from skillsmgr.backup_sync import (
     read_sync_review,
     three_way_plan,
 )
-from skillsmgr.source_lock import local_manifest
+from sneck.source_lock import local_manifest
 
 
 class BackupSyncContracts(unittest.TestCase):

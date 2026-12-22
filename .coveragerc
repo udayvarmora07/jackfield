@@ -1,9 +1,9 @@
-# Coverage gate for the CI coverage job (statement coverage of skillsmgr).
+# Coverage gate for the CI coverage job (statement coverage of sneck).
 # Raise fail_under only, in its own reviewed change, after a measured run.
 # The parent process does not record code that tests run in a child process
-# (python3 -m skillsmgr ...), so CLI entry points read lower than they are.
+# (python3 -m sneck ...), so CLI entry points read lower than they are.
 [run]
-source = skillsmgr
+source = sneck
 
 [report]
 fail_under = 88

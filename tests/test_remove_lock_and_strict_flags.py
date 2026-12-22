@@ -12,10 +12,10 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, install, scopes
-from skillsmgr.documents import skill_lock
-from skillsmgr.store import SkillNotFound, Store, StoreError
-from skillsmgr.webapp import WebAppServer
+from sneck import context, install, scopes
+from sneck.documents import skill_lock
+from sneck.store import SkillNotFound, Store, StoreError
+from sneck.webapp import WebAppServer
 
 LOOSE = ("false", "0", "no", 1, [0], {"a": 0})
 
@@ -60,7 +60,7 @@ class AgentRemovalTests(_Home):
 
     def test_a_folder_that_cannot_be_deleted_is_a_clean_error(self):
         self.make()
-        with mock.patch("skillsmgr.scopes.shutil.rmtree", side_effect=OSError("Directory not empty")):
+        with mock.patch("sneck.scopes.shutil.rmtree", side_effect=OSError("Directory not empty")):
             with self.assertRaisesRegex(StoreError, "could not remove skill 'demo'"):
                 scopes.remove_skill("agents", "demo", purge=True)
 

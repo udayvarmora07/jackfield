@@ -10,10 +10,10 @@ import urllib.parse
 import urllib.request
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr.adapters import workspaces_payload
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import context
+from sneck.adapters import workspaces_payload
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 from smoke_fixtures import start_server_thread, stop_server
 
 
@@ -54,7 +54,7 @@ class ProjectContextTests(unittest.TestCase):
                 return exc.code, json.load(exc)
 
     def assert_refused(self, project, server=None):
-        with mock.patch('skillsmgr.webapp.doctor.doctor_report') as doctor:
+        with mock.patch('sneck.webapp.doctor.doctor_report') as doctor:
             status, payload = self.query(project, server=server)
         self.assertEqual(status, 400, payload)
         doctor.assert_not_called()
@@ -89,7 +89,7 @@ class ProjectContextTests(unittest.TestCase):
             skill = project / '.claude/skills' / name
             skill.mkdir(parents=True)
             (skill / 'SKILL.md').write_text(f'---\nname: {name}\ndescription: Use for tests.\n---\n')
-        with mock.patch('skillsmgr.scopes.working_directory', return_value=other):
+        with mock.patch('sneck.scopes.working_directory', return_value=other):
             status, report = self.query(self.project, scope='all')
         self.assertEqual(status, 200, report)
         listing = report['hygiene']['claude_listing']

@@ -50,8 +50,8 @@ def _environ(root: Path, tree: Path) -> None:
 
 
 def _server(root: Path):
-    from skillsmgr.store import Store
-    from skillsmgr.webapp import WebAppServer
+    from sneck.store import Store
+    from sneck.webapp import WebAppServer
 
     store = Store(data_dir=str(root / "data"))
     store.init_db()
@@ -105,7 +105,7 @@ def _timed(call):
 
 def sample(tree: Path, root: Path, cases: list[str], archive: Path | None) -> dict:
     _environ(root, tree)
-    from skillsmgr import document_cache
+    from sneck import document_cache
 
     started = time.perf_counter_ns()
     _store, server = _server(root)
@@ -144,8 +144,8 @@ def sample(tree: Path, root: Path, cases: list[str], archive: Path | None) -> di
     finally:
         server.shutdown()
     try:
-        import skillsmgr
-        source = str(Path(skillsmgr.__file__).resolve().relative_to(tree.resolve()))
+        import sneck
+        source = str(Path(sneck.__file__).resolve().relative_to(tree.resolve()))
     except (ImportError, ValueError):
         source = "unknown"
     return {

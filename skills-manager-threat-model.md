@@ -1,6 +1,6 @@
-# Threat Model — skills-manager
+# Threat Model — Sneck
 
-**Date:** 2026-09-20 · **Version:** 1.5 · **Scope:** `skills-mgr` CLI + local web UI (`skillsmgr/webapp.py`, `skillsmgr/webui/`), `Store` + `scopes` data layer, plus the build/release configuration its artifacts depend on. **1.5** records the resolved ADR-004 policy: HMAC shared-secret integrity only, file-only offline distribution, and content-only signed metadata; archive verification remains unimplemented. Earlier versions add the supply-chain paths closed by audit batch 5 — a sha256-pinned vendored bundle, a hash-verified pinned build toolchain, no index install under a write-capable release job, and an archive gate that inspects every member (`SEC-7`, `SEC-8`, `SEC-9`, `SEC-13`, all `FIXED`) — plus `T-18`/`R-9`, the `script-src 'unsafe-eval'` trade-off recorded as accepted rather than silently relaxed (`SEC-4`).
+**Date:** 2026-09-20 · **Version:** 1.5 · **Scope:** `sneck` CLI + local web UI (`sneck/webapp.py`, `sneck/webui/`), `Store` + `scopes` data layer, plus the build/release configuration its artifacts depend on. **1.5** records the resolved ADR-004 policy: HMAC shared-secret integrity only, file-only offline distribution, and content-only signed metadata; archive verification remains unimplemented. Earlier versions add the supply-chain paths closed by audit batch 5 — a sha256-pinned vendored bundle, a hash-verified pinned build toolchain, no index install under a write-capable release job, and an archive gate that inspects every member (`SEC-7`, `SEC-8`, `SEC-9`, `SEC-13`, all `FIXED`) — plus `T-18`/`R-9`, the `script-src 'unsafe-eval'` trade-off recorded as accepted rather than silently relaxed (`SEC-4`).
 
 ## 1. System overview
 

@@ -1,4 +1,4 @@
-"""``skillsmgr.errors`` stays a leaf module, so it cannot cause an import cycle."""
+"""``sneck.errors`` stays a leaf module, so it cannot cause an import cycle."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ class LeafImportTests(unittest.TestCase):
         code = (
             "import sys\n"
             f"sys.path.insert(0, {str(ROOT)!r})\n"
-            "import skillsmgr.errors\n"
-            "print('store' if 'skillsmgr.store' in sys.modules else 'clean')\n"
+            "import sneck.errors\n"
+            "print('store' if 'sneck.store' in sys.modules else 'clean')\n"
         )
         result = subprocess.run(
             [sys.executable, "-I", "-c", code],

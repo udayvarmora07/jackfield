@@ -1,4 +1,4 @@
-"""Scope tests for skills-manager. Stdlib unittest only (no third-party deps).
+"""Scope tests for Sneck. Stdlib unittest only (no third-party deps).
 
 Hermetic: HOME and $SKILLS_MANAGER_DATA are redirected to a tmp dir per
 test, so agent-scope writes land in tmp (e.g. tmp/.agents/skills) and the
@@ -14,9 +14,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import scopes
-from skillsmgr.store import StoreError
+from sneck import context
+from sneck import scopes
+from sneck.store import StoreError
 
 
 class ScopedHomeTestCase(unittest.TestCase):
@@ -52,7 +52,7 @@ class TestTwoServersDoNotCrossTalk(ScopedHomeTestCase):
     def _server(self, data_name: str, skill_name: str, description: str, **server_options):
         import threading
 
-        from skillsmgr.webapp import WebAppServer
+        from sneck.webapp import WebAppServer
 
         store = scopes.Store(data_dir=Path(self._tmp.name) / data_name)
         store.init_db()
@@ -220,7 +220,7 @@ class TestListScopes(ScopedHomeTestCase):
         missing = scopes.Scope("missing-test", "Missing", Path(self._tmp.name) / "missing", "agent", True)
         readonly = scopes.Scope("readonly-test", "Readonly", Path(self._tmp.name) / "readonly", "agent", False)
         readonly.base.mkdir()
-        with mock.patch("skillsmgr.scopes.known_scopes", return_value=[missing, readonly]):
+        with mock.patch("sneck.scopes.known_scopes", return_value=[missing, readonly]):
             descriptors = {item["id"]: item for item in scopes.list_scopes(include_missing=True)}
         self.assertEqual(descriptors["missing-test"]["availability"], "missing")
         self.assertEqual(descriptors["readonly-test"]["availability"], "read-only")
@@ -402,7 +402,7 @@ class TestSyncAndSearch(ScopedHomeTestCase):
     def test_sync_force_failure_preserves_existing_destination(self):
         scopes.library_store().create("shared", "Global version", body="global")
         scopes.create_skill("agents", "shared", "Agent version", body="agent")
-        with mock.patch("skillsmgr.scopes.shutil.copytree", side_effect=OSError("copy failed")):
+        with mock.patch("sneck.scopes.shutil.copytree", side_effect=OSError("copy failed")):
             with self.assertRaises(StoreError):
                 scopes.sync_skill("shared", "global", ["agents"], force=True)
         self.assertEqual(scopes.get_skill("agents", "shared")["description"], "Agent version")

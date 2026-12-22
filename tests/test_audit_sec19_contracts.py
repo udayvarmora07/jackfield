@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import paths
+from sneck import paths
 
 
 class TrustRootSelectionTests(unittest.TestCase):
@@ -117,7 +117,7 @@ class TrustRootSelectionTests(unittest.TestCase):
         # root directly below it is legitimately trusted.
         if not (mode & stat.S_IWOTH and mode & stat.S_ISVTX):
             self.skipTest(f"{shared} is not a shared sticky temp directory")
-        selected = shared / "skillsmgr-sec19-untrusted-root"
+        selected = shared / "sneck-sec19-untrusted-root"
         if selected.exists():
             self.skipTest(f"test path already exists: {selected}")
         os.environ["SKILLS_MANAGER_DATA"] = str(selected)

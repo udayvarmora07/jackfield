@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WEBUI = ROOT / "skillsmgr" / "webui"
+WEBUI = ROOT / "sneck" / "webui"
 NODE = shutil.which("node") is not None
 
 
@@ -33,7 +33,7 @@ const Domain={
 const ctx={window:{},console,Intl,URLSearchParams,location:{hash:''}};
 ctx.window.window=ctx.window;
 ctx.window.SkillManagerDomain=Domain;
-ctx.window.Jackfield={register(fn){fn({component(name,def){components[name]=def}})}};
+ctx.window.Sneck={register(fn){fn({component(name,def){components[name]=def}})}};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(webui+'/model.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync(webui+'/screen-project-skills.js','utf8'),ctx);
@@ -109,7 +109,7 @@ def run_node(body: str):
 class ProjectSkillsRegistrationTests(unittest.TestCase):
     def test_tool_entry_route_advanced_listing_and_palette(self):
         out = run_node("""
-        const M=Model,R=ctx.window.Jackfield.router||null;
+        const M=Model,R=ctx.window.Sneck.router||null;
         return {
           firstId:M.toolIds[0],
           tool:M.toolItem('project-skills'),
@@ -133,12 +133,12 @@ class ProjectSkillsRegistrationTests(unittest.TestCase):
 const fs=require('fs'),vm=require('vm');
 const ctx={window:{},URLSearchParams,location:{hash:''},history:{state:null,replaceState(){}}};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/model.js','utf8'),ctx);
-ctx.window.Jackfield={};ctx.window.SkillManagerDomain={};
-vm.runInContext(fs.readFileSync('skillsmgr/webui/model.js','utf8'),ctx);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/router.js','utf8'),ctx);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/palette.js','utf8'),ctx);
-const M=ctx.window.SkillsV2Model,R=ctx.window.Jackfield.router,P=ctx.window.Jackfield.palette;
+vm.runInContext(fs.readFileSync('sneck/webui/model.js','utf8'),ctx);
+ctx.window.Sneck={};ctx.window.SkillManagerDomain={};
+vm.runInContext(fs.readFileSync('sneck/webui/model.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('sneck/webui/router.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('sneck/webui/palette.js','utf8'),ctx);
+const M=ctx.window.SkillsV2Model,R=ctx.window.Sneck.router,P=ctx.window.Sneck.palette;
 const route=R.parseRoute('#/advanced/project-skills');
 const hit=P.search('choose skills',[],()=>'',M.toolItems,()=>true).flatMap(g=>g.items).filter(i=>i.path==='#/advanced/project-skills');
 console.log(JSON.stringify({route,href:R.toolHref('project-skills'),hit}));
@@ -159,10 +159,10 @@ console.log(JSON.stringify({route,href:R.toolHref('project-skills'),hit}));
         lctx.window.SkillManagerDomain={api:async()=>[],post:async()=>{},batchPlan:async()=>{}};
         lctx.window.SkillsV2Model={};
         vm.createContext(lctx);
-        for(const file of ['state.js','lazy.js']) vm.runInContext(fs.readFileSync('skillsmgr/webui/'+file,'utf8'),lctx);
-        const lazy=lctx.window.Jackfield.lazy;
+        for(const file of ['state.js','lazy.js']) vm.runInContext(fs.readFileSync('sneck/webui/'+file,'utf8'),lctx);
+        const lazy=lctx.window.Sneck.lazy;
         const registered=[];
-        lctx.window.Jackfield.install({component:(name)=>registered.push(name)});
+        lctx.window.Sneck.install({component:(name)=>registered.push(name)});
         return {scripts:lazy.scripts,components:lazy.components,registered};
         """)
         self.assertEqual(out["scripts"].get("screen-project-skills.js"), ["jf-project-skills-screen"])

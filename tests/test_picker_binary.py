@@ -1264,7 +1264,7 @@ class PickerBinaryTests(unittest.TestCase):
     # -- frontmatter comparison with the Python parser ---------------------
 
     def test_frontmatter_corpus_matches_python_parser(self) -> None:
-        from skillsmgr.frontmatter import FrontmatterError, parse_frontmatter
+        from sneck.frontmatter import FrontmatterError, parse_frontmatter
 
         def python_expected(text: str, label: str = "") -> tuple[bool, str | None]:
             # Plain multi-line scalars: Sneck's Python parser rejects these

@@ -1,6 +1,6 @@
 # Roadmap
 
-Public direction for Jackfield (formerly Skills Manager). Items move from Proposed → Accepted → Building → Shipped. Anything touching the [locked constraints](README.md#contributing) needs maintainer approval first. The dated competitive/product/business rationale and implementation-ready proposal live in [docs/14-competitive-product-business-strategy-2026-09-15.md](docs/14-competitive-product-business-strategy-2026-09-15.md) and [docs/15-product-ux-delivery-plan-2026-09-15.md](docs/15-product-ux-delivery-plan-2026-09-15.md); neither marks a proposal shipped.
+Public direction for Sneck (formerly Jackfield and Skills Manager). Items move from Proposed → Accepted → Building → Shipped. Anything touching the [locked constraints](README.md#contributing) needs maintainer approval first. The dated competitive/product/business rationale and implementation-ready proposal live in [docs/14-competitive-product-business-strategy-2026-09-15.md](docs/14-competitive-product-business-strategy-2026-09-15.md) and [docs/15-product-ux-delivery-plan-2026-09-15.md](docs/15-product-ux-delivery-plan-2026-09-15.md); neither marks a proposal shipped.
 
 ## Next (v1.1)
 
@@ -48,7 +48,7 @@ annex) govern these — verdict first, then the roadmap line. ZIP import is
 shipped; the remaining lines below are future or rejected directions:
 
 - [x] **Optional desktop window** (2026-09-11, issue #9): the bundled `pywebview` direction stays rejected; the allowed artefact ships as `desktop_launcher.py` — unbundled, loopback-only, zero new dependencies, opening the existing UI in a Chromium `--app=` window with a browser fallback (`tests/test_desktop_launcher_contracts.py`).
-- [x] **Effective-resolution diagnostic** (shipped 2026-09-11, issue #12): read-only `doctor --explain CONSUMER [--project DIR] [--skill NAME]` and `GET /api/doctor?explain=…` derive the winning instance per consumer from cited per-consumer rules, report shadowed/also-loads/skipped instances, and return `unknown-consumer`/`undocumented-precedence` instead of a guess. Derives at read time and persists nothing; `effective_state` stays `unresolved` (`skillsmgr/effective.py`).
+- [x] **Effective-resolution diagnostic** (shipped 2026-09-11, issue #12): read-only `doctor --explain CONSUMER [--project DIR] [--skill NAME]` and `GET /api/doctor?explain=…` derive the winning instance per consumer from cited per-consumer rules, report shadowed/also-loads/skipped instances, and return `unknown-consumer`/`undocumented-precedence` instead of a guess. Derives at read time and persists nothing; `effective_state` stays `unresolved` (`sneck/effective.py`).
 - [x] **Registry bridge** (shipped 2026-09-16): the existing `install`/`POST /api/install` surfaces now browse, search, and list the skills.sh catalog, and fetch a bounded text snapshot after explicit trust confirmation. Requests enforce the skills.sh HTTPS host, optional OIDC bearer auth, private auth-isolated cache, stale-cache opt-in, response/path/resource limits, upstream-compatible hash comparison, atomic materialization, and credential-free per-skill provenance sidecars. The offline `--preview` contract remains unchanged. See @docs/ADR-003-registry-bridge-and-eval-harness.md and @docs/ADR-005-registry-network-and-provenance.md; no new command, Store method, schema, dependency, or bind.
 - [ ] **Eval harness** — verdict: ADVISORY-ONLY stays, file-based, never blocking. File contract shipped 2026-09-10: `evals/evals.json` cases with deterministic assertions, `validate --evals` / `--evals-run` and `POST /api/validate {evals|runs}`, recording `outputs/`, `grading.json`, `timing.json`, and a per-iteration `benchmark.json` with the `with_skill` − `without_skill` delta. Still open: any provider abstraction, credentials, isolation model, or runtime backend (issue #4, @docs/ADR-003-registry-bridge-and-eval-harness.md).
 - [x] **VS Code extension** — verdict: separate-repo spike, no backend changes here (2026-09-11). Backend sufficiency is pinned by `tests/test_web_client_contracts.py` and the client contract is documented in `docs/08-web-ui.md`; the extension itself lives in its own repo. Two integration limits found while probing are filed as issue #14.
@@ -65,7 +65,7 @@ shipped; the remaining lines below are future or rejected directions:
   and recovery improvements. Publishing still runs through the release
   workflow after a matching version tag.
   [PyPI files and provenance](https://pypi.org/project/skill-control-plane/1.0.2/#files)
-  [GitHub release](https://github.com/udayvarmora07/jackfield/releases/tag/v1.0.2)
+  [GitHub release](https://github.com/udayvarmora07/sneck/releases/tag/v1.0.2)
 
 - **`v1.0.1` published successfully (2026-09-10).** The existing release
   workflow built and verified the exact `skill_control_plane-1.0.1` wheel and

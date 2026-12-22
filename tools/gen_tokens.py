@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "design" / "tokens.json"
-OUTPUT = ROOT / "skillsmgr" / "webui" / "tokens.css"
+OUTPUT = ROOT / "sneck" / "webui" / "tokens.css"
 
 # The vendored IBM Plex subsets use the same Unicode ranges for both families.
 SUBSETS = {

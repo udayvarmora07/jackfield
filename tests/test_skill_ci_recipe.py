@@ -55,7 +55,7 @@ class SkillCiRecipeTests(unittest.TestCase):
                     "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"})
         return env
 
-    def _run(self, mgr: str = f"{sys.executable} -m skillsmgr") -> subprocess.CompletedProcess:
+    def _run(self, mgr: str = f"{sys.executable} -m sneck") -> subprocess.CompletedProcess:
         return subprocess.run(
             ["bash", str(self.script), str(self.skills)],
             env=self._env(mgr), cwd=str(self.base), capture_output=True, text=True, timeout=120,
@@ -93,7 +93,7 @@ class SkillCiRecipeTests(unittest.TestCase):
     def test_the_command_is_not_glob_expanded(self):
         self._skill("alpha")
         (self.base / "decoy-file").write_text("", encoding="utf-8")
-        result = self._run(f"{sys.executable} -m skillsmgr --color decoy*")
+        result = self._run(f"{sys.executable} -m sneck --color decoy*")
         # Unquoted expansion would have turned decoy* into decoy-file; the
         # literal word reaches the CLI, which rejects it as a usage error.
         self.assertNotEqual(result.returncode, 0)

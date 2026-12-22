@@ -1,4 +1,4 @@
-"""Contract checks for the opt-in skills-manager management skill example."""
+"""Contract checks for the opt-in Sneck management skill example."""
 
 import contextlib
 import io
@@ -11,13 +11,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import cli
+from sneck import cli
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 #: The example ships inside the package (audit A8), so it lives under
-#: `skillsmgr/examples/` rather than a repository-only `examples/` directory.
-EXAMPLE = REPO_ROOT / "skillsmgr/examples/sneck-management/SKILL.md"
+#: `sneck/examples/` rather than a repository-only `examples/` directory.
+EXAMPLE = REPO_ROOT / "sneck/examples/sneck-management/SKILL.md"
 
 
 class ManagementSkillExampleTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class ManagementSkillExampleTests(unittest.TestCase):
         self.assertEqual((code, err), (cli.EXIT_OK, ""))
         self.assertIn("resolution", json.loads(out))
 
-        with mock.patch("skillsmgr.cli_handlers.subprocess.run") as runner:
+        with mock.patch("sneck.cli_handlers.subprocess.run") as runner:
             code, out, err = self.invoke([
                 "install", "owner/repo", "--scope", "global", "--dry-run", "--json",
             ])
@@ -153,7 +153,7 @@ class ManagementSkillExampleTests(unittest.TestCase):
         self.assertIn("target_path is required", err)
         self.assertNotIn("Traceback", err)
 
-        with mock.patch("skillsmgr.scopes.scan_scope", side_effect=OSError("root unavailable")):
+        with mock.patch("sneck.scopes.scan_scope", side_effect=OSError("root unavailable")):
             code, _, err = self.invoke([
                 "update", "preview", "demo", "--from", str(candidate),
                 "--scope", "agents", "--json",

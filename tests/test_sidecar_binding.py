@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import atomic_io, hygiene, registry, sidecar_binding
-from skillsmgr.source_lock import (
+from sneck import context
+from sneck import atomic_io, hygiene, registry, sidecar_binding
+from sneck.source_lock import (
     SourceLockError,
     local_manifest,
     commit_local_update,
@@ -163,7 +163,7 @@ class SidecarBindingTests(unittest.TestCase):
     def test_recording_failure_leaves_no_provenance_sidecar(self) -> None:
         skill = self._skill()
         with mock.patch(
-            "skillsmgr.sidecar_binding.record_binding", side_effect=OSError("disk full")
+            "sneck.sidecar_binding.record_binding", side_effect=OSError("disk full")
         ):
             with self.assertRaises(registry.RegistryError):
                 registry.write_provenance(skill, _provenance())
@@ -205,7 +205,7 @@ class SidecarBindingTests(unittest.TestCase):
         The genuine, recorded lock is put back on disk *after* the forged one
         has been read and validated, which is the window a second read opens.
         """
-        from skillsmgr import source_lock as module
+        from sneck import source_lock as module
 
         skill = self._skill()
         write_source_lock(skill, _lock_record(skill))
@@ -230,7 +230,7 @@ class SidecarBindingTests(unittest.TestCase):
     def test_recording_failure_leaves_no_source_lock_sidecar(self) -> None:
         skill = self._skill()
         with mock.patch(
-            "skillsmgr.sidecar_binding.record_binding", side_effect=OSError("disk full")
+            "sneck.sidecar_binding.record_binding", side_effect=OSError("disk full")
         ):
             with self.assertRaises(SourceLockError):
                 write_source_lock(skill, _lock_record(skill))
@@ -259,7 +259,7 @@ class SidecarBindingTests(unittest.TestCase):
         return current, candidate, kwargs
 
     def test_update_preserves_binding_on_failures(self):
-        from skillsmgr import source_lock as module
+        from sneck import source_lock as module
 
         for failure in ("collision", "swap", "binding"):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory(dir=self.tmp) as temp:
@@ -293,7 +293,7 @@ class SidecarBindingTests(unittest.TestCase):
                 self.assertTrue(source_lock_status(current)["trusted"])
 
     def test_failed_binding_rollback_preserves_original_record_for_recovery(self):
-        from skillsmgr import source_lock as module
+        from sneck import source_lock as module
 
         current, candidate, kwargs = self._update_fixture()
         binding = sidecar_binding.record_path(current, LOCK)
@@ -324,7 +324,7 @@ class SidecarBindingTests(unittest.TestCase):
         self.assertEqual((current / "SKILL.md").read_bytes(), old_document)
 
     def test_failed_tree_rollback_preserves_tree_and_binding_evidence(self):
-        from skillsmgr import source_lock as module
+        from sneck import source_lock as module
 
         current, candidate, kwargs = self._update_fixture()
         binding = sidecar_binding.record_path(current, LOCK)

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from skillsmgr import hygiene_plugins, loader
+from sneck import hygiene_plugins, loader
 
 
 class PluginInvocationAdvisoryTests(unittest.TestCase):

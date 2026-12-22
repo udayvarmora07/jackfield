@@ -1,7 +1,7 @@
 # Gitleaks configuration for the CI security-fast job.
 # Each allowlist entry names one reviewed fake value and the test that uses it.
 # Do not allowlist by path. Rotate a real secret; never allowlist it.
-title = "jackfield gitleaks"
+title = "sneck gitleaks"
 
 [extend]
 useDefault = true

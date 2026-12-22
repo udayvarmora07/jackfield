@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_edit, ai_hunks, context, source_update
-from skillsmgr.sidecar_binding import PROVENANCE_FILENAME
-from skillsmgr.store import Store
+from sneck import ai, ai_edit, ai_hunks, context, source_update
+from sneck.sidecar_binding import PROVENANCE_FILENAME
+from sneck.store import Store
 
 
 @unittest.skipUnless(os.name == 'posix' and getattr(os, 'O_NOFOLLOW', 0)

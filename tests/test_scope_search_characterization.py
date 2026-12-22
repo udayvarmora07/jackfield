@@ -20,8 +20,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import cli, context, doctor, inventory, scopes
-from skillsmgr.store import Store
+from sneck import cli, context, doctor, inventory, scopes
+from sneck.store import Store
 from smoke_fixtures import start_server, stop_server
 
 

@@ -20,7 +20,7 @@ import check_package_data
 from tools import sbom
 
 ROOT = Path(__file__).resolve().parent.parent
-_STEM = "skill_control_plane-9.8.7"
+_STEM = "sneck-9.8.7"
 _FONT = sbom.FONTS + "IBMPlexSans-400-latin.woff2"
 _OFL = sbom.FONTS + "OFL-IBM-Plex.txt"
 
@@ -37,7 +37,7 @@ def _write_dist(dist: Path, wheel_files: dict[str, bytes],
                 sdist_files: dict[str, bytes] | None = None) -> None:
     dist.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(dist / f"{_STEM}-py3-none-any.whl", "w") as wheel:
-        wheel.writestr("skillsmgr/__init__.py", "")
+        wheel.writestr("sneck/__init__.py", "")
         for path, data in wheel_files.items():
             wheel.writestr(path, data)
     with tarfile.open(dist / f"{_STEM}.tar.gz", "w:gz") as sdist:
@@ -62,7 +62,7 @@ class ReleaseSbomTests(unittest.TestCase):
         self.assertEqual(bom["bomFormat"], "CycloneDX")
         self.assertEqual(bom["specVersion"], "1.6")
         package = bom["metadata"]["component"]
-        self.assertEqual(package["purl"], "pkg:pypi/skill-control-plane@9.8.7")
+        self.assertEqual(package["purl"], "pkg:pypi/sneck@9.8.7")
         comments = [ref["comment"] for ref in package["externalReferences"]]
         self.assertEqual(comments, [f"{_STEM}-py3-none-any.whl", f"{_STEM}.tar.gz"])
         by_ref = {c["bom-ref"]: c for c in bom["components"]}
@@ -78,7 +78,7 @@ class ReleaseSbomTests(unittest.TestCase):
         self.assertNotIn("timestamp", bom["metadata"])
 
     def test_the_lucide_version_is_the_one_the_web_ui_copied(self):
-        source = (ROOT / "skillsmgr/webui/ui-core.js").read_text(encoding="utf-8")
+        source = (ROOT / "sneck/webui/ui-core.js").read_text(encoding="utf-8")
         self.assertIn(f"Lucide {check_package_data.LUCIDE_VERSION} (ISC)", source)
 
     def test_every_vendored_file_the_package_ships_is_described(self):
@@ -136,7 +136,7 @@ class ReleaseSbomTests(unittest.TestCase):
 
     def test_requires_exactly_one_wheel_and_one_sdist(self):
         _write_dist(self.dist, _bundled_files())
-        (self.dist / "skill_control_plane-9.8.6-py3-none-any.whl").write_bytes(b"")
+        (self.dist / "sneck-9.8.6-py3-none-any.whl").write_bytes(b"")
         with self.assertRaisesRegex(sbom.SbomError, "exactly one wheel"):
             sbom.build_sbom(self.dist)
 

@@ -17,8 +17,8 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
-from skillsmgr.loader import load_skill, load_skill_index
-from skillsmgr.store import Store
+from sneck.loader import load_skill, load_skill_index
+from sneck.store import Store
 
 # Recorded from the original (pre-optimisation) store.py/loader.py.
 EXPECTED_REBUILD = json.loads(r"""{

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke test for the skillsmgr.webapp REST API against a temp data dir.
+"""Smoke test for the sneck.webapp REST API against a temp data dir.
 
 Starts WebAppServer on an ephemeral port and exercises every endpoint
 the web UI uses. Run: python3 smoke_web.py
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from smoke_fixtures import cleanup_store, make_store, start_server, stop_server
 
-tmp, store = make_store("skillsmgr-web-")
+tmp, store = make_store("sneck-web-")
 server, thread = start_server(store)
 try:
     base = server.url
@@ -123,7 +123,7 @@ try:
     print("== export/import archive ==")
     status, blob = req("GET", "/api/export")
     assert status == 200 and blob[:2] == b"\x1f\x8b"  # gzip magic
-    tmp2, store2 = make_store("skillsmgr-web2-")
+    tmp2, store2 = make_store("sneck-web2-")
     server2, t2 = start_server(store2)
     try:
         r = Request(

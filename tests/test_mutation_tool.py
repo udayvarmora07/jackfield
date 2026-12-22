@@ -39,9 +39,9 @@ if command == "export-cicd-stats":
         {"killed": 7, "survived": 2, "total": 10, "no_tests": 1, "skipped": 0,
          "suspicious": 0, "timeout": 0, "segfault": 0}))
 if command == "results":
-    print("    skillsmgr.path_safety.x_a__mutmut_1: survived")
-    print("    skillsmgr.path_safety.x_b__mutmut_3: no tests")
-    print("    skillsmgr.path_safety.x_c__mutmut_2: survived")
+    print("    sneck.path_safety.x_a__mutmut_1: survived")
+    print("    sneck.path_safety.x_b__mutmut_3: no tests")
+    print("    sneck.path_safety.x_c__mutmut_2: survived")
 """
 
 
@@ -51,7 +51,7 @@ class MutationToolTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         base = Path(self._tmp.name)
         self.repo = base / "repo"
-        for name in ("skillsmgr/__init__.py", "skillsmgr/path_safety.py", "tests/test_x.py",
+        for name in ("sneck/__init__.py", "sneck/path_safety.py", "tests/test_x.py",
                      "docs/a.md", "check_docs.py"):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / name).write_text("# fixture\n", encoding="utf-8")
@@ -87,19 +87,19 @@ class MutationToolTests(unittest.TestCase):
         self.assertTrue(report["finished"])
         self.assertEqual(report["stats"]["killed"], 7)
         self.assertEqual(report["stats"]["survived"], 2)
-        self.assertEqual(report["survivors"], ["skillsmgr.path_safety.x_a__mutmut_1",
-                                               "skillsmgr.path_safety.x_c__mutmut_2"])
-        self.assertIn("only_mutate=skillsmgr/path_safety.py", seen["config"])
+        self.assertEqual(report["survivors"], ["sneck.path_safety.x_a__mutmut_1",
+                                               "sneck.path_safety.x_c__mutmut_2"])
+        self.assertIn("only_mutate=sneck/path_safety.py", seen["config"])
         self.assertIn("  docs\n", seen["config"])
         self.assertIn("  check_docs.py\n", seen["config"])
-        self.assertNotIn("  skillsmgr\n", seen["config"])
+        self.assertNotIn("  sneck\n", seen["config"])
         if os.name == "posix":
             self.assertEqual(seen["tmpdir_mode"], 0o700)
         self.assertFalse((self.repo / "setup.cfg").exists())
         self.assertFalse((self.repo / "mutants").exists())
         text = mutation.summary(report)
         self.assertIn("Killed 7 of 9 tested mutants (77.8%)", text)
-        self.assertIn("- `skillsmgr.path_safety.x_c__mutmut_2`", text)
+        self.assertIn("- `sneck.path_safety.x_c__mutmut_2`", text)
         self.assertNotIn("time limit", text)
 
     @unittest.skipUnless(os.name == "posix", "process-group kill is exercised on POSIX")

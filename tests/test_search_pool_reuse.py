@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, document_cache, scopes
-from skillsmgr.store import Store
+from sneck import context, document_cache, scopes
+from sneck.store import Store
 
 
 class SearchPoolReuseTests(unittest.TestCase):

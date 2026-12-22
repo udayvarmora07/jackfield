@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_profiles, context
-from skillsmgr.store import Store
+from sneck import ai, ai_profiles, context
+from sneck.store import Store
 
 
 class ProfileProvider(http.server.BaseHTTPRequestHandler):
@@ -193,7 +193,7 @@ class ProfileTests(unittest.TestCase):
     def test_http_server_managed_roots_are_enforced(self):
         import urllib.error
         import urllib.request
-        from skillsmgr.webapp import WebAppServer
+        from sneck.webapp import WebAppServer
         with tempfile.TemporaryDirectory() as other:
             server = WebAppServer(self.store, port=0, extra_allowed_roots=[other])
             thread = threading.Thread(target=server.serve_forever, daemon=True)

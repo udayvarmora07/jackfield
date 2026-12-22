@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Hurl HTTP contracts against an isolated, disposable Jackfield."""
+"""Run Hurl HTTP contracts against an isolated, disposable Sneck."""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 
 from smoke_fixtures import start_server_thread, stop_server  # noqa: E402
-from skillsmgr import paths  # noqa: E402
-from skillsmgr.launcher_security import trusted_executable  # noqa: E402
-from skillsmgr.store import Store  # noqa: E402
-from skillsmgr.webapp import WebAppServer  # noqa: E402
+from sneck import paths  # noqa: E402
+from sneck.launcher_security import trusted_executable  # noqa: E402
+from sneck.store import Store  # noqa: E402
+from sneck.webapp import WebAppServer  # noqa: E402
 
 
 def _seed_project(project: Path) -> None:
@@ -78,7 +78,7 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=True)
     evidence = Path(tempfile.mkdtemp(prefix="http-", dir=output))
     report = evidence / "junit.xml"
-    with tempfile.TemporaryDirectory(prefix="skillsmgr-http-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sneck-http-") as temporary:
         result = _exercise(Path(executable).resolve(), Path(os.path.realpath(temporary)), report)
     if not report.is_file():
         print("Hurl did not produce a JUnit report.", file=sys.stderr)

@@ -30,10 +30,10 @@ os.environ["XDG_DATA_HOME"] = str(root / "xdg")
 os.environ["XDG_CONFIG_HOME"] = str(root / "xdg-config")
 os.environ["CODEX_HOME"] = str(root / "home" / ".codex")
 os.chdir(root / "cwd")
-import skillsmgr
-assert Path(skillsmgr.__file__).resolve().is_relative_to(tree.resolve()), (skillsmgr.__file__, tree)
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+import sneck
+assert Path(sneck.__file__).resolve().is_relative_to(tree.resolve()), (sneck.__file__, tree)
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 store = Store(data_dir=str(root / "data"))
 store.init_db()
 store.resync()
@@ -92,7 +92,7 @@ async function main() {
           const { child, port } = await startServer(tree, root);
           const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
           await context.addInitScript(() => {
-            try { localStorage.setItem("jackfield-first-table", "yes"); } catch { /* storage unavailable */ }
+            try { localStorage.setItem("sneck-first-table", "yes"); } catch { /* storage unavailable */ }
           });
           const page = await context.newPage();
           try {

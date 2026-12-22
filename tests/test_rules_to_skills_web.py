@@ -12,9 +12,9 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import tracking
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import tracking
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 STEPS = ''.join(f'{n}. Run step {n} of the release and read what it prints.\n' for n in range(1, 10))
 TEXT = '# Rules\nNever commit secrets.\n\n## Release\n' + STEPS

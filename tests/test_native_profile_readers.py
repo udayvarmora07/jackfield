@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.native_state import observe_native_state
+from sneck.native_state import observe_native_state
 
 
 class NativeProfileReaders(unittest.TestCase):

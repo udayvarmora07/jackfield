@@ -15,10 +15,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import (
+from sneck import (
     native_profiles, pause_all, problem_skill, project_plans, project_sets, skill_recovery)
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 from tests.test_problem_skill import Crash, ProblemCase
 
 SETTINGS = {'claude-code': '.claude/settings.local.json', 'gemini': '.gemini/settings.json',
@@ -909,7 +909,7 @@ class ModuleBoundaryTests(unittest.TestCase):
     def test_the_module_adds_no_store_method_or_cli_command(self):
         self.assertTrue(hasattr(pause_all, 'get_state'))
         self.assertFalse(hasattr(Store, 'pause_all'))
-        from skillsmgr import cli_parser
+        from sneck import cli_parser
         source = Path(cli_parser.__file__).read_text(encoding='utf-8')
         self.assertNotIn('pause', source.lower())
 

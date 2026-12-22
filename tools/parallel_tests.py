@@ -194,7 +194,7 @@ def main(argv=None):
     if not args.timeout > 0:
         parser.error("--timeout must be positive")
     failed = False
-    with tempfile.TemporaryDirectory(prefix="jackfield-shards-") as base:
+    with tempfile.TemporaryDirectory(prefix="sneck-shards-") as base:
         for python in args.python or [sys.executable]:
             try:
                 ok, count, seconds = run_interpreter(python, args.shards, base, args.timeout)

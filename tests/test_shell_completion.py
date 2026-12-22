@@ -12,11 +12,11 @@ import os
 import unittest
 from unittest import mock
 
-from skillsmgr import scopes
-from skillsmgr.cli import build_parser
+from sneck import scopes
+from sneck.cli import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / "skillsmgr" / "completions"
+SCRIPTS = ROOT / "sneck" / "completions"
 
 
 def grammar(parser, path=""):
@@ -39,7 +39,7 @@ def grammar(parser, path=""):
 class ShellCompletionTests(unittest.TestCase):
     def test_both_static_grammars_match_all_parser_paths(self):
         expected = {path: (words, values) for path, words, values in grammar(build_parser())}
-        for filename in ("skills-mgr.bash", "_skills-mgr"):
+        for filename in ("sneck.bash", "_sneck"):
             text = (SCRIPTS / filename).read_text()
             rows = re.findall(r"^        '([^']*)'\) candidates='([^']*)'; value_options='([^']*)' ;;$", text, re.M)
             actual = {path: (set(words.split()), set(values.split())) for path, words, values in rows}
@@ -74,23 +74,23 @@ class ShellCompletionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             marker = Path(temp) / "executed"
             code = r'''source "$1"
-COMP_WORDS=(skills-mgr trash ""); COMP_CWORD=2; _skills_mgr_complete
+COMP_WORDS=(sneck trash ""); COMP_CWORD=2; _sneck_complete
 printf '%s\n' "${COMPREPLY[@]}"
-COMP_WORDS=(skills-mgr list --scope ""); COMP_CWORD=3; _skills_mgr_complete
+COMP_WORDS=(sneck list --scope ""); COMP_CWORD=3; _sneck_complete
 printf 'scope:%s\n' "${COMPREPLY[@]}"
-COMP_WORDS=(skills-mgr install --scope ""); COMP_CWORD=3; _skills_mgr_complete
+COMP_WORDS=(sneck install --scope ""); COMP_CWORD=3; _sneck_complete
 printf 'install:%s\n' "${COMPREPLY[@]}"
-COMP_WORDS=(skills-mgr sync --to ""); COMP_CWORD=3; _skills_mgr_complete
+COMP_WORDS=(sneck sync --to ""); COMP_CWORD=3; _sneck_complete
 printf 'target:%s\n' "${COMPREPLY[@]}"
-COMP_WORDS=(skills-mgr install --runner ""); COMP_CWORD=3; _skills_mgr_complete
+COMP_WORDS=(sneck install --runner ""); COMP_CWORD=3; _sneck_complete
 printf 'runner:%s\n' "${COMPREPLY[@]}"
-COMP_WORDS=(skills-mgr install --view ""); COMP_CWORD=3; _skills_mgr_complete
+COMP_WORDS=(sneck install --view ""); COMP_CWORD=3; _sneck_complete
 printf 'view:%s\n' "${COMPREPLY[@]}"
-COMP_WORDS=(skills-mgr "$(touch "$2")"); COMP_CWORD=1; _skills_mgr_complete
+COMP_WORDS=(sneck "$(touch "$2")"); COMP_CWORD=1; _sneck_complete
 '''
             # Build the malicious word without the shell parsing it as syntax.
             code = code.replace('"$(touch "$2")"', "'$(touch ' \"$2\" ')'")
-            result = subprocess.run(["bash", "-c", code, "bash", str(SCRIPTS / "skills-mgr.bash"), str(marker)], capture_output=True, text=True, check=True)
+            result = subprocess.run(["bash", "-c", code, "bash", str(SCRIPTS / "sneck.bash"), str(marker)], capture_output=True, text=True, check=True)
             self.assertIn("restore", result.stdout.splitlines())
             self.assertIn("scope:agents", result.stdout.splitlines())
             self.assertIn("scope:project-gemini", result.stdout.splitlines())
@@ -111,11 +111,11 @@ expected_shell_path=$PATH
 compdef() { :; }
 compadd() { [[ $PATH == "$expected_shell_path" ]]; shift; printf '%s\n' "$@"; }
 source "$1"
-words=(skills-mgr trash ''); CURRENT=3; _skills_mgr_complete
-words=(skills-mgr list --scope ''); CURRENT=4; _skills_mgr_complete
-words=(skills-mgr '$(touch '"$2"')'); CURRENT=2; _skills_mgr_complete
+words=(sneck trash ''); CURRENT=3; _sneck_complete
+words=(sneck list --scope ''); CURRENT=4; _sneck_complete
+words=(sneck '$(touch '"$2"')'); CURRENT=2; _sneck_complete
 '''
-            result = subprocess.run(["zsh", "-c", code, "zsh", str(SCRIPTS / "_skills-mgr"), str(marker)], capture_output=True, text=True, check=True)
+            result = subprocess.run(["zsh", "-c", code, "zsh", str(SCRIPTS / "_sneck"), str(marker)], capture_output=True, text=True, check=True)
             self.assertIn("restore", result.stdout.splitlines())
             self.assertIn("agents", result.stdout.splitlines())
             self.assertIn("project-gemini", result.stdout.splitlines())
@@ -124,5 +124,5 @@ words=(skills-mgr '$(touch '"$2"')'); CURRENT=2; _skills_mgr_complete
 
     def test_scripts_never_shadow_the_zsh_path_array(self):
         # Guards hosts without zsh; `local path` there empties PATH.
-        for name in ("skills-mgr.bash", "_skills-mgr"):
+        for name in ("sneck.bash", "_sneck"):
             self.assertNotRegex((SCRIPTS / name).read_text(), r"\blocal\s+path=")

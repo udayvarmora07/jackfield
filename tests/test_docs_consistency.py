@@ -24,7 +24,7 @@ class DocumentationConsistencyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "guide.md").write_text("# Install it\n", encoding="utf-8")
-            base = "https://github.com/udayvarmora07/jackfield/blob/main/"
+            base = "https://github.com/udayvarmora07/sneck/blob/main/"
             (root / "README.md").write_text(
                 '# Getting started\n[Jump](#getting-started)\n'
                 f'[Guide]({base}guide.md#install-it)\n'
@@ -134,8 +134,8 @@ class DocumentationConsistencyTests(unittest.TestCase):
     def test_documented_store_symbol_must_exist(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "skillsmgr").mkdir()
-            (root / "skillsmgr" / "store.py").write_text(
+            (root / "sneck").mkdir()
+            (root / "sneck" / "store.py").write_text(
                 "class Store:\n    def list(self):\n        return []\n", encoding="utf-8"
             )
             (root / "docs").mkdir()
@@ -149,8 +149,8 @@ class DocumentationConsistencyTests(unittest.TestCase):
     def test_documented_store_class_constant_resolves(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "skillsmgr").mkdir()
-            (root / "skillsmgr" / "store.py").write_text(
+            (root / "sneck").mkdir()
+            (root / "sneck" / "store.py").write_text(
                 "class Store:\n"
                 "    _OBSERVED_KEYS = (\"content_hash\",)\n"
                 "    _ANNOTATED: dict = {}\n"
@@ -172,8 +172,8 @@ class DocumentationConsistencyTests(unittest.TestCase):
     def test_repository_file_named_like_a_module_is_a_path_not_a_symbol(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "skillsmgr").mkdir()
-            (root / "skillsmgr" / "install.py").write_text("def run_install():\n    pass\n", encoding="utf-8")
+            (root / "sneck").mkdir()
+            (root / "sneck" / "install.py").write_text("def run_install():\n    pass\n", encoding="utf-8")
             (root / "install.sh").write_text("#!/bin/sh\n", encoding="utf-8")
             (root / "docs").mkdir()
             (root / "docs" / "04-store-api.md").write_text(
@@ -193,8 +193,8 @@ class DocumentationConsistencyTests(unittest.TestCase):
     def test_source_and_project_versions_must_align(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "skillsmgr").mkdir()
-            (root / "skillsmgr" / "__init__.py").write_text(
+            (root / "sneck").mkdir()
+            (root / "sneck" / "__init__.py").write_text(
                 '__version__ = "1.2.0"\n', encoding="utf-8"
             )
             (root / "pyproject.toml").write_text(
@@ -203,13 +203,13 @@ class DocumentationConsistencyTests(unittest.TestCase):
             errors = check_docs.check_version_alignment(root)
         self.assertEqual(
             errors,
-            ["version mismatch: skillsmgr.__version__='1.2.0', pyproject project.version='1.1.0'"],
+            ["version mismatch: sneck.__version__='1.2.0', pyproject project.version='1.1.0'"],
         )
 
     def _root(self, directory, *, docs=(), files=()):
         root = Path(directory)
         (root / "docs").mkdir(exist_ok=True)
-        (root / "skillsmgr").mkdir(exist_ok=True)
+        (root / "sneck").mkdir(exist_ok=True)
         for rel, text in docs:
             path = root / "docs" / rel
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -252,7 +252,7 @@ class DocumentationConsistencyTests(unittest.TestCase):
     def test_a_rest_route_implemented_but_undocumented_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self._root(directory)
-            (root / "skillsmgr" / "webapp.py").write_text(
+            (root / "sneck" / "webapp.py").write_text(
                 'if parts == ["api", "skills"]:\n    pass\n'
                 'if parts == ["api", "tokens"]:\n    pass\n', encoding="utf-8")
             (root / "docs" / "08-web-ui.md").write_text(
@@ -263,7 +263,7 @@ class DocumentationConsistencyTests(unittest.TestCase):
     def test_a_documented_rest_route_that_is_not_implemented_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self._root(directory)
-            (root / "skillsmgr" / "webapp.py").write_text(
+            (root / "sneck" / "webapp.py").write_text(
                 'if parts == ["api", "skills"]:\n    pass\n', encoding="utf-8")
             (root / "docs" / "08-web-ui.md").write_text(
                 "| GET | `/api/skills` |\n| GET | `/api/stats-bogus` |\n", encoding="utf-8")
@@ -273,7 +273,7 @@ class DocumentationConsistencyTests(unittest.TestCase):
     def test_a_store_method_documented_but_not_implemented_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self._root(directory)
-            (root / "skillsmgr" / "store.py").write_text(
+            (root / "sneck" / "store.py").write_text(
                 "class Store:\n    def resync(self):\n        return {}\n", encoding="utf-8")
             (root / "docs" / "04-store-api.md").write_text(
                 "## Public methods\n\n- `resync(self) -> dict`\n- `db_resync(self) -> dict`\n"
@@ -284,7 +284,7 @@ class DocumentationConsistencyTests(unittest.TestCase):
     def test_a_cli_command_without_a_heading_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self._root(directory)
-            (root / "skillsmgr" / "cli_parser.py").write_text(
+            (root / "sneck" / "cli_parser.py").write_text(
                 "def build_parser(commands):\n"
                 "    sub = parser.add_subparsers()\n"
                 "    sub.add_parser('list', aliases=['ls'])\n"
@@ -299,8 +299,8 @@ class DocumentationConsistencyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = self._root(directory, docs=[("SESSION-CONTEXT.md",
                 "# S\n\n## File inventory (build-relevant)\n\n```text\n"
-                "skillsmgr/\n  real.py\n  gone.py\n```\n")])
-            (root / "skillsmgr" / "real.py").write_text("x = 1\n", encoding="utf-8")
+                "sneck/\n  real.py\n  gone.py\n```\n")])
+            (root / "sneck" / "real.py").write_text("x = 1\n", encoding="utf-8")
             errors = check_docs.check_surface_parity(root)
         self.assertIn("docs/SESSION-CONTEXT.md: inventory lists missing file gone.py", errors)
 

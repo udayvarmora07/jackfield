@@ -11,9 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import webapp
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import webapp
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 from smoke_fixtures import start_server_thread
 
 

@@ -8,8 +8,8 @@ An exemption that is no longer needed fails too, so the lists stay honest.
 import unittest
 from pathlib import Path
 
-from skillsmgr import agents, effective, key_support, native_profiles, usage
-from skillsmgr.errors import StoreError
+from sneck import agents, effective, key_support, native_profiles, usage
+from sneck.errors import StoreError
 
 SHARED_ROOT_ONLY = {"amp", "cline", "copilot", "devin", "kiro", "roo", "zed"}
 

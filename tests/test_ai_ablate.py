@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_ablate, context, source_update, trial_stats, ai_runs, ai_trials
-from skillsmgr.store import Store
+from sneck import ai, ai_ablate, context, source_update, trial_stats, ai_runs, ai_trials
+from sneck.store import Store
 
 _CONFIG = {'provider': 'custom', 'label': 'Fake', 'model': 'primary-model', 'local': True,
            'base_url': 'http://127.0.0.1:9/v1', 'max_run_tokens': 10 ** 9, 'max_day_tokens': 10 ** 9}
@@ -344,7 +344,7 @@ class AblateCliTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def invoke(self, *flags):
-        from skillsmgr import cli
+        from sneck import cli
         out, err = self.io.StringIO(), self.io.StringIO()
         with self.contextlib.redirect_stdout(out), self.contextlib.redirect_stderr(err):
             code = cli.main(['--data-dir', str(self.base), 'ai', 'ablate', 'magic', *flags])

@@ -6,13 +6,22 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Changed
 
+- **The PyPI package is now `sneck`** (releases up to 1.0.2 are `skill-control-plane`). The installers remove
+  an old `skill-control-plane` install before or while putting `sneck` in place, so the two never share commands.
+  With pip or pipx by hand, run `pip uninstall skill-control-plane` (or `pipx uninstall skill-control-plane`)
+  first. A new installer setup uses `~/.local/share/sneck-app` (`%LOCALAPPDATA%\sneck-app` on Windows); an
+  existing `skill-control-plane` installer folder is reused.
+- **The Python import package is now `sneck`.** Use `python3 -m sneck`. `python3 -m skillsmgr` no longer exists,
+  so scripts that call it need this one-word change. The commands `sneck`, `jackfield` and `skills-mgr` all work.
+- Browser preferences move to `sneck-*` storage keys the first time the page loads.
+- Project links point to `github.com/udayvarmora07/sneck`.
 - The project is now called Sneck. The command is `sneck`; `jackfield` and `skills-mgr` still work. A new
   library goes in `~/.local/share/sneck`; an existing `jackfield` or `skills-manager` library stays where it is.
   `SNECK_DATA`, `SNECK_AI_ENV_KEY_ENDPOINT` and `SNECK_REGISTRY_TOKEN` are read first, then the `JACKFIELD_*`
   and `SKILLS_MANAGER_*` names. Backups made under any earlier name still import.
 - New logo and blue in the web UI, in light and dark. Error boxes and issue notes no longer have a coloured
   stripe down one side; they start with the word Problem or Check.
-- The bundled management skill is now `skillsmgr/examples/sneck-management/`.
+- The bundled management skill is now `sneck/examples/sneck-management/`.
 - Each agent now shows its maker's own icon, and every other icon is a Lucide 1.91.0 icon (ISC; its notice ships
   with the package). Search shows a grid for a skill and a bolt for "Show all matches". The shortcuts dialog and
   the README say that agent names and logos belong to their owners and that Sneck is not made or endorsed by them.
@@ -226,7 +235,9 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   CLI and on the web UI Quality screen, and the What to track form no longer
   mentions the Sync map.
 
-- **Skills Manager is now Jackfield.** The command is `jackfield`; `skills-mgr`
+- **Skills Manager is now Jackfield.** (An earlier step in this same release: the
+  Sneck entries above replace the names, folders and package described here.)
+  The command is `jackfield`; `skills-mgr`
   stays as an alias. The web UI, docs and the shipped management skill
   (`jackfield-management`) use the new name, and the logo is the Jackfield
   field mark. New installs keep their library in `~/.local/share/jackfield`;

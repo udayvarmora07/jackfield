@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_features, ai_runs
+from sneck import ai, ai_features, ai_runs
 
 CONFIG = {"provider": "custom", "label": "Fake", "model": "m", "local": True,
           "base_url": "http://127.0.0.1:9/v1", "max_run_tokens": 10 ** 9, "max_day_tokens": 10 ** 9}

@@ -12,8 +12,8 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
-from skillsmgr.catalog import save_profile
-from skillsmgr.clock import iso
+from sneck.catalog import save_profile
+from sneck.clock import iso
 
 
 class LifecycleCliTests(unittest.TestCase):
@@ -35,7 +35,7 @@ class LifecycleCliTests(unittest.TestCase):
             environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
         output_flags = ["--json"] if json_output else []
         result = subprocess.run(
-            [sys.executable, "-m", "skillsmgr", "--data-dir", str(self.data_base),
+            [sys.executable, "-m", "sneck", "--data-dir", str(self.data_base),
              *map(str, args), *output_flags],
             text=True, capture_output=True, timeout=15, env=environment, cwd=cwd,
         )
@@ -339,7 +339,7 @@ class LifecycleCliTests(unittest.TestCase):
         self.assertEqual(report["skills"], selected["skills"])
 
     def test_candidates_do_not_claim_later_scopes_were_scanned_when_truncated(self):
-        from skillsmgr import cli, lifecycle, scopes
+        from sneck import cli, lifecycle, scopes
 
         self.data_base.mkdir(mode=0o700)
         self.data.mkdir(mode=0o700)
@@ -362,7 +362,7 @@ class LifecycleCliTests(unittest.TestCase):
         self.assertEqual(report["inventory"]["agents"]["status"], "not-scanned")
 
     def test_candidates_repeat_a_partial_scopes_scan_for_an_equivalent_alias(self):
-        from skillsmgr import lifecycle_inventory, scopes
+        from sneck import lifecycle_inventory, scopes
 
         root = self.project / "skills"
         root.mkdir()

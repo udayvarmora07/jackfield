@@ -8,15 +8,15 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parent.parent
-V2 = ROOT / "skillsmgr" / "webui"
+V2 = ROOT / "sneck" / "webui"
 HARNESS = r"""
 const fs=require('fs'),vm=require('vm');
-const loadJackfield=require('./tests/fixtures/load_jackfield.cjs');
+const loadSneck=require('./tests/fixtures/load_sneck.cjs');
 let calls=[],events=[],handler=async()=>({});
 const api=async(url,opts={})=>{calls.push({url,opts});return handler(url,opts)};
 class Form { constructor(){this.parts=[]} append(...part){this.parts.push(part)} }
 const components={};
-const ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api,enc:encodeURIComponent,esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),observeRecord:()=>({linkEscape:false})}},console,
+const ctx={components,window:{Sneck:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api,enc:encodeURIComponent,esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),observeRecord:()=>({linkEscape:false})}},console,
  localStorage:{getItem:()=>null,setItem:()=>{}},matchMedia:()=>({matches:false}),
  URLSearchParams,FormData:Form,confirm:()=>true,navigator:{clipboard:{writeText:async()=>{}},locks:{request:async(name,options,fn)=>fn()}},location:{hash:''},
  Vue:{createApp(def){ctx.appDef=def;return {component(){return this},mount(){}}},markRaw:v=>v}};
@@ -53,7 +53,7 @@ class ToolBehaviorTests(unittest.TestCase):
           const values={};ctx.window.localStorage={getItem:k=>values[k]??null,setItem:(k,v)=>values[k]=v};
           const h=mount(ctx.components['tool-center'],{theme:'light',size:'standard',locale:'system'});
           h.preference('theme',{target:{value:'dark'}});
-          const saved={value:values['skillsmgr-theme'],events:events.slice()};
+          const saved={value:values['sneck-theme'],events:events.slice()};
           ctx.window.localStorage.setItem=()=>{throw Error('blocked')};
           const target={value:'large'};h.preference('textSize',{target});
           return {saved,reset:target.value,error:h.error,events:events.length};
@@ -117,7 +117,7 @@ class ToolBehaviorTests(unittest.TestCase):
         out = run_node(r"""
           vm.runInContext(fs.readFileSync(V2+'/router.js','utf8'),ctx);
           vm.runInContext(fs.readFileSync(V2+'/palette.js','utf8'),ctx);
-          const P=ctx.window.Jackfield.palette;
+          const P=ctx.window.Sneck.palette;
           const rows=[{name:'alpha',description:'oldterm',category:'',presentIn:''},
                       {name:'beta',description:'other',category:'',presentIn:''}];
           const names=(q,opts)=>P.filterRows(rows,q,opts).map(r=>r.name);
@@ -141,7 +141,7 @@ class ToolBehaviorTests(unittest.TestCase):
           vm.runInContext(fs.readFileSync(V2+'/router.js','utf8'),ctx);
           vm.runInContext(fs.readFileSync(V2+'/palette.js','utf8'),ctx);
           vm.runInContext(fs.readFileSync(V2+'/screen-skills.js','utf8'),ctx);
-          const P=ctx.window.Jackfield.palette, comp=ctx.components['jf-skills-screen'];
+          const P=ctx.window.Sneck.palette, comp=ctx.components['jf-skills-screen'];
           const row=(name,description='',category='',presentIn='',tokens=10,places=1,attention=false)=>
             ({name,description,category,presentIn,tokens,places,attention});
           const rows=[
@@ -247,7 +247,7 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_recovery_and_catalog_reads_discard_superseded_results(self):
         out = run_node(r"""
-          loadJackfield(ctx, V2+'/app.js');
+          loadSneck(ctx, V2+'/app.js');
           const h=mount(ctx.appDef,{m:{agents:[{id:'codex',name:'Codex',writable:true}]}});
           const reads=[];
           handler=url=>new Promise((resolve,reject)=>reads.push({url,resolve,reject}));
@@ -275,7 +275,7 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_inventory_history_error_belongs_to_latest_refresh(self):
         out = run_node(r"""
-          loadJackfield(ctx, V2+'/app.js');
+          loadSneck(ctx, V2+'/app.js');
           const h=mount(ctx.appDef);
           const history=[];
           handler=async url=>url==='/api/history?limit=8'
@@ -416,7 +416,7 @@ class ToolBehaviorTests(unittest.TestCase):
         self.assertIn('changed', out['refused'].lower())
         self.assertEqual(out['firstIDs'], ['b' * 64])
         self.assertEqual(out['union'], ['b' * 64, 'd' * 64])
-        self.assertEqual(out['lockName'], 'skillsmgr-document-baseline-v1')
+        self.assertEqual(out['lockName'], 'sneck-document-baseline-v1')
         self.assertIsNone(out['raw'])
 
     def test_browser_without_locks_cannot_write_or_forget_the_saved_baseline(self):
@@ -435,13 +435,13 @@ class ToolBehaviorTests(unittest.TestCase):
     def test_tool_catalog_drives_routes_listing_and_command_choices(self):
         out = run_node(r"""
           ctx.Vue={createApp(def){ctx.appDef=def;return {component(){return this},mount(){}}},markRaw:v=>v};
-          loadJackfield(ctx, V2+'/app.js');
+          loadSneck(ctx, V2+'/app.js');
           const M=ctx.window.SkillsV2Model, route=()=>ctx.appDef.data().route;
           const routes=[];
           for(const id of M.toolIds){ctx.location.hash='#/tools/'+id;routes.push(route().tool)}
           ctx.location.hash='#/tools/unknown';const unknown=route().page;
           ctx.location.hash='#/tools';const base=route().tool;
-          const search=ctx.window.Jackfield.palette.search;
+          const search=ctx.window.Sneck.palette.search;
           const choices=search('quality',[],()=>'',M.toolItems,id=>id!=='source-update').flatMap(g=>g.items);
           const groups=ctx.components['tool-center'].computed.toolGroups.call({});
           const owner=id=>M.toolGroups.find(g=>g.items.some(item=>item.id===id)).key;
@@ -461,8 +461,8 @@ class ToolBehaviorTests(unittest.TestCase):
 
     def test_command_palette_lists_the_primary_places(self):
         out = run_node(r"""
-          loadJackfield(ctx, V2+'/app.js');
-          return ctx.window.Jackfield.palette.search('',[],()=>'',[],()=>true)
+          loadSneck(ctx, V2+'/app.js');
+          return ctx.window.Sneck.palette.search('',[],()=>'',[],()=>true)
             .find(group=>group.title==='Pages').items.map(item=>item.path);
         """)
         for page in ("skills", "attention", "trash", "advanced"):
@@ -667,7 +667,7 @@ class ToolBehaviorTests(unittest.TestCase):
           ctx.location={hash:''};ctx.Vue={createApp:c=>{component=c;return {component(){},mount(){}}},markRaw:v=>v};
           ctx.window.SkillsV2Model={...ctx.window.SkillsV2Model,stripFrontmatter:v=>v};
           Object.assign(ctx.window.SkillManagerDomain,{formatCompat:v=>v||'',formatTools:v=>v||''});
-          loadJackfield(ctx, V2+'/app.js');
+          loadSneck(ctx, V2+'/app.js');
           const refCopy={name:'divergent',scope:'codex',path:'/codex/divergent',hash:'h1',description:'Selected copy description',body:'# Selected',bodyLoaded:true,record:{}};
           const h={...component.methods,skill:{name:'divergent',description:'Primary description'},toasts:[],live:'',screenVisit:0,
             route:{page:'skill',name:'divergent',href:'#/skills/divergent?scope=codex&copy=%2Fcodex%2Fdivergent',copyScope:'codex',copyPath:refCopy.path},
@@ -685,7 +685,7 @@ class ToolBehaviorTests(unittest.TestCase):
           let component;
           ctx.location={hash:''};ctx.Vue={createApp:c=>{component=c;return {component(){},mount(){}}},markRaw:v=>v};
           ctx.window.SkillsV2Model={...ctx.window.SkillsV2Model,plural:(n,s)=>s};
-          loadJackfield(ctx, V2+'/app.js');
+          loadSneck(ctx, V2+'/app.js');
           const metadata={category:'',version:'',license:'',compatibility:'',allowed_tools:''};
           const copy={scope:'global',name:'one',path:'/skills/one',hash:'a'.repeat(64)};
           handler=async(url,opts)=>opts.method==='PATCH'?{changed:true}:{path:copy.path,content_hash:copy.hash};

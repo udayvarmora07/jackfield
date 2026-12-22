@@ -23,8 +23,8 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import effective
-from skillsmgr.frontmatter import dump_frontmatter
+from sneck import effective
+from sneck.frontmatter import dump_frontmatter
 
 
 def document(name: str, description: str) -> str:
@@ -243,8 +243,8 @@ class TestHomeRootRedaction(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from skillsmgr.store import Store
-        from skillsmgr.webapp import WebAppServer
+        from sneck.store import Store
+        from sneck.webapp import WebAppServer
 
         cls.tmp = tempfile.TemporaryDirectory()
         cls.base = Path(cls.tmp.name)

@@ -60,7 +60,7 @@ A mutation token would add a new secret lifecycle and client contract without
 ## Consequences
 
 - Keep the existing Host, Fetch Metadata, Origin/Referer, content-type, and
-  security-header checks centralized in `skillsmgr/web_security.py` (called from
+  security-header checks centralized in `sneck/web_security.py` (called from
   `WebAppHandler`), applied to **every** method.
 - Do not expose or reverse-proxy the server without a new authentication and
   threat-model decision.

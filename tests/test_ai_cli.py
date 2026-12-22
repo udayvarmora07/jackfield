@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import ai, ai_listing, ai_runs, ai_skills, ai_trigger_evidence, cli, context
+from sneck import ai, ai_listing, ai_runs, ai_skills, ai_trigger_evidence, cli, context
 from tests.test_ai_features import FakeProvider, SECRET
 from tools.ai_fidelity import run as fidelity
 

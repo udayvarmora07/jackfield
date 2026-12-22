@@ -1,4 +1,4 @@
-"""Contracts for the web interface (``skillsmgr/webui``).
+"""Contracts for the web interface (``sneck/webui``).
 
 Behavioural checks run the checked-in ``model.js`` under Node with the real
 ``domain.js``; the served checks go over real HTTP.
@@ -18,20 +18,20 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-V2 = ROOT / "skillsmgr" / "webui"
-DOMAIN_JS = ROOT / "skillsmgr" / "webui" / "domain.js"
+V2 = ROOT / "sneck" / "webui"
+DOMAIN_JS = ROOT / "sneck" / "webui" / "domain.js"
 
 
 def _node(body: str):
     """Load domain.js and model.js into a Node vm and return ``body``'s JSON."""
     script = (
         "const vm=require('vm'),fs=require('fs');"
-        "const loadJackfield=require('./tests/fixtures/load_jackfield.cjs');"
+        "const loadSneck=require('./tests/fixtures/load_sneck.cjs');"
         "const ctx={window:{},console,Blob,FormData,URLSearchParams,location:{hash:''},localStorage:{getItem(){return null;}}};ctx.window.window=ctx.window;vm.createContext(ctx);"
         # A test that replaces Domain.api gets a Domain.post that goes through the replacement.
         "{let d;Object.defineProperty(ctx.window,'SkillManagerDomain',{configurable:true,get:()=>d,"
         "set:v=>{d=v&&v.api?{...v,post:(u,b)=>v.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)})}:v;}});}"
-        "vm.runInContext(fs.readFileSync('skillsmgr/webui/static/vendor/markdown-it.umd.min.js','utf8'),ctx);"
+        "vm.runInContext(fs.readFileSync('sneck/webui/static/vendor/markdown-it.umd.min.js','utf8'),ctx);"
         f"vm.runInContext(fs.readFileSync({json.dumps(str(DOMAIN_JS))},'utf8'),ctx);"
         f"vm.runInContext(fs.readFileSync({json.dumps(str(V2 / 'model.js'))},'utf8'),ctx);"
         "const M=ctx.window.SkillsV2Model;"
@@ -433,7 +433,7 @@ class ErrorPresentationTests(unittest.TestCase):
         source = json.dumps(str(V2 / "app.js"))
         out = _node(f"""
         ctx.Vue={{createApp(options){{ctx.options=options;return {{component(){{}},mount(){{}}}};}},markRaw:x=>x}};
-        loadJackfield(ctx, {source});
+        loadSneck(ctx, {source});
         return ['Traceback /home/private/secret', 'PermissionError: [Errno 13] /home/private/file',
           'invalid archive: ReadError /tmp/private/upload', "skill '/home/private/demo' changed since review"]
           .map(message=>ctx.options.methods.friendly(message));""")
@@ -455,7 +455,7 @@ class SyncUndoTests(unittest.TestCase):
           return {{disabled:1,decode_error:mode==='binary'?'not valid UTF-8':''}};
         }}}};
         ctx.Vue={{createApp(options){{ctx.options=options;return {{component(){{}},mount(){{}}}};}},markRaw:x=>x}};
-        loadJackfield(ctx, {source});
+        loadSneck(ctx, {source});
         return (async()=>{{
           const results=[];
           for(mode of ['normal','new-target','missing-prior','post-failure','before-failure','stale','ambiguous','binary']){{
@@ -495,7 +495,7 @@ class SyncUndoTests(unittest.TestCase):
           return {{disabled}};
         }}}};
         ctx.Vue={{createApp(options){{ctx.options=options;return {{component(){{}},mount(){{}}}};}},markRaw:x=>x}};
-        loadJackfield(ctx, {source});
+        loadSneck(ctx, {source});
         return (async()=>{{
           let error='';
           try{{await ctx.options.methods.restoreSyncText('sample','codex','snapshot-1',{json.dumps(was_disabled)});}}
@@ -531,7 +531,7 @@ class BodyLazyLoadTests(unittest.TestCase):
     def _app(self, body: str):
         return _node(
             "ctx.Vue={createApp(options){ctx.options=options;return {component(){},mount(){}};},markRaw:x=>x};"
-            f"loadJackfield(ctx, {self.APP});"
+            f"loadSneck(ctx, {self.APP});"
             + BODY_CONTEXT_JS +
             f"return (async()=>{{{body}}})();")
 
@@ -539,7 +539,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         # These show only inside a review or comparison, where a page sweep with AI off does not reach them.
         found = 0
         for name, tag in (("tool-center.js", "ai-briefing"), ("tool-center.js", "ai-compare"), ("ui-doc.js", "ai-copy-brief")):
-            source = (ROOT / "skillsmgr" / "webui" / name).read_text(encoding="utf-8")
+            source = (ROOT / "sneck" / "webui" / name).read_text(encoding="utf-8")
             for element in re.findall(rf"<{tag}\s[^>]*>", source):
                 found += 1
                 self.assertRegex(element, r'v-if="ai(On|Available)\b', name)
@@ -850,7 +850,7 @@ class BodyLazyLoadTests(unittest.TestCase):
             "ctx.window.SkillManagerDomain={...ctx.window.SkillManagerDomain,"
             "api:async(url)=>{calls.push(url);return {name:'a',scope:'codex',body:'DOC '+(calls.length)};}};"
             "ctx.Vue={createApp(options){ctx.options=options;return {component(){},mount(){}};},markRaw:x=>x};"
-            f"loadJackfield(ctx, {self.APP});"
+            f"loadSneck(ctx, {self.APP});"
             + BODY_CONTEXT_JS +
             f"return (async()=>{{{body}}})();")
 
@@ -861,7 +861,7 @@ class BodyLazyLoadTests(unittest.TestCase):
             "ctx.window.SkillManagerDomain={...ctx.window.SkillManagerDomain,"
             "api:async(url,options)=>{calls.push(url);" + api_js + "}};"
             "ctx.Vue={createApp(options){ctx.options=options;return {component(){},mount(){}};},markRaw:x=>x};"
-            f"loadJackfield(ctx, {self.APP});"
+            f"loadSneck(ctx, {self.APP});"
             + BODY_CONTEXT_JS +
             f"return (async()=>{{{body}}})();")
 
@@ -1084,9 +1084,9 @@ class BodyLazyLoadTests(unittest.TestCase):
 
     def test_lazy_body_arrival_updates_reactive_reader_accessors(self):
         out = _node(
-            "vm.runInContext(fs.readFileSync('skillsmgr/webui/static/vendor/vue.global.prod.js','utf8'),ctx);"
+            "vm.runInContext(fs.readFileSync('sneck/webui/static/vendor/vue.global.prod.js','utf8'),ctx);"
             "ctx.Vue={...ctx.Vue,createApp(options){ctx.options=options;return {component(){},mount(){}};}};"
-            f"loadJackfield(ctx, {self.APP});" + BODY_CONTEXT_JS + """
+            f"loadSneck(ctx, {self.APP});" + BODY_CONTEXT_JS + """
             const methods=ctx.options.methods;
             const copy={name:'a',scope:'codex',hash:'h1',bodyLoaded:false};
             const context=bodyContext(methods,{bodies:ctx.Vue.reactive({})});
@@ -1238,8 +1238,8 @@ class ServedTests(unittest.TestCase):
     def setUpClass(cls):
         import os
 
-        from skillsmgr.store import Store
-        from skillsmgr.webapp import WebAppServer
+        from sneck.store import Store
+        from sneck.webapp import WebAppServer
 
         # Isolate HOME as well as the data root: scope-aware routes read the
         # real agent folders otherwise (see test_web_client_contracts).

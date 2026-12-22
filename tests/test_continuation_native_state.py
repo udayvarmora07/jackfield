@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from skillsmgr.native_state import observe_native_state, observe_native_states
+from sneck.native_state import observe_native_state, observe_native_states
 
 
 class NativeStateTests(unittest.TestCase):

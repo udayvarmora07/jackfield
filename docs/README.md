@@ -14,7 +14,7 @@
 | @docs/66-grok-build-and-antigravity-2026-12-13.md | Where Grok Build (formerly Cursor), Antigravity and Gemini CLI load skills now, which copy wins, what is unknown, and the proposed app changes | Before changing the `cursor`, `gemini` or `antigravity` agent rows |
 | @docs/65-feature-audit-2026-12-11.md | Feature audit, recovery regressions, browser and package checks, and remaining acceptance | Before using the audit as acceptance evidence |
 | @docs/62-redesign-review-2026-11-28.md | In-depth review of the Paper build at Phase 5: design fidelity, UX, frontend, backend data safety, process; ranked fix-now and before-launch findings | Before Phase 5–8 fix work or the acceptance `/ux-review` |
-| @docs/61-redesign-build-spec-2026-11-27.md | Build spec for the approved redesign (design system v13, one Skills table, four places): sources, tokens, components, architecture, screens, API mapping, phases 0–8, tests, open questions (detail in `docs/redesign-build/`) | Before any redesign build work in `skillsmgr/webui/` |
+| @docs/61-redesign-build-spec-2026-11-27.md | Build spec for the approved redesign (design system v13, one Skills table, four places): sources, tokens, components, architecture, screens, API mapping, phases 0–8, tests, open questions (detail in `docs/redesign-build/`) | Before any redesign build work in `sneck/webui/` |
 | [Redesign build and acceptance records](redesign-build/README.md#build-and-acceptance-records) | Build progress by phase, verification receipts and the Paper UX walkthrough | Before resuming acceptance or reviewing build status |
 | [V2 parity design and migration](superpowers/specs/2026-11-06-v2-feature-parity-design.md) | Source inventory, visual contract, research and linked implementation/acceptance plan | Understanding the completed v2 migration and default switch |
 | @docs/38-worktree-cleanup-2026-11-09.md | Audited merged-only branch/worktree cleanup, preservation decisions and recovery records | Before deleting remaining branches or recovering archived checkouts |
@@ -22,7 +22,7 @@
 | @docs/35-open-decisions-resolved-2026-11-07.md | Resolved/deferred decisions for Codex TOML, sidecars, agent recovery, peer links and product direction | Before reopening a decision or implementing deferred work |
 | @docs/31-combined-e2e-verification-2026-11-06.md | Combined frontend/backend verification, D1–D14 dispositions and accessibility limits | Before claiming UI or combined integration coverage |
 | @docs/01-architecture.md | Data model, data-dir layout, FS vs SQLite roles | Any task touching data or paths |
-| @docs/02-modules.md | Module-by-module inventory, constants, key behavior | Any edit to `skillsmgr/` internals |
+| @docs/02-modules.md | Module-by-module inventory, constants, key behavior | Any edit to `sneck/` internals |
 | @docs/03-cli-surface.md | Every command, alias, flag, exit code | Web UI work (must mirror CLI) or CLI QA |
 | @docs/04-store-api.md | `Store` public API + SQLite schema | Any UI/store integration |
 | @docs/08-web-ui.md | Web UI architecture, REST API, frontend map | Any web UI build or testing |

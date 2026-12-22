@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, document_cache, loader, path_safety, registry, scopes
-from skillsmgr.registry import RegistryError, read_provenance
-from skillsmgr.store import Store
+from sneck import context, document_cache, loader, path_safety, registry, scopes
+from sneck.registry import RegistryError, read_provenance
+from sneck.store import Store
 
 
 def _valid_snapshot() -> dict:

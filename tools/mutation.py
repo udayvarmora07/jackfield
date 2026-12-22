@@ -63,11 +63,11 @@ def mutmut_config(module: str, top_level: list[str]) -> str:
         raise MutationError(f"unknown module {module!r}; choose one of {', '.join(MODULES)}")
     # Tests read docs, workflows and root scripts, so the copy mutmut runs in
     # carries every tracked top-level entry, not only the package and tests.
-    extra = sorted(set(top_level) - {"skillsmgr", "tests"})
+    extra = sorted(set(top_level) - {"sneck", "tests"})
     lines = [
         "[mutmut]",
-        "source_paths=skillsmgr/",
-        f"only_mutate=skillsmgr/{module}.py",
+        "source_paths=sneck/",
+        f"only_mutate=sneck/{module}.py",
         "pytest_add_cli_args_test_selection=tests/",
         "pytest_add_cli_args=-q",
         "  -p no:cacheprovider",
@@ -140,7 +140,7 @@ def summary(report: dict) -> str:
     tested = stats["killed"] + stats["survived"]
     score = f"{100 * stats['killed'] / tested:.1f}%" if tested else "n/a"
     lines = [
-        f"### Mutation testing: `skillsmgr/{report['module']}.py`",
+        f"### Mutation testing: `sneck/{report['module']}.py`",
         "",
         f"Killed {stats['killed']} of {tested} tested mutants ({score}); "
         f"{stats['survived']} survived, {stats['no_tests']} reached by no test, "

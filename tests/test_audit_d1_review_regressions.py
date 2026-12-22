@@ -14,9 +14,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import context, scopes
-from skillsmgr.read_flights import coalesced_read
-from skillsmgr.store import Store, StoreError, StoreLayoutError
+from sneck import context, scopes
+from sneck.read_flights import coalesced_read
+from sneck.store import Store, StoreError, StoreLayoutError
 
 MINIMAL_SKILLS_TABLE = """
 CREATE TABLE skills (
@@ -52,7 +52,7 @@ class ReviewTestCase(unittest.TestCase):
                 os.environ[key] = value
 
     def serve(self):
-        from skillsmgr.webapp import WebAppServer
+        from sneck.webapp import WebAppServer
 
         server = WebAppServer(self.store, port=0)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -172,12 +172,12 @@ class DoctorRepairIsReadableTests(ReviewTestCase):
             "import os, sys\n"
             f"os.environ['SKILLS_MANAGER_DATA'] = {str(self.data_dir)!r}\n"
             f"sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r})\n"
-            "from skillsmgr.store import Store\n"
+            "from sneck.store import Store\n"
             "store = Store()\n"
             "store.init_db()\n"
             "store.create('demo', 'a demo skill')\n"
             "store.db_path.unlink(missing_ok=True)\n"
-            "from skillsmgr.cli import main\n"
+            "from sneck.cli import main\n"
             "sys.exit(main(['doctor']))\n"
         )
         proc = subprocess.run(

@@ -14,15 +14,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import atomic_io
-from skillsmgr.store import LockTimeoutError, Store, StoreError
+from sneck import atomic_io
+from sneck.store import LockTimeoutError, Store, StoreError
 
 REPO = Path(__file__).resolve().parents[1]
 
 _HOLDER = """
 import sys, time
 from pathlib import Path
-from skillsmgr import atomic_io
+from sneck import atomic_io
 atomic_io.register_lock_root(Path(sys.argv[1]))
 lock = atomic_io.mutation_lock(Path(sys.argv[2]))
 lock.acquire()

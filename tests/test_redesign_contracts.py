@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WEBUI = ROOT / "skillsmgr" / "webui"
+WEBUI = ROOT / "sneck" / "webui"
 DOMAIN_JS = WEBUI / "domain.js"
 TOKENS_CSS = WEBUI / "tokens.css"
 

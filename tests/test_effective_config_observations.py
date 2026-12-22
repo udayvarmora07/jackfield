@@ -27,8 +27,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import cli_render, effective, native_state
-from skillsmgr.frontmatter import dump_frontmatter
+from sneck import cli_render, effective, native_state
+from sneck.frontmatter import dump_frontmatter
 
 
 def document(name: str, description: str) -> str:

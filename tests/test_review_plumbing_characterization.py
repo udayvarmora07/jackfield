@@ -2,9 +2,9 @@
 
 Three modules each keep their own private, expiring, single-use review:
 
-* ``skillsmgr.registry``      ``<data>/registry-reviews/<id>.json``
-* ``skillsmgr.backup_sync``   ``<data>/sync-reviews/<id>.json``
-* ``skillsmgr.source_update`` ``<data>/source-update-reviews/<id>/review.json``
+* ``sneck.registry``      ``<data>/registry-reviews/<id>.json``
+* ``sneck.backup_sync``   ``<data>/sync-reviews/<id>.json``
+* ``sneck.source_update`` ``<data>/source-update-reviews/<id>/review.json``
 
 Covered: review id shape, directory and file permission bits, the error type
 plus message/code for an unknown id, a malformed id, an expired review, a
@@ -23,10 +23,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import backup_sync, registry, source_update
-from skillsmgr.source_lock import local_manifest
-from skillsmgr.store import Store
+from sneck import context
+from sneck import backup_sync, registry, source_update
+from sneck.source_lock import local_manifest
+from sneck.store import Store
 
 
 REVIEW_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -63,7 +63,7 @@ class _IsolatedCase(unittest.TestCase):
 
 
 def _registry_snapshot() -> dict:
-    from skillsmgr.registry import registry_snapshot_hash
+    from sneck.registry import registry_snapshot_hash
 
     files = [
         {"path": "SKILL.md", "contents": "---\nname: demo\ndescription: Demo.\n---\n# Demo\n"},

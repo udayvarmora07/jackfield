@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import unittest
 
-from skillsmgr.web_security import RequestError, is_loopback_host, url_host, validate_request
+from sneck.web_security import RequestError, is_loopback_host, url_host, validate_request
 
 HOSTS = {"127.0.0.1:8765", "localhost:8765"}
 ORIGINS = {"http://127.0.0.1:8765", "http://localhost:8765"}
@@ -118,7 +118,7 @@ class PeerOwnershipGapTests(unittest.TestCase):
         return str(path)
 
     def _owner(self, *tables: str):
-        from skillsmgr.web_security import connection_owner_uid
+        from sneck.web_security import connection_owner_uid
 
         return connection_owner_uid(("127.0.0.1", 40000), ("127.0.0.1", 80), tables=tables)
 
@@ -136,7 +136,7 @@ class PeerOwnershipGapTests(unittest.TestCase):
         self.assertEqual(self._owner(str(self.dir / "missing"), found), 777)
 
     def test_every_ipv6_word_uses_exactly_four_bytes(self):
-        from skillsmgr.web_security import _proc_address
+        from sneck.web_security import _proc_address
 
         self.assertEqual(_proc_address("2001:db8:ff00::1", 80),
                          "B80D0120000000FF0000000001000000:0050")
@@ -146,7 +146,7 @@ class PeerOwnershipGapTests(unittest.TestCase):
     def test_another_users_connection_is_refused_with_its_reason(self):
         import os
         from unittest import mock
-        from skillsmgr import web_security
+        from sneck import web_security
 
         if not hasattr(os, "getuid"):
             self.skipTest("no POSIX user ids")

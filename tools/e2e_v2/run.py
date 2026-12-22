@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 SNAPSHOT_TIME = '2030-01-15T12:00:00Z'
 sys.path.insert(0, str(REPO))
 from browser_harness import chrome_executable, node_executable
-from skillsmgr.launcher_security import trusted_executable
+from sneck.launcher_security import trusted_executable
 
 
 def _fixture_environment(root, home, data):
@@ -61,7 +61,7 @@ def main():
         # pass without writing a report, which reads as "no evidence collected".
         parser.error('JF_CSS_COVERAGE needs the complete Chromium run (--browser chromium, no --pilot)')
     args.output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    root = Path(tempfile.mkdtemp(prefix='skillsmgr-e2e-', dir=args.output_dir.resolve()))
+    root = Path(tempfile.mkdtemp(prefix='sneck-e2e-', dir=args.output_dir.resolve()))
     root.chmod(0o700)
     home, data = root / ('home-' + 'long-path-' * 16), root / 'data'
     for p in (home, data): p.mkdir(mode=0o700)
@@ -122,7 +122,7 @@ def main():
             'from snapshot_fixture import configure; '
             f'configure({SNAPSHOT_TIME!r}, {str(root)!r}); '
         )
-    cli_code = import_source + 'from runpy import run_module; run_module("skillsmgr", run_name="__main__")'
+    cli_code = import_source + 'from runpy import run_module; run_module("sneck", run_name="__main__")'
     subprocess.run([*fixture_python, cli_code, 'create', 'library-fixture', '-d',
                     'Use this for browser recovery checks.', '--body', 'Fixture body.'],
                    cwd=project, env=server_env, check=True, stdout=subprocess.DEVNULL)
@@ -133,8 +133,8 @@ def main():
         os.utime(fixture_skill, (fixture_seconds, fixture_seconds))
     server_code = (
         'import os; from pathlib import Path; '
-        'from skillsmgr.store import Store; from skillsmgr.webapp import WebAppServer; '
-        'from skillsmgr.atomic_io import atomic_write_text; '
+        'from sneck.store import Store; from sneck.webapp import WebAppServer; '
+        'from sneck.atomic_io import atomic_write_text; '
         'server=WebAppServer(Store(), host="127.0.0.1", port=0); '
         'atomic_write_text(Path(os.environ["BROWSER_TEST_ROOT"], "server-url.txt"), '
         '"http://127.0.0.1:"+str(server.port)); server.serve_forever()'

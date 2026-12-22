@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WEBUI = ROOT / "skillsmgr" / "webui"
+WEBUI = ROOT / "sneck" / "webui"
 NODE = shutil.which("node") is not None
 
 
@@ -38,14 +38,14 @@ class DeferredScriptManifestTests(unittest.TestCase):
     @unittest.skipUnless(NODE, "node is required")
     def test_manifest_is_complete_and_orders_dependencies_first(self):
         out = _node("""
-        const lazy=ctx.window.Jackfield.lazy;
+        const lazy=ctx.window.Sneck.lazy;
         const registered=[];
-        ctx.window.Jackfield.install({component:(name)=>registered.push(name)});
+        ctx.window.Sneck.install({component:(name)=>registered.push(name)});
         return {
           scripts:Object.keys(lazy.scripts).sort(),
           components:lazy.components,
           registered:registered.sort(),
-          late:(()=>{let ran=false;ctx.window.Jackfield.register(()=>{ran=true;});return ran;})(),
+          late:(()=>{let ran=false;ctx.window.Sneck.register(()=>{ran=true;});return ran;})(),
         };
         """)
         static = {path.name for path in WEBUI.glob("*.js")} - {
@@ -77,10 +77,10 @@ class DeferredScriptManifestTests(unittest.TestCase):
           if(definition===undefined) return registry[name];
           registry[name]=definition; return app;
         }};
-        ctx.window.Jackfield.install(app);
+        ctx.window.Sneck.install(app);
         const shell=registry['ai-center'];
         let real;
-        ctx.window.Jackfield.register(a=>a.component('ai-center', real={template:'<div>real</div>'}));
+        ctx.window.Sneck.register(a=>a.component('ai-center', real={template:'<div>real</div>'}));
         return {same:registry['ai-center']===shell, hasRealShell:!!shell, other:!!registry['tool-center'], real:!!real};
         """)
         self.assertTrue(out["same"], "a deferred component's shell stays in the global registry")
@@ -89,7 +89,7 @@ class DeferredScriptManifestTests(unittest.TestCase):
     @unittest.skipUnless(NODE, "node is required")
     def test_every_deferred_component_matches_the_real_registration(self):
         out = _node("""
-        const lazy=ctx.window.Jackfield.lazy;
+        const lazy=ctx.window.Sneck.lazy;
         const fs=require('fs');
         const real={};
         for(const [file,names] of Object.entries(lazy.scripts)) {

@@ -5,7 +5,7 @@ import re
 import unittest
 
 
-WEBUI = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
+WEBUI = Path(__file__).resolve().parents[1] / "sneck" / "webui"
 SHEETS = tuple(re.findall(r'<link rel="stylesheet" href="([^"]+)"',
                           (WEBUI / "index.html").read_text(encoding="utf-8")))
 GENERATED = "tokens.css"

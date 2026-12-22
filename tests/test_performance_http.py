@@ -13,9 +13,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context
-from skillsmgr import scopes
-from skillsmgr.store import Store
+from sneck import context
+from sneck import scopes
+from sneck.store import Store
 from smoke_fixtures import start_server, stop_server
 
 
@@ -238,7 +238,7 @@ class PerformanceHTTPTests(unittest.TestCase):
         status, _, page = self.request("/")
         self.assertEqual(status, 200)
         self.assertIn(b'src="compiled/app.js"', page)
-        assets = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
+        assets = Path(__file__).resolve().parents[1] / "sneck" / "webui"
         self.assertEqual(self.request("/model.js")[2], (assets / "model.js").read_bytes())
         self.assertEqual(self.request("/domain.js")[2], (assets / "domain.js").read_bytes())
         self.assertEqual(self.request("/v2/%2e%2e/%2e%2e/AGENTS.md")[0], 404)

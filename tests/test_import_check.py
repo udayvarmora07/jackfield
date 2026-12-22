@@ -15,10 +15,10 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import __version__
-from skillsmgr import archive as archive_module
-from skillsmgr import archive_plan
-from skillsmgr.store import Store
+from sneck import __version__
+from sneck import archive as archive_module
+from sneck import archive_plan
+from sneck.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -335,7 +335,7 @@ class ImportCheckBehaviourTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        from skillsmgr import import_check
+        from sneck import import_check
         self.import_check = import_check
 
     def _store(self, name: str) -> Store:
@@ -555,9 +555,9 @@ class ImportCheckBehaviourTests(unittest.TestCase):
 
     def test_every_risk_kind_has_a_plain_sentence_and_unknown_falls_back(self):
         import ast
-        from skillsmgr import risk
+        from sneck import risk
 
-        tree = ast.parse((ROOT / "skillsmgr" / "risk.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "sneck" / "risk.py").read_text(encoding="utf-8"))
         kinds = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Dict):
@@ -631,7 +631,7 @@ class ImportCheckBehaviourTests(unittest.TestCase):
         }
         archive = _write_tar(self.root / "links.tar.gz", skills)
         target = self._store("links-target")
-        with mock.patch("skillsmgr.external_scan.skillspector_evidence",
+        with mock.patch("sneck.external_scan.skillspector_evidence",
                         side_effect=AssertionError("external scan ran")), \
              mock.patch("urllib.request.urlopen", side_effect=AssertionError("network used")):
             review = target.import_(archive, preview=True)
@@ -814,9 +814,9 @@ const domain={
   archiveImportActions:{add:'Add',replace:'Replace',skip:'Skip'},
   archiveImportHasChanges:plan=>!!plan&&Array.isArray(plan.entries)&&plan.entries.some(e=>e.action==='add'||e.action==='replace'),
 };
-const sandbox={window:{Jackfield:{register:fn=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:domain},console};
+const sandbox={window:{Sneck:{register:fn=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:domain},console};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/screen-trash.js','utf8'),sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/screen-trash.js','utf8'),sandbox);
 const def=components['jf-trash-screen'];
 function mount(props){
   const h=Object.assign(def.data(),props);
@@ -985,7 +985,7 @@ class ImportCheckScreenTests(unittest.TestCase):
                       template)
         self.assertNotIn("Sneck checked each skill’s file", template)
         self.assertIn("v-if=\"hasCheckedSkills\"", template)
-        self.assertIn("No problems found by these checks.", Path(ROOT / "skillsmgr" / "webui" / "screen-trash.js").read_text(encoding="utf-8"))
+        self.assertIn("No problems found by these checks.", Path(ROOT / "sneck" / "webui" / "screen-trash.js").read_text(encoding="utf-8"))
         self.assertIn("checkSummary(entry.check)", template)
         self.assertIn("Only skills with something to read (", template)
         self.assertIn("<details", template)
@@ -998,7 +998,7 @@ class ImportCheckScreenTests(unittest.TestCase):
         self.assertIn("jf-trash-col-place", template)
         self.assertIn("jf-trash-col-action", template)
         self.assertNotRegex(template, r"\bsafe\b")
-        source = Path(ROOT / "skillsmgr" / "webui" / "screen-trash.js").read_text(encoding="utf-8")
+        source = Path(ROOT / "sneck" / "webui" / "screen-trash.js").read_text(encoding="utf-8")
         self.assertNotIn("safe", source.lower())
         self.assertNotIn("skill's", source)
         self.assertNotIn("don't", source)
@@ -1056,7 +1056,7 @@ class ImportCheckScreenTests(unittest.TestCase):
         self.assertEqual(out[2]["excerpt"], "notes.md")
 
     def test_trash_table_scrolls_with_the_page_and_stacks_on_phone(self):
-        css = (ROOT / "skillsmgr" / "webui" / "layout.css").read_text(encoding="utf-8")
+        css = (ROOT / "sneck" / "webui" / "layout.css").read_text(encoding="utf-8")
         block = css.split(".jf-trash-table {", 1)[1].split("}", 1)[0]
         self.assertNotIn("max-height", block)
         self.assertIn("overflow-x: auto", block)

@@ -11,9 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.frontmatter import dump_frontmatter
-from skillsmgr.risk import risk_scan
-from skillsmgr.validator import validate_skill
+from sneck.frontmatter import dump_frontmatter
+from sneck.risk import risk_scan
+from sneck.validator import validate_skill
 
 
 def write_skill(root: Path, name: str, body: str, *, description: str | None = None) -> Path:

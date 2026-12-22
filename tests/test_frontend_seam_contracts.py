@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DOMAIN_JS = ROOT / "skillsmgr" / "webui" / "domain.js"
+DOMAIN_JS = ROOT / "sneck" / "webui" / "domain.js"
 
 
 def _read(path: Path) -> str:
@@ -53,7 +53,7 @@ class ObservedStateTests(unittest.TestCase):
         script = r"""
 const fs = require('fs'), vm = require('vm');
 const sandbox = { window: {}, document: {} };
-vm.runInNewContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const D = sandbox.window.SkillManagerDomain;
 const records = [
   {name:'a'}, {name:'b', disabled:true}, {name:'c', malformed:true},
@@ -82,7 +82,7 @@ const sandbox = {
   setTimeout, clearTimeout,
 };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const api = sandbox.window.SkillManagerDomain.api;
 (async () => {
   const [a, b, c] = await Promise.all([api('/api/skills?scope=all'), api('/api/skills?scope=all'), api('/api/skills?scope=all')]);
@@ -108,7 +108,7 @@ const sandbox = {window:{}, document:{}, setTimeout, clearTimeout,
   fetch: (url, init) => new Promise(res => gates.push({init, res: v => res({ok:true, status:200,
     headers:{get:()=>'application/json'}, json: async()=>({v})})}))};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const api = sandbox.window.SkillManagerDomain.api;
 const tick = () => new Promise(r => setTimeout(r, 0));
 (async () => {
@@ -142,7 +142,7 @@ let calls = 0;
 const sandbox = {window:{}, document:{}, setTimeout, clearTimeout,
   fetch: async () => { calls += 1; return {ok:true, status:200, headers:{get:()=>'application/json'}, json: async()=>({v:calls})}; }};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const api = sandbox.window.SkillManagerDomain.api;
 (async () => {
   await Promise.all([api('/api/skills?scope=all'), api('/api/skills?scope=agents'), api('/api/trash')]);
@@ -159,7 +159,7 @@ let calls = 0;
 const sandbox = {window:{}, document:{}, setTimeout, clearTimeout,
   fetch: async () => { calls += 1; return {ok:true, status:200, headers:{get:()=>'application/json'}, json: async()=>({v:calls})}; }};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const api = sandbox.window.SkillManagerDomain.api;
 (async () => {
   const opts = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'};
@@ -178,7 +178,7 @@ const sandbox = {window:{}, document:{}, setTimeout, clearTimeout,
   fetch: async () => { calls += 1; const n = calls;
     return {ok:false, status:500, headers:{get:()=>'application/json'}, json: async()=>({error:'boom '+n})}; }};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const api = sandbox.window.SkillManagerDomain.api;
 (async () => {
   const errs = [];
@@ -203,7 +203,7 @@ const fs = require('fs'), vm = require('vm');
 const sandbox = {window:{}, document:{}, setTimeout, clearTimeout,
   fetch: async () => ({ok:true, status:200, headers:{get:(h)=> h === 'Content-Disposition' ? 'attachment; filename="export.tar.gz"' : null}, blob: async()=>({bytes:7})})};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 sandbox.window.SkillManagerDomain.apiBlob('/api/export').then(r => console.log(JSON.stringify(r)));
 """
         out = _node(script)
@@ -216,7 +216,7 @@ const fs = require('fs'), vm = require('vm');
 const sandbox = {window:{}, document:{}, setTimeout, clearTimeout,
   fetch: async () => ({ok:true, status:200, headers:{get:()=>null}, blob: async()=>({bytes:1})})};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 sandbox.window.SkillManagerDomain.apiBlob('/api/export').then(r => console.log(JSON.stringify(r)));
 """
         self.assertEqual(_node(script)["filename"], "")
@@ -231,7 +231,7 @@ const sandbox = {window:{}, document:{}, setTimeout, clearTimeout, fetch: async 
   blob: async()=>{ throw new Error('error response must not be read as a file'); },
 })};
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync('skillsmgr/webui/domain.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('sneck/webui/domain.js', 'utf8'), sandbox);
 const domain = sandbox.window.SkillManagerDomain;
 async function failure() {
   try { await domain.apiBlob('/api/export'); }

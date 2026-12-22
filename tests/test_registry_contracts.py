@@ -12,8 +12,8 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from skillsmgr import install, registry
-from skillsmgr.errors import StoreError
+from sneck import install, registry
+from sneck.errors import StoreError
 
 
 def _files():
@@ -78,7 +78,7 @@ class RegistryClientTests(unittest.TestCase):
         self.assertGreater(timeout, 0)
 
     def test_bad_tokens_are_refused_before_any_request(self):
-        from skillsmgr.webapp import _error_payload
+        from sneck.webapp import _error_payload
 
         fakes = ("fake-token-REGLEAKPARTA1\nREGLEAKPARTB2",
                  "fake-token-REGLEAKPARTA1…REGLEAKPARTB2")
@@ -382,7 +382,7 @@ class RegistryClientTests(unittest.TestCase):
                 registry.read_provenance(skill_dir)
 
     def test_loader_exposes_valid_provenance_and_marks_drift(self):
-        from skillsmgr.loader import load_skill
+        from sneck.loader import load_skill
 
         snapshot = registry.validate_snapshot(_snapshot())
         snapshot.update({

@@ -16,7 +16,10 @@
   - [x] Pause all skills, screen approved by the owner (2026-12-22)
   - [x] Move rules into skills, screen approved by the owner (2026-12-22)
   - [x] Skills come back when another program changed the settings file
-  - [ ] Release name still undecided; nothing is committed or published
+  - [x] Release name settled as `sneck` (2026-12-22); package, folder, web
+        page code, installers, links and current docs renamed
+  - [ ] Nothing is committed or published; the GitHub repository rename and
+        the PyPI publishers are the owner's steps
   - [ ] Before release: remove the README's "from the next release" marks
 
 - [/] Automatic skill selection (2026-12-17): see the research in
@@ -540,19 +543,11 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] GitHub repository renamed to `udayvarmora07/jackfield` (old URLs redirect);
   checkout moved to `~/jackfield` with `~/skills-manager` left as a symlink and
   all worktrees repaired (2026-11-27).
-- [ ] At the next release: publish as `jackfield` on PyPI (trusted publisher for
-  the new project, installers' `DIST`/`COMMAND`, `tools/verify_published.py`,
-  README badge) and a final `skill-control-plane` that points to it.
-  [NOTE] 2026-11-30: public JSON endpoints returned 404 for `jackfield` on
-  PyPI and TestPyPI, and 200 for `skill-control-plane` on PyPI. A pending
-  publisher does not reserve a project name. The maintainer needs to check
-  the publisher settings for the renamed GitHub repository and decide the
-  release name after the trademark review. [PyPI guidance](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
-  The migration needs distinct old and new distribution identities in the
-  release verifiers, a tested pip, pipx and uv transition for the shared
-  `skillsmgr` package and command launchers, and a separate publication step
-  for the old-name pointer after the new project is available. The existing
-  workflow verifies one distribution per tag.
+- [ ] At the next release: publish as `sneck` on PyPI (superseded the
+  `jackfield` plan of 2026-11-30 on 2026-12-22). The installers, verifiers and
+  upgrade check already handle the old and new distribution names; the owner
+  adds the trusted publishers, and a final `skill-control-plane` release that
+  only depends on `sneck` follows. See `branding/sneck/RELEASE-STEPS.md`.
   The Linux rehearsal with the published 1.0.2 wheel and private 1.1.0
   replacement and pointer wheels confirmed that ordinary upgrades through
   pip and pipx can leave broken commands behind a successful exit. An

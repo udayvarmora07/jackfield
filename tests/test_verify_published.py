@@ -18,15 +18,15 @@ class PublishedArtifactsTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.dist = Path(temp.name)
-        self.files = {"skill_control_plane-1.1.0-py3-none-any.whl": b"wheel",
-                      "skill_control_plane-1.1.0.tar.gz": b"sdist"}
+        self.files = {"sneck-1.1.0-py3-none-any.whl": b"wheel",
+                      "sneck-1.1.0.tar.gz": b"sdist"}
         self.rows = []
         for name, data in self.files.items():
             (self.dist / name).write_bytes(data)
             self.rows.append({"filename": name, "size": len(data),
                               "digests": {"sha256": hashlib.sha256(data).hexdigest()},
                               "url": "https://files.pythonhosted.org/packages/" + name})
-        self.metadata_url = "https://pypi.org/pypi/skill-control-plane/1.1.0/json"
+        self.metadata_url = "https://pypi.org/pypi/sneck/1.1.0/json"
         self.opener = Mock()
 
     def prepare_responses(self):

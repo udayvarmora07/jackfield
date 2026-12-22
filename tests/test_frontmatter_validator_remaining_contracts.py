@@ -7,9 +7,9 @@ import sys
 import unittest
 from pathlib import Path
 
-from skillsmgr.frontmatter import MAX_NESTING_DEPTH, dump_frontmatter, parse_frontmatter
-from skillsmgr.templates import template_path
-from skillsmgr.validator import validate_skill_name, validate_text
+from sneck.frontmatter import MAX_NESTING_DEPTH, dump_frontmatter, parse_frontmatter
+from sneck.templates import template_path
+from sneck.validator import validate_skill_name, validate_text
 
 
 class RemainingFrontmatterValidatorTests(unittest.TestCase):

@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import native_state, scopes
-from skillsmgr.native_state import observe_codex_states, observe_native_state
+from sneck import native_state, scopes
+from sneck.native_state import observe_codex_states, observe_native_state
 
 
 def _toml(value) -> str:

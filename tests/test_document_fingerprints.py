@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from skillsmgr import doctor, hygiene, scopes
+from sneck import doctor, hygiene, scopes
 
 
 class DocumentFingerprintsTests(unittest.TestCase):

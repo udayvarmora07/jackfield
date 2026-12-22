@@ -19,8 +19,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import archive as archive_module
-from skillsmgr.store import Store, StoreError
+from sneck import archive as archive_module
+from sneck.store import Store, StoreError
 
 PEAK_BUDGET = 12 * 1024 * 1024  # bytes of traced allocation during the import
 TIME_BUDGET = 10.0  # seconds; generous for slow CI runners

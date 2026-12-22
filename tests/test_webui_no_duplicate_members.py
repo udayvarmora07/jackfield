@@ -10,7 +10,7 @@ import re
 import unittest
 from pathlib import Path
 
-WEBUI = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
+WEBUI = Path(__file__).resolve().parents[1] / "sneck" / "webui"
 MEMBER = re.compile(r"^( +)(?:async )?(?:\*)?([A-Za-z_$][\w$]*)\([^;]*\) \{")
 KEYWORDS = {"if", "for", "while", "switch", "catch", "function", "return", "else", "do", "try", "await"}
 

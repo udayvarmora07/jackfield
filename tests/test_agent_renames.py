@@ -12,8 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import context, lifecycle, scopes
-from skillsmgr.store import Store
+from sneck import context, lifecycle, scopes
+from sneck.store import Store
 
 HOME_FOLDERS = {"cursor": ".cursor", "gemini": ".gemini"}
 STAMP = "2026-11-01_10-10-10Z"

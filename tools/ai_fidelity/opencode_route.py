@@ -2,8 +2,8 @@
 
 import hashlib
 
-from skillsmgr import ai_runs, ai_skills, ai_trigger_evidence
-from skillsmgr.ai_study import (OPENROUTER_ENDPOINT_SHA256, OpenRouterStudyBudget,
+from sneck import ai_runs, ai_skills, ai_trigger_evidence
+from sneck.ai_study import (OPENROUTER_ENDPOINT_SHA256, OpenRouterStudyBudget,
                                StudyBudgetError, route_from_provenance, study_route)
 
 from . import opencode_transport, run as fidelity

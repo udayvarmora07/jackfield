@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import discovery_diagnostics as diag
+from sneck import discovery_diagnostics as diag
 
 
 @unittest.skipUnless(diag._supports_safe_scan(), "safe directory descriptors unavailable")

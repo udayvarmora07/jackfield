@@ -17,8 +17,8 @@ from unittest import mock
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import ai, ai_listing, ai_settings, ai_ask, ai_budget, ai_draft, ai_evals, ai_explain, ai_overlap, ai_routing, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
-from skillsmgr.store import Store, StoreError
+from sneck import ai, ai_listing, ai_settings, ai_ask, ai_budget, ai_draft, ai_evals, ai_explain, ai_overlap, ai_routing, ai_port, ai_review, ai_skills, context, scopes, source_update, ai_runs
+from sneck.store import Store, StoreError
 from smoke_fixtures import start_server, stop_server
 
 SECRET = "sk-test-0123456789abcdefSECRET"
@@ -753,7 +753,7 @@ class AiFeatureTests(unittest.TestCase):
         doc = self._risky_skill()
         before = doc.read_bytes()
         result = ai_explain.explain_findings(self.store.data_dir, {"scope": "claude-code", "name": "git-release"})
-        from skillsmgr.risk import risk_file_listing, risk_scan
+        from sneck.risk import risk_file_listing, risk_scan
         expected = risk_scan({**scopes.get_skill("claude-code", "git-release"),
                               "files": risk_file_listing(str(doc.parent))})
         self.assertEqual(result["findings"], expected)  # severities untouched

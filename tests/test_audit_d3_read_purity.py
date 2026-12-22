@@ -12,12 +12,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from skillsmgr.store import (
+from sneck.store import (
     SkillNotFound,
     Store,
     StoreLayoutError,
 )
-from skillsmgr.webapp import WebAppServer
+from sneck.webapp import WebAppServer
 
 
 class ReadPurityTestCase(unittest.TestCase):

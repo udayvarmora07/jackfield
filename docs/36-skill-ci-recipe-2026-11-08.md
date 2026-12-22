@@ -14,7 +14,7 @@
 
 ## The script
 
-**[SPEC]** Save it as `scripts/check-skills.sh` in the repository that holds the skills. Its one argument is the folder that holds one sub-folder per skill (default `skills`). `SKILLS_MGR` overrides the command, which is how the test runs it against this checkout. It is split on whitespace into words without glob expansion, so `python -m skillsmgr` works and a `*` stays literal. A command whose own path contains a space therefore cannot be named here; put a wrapper script on a path without spaces instead.
+**[SPEC]** Save it as `scripts/check-skills.sh` in the repository that holds the skills. Its one argument is the folder that holds one sub-folder per skill (default `skills`). `SKILLS_MGR` overrides the command, which is how the test runs it against this checkout. It is split on whitespace into words without glob expansion, so `python -m sneck` works and a `*` stays literal. A command whose own path contains a space therefore cannot be named here; put a wrapper script on a path without spaces instead.
 
 <!-- skill-ci-script:begin -->
 ```bash
@@ -44,7 +44,7 @@ exit "$status"
 
 ## GitHub Actions workflow
 
-**[NOTE]** The action SHAs are the ones this repository reviewed on 2026-11-07 (`.github/workflows/ci.yml`). Pin your own copy the same way and review it when you update. The package is `skill-control-plane` on PyPI; 1.0.1 is the latest published release as of 2026-11-08, and it supports Python ≥ 3.10.
+**[NOTE]** The action SHAs are the ones this repository reviewed on 2026-11-07 (`.github/workflows/ci.yml`). Pin your own copy the same way and review it when you update. The package is `skill-control-plane` on PyPI; 1.0.1 is the latest published release as of 2026-11-08, and it supports Python ≥ 3.10. From the next release the package is `sneck` and the command `sneck`; `skills-mgr` keeps working, so this script needs no change.
 
 ```yaml
 name: skills

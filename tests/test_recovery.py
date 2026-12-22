@@ -14,10 +14,10 @@ import threading
 import unittest
 from unittest import mock
 
-from skillsmgr import native_profiles, pause_all, problem_skill, project_plans, project_sets, skill_recovery
-from skillsmgr.atomic_io import mutation_lock
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import native_profiles, pause_all, problem_skill, project_plans, project_sets, skill_recovery
+from sneck.atomic_io import mutation_lock
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 from tests import test_problem_skill
 from tests.test_pause_all import PauseCase
 from tests.test_problem_skill import Crash, ProblemCase

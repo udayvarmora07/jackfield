@@ -7,7 +7,7 @@ from pathlib import Path
 SCRIPT = r"""
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 let calls=[],resolve;
-const components={},ctx={components,sessionStorage:{getItem:()=>null,removeItem:()=>{}},window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:(url,opts)=>{calls.push(JSON.parse(opts.body));return new Promise(r=>resolve=r);}}},console};
+const components={},ctx={components,sessionStorage:{getItem:()=>null,removeItem:()=>{}},window:{Sneck:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api:(url,opts)=>{calls.push(JSON.parse(opts.body));return new Promise(r=>resolve=r);}}},console};
 vm.createContext(ctx);{const d=ctx.window.SkillManagerDomain;d.enc=encodeURIComponent;d.post=(u,b)=>d.api(u,{method:'POST',body:b===undefined?undefined:JSON.stringify(b)});}vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'preferences.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(require('path').join(require('path').dirname(process.argv[1]),'ai-request.js'),'utf8'),ctx);vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),ctx);
 const c=ctx.components['ai-center'],h=Object.assign(c.data(),{page:'ai-port',scope:'codex',portName:'example',portTarget:'codex',configured:false});
 for(const [n,f] of Object.entries(c.methods))h[n]=f.bind(h);
@@ -28,7 +28,7 @@ for(const [n,f] of Object.entries(c.methods))h[n]=f.bind(h);
 @unittest.skipUnless(shutil.which("node"), "node is required")
 class LocalUiTests(unittest.TestCase):
     def test_local_and_stale_responses(self):
-        path = Path(__file__).resolve().parent.parent / "skillsmgr/webui/ai-center.js"
+        path = Path(__file__).resolve().parent.parent / "sneck/webui/ai-center.js"
         result = subprocess.run(["node", "-e", SCRIPT, str(path)], check=True,
                                 capture_output=True, text=True, timeout=20)
         self.assertIn("Assertions completed", result.stdout.splitlines())

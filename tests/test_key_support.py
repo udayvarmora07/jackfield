@@ -13,8 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import ai_port, hygiene, key_support
-from skillsmgr.frontmatter import dump_frontmatter
+from sneck import ai_port, hygiene, key_support
+from sneck.frontmatter import dump_frontmatter
 
 
 def write_skill(root: Path, name: str, extra: dict | None = None,

@@ -1,4 +1,4 @@
-//! SKILL.md frontmatter reading, mirroring `skillsmgr/frontmatter.py` in
+//! SKILL.md frontmatter reading, mirroring `sneck/frontmatter.py` in
 //! the Python product: the same YAML subset, the same limits (512 Ki chars
 //! per document, 200 keys, 200 collection items, 16 Ki chars per scalar,
 //! depth 64), the same coercions (`true`/`yes`/`on` to bool, `false`/`no`/

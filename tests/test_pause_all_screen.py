@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WEBUI = ROOT / "skillsmgr" / "webui"
+WEBUI = ROOT / "sneck" / "webui"
 NODE = shutil.which("node") is not None
 
 HARNESS = r"""
@@ -35,7 +35,7 @@ const Domain={
 const ctx={window:{},console,Intl,URLSearchParams,location:{hash:''}};
 ctx.window.window=ctx.window;
 ctx.window.SkillManagerDomain=Domain;
-ctx.window.Jackfield={register(fn){fn({component(name,def){components[name]=def}})}};
+ctx.window.Sneck={register(fn){fn({component(name,def){components[name]=def}})}};
 vm.createContext(ctx);
 for(const file of ['model.js','screen-project-skills.js','screen-skills.js']) vm.runInContext(fs.readFileSync(webui+'/'+file,'utf8'),ctx);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));

@@ -53,7 +53,7 @@ jobs:
           python3 - <<'PY'
           import os
           import check_docs
-          import skillsmgr
+          import sneck
 
           tag = os.environ["RELEASE_TAG"]
           version = check_docs.project_version()
@@ -61,7 +61,7 @@ jobs:
               raise SystemExit("package version is missing from pyproject.toml")
           if tag != "v" + version:
               raise SystemExit(f"release tag {tag!r} does not match package version {version!r}")
-          if skillsmgr.__version__ != version:
+          if sneck.__version__ != version:
               raise SystemExit("source __version__ does not match the package version")
           PY
       - name: Install the pinned, hash-verified build toolchain
@@ -250,7 +250,7 @@ jobs:
           shopt -s nullglob
           binary="native/sneck-pick/target/$TARGET/release/sneck-pick"
           if [ "$RUNNER_OS" = "Windows" ]; then binary="${binary}.exe"; fi
-          pure=(stage/skill_control_plane-*.whl)
+          pure=(stage/sneck-*.whl)
           if [ "${#pure[@]}" -ne 1 ]; then
             echo "expected one pure wheel in stage, found ${#pure[@]}" >&2
             exit 1
@@ -317,11 +317,11 @@ jobs:
             find base-dist -maxdepth 1 -type f >&2 || true
             exit 1
           fi
-          if [ -z "$(find base-dist -maxdepth 1 -name 'skill_control_plane-*-py3-none-any.whl' -print -quit)" ]; then
+          if [ -z "$(find base-dist -maxdepth 1 -name 'sneck-*-py3-none-any.whl' -print -quit)" ]; then
             echo "base artifacts must include the pure wheel" >&2
             exit 1
           fi
-          if [ -z "$(find base-dist -maxdepth 1 -name 'skill_control_plane-*.tar.gz' -print -quit)" ]; then
+          if [ -z "$(find base-dist -maxdepth 1 -name 'sneck-*.tar.gz' -print -quit)" ]; then
             echo "base artifacts must include the sdist" >&2
             exit 1
           fi
@@ -384,14 +384,14 @@ jobs:
         # Kept out of dist/ so the PyPI upload sees only the wheels and sdist.
         run: |
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" \
-            python3 tools/sbom.py --dist-dir dist --out sbom/skill-control-plane.cdx.json \
+            python3 tools/sbom.py --dist-dir dist --out sbom/sneck.cdx.json \
               --require-platform-wheels --rustc-version "$RUSTC_VERSION"
       - name: Upload the SBOM
         id: upload-sbom
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 - 2026-11-07 reviewed
         with:
           name: sbom
-          path: sbom/skill-control-plane.cdx.json
+          path: sbom/sneck.cdx.json
           if-no-files-found: error
       - name: Upload release artifacts
         id: upload-dist
@@ -496,7 +496,7 @@ jobs:
           LINUX_ARCH: ${{ matrix.linux_arch }}
         run: |
           set -euo pipefail
-          wheel="$(find dist -maxdepth 1 -name "skill_control_plane-*-py3-none-musllinux_1_2_${LINUX_ARCH}.whl" -print -quit)"
+          wheel="$(find dist -maxdepth 1 -name "sneck-*-py3-none-musllinux_1_2_${LINUX_ARCH}.whl" -print -quit)"
           if [ -z "$wheel" ]; then
             echo "missing musllinux wheel for $LINUX_ARCH" >&2
             exit 1
@@ -521,7 +521,7 @@ jobs:
           LINUX_ARCH: ${{ matrix.linux_arch }}
         run: |
           set -euo pipefail
-          wheel="$(find dist -maxdepth 1 -name "skill_control_plane-*-py3-none-manylinux_2_17_${LINUX_ARCH}.whl" -print -quit)"
+          wheel="$(find dist -maxdepth 1 -name "sneck-*-py3-none-manylinux_2_17_${LINUX_ARCH}.whl" -print -quit)"
           if [ -z "$wheel" ]; then
             echo "missing manylinux wheel for $LINUX_ARCH" >&2
             exit 1
@@ -589,7 +589,7 @@ jobs:
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0 — 2026-12-11 reviewed
         with:
           subject-path: "dist/*"
-          sbom-path: sbom/skill-control-plane.cdx.json
+          sbom-path: sbom/sneck.cdx.json
 
   publish-testpypi:
     name: publish to TestPyPI
@@ -686,7 +686,7 @@ jobs:
           files: |
             dist/*.whl
             dist/*.tar.gz
-            sbom/skill-control-plane.cdx.json
+            sbom/sneck.cdx.json
             checks/dist.sha256
           fail_on_unmatched_files: true
   postpublish-verify:

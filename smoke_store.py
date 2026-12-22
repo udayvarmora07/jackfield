@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Smoke test for skillsmgr.store.Store against a temp data dir."""
+"""Smoke test for sneck.store.Store against a temp data dir."""
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from skillsmgr.store import StoreError, SkillNotFound
+from sneck.store import StoreError, SkillNotFound
 from smoke_fixtures import cleanup_store, make_store
 
-tmp, store = make_store("skillsmgr-smoke-")
+tmp, store = make_store("sneck-smoke-")
 try:
 
     print("== create ==")
@@ -83,7 +83,7 @@ try:
     assert arch.exists()
 
     print("== import into second store ==")
-    tmp2, store2 = make_store("skillsmgr-smoke2-")
+    tmp2, store2 = make_store("sneck-smoke2-")
     imp = store2.import_(arch)
     print("import result:", imp)
     assert set(imp["imported"]) == {"demo-tool", "fixture-skill"}, imp
@@ -124,7 +124,7 @@ try:
     assert doc["ok"] is True
 
     print("== spec-lint warnings (v1.1) ==")
-    from skillsmgr.validator import description_score, validate_text
+    from sneck.validator import description_score, validate_text
     vague = validate_text(
         "---\nname: vague\ndescription: Handles various stuff\n---\nBody.\n"
     )

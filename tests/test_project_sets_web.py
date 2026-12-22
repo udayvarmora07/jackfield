@@ -11,10 +11,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import project_plans, tracking
-from skillsmgr.native_profiles import NativeProfileError
-from skillsmgr.store import Store
-from skillsmgr.webapp import WebAppServer
+from sneck import project_plans, tracking
+from sneck.native_profiles import NativeProfileError
+from sneck.store import Store
+from sneck.webapp import WebAppServer
 
 ALL_AGENTS = ['claude-code', 'codex', 'cursor', 'opencode', 'gemini', 'antigravity', 'commandcode']
 

@@ -34,15 +34,15 @@ _VENDORED_VUE = (ROOT / check_package_data.VUE_MEMBER).read_bytes()
 _LICENSE = (ROOT / "LICENSE").read_bytes()
 _METADATA = (
     b"Metadata-Version: 2.4\n"
-    b"Name: skill-control-plane\n"
+    b"Name: sneck\n"
     b"Version: 1.0.1\n"
     b"License-Expression: MIT\n"
     b"License-File: LICENSE\n"
     b"\n"
 )
-_PURE_WHEEL = "skill_control_plane-1.0.1-py3-none-any.whl"
-_SDIST = "skill_control_plane-1.0.1.tar.gz"
-_SDIST_ROOT = "skill_control_plane-1.0.1/"
+_PURE_WHEEL = "sneck-1.0.1-py3-none-any.whl"
+_SDIST = "sneck-1.0.1.tar.gz"
+_SDIST_ROOT = "sneck-1.0.1/"
 _CRATE_VERSION = "0.9.0"
 _PICKER_DATA = b"synthetic rankB tables payload for tests\n"
 _PICKER_DATA_SHA = hashlib.sha256(_PICKER_DATA).hexdigest()
@@ -50,7 +50,7 @@ _PICKER_NOTICE = (
     "# Notices for the data embedded in `rankb.bin`\n\n"
     f"`rankb.bin` (SHA-256\n`{_PICKER_DATA_SHA}`,\n{len(_PICKER_DATA)} bytes)\n"
 ).encode("utf-8")
-_PICKER_NOTICE_MEMBER = "skill_control_plane-1.0.1.dist-info/licenses/NOTICE.md"
+_PICKER_NOTICE_MEMBER = "sneck-1.0.1.dist-info/licenses/NOTICE.md"
 _SDIST_NOTICE = "native/sneck-pick/data/NOTICE.md"
 _SDIST_DATA = "native/sneck-pick/data/rankb.bin"
 _PLATFORM_ORDER = (
@@ -149,7 +149,7 @@ def record_digest(data: bytes) -> str:
 
 
 def wheel_members() -> dict[str, bytes]:
-    members = {"skillsmgr/__init__.py": b"# synthetic package\n"}
+    members = {"sneck/__init__.py": b"# synthetic package\n"}
     members.update({
         name: (_VENDORED_VUE if name == check_package_data.VUE_MEMBER else b"asset")
         for name in check_package_data.expected_webui_members()
@@ -157,12 +157,12 @@ def wheel_members() -> dict[str, bytes]:
     for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES,
                  check_package_data.LUCIDE_NOTICES):
         members[name] = (ROOT / name).read_bytes()
-    for name in ("skills-mgr.bash", "_skills-mgr"):
-        path = ROOT / "skillsmgr" / "completions" / name
-        members[f"skillsmgr/completions/{name}"] = path.read_bytes()
-    root = ROOT / "skillsmgr" / "examples"
+    for name in ("sneck.bash", "_sneck"):
+        path = ROOT / "sneck" / "completions" / name
+        members[f"sneck/completions/{name}"] = path.read_bytes()
+    root = ROOT / "sneck" / "examples"
     members.update({
-        (Path("skillsmgr") / "examples" / path.relative_to(root)).as_posix(): path.read_bytes()
+        (Path("sneck") / "examples" / path.relative_to(root)).as_posix(): path.read_bytes()
         for path in sorted(root.rglob("*")) if path.is_file()
     })
     return members
@@ -183,7 +183,7 @@ def sdist_members() -> dict[str, bytes]:
 
 
 def pure_wheel_members() -> dict[str, bytes]:
-    stem = "skill_control_plane-1.0.1.dist-info"
+    stem = "sneck-1.0.1.dist-info"
     members = dict(wheel_members())
     members[f"{stem}/METADATA"] = _METADATA
     members[f"{stem}/licenses/LICENSE"] = _LICENSE
@@ -309,7 +309,7 @@ def release_dist(root: Path, tags: tuple[str, ...] = _PLATFORM_ORDER, *,
     paths = {"pure": pure, "sdist": sdist}
     for tag in tags:
         binary = write_binary(bin_dir, tag)
-        out = root / f"skill_control_plane-1.0.1-py3-none-{tag}.whl"
+        out = root / f"sneck-1.0.1-py3-none-{tag}.whl"
         build_wheel(pure, binary, tag, out)
         paths[tag] = out
     return paths
@@ -435,7 +435,7 @@ class PlatformBinaryHeaderTests(unittest.TestCase):
             build_wheel(platform, binary, "manylinux_2_17_x86_64", self.root / "again.whl")
         self.assertFalse((self.root / "again.whl").exists())
         members = pure_wheel_members()
-        members["skill_control_plane-1.0.1.data/scripts/sneck-pick"] = b"binary"
+        members["sneck-1.0.1.data/scripts/sneck-pick"] = b"binary"
         contaminated = write_zip(self.root / _PURE_WHEEL, members)
         with self.assertRaisesRegex(ValueError, "already holds|already contains|scripts"):
             build_wheel(contaminated, binary, "manylinux_2_17_x86_64", self.root / "third.whl")
@@ -446,18 +446,18 @@ class PlatformBinaryHeaderTests(unittest.TestCase):
             "../evil",
             "/absolute",
             "a/../../b",
-            "skillsmgr\\evil",
+            "sneck\\evil",
             "C:/evil",
             "a//b",
             "a/./b",
             "bad\x00name",
-            "skillsmgr/CON",
-            "skillsmgr/con.txt",
-            "skillsmgr/NUL.tar",
-            "skillsmgr/COM1.log",
-            "skillsmgr/LPT9",
-            "skillsmgr/trailing.",
-            "skillsmgr/trailing ",
+            "sneck/CON",
+            "sneck/con.txt",
+            "sneck/NUL.tar",
+            "sneck/COM1.log",
+            "sneck/LPT9",
+            "sneck/trailing.",
+            "sneck/trailing ",
         )
         for index, bad in enumerate(unsafe):
             with self.subTest(name=bad):
@@ -472,13 +472,13 @@ class PlatformBinaryHeaderTests(unittest.TestCase):
 
     def test_refuses_casefold_and_nfc_member_name_collisions(self):
         for label, extra in (
-            ("casefold", "skillsmgr/webui/INDEX.html"),
-            ("nfc", "skillsmgr/webui/cafe\u0301.css"),
+            ("casefold", "sneck/webui/INDEX.html"),
+            ("nfc", "sneck/webui/cafe\u0301.css"),
         ):
             with self.subTest(label=label):
                 members = pure_wheel_members()
                 if label == "nfc":
-                    members["skillsmgr/webui/caf\u00e9.css"] = b"asset"
+                    members["sneck/webui/caf\u00e9.css"] = b"asset"
                 members[extra] = b"asset"
                 wheel = write_zip(self.root / f"collision-{label}.whl", members)
                 out = self.root / f"collision-{label}-out.whl"
@@ -507,7 +507,7 @@ class PlatformWheelOutputTests(unittest.TestCase):
         binary = write_binary(self.root, "manylinux_2_17_x86_64")
         out = build_wheel(self.pure, binary, "manylinux_2_17_x86_64", self.root / "platform.whl")
         files, infos = read_wheel(out)
-        stem = "skill_control_plane-1.0.1.dist-info"
+        stem = "sneck-1.0.1.dist-info"
         self.assertEqual(self.pure.read_bytes(), original_pure)
         pure_files, _ = read_wheel(self.pure)
         self.assertNotIn(_PICKER_NOTICE_MEMBER, pure_files)
@@ -535,7 +535,7 @@ class PlatformWheelOutputTests(unittest.TestCase):
         self.assertEqual(parsed.get("Wheel-Version"), "1.0")
         self.assertEqual(parsed.get("Root-Is-Purelib"), "true")
         self.assertEqual(parsed.get_all("Tag"), ["py3-none-manylinux_2_17_x86_64"])
-        member = "skill_control_plane-1.0.1.data/scripts/sneck-pick"
+        member = "sneck-1.0.1.data/scripts/sneck-pick"
         self.assertEqual(files[member], binary.read_bytes())
         self.assertEqual(infos[member].external_attr >> 16, 0o100755)
         record = files[f"{stem}/RECORD"].decode("utf-8").splitlines()
@@ -554,7 +554,7 @@ class PlatformWheelOutputTests(unittest.TestCase):
         build_platform_wheels.build_platform_wheel(
             self.pure, binary, ["manylinux_2_17_x86_64", "musllinux_1_2_x86_64"], out)
         files, _ = read_wheel(out)
-        raw = files["skill_control_plane-1.0.1.dist-info/WHEEL"]
+        raw = files["sneck-1.0.1.dist-info/WHEEL"]
         parsed = email.parser.BytesParser().parsebytes(raw)
         self.assertEqual(
             parsed.keys(),
@@ -573,15 +573,15 @@ class PlatformWheelOutputTests(unittest.TestCase):
             build_platform_wheels.build_platform_wheels(
                 self.pure, binary, [tag], out_dir)
         for tag in ("win_amd64", "win_arm64"):
-            path = out_dir / f"skill_control_plane-1.0.1-py3-none-{tag}.whl"
+            path = out_dir / f"sneck-1.0.1-py3-none-{tag}.whl"
             self.assertTrue(path.is_file(), path)
             files, infos = read_wheel(path)
-            member = "skill_control_plane-1.0.1.data/scripts/sneck-pick.exe"
+            member = "sneck-1.0.1.data/scripts/sneck-pick.exe"
             self.assertIn(member, files)
-            self.assertNotIn("skill_control_plane-1.0.1.data/scripts/sneck-pick", files)
+            self.assertNotIn("sneck-1.0.1.data/scripts/sneck-pick", files)
             self.assertEqual(infos[member].external_attr >> 16, 0o100755)
             parsed = email.parser.BytesParser().parsebytes(
-                files["skill_control_plane-1.0.1.dist-info/WHEEL"])
+                files["sneck-1.0.1.dist-info/WHEEL"])
             self.assertEqual(parsed.get_all("Tag"), [f"py3-none-{tag}"])
 
     def test_repeated_run_is_byte_identical_and_uses_source_date_epoch(self):
@@ -675,8 +675,8 @@ class MultiWheelGateTests(unittest.TestCase):
         self.assertIn("missing", stderr.getvalue().lower())
         paths["win_arm64"] = build_wheel(
             paths["pure"], write_binary(self.root, "win_arm64"), "win_arm64",
-            dist / "skill_control_plane-1.0.1-py3-none-win_arm64.whl")
-        extra = dist / "skill_control_plane-1.0.1-py3-none-linux_x86_64.whl"
+            dist / "sneck-1.0.1-py3-none-win_arm64.whl")
+        extra = dist / "sneck-1.0.1-py3-none-linux_x86_64.whl"
         extra.write_bytes(b"extra")
         stderr = io.StringIO()
         with redirect_stderr(stderr), redirect_stdout(io.StringIO()):
@@ -687,7 +687,7 @@ class MultiWheelGateTests(unittest.TestCase):
         duplicate = self.root / "duplicate"
         duplicate.mkdir()
         write_pure_wheel(duplicate / _PURE_WHEEL)
-        write_pure_wheel(duplicate / "skill_control_plane-1.0.1-py3-none-any-copy.whl")
+        write_pure_wheel(duplicate / "sneck-1.0.1-py3-none-any-copy.whl")
         write_sdist(duplicate / _SDIST)
         stderr = io.StringIO()
         with redirect_stderr(stderr), redirect_stdout(io.StringIO()):
@@ -709,13 +709,13 @@ class MultiWheelGateTests(unittest.TestCase):
     def test_platform_wheel_runs_every_existing_security_check(self):
         dist = self.root / "dist"
         release_dist(dist)
-        platform = dist / "skill_control_plane-1.0.1-py3-none-win_amd64.whl"
+        platform = dist / "sneck-1.0.1-py3-none-win_amd64.whl"
         cases = (
             ("forbidden", lambda files, infos: files.update({"tests/test_store.py": b"x"}), "must never be published"),
             ("vue", lambda files, infos: files.update({check_package_data.VUE_MEMBER: b"/* altered */"}), "sha256"),
             ("markdown", lambda files, infos: files.update({check_package_data.MARKDOWN_MEMBER: b"altered"}), "markdown-it"),
-            ("license", lambda files, infos: files.update({"skill_control_plane-1.0.1.dist-info/licenses/LICENSE": b"wrong"}), "LICENSE"),
-            ("example", lambda files, infos: files.update({"skillsmgr/examples/sneck-management/SKILL.md": b"tampered"}), "differs from the repository source"),
+            ("license", lambda files, infos: files.update({"sneck-1.0.1.dist-info/licenses/LICENSE": b"wrong"}), "LICENSE"),
+            ("example", lambda files, infos: files.update({"sneck/examples/sneck-management/SKILL.md": b"tampered"}), "differs from the repository source"),
         )
         for label, mutate, reason in cases:
             with self.subTest(label):
@@ -729,7 +729,7 @@ class MultiWheelGateTests(unittest.TestCase):
         # A platform wheel whose common payload differs from the pure wheel is
         # caught only by the whole-set comparison.
         restore = platform.read_bytes()
-        rewrite_zip(platform, lambda files, infos: files.update({"skillsmgr/webui/index.html": b"different"}))
+        rewrite_zip(platform, lambda files, infos: files.update({"sneck/webui/index.html": b"different"}))
         refresh_record(platform)
         stderr = io.StringIO()
         with redirect_stderr(stderr), redirect_stdout(io.StringIO()):
@@ -741,10 +741,10 @@ class MultiWheelGateTests(unittest.TestCase):
     def test_platform_wheel_rejects_missing_executable_bit_and_tampered_record(self):
         pure = write_pure_wheel(self.root / _PURE_WHEEL)
         binary = write_binary(self.root, "manylinux_2_17_x86_64")
-        wheel_name = "skill_control_plane-1.0.1-py3-none-manylinux_2_17_x86_64.whl"
+        wheel_name = "sneck-1.0.1-py3-none-manylinux_2_17_x86_64.whl"
         wheel = self.root / wheel_name
         build_wheel(pure, binary, "manylinux_2_17_x86_64", wheel)
-        member = "skill_control_plane-1.0.1.data/scripts/sneck-pick"
+        member = "sneck-1.0.1.data/scripts/sneck-pick"
 
         def copy_named(label):
             directory = self.root / label
@@ -763,7 +763,7 @@ class MultiWheelGateTests(unittest.TestCase):
             check_package_data.inspect_archive(no_exec)
 
         def tamper_record(files, infos):
-            name = "skill_control_plane-1.0.1.dist-info/RECORD"
+            name = "sneck-1.0.1.dist-info/RECORD"
             lines = files[name].decode().splitlines()
             first = lines[0].split(",")
             first[1] = "sha256=" + base64.urlsafe_b64encode(b"\0" * 32).rstrip(b"=").decode()
@@ -777,7 +777,7 @@ class MultiWheelGateTests(unittest.TestCase):
             check_package_data.inspect_archive(bad_record)
 
         def wrong_tag(files, infos):
-            name = "skill_control_plane-1.0.1.dist-info/WHEEL"
+            name = "sneck-1.0.1.dist-info/WHEEL"
             files[name] = b"Wheel-Version: 1.0\nGenerator: sneck-build-platform-wheels\nRoot-Is-Purelib: true\n\nTag: py3-none-manylinux_2_17_x86_64\n"
             return files
 
@@ -800,7 +800,7 @@ class MultiWheelGateTests(unittest.TestCase):
         paths = release_dist(dist)
         platform = paths["manylinux_2_17_x86_64"]
         original = platform.read_bytes()
-        rewrite_zip(platform, lambda files, infos: (files.update({"skillsmgr/evil.py": b"x"}), files)[1])
+        rewrite_zip(platform, lambda files, infos: (files.update({"sneck/evil.py": b"x"}), files)[1])
         refresh_record(platform)
         stderr = io.StringIO()
         with redirect_stderr(stderr), redirect_stdout(io.StringIO()):
@@ -808,11 +808,11 @@ class MultiWheelGateTests(unittest.TestCase):
                 dist_dir=dist, require_platform_wheels=True), 1)
         self.assertIn("unexpected", stderr.getvalue().lower())
         platform.write_bytes(original)
-        rewrite_zip(platform, lambda files, infos: (files.pop("skillsmgr/webui/index.html"), files)[1])
+        rewrite_zip(platform, lambda files, infos: (files.pop("sneck/webui/index.html"), files)[1])
         with self.assertRaises(AssertionError):
             check_package_data.inspect_archive(platform)
         platform.write_bytes(original)
-        rewrite_zip(platform, lambda files, infos: files.update({"skillsmgr/__init__.py": b"changed"}))
+        rewrite_zip(platform, lambda files, infos: files.update({"sneck/__init__.py": b"changed"}))
         refresh_record(platform)
         stderr = io.StringIO()
         with redirect_stderr(stderr), redirect_stdout(io.StringIO()):
@@ -823,7 +823,7 @@ class MultiWheelGateTests(unittest.TestCase):
 
     def test_pure_wheel_tampered_record_and_unsafe_members_fail(self):
         members = pure_wheel_members()
-        record = "skill_control_plane-1.0.1.dist-info/RECORD"
+        record = "sneck-1.0.1.dist-info/RECORD"
         lines = members[record].decode().splitlines()
         first = lines[0].split(",")
         first[1] = "sha256=" + base64.urlsafe_b64encode(b"\0" * 32).rstrip(b"=").decode()
@@ -834,13 +834,13 @@ class MultiWheelGateTests(unittest.TestCase):
             check_package_data.inspect_archive(wheel)
         unsafe_members = pure_wheel_members()
         unsafe_members["../escape"] = b"x"
-        unsafe = write_zip(self.root / "skill_control_plane-1.0.1-py3-none-any.whl", unsafe_members)
+        unsafe = write_zip(self.root / "sneck-1.0.1-py3-none-any.whl", unsafe_members)
         with self.assertRaisesRegex(AssertionError, "unsafe"):
             check_package_data.read_archive_files(unsafe)
 
     def test_gate_rejects_unsafe_or_colliding_names_and_metadata_mismatch(self):
         for index, bad in enumerate((
-            "skillsmgr/CON", "skillsmgr/name.", "skillsmgr/name ", "skillsmgr/NUL.txt",
+            "sneck/CON", "sneck/name.", "sneck/name ", "sneck/NUL.txt",
         )):
             members = pure_wheel_members()
             members[bad] = b"x"
@@ -848,26 +848,26 @@ class MultiWheelGateTests(unittest.TestCase):
             with self.subTest(name=bad), self.assertRaisesRegex(AssertionError, "unsafe"):
                 check_package_data.inspect_archive(wheel)
         for label, extra in (
-            ("casefold", "skillsmgr/webui/INDEX.html"),
-            ("nfc", "skillsmgr/webui/cafe\u0301.css"),
+            ("casefold", "sneck/webui/INDEX.html"),
+            ("nfc", "sneck/webui/cafe\u0301.css"),
         ):
             members = pure_wheel_members()
             if label == "nfc":
-                members["skillsmgr/webui/caf\u00e9.css"] = b"asset"
+                members["sneck/webui/caf\u00e9.css"] = b"asset"
             members[extra] = b"asset"
             wheel = write_zip(self.root / f"collision-{label}" / _PURE_WHEEL, members)
             with self.subTest(label=label), self.assertRaisesRegex(AssertionError, "collision"):
                 check_package_data.inspect_archive(wheel)
         wrong_name = pure_wheel_members()
-        wrong_name.pop("skill_control_plane-1.0.1.dist-info/RECORD")
-        wrong_name["skill_control_plane-1.0.1.dist-info/METADATA"] = _METADATA.replace(
-            b"Name: skill-control-plane", b"Name: other-package")
+        wrong_name.pop("sneck-1.0.1.dist-info/RECORD")
+        wrong_name["sneck-1.0.1.dist-info/METADATA"] = _METADATA.replace(
+            b"Name: sneck", b"Name: other-package")
         wheel = write_zip(self.root / "wrong-name" / _PURE_WHEEL, wrong_name)
         with self.assertRaisesRegex(AssertionError, "METADATA|Name"):
             check_package_data.inspect_archive(wheel)
         wrong_version = pure_wheel_members()
-        wrong_version.pop("skill_control_plane-1.0.1.dist-info/RECORD")
-        wrong_version["skill_control_plane-1.0.1.dist-info/METADATA"] = _METADATA.replace(
+        wrong_version.pop("sneck-1.0.1.dist-info/RECORD")
+        wrong_version["sneck-1.0.1.dist-info/METADATA"] = _METADATA.replace(
             b"Version: 1.0.1", b"Version: 9.9.9")
         wheel = write_zip(self.root / "wrong-version" / _PURE_WHEEL, wrong_version)
         with self.assertRaisesRegex(AssertionError, "METADATA|Version"):
@@ -882,7 +882,7 @@ class MultiWheelGateTests(unittest.TestCase):
     def test_platform_notice_is_required_and_must_match_the_sdist_notice(self):
         pure = write_pure_wheel(self.root / "base" / _PURE_WHEEL)
         binary = write_binary(self.root, "manylinux_2_17_x86_64")
-        wheel_name = "skill_control_plane-1.0.1-py3-none-manylinux_2_17_x86_64.whl"
+        wheel_name = "sneck-1.0.1-py3-none-manylinux_2_17_x86_64.whl"
 
         def named(label):
             directory = self.root / label
@@ -930,7 +930,7 @@ class MultiWheelGateTests(unittest.TestCase):
             check_package_data.inspect_archive(platform)
 
         pure_members = pure_wheel_members()
-        pure_members.pop("skill_control_plane-1.0.1.dist-info/RECORD")
+        pure_members.pop("sneck-1.0.1.dist-info/RECORD")
         pure_members[_PICKER_NOTICE_MEMBER] = _PICKER_NOTICE
         contaminated = write_zip(self.root / "pure-notice" / _PURE_WHEEL, pure_members)
         with self.assertRaisesRegex(AssertionError, "NOTICE|pure"):
@@ -1012,7 +1012,7 @@ class MultiWheelGateTests(unittest.TestCase):
         self.assertEqual(code, 0, stderr.getvalue())
         self.assertEqual(installed, [
             paths["pure"].name, paths["sdist"].name,
-            "skill_control_plane-1.0.1-py3-none-manylinux_2_17_x86_64.whl",
+            "sneck-1.0.1-py3-none-manylinux_2_17_x86_64.whl",
         ])
         command = run.call_args.args[0]
         self.assertEqual(Path(command[0]).name, "sneck-pick")
@@ -1134,7 +1134,7 @@ class MultiWheelGateTests(unittest.TestCase):
         run.assert_not_called()
 
     def test_pure_wheel_and_sdist_must_not_ship_a_picker_binary(self):
-        stem = "skill_control_plane-1.0.1"
+        stem = "sneck-1.0.1"
         members = pure_wheel_members()
         members[f"{stem}.data/scripts/sneck-pick"] = b"binary"
         wheel = write_zip(self.root / _PURE_WHEEL, members)
@@ -1166,7 +1166,7 @@ class MultiWheelSbomTests(unittest.TestCase):
         refs = bom["metadata"]["component"]["externalReferences"]
         comments = [ref["comment"] for ref in refs]
         expected = [_PURE_WHEEL, *[
-            f"skill_control_plane-1.0.1-py3-none-{tag}.whl" for tag in _PLATFORM_ORDER
+            f"sneck-1.0.1-py3-none-{tag}.whl" for tag in _PLATFORM_ORDER
         ], _SDIST]
         self.assertEqual(comments, expected)
         by_ref = {component["bom-ref"]: component for component in bom["components"]}
@@ -1185,14 +1185,14 @@ class MultiWheelSbomTests(unittest.TestCase):
             ["MIT", "ODC-By-1.0", "PSF-2.0"],
         )
         data_props = {item["name"]: item["value"] for item in data_component["properties"]}
-        self.assertEqual(data_props["jackfield:path"], _SDIST_DATA)
+        self.assertEqual(data_props["sneck:path"], _SDIST_DATA)
         self.assertIn(data_component["bom-ref"],
                       bom["dependencies"][0]["dependsOn"])
         for tag in _PLATFORM_ORDER:
             member = (
-                "skill_control_plane-1.0.1.data/scripts/sneck-pick.exe"
+                "sneck-1.0.1.data/scripts/sneck-pick.exe"
                 if tag.startswith("win_") else
-                "skill_control_plane-1.0.1.data/scripts/sneck-pick"
+                "sneck-1.0.1.data/scripts/sneck-pick"
             )
             digest = hashlib.sha256(platform_binary(tag)).hexdigest()
             self.assertIn(digest, props[f"sneck-pick:binary:{tag}"])
@@ -1244,8 +1244,8 @@ class MultiWheelSbomTests(unittest.TestCase):
             sbom.build_sbom(dist)
         paths["win_amd64"] = build_wheel(
             paths["pure"], write_binary(self.root, "win_amd64"), "win_amd64",
-            dist / "skill_control_plane-1.0.1-py3-none-win_amd64.whl")
-        extra = dist / "skill_control_plane-1.0.1-py3-none-any-copy.whl"
+            dist / "sneck-1.0.1-py3-none-win_amd64.whl")
+        extra = dist / "sneck-1.0.1-py3-none-any-copy.whl"
         extra.write_bytes(b"extra")
         with self.assertRaises(sbom.SbomError):
             sbom.build_sbom(dist)
@@ -1265,7 +1265,7 @@ class PublishedMultiWheelTests(unittest.TestCase):
         self.dist.mkdir()
         self.files = {}
         names = [_PURE_WHEEL, *[
-            f"skill_control_plane-1.0.1-py3-none-{tag}.whl" for tag in _PLATFORM_ORDER
+            f"sneck-1.0.1-py3-none-{tag}.whl" for tag in _PLATFORM_ORDER
         ], _SDIST]
         for index, name in enumerate(names):
             data = f"artifact-{index}".encode()
@@ -1277,7 +1277,7 @@ class PublishedMultiWheelTests(unittest.TestCase):
              "url": "https://files.pythonhosted.org/packages/" + name}
             for name, data in self.files.items()
         ]
-        self.metadata_url = "https://pypi.org/pypi/skill-control-plane/1.0.1/json"
+        self.metadata_url = "https://pypi.org/pypi/sneck/1.0.1/json"
         self.opener = mock.Mock()
 
     def prepare(self):
@@ -1294,13 +1294,13 @@ class PublishedMultiWheelTests(unittest.TestCase):
 
     def test_rejects_missing_extra_duplicate_or_unexpected_files(self):
         self.prepare()
-        removed = self.files.pop("skill_control_plane-1.0.1-py3-none-win_arm64.whl")
-        (self.dist / "skill_control_plane-1.0.1-py3-none-win_arm64.whl").unlink()
+        removed = self.files.pop("sneck-1.0.1-py3-none-win_arm64.whl")
+        (self.dist / "sneck-1.0.1-py3-none-win_arm64.whl").unlink()
         with self.assertRaisesRegex(verify_published.VerificationError, "missing"):
             verify_published.verify_release(self.dist, "1.0.1", opener=self.opener)
-        (self.dist / "skill_control_plane-1.0.1-py3-none-win_arm64.whl").write_bytes(removed)
-        self.files["skill_control_plane-1.0.1-py3-none-win_arm64.whl"] = removed
-        extra = self.dist / "skill_control_plane-1.0.1-py3-none-linux_x86_64.whl"
+        (self.dist / "sneck-1.0.1-py3-none-win_arm64.whl").write_bytes(removed)
+        self.files["sneck-1.0.1-py3-none-win_arm64.whl"] = removed
+        extra = self.dist / "sneck-1.0.1-py3-none-linux_x86_64.whl"
         extra.write_bytes(b"extra")
         with self.assertRaisesRegex(verify_published.VerificationError, "unexpected"):
             verify_published.verify_release(self.dist, "1.0.1", opener=self.opener)
@@ -1368,7 +1368,7 @@ class VerifyAiMultiWheelTests(unittest.TestCase):
             "macosx_10_13_x86_64", "macosx_11_0_arm64", "win_amd64", "win_arm64",
         )
         wheels = [
-            Path(f"skill_control_plane-1.0.1-py3-none-{tag}.whl") for tag in tags
+            Path(f"sneck-1.0.1-py3-none-{tag}.whl") for tag in tags
         ]
         self.assertEqual(module._select_release_wheels(wheels), wheels[0])
         with self.assertRaisesRegex(ValueError, "missing"):
@@ -1377,7 +1377,7 @@ class VerifyAiMultiWheelTests(unittest.TestCase):
             module._select_release_wheels([*wheels, wheels[0]])
         with self.assertRaisesRegex(ValueError, "unexpected"):
             module._select_release_wheels([*wheels, Path(
-                "skill_control_plane-1.0.1-py3-none-linux_x86_64.whl")])
+                "sneck-1.0.1-py3-none-linux_x86_64.whl")])
 
 
 class ManifestContractTests(unittest.TestCase):

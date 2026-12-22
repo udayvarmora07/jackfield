@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import hygiene, hygiene_locks, lockfiles
+from sneck import hygiene, hygiene_locks, lockfiles
 
 
 def _write(path: Path, data: bytes | str) -> None:

@@ -23,8 +23,8 @@ import unittest
 
 from hypothesis import HealthCheck, assume, example, given, settings, strategies as st
 
-from skillsmgr import archive, frontmatter, names, path_safety, search
-from skillsmgr.errors import StoreError
+from sneck import archive, frontmatter, names, path_safety, search
+from sneck.errors import StoreError
 
 settings.register_profile(
     "ci", max_examples=300, deadline=None, derandomize=True, database=None,

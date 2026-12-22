@@ -162,7 +162,7 @@ class ComplexityRatchetTests(unittest.TestCase):
         )
 
     def test_the_ratchet_covers_every_package_module(self) -> None:
-        modules = {f"skillsmgr/{path.name}" for path in (check_complexity.ROOT / "skillsmgr").glob("*.py")}
+        modules = {f"sneck/{path.name}" for path in (check_complexity.ROOT / "sneck").glob("*.py")}
 
         self.assertLessEqual(modules, set(check_complexity.TARGET_FILES))
 

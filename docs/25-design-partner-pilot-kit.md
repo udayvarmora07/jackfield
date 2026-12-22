@@ -1,4 +1,4 @@
-# Design-Partner Pilot Kit — Skills Manager
+# Design-Partner Pilot Kit — Sneck
 
 **Version 1.0.0**
 
@@ -28,7 +28,7 @@ conversion number derived from this document would be fabricated.
 ## Cohort
 
 **[SPEC]** Five to eight consented operators who maintain skills across **at
-least two agent consumers**, including at least one novice to skills-manager and
+least two agent consumers**, including at least one novice to Sneck and
 at least one expert who already maintains several roots. Both matter: a cohort
 of experts measures a tool that already fits them, and a cohort of novices
 measures a first-run experience that is otherwise never observed.
@@ -148,7 +148,7 @@ tool's central promise failing.
 **Participants must read and sign this before any session.** Print it, or send
 it in advance and collect the signed copy before starting.
 
-> **Skills Manager design-partner pilot — informed consent**
+> **Sneck design-partner pilot — informed consent**
 >
 > **What this is.** A 45–60 minute session observing you use a local tool for
 > managing AI-agent skill files. We are testing the tool and its wording, not

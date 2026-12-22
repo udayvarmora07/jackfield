@@ -109,7 +109,7 @@ def _fixture(root, port):
     home, base = root / 'home', root / 'data'
     home.mkdir(mode=0o700)
     base.mkdir(mode=0o700)
-    manager = base / 'skills-manager'
+    manager = base / 'sneck'
     manager.mkdir(mode=0o700)
     ai = manager / 'ai'
     ai.mkdir(mode=0o700)
@@ -141,7 +141,7 @@ def _bounded(command, cwd, env, timeout):
 
 
 def _cli(python, root, env, *extra):
-    command = [str(python), '-m', 'skillsmgr', 'ai', 'trigger-test', '--scope', 'claude-code',
+    command = [str(python), '-m', 'sneck', 'ai', 'trigger-test', '--scope', 'claude-code',
                '--saved', '--json', *extra]
     code, output = _bounded(command, root, env, 30)
     try:
@@ -177,7 +177,7 @@ def _install_and_probe(wheel, root, server):
     code, _ = _bounded([str(python), '-m', 'pip', 'install', '--no-index', '--no-deps', str(wheel)], root, env, 90)
     if code:
         raise ValueError('wheel install failed')
-    probe = 'import pathlib,skillsmgr,sys; assert pathlib.Path(skillsmgr.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())'
+    probe = 'import pathlib,sneck,sys; assert pathlib.Path(sneck.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())'
     code, _ = _bounded([str(python), '-c', probe], root, env, 30)
     if code:
         raise ValueError('installed package import escaped virtual environment')
@@ -193,7 +193,7 @@ def _select_release_wheels(paths):
             raise ValueError('duplicate wheel in the release set')
         names.add(path.name)
         dist, _version, tag = check_package_data.parse_wheel_filename(path.name)
-        if dist != 'skill_control_plane' or not tag.startswith('py3-none-'):
+        if dist != 'sneck' or not tag.startswith('py3-none-'):
             raise ValueError('unexpected wheel in the release set')
         platform = tag[len('py3-none-'):]
         if platform == 'any':

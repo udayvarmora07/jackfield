@@ -22,7 +22,7 @@ _VENDORED_VUE = (_REPO_ROOT / check_package_data.VUE_MEMBER).read_bytes()
 _LICENSE = (_REPO_ROOT / "LICENSE").read_bytes()
 _METADATA = (
     b"Metadata-Version: 2.4\n"
-    b"Name: skill-control-plane\n"
+    b"Name: sneck\n"
     b"Version: 1.0.1\n"
     b"License-Expression: MIT\n"
     b"License-File: LICENSE\n"
@@ -32,14 +32,14 @@ _METADATA = (
 
 class PackageDataArchiveTests(unittest.TestCase):
     def _write_wheel(self, root: Path, members: dict[str, bytes]) -> Path:
-        path = root / "skill_control_plane-1.0.1-py3-none-any.whl"
+        path = root / "sneck-1.0.1-py3-none-any.whl"
         with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
             for name, data in sorted(members.items()):
                 archive.writestr(name, data)
         return path
 
     def _write_sdist(self, root: Path, members: dict[str, bytes]) -> Path:
-        path = root / "skill_control_plane-1.0.1.tar.gz"
+        path = root / "sneck-1.0.1.tar.gz"
         with tarfile.open(path, "w:gz") as archive:
             for name, data in sorted(members.items()):
                 info = tarfile.TarInfo(name)
@@ -54,18 +54,18 @@ class PackageDataArchiveTests(unittest.TestCase):
         for name in (check_package_data.MARKDOWN_MEMBER, check_package_data.MARKDOWN_NOTICES,
                      check_package_data.LUCIDE_NOTICES):
             members[name] = (_REPO_ROOT / name).read_bytes()
-        for name in ("skills-mgr.bash", "_skills-mgr"):
-            path = _REPO_ROOT / "skillsmgr" / "completions" / name
-            members[f"skillsmgr/completions/{name}"] = path.read_bytes()
+        for name in ("sneck.bash", "_sneck"):
+            path = _REPO_ROOT / "sneck" / "completions" / name
+            members[f"sneck/completions/{name}"] = path.read_bytes()
         return members
 
     @staticmethod
     def _example_members() -> dict[str, bytes]:
         """Real example bytes, so the fixture matches what a build would ship."""
 
-        root = _REPO_ROOT / "skillsmgr" / "examples"
+        root = _REPO_ROOT / "sneck" / "examples"
         return {
-            (Path("skillsmgr") / "examples" / path.relative_to(root)).as_posix(): path.read_bytes()
+            (Path("sneck") / "examples" / path.relative_to(root)).as_posix(): path.read_bytes()
             for path in sorted(root.rglob("*"))
             if path.is_file()
         }
@@ -76,14 +76,14 @@ class PackageDataArchiveTests(unittest.TestCase):
             members.update(self._example_members())
         members.update(
             {
-                "skill_control_plane-1.0.1.dist-info/METADATA": _METADATA,
-                "skill_control_plane-1.0.1.dist-info/licenses/LICENSE": _LICENSE,
+                "sneck-1.0.1.dist-info/METADATA": _METADATA,
+                "sneck-1.0.1.dist-info/licenses/LICENSE": _LICENSE,
             }
         )
         return members
 
     def _sdist_members(self, *, examples: bool = True) -> dict[str, bytes]:
-        root = "skill_control_plane-1.0.1/"
+        root = "sneck-1.0.1/"
         members = {root + name: data for name, data in self._members().items()}
         if examples:
             members.update({root + name: data for name, data in self._example_members().items()})
@@ -92,7 +92,7 @@ class PackageDataArchiveTests(unittest.TestCase):
 
     def test_completion_data_missing_or_modified_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
-            for member in ("skillsmgr/completions/skills-mgr.bash", "skillsmgr/completions/_skills-mgr"):
+            for member in ("sneck/completions/sneck.bash", "sneck/completions/_sneck"):
                 for payload in (None, b"altered"):
                     members = self._wheel_members()
                     if payload is None:
@@ -107,7 +107,7 @@ class PackageDataArchiveTests(unittest.TestCase):
         self.assertEqual(members, tuple(sorted(members)))
         self.assertIn(check_package_data.VUE_MEMBER, members)
         self.assertGreaterEqual(len(members), 1)
-        self.assertIn("skillsmgr/webui/index.html", members)
+        self.assertIn("sneck/webui/index.html", members)
 
     def test_wheel_rejects_missing_or_altered_lucide_notice(self):
         """The icon shapes in the web UI are Lucide's (ISC): the notice must ship, byte for byte."""
@@ -148,7 +148,7 @@ class PackageDataArchiveTests(unittest.TestCase):
         members = check_package_data.expected_example_members()
         self.assertEqual(members, tuple(sorted(members)))
         self.assertTrue(members, "the gate needs at least one packaged example to assert")
-        self.assertIn("skillsmgr/examples/sneck-management/SKILL.md", members)
+        self.assertIn("sneck/examples/sneck-management/SKILL.md", members)
 
     def test_wheel_and_sdist_carry_the_exact_example_member_set_offline(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -170,7 +170,7 @@ class PackageDataArchiveTests(unittest.TestCase):
                 check_package_data.inspect_archive(missing_sdist)
 
             extra = self._wheel_members()
-            extra["skillsmgr/examples/not-a-real-example/SKILL.md"] = b"---\nname: nope\n---\n"
+            extra["sneck/examples/not-a-real-example/SKILL.md"] = b"---\nname: nope\n---\n"
             extra_wheel = self._write_wheel(root, extra)
             with self.assertRaisesRegex(AssertionError, r"example package-data mismatch.*unexpected="):
                 check_package_data.inspect_archive(extra_wheel)
@@ -179,7 +179,7 @@ class PackageDataArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             members = self._wheel_members()
-            name = "skillsmgr/examples/sneck-management/SKILL.md"
+            name = "sneck/examples/sneck-management/SKILL.md"
             original = members[name]
             self.assertIn(b"Manual opt-in installation", original)
             members[name] = original.replace(b"Manual opt-in installation", b"Tampered")
@@ -188,33 +188,33 @@ class PackageDataArchiveTests(unittest.TestCase):
                 check_package_data.inspect_archive(wheel)
 
     def test_example_document_must_be_a_loadable_skill_named_after_its_directory(self):
-        shipped = self._example_members()["skillsmgr/examples/sneck-management/SKILL.md"]
+        shipped = self._example_members()["sneck/examples/sneck-management/SKILL.md"]
         self.assertIsNone(
             check_package_data.example_document_error(
-                "skillsmgr/examples/sneck-management/SKILL.md", shipped
+                "sneck/examples/sneck-management/SKILL.md", shipped
             )
         )
         with self.subTest("not utf-8"):
             self.assertIn("not valid UTF-8", check_package_data.example_document_error(
-                "skillsmgr/examples/demo/SKILL.md", b"---\nname: demo\n---\n\xff\xfe"
+                "sneck/examples/demo/SKILL.md", b"---\nname: demo\n---\n\xff\xfe"
             ))
         with self.subTest("no frontmatter"):
             self.assertIn("declares no frontmatter block", check_package_data.example_document_error(
-                "skillsmgr/examples/demo/SKILL.md", b"# just markdown\n"
+                "sneck/examples/demo/SKILL.md", b"# just markdown\n"
             ))
         with self.subTest("no name"):
             self.assertIn("declares no frontmatter name", check_package_data.example_document_error(
-                "skillsmgr/examples/demo/SKILL.md", b"---\ndescription: hi\n---\nbody\n"
+                "sneck/examples/demo/SKILL.md", b"---\ndescription: hi\n---\nbody\n"
             ))
         with self.subTest("name does not match directory"):
             self.assertIn("does not match its directory", check_package_data.example_document_error(
-                "skillsmgr/examples/demo/SKILL.md", b"---\nname: other\ndescription: hi\n---\nbody\n"
+                "sneck/examples/demo/SKILL.md", b"---\nname: other\ndescription: hi\n---\nbody\n"
             ))
 
     def test_install_probe_asserts_the_example_reaches_site_packages(self):
         # The archive check proves the bytes are in the artifact; only a clean
         # install proves an installed distribution actually exposes them. The
-        # probe path is package-relative, because `skillsmgr.__file__` already
+        # probe path is package-relative, because `sneck.__file__` already
         # resolves to the installed package directory.
         self.assertIn("examples/sneck-management/SKILL.md", check_package_data.INSTALL_PROBE)
         self.assertIn("webui/static/vendor/vue.global.prod.js", check_package_data.INSTALL_PROBE)
@@ -229,7 +229,7 @@ class PackageDataArchiveTests(unittest.TestCase):
             "config/.env",
             ".netrc",
             "skills-manager.db",
-            "skillsmgr/__pycache__/store.cpython-312.pyc",
+            "sneck/__pycache__/store.cpython-312.pyc",
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -271,11 +271,11 @@ class PackageDataArchiveTests(unittest.TestCase):
             wheel = self._write_wheel(root, self._wheel_members())
             sdist = self._write_sdist(root, self._sdist_members())
             self.assertEqual(check_package_data.inspect_archive(wheel).license_files,
-                             ("skill_control_plane-1.0.1.dist-info/licenses/LICENSE",))
+                             ("sneck-1.0.1.dist-info/licenses/LICENSE",))
             self.assertEqual(check_package_data.inspect_archive(sdist).license_files, ("LICENSE",))
 
             broken = self._wheel_members()
-            broken["skill_control_plane-1.0.1.dist-info/licenses/LICENSE"] = b"wrong"
+            broken["sneck-1.0.1.dist-info/licenses/LICENSE"] = b"wrong"
             broken_wheel = self._write_wheel(root, broken)
             with self.assertRaisesRegex(AssertionError, "bytes differ"):
                 check_package_data.inspect_archive(broken_wheel)
@@ -284,13 +284,13 @@ class PackageDataArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             missing = self._wheel_members()
-            missing.pop("skill_control_plane-1.0.1.dist-info/licenses/LICENSE")
+            missing.pop("sneck-1.0.1.dist-info/licenses/LICENSE")
             missing_wheel = self._write_wheel(root, missing)
             with self.assertRaisesRegex(AssertionError, "missing its declared LICENSE"):
                 check_package_data.inspect_archive(missing_wheel)
 
             legacy = self._wheel_members()
-            legacy["skill_control_plane-1.0.1.dist-info/METADATA"] = _METADATA.replace(
+            legacy["sneck-1.0.1.dist-info/METADATA"] = _METADATA.replace(
                 b"\n\n", b"\nClassifier: License :: OSI Approved :: MIT License\n\n"
             )
             legacy_wheel = self._write_wheel(root, legacy)

@@ -19,7 +19,7 @@ repos:
         always_run: true
       - id: node-syntax
         name: node --check web UI scripts
-        entry: bash -c 'for f in skillsmgr/webui/*.js; do node --check "$f" || exit 1; done'
+        entry: bash -c 'for f in sneck/webui/*.js; do node --check "$f" || exit 1; done'
         language: system
         pass_filenames: false
-        files: ^skillsmgr/webui/.*\.js$
+        files: ^sneck/webui/.*\.js$

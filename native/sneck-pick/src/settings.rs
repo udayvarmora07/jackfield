@@ -1,6 +1,6 @@
 //! The agents' own off switches, interpreted the way Sneck already
-//! interprets them in `skillsmgr/native_state.py` and
-//! `skillsmgr/hygiene_claude.py`:
+//! interprets them in `sneck/native_state.py` and
+//! `sneck/hygiene_claude.py`:
 //!
 //! - Claude Code: `skillOverrides` in the user settings file
 //!   (`$CLAUDE_CONFIG_DIR/settings.json` or `~/.claude/settings.json`)
@@ -1343,7 +1343,7 @@ pub fn openai_stamp(skill_dir: &Path) -> Option<FileStamp> {
 
 /// Whether Codex offers this skill to the model, from
 /// `agents/openai.yaml`, mirroring `codex_implicit_invocation` in
-/// `skillsmgr/native_state.py`: a symlinked `agents` folder, a symlinked
+/// `sneck/native_state.py`: a symlinked `agents` folder, a symlinked
 /// or unreadable file, or an unrecognized value all count as unread
 /// (the skill is skipped).
 #[must_use]

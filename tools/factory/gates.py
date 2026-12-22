@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("level", choices=("fast", "full", "deep"))
     parser.add_argument("--out", type=Path, help="directory for logs (default: a new private one)")
     args = parser.parse_args(argv)
-    out = args.out or Path(tempfile.mkdtemp(prefix="jackfield-gates-"))
+    out = args.out or Path(tempfile.mkdtemp(prefix="sneck-gates-"))
     out.mkdir(mode=0o700, parents=True, exist_ok=True)
     print(f"logs: {out}", flush=True)
     return run(args.level, out)

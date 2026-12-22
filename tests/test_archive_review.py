@@ -10,8 +10,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr.store import Store, StoreError
-from skillsmgr.webapp import WebAppServer
+from sneck.store import Store, StoreError
+from sneck.webapp import WebAppServer
 
 
 class ArchiveReviewTests(unittest.TestCase):
@@ -63,7 +63,7 @@ class ArchiveReviewTests(unittest.TestCase):
 
     def test_a_full_disk_is_not_reported_as_a_bad_archive(self):
         full = OSError(errno.ENOSPC, 'No space left on device')
-        with mock.patch('skillsmgr.archive_plan.extract_import_archive', side_effect=full):
+        with mock.patch('sneck.archive_plan.extract_import_archive', side_effect=full):
             with self.assertRaisesRegex(StoreError, 'could not unpack archive'):
                 self.target.import_(self.archive)
 
@@ -106,7 +106,7 @@ class ArchiveReviewTests(unittest.TestCase):
 
     def test_checked_add_refuses_an_entry_appearing_after_review(self):
         from unittest import mock
-        from skillsmgr import archive
+        from sneck import archive
         plan = self.target.import_(self.archive, force=True, preview=True)
         original = archive._stage_replacement
         def appear(source, dest, **kwargs):
@@ -155,7 +155,7 @@ class ArchiveReviewTests(unittest.TestCase):
 
     def test_full_checked_add_does_not_replace_appearing_trash(self):
         from unittest import mock
-        from skillsmgr import archive
+        from sneck import archive
         self.source.create('discard', 'Trash fixture')
         self.source.remove('discard')
         full = self.source.export(self.root / 'with-trash.tar.gz', full=True)
@@ -174,7 +174,7 @@ class ArchiveReviewTests(unittest.TestCase):
 
     def test_checked_add_publish_is_exclusive_after_last_check(self):
         from unittest import mock
-        from skillsmgr import archive
+        from sneck import archive
         plan = self.target.import_(self.archive, force=True, preview=True)
         original = archive._publish_new
         def appear(source, dest):
@@ -202,7 +202,7 @@ class ArchiveReviewTests(unittest.TestCase):
 
     def test_review_uses_same_bytes_for_extraction_and_hash(self):
         from unittest import mock
-        from skillsmgr import archive_plan
+        from sneck import archive_plan
         extract = archive_plan.extract_import_archive
         other = self.source.export(self.root / 'other.tar.gz')
         def change_original(snapshot, destination):
@@ -218,7 +218,7 @@ class ArchiveReviewTests(unittest.TestCase):
 
     def test_restore_does_not_replace_appearing_empty_folder(self):
         from unittest import mock
-        from skillsmgr import atomic_io
+        from sneck import atomic_io
         self.target.create('demo', 'Existing')
         trashed = self.target.remove('demo')['trash_path']
         rename = atomic_io.rename_new_directory

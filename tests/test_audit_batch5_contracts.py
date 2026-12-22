@@ -62,7 +62,7 @@ class BatchFiveCase(unittest.TestCase):
 
     @classmethod
     def _serve(cls, store):
-        from skillsmgr import webapp
+        from sneck import webapp
 
         server = webapp.WebAppServer(store, port=0)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -70,7 +70,7 @@ class BatchFiveCase(unittest.TestCase):
         return server, thread
 
     def _store(self):
-        from skillsmgr.store import Store
+        from sneck.store import Store
 
         store = Store()
         store.init_db()
@@ -176,7 +176,7 @@ class ReleaseWorkflowSplitTests(unittest.TestCase):
         for name in writers:
             with self.subTest(job=name):
                 body = jobs[name]
-                self.assertNotIn("skill-control-plane==", body)
+                self.assertNotIn("sneck==", body)
                 for line in body.splitlines():
                     if "pip install" in line:
                         self.assertIn(
@@ -198,7 +198,7 @@ class ReleaseWorkflowSplitTests(unittest.TestCase):
         self.assertIn("needs: postpublish-verify", jobs["github-release"])
         self.assertIn("sha256sum --strict -c", jobs["github-release"])
         self.assertNotIn("pip install", jobs["github-release"])
-        self.assertNotIn("skill-control-plane==", jobs["github-release"])
+        self.assertNotIn("sneck==", jobs["github-release"])
 
 
 def _build_requires() -> list[str]:
@@ -268,11 +268,11 @@ class VendoredBundleIntegrityTests(unittest.TestCase):
             for name in check_package_data.expected_webui_members()
         }
         members.update({
-            f"skillsmgr/completions/{name}": (ROOT / "skillsmgr" / "completions" / name).read_bytes()
-            for name in ("skills-mgr.bash", "_skills-mgr")
+            f"sneck/completions/{name}": (ROOT / "sneck" / "completions" / name).read_bytes()
+            for name in ("sneck.bash", "_sneck")
         })
         with tempfile.TemporaryDirectory() as directory:
-            wheel = Path(directory) / "skill_control_plane-1.0.1-py3-none-any.whl"
+            wheel = Path(directory) / "sneck-1.0.1-py3-none-any.whl"
             with zipfile.ZipFile(wheel, "w", compression=zipfile.ZIP_STORED) as archive:
                 for name, data in sorted(members.items()):
                     archive.writestr(name, data)
@@ -306,7 +306,7 @@ class SdistMemberVisibilityTests(unittest.TestCase):
     def _sdist(root: Path, members: dict[str, bytes]) -> Path:
         import tarfile
 
-        path = root / "skill_control_plane-1.0.1.tar.gz"
+        path = root / "sneck-1.0.1.tar.gz"
         with tarfile.open(path, "w:gz") as archive:
             for name, data in sorted(members.items()):
                 info = tarfile.TarInfo(name)
@@ -321,10 +321,10 @@ class SdistMemberVisibilityTests(unittest.TestCase):
             for name in check_package_data.expected_webui_members()
         }
         members.update({
-            f"skillsmgr/completions/{name}": (ROOT / "skillsmgr" / "completions" / name).read_bytes()
-            for name in ("skills-mgr.bash", "_skills-mgr")
+            f"sneck/completions/{name}": (ROOT / "sneck" / "completions" / name).read_bytes()
+            for name in ("sneck.bash", "_sneck")
         })
-        members["skill_control_plane-1.0.1/tests/test_store.py"] = b"# test"
+        members["sneck-1.0.1/tests/test_store.py"] = b"# test"
         with tempfile.TemporaryDirectory() as directory:
             sdist = self._sdist(Path(directory), members)
             kind, files = check_package_data.read_archive_files(sdist)

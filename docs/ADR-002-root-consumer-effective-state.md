@@ -12,7 +12,7 @@ Accepted as a design constraint and research baseline — September 8, 2026.
 Runtime data-model introduction remains approval-gated under `AGENTS.md`.
 
 **Implementation note (2026-09-11).** Invariant 1 is no longer aspirational: root
-identity is `Path.resolve()` in `skillsmgr/root_discovery.py` (aggregate listings
+identity is `Path.resolve()` in `sneck/root_discovery.py` (aggregate listings
 and sync planning collapse aliases to one physical root, keeping the first stable
 descriptor), and the read-only `effective.explain` diagnostic applies the same
 dedup when it elects a winner, so one physical file can no longer appear as two
@@ -98,7 +98,7 @@ the public API. The safe subset implemented now is:
   `addressable: false` on the row) and explicitly return
   `effective_state: unresolved`; `shadowed` is not inferred without precedence.
 - The read-only `doctor --explain CONSUMER [--project DIR] [--skill NAME]`
-  diagnostic (`skillsmgr/effective.py`, 2026-09-11) reports the winning instance
+  diagnostic (`sneck/effective.py`, 2026-09-11) reports the winning instance
   per consumer for one triple, derived at read time from the primary sources in
   @docs/12-agent-root-discovery-2026-09-08.md. It persists nothing, adds no
   `Store` method, no SQLite state and no new CLI command; it returns

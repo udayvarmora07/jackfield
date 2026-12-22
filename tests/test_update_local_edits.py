@@ -15,8 +15,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import cli_render, context, source_lock
-from skillsmgr.source_lock import (
+from sneck import cli_render, context, source_lock
+from sneck.source_lock import (
     SourceLockError,
     local_manifest,
     preview_local_update,
@@ -25,15 +25,15 @@ from skillsmgr.source_lock import (
     source_lock_record,
     write_source_lock,
 )
-from skillsmgr.source_update import (
+from sneck.source_update import (
     SourceUpdateError,
     commit_update_review,
     prepare_local_update,
     prepare_snapshot_update,
     read_update_review,
 )
-from skillsmgr.sidecar_binding import SOURCE_LOCK_FILENAME
-from skillsmgr.store import Store
+from sneck.sidecar_binding import SOURCE_LOCK_FILENAME
+from sneck.store import Store
 
 
 DOC_TEMPLATE = "---\nname: {name}\ndescription: Use {name} when testing.\n---\n{body}"
@@ -571,7 +571,7 @@ class UpdateLocalEditsTests(unittest.TestCase):
         self.assertTrue(review["local_edits"]["snapshot"]["will_be_saved"])
         snapshots_before = list((self.data / "source-update-snapshots").rglob("SKILL.md"))
         with mock.patch(
-            "skillsmgr.source_lock._snapshot_tree",
+            "sneck.source_lock._snapshot_tree",
             side_effect=SourceLockError("could not create rollback snapshot: disk full"),
         ):
             with self.assertRaises(SourceUpdateError) as caught:
@@ -703,7 +703,7 @@ class UpdateLocalEditsTests(unittest.TestCase):
             prepare_local_update(self.data, "demo", "agents", candidate)
         self.assertEqual(caught.exception.code, "target-not-found")
         # Direct guarded commit also refuses a linked target.
-        from skillsmgr.source_lock import commit_local_update
+        from sneck.source_lock import commit_local_update
         with self.assertRaises(SourceLockError):
             commit_local_update(
                 linked, candidate, target={"physical_path": str(linked), "contained": True},
@@ -931,15 +931,15 @@ class UpdateLocalEditsTests(unittest.TestCase):
 
 
 ROOT = Path(__file__).resolve().parent.parent
-WEBUI = ROOT / "skillsmgr" / "webui"
+WEBUI = ROOT / "sneck" / "webui"
 UI_HARNESS = r"""
 const fs=require('fs'),vm=require('vm');
-const loadJackfield=require('./tests/fixtures/load_jackfield.cjs');
+const loadSneck=require('./tests/fixtures/load_sneck.cjs');
 let calls=[],events=[],handler=async()=>({});
 const api=async(url,opts={})=>{calls.push({url,opts});return handler(url,opts)};
 class Form { constructor(){this.parts=[]} append(...part){this.parts.push(part)} }
 const components={};
-const ctx={components,window:{Jackfield:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api,enc:encodeURIComponent,esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),observeRecord:()=>({linkEscape:false})}},console,
+const ctx={components,window:{Sneck:{register:(fn)=>fn({component:(name,def)=>{components[name]=def}})},SkillManagerDomain:{api,enc:encodeURIComponent,esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),observeRecord:()=>({linkEscape:false})}},console,
  localStorage:{getItem:()=>null,setItem:()=>{}},matchMedia:()=>({matches:false}),
  URLSearchParams,FormData:Form,confirm:()=>true,navigator:{clipboard:{writeText:async()=>{}},locks:{request:async(name,options,fn)=>fn()}},location:{hash:''},
  Vue:{createApp(def){ctx.appDef=def;return {component(){return this},mount(){}}},markRaw:v=>v}};

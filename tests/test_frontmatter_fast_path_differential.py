@@ -14,8 +14,8 @@ import re
 import unittest
 from pathlib import Path
 
-from skillsmgr import frontmatter
-from skillsmgr.frontmatter import FrontmatterError, parse_frontmatter
+from sneck import frontmatter
+from sneck.frontmatter import FrontmatterError, parse_frontmatter
 
 ROOT = Path(__file__).resolve().parents[1]
 _LEGACY_BLOCK_SCALAR_KEY = re.compile(r"^[^#]*:[ \t]+[|>][0-9+-]*[ \t]*(?:#.*)?$")

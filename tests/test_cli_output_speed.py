@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import cli_output
+from sneck import cli_output
 
 
 def _plain_sanitize(text: str) -> str:

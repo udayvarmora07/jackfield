@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import hygiene, native_state
+from sneck import hygiene, native_state
 
 
 def _toml(value) -> str:
@@ -120,7 +120,7 @@ class DeadEntryTextTests(unittest.TestCase):
         import contextlib
         import io
 
-        from skillsmgr import cli_render
+        from sneck import cli_render
         section = {"total": 1, "entries": [{"problem": "folder", "path": "~/.codex/skills/de\x1b[2Kmo",
                                              "suggested_path": "~/.codex/skills/demo/SKILL.md"}]}
         out = io.StringIO()

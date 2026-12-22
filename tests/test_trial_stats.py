@@ -2,7 +2,7 @@
 import random
 import unittest
 
-from skillsmgr import trial_stats
+from sneck import trial_stats
 
 
 def _rows(outcomes: dict, tokens: dict | None = None) -> list:
@@ -17,7 +17,7 @@ def _rows(outcomes: dict, tokens: dict | None = None) -> list:
 
 class SummaryTests(unittest.TestCase):
     def test_row_order_does_not_change_the_interval_or_removal_decision(self):
-        from skillsmgr import ai_ablate
+        from sneck import ai_ablate
 
         counts = [(0, 4), (1, 1), (0, 1), (4, 4), (3, 0), (4, 2),
                   (2, 3), (0, 4), (4, 5), (0, 3), (0, 2), (2, 0)]

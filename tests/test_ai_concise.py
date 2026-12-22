@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from skillsmgr import ai, ai_concise, context, skill_tree, source_update
-from skillsmgr.store import Store
+from sneck import ai, ai_concise, context, skill_tree, source_update
+from sneck.store import Store
 
 
 class ConciseProvider(http.server.BaseHTTPRequestHandler):

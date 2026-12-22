@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from skillsmgr import cli, effective, key_support
+from sneck import cli, effective, key_support
 
 NODE = shutil.which("node") is not None
 
@@ -152,8 +152,8 @@ class TestChecksContract(ChecksCase):
         self.assertIsNone(cline["evidence"]["place"])
 
     def test_project_outside_roots_gives_unknown_checks_with_a_reason(self):
-        from skillsmgr.webapp import WebAppServer
-        from skillsmgr.store import Store
+        from sneck.webapp import WebAppServer
+        from sneck.store import Store
 
         outside = self.base / "outside"
         write_skill(outside / ".claude/skills", "deploy", document("deploy", "Does deploy. Use when testing."))
@@ -608,7 +608,7 @@ class TestHeaderCheck(ChecksCase):
         from unittest import mock
 
         self.home_skill(".claude/skills", "deploy")
-        with mock.patch("skillsmgr.skill_checks.documents.document_path", side_effect=OSError("denied")):
+        with mock.patch("sneck.skill_checks.documents.document_path", side_effect=OSError("denied")):
             check = self.checks(self.explain("claude-code", skill="deploy"))["header"]
         self.assertEqual(check["state"], "fail")
         self.assertEqual(check["word"], "Can’t open file")
@@ -861,7 +861,7 @@ class TestCliExplainChecks(ChecksCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_json_output_includes_checks_only_with_skill(self):
-        from skillsmgr import skill_checks
+        from sneck import skill_checks
 
         self.home_skill(".claude/skills")
         code, out, err = self.invoke(
@@ -882,8 +882,8 @@ class TestCliExplainChecks(ChecksCase):
 class TestRestExplainChecks(ChecksCase):
     def setUp(self):
         super().setUp()
-        from skillsmgr.store import Store
-        from skillsmgr.webapp import WebAppServer
+        from sneck.store import Store
+        from sneck.webapp import WebAppServer
 
         self.store = Store()
         self.store.init_db()
@@ -960,7 +960,7 @@ def _node_why(body: str):
         "const sandbox={console,URLSearchParams,setTimeout,clearTimeout,Promise};"
         "sandbox.window={};sandbox.window.window=sandbox.window;"
         "let component=null;"
-        "sandbox.window.Jackfield={register(fn){fn({component(name,options){component=options;}});},"
+        "sandbox.window.Sneck={register(fn){fn({component(name,options){component=options;}});},"
         "router:{skillHref(name,screen='',query){return '#/skills/'+encodeURIComponent(name)+(screen?'/'+screen:'');}}};"
         "sandbox.window.SkillManagerDomain={"
         "observeRecord(r){return {linkEscape:!!r.link_escape,notAddressable:r.addressable===false,"
@@ -973,7 +973,7 @@ def _node_why(body: str):
         "return folder?'This project · '+folder:'This project';},"
         "homePath(p){return String(p||'');}};"
         "vm.createContext(sandbox);"
-        "vm.runInContext(fs.readFileSync('skillsmgr/webui/screen-why.js','utf8'),sandbox);"
+        "vm.runInContext(fs.readFileSync('sneck/webui/screen-why.js','utf8'),sandbox);"
         "const C=component.computed, M=component.methods;"
         "const makeCtx=(extra)=>Object.assign({name:'deploy',scopes:[],records:[],project:'',busy:false,error:'',"
         "readerHref:'',reports:new Map(),listingState:{},generation:0,checking:false,waitingForInventory:false,"

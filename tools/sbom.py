@@ -36,10 +36,10 @@ if str(ROOT) not in sys.path:
 
 import check_package_data  # noqa: E402  (repository-root module)
 
-PROJECT = "skill-control-plane"
+PROJECT = "sneck"
 SPEC_VERSION = "1.6"
-VENDOR = "skillsmgr/webui/static/vendor/"
-FONTS = "skillsmgr/webui/static/fonts/"
+VENDOR = "sneck/webui/static/vendor/"
+FONTS = "sneck/webui/static/fonts/"
 MEMBER_LIMIT = 16 * 1024 * 1024
 _NOTICE_RE = re.compile(r"^([A-Za-z0-9._-]+) (\d+\.\d+\.\d+) \(([A-Za-z0-9.-]+)\)$")
 _VUE_HEADER_RE = re.compile(rb"\* vue v(\d+\.\d+\.\d+)\n")
@@ -125,7 +125,7 @@ def _vue(members: dict[str, bytes]) -> dict:
         "externalReferences": [
             {"type": "distribution", "url": check_package_data.VUE_UPSTREAM_URL},
         ],
-        "properties": [{"name": "jackfield:path", "value": check_package_data.VUE_MEMBER}],
+        "properties": [{"name": "sneck:path", "value": check_package_data.VUE_MEMBER}],
     }
 
 
@@ -152,7 +152,7 @@ def _markdown_it(members: dict[str, bytes]) -> dict:
         "purl": f"pkg:npm/markdown-it@{version}",
         "licenses": _license(spdx_id),
         "hashes": _hash(data),
-        "properties": [{"name": "jackfield:path", "value": check_package_data.MARKDOWN_MEMBER}],
+        "properties": [{"name": "sneck:path", "value": check_package_data.MARKDOWN_MEMBER}],
         "components": [
             {
                 "type": "library",
@@ -181,7 +181,7 @@ def _lucide(members: dict[str, bytes]) -> dict:
         "version": version,
         "purl": f"pkg:npm/lucide-static@{version}",
         "licenses": _license("ISC") + _license("MIT"),
-        "properties": [{"name": "jackfield:path", "value": check_package_data.LUCIDE_NOTICES}],
+        "properties": [{"name": "sneck:path", "value": check_package_data.LUCIDE_NOTICES}],
     }
 
 
@@ -200,7 +200,7 @@ def _fonts(members: dict[str, bytes]) -> list[dict]:
             "supplier": {"name": "IBM Corp."},
             "licenses": _license("OFL-1.1"),
             "hashes": _hash(members[path]),
-            "properties": [{"name": "jackfield:path", "value": path}],
+            "properties": [{"name": "sneck:path", "value": path}],
         }
         for path in fonts
     ]
@@ -344,8 +344,8 @@ def build_sbom(dist_dir: Path, *, source_date_epoch: str | None = None,
             "hashes": _hash(picker_data),
             "licenses": _license("MIT") + _license("ODC-By-1.0") + _license("PSF-2.0"),
             "properties": [
-                {"name": "jackfield:path", "value": check_package_data.PICKER_DATA},
-                {"name": "jackfield:notice", "value": check_package_data.PICKER_NOTICE},
+                {"name": "sneck:path", "value": check_package_data.PICKER_DATA},
+                {"name": "sneck:notice", "value": check_package_data.PICKER_NOTICE},
                 {"name": "sneck-pick:embedded-in", "value": crate_ref},
             ],
         })
@@ -353,7 +353,7 @@ def build_sbom(dist_dir: Path, *, source_date_epoch: str | None = None,
     serial = uuid.uuid5(
         _SERIAL_NAMESPACE, "".join(_sha256(data) for _path, data in artifact_rows))
     metadata: dict = {
-        "tools": {"components": [{"type": "application", "name": "jackfield tools/sbom.py"}]},
+        "tools": {"components": [{"type": "application", "name": "sneck tools/sbom.py"}]},
         "component": {
             "type": "application",
             "bom-ref": package_ref,

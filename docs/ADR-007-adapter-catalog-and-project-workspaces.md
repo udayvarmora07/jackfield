@@ -24,7 +24,7 @@ persisted binding or an effective winner would exceed the approved model in
 
 ### Adapter records
 
-`skillsmgr.adapters.catalog()` derives a record for every consumer in
+`sneck.adapters.catalog()` derives a record for every consumer in
 `effective.CONSUMERS`. Each record contains:
 
 - stable id and label;

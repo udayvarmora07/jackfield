@@ -15,14 +15,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import context
-from skillsmgr import scopes
-from skillsmgr.errors import SkillNotFound
-from skillsmgr.store import StoreError, write_snapshot
+from sneck import context
+from sneck import scopes
+from sneck.errors import SkillNotFound
+from sneck.store import StoreError, write_snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
-V2 = ROOT / "skillsmgr" / "webui"
-DOMAIN_JS = ROOT / "skillsmgr" / "webui" / "domain.js"
+V2 = ROOT / "sneck" / "webui"
+DOMAIN_JS = ROOT / "sneck" / "webui" / "domain.js"
 NODE = shutil.which("node") is not None
 
 DOCUMENT = "---\nname: demo\ndescription: Demo skill\n---\nbody\n"
@@ -32,14 +32,14 @@ def _node(body: str):
     """Load domain.js, model.js and app.js into a Node vm; return ``body``."""
     script = (
         "const vm=require('vm'),fs=require('fs');"
-        "const loadJackfield=require('./tests/fixtures/load_jackfield.cjs');"
+        "const loadSneck=require('./tests/fixtures/load_sneck.cjs');"
         "const ctx={window:{},console,Blob,FormData,document:{createElement(){return {};},body:{appendChild(){}}},"
         "location:{hash:'#/skills'},localStorage:{getItem(){return null;},setItem(){}}};"
         "ctx.window.window=ctx.window;vm.createContext(ctx);"
         f"vm.runInContext(fs.readFileSync({json.dumps(str(DOMAIN_JS))},'utf8'),ctx);"
         f"vm.runInContext(fs.readFileSync({json.dumps(str(V2 / 'model.js'))},'utf8'),ctx);"
         "ctx.Vue={createApp(options){ctx.options=options;return {component(){},mount(){}};},markRaw:x=>x};"
-        f"loadJackfield(ctx, {json.dumps(str(V2 / 'app.js'))});"
+        f"loadSneck(ctx, {json.dumps(str(V2 / 'app.js'))});"
         f"const out=(function(){{{body}}})();"
         "Promise.resolve(out).then(value=>console.log(JSON.stringify(value)))"
         ".catch(error=>{console.error(error);process.exit(1);});"
@@ -273,7 +273,7 @@ class PeerLinkReadTests(PeerLinkCase):
         self.assertFalse(row.get("link_escape", False))
 
     def test_a_document_link_swapped_outside_is_not_served_from_the_cache(self):
-        from skillsmgr.loader import load_skill
+        from sneck.loader import load_skill
 
         folder = self.home / ".claude" / "skills" / "demo"
         folder.mkdir(parents=True)

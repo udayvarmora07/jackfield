@@ -15,7 +15,7 @@ wins until the board is changed.
 - **Which boards are current:** [designs/current-boards.json](designs/current-boards.json)
   (the exported boards are in `designs/final`; the live canvas has a "Start here" board).
 - **Values:** [design/tokens.json](design/tokens.json). **Components:** the design system's
-  `components/bundle.css`, which `skillsmgr/webui/system.css` follows.
+  `components/bundle.css`, which `sneck/webui/system.css` follows.
 - **Name, logo, icons:** `branding/sneck/kit` and `branding/sneck/icons` (each agent's own icon; Lucide for the rest).
 - **What the app still lacks:** [designs/SYNC-2026-12-13.md](designs/SYNC-2026-12-13.md).
 - **Check:** `python3 tools/check_design_match.py` fails when a board, the design system or the

@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import atomic_io, documents, loader
-from skillsmgr.errors import SkillNotFound
+from sneck import atomic_io, documents, loader
+from sneck.errors import SkillNotFound
 
 
 class WindowsReadRetryTests(unittest.TestCase):

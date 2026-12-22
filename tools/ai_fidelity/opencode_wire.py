@@ -2,7 +2,7 @@
 
 import json
 
-from skillsmgr.ai_study import valid_backend_name
+from sneck.ai_study import valid_backend_name
 
 from .run import FidelityError, LABEL
 

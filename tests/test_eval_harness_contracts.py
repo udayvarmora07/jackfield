@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.request import Request, urlopen
 
-from skillsmgr import cli, evals
+from sneck import cli, evals
 
 
 def _write_evals(skill_dir: Path, cases, skill_name="demo") -> Path:
@@ -166,7 +166,7 @@ class LoadCasesTests(unittest.TestCase):
         self.assertEqual(report["cases"][0]["prompt"], "x")
 
     def test_case_files_are_read_when_the_skill_folder_is_reached_through_a_link(self):
-        from skillsmgr.ai_evals import case_prompt
+        from sneck.ai_evals import case_prompt
 
         _write_evals(self.skill, [
             {"id": 1, "prompt": "x", "expected_output": "y", "files": ["evals/files/input.csv"]},
@@ -183,7 +183,7 @@ class LoadCasesTests(unittest.TestCase):
         self.assertIn("row-from-the-skill", case_prompt(linked, report["cases"][0]))
 
     def test_case_file_links_outside_the_skill_are_missing_and_unread(self):
-        from skillsmgr.ai_evals import case_prompt
+        from sneck.ai_evals import case_prompt
 
         outside = Path(self._tmp.name) / "outside-input-7391.csv"
         outside.write_text("outside-secret-input-7391\n", encoding="utf-8")
@@ -551,7 +551,7 @@ class ScoreAndRecordTests(unittest.TestCase):
         }
         self.assertEqual(after, before)
         self.assertEqual(
-            [path for path in workspace.iterdir() if "skillsmgr" in path.name], []
+            [path for path in workspace.iterdir() if "sneck" in path.name], []
         )
 
     def test_record_runs_interrupt_during_commit_restores_prior_iteration(self):
@@ -574,7 +574,7 @@ class ScoreAndRecordTests(unittest.TestCase):
 
         self.assertEqual(len(interrupted), 1)
         self.assertEqual({p.relative_to(final): p.read_bytes() for p in final.rglob("*") if p.is_file()}, before)
-        self.assertEqual([path for path in workspace.iterdir() if "skillsmgr" in path.name], [])
+        self.assertEqual([path for path in workspace.iterdir() if "sneck" in path.name], [])
 
     def test_record_runs_keeps_written_paths_lexical_for_existing_iteration_symlink(self):
         workspace = self.root / "workspace"
@@ -631,11 +631,11 @@ class ScoreAndRecordTests(unittest.TestCase):
         self.assertFalse((iteration / "eval-clean-csv").exists())
         self.assertFalse((iteration / "eval-top-months" / "without_skill").exists())
         self.assertEqual(
-            [path for path in workspace.iterdir() if "skillsmgr" in path.name], []
+            [path for path in workspace.iterdir() if "sneck" in path.name], []
         )
 
     def test_record_runs_never_touches_skill_files_or_the_index(self):
-        from skillsmgr.store import Store
+        from sneck.store import Store
 
         data_dir = self.root / "data"
         store = Store(data_dir=data_dir)
@@ -910,8 +910,8 @@ class EvalRestTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
         os.environ["SKILLS_MANAGER_DATA"] = self._tmp.name
-        from skillsmgr.store import Store
-        from skillsmgr.webapp import WebAppServer
+        from sneck.store import Store
+        from sneck.webapp import WebAppServer
 
         self.store = Store(data_dir=self._tmp.name)
         self.store.init_db()
@@ -1054,7 +1054,7 @@ class EvalRestTests(unittest.TestCase):
                 self.assertEqual((False, None), self._out_of_date())
 
     def test_an_agent_copy_never_reports_the_library_record(self):
-        from skillsmgr.webapp import _library_latest
+        from sneck.webapp import _library_latest
 
         self.assertEqual({}, _library_latest({"scope": "agents"}, Path(self._tmp.name), self.skill_dir))
 

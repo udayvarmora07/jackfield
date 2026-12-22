@@ -1,12 +1,12 @@
-"""Helper behaviour and the public names the ``skillsmgr.cli`` adapter keeps."""
+"""Helper behaviour and the public names the ``sneck.cli`` adapter keeps."""
 
 import contextlib
 import io
 import json
 import unittest
 
-from skillsmgr import cli, cli_handlers, key_support
-from skillsmgr.cli_output import err, print_json, render_table, truncate
+from sneck import cli, cli_handlers, key_support
+from sneck.cli_output import err, print_json, render_table, truncate
 
 
 class HelperCompatibilityTests(unittest.TestCase):

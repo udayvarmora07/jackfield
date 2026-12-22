@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
 
 import check_package_data  # noqa: E402  (repository-root module)
 
-PROJECT = "skill-control-plane"
+PROJECT = "sneck"
 METADATA_LIMIT = 512 * 1024
 ARTIFACT_LIMIT = 64 * 1024 * 1024
 ATTEMPTS = 5

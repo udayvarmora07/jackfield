@@ -8,7 +8,7 @@ import hashlib
 import tempfile
 from pathlib import Path
 
-from skillsmgr.ai_study import OPENROUTER_ENDPOINT_SHA256
+from sneck.ai_study import OPENROUTER_ENDPOINT_SHA256
 
 from . import opencode_isolated
 from .opencode_probe import Case, VERSION, _STUDY, _load_replay

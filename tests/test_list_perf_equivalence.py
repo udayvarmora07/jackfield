@@ -22,13 +22,13 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from skillsmgr import context, path_safety, registry, registry_provenance, scopes
-from skillsmgr.catalog import enrich_rows
-from skillsmgr.loader import load_skill
-from skillsmgr.store import Store
-from skillsmgr.validator import validate_skill_name
-from skillsmgr.web_serialization import json_bytes
-from skillsmgr.webapp import WebAppServer
+from sneck import context, path_safety, registry, registry_provenance, scopes
+from sneck.catalog import enrich_rows
+from sneck.loader import load_skill
+from sneck.store import Store
+from sneck.validator import validate_skill_name
+from sneck.web_serialization import json_bytes
+from sneck.webapp import WebAppServer
 
 _LIST = "/api/skills?scope=all&body=0"
 

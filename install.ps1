@@ -1,17 +1,20 @@
-# One-command installer for Sneck, formerly Jackfield and Skills Manager (PyPI: skill-control-plane), Windows.
+# One-command installer for Sneck, formerly Jackfield and Skills Manager, Windows.
+# PyPI package: sneck. Releases up to 1.0.2 are called skill-control-plane; an
+# install of that name is replaced, never left beside the new one.
 #
-#   powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.ps1 | iex"
+#   powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.ps1 | iex"
 #
 # With options:
 #
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.ps1))) -WithTiktoken
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.ps1))) -WithTiktoken
 #
 # Order of preference: an existing installation (our marked or legacy virtual
 # environment, then uv, then pipx), otherwise `uv tool install`, then
 # `pipx install`, then a private virtual environment under
-# %LOCALAPPDATA%\skill-control-plane\venv using a Python >= 3.11. When no
+# %LOCALAPPDATA%\sneck-app\venv using a Python >= 3.11. When no
 # suitable Python is found it downloads a private CPython (about 20-32 MB,
-# SHA-256 checked) into %LOCALAPPDATA%\skill-control-plane\python.
+# SHA-256 checked) into %LOCALAPPDATA%\sneck-app\python. An install that already
+# lives in %LOCALAPPDATA%\skill-control-plane stays there.
 #
 # It also creates a `sneck` alias beside `skills-mgr` when the installed
 # release does not ship a `sneck` command yet.
@@ -36,11 +39,16 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
 
-$Dist = 'skill-control-plane'
+$NewDist = 'sneck'
+# Releases up to 1.0.2.
+$OldDist = 'skill-control-plane'
+$Dist = $NewDist
+$OtherDist = $OldDist
 $Command = 'skills-mgr'
 $Sneck = 'sneck'
 $LegacyCommand = 'jackfield'
-$SourceArchive = 'https://github.com/udayvarmora07/jackfield/archive/refs/heads/main.tar.gz'
+$SourceArchive = 'https://github.com/udayvarmora07/sneck/archive/refs/heads/main.tar.gz'
+# Ownership records already on users' disks. Changing them would orphan them.
 $VenvOwner = "skill-control-plane venv 1`n"
 $PythonOwner = "skill-control-plane python 1`n"
 $PythonVersion = '3.13.18'
@@ -397,7 +405,7 @@ function Test-ProductMetadata([string]$Path) {
     $reader = [System.IO.File]::OpenText($Path)
     try {
         while (($line = $reader.ReadLine())) {
-            if ($line -match '^Name: ') { return ($line -eq "Name: $Dist") }
+            if ($line -match '^Name: ') { return (($line -eq "Name: $NewDist") -or ($line -eq "Name: $OldDist")) }
         }
         return $false
     } finally {
@@ -414,7 +422,9 @@ function Test-LegacyVenv {
     $lib = Join-Path $Prefix 'Lib'
     $site = Join-Path $lib 'site-packages'
     if (-not (Test-PlainDirectory $lib) -or -not (Test-PlainDirectory $site)) { return $false }
-    foreach ($metadata in (Get-ChildItem -LiteralPath $site -Directory -Filter 'skill_control_plane-*.dist-info' -ErrorAction SilentlyContinue)) {
+    $found = @(Get-ChildItem -LiteralPath $site -Directory -Filter '*.dist-info' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'sneck-*' -or $_.Name -like 'skill_control_plane-*' })
+    foreach ($metadata in $found) {
         if ($metadata.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
         if (Test-ProductMetadata (Join-Path $metadata.FullName 'METADATA')) { return $true }
     }
@@ -488,6 +498,34 @@ function Close-VenvLock($Mutex) {
     }
 }
 
+function Test-VenvHasDist([string]$Name) {
+    $filter = $(if ($Name -eq $OldDist) { 'skill_control_plane-*.dist-info' } else { "$Name-*.dist-info" })
+    $sites = @(Join-Path $Prefix 'Lib/site-packages')
+    foreach ($lib in @(Get-ChildItem -LiteralPath (Join-Path $Prefix 'lib') -Directory -Filter 'python*' -ErrorAction SilentlyContinue)) {
+        $sites += Join-Path $lib.FullName 'site-packages'
+    }
+    foreach ($site in $sites) {
+        if (Get-ChildItem -LiteralPath $site -Directory -Filter $filter -ErrorAction SilentlyContinue) { return $true }
+    }
+    return $false
+}
+
+# Both package names ship the same commands. Keep only the one just installed.
+# pip removes commands and files by name, so reinstall after removing the other
+# one, and also when an earlier run stopped between those two steps.
+function Update-OtherDist([string]$VenvPython, [string]$Launcher) {
+    $reinstall = $false
+    if ((Test-VenvHasDist $OtherDist) -and ($DryRun -or (Test-VenvHasDist $Dist))) {
+        Say "replacing the earlier $OtherDist install"
+        Invoke-Step $VenvPython @('-m', 'pip', 'uninstall', '-y', '--disable-pip-version-check', $OtherDist) "removing $OtherDist with pip"
+        $reinstall = $true
+    }
+    if (-not $DryRun -and (Test-VenvHasDist $Dist) -and -not (Test-PlainFile $Launcher)) { $reinstall = $true }
+    if ($reinstall) {
+        Invoke-Step $VenvPython @('-m', 'pip', 'install', '--force-reinstall', '--no-deps', '--disable-pip-version-check', $Spec) "reinstalling $Spec with pip"
+    }
+}
+
 function Test-SelfCheck([string]$Launcher) {
     if ($DryRun) { return $true }
     $ErrorActionPreference = 'Continue'
@@ -521,7 +559,7 @@ function Get-BinLauncherContent([string]$Target) {
 }
 
 function Get-VenvBinDir {
-    return (Join-Path $installBase 'skill-control-plane/bin')
+    return (Join-Path $AppDir 'bin')
 }
 
 function Test-VenvBinConflicts {
@@ -667,11 +705,11 @@ function Remove-OwnedVenv {
     } finally { Close-VenvLock $mutex }
 }
 
-function Test-UvHoldsDist {
+function Test-UvHoldsDist([string]$Name) {
     $ErrorActionPreference = 'Continue'
     $lines = & uv tool list 2>$null
     foreach ($line in $lines) {
-        if ($line -match "^$([regex]::Escape($Dist)) ") { return $true }
+        if ($line -match "^$([regex]::Escape($Name)) ") { return $true }
     }
     return $false
 }
@@ -690,13 +728,13 @@ function Get-UvToolsDir {
     return ([string]$lines[0]).Trim()
 }
 
-function Get-UvCommands {
+function Get-UvCommands([string]$Name) {
     $ErrorActionPreference = 'Continue'
     $inside = $false
     $found = @()
     foreach ($line in (& uv tool list 2>$null)) {
         $text = [string]$line
-        if ($text -match "^$([regex]::Escape($Dist)) ") { $inside = $true; continue }
+        if ($text -match "^$([regex]::Escape($Name)) ") { $inside = $true; continue }
         if ($text -match '^-\s*(.+)$') {
             if ($inside) { $found += $Matches[1].Trim() }
             continue
@@ -707,8 +745,8 @@ function Get-UvCommands {
 }
 
 function Test-UvConflict([string]$Bin, [string]$Tools) {
-    $commands = Get-UvCommands
-    $holds = Test-UvHoldsDist
+    $commands = @(Get-UvCommands $NewDist) + @(Get-UvCommands $OldDist)
+    $holds = (Test-UvHoldsDist $NewDist) -or (Test-UvHoldsDist $OldDist)
     foreach ($name in @($Sneck, $Command, $LegacyCommand)) {
         $cmdPath = Join-Path $Bin "$name.cmd"
         if (Get-PathItem $cmdPath) {
@@ -723,9 +761,9 @@ function Test-UvConflict([string]$Bin, [string]$Tools) {
 }
 
 function Install-UvLaunchers([string]$Bin, [string]$Tools) {
-    $commands = Get-UvCommands
-    $real = Join-Path $Tools "skill-control-plane/Scripts/$Sneck.exe"
-    $realAlt = Join-Path $Tools "skill-control-plane/bin/$Sneck"
+    $commands = @(Get-UvCommands $Dist)
+    $real = Join-Path $Tools "$Dist/Scripts/$Sneck.exe"
+    $realAlt = Join-Path $Tools "$Dist/bin/$Sneck"
     $provides = ($commands -contains $Sneck) -or (Test-PlainFile $real) -or (Test-PlainFile $realAlt)
     $aliasPath = Join-Path $Bin "$Sneck.cmd"
     if ($provides) {
@@ -747,11 +785,11 @@ function Install-UvLaunchers([string]$Bin, [string]$Tools) {
     }
 }
 
-function Test-PipxHoldsDist {
+function Test-PipxHoldsDist([string]$Name) {
     $ErrorActionPreference = 'Continue'
     $lines = & pipx list --short 2>$null
     foreach ($line in $lines) {
-        if ($line -match "^$([regex]::Escape($Dist)) ") { return $true }
+        if ($line -match "^$([regex]::Escape($Name)) ") { return $true }
     }
     return $false
 }
@@ -764,7 +802,7 @@ function Get-PipxValue([string]$Key) {
 }
 
 function Test-PipxConflict([string]$Bin, [string]$Venvs) {
-    $holds = Test-PipxHoldsDist
+    $held = @(@($NewDist, $OldDist) | Where-Object { Test-PipxHoldsDist $_ })
     foreach ($name in @($Sneck, $Command, $LegacyCommand)) {
         $cmdPath = Join-Path $Bin "$name.cmd"
         if (Get-PathItem $cmdPath) {
@@ -772,9 +810,14 @@ function Test-PipxConflict([string]$Bin, [string]$Venvs) {
         }
         $exePath = Join-Path $Bin "$name.exe"
         if (Get-PathItem $exePath) {
-            $venvRoot = Join-Path $Venvs $Dist
-            $inVenv = (Test-PlainFile (Join-Path $venvRoot "Scripts/$name.exe")) -or (Test-PlainFile (Join-Path $venvRoot "bin/$name"))
-            if (-not ($holds -and $inVenv)) { return $exePath }
+            $inVenv = $false
+            foreach ($package in $held) {
+                $venvRoot = Join-Path $Venvs $package
+                if ((Test-PlainFile (Join-Path $venvRoot "Scripts/$name.exe")) -or (Test-PlainFile (Join-Path $venvRoot "bin/$name"))) {
+                    $inVenv = $true
+                }
+            }
+            if (-not $inVenv) { return $exePath }
         }
     }
     return $null
@@ -845,6 +888,7 @@ yet, the installer creates a `sneck` alias beside `skills-mgr`.
 
   -Method M       uv, pipx or venv (default: reuse an existing install, else the first available)
   -Version V      install this PyPI release instead of the latest
+                  (1.0.2 and earlier install as skill-control-plane)
   -Source         install the current GitHub main branch instead of PyPI
   -From SPEC      install from any pip spec: a local checkout, a URL, a wheel
   -WithTiktoken   also install tiktoken for exact token counts
@@ -864,7 +908,13 @@ if ($Method -and @('uv', 'pipx', 'venv') -notcontains $Method) {
 $ExplicitMethod = [bool]$Method
 
 $installBase = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME '.local/share' }
-$AppDir = Join-Path $installBase 'skill-control-plane'
+# Not "sneck": on some systems that folder holds the manager's data.
+$NewAppDir = Join-Path $installBase 'sneck-app'
+$OldAppDir = Join-Path $installBase 'skill-control-plane'
+$AppDir = $NewAppDir
+if (-not (Test-Path -LiteralPath $NewAppDir) -and (Test-Path -LiteralPath $OldAppDir -PathType Container)) {
+    $AppDir = $OldAppDir
+}
 $DefaultPrefix = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'venv'))
 $PythonDir = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'python'))
 $PythonOwnerPath = Join-Path $PythonDir '.skills-manager-install'
@@ -891,15 +941,19 @@ if ($From) { $Spec = $From }
 if ($Version) {
     if ($Source -or $From) { Fail '-Version cannot be combined with -Source or -From' }
     if ($Version -notmatch '^[0-9A-Za-z][0-9A-Za-z.+!-]*$') { Fail "invalid -Version '$Version'" }
+    if ($Version -match '^(0\.|1\.0($|\.))') { $Dist = $OldDist; $OtherDist = $NewDist }
     $Spec = "$Dist==$Version"
 }
+if ((($Spec -split '[\\/]')[-1]) -match '^skill[-_]control[-_]plane') { $Dist = $OldDist; $OtherDist = $NewDist }
 if ($Spec.StartsWith('-')) { Fail "a package spec cannot start with '-'" }
 
 if ($Uninstall) {
     $ErrorActionPreference = 'Continue'
     $removed = $false
     if ((-not $Method -or $Method -eq 'uv') -and (Have 'uv')) {
-        if (Test-UvHoldsDist) { Invoke-Step 'uv' @('tool', 'uninstall', $Dist) 'uv tool uninstall'; $removed = $true }
+        foreach ($package in @($NewDist, $OldDist)) {
+            if (Test-UvHoldsDist $package) { Invoke-Step 'uv' @('tool', 'uninstall', $package) 'uv tool uninstall'; $removed = $true }
+        }
         $uvBin = Get-UvBinDir
         if ($uvBin) {
             $alias = Join-Path $uvBin "$Sneck.cmd"
@@ -911,7 +965,9 @@ if ($Uninstall) {
         }
     }
     if ((-not $Method -or $Method -eq 'pipx') -and (Have 'pipx')) {
-        if (Test-PipxHoldsDist) { Invoke-Step 'pipx' @('uninstall', $Dist) 'pipx uninstall'; $removed = $true }
+        foreach ($package in @($NewDist, $OldDist)) {
+            if (Test-PipxHoldsDist $package) { Invoke-Step 'pipx' @('uninstall', $package) 'pipx uninstall'; $removed = $true }
+        }
         $pipxBin = Get-PipxValue 'PIPX_BIN_DIR'
         if ($pipxBin) {
             $alias = Join-Path $pipxBin "$Sneck.cmd"
@@ -925,6 +981,19 @@ if ($Uninstall) {
     if (-not $Method -or $Method -eq 'venv') {
         $ErrorActionPreference = 'Stop'
         if (Remove-OwnedVenv) { $removed = $true }
+        # The other default folder, if an install of each name is present.
+        $otherApp = $(if ($AppDir -eq $NewAppDir) { $OldAppDir } else { $NewAppDir })
+        if ($Prefix -eq $DefaultPrefix -and (Test-Path -LiteralPath $otherApp)) {
+            $AppDir = $otherApp
+            $Prefix = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'venv'))
+            $DefaultPrefix = $Prefix
+            $PythonDir = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'python'))
+            $PythonOwnerPath = Join-Path $PythonDir '.skills-manager-install'
+            $BinDir = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'bin'))
+            $VenvConfig = Join-Path $Prefix 'pyvenv.cfg'
+            $OwnerPath = Join-Path $Prefix '.skills-manager-install'
+            if (Remove-OwnedVenv) { $removed = $true }
+        }
     }
     if (-not $removed) { Say 'nothing installed by this script was found' }
     elseif ($DryRun) { Say 'dry run: nothing was changed' }
@@ -934,8 +1003,8 @@ if ($Uninstall) {
 
 if (-not $Method) {
     if ((Test-MarkedVenv) -or (Test-LegacyVenv)) { $Method = 'venv' }
-    elseif ((Have 'uv') -and (Test-UvHoldsDist)) { $Method = 'uv' }
-    elseif ((Have 'pipx') -and (Test-PipxHoldsDist)) { $Method = 'pipx' }
+    elseif ((Have 'uv') -and ((Test-UvHoldsDist $NewDist) -or (Test-UvHoldsDist $OldDist))) { $Method = 'uv' }
+    elseif ((Have 'pipx') -and ((Test-PipxHoldsDist $NewDist) -or (Test-PipxHoldsDist $OldDist))) { $Method = 'pipx' }
     elseif (Have 'uv') { $Method = 'uv' }
     elseif (Have 'pipx') { $Method = 'pipx' }
     else { $Method = 'venv' }
@@ -980,7 +1049,15 @@ switch ($Method) {
     'uv' {
         $uvArgs = @('tool', 'install', '--force', '--python', '>=3.11')
         if ($WithTiktoken) { $uvArgs += @('--with', 'tiktoken') }
+        $hadOther = Test-UvHoldsDist $OtherDist
         Invoke-Step 'uv' ($uvArgs + @($Spec)) 'uv tool install'
+        if ($hadOther -and ($DryRun -or (Test-UvHoldsDist $Dist))) {
+            Say "replacing the earlier $OtherDist install"
+            Invoke-Step 'uv' @('tool', 'uninstall', $OtherDist) 'uv tool uninstall'
+            # uv removes the earlier tool's commands by name, including the ones
+            # this install just took over, so put them back.
+            Invoke-Step 'uv' ($uvArgs + @($Spec)) 'uv tool install'
+        }
         Install-UvLaunchers $MethodBin $UvTools
         $SneckDir = $MethodBin
         $CommandDir = $MethodBin
@@ -995,7 +1072,17 @@ switch ($Method) {
         $python = Find-Python
         $pipxArgs = @('install', '--force')
         if ($python) { $pipxArgs += @('--python', $python) }
+        $hadOther = Test-PipxHoldsDist $OtherDist
         Invoke-Step 'pipx' ($pipxArgs + @($Spec)) 'pipx install'
+        if ($hadOther -and ($DryRun -or (Test-PipxHoldsDist $Dist))) {
+            Say "replacing the earlier $OtherDist install"
+            Invoke-Step 'pipx' @('uninstall', $OtherDist) 'pipx uninstall'
+            # pipx keeps links this install took over. Where it removes commands
+            # by name (copied launchers), put them back.
+            if (-not $DryRun -and -not (Test-Path -LiteralPath (Get-Exe $MethodBin $Command))) {
+                Invoke-Step 'pipx' ($pipxArgs + @($Spec)) 'pipx install'
+            }
+        }
         if ($WithTiktoken) { Invoke-Step 'pipx' @('inject', $Dist, 'tiktoken') 'pipx inject' }
         Install-PipxLaunchers $MethodBin $PipxVenvs
         $SneckDir = $MethodBin
@@ -1049,6 +1136,7 @@ switch ($Method) {
             if ($WithTiktoken) { $pipArgs += 'tiktoken' }
             Invoke-Step $venvPython $pipArgs "installing $Spec with pip"
             $installed = Get-Exe $bin $Command
+            Update-OtherDist $venvPython $installed
             if (-not $DryRun) {
                 if (-not (Test-PlainFile $installed)) { Fail "the package did not install a $Command launcher" }
                 Install-VenvLaunchers

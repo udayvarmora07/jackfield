@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr.hygiene import hygiene_report
-from skillsmgr.validator import validate_text
+from sneck.hygiene import hygiene_report
+from sneck.validator import validate_text
 
 
 class ContinuationValidationTests(unittest.TestCase):
