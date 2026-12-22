@@ -135,11 +135,17 @@ python -m tools.verify_upgrade --dist-dir dist
 For an offline rehearsal, pass `--baseline-wheel PATH` with the pinned wheel
 from PyPI. The checksum requirement is the same.
 
+**[SPEC]** Before a release that ships `sneck`, remove the README's "from the
+next release" marks and its 1.0.2-only descriptions (command names, web UI page
+table, data folder, registry token), because the README is also the PyPI page.
+
 The POSIX one-command installer records ownership of the virtual environment
 it creates. An installation from an older version can still be upgraded or
 removed using its original `--prefix` and `--bin-dir` if its `skills-mgr`
-launcher still identifies the environment. If the installer cannot establish
-ownership, choose another prefix for a new installation.
+launcher still identifies the environment. Outside the default folder, an
+environment without that record must also hold only Sneck and its
+dependencies, so a project's own environment is never removed. If the
+installer cannot establish ownership, choose another prefix for a new installation.
 
 The Windows PowerShell installer also records ownership of new virtual
 environments. For an older installation, the default Windows install path

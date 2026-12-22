@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skillsmgr import hygiene, key_support
+from skillsmgr import ai_port, hygiene, key_support
 from skillsmgr.frontmatter import dump_frontmatter
 
 
@@ -53,6 +53,19 @@ class TestDocumentedKeyTable(unittest.TestCase):
         for consumer in key_support.known_consumers():
             self.assertTrue(key_support.source(consumer).startswith("https://"))
 
+    def test_grok_build_documents_its_frontmatter_keys(self):
+        self.assertEqual(key_support.label("cursor"), "Grok Build (formerly Cursor)")
+        self.assertEqual(key_support.source("cursor"),
+                         "https://docs.grok.com/build/agents-window/skills")
+        for key in ("name", "description", "icon", "color", "globs", "paths",
+                    "metadata", "disable-model-invocation"):
+            self.assertTrue(key_support.documents("cursor", key), key)
+        self.assertFalse(key_support.documents("cursor", "some-unknown-key"))
+
+    def test_antigravity_documents_disable_slash_command(self):
+        self.assertTrue(key_support.documents("antigravity", "disable-slash-command"))
+        self.assertFalse(key_support.documents("antigravity", "some-unknown-key"))
+
 
 class TestIgnoredFrontmatterFinding(unittest.TestCase):
     def setUp(self):
@@ -91,7 +104,7 @@ class TestIgnoredFrontmatterFinding(unittest.TestCase):
         findings = key_findings(report)
         self.assertEqual(len(findings), 1)
         evidence = findings[0]["evidence"]
-        self.assertEqual(evidence["documented_by"], ["OpenCode", "Zed"])
+        self.assertEqual(evidence["documented_by"], ["Grok Build (formerly Cursor)", "OpenCode", "Zed"])
         self.assertEqual(
             evidence["not_documented_by"],
             ["Amp", "Antigravity", "Codex", "Gemini CLI", "Roo Code"],
@@ -104,7 +117,8 @@ class TestIgnoredFrontmatterFinding(unittest.TestCase):
         self.assertEqual(evidence["documented_by"], [])
         self.assertEqual(
             evidence["not_documented_by"],
-            ["Amp", "Antigravity", "Codex", "Gemini CLI", "OpenCode", "Roo Code", "Zed"],
+            ["Amp", "Antigravity", "Codex", "Grok Build (formerly Cursor)", "Gemini CLI",
+             "OpenCode", "Roo Code", "Zed"],
         )
 
     def test_opencode_documents_disable_model_invocation(self):
@@ -118,6 +132,49 @@ class TestIgnoredFrontmatterFinding(unittest.TestCase):
         directory = write_skill(self.root, "deploy", {"some-custom-flag": True})
         report = hygiene.hygiene_report([record(directory, "codex")], scope="codex")
         self.assertEqual(key_findings(report), [])
+
+    def test_cursor_documents_grok_build_keys(self):
+        directory = write_skill(self.root, "deploy", {
+            "icon": "bolt",
+            "color": "green",
+            "globs": ["**/*.py"],
+            "paths": "**/*.ts",
+            "metadata": {"owner": "me"},
+            "disable-model-invocation": True,
+        })
+        report = hygiene.hygiene_report([record(directory, "cursor")], scope="cursor")
+        self.assertEqual(key_findings(report), [])
+        signals = {item["signal"] for item in report["unavailable_signals"]}
+        self.assertNotIn("frontmatter-key-support", signals)
+
+    def test_antigravity_documents_disable_slash_command_in_hygiene(self):
+        directory = write_skill(self.root, "deploy", {"disable-slash-command": True})
+        report = hygiene.hygiene_report([record(directory, "antigravity")],
+                                        scope="antigravity")
+        self.assertEqual(key_findings(report), [])
+
+    def test_porting_facts_skip_documented_keys_and_flag_unknown_ones(self):
+        documented = {
+            "portable_frontmatter": {"name": "deploy", "description": "Use it.",
+                                     "metadata": {"owner": "me"}},
+            "frontmatter_extensions": {"icon": "bolt", "color": "green",
+                                       "globs": ["**/*.py"], "paths": "**/*.ts"},
+            "body": "",
+        }
+        self.assertEqual(ai_port.porting_facts(documented, "cursor"), [])
+        antigravity = {
+            "portable_frontmatter": {"name": "deploy", "description": "Use it."},
+            "frontmatter_extensions": {"disable-slash-command": True},
+            "body": "",
+        }
+        self.assertEqual(ai_port.porting_facts(antigravity, "antigravity"), [])
+        for target, record_data in (("cursor", documented), ("antigravity", antigravity)):
+            with_unknown = dict(record_data)
+            with_unknown["frontmatter_extensions"] = {
+                **record_data["frontmatter_extensions"], "some-unknown-key": True}
+            facts = ai_port.porting_facts(with_unknown, target)
+            self.assertEqual([fact["id"] for fact in facts], ["key:some-unknown-key"])
+            self.assertFalse(facts[0]["documented_elsewhere"])
 
     def test_scopes_without_a_key_list_are_unavailable_not_silent(self):
         directory = write_skill(self.root, "deploy",

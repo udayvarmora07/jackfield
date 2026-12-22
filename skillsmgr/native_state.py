@@ -7,9 +7,12 @@ import stat
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 from .agents import AGENTS, config_root
-from .file_reads import read_regular_file, unique_keys
+from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file, unique_keys
+from .hygiene_base import current_home_prefix, redacted_path
 from .paths import home_dir
 from .validator import MAX_COMBINED_DESCRIPTION
 
@@ -53,6 +56,26 @@ _CODEX_REASON = (
     'flags, profiles, managed requirements and project configuration are not '
     'observed. A path entry matches one SKILL.md; a name entry matches every '
     'skill with that name; the last matching entry wins.'
+)
+#: ``[skills.bundled] enabled = false`` turns off every bundled system skill
+#: (learn.chatgpt.com/docs/build-skills: "To turn off all bundled system
+#: skills for the current project, add this setting to its trusted
+#: .codex/config.toml"; "Restart Codex after changing the configuration.").
+_CODEX_BUNDLED_REASON = (
+    'Only the project .codex/config.toml (when a project is supplied) and '
+    '$CODEX_HOME/config.toml (default ~/.codex/config.toml) are checked, in '
+    'that order. Project trust, CLI flags, profiles and managed requirements '
+    'are not observed; Codex reads its effective settings at startup.'
+)
+#: OpenCode reads a top-level ``skills`` array in any opencode.json/jsonc
+#: (opencode.ai/docs/skills: "Add more local directories or HTTP catalogs
+#: with the skills array"; relative paths resolve from the working
+#: directory, ``~/`` from home, ``http(s)://`` as an HTTP catalog).
+_OPENCODE_SKILLS_REASON = (
+    'Configured paths are listed as written (home paths shown as ~/...), '
+    'never scanned or counted here; HTTP catalogs are never fetched, so '
+    'their skills are not observed. Ancestor, environment, remote, '
+    'per-agent and managed settings are not observed.'
 )
 
 
@@ -281,6 +304,10 @@ def _gemini_names(value: object) -> frozenset | None:
     return frozenset(names)
 
 
+def _lowered(names: frozenset) -> frozenset:
+    return frozenset(name.lower() for name in names)
+
+
 def _gemini_flags(config: dict) -> tuple:
     """Never raises."""
     invalid: list = []
@@ -297,7 +324,7 @@ def _gemini_flags(config: dict) -> tuple:
                 if names is None:
                     invalid.append('skills.disabled')
                 else:
-                    disabled = names
+                    disabled = _lowered(names)
             if 'enabled' in skills:
                 if isinstance(skills['enabled'], bool):
                     skills_enabled = skills['enabled']
@@ -354,7 +381,8 @@ def _prepare_gemini_batch(home: Path, project: Path | None) -> list[dict]:
 def _gemini_evidence(name: str, entry: dict) -> dict:
     evidence = {'source': entry['source'], 'status': entry['status']}
     if entry['status'] == 'ok':
-        if name in entry.get('disabled_names', ()):
+        # Gemini CLI lower-cases both sides (skillManager.ts, setDisabledSkills).
+        if name.lower() in entry.get('disabled_names', ()):
             evidence['declared'] = 'disabled'
         for key in ('skills_enabled', 'admin_skills_enabled'):
             if key in entry:
@@ -617,7 +645,7 @@ def _codex_source_config(config: dict, result: dict) -> None:
 
 
 def _codex_listing_observation(status: str, config: dict | None) -> dict:
-    result = {'status': status, 'max_context_tokens': None}
+    result: dict[str, Any] = {'status': status, 'max_context_tokens': None}
     if config is None:
         return result
     omit = _codex_omit_descriptions(config)
@@ -641,6 +669,146 @@ def observe_codex_listing(*, home: Path | None = None) -> dict:
     """
     status, config = _load_toml(_codex_config_path(home_dir() if home is None else Path(home)))
     return _codex_listing_observation(status, config)
+
+
+def _read_config(path: Path, *, jsonc: bool) -> tuple[str, dict | None]:
+    """Bounded config read distinguishing bad content from a refused read.
+
+    Returns ``ok``/``missing``/``invalid``/``unavailable``: malformed,
+    undecodable or non-object content is ``invalid``; an oversized,
+    non-regular or otherwise unreadable file is ``unavailable``. Like the
+    other native readers here, a final symlink to a regular file is
+    followed within the same byte bound.
+    """
+    try:
+        data = read_regular_file(path, MAX_CONFIG_BYTES)
+    except FileNotFoundError:
+        return 'missing', None
+    except (FileTooLarge, NotRegularFile, SymlinkNotAllowed, OSError):
+        return 'unavailable', None
+    try:
+        text = data.decode('utf-8')
+        value = json.loads(_jsonc_text(text), object_pairs_hook=unique_object) if jsonc else tomllib.loads(text)
+    except (UnicodeError, ValueError, RecursionError):
+        return 'invalid', None
+    return ('ok', value) if isinstance(value, dict) else ('invalid', None)
+
+
+def _codex_bundled_entry(source: str, path: Path) -> dict | None:
+    """One file's ``[skills.bundled]`` declaration, or ``None`` when it makes none."""
+    status, config = _read_config(path, jsonc=False)
+    if status == 'missing':
+        return None
+    if config is None:
+        return {'source': source, 'status': status}
+    if not isinstance(config.get('skills', {}), dict):
+        return {'source': source, 'status': 'invalid'}
+    declared: dict = {}
+    _codex_source_config(config, declared)
+    if 'bundled_skills_enabled' in declared:
+        return {'source': source, 'status': 'ok', 'enabled': declared['bundled_skills_enabled']}
+    if declared.get('bundled_skills_status') == 'invalid':
+        return {'source': source, 'status': 'invalid'}
+    return None
+
+
+def observe_codex_bundled(*, home: Path | None = None,
+                           project: Path | None = None) -> dict | None:
+    """Read-only ``[skills.bundled] enabled`` observation (G6).
+
+    ``None`` when no read file declares the setting, so a user without it
+    sees no change. The project declaration is reported first if present;
+    a present-but-unreadable or invalid file makes the state ``unknown``
+    rather than falling back to the other file.
+    """
+    entries = []
+    if project is not None:
+        entry = _codex_bundled_entry('project', Path(project) / '.codex' / 'config.toml')
+        if entry is not None:
+            entries.append(entry)
+    entry = _codex_bundled_entry('user', _codex_config_path(home_dir() if home is None else Path(home)))
+    if entry is not None:
+        entries.append(entry)
+    if not entries:
+        return None
+    enabled = entries[0].get('enabled')
+    state = 'unknown' if enabled is None else ('enabled' if enabled else 'disabled')
+    return {'consumer': 'codex', 'effective_state': 'unknown', 'partial': True,
+            'state': state, 'enabled': enabled, 'sources': entries,
+            'reason': _CODEX_BUNDLED_REASON}
+
+
+def _catalog_url(value: str) -> str:
+    """Scheme, host and path only: userinfo, query and fragment never reported."""
+    try:
+        parts = urlsplit(value)
+        port = f':{parts.port}' if parts.port else ''
+        host = parts.hostname or ''
+    except ValueError:
+        return '<redacted catalog url>'
+    return f'{parts.scheme}://{host}{port}{parts.path}'
+
+
+def _opencode_skill_value(value: object, home_prefix: str) -> dict | None:
+    if not isinstance(value, str) or not value or len(value) > MAX_PATTERN or '\x00' in value:
+        return None
+    if value.lower().startswith(('http://', 'https://')):
+        return {'kind': 'http-catalog', 'url': _catalog_url(value), 'observed': False}
+    return {'kind': 'local', 'path': redacted_path(value, home_prefix)}
+
+
+def _opencode_skills_source(source: str, path: Path, home_prefix: str) -> dict | None:
+    """One config file's ``skills`` array, or ``None`` when it declares none."""
+    status, config = _read_config(path, jsonc=True)
+    if status == 'missing':
+        return None
+    if config is None:
+        return {'source': source, 'status': status, 'skills': []}
+    if 'skills' not in config:
+        return None
+    values = config['skills']
+    if not isinstance(values, list):
+        return {'source': source, 'status': 'invalid', 'skills': []}
+    if len(values) > MAX_OPENCODE_RULES:
+        return {'source': source, 'status': 'unavailable', 'skills': []}
+    listed = [_opencode_skill_value(item, home_prefix) for item in values]
+    if any(item is None for item in listed):
+        return {'source': source, 'status': 'invalid', 'skills': []}
+    return {'source': source, 'status': 'ok', 'skills': listed}
+
+
+def _opencode_config_files(home_path: Path, project: Path | None) -> list[tuple[str, Path | None]]:
+    """The same six files ``observe_native_states`` reads rules from."""
+    return [('user', home_path / '.config/opencode/opencode.json'),
+            ('project', project / AGENTS['opencode'].settings if project else None),
+            ('user-jsonc', home_path / '.config/opencode/opencode.jsonc'),
+            ('project-jsonc', project / 'opencode.jsonc' if project else None),
+            ('project-dotdir', project / '.opencode/opencode.json' if project else None),
+            ('project-dotdir-jsonc', project / '.opencode/opencode.jsonc' if project else None)]
+
+
+def observe_opencode_skills(*, home: Path | None = None,
+                            project: Path | None = None) -> dict | None:
+    """Read-only listing of OpenCode ``skills`` array entries (G7).
+
+    ``None`` when no read file declares ``skills``, so a user without it
+    sees no change. Entries are listed, never scanned, counted or
+    fetched; HTTP catalogs are marked unobserved.
+    """
+    home_path = home_dir() if home is None else Path(home)
+    project_path = Path(project) if project is not None else None
+    home_prefix = current_home_prefix(home_path)
+    sources = []
+    for source, path in _opencode_config_files(home_path, project_path):
+        if path is None:
+            continue
+        entry = _opencode_skills_source(source, path, home_prefix)
+        if entry is not None:
+            sources.append(entry)
+    if not sources:
+        return None
+    return {'consumer': 'opencode', 'effective_state': 'unknown', 'partial': True,
+            'scanned': False, 'sources': sources, 'reason': _OPENCODE_SKILLS_REASON}
 
 
 def _codex_rule(entry: object) -> tuple | None:

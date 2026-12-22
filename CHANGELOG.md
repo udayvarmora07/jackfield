@@ -20,14 +20,39 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   version and data folder. `GET /api/stats` now includes `about` for it.
 - Cursor is shown as Grok Build, its name since 2026-11-30, with "formerly Cursor" where there is room. Gemini is
   shown as Gemini CLI. The scope ids `cursor` and `gemini`, the folders and everything saved under them stay the same.
+- Gemini CLI ignores upper and lower case in `skills.disabled`, and Sneck now does too. Before, `ALPHA` in that list
+  did not show `alpha` as off.
 - For Gemini CLI, `doctor --explain` names the `.agents/skills` copy as the winner over `.gemini/skills` at the
   same level, as Google documents, instead of reporting a tie.
 - Releases now publish the pure wheel plus platform wheels that carry the native `sneck-pick` binary for Linux,
   macOS and Windows on x86_64 and arm64. Platform wheels ship the embedded-data third-party notices in their
   licence metadata. Other platforms still install the pure wheel.
 
+- The one-command installer ends with a working `sneck`, checks itself and prints one next step. It can fetch a
+  private, checksum-verified Python when none is suitable, and it never replaces another program called `sneck`.
+- The Skills table appears without waiting for History, and lists of 2,000 or more skills need about a fifth less
+  processor time.
+- The web UI opens faster: the browser starts at once, the list is requested before the scripts run, and the pages
+  ship already compiled. In local tests with 100 skills, the time from typing the command to the first row fell from
+  about 1.7 s to 1.0 s, and a repeat visit from about 0.46 s to 0.25 s.
+- The page's security policy no longer allows scripts to build code from text (`unsafe-eval`).
+
 ### Added
 
+- Find the problem skill (Advanced): when an agent got worse and you suspect a skill, Sneck turns skills off by halves
+  in one project, asks what you see after each step, and puts your settings back at the end.
+- Move rules into skills (Advanced): Sneck reads your `CLAUDE.md` and `AGENTS.md` files, says for each section whether
+  it should stay a rule or could be a skill, and drafts the skill. It never edits those files.
+- Pause all skills (Project skills): turn every skill off in one project for the agents Sneck can write settings for,
+  and get them back with Resume.
+- Project skills (Advanced, or "Choose skills for a project" in the command palette): pick the skills one project
+  needs and see every change first. Sneck writes the project settings of Claude Code, OpenCode and Gemini CLI and
+  gives you the exact command or text for Codex and Command Code. Undo restores each settings file, and refuses if
+  you edited it since. A skill whose folder and file give different names is listed with the reason, not offered.
+- "Why isn't this skill used?" starts with the answer, then checks the name, the header, the description and whether
+  the skill fits the agent's list. `doctor --explain AGENT --skill NAME` prints the same checks.
+- Import shows what Sneck's own checks found in each skill before you import it. Nothing new is blocked.
+- Updating a skill you edited names the files the update replaces and the snapshot that keeps your version.
 - Antigravity has its own column and scope id, `antigravity`, for `~/.gemini/config/skills`. It appears only when
   that folder exists, and `sync` without `--to` now includes it, as with every agent. If you had already added that
   folder as a custom agent, your agent keeps its column, Trash and snapshots. `doctor --explain antigravity` names

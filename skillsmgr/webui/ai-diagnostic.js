@@ -169,7 +169,7 @@
         </div>
         <ai-confirm v-if="estimate && key === inputKey && !result" :estimate="estimate" :busy="busy" label="" small no-cancel send="Send and simulate" @send="request(false)"></ai-confirm>
         <div v-if="result && key === inputKey" class="ai-confirm">
-          <p>Simulated {{ result.repeats }} times with {{ result.run.model }}. This scope supplied {{ result.listed }} skill descriptions.</p>
+          <p>Simulated {{ result.repeats }} times with {{ result.run.model }}. This scope supplied {{ result.listed }} skill description{{ result.listed === 1 ? '' : 's' }}.</p>
           <ul v-if="choices.length"><li v-for="[name, count] in choices" :key="name">{{ name === '(none)' ? 'No skill' : name }} · {{ count }}</li></ul>
           <p v-else>There were no conclusive choices.</p>
           <p v-if="result.invalid_answers || result.missing_answers">Incomplete or invalid answers were reported.</p>

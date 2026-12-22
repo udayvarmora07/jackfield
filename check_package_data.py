@@ -94,6 +94,8 @@ assert all(icon.is_file() and icon.stat().st_size > 0 for icon in icons), 'a bro
 html = (root / 'webui/index.html').read_text(encoding='utf-8')
 scripts = re.findall(r'<script src="([^"]+)"', html)
 assert scripts and all((root / 'webui' / name).is_file() for name in scripts), 'index.html loads a script that was not shipped'
+from skillsmgr.compiled_ui import CompiledPage
+assert CompiledPage(root / 'webui').index(), 'the compiled web page is missing or does not match its sources'
 
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as data:
     def cli(*args):

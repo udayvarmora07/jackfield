@@ -125,20 +125,26 @@ def _tokens(text: str) -> frozenset:
     return frozenset(word for word in _WORD.findall(text.lower()) if word not in _STOP)
 
 
-def _outside_project(layer: str, path: Path, project: Path | None) -> bool:
+def outside_project(layer: str, path: Path, project: Path | None) -> bool:
+    """A project file that links out of the project is never read."""
     return layer == "project" and (project is None or not path.resolve().is_relative_to(project))
+
+
+def instruction_files(project: Path | None, home: Path | None) -> list[tuple[str, str, Path]]:
+    """Every instruction file Sneck knows, as ``(agent, layer, path)``; some may not exist."""
+    files = [(agent, "user", home / relative) for agent, relative in USER_FILES] if home else []
+    if project is not None:
+        files += [("project", "project", project / relative) for relative in PROJECT_FILES]
+    return files
 
 
 def _instruction_sources(project: Path | None, home: Path | None) -> tuple[list, list]:
     sources, unreadable = [], []
-    files = [(agent, "user", home / relative) for agent, relative in USER_FILES] if home else []
-    if project is not None:
-        files += [("project", "project", project / relative) for relative in PROJECT_FILES]
-    for agent, layer, path in files:
+    for agent, layer, path in instruction_files(project, home):
         if not path.exists():
             continue
         try:
-            if _outside_project(layer, path, project):
+            if outside_project(layer, path, project):
                 raise ValueError("links outside the project")
             text = file_reads.read_regular_file(path, MAX_FILE_BYTES).decode("utf-8")
         except (OSError, ValueError, UnicodeError, RuntimeError):

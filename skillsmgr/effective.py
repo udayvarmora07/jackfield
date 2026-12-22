@@ -14,11 +14,15 @@ import os
 from pathlib import Path
 
 from . import agents
+from . import loader as loader_module
+from . import native_state
+from . import path_safety
 from . import paths
 from . import root_discovery
 from . import scopes
-from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT
-from .errors import StoreError
+from . import skill_checks
+from .documents import ACTIVE_DOCUMENT, DISABLED_DOCUMENT, DOCUMENT_NAMES
+from .errors import SkillNotFound, StoreError
 from .file_reads import read_regular_file
 from .frontmatter import parse_frontmatter
 from .loader import required_field_gaps, scan_dir
@@ -687,7 +691,29 @@ def _link_roots(project: Path | None) -> tuple[Path, ...]:
     return tuple(dict.fromkeys(folder for folder in found if folder is not None))
 
 
-def _scan_records(root: Path, recursive: bool, stop_at_skill: bool, link_roots: tuple[Path, ...]) -> list[dict]:
+def _scan_records(root: Path, recursive: bool, stop_at_skill: bool,
+                  link_roots: tuple[Path, ...], scans: dict | None = None) -> list[dict]:
+    if scans is not None:
+        return _scan_or_cache(root, recursive, stop_at_skill, link_roots, scans)
+    return _scan_uncached(root, recursive, stop_at_skill, link_roots)
+
+
+def _scan_key(root: Path, recursive: bool, stop_at_skill: bool,
+              link_roots: tuple[Path, ...]) -> tuple:
+    return (os.fspath(root), bool(recursive), bool(stop_at_skill),
+            tuple(os.fspath(path) for path in link_roots))
+
+
+def _scan_or_cache(root: Path, recursive: bool, stop_at_skill: bool,
+                   link_roots: tuple[Path, ...], scans: dict) -> list[dict]:
+    key = _scan_key(root, recursive, stop_at_skill, link_roots)
+    if key not in scans:
+        scans[key] = _scan_uncached(root, recursive, stop_at_skill, link_roots)
+    return scans[key]
+
+
+def _scan_uncached(root: Path, recursive: bool, stop_at_skill: bool,
+                   link_roots: tuple[Path, ...]) -> list[dict]:
     records = scan_dir(root, recursive=recursive, stop_at_skill=stop_at_skill, link_roots=link_roots)
     if not recursive:
         return records
@@ -700,11 +726,11 @@ def _scan_records(root: Path, recursive: bool, stop_at_skill: bool, link_roots: 
 
 def _read_root(root: Path | None, *, tier: str, recursive: bool = False,
                scope: str | None = None, stop_at_skill: bool = False,
-               link_roots: tuple[Path, ...] = ()) -> list[dict]:
+               link_roots: tuple[Path, ...] = (), scans: dict | None = None) -> list[dict]:
     if root is None or not os.path.isdir(root):
         return []
     instances = []
-    for record in _scan_records(root, recursive, stop_at_skill, link_roots):
+    for record in _scan_records(root, recursive, stop_at_skill, link_roots, scans=scans):
         instance = dict(record)
         instance.setdefault("path", str(root / str(record.get("name", ""))))
         instance["root"] = str(root)
@@ -735,9 +761,10 @@ def _read_standalone_skill(root: Path, tier: str, scope: str | None, budget: dic
             "root": str(root), "tier": tier, "scope": scope, "read_only": True}
 
 
-def _observe_tier_root(root, tier, scope, budget, *, recursive, stop_at_skill, standalone_document):
+def _observe_tier_root(root, tier, scope, budget, *, recursive, stop_at_skill, standalone_document,
+                       scans: dict | None = None):
     records = _read_root(root, tier=tier, scope=scope, recursive=recursive, stop_at_skill=stop_at_skill,
-                         link_roots=budget.get("link_roots", ()))
+                         link_roots=budget.get("link_roots", ()), scans=scans)
     if standalone_document:
         standalone = _read_standalone_skill(root, tier, scope, budget)
         if standalone is not None:
@@ -794,6 +821,15 @@ def _public_instance(instance: dict) -> dict:
     }
 
 
+def _detailed_instance(instance: dict) -> dict:
+    """A public instance plus what a settings writer needs to name the skill."""
+    return {
+        **_public_instance(instance),
+        "declared_name": instance.get("declared_name"),
+        "missing_required": list(instance.get("missing_required") or ()),
+    }
+
+
 def _tier_report(tier: dict) -> dict:
     return {
         "id": tier["id"],
@@ -839,13 +875,15 @@ def _confined(roots: list[Path], root_spec: dict, project: Path | None, budget: 
 
 
 def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
-                stop_at_skill: bool = False, standalone_document: bool = False) -> dict:
+                stop_at_skill: bool = False, standalone_document: bool = False,
+                scans: dict | None = None) -> dict:
     """A root already read by a higher tier is recorded as an *alias*, not read again."""
     roots: list[Path] = []
     aliases: list[str] = []
     instances: list[dict] = []
     path_known = True
     recursive = False
+    limit = budget.get("limit", MAX_INSTANCES)
     for root_spec in tier_spec["roots"]:
         if root_spec.get("path_known") is False:
             path_known = False
@@ -862,13 +900,14 @@ def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
             if not _scan_root_once(root, budget):
                 aliases.append(str(root))
                 continue
-            remaining = MAX_INSTANCES - budget["instances"]
+            remaining = limit - budget["instances"]
             if remaining <= 0:
                 budget["truncated"] = True
                 break
             found = _withheld(_observe_tier_root(
                 root, tier_spec["id"], root_spec.get("scope"), budget,
-                recursive=recursive, stop_at_skill=stop_at_skill, standalone_document=standalone_document,
+                recursive=recursive, stop_at_skill=stop_at_skill,
+                standalone_document=standalone_document, scans=scans,
             ), root_spec, project, budget)
             instances.extend(found[:remaining])
             budget["instances"] += min(len(found), remaining)
@@ -887,9 +926,10 @@ def _build_tier(tier_spec: dict, project: Path | None, budget: dict, *,
     }
 
 
-def _build_tiers(spec: dict, project: Path | None, budget: dict) -> list[dict]:
+def _build_tiers(spec: dict, project: Path | None, budget: dict, *,
+                 scans: dict | None = None) -> list[dict]:
     return [_build_tier(tier_spec, project, budget, stop_at_skill=spec.get("stop_at_skill", False),
-                        standalone_document=spec.get("standalone_document", False))
+                        standalone_document=spec.get("standalone_document", False), scans=scans)
             for tier_spec in spec["tiers"]]
 
 
@@ -1090,26 +1130,30 @@ def _scan_warnings(budget: dict) -> list[str]:
     return [message.format(budget[flag]) for flag, message in _BUDGET_WARNINGS if budget.get(flag)]
 
 
-def _both_load(spec: dict, project: Path | None, budget: dict) -> dict[str, list[dict]]:
+def _both_load(spec: dict, project: Path | None, budget: dict, *,
+               scans: dict | None = None, shape=_public_instance) -> dict[str, list[dict]]:
     config = spec.get("both_load")
     if not config:
         return {}
+    limit = budget.get("limit", MAX_INSTANCES)
     collected: dict[str, list[dict]] = {}
     unread: set[str] = set()
     for root in _nested_roots(project, str(config["rel"]), budget):
         if not _scan_root_once(root, budget):
             continue
-        remaining = MAX_INSTANCES - budget["instances"]
+        remaining = limit - budget["instances"]
         if remaining <= 0:
             budget["truncated"] = True
             break
-        found = _withheld(_read_root(root, tier="nested", link_roots=budget.get("link_roots", ())),
+        found = _withheld(_read_root(root, tier="nested", link_roots=budget.get("link_roots", ()),
+                                     scans=scans),
                           config, project, budget)[:remaining]
         budget["instances"] += len(found)
         loadable, skipped = _classify(found)
         unread.update(str(item["name"]) for item in skipped if item.get("link_escape"))
         for item in loadable:
-            collected.setdefault(str(item["name"]), []).append(_public_instance(item))
+            collected.setdefault(str(item["name"]), []).append(shape(item))
+    budget["unread_link_names"] = unread
     budget["nested_links"] = ", ".join(sorted(unread))
     return collected
 
@@ -1124,6 +1168,7 @@ def _facade_warnings(spec: dict, budget: dict) -> list[str]:
     root = _facade_root(str(spec.get("facade_scope", "")))
     instances = _read_root(root, tier="facade", scope=spec.get("facade_scope"))[:remaining]
     budget["instances"] += len(instances)
+    budget["facade_instances"] = instances
     warnings = [spec["facade_warning"]]
     if instances:
         warnings.append(
@@ -1131,6 +1176,76 @@ def _facade_warnings(spec: dict, budget: dict) -> list[str]:
             f"{', '.join(sorted({str(item['name']) for item in instances}))}"
         )
     return warnings
+
+
+def _replace_tier_warning(report: dict, tier_id: str, text: str) -> None:
+    prefix = f"tier '{tier_id}'"
+    report["warnings"] = [text if warning.startswith(prefix) else warning
+                          for warning in report.get("warnings") or []]
+
+
+def _codex_bundled_observation(project: Path | None, report: dict) -> dict:
+    """G6: surface ``[skills.bundled] enabled`` on the Codex system tier.
+
+    Absent when no read config declares it, leaving the default report
+    (system tier unobservable) unchanged.
+    """
+    observation = native_state.observe_codex_bundled(project=project)
+    if observation is None:
+        return {}
+    if observation["state"] == "disabled":
+        _replace_tier_warning(report, "system",
+                              "tier 'system': the Codex config read declares "
+                              "[skills.bundled] enabled = false, but Sneck cannot "
+                              "confirm whether Codex loaded that setting; "
+                              "a lower-tier winner may be provisional")
+    elif observation["state"] == "unknown":
+        _replace_tier_warning(report, "system",
+                              "tier 'system': whether bundled skills are enabled is unknown "
+                              "because a Codex config read is invalid or unreadable; "
+                              "bundled skills may still load")
+    return {"bundled_skills": observation}
+
+
+def _opencode_config_warning(report: dict, observation: dict) -> None:
+    sources = observation["sources"]
+    listed = sum(len(source["skills"]) for source in sources)
+    bad = any(source["status"] != "ok" for source in sources)
+    http = any(entry["kind"] == "http-catalog" for source in sources for entry in source["skills"])
+    if listed:
+        text = (f"tier 'config': {listed} configured skill source(s) are listed in "
+                "configured_skills but not scanned here")
+        if http:
+            text += "; HTTP catalog(s) are not observed"
+        if bad:
+            text += "; some config files could not be fully inspected (see source statuses)"
+        _replace_tier_warning(report, "config", text + "; a lower-tier winner may be provisional")
+    elif bad:
+        _replace_tier_warning(report, "config",
+                              "tier 'config': a skills config could not be fully inspected "
+                              "(see configured_skills); a lower-tier winner may be provisional")
+
+
+def _opencode_config_observation(project: Path | None, report: dict) -> dict:
+    """G7: list OpenCode ``skills`` config entries without scanning them.
+
+    Absent when no read config declares ``skills``, leaving the default
+    report unchanged. The config tier stays unobservable either way,
+    because the configured folders and catalogs are not read here.
+    """
+    observation = native_state.observe_opencode_skills(project=project)
+    if observation is None:
+        return {}
+    _opencode_config_warning(report, observation)
+    return {"configured_skills": observation}
+
+
+def _config_observations(consumer: str, project: Path | None, report: dict) -> dict:
+    if consumer == "codex":
+        return _codex_bundled_observation(project, report)
+    if consumer == "opencode":
+        return _opencode_config_observation(project, report)
+    return {}
 
 
 def _project_paths(project: str | Path) -> tuple[Path, Path]:
@@ -1141,49 +1256,361 @@ def _project_paths(project: str | Path) -> tuple[Path, Path]:
         raise StoreError("invalid project path") from None
 
 
+def _named_child_scan(base: Path, root: Path, skill: str, depth: int, found: list[Path],
+                      stop_at_skill: bool) -> tuple[list[tuple[Path, int]], int] | None:
+    try:
+        scanned = list(os.scandir(base))
+    except OSError:
+        return None
+    subdirs: list[tuple[Path, int]] = []
+    has_doc = any(entry.name in DOCUMENT_NAMES for entry in scanned)
+    if stop_at_skill and has_doc and base != root:
+        return subdirs, len(scanned)
+    for entry in scanned:
+        try:
+            is_dir = entry.is_dir(follow_symlinks=False)
+        except OSError:
+            continue
+        if not is_dir:
+            continue
+        child = Path(entry.path)
+        if base != root and child.name == skill and child not in found:
+            found.append(child)
+        if depth < MAX_WALK_DEPTH:
+            subdirs.append((child, depth + 1))
+    return subdirs, len(scanned)
+
+
+def _named_dirs(root: Path, skill: str, *, recursive: bool,
+                stop_at_skill: bool) -> tuple[list[Path], bool]:
+    found: list[Path] = []
+    direct = root / skill
+    if os.path.lexists(direct):
+        found.append(direct)
+    if not recursive:
+        return found, True
+    complete = True
+    entries = 0
+    stack: list[tuple[Path, int]] = [(root, 1)]
+    while stack:
+        base, depth = stack.pop()
+        if entries >= MAX_WALK_ENTRIES:
+            complete = False
+            break
+        scanned = _named_child_scan(base, root, skill, depth, found, stop_at_skill)
+        if scanned is None:
+            complete = False
+            continue
+        subdirs, count = scanned
+        entries += count
+        if len(found) >= MAX_ROOTS:
+            return sorted(found), False
+        stack.extend(subdirs)
+    return sorted(found), complete
+
+
+def _named_escape_record(skill: str, candidate: Path, reason: str) -> dict:
+    return {
+        "name": skill, "disabled": 0, "malformed": True, "document_missing": False,
+        "decode_error": reason, "document_conflict": False, "missing_required": [],
+        "addressable": True, "description": "", "body": "", "link_escape": True,
+        "path": str(candidate),
+    }
+
+
+def _named_peer_record(candidate: Path, skill: str, link_roots) -> dict | None:
+    try:
+        target = Path(os.path.realpath(candidate))
+    except (OSError, RuntimeError, ValueError):
+        return None
+    for peer in link_roots:
+        if not target.is_relative_to(peer) or target == peer:
+            continue
+        try:
+            record = loader_module.load_skill(target)
+        except (SkillNotFound, OSError):
+            return None
+        record.update({
+            "name": skill, "path": str(candidate), "linked_to": str(target),
+            "link_target_root": str(peer), "read_only": True, "link_followed": True,
+        })
+        return record
+    return None
+
+
+def _load_named_candidate(root: Path, root_resolved: Path, candidate: Path, skill: str,
+                          tier: str, scope, link_roots) -> dict | None:
+    try:
+        parts = candidate.relative_to(root).parts
+    except ValueError:
+        return None
+    try:
+        path_safety.contained_entry_under(root_resolved, *parts, check_name=False)
+    except ValueError as exc:
+        if candidate.is_symlink():
+            peer = _named_peer_record(candidate, skill, link_roots)
+            if peer is not None:
+                peer.update({"root": str(root), "tier": tier, "scope": scope})
+                return peer
+        return _named_escape_record(skill, candidate, str(exc))
+    try:
+        record = loader_module.load_skill(candidate)
+    except (SkillNotFound, OSError):
+        return None
+    record.update({"name": skill, "path": str(candidate), "root": str(root),
+                   "tier": tier, "scope": scope})
+    return record
+
+
+def _merge_named_record(tier: dict, record: dict) -> None:
+    key = _physical(record.get("path"))
+    seen = {_physical(item.get("path")) for item in tier["loadable"] + tier["skipped"]}
+    if key in seen:
+        return
+    loadable, skipped = _classify([record])
+    tier["loadable"].extend(loadable)
+    tier["skipped"].extend(skipped)
+
+
+def _augment_tier(tier_spec: dict, tier: dict, project: Path | None, skill: str,
+                  link_roots, stop: bool) -> bool:
+    complete = True
+    for root_spec in tier_spec["roots"]:
+        if root_spec.get("path_known") is False:
+            continue
+        roots: list[Path] = []
+        if root_spec.get("nested"):
+            walk_budget = {"entries": 0, "walk_truncated": False}
+            roots = _nested_roots(project, str(root_spec.get("rel", "")), walk_budget)
+            if walk_budget["walk_truncated"]:
+                complete = False
+        else:
+            resolved = _resolve_root(root_spec, project)
+            if resolved is not None:
+                roots = [resolved]
+        recursive = bool(root_spec.get("recursive"))
+        for root in roots:
+            if not os.path.isdir(root):
+                if root_discovery.cannot_open(root):
+                    complete = False
+                continue
+            root_resolved = _physical(root) or root
+            candidates, root_complete = _named_dirs(
+                root, skill, recursive=recursive, stop_at_skill=stop)
+            if not root_complete:
+                complete = False
+            for candidate in candidates:
+                record = _load_named_candidate(
+                    root, root_resolved, candidate, skill, tier_spec["id"],
+                    root_spec.get("scope"), link_roots)
+                if record is not None:
+                    _merge_named_record(tier, record)
+    return complete
+
+
+def _augment_both_load(spec: dict, project: Path | None, skill: str,
+                       both_load: dict, link_roots) -> bool:
+    config = spec.get("both_load")
+    if not config:
+        return True
+    complete = True
+    walk_budget = {"entries": 0, "walk_truncated": False}
+    nested_roots = _nested_roots(project, str(config["rel"]), walk_budget)
+    if walk_budget["walk_truncated"]:
+        complete = False
+    for root in nested_roots:
+        candidates, root_complete = _named_dirs(root, skill, recursive=False, stop_at_skill=False)
+        if not root_complete:
+            complete = False
+        for candidate in candidates:
+            record = _load_named_candidate(
+                root, _physical(root) or root, candidate, skill, "nested", None, link_roots)
+            if record is None:
+                continue
+            public = _public_instance(record)
+            existing = both_load.setdefault(skill, [])
+            if all(_physical(item.get("path")) != _physical(public.get("path")) for item in existing):
+                existing.append(public)
+    return complete
+
+
+def _augment_named_skill(spec: dict, project: Path | None, skill: str, tiers: list[dict],
+                         both_load: dict, budget: dict) -> bool:
+    complete = True
+    link_roots = budget.get("link_roots", ())
+    stop = bool(spec.get("stop_at_skill"))
+    for tier_spec, tier in zip(spec["tiers"], tiers):
+        if not _augment_tier(tier_spec, tier, project, skill, link_roots, stop):
+            complete = False
+    if not _augment_both_load(spec, project, skill, both_load, link_roots):
+        complete = False
+    return complete
+
+
+def _is_folder_name(skill: str) -> bool:
+    """One path component, so the lookup never asks about a place outside a root."""
+    return skill not in ("", ".", "..") and "\0" not in skill and Path(skill).name == skill
+
+
+def _named_lookup_state(skill: str | None, spec: dict, project: Path | None,
+                        tiers: list[dict], both_load: dict, budget: dict) -> bool:
+    lookup_complete = True
+    if skill is not None and (budget.get("truncated") or budget.get("walk_truncated")):
+        lookup_complete = _is_folder_name(skill) and _augment_named_skill(
+            spec, project, skill, tiers, both_load, budget)
+    return lookup_complete and skill not in budget.get("unread_link_names", ()) and not any(
+        budget.get(flag) for flag in ("unopened", "left_project", "standalone_unavailable"))
+
+
+def _merge_visible_facade(spec: dict, budget: dict, scans: dict | None,
+                          loadable: list[dict], skipped: list[dict]) -> None:
+    if not spec.get("facade_warning"):
+        return
+    seen = {_physical(item.get("path")) for item in loadable + skipped}
+    root = _facade_root(str(spec.get("facade_scope", "")))
+    remaining = budget["limit"] - budget["instances"]
+    facade = (
+        _read_root(root, tier="facade", scope=spec.get("facade_scope"), scans=scans)[:max(0, remaining)]
+        if root is not None else []
+    )
+    budget["instances"] += len(facade)
+    facade_loadable, facade_skipped = _classify(facade)
+    for item in facade_loadable:
+        key = _physical(item.get("path"))
+        if key in seen:
+            continue
+        seen.add(key)
+        loadable.append(_detailed_instance(item))
+    for item in facade_skipped:
+        key = _physical(item.get("path"))
+        if key in seen:
+            continue
+        seen.add(key)
+        skipped.append(_detailed_instance(item))
+
+
+def visible_instances(consumer: str, project: str | Path, *,
+                      scans: dict | None = None) -> dict:
+    """Return every loadable and skipped instance for one consumer and project.
+
+    Unlike :func:`explain` this applies no display cap and does not redact paths.
+    ``scans`` is a request-owned dict; passing the same dict to several calls
+    shares directory scans only within that caller's sweep. Never share it
+    between requests. The result has ``loadable`` and ``skipped`` public
+    instance lists plus ``also_loads`` for documented both-load copies.
+    """
+    if not isinstance(consumer, str) or not consumer.strip():
+        raise StoreError("consumer must be a non-empty string")
+    key = consumer.strip().lower()
+    spec = CONSUMERS.get(key)
+    if spec is None:
+        raise StoreError(f"unknown consumer {key!r}")
+    _candidate, resolved_project = _project_paths(project)
+    if not resolved_project.is_dir():
+        raise StoreError("project directory does not exist")
+    budget = {
+        "allowed_roots": [],
+        "link_roots": _link_roots(resolved_project),
+        "instances": 0,
+        "truncated": False,
+        "entries": 0,
+        "walk_truncated": False,
+        "physical_roots": set(),
+        "limit": 10 ** 12,
+    }
+    tiers = _build_tiers(spec, resolved_project, budget, scans=scans)
+    both_load = _both_load(spec, resolved_project, budget, scans=scans, shape=_detailed_instance)
+    loadable: list[dict] = []
+    skipped: list[dict] = []
+    for tier in tiers:
+        for item in tier["loadable"]:
+            loadable.append(_detailed_instance(item))
+        for item in tier["skipped"]:
+            skipped.append(_detailed_instance(item))
+    also_loads: list[dict] = []
+    for values in both_load.values():
+        for item in values:
+            copy = dict(item)
+            also_loads.append(copy)
+            loadable.append(dict(item))
+    _merge_visible_facade(spec, budget, scans, loadable, skipped)
+    return {"consumer": key, "label": spec["label"], "loadable": loadable,
+            "skipped": skipped, "also_loads": also_loads}
+
+
+def _attach_unknown_checks(result: dict, key: str, spec: dict | None, skill: str | None,
+                           reason: str, include_listing: bool) -> dict:
+    if skill is not None:
+        result["checks"] = (
+            skill_checks.unknown_checks(key, spec, skill, reason, include_listing=include_listing)
+            if spec is not None else []
+        )
+    return result
+
+
+def _attach_checks(report: dict, key: str, spec: dict, project, skill: str | None,
+                   include_listing: bool, facade_instances=None,
+                   scan_complete: bool = True) -> dict:
+    if skill is not None:
+        report["checks"] = skill_checks.build_checks(
+            key, spec, project, skill, report, include_listing=include_listing,
+            facade_instances=facade_instances, scan_complete=scan_complete,
+        )
+    return report
+
+
 def explain(consumer: str, project: str | Path | None = None, *,
             skill: str | None = None,
-            allowed_root=None) -> dict:
+            allowed_root=None, include_listing: bool = True) -> dict:
     """Explain the effective instance for ``(consumer, project, skill)``.
 
     Unknown consumer or missing project are results, not exceptions.
     *allowed_root* (set by HTTP) redacts outside paths and skips walking an
-    outside project (SEC-2, SEC-3); ``None`` discloses everything.
+    outside project (SEC-2, SEC-3); ``None`` discloses everything.  With
+    *skill*, the report gains ``checks``; *include_listing* False defers the
+    slower listing-budget check to a second request.
     """
     allowed = _allowed_roots(allowed_root)
     if not isinstance(consumer, str) or not consumer.strip():
-        return _result(
+        result = _result(
             "unknown-consumer",
             known_consumers=list(known_consumers()),
             reason="consumer must be a non-empty string",
         )
+        return _attach_unknown_checks(result, "", None, skill, "", include_listing)
     key = consumer.strip().lower()
     spec = CONSUMERS.get(key)
     if spec is None:
-        return _result(
+        result = _result(
             "unknown-consumer",
             consumer=key,
             known_consumers=list(known_consumers()),
             reason=f"'{consumer}' has no recorded precedence row; no order is guessed",
         )
+        return _attach_unknown_checks(result, key, None, skill, "", include_listing)
 
     resolved_project: Path | None = None
     project_outside = False
     if project is not None:
         candidate, resolved_project = _project_paths(project)
         if not candidate.is_dir():
-            return _result(
+            result = _result(
                 "missing-project",
                 consumer=key,
                 label=spec["label"],
                 source=spec["source"],
                 reason=f"project directory does not exist: {candidate}",
             )
+            return _attach_unknown_checks(
+                result, key, spec, skill,
+                "Sneck did not read the project folder because it was not found",
+                include_listing,
+            )
         project_outside = bool(allowed) and not under_any(allowed, resolved_project)
 
     if project_outside:
         # Walk nothing: a caller-chosen tree costs work and reveals its layout (SEC-2, SEC-3).
-        return _result(
+        result = _result(
             "project-outside-managed-roots",
             consumer=key,
             label=spec["label"],
@@ -1204,6 +1631,12 @@ def explain(consumer: str, project: str | Path | None = None, *,
             unobservable_tiers=[],
             paths_redacted=True,
         )
+        return _attach_unknown_checks(
+            result, key, spec, skill,
+            "Sneck did not read this project folder because it is outside the folders "
+            "this page may read",
+            include_listing,
+        )
 
     budget = {
         "allowed_roots": allowed,
@@ -1218,6 +1651,7 @@ def explain(consumer: str, project: str | Path | None = None, *,
     policy = spec["policy"]
     outcome = POLICY_OUTCOMES[policy]
     both_load = _both_load(spec, resolved_project, budget)
+    scan_complete = _named_lookup_state(skill, spec, resolved_project, tiers, both_load, budget)
 
     names = sorted(
         {
@@ -1285,6 +1719,11 @@ def explain(consumer: str, project: str | Path | None = None, *,
         notes=_notes(spec),
         warnings=warnings,
         unobservable_tiers=[tier["id"] for tier in tiers if not tier["path_known"]],
+    )
+    report.update(_config_observations(key, resolved_project, report))
+    report = _attach_checks(
+        report, key, spec, resolved_project, skill, include_listing,
+        budget.get("facade_instances"), scan_complete,
     )
     if not allowed:
         return report

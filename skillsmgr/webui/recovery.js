@@ -75,13 +75,17 @@ Jack.feature({
       today.setHours(0, 0, 0, 0);
       yesterday.setDate(today.getDate() - 1);
       yesterday.setHours(0, 0, 0, 0);
-      return this.history.flatMap((entry, index) => {
+      const rows = this.history.flatMap((entry, index) => {
         const date = new Date(entry.at);
         if (!Number.isFinite(date.getTime()) || date < yesterday || typeof entry.action !== "string") return [];
         const text = historyLabel(entry);
         const when = date >= today ? Domain.formatDate(date, this.formatLocale, { hour: "numeric", minute: "2-digit" }) : "Yesterday";
         return text ? [{ id: entry.id || index, text, when }] : [];
       });
+      if (!rows.length && this.historyLoading && !this.historyError) {
+        return [{ id: "history-loading", text: "Reading recent changes…", when: "" }];
+      }
+      return rows;
     },
     recoveryLastDownload() {
       return this.libraryDownload ? "Last download started " + this.fmtDate(this.libraryDownload.at) +

@@ -5,6 +5,8 @@ Binds to 127.0.0.1 only: local desktop software, never a public service.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import os
 import re
 import select
@@ -19,16 +21,21 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import ai, ai_features, ai_skills, batch, doctor, effective, evals, install, scopes, tracking
+
+# The AI modules are imported by the routes that use them: they were over half
+# of the start-up imports, and most visits never open an AI tool.
+from . import (batch, doctor, effective, evals, install, pause_all, problem_skill, project_sets,
+               rules_to_skills, scopes, tracking)
 from .documents import document_text
 from .editor_copy import save_copies, undo_copy
 from .context import set_active_store, set_scope_overlay
 from .errors import SkillNotFound, StoreError
+from .file_reads import read_regular_file_with_stat
 from . import __version__
 from .cli_output import home_display
+from .compiled_ui import CompiledPage
 from .store import Store
 from . import inventory
-from .ai_runs import list_runs, read_run
 from .tree_hash import SHA256_LOWER
 from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .diagnostics import diagnose as _diagnose
@@ -62,6 +69,9 @@ _STATIC_TYPES = {
     ".woff": "font/woff",
 }
 
+_COMPILED_PAGE = CompiledPage(_WEBUI_DIR)
+
+
 def _static_file(rel: str) -> Path | None:
     """The web UI file for *rel*, or ``None`` when missing, outside, or unnameable here."""
     try:
@@ -71,6 +81,107 @@ def _static_file(rel: str) -> Path | None:
     except (OSError, RuntimeError, ValueError):
         return None
     return None
+
+
+# One stat on a cache hit avoids rereading or hashing vendored bundles. Include
+# the file identity and change time as well as its size and modification time.
+_StaticVersion = tuple[str, int, int, int, int, int]
+_StaticPayload = tuple[bytes, bytes | None, str, str]
+_STATIC_CACHE: dict[_StaticVersion, _StaticPayload] = {}
+_STATIC_CACHE_LOCK = threading.Lock()
+_STATIC_CACHE_LIMIT = 128
+_MAX_STATIC_ASSET_BYTES = 8 * 1024 * 1024
+# Once per file version, so the smaller level 6 is worth it (6.9 MB measured:
+# level 1 24 ms / 686 KB, level 6 48 ms / 487 KB, level 9 77 ms / 485 KB).
+_GZIP_LEVEL = 6
+_GZIP_MIN_BYTES = 1024
+# Already-compressed or binary formats: gzip wastes CPU and can grow them.
+_BINARY_STATIC_SUFFIXES = frozenset({
+    ".png", ".ico", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".woff", ".woff2",
+    ".gz", ".zip", ".tar", ".pdf",
+})
+
+
+def _static_version(path: Path, info: os.stat_result) -> _StaticVersion:
+    return str(path), info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
+
+def _remember_static(key: _StaticVersion, payload: _StaticPayload) -> None:
+    for old in [entry for entry in _STATIC_CACHE if entry[0] == key[0]]:
+        del _STATIC_CACHE[old]
+    _STATIC_CACHE[key] = payload
+    if len(_STATIC_CACHE) > _STATIC_CACHE_LIMIT:
+        del _STATIC_CACHE[next(iter(_STATIC_CACHE))]
+
+
+def _static_etag(body: bytes) -> str:
+    return '"' + hashlib.sha256(body).hexdigest() + '"'
+
+
+def _static_payload(path: Path) -> _StaticPayload:
+    """Identity and gzip bytes with a distinct strong ETag for each."""
+    with _STATIC_CACHE_LOCK:
+        try:
+            key = _static_version(path, path.stat())
+        except OSError:
+            return b"", None, "", ""
+        cached = _STATIC_CACHE.get(key)
+        if cached is not None:
+            return cached
+        try:
+            body, opened = read_regular_file_with_stat(path, _MAX_STATIC_ASSET_BYTES, follow_symlinks=False)
+            stable = key == _static_version(path, opened) == _static_version(path, path.stat())
+        except (OSError, ValueError):
+            return b"", None, "", ""
+        gzipped = (
+            gzip.compress(body, compresslevel=_GZIP_LEVEL, mtime=0)
+            if len(body) >= _GZIP_MIN_BYTES and path.suffix.lower() not in _BINARY_STATIC_SUFFIXES
+            else None
+        )
+        cached = (body, gzipped, _static_etag(body), _static_etag(gzipped) if gzipped is not None else "")
+        if stable:
+            _remember_static(key, cached)
+        return cached
+
+
+_QVALUE = re.compile(r"(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)")
+
+
+def _encoding_quality(parameters: list[str]) -> float:
+    for parameter in parameters:
+        key, _, value = parameter.strip().partition("=")
+        if key.strip().lower() == "q":
+            value = value.strip()
+            return float(value) if _QVALUE.fullmatch(value) else 0
+    return 1
+
+
+def _static_encoding(headers: list[str], *, gzip_available: bool) -> str | None:
+    weights: dict[str, float] = {}
+    for field in headers:
+        for token in field.split(","):
+            coding, *parameters = token.split(";")
+            coding = coding.strip().lower()
+            if coding in ("gzip", "identity", "*"):
+                quality = _encoding_quality(parameters)
+                weights[coding] = min(weights.get(coding, 1), quality)
+    wildcard = weights.get("*")
+    identity = weights.get("identity", 0 if wildcard == 0 else 1)
+    gzip_weight = weights.get("gzip", wildcard or 0)
+    if gzip_available and gzip_weight > 0 and gzip_weight >= weights.get("identity", 0):
+        return "gzip"
+    return "identity" if identity > 0 else None
+
+
+def _etag_matches(header: str | None, etag: str) -> bool:
+    """``If-None-Match`` uses weak comparison; an absent header never matches."""
+    if not header:
+        return False
+    if header.strip() == "*":
+        return True
+    # Commas are valid inside a quoted opaque tag, so splitting on commas
+    # could turn part of a tag into a wildcard or a different validator.
+    return any(tag.removeprefix("W/") == etag for tag in re.findall(r'(?:W/)?"[^"]*"', header))
 
 
 def _client_disconnected(connection) -> bool:
@@ -192,14 +303,71 @@ def _validated_doctor_query(qs: dict) -> tuple[str, bool, str]:
     return scope, hygiene, consumer
 
 
-def _doctor_explain(report: dict, qs: dict, consumer: str, diagnostics_roots) -> None:
+def _doctor_explain_listing(qs: dict) -> bool:
+    if "listing" not in qs:
+        return True
+    values = qs["listing"]
+    if len(values) != 1 or (values[0] or "").strip() not in ("0", "1"):
+        raise StoreError("listing must be 0 or 1")
+    return values[0].strip() == "1"
+
+
+def _tracked_project_root(data_dir: Path, raw: str) -> Path | None:
+    """The resolved folder when *raw* names an exact tracked project with status ok."""
+    try:
+        document, state, _tracked = project_sets.tracking_state(data_dir)
+    except (OSError, StoreError, ValueError, TypeError):
+        return None
+    if state != "ok":
+        return None
+    folders = document.get("projects", {}).get("folders")
+    if not isinstance(folders, list):
+        return None
+    if raw in folders:
+        try:
+            status, _reason, real = project_sets.project_status(raw, data_dir)
+        except (OSError, StoreError, ValueError):
+            return None
+        return real if status == "ok" else None
+    try:
+        candidate = Path(os.path.realpath(tracking.expand_path(raw)))
+    except (OSError, ValueError, TypeError):
+        return None
+    for folder in folders:
+        if not isinstance(folder, str):
+            continue
+        try:
+            status, _reason, real = project_sets.project_status(folder, data_dir)
+        except (OSError, StoreError, ValueError):
+            continue
+        if status == "ok" and real == candidate:
+            return real
+    return None
+
+
+def _explain_allowed_roots(diagnostics_roots, project, data_dir):
+    allowed = diagnostics_roots
+    if allowed is not None and project and data_dir is not None:
+        roots = list(allowed)
+        tracked = _tracked_project_root(Path(data_dir), project)
+        if tracked is not None:
+            roots.append(tracked)
+        allowed = roots
+    return allowed
+
+
+def _doctor_explain(report: dict, qs: dict, consumer: str, diagnostics_roots,
+                    data_dir: Path | None = None) -> None:
     if not consumer:
         return
+    project = _text_param(qs, "project") or None
+    allowed = _explain_allowed_roots(diagnostics_roots, project, data_dir)
     report["explain"] = effective.explain(
         consumer,
-        _text_param(qs, "project") or None,
+        project,
         skill=_text_param(qs, "skill") or None,
-        allowed_root=diagnostics_roots,
+        allowed_root=allowed,
+        include_listing=_doctor_explain_listing(qs),
     )
 
 
@@ -227,6 +395,37 @@ def _doctor_project(qs: dict, roots) -> dict | None:
     return observed
 
 
+def _group_unavailable_signals(report: dict, qs: dict) -> None:
+    """Web-only, opt-in aggregation of the per-instance unavailable rows.
+
+    ``doctor --json`` keeps the per-row list verbatim: it is a public contract.
+    The Quality page opts in with ``signals_grouped=1`` so thousands of
+    ``source-lock`` rows travel as one ``{signal, explanation, count}`` row per
+    kind. The key and first-seen order match the grouping the frontend used to
+    do, so the page shows the same rows in the same order.
+    """
+    if not _flag(qs, "signals_grouped"):
+        return
+    hygiene = report.get("hygiene")
+    if not isinstance(hygiene, dict):
+        return
+    rows = hygiene.get("unavailable_signals")
+    if not isinstance(rows, list):
+        return
+    groups: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        key = (str(row.get("signal", "")), str(row.get("explanation", "")))
+        group = groups.get(key)
+        if group is None:
+            groups[key] = {"signal": key[0], "explanation": key[1], "count": 1}
+        else:
+            group["count"] += 1
+    hygiene["unavailable_signal_groups"] = list(groups.values())
+    del hygiene["unavailable_signals"]
+
+
 def _doctor_payload(store: Store, qs: dict, diagnostics_roots=None) -> dict:
     """Build the ``/api/doctor`` payload.
 
@@ -240,7 +439,8 @@ def _doctor_payload(store: Store, qs: dict, diagnostics_roots=None) -> dict:
     report = doctor.doctor_report(store, scope, hygiene=hygiene_requested, **options)
     if project:
         report["project"] = project
-    _doctor_explain(report, qs, consumer, diagnostics_roots)
+    _doctor_explain(report, qs, consumer, diagnostics_roots, store.data_dir)
+    _group_unavailable_signals(report, qs)
     return report
 
 
@@ -300,7 +500,10 @@ def _int_param(qs: dict[str, list[str]], name: str, default: int, *, maximum: in
     text = raw.strip()
     if not _INT_RE.match(text):
         raise StoreError(f"{name} must be a whole number, got {raw!r}")
-    value = int(text)
+    # Past 18 digits every caller clamps or pages past the end anyway, and
+    # int() of over 4,300 digits raises CPython's own limit message: keep at
+    # most 19 significant digits, then cap.
+    value = min(int("0" + text.lstrip("0")[:19]), 10**18)
     if maximum is not None:
         value = min(value, maximum)
     return value
@@ -330,11 +533,13 @@ def _body_param(qs: dict[str, list[str]]) -> bool:
 _LIST_VIEW_OMITTED = ("body", "portable_frontmatter", "frontmatter_extensions")
 
 
-def _list_page(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
+def _list_page(rows: list, qs: dict[str, list[str]], paging: tuple[int | None, int] | None = None) -> tuple[list, int]:
     include_body = _body_param(qs)
-    page, total = _page_rows(rows, qs)
+    slim = _slim_param(qs)
+    page, total = _page_rows(rows, qs, paging=paging)
     if not include_body:
         _omit_list_view_fields(page)
+    _omit_slim_fields(page, enabled=slim)
     return page, total
 
 
@@ -344,6 +549,59 @@ def _omit_list_view_fields(page: list) -> None:
         if isinstance(row, dict):
             for key in _LIST_VIEW_OMITTED:
                 row.pop(key, None)
+
+
+def _slim_param(qs: dict[str, list[str]]) -> bool:
+    """Whether rows use the web-only slim shape (``?slim=``, default 0).
+
+    Like ``body=``, values other than a single 0 or 1 are a clean 400
+    before any scan. Absent or 0 preserves the documented public shape.
+    """
+    values = qs.get("slim", [None])
+    if len(values) != 1:
+        raise StoreError("slim must be supplied once as 0 or 1")
+    raw = values[0]
+    if raw is None:
+        return False
+    text = raw.strip()
+    if text not in ("0", "1"):
+        raise StoreError(f"slim must be 0 or 1, got {raw!r}")
+    return text == "1"
+
+
+# ``slim=1`` drops only fields no web-UI list-row consumer reads (every
+# ``skillsmgr/webui/*.js`` file and ``index.html`` were checked): provenance
+# and physical_root duplicate path/scope already in the row and the scope
+# descriptors, the rest are read-time stamps, an unread hash, and scope
+# facts mirrored on every row. ``registry_provenance`` is a different key
+# and stays, as do path/physical_path (readers use each spelling) and
+# native_state.reason/sources/observed_setting (the settings panel and the
+# model read them). Inside native_state only effective_state and partial
+# are unread. At 2,000 benchmark rows this is about a third of the bytes.
+_SLIM_OMITTED = ("provenance", "physical_root", "metadata_hash", "observed_at",
+                "root_availability", "discovery_recursive", "tokens_method",
+                "tokens_pct", "effective_state", "encoding_error",
+                "document_conflict", "missing_required", "declared_name", "added_at", "updated_at")
+_SLIM_NATIVE_OMITTED = ("effective_state", "partial")
+
+
+def _omit_slim_fields(page: list, *, enabled: bool) -> None:
+    # Same ownership as _omit_list_view_fields, plus a fresh native_state
+    # dict: two rows can share one state object (duplicate names in one
+    # scope batch), so the nested copy is replaced, never mutated.
+    if not enabled:
+        return
+    for row in page:
+        if not isinstance(row, dict):
+            continue
+        for key in _SLIM_OMITTED:
+            row.pop(key, None)
+        native = row.get("native_state")
+        if isinstance(native, dict):
+            row["native_state"] = {
+                key: value for key, value in native.items()
+                if key not in _SLIM_NATIVE_OMITTED
+            }
 
 
 def _scope_summary() -> list[dict]:
@@ -435,6 +693,8 @@ _UNIMPLEMENTED_PAGING_PARAMS = ("page", "per_page", "perpage", "cursor",
 MAX_PAGE_LIMIT = 500
 # How long to keep reading a refused request's body before closing anyway.
 DRAIN_SECONDS = 5.0
+#: How long a browser may hold a static-file connection open between requests.
+IDLE_SECONDS = 10
 
 
 def _require_installed(record: dict, name: str) -> None:
@@ -450,23 +710,31 @@ def _require_installed(record: dict, name: str) -> None:
     )
 
 
-def _page_rows(rows: list, qs: dict[str, list[str]]) -> tuple[list, int]:
-    """Apply opt-in ``limit``/``offset`` and return ``(page, total)``.
-
-    Opt-in because the web UI needs every row.
-    """
+def _paging_params(qs: dict[str, list[str]]) -> tuple[int | None, int]:
+    """Validate opt-in ``limit``/``offset`` before scanning any rows."""
     unsupported = [name for name in _UNIMPLEMENTED_PAGING_PARAMS if name in qs]
     if unsupported:
         raise StoreError(
             f"paging parameter(s) {', '.join(unsupported)} are not supported; "
             "use limit and offset"
         )
-    total = len(rows)
     # ``limit=0`` is a bad value, not "unpaged". ``offset`` applies on its own.
     limit = _int_param(qs, "limit", 0, maximum=MAX_PAGE_LIMIT) if "limit" in qs else None
     if limit is not None and limit < 1:
         raise StoreError("limit must be at least 1")
     offset = _int_param(qs, "offset", 0)
+    return limit, offset
+
+
+def _page_rows(
+    rows: list, qs: dict[str, list[str]], *, paging: tuple[int | None, int] | None = None
+) -> tuple[list, int]:
+    """Apply opt-in ``limit``/``offset`` and return ``(page, total)``.
+
+    Opt-in because the web UI needs every row.
+    """
+    limit, offset = _paging_params(qs) if paging is None else paging
+    total = len(rows)
     if limit is None:
         return rows[offset:], total
     return rows[offset:offset + limit], total
@@ -519,7 +787,15 @@ def _is_bare_purge(target: str, qs: dict[str, list[str]], body: dict) -> bool:
 
 class WebAppHandler(BaseHTTPRequestHandler):
     server_version = "skillsmgr-webui"
+    protocol_version = "HTTP/1.1"
+    # Headers and body are two writes; on a reused connection Nagle would hold
+    # the second until the browser acknowledges the first.
+    disable_nagle_algorithm = True
     _body_read = False
+    #: True only while answering a static file in full (see ``_may_reuse``).
+    _keep_open = False
+    #: True only for the uncompiled page (see ``_send_security_headers``).
+    _compiles_templates = False
 
     @property
     def store(self) -> Store:
@@ -533,20 +809,58 @@ class WebAppHandler(BaseHTTPRequestHandler):
         pass
 
     def _begin_response(self, status: int, ctype: str, length: int,
-                        extra_headers: dict[str, str] | None = None) -> None:
+                        extra_headers: dict[str, str] | None = None,
+                        *, cache_control: str = "no-store") -> None:
+        headers = {"Content-Type": ctype, "Content-Length": str(length), **(extra_headers or {})}
+        self._finish_headers(status, headers, cache_control)
+
+    def _finish_headers(self, status: int, headers: dict[str, str], cache_control: str) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(length))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache_control)
         # A header set before ``send_response`` corrupts the response.
-        for name, value in (extra_headers or {}).items():
+        for name, value in headers.items():
             self.send_header(name, value)
         self._send_security_headers()
+        if not self._keep_open:
+            self.send_header("Connection", "close")  # also sets close_connection
         self.end_headers()
 
+    def _may_reuse(self) -> bool:
+        """Whether this connection can carry another request after a static file.
+
+        Only a request that announced no body qualifies: nothing unread can then
+        be taken for the next request. A header the parser gave up on hides the
+        ones after it, so a malformed request closes too. Every other route
+        closes, because an upload, a refusal or a download can stop part-way.
+        """
+        return (
+            self.command in ("GET", "HEAD")
+            and self.request_version == "HTTP/1.1"
+            and not self.close_connection
+            and "Content-Length" not in self.headers
+            and "Transfer-Encoding" not in self.headers
+            and not self.headers.defects
+            and "close" not in ",".join(self.headers.get_all("Connection", [])).lower()
+        )
+
+    def handle_one_request(self) -> None:
+        try:
+            super().handle_one_request()
+        except ConnectionError:  # the client dropped a connection, often an idle one
+            self.close_connection = True
+
+    def parse_request(self) -> bool:
+        if self._keep_open and self.server.stopping:  # type: ignore[attr-defined]
+            self.close_connection = True
+            return False
+        parsed = super().parse_request()
+        self.connection.settimeout(None)  # the idle limit covers only the wait
+        return parsed
+
     def _send(self, status: int, body: bytes, ctype: str = "application/json; charset=utf-8",
-              extra_headers: dict[str, str] | None = None):
-        self._begin_response(status, ctype, len(body), extra_headers)
+               extra_headers: dict[str, str] | None = None,
+               *, cache_control: str = "no-store"):
+        self._begin_response(status, ctype, len(body), extra_headers, cache_control=cache_control)
         # BUG-9: HEAD keeps the GET headers and Content-Length, with no body.
         self._write_body(b"" if self.command == "HEAD" else body)
 
@@ -601,31 +915,38 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-        # `script-src 'unsafe-eval'` is required by the vendored Vue build that
-        # compiles the in-DOM template; removing it needs a build step (SEC-4,
-        # docs/08-web-ui.md). `'unsafe-inline'` must never join script-src.
+        # `script-src 'unsafe-eval'` is sent only with the uncompiled page, whose
+        # Vue build compiles templates in the browser (SEC-4, docs/08-web-ui.md).
+        # `'unsafe-inline'` must never join script-src.
         # `form-action` does not fall back to `default-src` (SEC-5).
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+            "default-src 'self'; script-src 'self'" + (" 'unsafe-eval'" if self._compiles_templates else "")
+            + "; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
             "form-action 'none'",
         )
 
     def _send_json(self, obj, status: int = 200,
-                   extra_headers: dict[str, str] | None = None) -> None:
-        self._send(status, json_bytes(obj), extra_headers=extra_headers)
+                   extra_headers: dict[str, str] | None = None, *, compact: bool = False) -> None:
+        # No gzip for JSON: on loopback compressing costs more server CPU than
+        # the bytes it saves (docs/52 "Rejected"; 653 -> 698 ms for the 2,000-skill
+        # list). Static assets are compressed once per file version instead.
+        body = json_bytes(obj, compact=compact)
+        self._send(status, body, extra_headers=extra_headers)
 
-    def _send_page(self, rows: list, qs: dict[str, list[str]]) -> None:
+    def _send_page(
+        self, rows: list, qs: dict[str, list[str]],
+        paging: tuple[int | None, int] | None = None,
+    ) -> None:
         """Send one page of ``rows`` with ``X-Total-Count``."""
-        page, total = _list_page(rows, qs)
-        self._send(200, json_bytes(page, compact=True),
-                   extra_headers={"X-Total-Count": str(total)})
+        page, total = _list_page(rows, qs, paging)
+        self._send_json(page, extra_headers={"X-Total-Count": str(total)}, compact=True)
 
     def _send_error(self, status: int, message: object, code: str | None = None) -> None:
         self._send_json(_error_payload(status, message, code), status)
 
-    def _read_body(self) -> bytes:
+    def _read_body(self, limit: int = MAX_UPLOAD_BYTES) -> bytes:
         raw_length = self.headers.get("Content-Length") or "0"
         try:
             length = int(str(raw_length).strip())
@@ -633,7 +954,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raise StoreError("invalid Content-Length")
         if length < 0:
             raise StoreError("invalid Content-Length")
-        if length > MAX_UPLOAD_BYTES:
+        if length > limit:
             # Do not wait for bytes the peer may never send, and do not let
             # unconsumed bytes become the next request.
             self.close_connection = True
@@ -667,8 +988,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         except OSError:
             return
 
-    def _body_json(self) -> dict:
-        raw = self._read_body()
+    def _body_json(self, limit: int = MAX_UPLOAD_BYTES) -> dict:
+        raw = self._read_body(limit)
         if not raw:
             return {}
         return parse_json_object(raw, self.headers.get("Content-Type", ""))
@@ -676,14 +997,22 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _serve(self, *steps) -> None:
         self._body_read = False
+        self._keep_open = self._compiles_templates = False
         try:
             self._validate_request()
+            # SCOPE-3: no request-wide containment memo. Each step re-observes
+            # links; only one sweep (scopes.list_all, list_scopes and
+            # inventory.stats_summary) shares a memo between its check and read.
+            # A request-wide memo let a symlink swapped mid-request (between a
+            # doctor's scans) pass on the first step's verdict.
             for step in steps:
                 step()
         except Exception as exc:
             self._handle_exception(exc)
         finally:
             self._discard_unread_body()
+            if not self.close_connection:
+                self.connection.settimeout(IDLE_SECONDS)
 
     def do_GET(self):
         self._serve(self._get)
@@ -726,6 +1055,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
             raise RequestError(415, "POST requests must declare Content-Type: application/json")
 
     def _handle_exception(self, exc: Exception) -> None:
+        self._keep_open = False
         if isinstance(exc, SkillNotFound):
             self._send_error(404, str(exc))
         elif isinstance(exc, StoreError):
@@ -767,7 +1097,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
     # ``/v2/`` and ``/classic/`` are retired entry points. Locations are fixed
     # strings, so no redirect can leave this host.
     _RETIRED_ENTRY_POINTS = frozenset((
-        "/index.html", "/v2", "/v2/", "/v2/index.html", "/classic", "/classic/", "/classic/index.html"))
+        "/index.html", "/compiled/index.html", "/v2", "/v2/", "/v2/index.html", "/classic", "/classic/", "/classic/index.html"))
 
     def _redirect_document(self) -> bool:
         """Send retired entry points to ``/``, keeping the query string."""
@@ -778,6 +1108,41 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send(307, b"", "text/plain; charset=utf-8", extra_headers={"Location": location})
         return True
 
+    def _send_static_file(self, candidate: Path) -> None:
+        body, gzipped, etag, gzip_etag = _static_payload(candidate)
+        if not etag:  # the file disappeared between the checks above and the read
+            self._send(404, b"not found", "text/plain; charset=utf-8")
+            return
+        self._keep_open = self._may_reuse()
+        headers = {"Vary": "Accept-Encoding"}
+        encoding = _static_encoding(
+            self.headers.get_all("Accept-Encoding", []), gzip_available=gzipped is not None
+        )
+        if encoding is None:
+            self._send(406, b"", extra_headers=headers)
+            return
+        if encoding == "gzip" and gzipped is not None:
+            body, etag = gzipped, gzip_etag
+        # index.html is a document carrying the in-DOM Vue template: it keeps
+        # the historical no-store policy. Only assets get revalidation.
+        is_html = candidate.suffix.lower() == ".html"
+        cache = "no-store" if is_html else "no-cache"
+        if not is_html:
+            headers["ETag"] = etag
+            if _etag_matches(",".join(self.headers.get_all("If-None-Match", [])), etag):
+                self._finish_headers(304, headers, cache)
+                return
+        if encoding == "gzip":
+            headers["Content-Encoding"] = "gzip"
+        ctype = _STATIC_TYPES.get(candidate.suffix, "application/octet-stream")
+        self._send(200, body, ctype, extra_headers=headers, cache_control=cache)
+
+    def _page_file(self) -> Path | None:
+        """The compiled page, or its source while the two do not match."""
+        compiled = _COMPILED_PAGE.index()
+        self._compiles_templates = compiled is None
+        return compiled or _static_file("index.html")
+
     def _serve_static(self) -> bool:
         parts = self._parts()
         if parts and parts[0] == "api":
@@ -786,14 +1151,12 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return True
         rel = self._static_rel(parts)
         candidate = _static_file(rel)
+        if candidate is not None and candidate == _static_file("index.html"):
+            candidate = self._page_file()
         if candidate is None:
             self._send(404, b"not found", "text/plain; charset=utf-8")
             return True
-        self._send(
-            200,
-            candidate.read_bytes(),
-            _STATIC_TYPES.get(candidate.suffix, "application/octet-stream"),
-        )
+        self._send_static_file(candidate)
         return True
 
     # Which handler runs is decided only by ``_ROUTES`` at the end of the file.
@@ -829,6 +1192,52 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _tracking_get(self, parts, qs):
         self._send_json(tracking.report(self.store.data_dir, self.store.skills_dir))
 
+    def _project_skills_get(self, parts, qs):
+        values = qs.get("project")
+        if values is not None and len(values) != 1:
+            raise StoreError("project must be supplied once")
+        project = None if values is None else values[0]
+        self._send_json(project_sets.get_project_skills(self.store.data_dir, project))
+
+    def _problem_skill_get(self, parts, qs):
+        self._send_json(self._problem_skill_answer(qs))
+
+    def _problem_skill_answer(self, qs):
+        for name, values in qs.items():
+            if name not in ("view", "project", "agent"):
+                raise StoreError("unknown parameter")
+            if len(values) != 1:
+                raise StoreError(f"{name} must be supplied once")
+        if "project" in qs or "agent" in qs:
+            if "project" not in qs or "agent" not in qs or "view" in qs:
+                raise StoreError("project and agent must be supplied together")
+            return problem_skill.start_check(self.store.data_dir, qs["project"][0], qs["agent"][0])
+        view = qs["view"][0] if "view" in qs else "full"
+        if view not in ("full", "notice"):
+            raise StoreError("view must be full or notice")
+        return problem_skill.get_state(self.store.data_dir, notice=view == "notice")
+
+    def _rules_to_skills_get(self, parts, qs):
+        """The instruction files and their sections, or one section when ``file``, ``section`` and ``hash`` are given."""
+        wanted = ("project", "file", "section", "hash")
+        for name, values in qs.items():
+            if name not in wanted:
+                raise StoreError("unknown parameter")
+            if len(values) != 1:
+                raise StoreError(f"{name} must be supplied once")
+        project = qs["project"][0] if "project" in qs else None
+        asked = [name for name in ("file", "section", "hash") if name in qs]
+        if not asked:
+            self._send_json(rules_to_skills.list_files(self.store.data_dir, project))
+        elif len(asked) < 3:
+            raise StoreError("file, section and hash must be supplied together")
+        else:
+            self._send_json(rules_to_skills.read_section(
+                self.store.data_dir, project, qs["file"][0], qs["section"][0], qs["hash"][0]))
+
+    def _pause_get(self, parts, qs):
+        self._send_json(pause_all.get_state(self.store.data_dir))
+
     def _workspaces_get(self, parts, qs):
         project = _text_param(qs, "project") or None
         payload = workspaces_payload(project, self.diagnostics_roots)
@@ -845,6 +1254,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _skills_get(self, parts, qs):
         _body_param(qs)  # reject a malformed ``body`` before scanning anything
+        _slim_param(qs)  # likewise reject a malformed ``slim`` before any scan
+        paging = _paging_params(qs)  # likewise reject bad paging before any scan
         scope = _text_param(qs, "scope")
         q = _text_param(qs, "q")
         if scope and scope != "global":
@@ -858,7 +1269,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
                     r.update(scopes.GLOBAL_SCOPE_FIELDS)
             _enrich_rows_with_tokens(self.store, rows, "global list")
         enrich_rows(rows, data_dir=self.store.data_dir)
-        self._send_page(rows, qs)
+        self._send_page(rows, qs, paging)
 
     def _search_get(self, parts, qs):
         scope = _scope_param(qs)
@@ -962,15 +1373,23 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _ai_settings_get(self, parts, qs):
         """AI settings, never the key itself."""
+        from . import ai
+
         self._send_json(ai.public_settings(self.store.data_dir))
 
     def _ai_prompt_set_get(self, parts, qs):
+        from . import ai_skills
+
         self._send_json(ai_skills.read_prompt_set(self.store.data_dir, parts[3]))
 
     def _ai_runs_get(self, parts, qs):
+        from .ai_runs import list_runs
+
         self._send_json({"runs": list_runs(self.store.data_dir)})
 
     def _ai_run_get(self, parts, qs):
+        from .ai_runs import read_run
+
         self._send_json(read_run(self.store.data_dir, parts[3]))
 
     def _get(self):
@@ -1000,6 +1419,31 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
     def _tracking_check_folder_post(self, parts, qs):
         self._send_json(tracking.check_folder(self.store.data_dir, self.store.skills_dir, self._body_json()))
+
+    def _project_skills_preview_post(self, parts, qs):
+        self._send_json(project_sets.preview_project_skills(self.store.data_dir, self._body_json()))
+
+    def _project_skills_apply_post(self, parts, qs):
+        self._send_json(project_sets.apply_project_skills(self.store.data_dir, self._body_json()))
+
+    def _project_skills_undo_post(self, parts, qs):
+        self._send_json(project_sets.undo_project_skills(self.store.data_dir, self._body_json()))
+
+    def _problem_skill_post(self, parts, qs):
+        self._send_json(problem_skill.act(
+            self.store.data_dir, self._body_json(problem_skill.MAX_BODY_BYTES)))
+
+    def _pause_preview_post(self, parts, qs):
+        self._send_json(pause_all.preview(
+            self.store.data_dir, self._body_json(pause_all.MAX_BODY_BYTES)))
+
+    def _pause_apply_post(self, parts, qs):
+        self._send_json(pause_all.apply(
+            self.store.data_dir, self._body_json(pause_all.MAX_BODY_BYTES)))
+
+    def _pause_resume_post(self, parts, qs):
+        self._send_json(pause_all.resume(
+            self.store.data_dir, self._body_json(pause_all.MAX_BODY_BYTES)))
 
     @staticmethod
     def _multipart_fields(file_parts: list[dict]) -> tuple[dict, list[dict]]:
@@ -1218,6 +1662,8 @@ class WebAppHandler(BaseHTTPRequestHandler):
         The loopback binding is the only boundary: any local process can spend
         the configured key up to its token caps (docs/39 §4).
         """
+        from . import ai, ai_features
+
         if parts[2] not in ai_features.FEATURES:
             self._unknown_endpoint()
             return
@@ -1307,6 +1753,10 @@ _ROUTES = {
         (["api", "catalog"], _H._catalog_get),
         (["api", "workspaces"], _H._workspaces_get),
         (["api", "tracking"], _H._tracking_get),
+        (["api", "project-skills"], _H._project_skills_get),
+        (["api", "problem-skill"], _H._problem_skill_get),
+        (["api", "rules-to-skills"], _H._rules_to_skills_get),
+        (["api", "pause"], _H._pause_get),
         (["api", "catalog", "profiles", "*", "preview"], _H._profile_preview_get),
         (["api", "skills"], _H._skills_get),
         (["api", "search"], _H._search_get),
@@ -1334,6 +1784,13 @@ _ROUTES = {
         (["api", "catalog", "tags"], _H._catalog_tags_post),
         (["api", "catalog", "profiles"], _H._catalog_profile_post),
         (["api", "tracking", "check-folder"], _H._tracking_check_folder_post),
+        (["api", "project-skills", "preview"], _H._project_skills_preview_post),
+        (["api", "project-skills", "apply"], _H._project_skills_apply_post),
+        (["api", "project-skills", "undo"], _H._project_skills_undo_post),
+        (["api", "problem-skill"], _H._problem_skill_post),
+        (["api", "pause", "preview"], _H._pause_preview_post),
+        (["api", "pause", "apply"], _H._pause_apply_post),
+        (["api", "pause", "resume"], _H._pause_resume_post),
         (["api", "sync"], _H._sync_post),
         (["api", "install"], _H._install_post),
         (["api", "skills"], _H._skill_create_post),
@@ -1381,6 +1838,12 @@ class _StoreBoundHTTPServer(ThreadingHTTPServer):
     SCOPE-10: a process-wide injection let the last server constructed win, so
     one server answered from another's data dir.
     """
+
+    # The stdlib default is 5: a burst of parallel asset requests can leave
+    # browsers waiting for a listen slot on the first paint.
+    request_queue_size = 64
+    #: Set by ``shutdown`` so an open connection gets no further answers.
+    stopping = False
 
     def process_request_thread(self, request, client_address):
         set_active_store(self.store)  # type: ignore[attr-defined]
@@ -1444,6 +1907,7 @@ class WebAppServer:
         self.httpd.serve_forever()
 
     def shutdown(self) -> None:
+        self.httpd.stopping = True
         self.httpd.shutdown()
         self.httpd.server_close()
 
@@ -1467,6 +1931,21 @@ def _launch_browser(executable: str | None, url: str) -> None:
         _diagnose("browser opener failed", exc)
 
 
+def _warm_up(server: WebAppServer) -> None:
+    """Read the inventory once while the browser is still opening.
+
+    It is the page's own first read: a request that arrives during it joins it,
+    and a later one still reads and hashes every file. Failures are left for the
+    page, which reports them.
+    """
+    set_active_store(server.httpd.store)  # type: ignore[attr-defined]
+    set_scope_overlay(server.httpd.tracking_overlay)  # type: ignore[attr-defined]
+    try:
+        scopes.rows_for_scope("all")
+    except Exception as exc:
+        _diagnose("start-up read failed", exc)
+
+
 def run(
     store: Store | None = None,
     host: str = "127.0.0.1",
@@ -1479,8 +1958,10 @@ def run(
     url = server.url
     print(f"Sneck web UI running at {url}")
     print("Press Ctrl+C to stop.")
+    # The socket already accepts connections, so the browser needs no head start.
     if open_browser:
-        threading.Timer(0.4, _open_browser, args=(url,)).start()
+        threading.Thread(target=_open_browser, args=(url,), daemon=True).start()
+    threading.Thread(target=_warm_up, args=(server,), daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -8,6 +8,7 @@
 
 | Doc | Covers | Load when |
 |---|---|---|
+| @docs/69-launch-research-and-roadmap-2026-12-21.md | Two loops of public research on user needs, rivals and launch readiness, ten feature ideas tested against the code, and a ranked feature list | Before choosing the next feature or preparing a launch |
 | @docs/67-code-scanning-triage-2026-12-17.md | What each of the 131 code scanning alerts of 2026-12-17 turned out to be, what was fixed and what was not checked | Before triaging or dismissing a code scanning alert |
 | @docs/67-automatic-skill-selection-research-2026-12-17.md | Why installed skills go unused, what has been measured about fixing it, open-source routers, and a measurement on this machine | Before designing skill routing, a prompt hook or a listing-budget change |
 | @docs/66-grok-build-and-antigravity-2026-12-13.md | Where Grok Build (formerly Cursor), Antigravity and Gemini CLI load skills now, which copy wins, what is unknown, and the proposed app changes | Before changing the `cursor`, `gemini` or `antigravity` agent rows |

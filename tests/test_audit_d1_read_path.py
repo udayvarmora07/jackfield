@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import context, document_cache, path_safety, registry, scopes
+from skillsmgr import context, document_cache, loader, path_safety, registry, scopes
 from skillsmgr.registry import RegistryError, read_provenance
 from skillsmgr.store import Store
 
@@ -130,14 +130,15 @@ class MergedReadTests(ReadPathTestCase):
     def test_a_merged_list_opens_each_document_once_and_keeps_token_fields(self):
         self.seed(6)
         opened = []
-        real_read_bytes = Path.read_bytes
+        real_read_text = loader.read_skill_text
 
-        def counting_read_bytes(path):
-            if path.name == "SKILL.md":
-                opened.append(path.parent.name)
-            return real_read_bytes(path)
+        def counting_read_text(path):
+            candidate = Path(path)
+            if candidate.name == "SKILL.md":
+                opened.append(candidate.parent.name)
+            return real_read_text(path)
 
-        with mock.patch.object(Path, "read_bytes", counting_read_bytes):
+        with mock.patch.object(loader, "read_skill_text", counting_read_text):
             rows = scopes.list_all()
 
         names = sorted([f"bench-{i:04d}" for i in range(6)] + ["from-agents"])

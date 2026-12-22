@@ -1,11 +1,743 @@
 # Progress Log — Skills Manager
 
-**Version 0.8.5**
+**Version 0.8.6**
 
 **AI manifest**: Current delivery receipts and a bounded resident window.
 Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-17.md;
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
+
+## 2026-12-22: Recovery when the settings file changed
+
+**[SPEC]** "Find the problem skill" and "Pause all skills" can no longer strand
+skills. New `skillsmgr/skill_recovery.py` turns the skills back on in the file as
+it is now (ordinary preview and apply, group kind `recover`), keeps other edits,
+verifies by reading again and says the true cause when it cannot write. The
+search got a `rev` token on every state change, lookup of its own change by
+group id and agent (no clock), "Carry on", added-skill and uncontrolled-skill
+notes, an engine-limit check, counts-only notices, a busy state and a 64 KiB
+body limit (also on `/api/pause`). Pause no longer refuses on top of an open
+choice. A pause with a changed file keeps its banner until the skills are on or
+a newer Sneck change for the agent is in effect. "Newer" is the change records' own order.
+File hashes cannot decide it, because pausing twice can write the same bytes and
+an old choice then looks newer. Each review finding is covered by a test in
+`tests/test_recovery.py`, `tests/test_problem_skill.py`, `tests/test_pause_all.py`
+or the screen tests. No new CLI command, Store method, SQLite change, archive
+format change or dependency.
+
+**[NOTE]** Decisions: names to turn on come from the change record's preimage;
+skills off at user level stay off; a recovered keep-off with nothing to write
+creates no undo group (the skill is turned on in Project skills); a recovery
+change is an ordinary group, so undoing it restores the file with the other
+person's edit. The owner approved the three new screens (problem skill, pause,
+move rules) on 2026-12-22 from screenshots. That approves the design, not a
+commit or a release.
+
+**[NOTE]** Checks on the final tree, Linux only: 3,985 unit tests on each of
+Python 3.11 to 3.14, 207 browser checks, typecheck, ruff, bandit, docs,
+complexity, both smoke scripts, wheel and sdist build with a clean install.
+Not run: macOS, Windows, PowerShell 5.1.
+
+## 2026-12-22: Pause all skills
+
+**[SPEC]** "Is it my skills or the agent? Let me switch everything off for a
+moment and get it back exactly as it was." On the Project skills page, a
+secondary "Pause all skills" button previews with nothing kept ("Turns off N
+skills in PROJECT for AGENTS until you resume. Plugin skills are not
+affected."), names agents that need a manual step as not paused, and applies
+through `project_plans` as one ordinary change group. A banner on Skills,
+Project skills and the problem-skill start form says "Paused since 14:05. 12
+skills are off in PROJECT for Claude Code." with Resume, which is the group's
+undo, refused when settings changed since and checked byte for byte
+afterwards. `skillsmgr/pause_all.py`; routes `GET /api/pause` and `POST
+/api/pause/preview|apply|resume`. The change-group record gets one additive
+optional field, `kind: "pause"` (`native_profiles._group_fields`); records
+without it read as before and `last_change` reports `kind`. No new CLI
+command, Store method, SQLite change or dependency.
+
+**[NOTE]** Decisions the brief left open: the banner is shown for the newest
+pause group that still has a row applied (a group with every row changed since
+is not listed, so a hand edit cannot leave a banner nothing can clear; Resume
+then answers `changed_since`); a group with some rows changed since keeps its
+banner without Resume and names them. "Already paused" covers any agent of the
+project. Any open change (not only a pause) blocks a new pause. A search does
+not start in a project that has a live pause, whichever agent it picks. The
+count in the banner is what the project turns off now per agent, so it can
+exceed the number a pause turned off when some skills were already off; when
+Sneck can’t read it the banner says "Unknown". Pause turns off every visible
+skill for the chosen agents, personal and project ones, but not plugin skills.
+Tests: `tests/test_pause_all.py` (engine, record and HTTP, including crash
+between agents, concurrent pauses and byte-for-byte resume for Claude Code,
+Gemini CLI and OpenCode, with and without an existing settings file),
+`tests/test_pause_all_screen.py` and a browser scenario (pause, reload, banner
+on both pages, resume, 320 px).
+
+## 2026-12-22: Move rules into skills
+
+**[SPEC]** New tool `#/advanced/rules-to-skills` for instruction files that have
+grown long. It reads the files the contradiction check already knows (the same
+list, the 256 KiB bound and the rule for links that leave the project, now
+shared as `conflicts.instruction_files` and `conflicts.outside_project`), splits
+each at headings outside code fences and gives every section one of three
+answers (Keep as a rule, Could be a skill, You decide) with one reason and the
+quoted lines behind it. The answers are deterministic word and shape signals;
+there is no AI and no network. "Draft a skill" opens New skill with a valid
+name, a "Use when ..." description that asks to be finished and the section as
+the body, handed over in memory. `GET /api/rules-to-skills` lists files and, with
+`file`, `section` and the file's SHA-256, returns one section; a file that changed
+in between is refused with 409. Sneck never edits an instruction file. New
+modules `skillsmgr/rule_sections.py` (pure) and `skillsmgr/rules_to_skills.py`
+(files); `markdown_blocks.lines_with_fences` is new. No new CLI command, Store
+method, SQLite change or dependency. Tests: `tests/test_rule_sections.py`,
+`tests/test_rules_to_skills.py`, `tests/test_rules_to_skills_web.py`,
+`tests/test_rules_to_skills_screen.py` and one browser scenario. See
+@docs/08-web-ui.md.
+
+## 2026-12-22: Faster first view, compiled page, stack decision
+
+**[SPEC]** From typing the command to the first table row, median on one Linux
+laptop with synthetic libraries: 100 skills 1,656 to about 1,030 ms; 2,000
+skills 2,746 to about 1,400 ms. Repeat visit with 100 skills: 458 to about
+247 ms. The gains come from opening the browser at once, preloading the first
+two reads, a start-up read shared with the first request, importing AI modules
+on use, reusing connections for complete static answers only, and
+`webui/compiled/`, which `tools/webui_build/build.mjs` writes. The server uses
+the compiled page only while its manifest matches every source file, so an
+edited source still shows on reload. Every skill file is still opened, read
+and hashed on every request. The compiled page needs no `unsafe-eval`. CI
+fails when the compiled files are out of date.
+
+**[NOTE]** Remeasured on the joined tree, old and new in turns, both with
+Python's compiled cache, medians in headless Chrome with synthetic skills.
+Start command to first row: 100 skills 1,059 to 579 ms (15 opens each); 2,000
+skills 1,521 to 1,077 ms (9 each). Repeat visit: 288 to 155 ms and 843 to
+351 ms. Other work was running on the laptop, so compare the two sides of
+a pair and not the absolute times with earlier entries.
+
+**[NOTE]** The owner asked to try EL4CTEO/fast-anything 3.2.0. It was built from
+inspected source with install scripts off and run without network on a copy
+with synthetic skills. No change to `doctor --hygiene` or `list --scope all`
+passed its checks (best candidate 0.97 to 1.11 times over three runs, inside
+the noise), so nothing was adopted.
+
+**[NOTE]** Stack decision, asked by the owner. The same walk, read, hash and
+light parse took 60 ms in Rust on one thread and 200 ms in Python with warm
+caches at 2,000 skills, and 2 to 3 ms against about 24 ms at 100. A rewrite
+could therefore save about 0.15 s and 0.02 s, while the work above saved more
+than 0.6 s. Python and Vue stay; Rust stays for the picker hook, which runs
+on every prompt. The owner allowed build steps and other tools on this date;
+users still install nothing extra.
+
+**[NOTE]** The owner approved the design of the launch screens. Committing and
+publishing are still not approved, and the release name is undecided. The deep
+gates on the earlier launch tree passed on Python 3.11 to 3.14 (3,564 tests
+each) except one stale browser expectation, since corrected.
+
+## 2026-12-22: Find the problem skill
+
+**[SPEC]** New tool `#/advanced/problem-skill` for "my agent got worse and I
+think a skill did it". Sneck turns skills off in one project for one agent,
+asks after each step whether the problem went away, narrows it down by halves,
+names the skill and puts the starting settings back. 60 skills take 6 to 8
+questions (at most `ceil(log2 N) + 2` answers). `skillsmgr/problem_skill.py`
+holds a pure `replay(names, answers)` and a private session file
+(`<data>/problem-skill.json`, mode 0600); every write goes through the existing
+`project_plans` preview, apply and undo, one open change at a time. New routes:
+`GET`/`POST /api/problem-skill`. No new CLI command, Store method or SQLite
+change. Tests: `tests/test_problem_skill.py`, `tests/test_problem_skill_screen.py`
+and one browser scenario. See @docs/08-web-ui.md.
+
+## 2026-12-21: Launch features, first group
+
+**[NOTE]** The owner approved the launch items in
+@docs/69-launch-research-and-roadmap-2026-12-21.md. This entry covers the
+finished parts. Nothing here is committed or published yet.
+
+**[SPEC]** One-command install. `install.sh` and `install.ps1` reuse an
+existing install, then uv, pipx, or a private environment. When no Python 3.11
+or newer has `venv` and `pip`, they download CPython 3.13.18 from
+python-build-standalone 20261215 and check a pinned SHA-256; all nine hashes
+match the publisher's list. While the published release has only `skills-mgr`,
+they add a `sneck` alias and never replace another program of that name. Each
+run ends with a self-check and one next step. Container runs passed on Alpine,
+Debian 11 and 12, Ubuntu 24.04, Fedora and `python:3.12-slim`, plus uv, pipx,
+no network and two `kill -9` cases. PowerShell ran only under pwsh 7.7.1 on
+Linux; macOS, Windows and Windows PowerShell 5.1 have not been run. The curl
+command serves `main`, so users get this only after a push.
+
+**[SPEC]** README commands were run against the real 1.0.2 package. What 1.0.2
+does not have is marked "from the next release".
+
+**[SPEC]** Check before import. The import preview now lists validator and
+local risk-scan results for each skill (`skillsmgr/import_check.py`). It is
+information only and blocks nothing that was allowed before.
+
+**[SPEC]** Update warning. A source update names the files edited since the
+install, which of them it replaces, and the snapshot that keeps them. New
+source locks carry an optional per-file hash map, left out when the lock would
+pass 32 KiB because released versions refuse larger ones.
+
+**[SPEC]** Project skill sets (`project_sets.py`,
+`project_plans.py`, `native_profiles.py`). It writes only to folders in the
+tracking document and never where a project shares the user's own settings.
+Preview, apply and undo are bound to the file contents; a failed apply restores
+the files already changed. Loading takes about 0.15 s with 400 visible skills,
+0.7 s with 2,000 and 4.5 s with 10,000 across seven agents. No results are
+reused between requests.
+
+**[SPEC]** "Why isn't this skill used?" (`skill_checks.py`). For each agent it
+checks which copy wins, the name, the header, path rules, the description and
+the skill list budget. A check says "fail" only where that agent's own
+documentation says the skill is refused or skipped; otherwise it warns, or says
+Unknown. The list budget loads second because it can take up to a second at
+5,000 skills.
+
+**[SPEC]** An independent review of the Python code and installers found no
+critical, 8 important and 5 minor defects; all 13 are fixed with a test each.
+Among them: `install.sh --uninstall --prefix` could delete an unrelated virtual
+environment that had no ownership record; Project skills missed Codex's older
+`~/.codex/skills`; and a skill past the 500-copy scan limit was called missing.
+Such a skill is now looked up by name directly.
+
+**[SPEC]** A second review by a different model (GPT-6.1 Terra) found 19 more
+important or minor defects in code the first model had written, tested and
+reviewed. 18 are fixed. Changes made one after another can now be undone in
+reverse order, and the change before the last one is offered next
+(`undone_file` and `pre_file` in the backup record). A renamed settings folder
+is reported as uncertain, not as applied. The installer puts back a private
+Python that an interrupted replacement had set aside.
+
+**[NOTE]** Not fixed: another program that saves a settings file in the moment
+between Sneck's last check and the rename can lose that save. The standard
+library has no portable way to close that window; the module docstring says so.
+
+**[SPEC]** Both models then reviewed the whole feature. Each found that the
+"Why" checks ignored a skill turned off in an agent's settings. The table's
+project columns read settings from the folder Sneck was started in; they now
+read the project that owns the column. The skill page shows the same risk
+findings as the import preview, and "Turns off" counts only skills that are
+still on.
+
+**[SPEC]** Project skills no longer offers a skill whose folder and header name
+differ, or whose header lacks a name or description. Gemini CLI and Codex
+compare their settings with the header name, so writing the folder name could
+report "off" for a skill that stayed on. This is decided per agent, from the
+copies that agent reads. These skills are listed with the
+reason and what to change.
+
+**[SPEC]** A last review of those fixes found three more, all fixed. Gemini CLI
+ignores case in `skills.disabled`, checked in its source; Sneck compared it
+exactly, in released versions too. A Codex path rule on a copy past the
+twentieth was missed. The Codex preview counted skills that were already off.
+
+**[SPEC]** Review of the per-agent change (2026-12-22). Fixed: the Gemini CLI
+name warning ignored a header that differs only in case; the form counted
+skills that none of the chosen agents read; and two agents with different
+problems shared one reason, so each reason is now its own row.
+A kept skill that only unchosen agents read is no longer reported as missing,
+and the preview button is off when the chosen agents have nothing to change.
+
+**[SPEC]** Screen fixes from new screenshots (2026-12-22). The local-edits
+warning ran off a phone screen; a browser check at 320 and 390 px now covers
+it. Phone rows in Project skills show two lines of the description. The "Why"
+page says "your own Claude Code folder" when the project already has a copy,
+instead of a plain "No copy in Claude Code". The update page says whether the
+skill stays on or off in a full sentence.
+
+**[SPEC]** One finding was rejected with evidence. It said the Codex launch
+command drops the user's own `skills.config` rules. Codex 0.179.0 reads rules
+from `config.toml` and then from `-c`, and the last match wins
+(`skill_config_rules_from_stack` in `codex-rs/config/src/skills_config.rs`).
+`codex debug prompt-input` with synthetic skills confirmed it: a skill turned
+off in `config.toml` stayed off when `-c` turned off another. Sneck's own note
+said the command "replaces" those rules; that was wrong and is corrected.
+
+**[NOTE]** Speed. The Skills table no longer waits for History. Scans build
+fewer path objects and still make every containment, link and content check.
+Seven alternating pairs, median paired CPU change:
+
+| Skills | First list | Later lists |
+|---:|---:|---:|
+| 200 | -6.5% | -14.6% |
+| 2,000 | -21.0% | -25.3% |
+| 5,000 | -19.0% | -23.5% |
+
+Load averages were 5 to 6, so absolute times moved a lot. The time until the
+first row shows in a browser at 5,000 skills did not clearly improve: one run
+measured +3.5% and another -6.1%.
+
+## 2026-12-21: Launch research and ranked feature list
+
+**[NOTE]** @docs/69-launch-research-and-roadmap-2026-12-21.md records two
+research loops and a ranked, unapproved feature list. It found that the
+per-project `native-profile` engine has no web screen, that archive import
+does not run the skill validator or risk scan, and that a source update
+replaces local edits after taking a snapshot. PyPI 1.0.2 installs only
+`skills-mgr` while README examples use `sneck`. No product code changed.
+
+## 2026-12-21: Document the project lock versions Doctor reads
+
+**[NOTE]** The CLI reference now lists both project lockfile versions
+already handled by `lockfiles.py`. Project v2 compares the portable
+`computedHash`, as documented by [Vercel's skills CLI](https://github.com/vercel-labs/skills#lock-file-content-hash).
+
+## 2026-12-20: Less frontmatter work on the first Skills read
+
+**[NOTE]** On the fixed 5,000-skill fixture, a profile of the first list GET
+after server initialization attributed 766 ms to frontmatter parsing and
+223 ms to cache sizing, out of 2,371 ms profiled. This profile identifies
+where CPU work occurs; the paired timings measure latency separately.
+
+**[SPEC]** A closing delimiter is an unindented marker, so finding it
+does not need to interpret block scalars. The document size limit also
+bounds the enclosed frontmatter. Single-line scalar parsing only checks
+for a plain-scalar continuation when one could follow. The existing
+frontmatter grammar, coercion, nesting and size limits, file reads, and
+containment checks still apply.
+
+**[NOTE]** Eleven alternating pairs against the frozen pre-change tree,
+each with one empty-cache and three warm requests, measured cold wall
+medians of 1,424→1,395 ms (median paired change −0.7%) and cold CPU
+medians of 1,417→1,398 ms (−1.2% paired). The cold wall time was lower in
+9 of 11 pairs; warm deltas were within the observed variation. All 88
+responses matched byte for byte after normalizing `observed_at`.
+An independent deterministic corpus also matched the old parser and
+splitter on 50,003 comparisons, including error messages and size limits.
+
+## 2026-12-20: Slim table rows, less work before paint, and faster warm reads
+
+**[SPEC]** The Skills table requests `body=0&slim=1`. The default list still
+returns its full shape. On a 2,000-row fixture, the slim response fell from
+3,297,321 to 2,130,071 bytes (35%); server timings were similar. Table cells
+are filled on first use and the unfiltered A–Z view uses its existing sort
+order. In seven interleaved browser runs at 5,000 skills, `Model.build`
+fell from 50 to 39 ms and first row after the response from 204 to 182 ms.
+The 2,000-skill browser result varied with load.
+
+**[NOTE]** The derived-document cache now holds 8,192 entries. POSIX
+recursive scans construct paths only for directories with document names.
+A directory listing does not replace the existing per-candidate containment
+check or the document probe. Each document is still read and hashed. Merged
+scans annotate instance state once after collecting all scopes.
+Across seven alternating runs per version and three warm samples per run,
+default `/api/skills?scope=all&body=0` medians were 24.3→23.1 ms at 200,
+203.1→197.5 ms at 2,000, and 655.0→483.5 ms at 5,000 synthetic skills.
+The smaller differences are load-sensitive. All three response pairs
+matched after normalizing `observed_at`.
+The review also added a 64 MiB budget for retained Python data so the cache
+can evict larger records sooner or decline to cache a single oversized
+record. This budget does not include in-flight reader copies. With the
+budget in place, a second 5,000-row paired run under higher load measured
+1,068→769 ms (28%); the normalized payload still matched.
+Cold measurements showed a regression from sizing every individual object
+on a cache miss. Batching the size checks and traversing only containers
+cut the median sizing CPU from 326 to 170 ms across the 5,000 records.
+At lower load, 15 paired fresh-process runs measured 959→1,011 ms wall
+time and 961→1,013 ms process CPU (median paired changes +5.9% and +5.7%).
+This measures an empty document cache after server initialization; OS
+filesystem caches are already warm.
+
+**[SPEC]** Deferred pages reuse the Skills load-error frame, with focus on
+the page heading after a successful retry if the keyboard focus would
+otherwise be lost. Embedded History has an inline error without a second
+page heading. The narrow AI panel retains its Close panel button and Escape
+handling before the real panel mounts, including on a load error.
+
+**[SPEC]** Static asset revalidation uses separate gzip and identity
+validators, honours encoding preferences, and sends `304` without
+representation-length headers. The static cache is bounded and refuses
+non-regular or oversized files. JSON outside list pages retains its
+previous serialization.
+
+## 2026-12-20: Deferred Advanced/AI scripts, read-flight memory, config diagnostics
+**[SPEC]** The Skills table no longer loads the eight Advanced/AI scripts
+(`screen-advanced`, `ai-request`, `ai-review-tools`, `ai-diagnostic`,
+`ai-center`, `ai-panel`, `library-tools`, `tool-center`). `webui/lazy.js`
+registers a stable shell per component; the first render appends the
+same-origin scripts in dependency order (CSP unchanged), shows the usual
+skeleton while loading and a `role=alert` notice with "Try again" on a network
+failure. Scripts loaded after start-up register on the running app.
+Measured by the worker at 2,000 skills, 7 interleaved rounds: scripts on
+`#/skills` 35→28, JS transferred (gzip) 335,040→241,351 B, decoded JS
+1,035,223→696,932 B; time to the first row was within noise (cold 548→530 ms,
+revalidated 487→475 ms) because the `/api/skills` response dominates.
+**[NOTE]** `read_flights` waiters again copy one shared snapshot after they
+wake (as before the 2026-12-20 change) using `copy_value`. A synthetic
+serialize-and-release harness with 32 readers of 2,000 skills measured
+tracemalloc peak 14.59→9.78 MB and median wall time 204→126 ms, with p95
+within 1%. Retaining all caller copies raised the peak from 13.36 to
+13.75 MB. The harness did not exercise concurrent HTTP connections.
+**[NOTE]** `ai_transport` now builds its redirect-refusing opener (including
+the TLS context and CA store) on the first request instead of at import.
+**[NOTE]** `doctor --explain codex` checks the project's `.codex/config.toml`
+first for `[skills.bundled] enabled`, then the user config. Since Sneck
+does not verify which layers Codex loaded, the bundled tier stays
+unobservable even if a config declares it disabled. Codex's [config documentation](https://learn.chatgpt.com/docs/config-file/config-basic)
+describes project overrides for trusted projects. `--explain
+opencode` lists the `skills` array of every opencode.json/jsonc it reads:
+local paths home-redacted, HTTP catalogs with credentials, query and fragment
+removed and marked never fetched. Both are read-only, additive and absent
+when not configured (default output pinned). Sources quoted in
+`/tmp/opencode/sneck/diag-REPORT.md` and checked against
+https://opencode.ai/docs/skills/ on 2026-12-20.
+
+## 2026-12-20: Gate repairs, review fixes, static caching, rebuild and spec gaps
+**[NOTE]** CI would have failed on the 17 unpushed commits plus the
+uncommitted work. Ruff 0.16.8 (CI's pin) found 78 errors, all from the lazy
+CLI imports (`__all__` names and `Store` annotations resolved only through
+PEP 562); typing-only imports fix them and the parser still imports no
+handler module. The hash-locked mypy ratchet found 32 errors (21 already in
+the unpushed commits: `hygiene_codex`, `hygiene_plugins`, `native_state`,
+`picker`; 11 from `loader`/`tracking` variable reuse); annotations, renames
+and explicit `None` checks bring it to 0 without behaviour change. bandit
+1.9.4 flagged six unannotated `picker.py` subprocess calls; each was checked
+(list argv; the Codex probe's shell form is `shlex.quote`d) and annotated.
+**[NOTE]** An independent hostile review (repros under
+`/tmp/opencode/sneck/review-work/`) confirmed six defects, all fixed with
+tests that fail on the previous code where a test is possible:
+the per-request containment memo let a symlink swapped between two steps of
+one GET keep the first verdict, so `webapp._serve` no longer opens one (the
+per-sweep memos in `list_all`, `list_scopes` and `stats_summary` stay);
+`palette.filterRows` reused haystacks after in-place edits and threw on
+stale order indices (now cached per row and validated, +0.05 ms per
+keystroke at 2,000 rows); lazy handler proxies broke `pickle`/`deepcopy`
+(now a picklable class; CLI output identical for 11 commands); global search
+turned document reuse off on a warm cache (the root is now passed);
+`_int_param` let over 4,300 digits reach CPython's own error (now capped);
+the Rust index reader and writers accepted `.`/`..` folder names (and `\` on
+Windows). `list_scopes(records=...)` reusing the caller's snapshot is kept and
+documented as a contract. The reader-hints cold-link race was refuted:
+`this.m` is set before `checkedAt`.
+**[SPEC]** Static assets send `no-cache` with a strong SHA-256 ETag (304 on
+match) and gzip level 6 for text of 1 KB or more, computed once per file
+version; HTML and API keep `no-store`; JSON stays uncompressed (docs/52) but
+compact; listen backlog 64; HTTP/1.0 kept. Measured by the worker at 2,000
+skills: index plus 43 assets cold 1,395,327→503,585 B (level 1; level 6 is
+smaller), revalidated 29,838 B. A worker draft also gzipped JSON; its own
+numbers showed the list request slower (653→698 ms), so that was dropped.
+**[SPEC]** `/api/doctor?...&signals_grouped=1` (the Quality page) returns
+`unavailable_signal_groups` instead of per-instance rows; CLI JSON and text
+are unchanged and pinned. At 5,000 skills the response went 8,140,350→
+7,038,755 B; Quality search builds one haystack per finding per refresh
+(10 keystrokes 78.5→6.8 ms in Node on the real payload).
+**[NOTE]** `db rebuild`/`resync` uses an index-only loader (no tokens,
+hashes, observations or cache writes), one walk with husks, one `SELECT` of
+existing rows and batched deletes. Interleaved medians: 1,000 skills
+0.405→0.324 s, 5,000 skills 1.306→0.958 s; SHA-256 calls 10,001→0.
+`tests/test_resync_characterization.py` was recorded on the old code and pins
+every persisted column, counts and the doctor report for a hostile tree.
+`doctor` and `export` keep the full loader.
+**[NOTE]** Checked against the primary pages on 2026-12-20: Grok Build
+documents `paths`, `disable-model-invocation`, `icon`, `color`, `metadata`
+and legacy `globs`; Antigravity documents `disable-slash-command` and a
+20,000-token budget shared by user skills, subagents, workflows and MCP
+tools. `key_support.py` and docs/34 now list them, and `doctor --hygiene`
+adds an additive `antigravity_listing` section with an estimate for direct
+user skills, largest-first eviction order and an info finding above the
+budget. The estimate prefers `.gemini/config/skills` on name collisions
+and does not resolve manifests, versioned packages or workspace overrides.
+**[?]** Antigravity does not document the exact token accounting or whether
+the shared `~/.agents/skills` folder counts toward that budget; Sneck
+includes that folder in the estimate.
+**[NOTE]** Work was split across model workers in separate snapshot trees
+(Hy4 Flash, DeepSeek V4.1 Flash, Muse Ember 1.1 via OpenCode Go; the
+commandcode provider rejected its token). Reports and patches:
+`/tmp/opencode/sneck/*-REPORT.md`, `*.patch`. Open for the maintainer:
+`research-REPORT.md` items that need approval (Grok `.grok/skills` roots,
+an MCP skills diagnostic, OpenCode `opencode.json` skill paths).
+
+## 2026-12-20: Compact picker index, reader hints and scope summaries
+**[NOTE]** The picker index moves to format 4 (`SNCKIDX4`,
+`native/sneck-pick/FORMAT.md`): one shared term dictionary plus
+fixed-width term IDs in each skill row. Partial saves copy unchanged rows
+and append only new terms. Format 2 stays readable and is the writer's
+fallback above the file cap. Picks and scores are unchanged: the golden
+tests compare compact and format 2 scores bit for bit; width parity
+(71,400 terms, 34 explain/hook pairs and one live edit) and ten fresh
+parity cases with one cache rebuild matched the previous binary.
+**[NOTE]** Paired p50 against the previous working tree, Rust 1.100 musl
+binaries `282954ac` → `b5cfb90e`, load average 2.7–3.3. Percentages are
+paired medians of time saved with 95% bootstrap intervals; 48 pairs per
+warm row, 9 per recovery row.
+
+| Measurement | 74 skills | 1,000 skills | 5,000 skills |
+|---|---:|---:|---:|
+| Ordinary warm hook (ms) | 3.46→2.91 | 19.28→11.74 | 102.40→57.01 |
+| Saved | 15.3% [12.9, 18.5] | 39.0% [38.2, 40.1] | 44.3% [44.0, 44.6] |
+| Long warm hook saved | 3.9% [2.2, 4.7] | 25.6% [24.2, 27.1] | 38.9% [37.9, 39.3] |
+| First hook after an edit saved | 18.8% [9.5, 27.0] | 50.6% [47.2, 54.2] | 58.8% [54.5, 61.8] |
+| Recover missing index saved | −1.2% [−10.2, 1.8] | 0.4% [−1.7, 2.9] | 5.4% [1.3, 13.8] |
+| Recover corrupt index saved | −1.3% [−2.4, −0.2] | −1.2% [−7.1, 4.6] | 5.8% [4.3, 6.0] |
+| Explicit cold build saved | −2.7% [−5.4, −0.1] | 1.7% [−19.9, 5.8] | −1.2% [−2.9, 2.4] |
+
+On the 50/100/200-folder product workload, ordinary warm p50 went
+3.00→2.69, 4.00→3.33 and 5.73→4.19 ms. The explicit build at 74 skills is
+about 1.5 ms slower on 66 ms. An earlier revision made recovery prompts
+about 7% slower at 1,000 skills because each term was binary-searched twice
+against the existing dictionary. A save now builds a hash map of that
+dictionary after max(512, dictionary size / 8) lookups, and gives the map
+up at the save deadline.
+**[NOTE]** At 5,000 skills a warm prompt still costs about 57 ms. An
+instrumented profile puts about 17 ms in the per-skill `stat` freshness
+scan, 8.5 ms in reading and hashing the index, 5 ms in validation and 8 ms
+in ranking; starting the process costs 1.4–1.7 ms.
+**[NOTE]** Gates: 161 library, 8 binary, golden and harness Rust tests;
+clippy with `-D warnings`; rustfmt; 3,080 Python tests; both smoke suites.
+Three end-to-end Python tests now expect format 4: the magic, the reported
+`formatVersion`, and the NaN-scale corruption test, which skips the
+dictionary before walking entries.
+**[NOTE]** The skill reader's Similar skills card no longer calls
+`/api/doctor?scope=all&hygiene=1` on open for libraries above 200 skills.
+It says the check has not run, that a large library takes a few seconds,
+and offers a "Check for similar skills" button. At 200 skills or fewer it
+checks on arrival as before. Measured medians of that call were 189, 444,
+882 and 1,801 ms at 200, 500, 1,000 and 2,000 synthetic skills. At 5,000,
+opening a reader went from 8 API requests and 3.3 MB, including a 5.5 s
+doctor call, to 7 requests and 5 KB. One report is shared per data version,
+and superseded or closed requests are discarded. Counts such as
+"1 places" and "1 files" now use the singular across the web UI.
+**[SPEC]** `list_scopes(records=...)` still walks the global folder for
+membership, so unindexed, malformed, husk and symlinked documents are counted
+as before. It now reuses the token totals already observed in the caller's
+records when the record's global provenance path matches; other rows still
+load from disk. Global and all-scope `search_ranked` use one active index
+query filtered by on-disk names, as `Store._search_uncached` does, rank
+first, and then apply the `Store.list()` observation fields to matched rows
+only. Bodies stay index-sourced. `/api/skills` rejects bad `limit`, `offset`
+and unsupported paging parameters before scanning.
+**[NOTE]** `tests/test_scope_search_characterization.py` was written against
+the old code first. It pins CLI `search`/`stats`/`scopes`, REST
+`/api/scopes`/`/api/stats`/`/api/search` and doctor `scope=all` output for
+disabled, trashed, unparsable, husk, unindexed, non-ASCII, stale-index,
+deleted and cross-scope duplicate skills, and for an empty library. Medians
+at 50/1,000/5,000 synthetic skills, isolated data, other load present:
+`/api/scopes` 14.6/251/2,037 → 15.3/145/1,292 ms; `/api/stats`
+15.5/308/2,443 → 14.4/192/1,514 ms; `/api/search` 9.0/121/977 →
+6.6/36.7/258 ms; CLI `search` at 5,000 1,481 → 897 ms. At 50 skills the
+differences are within noise.
+**[NOTE]** Picker round four. Folder `stat` calls run on up to four threads
+at 256 folders or more, ahead of the unchanged in-order claim pass. The hook
+exits right after its last flushed write instead of freeing memory, and the
+index read no longer zero-fills its buffer. Library functions free their
+memory as before; an earlier draft that leaked their scratch data was
+rejected for a 0.04 ms gain. Paired against the format 4 binary, time saved:
+50/100/200 ordinary 4.7% [1.2, 9.5], 5.7% [3.4, 7.3] and 7.9% [5.7, 10.6]
+(2.88→2.60, 3.04→2.91, 4.17→3.84 ms); 74/1,000/5,000 warm 5.2%, 6.6% and
+4.4% with one CPU. On all eight CPUs, warm prompts at 1,000 and 5,000
+skills saved 13.7% [11.1, 14.4] and 11.0% [10.0, 11.5] (11.08→9.62 and
+47.49→42.51 ms). All outputs matched, including edit, recovery and build
+runs. New tests compare the threaded and sequential scans on a mixed tree
+(symlinks, disabled-only folders, Codex files, a non-UTF-8 name, 5,001
+folders, an expired deadline) and check that the session file and index
+are complete after the process exits.
+**[NOTE]** CLI start-up imports only what the command needs. Doctor,
+hygiene, AI, installer and picker modules load inside their handlers;
+`skillsmgr.cli` keeps every adapter name through lazy module attributes,
+and no test was changed. With cached bytecode at 50 skills, median of
+seven: `--help` 200→38 ms, `list` 174→79 ms, `search` 204→78 ms, `view`
+203→71 ms, `validate` 195→71 ms, `stats` 194→72 ms and `picker status`
+207→79 ms. Without bytecode, `--help` went 1,003→161 ms. Forty read-only
+and error commands gave the same output and exit codes as before. The web
+server's own imports are unchanged.
+**[NOTE]** The web UI's skills table waits for `/api/scopes` and
+`/api/skills?scope=all&body=0`, which already share one `list_all` scan.
+With 2,000 global skills (bodies 2–20 KB) plus 372 agent copies, that wait
+was 905 ms cold and 746 ms warm. The main cause: `document_reuse_worthwhile`
+added the cache's own entries to the new scan's count, so after the first
+request the 4,096-entry bound turned reuse off and every global document
+was parsed again. It now counts only entries outside the scanned root.
+Documents are still read and hashed on every request, and any change in
+bytes is reparsed. Other changes: token counts cached by content hash,
+string paths and `os.scandir` on hot paths, a per-request memo of
+successful containment checks for GET and HEAD only, one copy per waiter
+for shared reads, and faster frontmatter fast paths. Medians, 200 → 2,000
+skills: table cold 151→88 / 905→504 ms, warm 78→43 / 746→259 ms;
+`/api/stats` warm 57→38 / 660→233 ms; `/api/tracking` warm 30→22 / 86→47 ms.
+JSON was identical apart from `observed_at`. The old and new frontmatter
+parsers agreed on all 5,538 parses of 2,769 real `SKILL.md` files on this
+machine (LF and CRLF), including 18 errors, and on the differential test's
+fuzzed corpus. New characterization tests edit, rename, add and delete
+global and mirrored skills between requests, including a same-size edit
+that keeps the modification time. Two read-path test spies now watch
+`loader.read_skill_text`, since documents are opened by string path.
+**[NOTE]** Typing in the Skills filter cost 10–21 ms per keystroke, mostly
+in Vue re-rendering all 200 status squares of the 50 visible rows, even
+when the rows had not changed; the match itself took under 1 ms. Rows are
+now a small stateless component, each row's search text is computed once
+per data refresh, and the sort runs once per refresh or sort change. The
+no-match suggestion uses a bounded edit distance. Median flush per
+keystroke went 9.8→3.5 ms at 200 skills and 13.7→3.8 ms at 2,000; a
+keystroke that leaves the visible rows unchanged went 16.7→3.3 ms. A new
+test compares the old and new filters across sorts, non-ASCII text,
+special characters and a refresh that changes descriptions; all 193
+browser checks passed.
+**[NOTE]** Skipping the read and hash when a file's stat is unchanged
+would save roughly another 20–25% of the warm wait, but would miss a
+same-size edit within the clock's resolution. That is left to the
+maintainer.
+Evidence: `~/.local/share/sneck-picker-work/picker-round3-lead/integrated6-PiO7pGiL/`,
+`picker-round4-small-5dXCnl/`, `picker-round3-profile-r3p8512/` and
+`project-audit/` (`REPORT.md`, `REAL-LOAD.md`).
+
+## 2026-12-19: Picker workload and candidate measurements
+**[NOTE]** No public representative count of installed or enabled agent
+skills per person was found. Published personal audits report examples
+around [97](https://besk.tech/articles/claude-code-skills) and
+[155](https://zerodraftlab.com/claude-skill-usage-count), with a
+[346-folder](https://dev.to/omerbinsaleem/346-skills-installed-53-with-a-recorded-call-4ne0)
+setup also reported. These are self-reported and count different scopes.
+The 50–200 range is a prioritization assumption; the 5,000 candidate
+limit remains an edge stress case.
+**[NOTE]** On the added synthetic 50/100/200-folder workloads, the verified
+round-two binary's ordinary warm p50 was 4.60/6.23/8.93 ms, compared
+with 4.53/6.22/8.85 ms for its carried control. On a long prompt that
+actually returned a suggestion every time, p50 was 19.57→17.22,
+20.24→18.19, and 25.20→22.66 ms. Each row uses 48 pairs.
+**[NOTE]** The independent round-three holdout had 123 prompts. The frozen
+lexicon/top-five candidate matched the strict baseline: 37 correct, three
+wrong, one unnecessary suggestion and 40 misses on 108 non-ambiguous rows.
+The character-trigram diagnostic raised correct suggestions to 52 but
+also raised wrong suggestions to four. It failed the false-suggestion
+criterion, so the production ranker remains unchanged.
+**[NOTE]** The local BM25 scan uses checked slices and a smaller
+validation-only loop after passing the final query term. Its paired
+ordinary warm p50 at 74/1,000/5,000 was 3.36→3.25, 20.86→19.55,
+and 92.03→86.18 ms; p95 was 3.67→3.61, 21.86→20.79, and 100.76→93.84
+ms. At 50/100/200, the same change measured 3.01→2.95, 4.01→3.80,
+and 5.85→5.51 ms p50. Scoring order, thresholds, cache validation, and
+freshness rules are unchanged. The worker's bitwise comparisons included
+valid payloads, truncations, and 5,120 synthetic mutations.
+At 5,000, the median of the paired warm reductions was 6.5% (paired
+bootstrap interval 5.9–7.1% for this workload). Final-tree gates passed:
+140 Rust tests, the 26-step differential, ten fresh parity cases with one
+cache rebuild, 3,080 Python tests, 193/193 browser checks, both smoke
+suites, the docs, complexity and token checks, macOS and Windows
+cross-compile checks, and local x86_64 Linux wheel installs with the hook
+smoke test. Holdout predictions and explanations were unchanged.
+**[NOTE]** A compact term-layout prototype reconstructed all 4,998 enabled
+payloads byte-for-byte on the 5,000-folder fixture. It estimates a 32.3→17.8
+MB full index; its payload-only read and validation stages measured
+12.74→6.90 ms and 31.96→2.14 ms respectively. It is not a hook benchmark
+and does not measure rebuilding, freshness, or ranking in the new layout.
+Evidence: `~/.local/share/sneck-picker-work/picker-round3-lead/`,
+`picker-round3-quality/`, `picker-round3-holdout/` and `picker-round3-adoption/`
+under the same work directory.
+## 2026-12-19: Picker cold builds and long-prompt checks
+**[NOTE]** The tokenizer folds ASCII directly and borrows each word from the
+folded text before stemming it. Hook and explain share the prompt guard;
+approval checking stops at the fourth word and explicit skill mentions use a
+lookup in the sorted index. Ranking stops classifying pasted lines once
+its request prefix is full and retained text has ruled out the fallback.
+A validated index without mirror-kind entries
+does not need mirror groups or their matching state. File, policy, and
+mirror-equivalence checks retain their previous coverage.
+**[NOTE]** The control is `bd209159` plus the preceding uncommitted picker
+improvements (`641c0e50c747`). Rust 1.100 musl binaries ran new prompts on
+the same synthetic workload per pair: 74, 1,000, and 5,000 candidate
+folders (72, 998, and 4,998 enabled entries). All 6,074 serialized entries
+had matching kinds and payload bytes. Cold refers to the picker index;
+the OS page cache was left alone.
+
+| Measurement (ms, control → candidate) | 74 skills p50 / p95 | 1,000 skills p50 / p95 | 5,000 skills p50 / p95 |
+|---|---:|---:|---:|
+| Ordinary warm hook | 3.41→3.36 / 3.78→3.91 | 20.02→20.02 / 21.53→20.98 | 89.66→89.89 / 91.49→91.01 |
+| Long warm hook | 28.90→12.75 / 32.25→14.42 | 45.83→29.57 / 48.26→32.46 | 115.39→99.52 / 118.73→102.73 |
+| First hook after edit | 7.14→6.76 / 14.85→8.26 | 45.10→44.23 / 62.36→45.68 | 220.45→223.46 / 233.24→235.26 |
+| Recover missing index | 97.00→87.92 / 108.73→92.21 | 1,301.34→1,143.17 / 1,364.95→1,198.80 | 7,943.04→7,165.13 / 8,078.82→7,479.38 |
+| Recover corrupt index | 98.29→88.88 / 98.48→91.65 | 1,323.56→1,161.36 / 1,458.54→1,183.50 | 8,124.20→7,286.55 / 10,763.40→9,096.53 |
+| Explicit cold build | 85.05→62.32 / 88.73→65.19 | 1,085.13→764.99 / 1,124.56→782.00 | 7,046.78→4,833.81 / 7,656.85→5,285.32 |
+
+**[NOTE]** Warm results use 48 pairs. An initial ordinary 74-skill p95
+regression (10.92→21.96 ms) did not repeat. Ordinary p50 and the
+5,000-skill edit time were essentially flat in the final run.
+Timed long prompts were silent in both arms. Separate fresh cases check
+that a long positive prompt still fires and late opt-out and explicit
+skill mentions suppress it. The timed opt-out case has little median
+change; at 5,000 its 12-sample p95 was 7.31→8.96 ms.
+Edits, recovery, and explicit build use nine pairs
+per size (p95 is the sample maximum). Recovery sums hook time until a fresh,
+complete index, excluding status probes; first and ready output matched in
+all paired trials. At 5,000, median recovery took 14→13 prompts for a
+missing index and 15→13 for a corrupt one. One final corrupt-index baseline
+trial needed 19 prompts; its pair finished within 16. In an earlier
+missing-index trial the baseline was still building at the 16-prompt cutoff.
+**[NOTE]** Early-off medians were 1.71, 1.72, and 1.73 ms versus 100× ordinary
+warm goals of 0.034, 0.200, and 0.897 ms. That path omits stdin parsing and
+freshness checks. Baseline profiling at 5,000 measured 52.60 ms for strict
+index loading and 16.10 ms for enumeration. These are measured costs of
+the current process and synchronous-check design on this machine.
+**[NOTE]** A worker independently labeled and froze 119 new prompts before
+either binary was scored. All hook predictions and full `explain` responses
+matched. Among 101 non-ambiguous prompts, each binary gave 54 correct, three
+wrong, no unnecessary suggestions, 14 misses, and 30 correct abstentions.
+Among 18 ambiguous prompts there were 13 accepted suggestions, one accepted
+abstention, and four misses. At the current rank order and with the existing
+guards, even an oracle that knew when to emit the top candidate would still
+miss 10 positives. Seven of the 14 misses had an acceptable top candidate;
+the other seven and all three wrong suggestions require a change in which
+candidate ranks first. That caps gate-only error reduction on the set at 1.7×.
+The right skill was present in the raw top rank for 61 of 71 positives and
+in the top five for 68. The hook got one of seven non-English positives
+right; that subset is too small to generalize across languages.
+The 100× error target would be about 0.17%; even zero errors in 101 independent
+trials would have a one-sided 95% upper bound of about 2.92%. These curated
+labels do not establish live-agent task completion.
+**[NOTE]** A follow-up stops classifying pasted lines once the ranker's
+request prefix is full and the fallback is no longer possible. Compared
+with the preceding optimized candidate, long-hook p50 fell
+25.01→13.12 ms at 74, 41.77→29.89 ms at 1,000, and 113.20→101.79 ms at
+5,000. The scratch prototype matched all 44 full `explain` outputs on
+generated prose, logs, and multilingual prompts. The one-skill edit repeat
+did not reproduce the first 1,000-skill p95 regression.
+The independent review of the bounded extractor found no parity defect;
+the measurement audit reproduced all 76 aggregates in the main raw file.
+The final binary passed 139 Rust tests, 26 differential hook scenarios
+and ten fresh policy, conflict, and long-prompt cases. The cache-upgrade
+case rebuilt the old index once. Windows x86_64 and macOS arm64 cross-checks
+compiled; native runtime verification is a separate release gate.
+Python discovery passed all four shards covering 3,080 discovered tests;
+Chromium passed 193/193. The pure wheel, source distribution, and both Linux
+x86_64 wheels passed packaging checks. A clean manylinux installation
+verified suggestion, repeat suppression, and a new session for both agents.
+Evidence: `~/.local/share/sneck-picker-work/picker-round2-uVH2N5Sp/`.
+## 2026-12-19: Picker latency and benchmark preflight
+
+**[NOTE]** The index checksum reads full eight-byte words directly and still
+zero-pads the final partial word. The checksum algorithm and index layout
+are unchanged. In 44 paired Linux x86_64 musl runs per synthetic catalogue, with
+warm indexes and the runner pinned to one CPU, median hook time fell from
+3.71 to 3.24 ms (74 skills), 31.62 to 22.94 ms (1,000), and 148.73 to
+119.40 ms (5,000). Baseline and candidate had identical hook output across
+26 synthetic edit, policy, repeat and index recovery steps.
+
+**[NOTE]** Rebuilding an index now serializes entries directly into the output
+buffer. At 5,000 synthetic skills, the hook after a one-skill edit took
+171.43 ms median, down from 205.30 ms with the checksum change alone
+(26 paired runs). The checksum and serialization changes alone read old
+indexes without rewriting them.
+
+**[NOTE]** Index validation now recognizes ASCII terms directly and still
+validates non-ASCII terms as UTF-8. Against the preceding optimized build,
+this reduced the 5,000-skill warm median from 72.91 to 65.81 ms in 34 paired
+synthetic runs. The existing source hash rule invalidates older indexes once
+because the semantic validator source changed; the on-disk layout is unchanged.
+The final binary's 44-pair comparison against `bd209159` measured warm
+medians of 3.51→2.89 ms (74 skills), 22.11→14.60 ms (1,000),
+and 101.48→64.25 ms (5,000).
+
+**[NOTE]** A cold explicit build can use up to four workers for independent
+skill reads and scoring, then merges entries in the original order. In nine
+paired 5,000-skill builds, median time fell from 4.14 to 3.46 seconds.
+Prompt hooks and builds with an existing partial index retain the sequential
+path. Output layout and ranking behavior are unchanged.
+
+**[NOTE]** The local launch harness rejects missing follow-up results, passes
+host stdin directly to the hook, and verifies launch task labels and fixture
+cleanliness. A failed or missing picker hook record stops new jobs from
+starting. Running independent checks on separate copies reduced median
+offline preflight time from 10.10 to 6.44 seconds over three paired runs.
+The final offline suite passed all 12 task checks and 39 tests; the live
+launch gate remains open.
 
 ## 2026-12-18: Skill picker local integration
 

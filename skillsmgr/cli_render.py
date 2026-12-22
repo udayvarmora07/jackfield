@@ -217,6 +217,19 @@ def render_codex_listing_text(section: dict | None) -> None:
     render_codex_description_mode_text(section)
     render_codex_explicit_only_text(section)
 
+def render_antigravity_listing_text(section: dict | None) -> None:
+    if not section or section.get("status") == "no_instances":
+        return
+    used = int(section.get("listing_tokens_estimate", 0) or 0)
+    budget = int(section.get("budget_tokens", 0) or 0)
+    if section.get("status") == "over_budget_estimate":
+        print(f"  Antigravity listing: ~{used:,} tokens vs {budget:,} shared budget "
+              "(estimate); custom subagents, workflows and MCP tools not counted")
+    else:
+        print(f"  Antigravity listing: ~{used:,} tokens of a {budget:,} shared budget "
+              "(estimate); custom subagents, workflows and MCP tools not counted, "
+              "so the remainder is unknown")
+
 def render_skills_dir_plugins_text(section: dict | None) -> None:
     """skills#2609."""
     if not section or not section.get("total"):
@@ -294,6 +307,7 @@ def render_hygiene_text(report: dict) -> None:
     render_agents_bridge_text(report.get("agents_bridge"))
     render_codex_config_text(report.get("codex_config"))
     render_codex_listing_text(report.get("codex_listing"))
+    render_antigravity_listing_text(report.get("antigravity_listing"))
     render_skills_dir_plugins_text(report.get("skills_dir_plugins"))
     render_grouped_personal_text(report.get('claude_grouped_folders'))
     render_codex_project_text(report.get('codex_project_config'))
@@ -320,6 +334,64 @@ def render_hygiene_text(report: dict) -> None:
                 f"{_home_display(str(item.get('explanation', 'not observed')))}"
             )
 
+def _render_bundled_skills_text(report: dict) -> None:
+    info = report.get("bundled_skills")
+    if not isinstance(info, dict):
+        return
+    if info.get("state") == "disabled":
+        print("  Codex bundled skills: disabled "
+              "([skills.bundled] enabled = false in the Codex config read)")
+    elif info.get("state") == "enabled":
+        print("  Codex bundled skills: enabled "
+              "([skills.bundled] enabled = true in the Codex config read)")
+    else:
+        print("  Codex bundled skills: unknown "
+              "(a Codex config read is invalid or unreadable)")
+
+
+def _render_configured_skills_text(report: dict) -> None:
+    info = report.get("configured_skills")
+    if not isinstance(info, dict):
+        return
+    shown = 0
+    total = 0
+    for source in info.get("sources") or []:
+        if not isinstance(source, dict):
+            continue
+        label = _display(str(source.get("source") or "config"))
+        if source.get("status") != "ok":
+            print(f"  OpenCode skills config ({label}): {_display(str(source.get('status')))}")
+            continue
+        for entry in source.get("skills") or []:
+            if not isinstance(entry, dict):
+                continue
+            total += 1
+            if shown >= 10:
+                continue
+            shown += 1
+            if entry.get("kind") == "http-catalog":
+                print(f"  OpenCode HTTP catalog ({label}): "
+                      f"{_home_display(str(entry.get('url') or ''))} (not observed; never fetched)")
+            else:
+                print(f"  OpenCode configured skill path ({label}): "
+                      f"{_home_display(str(entry.get('path') or ''))}")
+    if total > shown:
+        print(f"  OpenCode configured skill sources: and {total - shown} more not shown")
+
+
+def _render_config_observations(report: dict) -> None:
+    _render_bundled_skills_text(report)
+    _render_configured_skills_text(report)
+
+
+def _render_skill_checks(checks: list | None) -> None:
+    if not checks:
+        return
+    from .skill_checks import text_lines
+    for line in text_lines(checks):
+        print(_home_display(line))
+
+
 def render_explain(report: dict) -> None:
     print(
         f"effective resolution for consumer {colors.COLORS.green(report['label'])} "
@@ -345,8 +417,62 @@ def render_explain(report: dict) -> None:
             )
     for note in report.get("notes", []):
         print(f"  note: {_home_display(note)}")
+    _render_skill_checks(report.get("checks"))
+    _render_config_observations(report)
     for warning in report.get("warnings", []):
         print(f"  {colors.COLORS.yellow('warning:')} {_home_display(warning)}")
+
+
+def _local_list(value: object) -> list:
+    return value if isinstance(value, list) else []
+
+
+def _render_local_edit_files(files: list, total: object) -> None:
+    for item in files:
+        if isinstance(item, dict):
+            change = _display(str(item.get("change", "edited")))
+            path = _display(str(item.get("path", "-")))
+            print(f"  {change}: {path}")
+    if isinstance(total, int) and total > len(files):
+        print(f"  {total - len(files)} more files not listed")
+
+
+def _render_local_edit_lists(files: list, replaced: list, kept: list,
+                             replaced_total: object) -> None:
+    if not files:
+        for path in replaced:
+            print(f"  replaced: {_display(str(path))}")
+    else:
+        if replaced:
+            print("  replaced by this update: " + ", ".join(_display(str(path)) for path in replaced))
+        if kept:
+            print("  kept by this update: " + ", ".join(_display(str(path)) for path in kept))
+    if isinstance(replaced_total, int) and replaced_total > len(replaced):
+        print(f"  {replaced_total - len(replaced)} more replaced files not listed")
+
+
+def _render_local_edit_snapshot(snapshot: object) -> None:
+    if not isinstance(snapshot, dict) or not snapshot.get("will_be_saved"):
+        return
+    if snapshot.get("where"):
+        print(f"  snapshot: a new folder inside {_display(str(snapshot['where']))}")
+    if snapshot.get("how_to_restore"):
+        print(f"  restore: {_display(str(snapshot['how_to_restore']))}")
+
+
+def _render_local_edits(value: object) -> None:
+    if not isinstance(value, dict):
+        return
+    print(f"local edits: {_display(str(value.get('state', 'unknown')))}")
+    if value.get("sentence"):
+        print(f"  {_display(str(value['sentence']))}")
+    files = _local_list(value.get("files"))
+    replaced = _local_list(value.get("replaced"))
+    kept = _local_list(value.get("kept"))
+    _render_local_edit_files(files, value.get("files_total"))
+    _render_local_edit_lists(files, replaced, kept, value.get("replaced_total"))
+    _render_local_edit_snapshot(value.get("snapshot"))
+
 
 def render_update_preview(result: dict) -> None:
     target = result.get("target") or {}
@@ -364,6 +490,7 @@ def render_update_preview(result: dict) -> None:
     for key in ("added", "removed", "changed", "line_ending_only"):
         values = comparison.get(key) or []
         print(f"{key.replace('_', ' ')}: {', '.join(_display(str(value)) for value in values) or '-'}")
+    _render_local_edits(result.get("local_edits"))
     validation = result.get("validation") or {}
     print(f"validation: {'valid' if validation.get('valid') else 'blocked'}")
     for item in (validation.get("errors") or []) + (validation.get("warnings") or []):

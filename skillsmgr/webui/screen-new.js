@@ -9,11 +9,12 @@ window.Jackfield.register((app) => {
     { title: "Step by step", hint: "A Steps list", icon: "<path d=\"M11 5h10\"/><path d=\"M11 12h10\"/><path d=\"M11 19h10\"/><path d=\"M4 4h1v5\"/><path d=\"M4 9h2\"/><path d=\"M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02\"/>", body: "# {name}\n\n## Steps\n\n1. \n" },
     { title: "Checklist", hint: "Boxes to tick off", icon: "<path d=\"M13 5h8\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/>", body: "# {name}\n\n## Checklist\n\n- [ ] \n" },
   ];
-  const emptyForm = () => ({ name: "", description: "", body: layouts[0].body, template: "", layout: "Blank" });
+  const UNFINISHED = "(Finish this sentence before you save"; // written by rule_sections.build_draft
+  const emptyForm = () => ({ name: "", description: "", body: layouts[0].body, template: "", layout: "Blank", drafted: false });
 
   app.component("jf-new-skill", {
-    props: { agents: Array, scopes: Array, records: Array, template: String, friendly: Function, loading: Boolean, inventoryError: String, refreshInventory: Function, aiOn: Boolean, draftOpen: Boolean },
-    emits: ["created", "ai", "describe", "write"],
+    props: { agents: Array, scopes: Array, records: Array, template: String, friendly: Function, loading: Boolean, inventoryError: String, refreshInventory: Function, aiOn: Boolean, draftOpen: Boolean, handoff: Object },
+    emits: ["created", "ai", "describe", "write", "handoff-taken"],
     data: () => ({ form: emptyForm(), selected: [], baseline: "", templates: [], templateGeneration: 0,
       templateLoading: false, previewGeneration: 0, previewTimer: null, preview: null, previewError: "",
       writing: false, checkingPlaces: false, outcomes: new Map(), removedWarnings: new Map(), submitError: "", placeStatus: "", finished: false,
@@ -43,14 +44,18 @@ window.Jackfield.register((app) => {
           path: this.scopes.find((scope) => scope.id === agent.id)?.path || agent.path }));
       },
       targets() { return this.places.filter((place) => this.selected.includes(place.id) && !place.existing && !place.outcome); },
+      /* {name} is a placeholder in starters and templates. Drafted text is saved as it was written. */
       payload() {
         if (!validName(this.name) || !this.descriptionLength || this.descriptionLength > MAX_DESCRIPTION || this.templateLoading) return null;
-        return { name: this.name, description: this.form.description.trim(), body: this.form.body.replaceAll("{name}", this.name) };
+        return { name: this.name, description: this.form.description.trim(), body: this.form.drafted ? this.form.body : this.form.body.replaceAll("{name}", this.name) };
       },
       payloadKey() { return this.payload ? JSON.stringify(this.payload) : ""; },
-      ready() { return !this.loading && !this.inventoryError && !this.writing && !this.checkingPlaces && !this.pendingStarter && !this.pendingDraft && this.targets.length > 0 && this.preview?.key === this.payloadKey; },
+      /* A drafted section arrives with a description that asks to be finished. Agents would read that text as is. */
+      unfinished() { return this.form.drafted && this.form.description.includes(UNFINISHED); },
+      ready() { return !this.loading && !this.unfinished && !this.inventoryError && !this.writing && !this.checkingPlaces && !this.pendingStarter && !this.pendingDraft && this.targets.length > 0 && this.preview?.key === this.payloadKey; },
       submitLabel() {
         if (this.writing) return "Creating…";
+        if (this.unfinished) return "Finish the description first";
         const count = this.targets.length;
         return count ? "Create in " + count + (count === 1 ? " place" : " places") : "Create";
       },
@@ -72,6 +77,7 @@ window.Jackfield.register((app) => {
       this.baseline = this.draftKey();
       this.$refs.name.focus();
       this.loadTemplates();
+      if (this.handoff) this.takeHandoff();
     },
     beforeUnmount() { this.previewGeneration++; this.templateGeneration++; clearTimeout(this.previewTimer); },
     methods: {
@@ -96,6 +102,12 @@ window.Jackfield.register((app) => {
         this.$emit("write");
         this.$nextTick(() => this.$refs.name.focus());
       },
+      /* A section drafted on Rules to skills arrives in memory; the form is fresh, so it fills at once. */
+      takeHandoff() {
+        const draft = this.handoff;
+        this.$emit("handoff-taken");
+        if (draft && typeof draft.name === "string") this.applyDraft({ name: draft.name, description: draft.description || "", body: draft.body || "" });
+      },
       /* A draft from the AI panel fills this form; typed text is replaced only after a yes. */
       takeDraft(draft) {
         if (this.form.name || this.form.description || this.form.body !== this.starterBody) {
@@ -111,7 +123,7 @@ window.Jackfield.register((app) => {
         this.templateGeneration++;
         this.templateLoading = false;
         this.pendingStarter = this.pendingDraft = null;
-        Object.assign(this.form, { name: draft.name, description: draft.description, body: draft.body, template: "", layout: "" });
+        Object.assign(this.form, { name: draft.name, description: draft.description, body: draft.body, template: "", layout: "", drafted: true });
         this.$nextTick(() => this.$refs.name.focus());
       },
       chooseStarter(starter) {
@@ -139,7 +151,7 @@ window.Jackfield.register((app) => {
         }
         this.templateGeneration++;
         this.templateLoading = false;
-        Object.assign(this.form, { layout: starter.title, template: "", body: starter.body });
+        Object.assign(this.form, { layout: starter.title, template: "", body: starter.body, drafted: false });
         this.starterBody = starter.body;
       },
       async readTemplate(name, setBaseline = false) {
@@ -153,6 +165,7 @@ window.Jackfield.register((app) => {
           const pristine = setBaseline && draft === this.draftKey();
           this.form.template = name;
           this.form.layout = "";
+          this.form.drafted = false;
           this.form.body = stripFrontmatter(result.body || "");
           this.starterBody = this.form.body;
           if (pristine) this.baseline = this.draftKey();

@@ -34,11 +34,16 @@ class DomainSeamOwnershipTests(unittest.TestCase):
         webui = DOMAIN_JS.parent
         scripts = [name for name in re.findall(r'<script src="([^"]+)"', _read(webui / "index.html"))
                    if not name.startswith("static/")]
+        lazy = re.findall(r'"([^"]+\.js)"\s*:',
+                          _read(webui / "lazy.js").split("const SCRIPTS = {", 1)[1].split("};", 1)[0])
         self.assertEqual(scripts[:5], ["preferences.js", "domain.js", "model.js", "state.js", "router.js"])
         self.assertEqual(scripts[-1], "app.js")
-        self.assertEqual(sorted(scripts), sorted(path.name for path in webui.glob("*.js")),
-                         "every script is loaded by index.html, and every loaded script exists")
-        for name in scripts:
+        self.assertIn("lazy.js", scripts)
+        self.assertTrue(lazy, "lazy.js lists the deferred scripts")
+        self.assertFalse(set(scripts) & set(lazy), "a script is either static or deferred, never both")
+        self.assertEqual(sorted(scripts + lazy), sorted(path.name for path in webui.glob("*.js")),
+                         "every script is loaded by index.html or lazy.js, and every listed script exists")
+        for name in scripts + lazy:
             if name != "domain.js":
                 self.assertNotRegex(_read(webui / name), r"\bfetch\s*\(", name)
 

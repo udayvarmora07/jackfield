@@ -7,6 +7,7 @@ import os
 import re
 import stat
 from pathlib import Path
+from typing import Any, cast
 
 from . import agents, file_reads, loader, native_state, paths
 from .errors import SkillNotFound
@@ -206,7 +207,8 @@ def _codex_listing_status(listed: list, total: int, budget_tokens: int | None,
         return "unknown"
     if not listed:
         return "no_instances"
-    return "over_budget_estimate" if total > budget_tokens else "within_budget"
+    # A None budget returned "unknown" above.
+    return "over_budget_estimate" if total > cast(int, budget_tokens) else "within_budget"
 
 
 def _codex_tokens_to_free(total: int, budget_tokens: int | None, status: str) -> int | None:
@@ -513,7 +515,7 @@ def _codex_display_path(path: Path | None, fallback: str, prefix: str) -> str:
 def _codex_plugin_source(codex_home: Path | None, config: dict,
                          home_prefix: str) -> tuple[list[dict], dict]:
     cache = codex_home / "plugins" / "cache" if codex_home else None
-    info = {"id": "plugins", "kind": "folder",
+    info: dict[str, Any] = {"id": "plugins", "kind": "folder",
             "path": _codex_display_path(cache, "~/.codex/plugins/cache", home_prefix),
             "state": "observed", "enabled_plugins": 0, "disabled_plugins": 0}
     if (codex_home is None or config.get("status") not in ("ok", "missing")

@@ -32,8 +32,12 @@ from .review_artifacts import (
 )
 from .source_lock import (
     SourceLockError,
+    activation_toggled_hash,
     commit_local_update,
+    local_file_changes,
     local_manifest,
+    lock_file_hashes,
+    read_source_lock,
     review_local_update,
     source_identity,
 )
@@ -199,6 +203,7 @@ def _copy_public_preview(record: dict, *, status: str | None = None) -> dict:
         "rollback_from_snapshot": record.get("rollback_from_snapshot"),
         "source_review": copy.deepcopy(record.get("source_review", {})),
         "source_lock_preview": preview,
+        "local_edits": copy.deepcopy(preview.get("local_edits")),
     }
     if record.get("committed_at"):
         result["committed_at"] = record["committed_at"]
@@ -466,6 +471,7 @@ def _prepare_from_source(
                 "warnings": source_review.get("validation", {}).get("warnings", []),
             }
         source_review = _with_external_evidence(source_review, staged, external_scan)
+        source_review = _with_local_edits(source_review, data_dir, target, review_id)
         review_state = source_review.get("review_state")
         if review_state != "review-required" or not source_review.get("review_id"):
             result = _unpersisted_preview(source_review, target, source_record, target["disabled"])
@@ -642,6 +648,288 @@ def _snapshot_entries(data_dir: Path, target: dict) -> list[dict]:
     return sorted(entries, key=lambda item: (item["created_at"] or "", item["snapshot_id"]), reverse=True)
 
 
+_LOCAL_EDIT_LIST = 50
+_LOCAL_EDITS_CLEAN = "This copy matches the version you installed."
+_LOCAL_EDITS_UNKNOWN = (
+    "Sneck has no record of the version you installed, so it can’t tell your edits apart."
+)
+_LOCAL_EDITS_UNREADABLE = (
+    "Sneck can’t read the record of the version you installed, so it can’t tell your edits apart."
+)
+_LOCAL_EDITS_UNCERTAIN = (
+    "You changed this skill after installing it, but Sneck can’t tell which files. "
+    "These files will be replaced:"
+)
+_LOCAL_EDITS_RESTORE = "After the update, use Earlier versions for this copy to restore it."
+_LOCAL_EDITS_RULE = (
+    "A timestamped copy folder is created inside this folder when the update is applied."
+)
+
+
+def _snapshot_display_path(data: Path, target: dict, review_id: str | None) -> str:
+    try:
+        validate_skill_name(target["name"])
+        scope = target["scope"]
+        if not isinstance(scope, str) or not _SCOPE_ID_RE.fullmatch(scope):
+            return ""
+        path = data / "source-update-snapshots" / scope / target["name"] / _path_digest(target)
+        if isinstance(review_id, str) and review_id:
+            path = path / review_id
+    except (KeyError, TypeError, ValueError):
+        return ""
+    from .cli_output import home_display
+    return home_display(str(path))
+
+
+def _local_snapshot_block(data: Path, target: dict, review_id: str | None,
+                          will_be_saved: bool) -> dict:
+    return {
+        "will_be_saved": bool(will_be_saved),
+        "where": _snapshot_display_path(data, target, review_id),
+        "how_to_restore": _LOCAL_EDITS_RESTORE,
+        "rule": _LOCAL_EDITS_RULE,
+    }
+
+
+def _local_edit_sentence(changes: list[dict], replaced_total: int, removed_total: int = 0,
+                         kept_total: int = 0) -> str:
+    total = len(changes)
+    line_ending_only = sum(1 for item in changes if item.get("line_ending_only"))
+    edited = total - line_ending_only
+    if edited == 0 and line_ending_only:
+        lead = (
+            f"Only line endings changed in {line_ending_only} "
+            f"{'file' if line_ending_only == 1 else 'files'} after installing."
+        )
+    elif line_ending_only:
+        lead = (
+            f"You edited {edited} {'file' if edited == 1 else 'files'} after installing, "
+            f"and line endings changed in {line_ending_only} "
+            f"{'file' if line_ending_only == 1 else 'files'}."
+        )
+    else:
+        lead = f"You edited {total} {'file' if total == 1 else 'files'} after installing."
+    if replaced_total == total:
+        tail = _all_replaced_tail(total, removed_total)
+    elif replaced_total == 0:
+        if kept_total == total:
+            tail = "This update keeps it." if total == 1 else "This update keeps them."
+        else:
+            tail = _none_replaced_with_deleted_tail(total, kept_total)
+    else:
+        tail = _mixed_replaced_tail(total, replaced_total, removed_total, kept_total)
+    return f"{lead} {tail}"
+
+
+def _all_replaced_tail(total: int, removed_total: int) -> str:
+    if removed_total == 0:
+        return "This update replaces it." if total == 1 else "This update replaces them."
+    if removed_total == total:
+        return "This update removes it." if total == 1 else "This update removes them."
+    return f"This update replaces {total - removed_total} of them and removes {removed_total}."
+
+
+def _none_replaced_with_deleted_tail(total: int, kept_total: int) -> str:
+    if kept_total == 0:
+        return "This update leaves it deleted." if total == 1 else "This update leaves them deleted."
+    return f"This update keeps {kept_total} of them and leaves {total - kept_total} deleted."
+
+
+def _join_clause_words(parts: list[str]) -> str:
+    if len(parts) == 1:
+        return parts[0]
+    if len(parts) == 2:
+        return parts[0] + " and " + parts[1]
+    return ", ".join(parts[:-1]) + ", and " + parts[-1]
+
+
+def _mixed_replaced_tail(total: int, replaced_total: int, removed_total: int,
+                         kept_total: int) -> str:
+    written = replaced_total - removed_total
+    still_deleted = total - replaced_total - kept_total
+    if removed_total == 0 and still_deleted == 0:
+        return f"This update replaces {replaced_total} of them and keeps the rest."
+    parts: list[str] = []
+    if written:
+        parts.append(f"replaces {written} of them")
+    if removed_total:
+        parts.append(f"removes {removed_total}" if parts else f"removes {removed_total} of them")
+    if kept_total:
+        parts.append(f"keeps {kept_total}" if parts else f"keeps {kept_total} of them")
+    if still_deleted:
+        parts.append(f"leaves {still_deleted} deleted")
+    return "This update " + _join_clause_words(parts) + "."
+
+
+def _snapshot_baseline_changes(data: Path, target: dict, content_hash: str,
+                               current_manifest: dict) -> list[dict] | None:
+    try:
+        scope = target["scope"]
+        validate_skill_name(target["name"])
+        if not isinstance(scope, str) or not _SCOPE_ID_RE.fullmatch(scope):
+            return None
+        base = data / "source-update-snapshots" / scope / target["name"] / _path_digest(target)
+        if not base.is_dir() or base.is_symlink():
+            return None
+        entries = _snapshot_entries(data, target)
+    except (OSError, KeyError, SourceUpdateError, TypeError, ValueError):
+        return None
+    for entry in entries:
+        if entry.get("readable") is not True or entry.get("tree_hash") != content_hash:
+            continue
+        try:
+            folder = _snapshot_folder(data, target, entry["snapshot_id"])
+            manifest = local_manifest(folder)
+        except (OSError, SourceLockError, SourceUpdateError, ValueError):
+            continue
+        if manifest["sha256"] != content_hash:
+            continue
+        changes = local_file_changes(current_manifest, lock_file_hashes(manifest))
+        if changes is not None:
+            return changes
+    return None
+
+
+def _comparison_paths(comparison: dict) -> tuple[dict[str, str], list[str], list[str]]:
+    changed = [item for item in comparison.get("changed_files", []) if isinstance(item, dict)]
+    statuses = {
+        str(item["path"]): str(item.get("status", ""))
+        for item in changed
+        if isinstance(item.get("path"), str)
+    }
+    replaced = [path for path, status in statuses.items()
+                if status in ("changed", "removed")]
+    removed = [path for path, status in statuses.items() if status == "removed"]
+    return statuses, replaced, removed
+
+
+def _local_edits_unknown(replaced: list[str], removed: list[str], snapshot: dict,
+                         unreadable: bool) -> dict:
+    return {
+        "state": "unknown",
+        "files": [],
+        "files_total": 0,
+        "replaced": replaced[:_LOCAL_EDIT_LIST],
+        "replaced_total": len(replaced),
+        "removed": removed[:_LOCAL_EDIT_LIST],
+        "kept": [],
+        "sentence": _LOCAL_EDITS_UNREADABLE if unreadable else _LOCAL_EDITS_UNKNOWN,
+        "snapshot": snapshot,
+    }
+
+
+def _local_edits_clean(snapshot: dict) -> dict:
+    return {
+        "state": "clean",
+        "files": [],
+        "files_total": 0,
+        "replaced": [],
+        "replaced_total": 0,
+        "removed": [],
+        "kept": [],
+        "sentence": _LOCAL_EDITS_CLEAN,
+        "snapshot": snapshot,
+    }
+
+
+def _removed_paths(paths: list[str], statuses: dict[str, str]) -> list[str]:
+    return [path for path in paths if statuses.get(path) == "removed"]
+
+
+def _local_edit_is_kept(item: dict, statuses: dict[str, str]) -> bool:
+    return item["path"] not in statuses and item["change"] != "deleted"
+
+
+def _local_edits_edited(changes: list[dict], statuses: dict[str, str], snapshot: dict) -> dict:
+    replaced_paths = [item["path"] for item in changes if item["path"] in statuses]
+    removed_paths = _removed_paths(replaced_paths, statuses)
+    kept_paths = [item["path"] for item in changes if _local_edit_is_kept(item, statuses)]
+    return {
+        "state": "edited",
+        "files": [
+            {"path": item["path"], "change": item["change"]}
+            for item in changes[:_LOCAL_EDIT_LIST]
+        ],
+        "files_total": len(changes),
+        "replaced": replaced_paths[:_LOCAL_EDIT_LIST],
+        "replaced_total": len(replaced_paths),
+        "removed": removed_paths[:_LOCAL_EDIT_LIST],
+        "kept": kept_paths[:_LOCAL_EDIT_LIST],
+        "sentence": _local_edit_sentence(
+            changes, len(replaced_paths), len(removed_paths), len(kept_paths)
+        ),
+        "snapshot": snapshot,
+    }
+
+
+def _local_edits_unmapped(replaced: list[str], removed: list[str], snapshot: dict) -> dict:
+    return {
+        "state": "edited",
+        "files": [],
+        "files_total": 0,
+        "replaced": replaced[:_LOCAL_EDIT_LIST],
+        "replaced_total": len(replaced),
+        "removed": removed[:_LOCAL_EDIT_LIST],
+        "kept": [],
+        "sentence": _LOCAL_EDITS_UNCERTAIN,
+        "snapshot": snapshot,
+    }
+
+
+def _lock_matches_current(current_manifest: dict, lock: dict) -> bool:
+    if current_manifest["sha256"] == lock.get("content_hash"):
+        return True
+    return activation_toggled_hash(current_manifest) == lock.get("content_hash")
+
+
+def _file_hashes_changes(current_manifest: dict, lock: dict) -> list[dict] | None:
+    file_hashes = lock.get("file_hashes")
+    if isinstance(file_hashes, dict):
+        return local_file_changes(current_manifest, file_hashes)
+    return None
+
+
+def _local_edits_evidence(data: Path, target: dict, current: Path, preview: dict,
+                          review_id: str | None) -> dict | None:
+    comparison = preview.get("comparison")
+    if not isinstance(comparison, dict):
+        return None
+    try:
+        current_manifest = local_manifest(current)
+    except SourceLockError:
+        return None
+    statuses, replaced_by_update, removed_by_update = _comparison_paths(comparison)
+    will_be_saved = preview.get("review_state") == "review-required" and bool(statuses)
+    snapshot = _local_snapshot_block(data, target, review_id, will_be_saved)
+    lock = None
+    lock_unreadable = False
+    try:
+        lock = read_source_lock(current)
+    except SourceLockError:
+        lock_unreadable = True
+    if lock is None:
+        return _local_edits_unknown(
+            replaced_by_update, removed_by_update, snapshot, lock_unreadable
+        )
+    if _lock_matches_current(current_manifest, lock):
+        return _local_edits_clean(snapshot)
+    changes = _file_hashes_changes(current_manifest, lock)
+    if changes is None:
+        changes = _snapshot_baseline_changes(data, target, lock["content_hash"], current_manifest)
+    if not changes:  # no baseline, or one that contradicts the recorded hash
+        return _local_edits_unmapped(replaced_by_update, removed_by_update, snapshot)
+    return _local_edits_edited(changes, statuses, snapshot)
+
+
+def _with_local_edits(preview: dict, data: Path, target: dict, review_id: str | None) -> dict:
+    if not isinstance(preview, dict):
+        return preview
+    evidence = _local_edits_evidence(data, target, Path(target["physical_path"]), preview, review_id)
+    if evidence is not None:
+        preview["local_edits"] = evidence
+    return preview
+
+
 def _active_rollback_ids(data_dir: Path, target: dict) -> set[str]:
     root = _root(data_dir, "source-update-reviews")
     protected: set = set()
@@ -757,6 +1045,15 @@ def _commit_error(exc: SourceLockError, current: Path, candidate: Path, record: 
     return SourceUpdateError("commit-failed", "reviewed update could not be applied")
 
 
+def _attach_commit_local_edits(response: dict, record: dict) -> None:
+    preview = record.get("preview")
+    if not isinstance(preview, dict):
+        return
+    local_edits = preview.get("local_edits")
+    if isinstance(local_edits, dict):
+        response["local_edits"] = copy.deepcopy(local_edits)
+
+
 def _commit_response(record: dict, target: dict, result: dict, warning: str | None = None) -> dict:
     response = {
         "committed": True,
@@ -767,6 +1064,7 @@ def _commit_response(record: dict, target: dict, result: dict, warning: str | No
         "source_lock": result.get("source_lock"),
         "rollback_available": True,
     }
+    _attach_commit_local_edits(response, record)
     if warning:
         response.update({"result": "committed_with_warning", "code": "committed-with-warning", "warning": warning})
     return response

@@ -34,6 +34,7 @@ MAX_SOURCE_LOCK_BYTES = 32 * 1024
 #: Tuples, not sets: a damaged file can hold an unhashable value here.
 _SOURCE_KINDS = ("local", "git", "archive", "registry")
 _SOURCE_STATES = ("local-only", "known-verified", "known-unverified")
+_PRIMARY_DOCUMENTS = ("SKILL.md", "SKILL.md.disabled")
 
 
 class SourceLockError(ValueError):
@@ -198,6 +199,73 @@ def _lock_target(value: object) -> dict:
     return target
 
 
+def _is_canonical_lock_path(path: object) -> bool:
+    if not isinstance(path, str) or not path or len(path) > 4096:
+        return False
+    if path.startswith("/") or "\\" in path or "\x00" in path:
+        return False
+    parts = path.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        return False
+    if len(parts) > MAX_SOURCE_PATH_DEPTH:
+        return False
+    return not any(part in MANAGER_SIDECARS for part in parts)
+
+
+def _clean_file_hash_map(value: object, allowed: dict | None = None) -> dict | None:
+    if not isinstance(value, dict):
+        return None
+    clean: dict[str, str] = {}
+    for path, digest in value.items():
+        if allowed is not None and path not in allowed:
+            return None
+        if not _is_canonical_lock_path(path) or not is_sha256_hex(digest):
+            return None
+        clean[path] = digest.lower()
+    return clean
+
+
+def _validate_file_hashes(value: object) -> dict | None:
+    """Return a clean per-file map, or ``None`` for an older/damaged map."""
+    if not isinstance(value, dict) or value.get("version") != 1:
+        return None
+    if set(value) - {"version", "files", "line_endings", "digest"}:
+        return None
+    files = value.get("files")
+    if not isinstance(files, dict) or not files:
+        return None
+    clean_files = _clean_file_hash_map(files)
+    if clean_files is None:
+        return None
+    line_endings = value.get("line_endings", {})
+    if not isinstance(line_endings, dict):
+        return None
+    clean_line_endings = _clean_file_hash_map(line_endings, clean_files)
+    if clean_line_endings is None:
+        return None
+    expected = _file_hash_map_digest(clean_files, clean_line_endings)
+    if value.get("digest") != expected:
+        return None
+    result = {"version": 1, "files": clean_files, "digest": expected}
+    if clean_line_endings:
+        result["line_endings"] = clean_line_endings
+    return result
+
+
+def _file_hash_map_digest(files: dict, line_endings: dict) -> str:
+    payload = {"version": 1, "files": files}
+    if line_endings:
+        payload["line_endings"] = line_endings
+    return hashlib.sha256(_json_bytes(payload)).hexdigest()
+
+
+def _attach_file_hashes(result: dict, value: dict) -> None:
+    if "file_hashes" in value:
+        file_hashes = _validate_file_hashes(value["file_hashes"])
+        if file_hashes is not None:
+            result["file_hashes"] = file_hashes
+
+
 def _validate_lock(value: object) -> dict:
     if not isinstance(value, dict) or value.get("version") != 1:
         raise SourceLockError("source-lock must be a version-1 object")
@@ -225,11 +293,13 @@ def _validate_lock(value: object) -> dict:
         if not isinstance(review_id, str) or not review_id or len(review_id) > 128:
             raise SourceLockError("source-lock review_id is invalid")
         result["review_id"] = review_id
+    _attach_file_hashes(result, value)
     return result
 
 
 def source_lock_record(source: dict, content_hash: str, target: dict, *,
-                       state: str = "local-only", review_id: str | None = None) -> dict:
+                       state: str = "local-only", review_id: str | None = None,
+                       file_hashes: dict | None = None) -> dict:
     value = {
         "version": 1,
         "source": source,
@@ -240,7 +310,146 @@ def source_lock_record(source: dict, content_hash: str, target: dict, *,
     }
     if review_id is not None:
         value["review_id"] = review_id
+    _attach_record_file_hashes(value, file_hashes)
     return _validate_lock(value)
+
+
+def _attach_record_file_hashes(value: dict, file_hashes: dict | None) -> None:
+    if file_hashes is not None:
+        value["file_hashes"] = file_hashes
+
+
+def lock_file_hashes(manifest: dict) -> dict:
+    """Per-file hashes for a lock record, including LF-normalized text hashes."""
+    files: dict[str, str] = {}
+    line_endings: dict[str, str] = {}
+    for item in manifest.get("files", []):
+        path = item["path"]
+        digest = item["sha256"]
+        files[path] = digest
+        normalized = _line_ending_hash(item.get("_raw"))
+        if normalized is not None:
+            if normalized != digest:
+                line_endings[path] = normalized
+    ordered_files = dict(sorted(files.items()))
+    ordered_line_endings = dict(sorted(line_endings.items()))
+    result = {
+        "version": 1,
+        "files": ordered_files,
+        "digest": _file_hash_map_digest(ordered_files, ordered_line_endings),
+    }
+    if ordered_line_endings:
+        result["line_endings"] = ordered_line_endings
+    return result
+
+
+def _lock_with_file_hashes(lock: dict, file_hashes: dict) -> dict:
+    """Add the per-file map only while released versions can still read the file.
+
+    They refuse a source lock over 32 KiB. A larger skill keeps the lock without
+    the map; the matching snapshot then names the edited files.
+    """
+    candidate = _validate_lock({**lock, "file_hashes": file_hashes})
+    return candidate if len(_json_bytes(candidate)) + 1 <= MAX_SOURCE_LOCK_BYTES else lock
+
+
+def _single_primary_document(paths) -> str | None:
+    present = [name for name in _PRIMARY_DOCUMENTS if name in paths]
+    return present[0] if len(present) == 1 else None
+
+
+def _canonical_file_key(path: str, primary: str | None) -> str:
+    return "SKILL.md" if primary is not None and path == primary else path
+
+
+def _line_ending_hash(raw: object) -> str | None:
+    if not isinstance(raw, bytes) or _looks_binary(raw):
+        return None
+    return hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _is_line_ending_only(current_norm: str | None, baseline_norm: str) -> bool:
+    return current_norm is not None and current_norm == baseline_norm
+
+
+def _canonical_baseline_files(baseline: dict) -> tuple[dict, dict]:
+    baseline_files = baseline.get("files", {})
+    baseline_line_endings = baseline.get("line_endings", {})
+    primary = _single_primary_document(baseline_files)
+    files: dict[str, tuple[str, str]] = {}
+    line_endings: dict[str, str] = {}
+    for path, digest in baseline_files.items():
+        key = _canonical_file_key(path, primary)
+        files[key] = (path, digest)
+        if isinstance(baseline_line_endings, dict) and path in baseline_line_endings:
+            line_endings[key] = baseline_line_endings[path]
+    return files, line_endings
+
+
+def local_file_changes(current_manifest: dict, baseline: dict) -> list[dict]:
+    """Changes from an installed baseline map to the current tree, sorted by path."""
+    baseline_files, baseline_line_endings = _canonical_baseline_files(baseline)
+    current_items = current_manifest.get("files", [])
+    current_primary = _single_primary_document([item["path"] for item in current_items])
+    current_files: dict[str, tuple[str, str]] = {}
+    current_line_endings: dict[str, str | None] = {}
+    for item in current_items:
+        path = item["path"]
+        key = _canonical_file_key(path, current_primary)
+        current_files[key] = (path, item["sha256"])
+        current_line_endings[key] = _line_ending_hash(item.get("_raw"))
+    changes = []
+    for path in sorted(set(current_files) | set(baseline_files)):
+        if path not in baseline_files:
+            changes.append({
+                "path": current_files[path][0], "change": "added", "line_ending_only": False,
+            })
+            continue
+        if path not in current_files:
+            changes.append({
+                "path": baseline_files[path][0], "change": "deleted", "line_ending_only": False,
+            })
+            continue
+        before = baseline_files[path][1]
+        after = current_files[path][1]
+        if before == after:
+            continue
+        changes.append({
+            "path": current_files[path][0],
+            "change": "edited",
+            "line_ending_only": _is_line_ending_only(
+                current_line_endings[path], baseline_line_endings.get(path, before)
+            ),
+        })
+    changes.sort(key=_change_sort_key)
+    return changes
+
+
+def _change_sort_key(item: dict) -> str:
+    return str(item["path"])
+
+
+def activation_toggled_hash(manifest: dict) -> str | None:
+    """Tree hash with the single primary document renamed to its other state."""
+    items = manifest.get("files", [])
+    primary = _single_primary_document({item["path"] for item in items})
+    if primary is None:
+        return None
+    other = "SKILL.md.disabled" if primary == "SKILL.md" else "SKILL.md"
+    entries = []
+    for item in items:
+        raw = item.get("_raw")
+        if not isinstance(raw, bytes):
+            return None
+        path = other if item["path"] == primary else item["path"]
+        entries.append((path, raw))
+    digest = hashlib.sha256()
+    for path, raw in sorted(entries, key=lambda pair: tuple(pair[0].split("/"))):
+        encoded = path.encode("utf-8")
+        digest.update(len(encoded).to_bytes(8, "big"))
+        digest.update(encoded)
+        digest.update(raw)
+    return digest.hexdigest()
 
 
 def _read_source_lock_bytes(root: Path) -> tuple[dict | None, bytes]:
@@ -601,6 +810,15 @@ def _copy_tree_without_manager_sidecars(source: Path, destination: Path) -> None
         raise SourceLockError(f"could not stage source tree: {exc}") from exc
 
 
+def _unique_snapshot_destination(snapshot_root: Path, base_id: str) -> Path:
+    destination = snapshot_root / base_id
+    suffix = 1
+    while os.path.lexists(destination):
+        destination = snapshot_root / f"{base_id}-{suffix:03d}"
+        suffix += 1
+    return destination
+
+
 def _snapshot_tree(source: Path, snapshot_root: Path) -> Path:
     source_resolved = source.resolve()
     snapshot_root = snapshot_root.expanduser()
@@ -609,8 +827,9 @@ def _snapshot_tree(source: Path, snapshot_root: Path) -> Path:
         os.chmod(snapshot_root, 0o700)
         if snapshot_root.resolve() == source_resolved or source_resolved.is_relative_to(snapshot_root.resolve()):
             raise SourceLockError("snapshot root cannot contain the managed skill")
-        snapshot_id = f"{now_iso().replace(':', '').replace('-', '')}-{hashlib.sha256(str(source_resolved).encode()).hexdigest()[:12]}"
-        destination = snapshot_root / snapshot_id
+        base_id = f"{now_iso().replace(':', '').replace('-', '')}-{hashlib.sha256(str(source_resolved).encode()).hexdigest()[:12]}"
+        destination = _unique_snapshot_destination(snapshot_root, base_id)
+        snapshot_id = destination.name
         temporary = Path(tempfile.mkdtemp(prefix=f".{snapshot_id}-", dir=snapshot_root))
         try:
             local_manifest(source)
@@ -727,8 +946,11 @@ def _stage_update_lock(staged_root: Path, current: Path, fresh: dict, source, re
         return None
     lock_source = source or fresh['source']
     state = 'known-verified' if isinstance(lock_source, dict) and lock_source.get('digest') else 'known-unverified'
-    lock = source_lock_record(lock_source, fresh['candidate_hash'], fresh['target'],
-                              state=state, review_id=review['review_id'])
+    staged_manifest = local_manifest(staged_root)
+    lock = _lock_with_file_hashes(
+        source_lock_record(lock_source, fresh['candidate_hash'], fresh['target'],
+                           state=state, review_id=review['review_id']),
+        lock_file_hashes(staged_manifest))
     write_source_lock(staged_root, lock)
     return lock
 
@@ -831,9 +1053,10 @@ def restore_source_snapshot(current: str | Path, snapshot: str | Path, *, approv
 
 
 __all__ = [
-    "MAX_SOURCE_FILES", "MAX_TOTAL_DIFF_LINES", "SOURCE_LOCK_FILENAME", "SourceLockError",
-    "commit_local_update",
-    "local_manifest", "preview_local_update", "read_source_lock", "restore_source_snapshot",
+    "MAX_SOURCE_FILES", "MAX_TOTAL_DIFF_LINES",
+    "SOURCE_LOCK_FILENAME", "SourceLockError",
+    "activation_toggled_hash", "commit_local_update", "local_file_changes", "local_manifest", "lock_file_hashes",
+    "preview_local_update", "read_source_lock", "restore_source_snapshot",
     "review_local_update", "source_identity", "source_lock_record", "source_lock_status",
     "write_source_lock",
 ]

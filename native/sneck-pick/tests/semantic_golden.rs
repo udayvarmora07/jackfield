@@ -100,6 +100,13 @@ fn golden_cases_match() {
             .collect();
         let file_bytes = sneck_pick::index::build_file(&entries, true).expect("index file");
         let index = sneck_pick::index::IndexFile::load_from_bytes(file_bytes).expect("parse index");
+        for (i, blob) in blobs.iter().enumerate() {
+            assert_eq!(
+                index.payload(i),
+                blob.as_deref(),
+                "{id}: canonical payload round trip"
+            );
+        }
         let payloads: Vec<&[u8]> = index
             .entries()
             .iter()
@@ -110,6 +117,41 @@ fn golden_cases_match() {
 
         let ranked =
             rank_lazy_with_deadline(model, &payloads, &names, &prompt, None).expect("rank");
+        let compact_payloads: Vec<&[u8]> = index
+            .enabled_entries()
+            .into_iter()
+            .map(|i| index.compact_payload(i).expect("compact row"))
+            .collect();
+        let compact_ranked = sneck_pick::semantic::rank_compact_with_deadline(
+            model,
+            index.dictionary(),
+            &compact_payloads,
+            &names,
+            &prompt,
+            None,
+        )
+        .expect("compact rank");
+        assert_eq!(ranked.len(), compact_ranked.len(), "{id}: compact length");
+        for (a, b) in ranked.iter().zip(&compact_ranked) {
+            assert_eq!(a.skill_id, b.skill_id, "{id}: compact order");
+            assert_eq!(a.score.to_bits(), b.score.to_bits(), "{id}: compact score");
+            assert_eq!(
+                a.bm25_combo.to_bits(),
+                b.bm25_combo.to_bits(),
+                "{id}: compact combo"
+            );
+            assert_eq!(
+                a.bm25_desc.to_bits(),
+                b.bm25_desc.to_bits(),
+                "{id}: compact desc"
+            );
+            assert_eq!(
+                a.cosine.to_bits(),
+                b.cosine.to_bits(),
+                "{id}: compact cosine"
+            );
+            assert_eq!(a.fire.to_bits(), b.fire.to_bits(), "{id}: compact fire");
+        }
         let expected_ranked = as_array(field(expected, "ranked"));
         assert_eq!(
             ranked.len().min(expected_ranked.len()),

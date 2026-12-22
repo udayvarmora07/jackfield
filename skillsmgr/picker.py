@@ -18,7 +18,7 @@ import re
 import secrets
 import shlex
 import stat
-import subprocess
+import subprocess  # nosec B404 - list argv only; the one shell probe quotes every part.
 import sys
 import sysconfig
 import tempfile
@@ -44,8 +44,8 @@ from .file_reads import (
     read_regular_file_with_stat,
 )
 from .path_safety import is_link, mkdir_private
+from .picker_agents import AGENTS
 
-AGENTS = ("claude-code", "codex")
 PROGRAM_MISSING = "This install has no picker program for this system."
 VERSION_TIMEOUT = 2.0
 EXPLAIN_TIMEOUT = 5.0
@@ -126,7 +126,7 @@ def _run_version(path):
     try:
         if not path or not os.path.isfile(path):
             return None
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - picker binary path, fixed argv, no shell.
             [os.fspath(path), "--version"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -400,7 +400,7 @@ def _is_sneck_name(path_text: str) -> bool:
 
 def _shell_words(text: str):
     words = []
-    buffer = []
+    buffer: list[str] = []
     quote = None
     for char in text:
         if quote:
@@ -1503,7 +1503,7 @@ def _valid_build_result(value) -> bool:
 
 def _build_index(copy_path: Path, agent, data_dir: Path) -> dict:
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - Sneck's own picker copy, fixed argv, no shell.
             [os.fspath(copy_path), "build", "--agent", agent, "--data", str(data_dir)],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=BUILD_TIMEOUT,
         )
@@ -1678,7 +1678,7 @@ def _settings_reference_copy(agent, windows, target_key: str) -> bool:
 
 
 def _codex_config_references_copy(windows, target_key: str) -> bool:
-    warnings = []
+    warnings: list[str] = []
     entries = _codex_toml_entries(windows, warnings)
     if warnings:
         return True
@@ -1776,7 +1776,7 @@ def _read_receipt(entry):
 
 
 def _load_receipts(folder: Path):
-    result = []
+    result: list[tuple[Path, dict]] = []
     if is_link(folder) or not folder.is_dir():
         return result
     try:
@@ -1986,7 +1986,7 @@ def _merge_managed_values(target: dict, source: dict) -> None:
 
 
 def _read_claude_managed_settings(windows=None) -> dict:
-    merged = {}
+    merged: dict = {}
     for path in _claude_managed_paths(windows):
         try:
             raw = read_regular_file(path, native.MAX_CONFIG_BYTES)
@@ -2359,7 +2359,7 @@ def _index_info(binary, agent, data_dir) -> dict:
     if binary is None:
         return failed("picker program is unavailable")
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - Sneck's own picker binary, fixed argv, no shell.
             [os.fspath(binary), "index-info", "--agent", agent, "--data", str(data_dir)],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             timeout=INDEX_INFO_TIMEOUT,
@@ -2560,7 +2560,8 @@ def _codex_trust_status(entries, windows):
 
 def _hook_timeout(entry) -> float:
     value = entry.get("timeout") if isinstance(entry, dict) else None
-    if type(value) in (int, float) and 0 < value <= 30:
+    # ``type`` keeps bools out; ``isinstance`` lets mypy see a number.
+    if isinstance(value, (int, float)) and type(value) in (int, float) and 0 < value <= 30:
         return float(value)
     return float(HOOK_TIMEOUT)
 
@@ -2630,7 +2631,7 @@ def _run_probe(agent, record, payload, temp_data, windows):
     if argv is None:
         return _probe(True, False, None, "invalid", reason)
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - _probe_argv: absolute hook path; Codex's shell form is shlex-quoted.
             argv, input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             timeout=_hook_timeout(record.get("entry")),
         )
@@ -2756,7 +2757,7 @@ def _duplicate_entries(entries):
 
 def _agent_status(agent, data_dir: Path, windows, index_binary) -> dict:
     path = settings_path(agent, windows)
-    warnings = []
+    warnings: list[str] = []
     config = _status_user_config(path, warnings)
     entries = _collect_entries(agent, windows, warnings)
     configured, trusted = _select_configured(entries, agent, data_dir, windows)
@@ -2847,6 +2848,7 @@ def status_picker(data_dir, agent=None, *, windows=None) -> dict:
         copy_relation = _compare_versions(copy_version, source_version)
     else:
         copy_relation = "unknown"
+    index_binary: str | None
     if copy_version is not None:
         index_binary = str(copy_path)
     else:
@@ -2952,7 +2954,7 @@ def _parse_explain_output(raw):
 
 def _explain(binary, agent, data_dir, prompt):
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - Sneck's own picker binary, fixed argv, no shell.
             [os.fspath(binary), "explain", "--agent", agent, "--data", str(data_dir)],
             input=prompt.encode("utf-8"),
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=EXPLAIN_TIMEOUT,

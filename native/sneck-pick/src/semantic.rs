@@ -83,7 +83,7 @@ const BLOB_VERSION: u32 = 2;
 pub const BLOB_HEADER_LEN: usize = 288;
 const MAX_VOCAB: usize = 1_000_000;
 const MAX_REF_TERMS: usize = 10_000_000;
-const MAX_DIM: usize = 4096;
+pub(crate) const MAX_DIM: usize = 4096;
 const FNV_OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01B3;
 
@@ -595,6 +595,9 @@ fn push_folded(out: &mut String, ch: char) {
 /// those generated in `semantic/tables.rs`.
 #[must_use]
 pub fn fold_text(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
     for (i, &ch) in chars.iter().enumerate() {
@@ -714,33 +717,31 @@ pub fn stem_token(word: &str) -> String {
 pub fn word_tokens(text: &str) -> Vec<String> {
     let folded = fold_text(text);
     let mut out: Vec<String> = Vec::new();
-    let mut current = String::new();
-    let flush = |current: &mut String, out: &mut Vec<String>| {
-        if current.is_empty() {
-            return;
-        }
-        let token = std::mem::take(current);
-        if !is_stopword(&token) {
-            out.push(stem_token(&token));
+    let push_word = |token: &str, out: &mut Vec<String>| {
+        if !is_stopword(token) {
+            out.push(stem_token(token));
         }
     };
-    for ch in folded.chars() {
+    let mut word_start = None;
+    for (offset, ch) in folded.char_indices() {
         if ch.is_ascii_lowercase()
             || ch.is_ascii_digit()
-            || ((ch == '+' || ch == '#') && !current.is_empty())
+            || (matches!(ch, '+' | '#') && word_start.is_some())
         {
-            current.push(ch);
-        } else if (ch as u32) >= 0x80 {
-            flush(&mut current, &mut out);
-            let single = ch.to_string();
-            if !is_stopword(&single) {
-                out.push(single);
-            }
-        } else {
-            flush(&mut current, &mut out);
+            word_start.get_or_insert(offset);
+            continue;
+        }
+        if let Some(start) = word_start.take() {
+            push_word(&folded[start..offset], &mut out);
+        }
+        if !ch.is_ascii() {
+            // Stopwords are all ASCII; other scalars are single tokens.
+            out.push(ch.to_string());
         }
     }
-    flush(&mut current, &mut out);
+    if let Some(start) = word_start {
+        push_word(&folded[start..], &mut out);
+    }
     out
 }
 
@@ -1224,39 +1225,53 @@ fn line_is_noise(line: &str) -> bool {
 /// chars. Input is truncated to [`EXTRACT_MAX_CHARS`] chars first.
 /// Character counts are at most (1M + 1200), exact in f64.
 #[must_use]
-#[allow(clippy::cast_precision_loss)]
 pub fn extract_request(text: &str) -> String {
-    if text.is_empty() {
-        return String::new();
-    }
-    let truncated: &str = if char_count(text) > EXTRACT_MAX_CHARS {
-        take_chars(text, EXTRACT_MAX_CHARS)
-    } else {
-        text
-    };
-    let mut kept: Vec<&str> = Vec::new();
+    extract_request_prefix(text, EXTRACT_MAX_CHARS)
+}
+
+/// Build only the prefix a caller consumes. Once it is full and enough
+/// text has survived to rule out the fallback, later lines cannot change it.
+#[allow(clippy::cast_precision_loss)]
+fn extract_request_prefix(text: &str, limit: usize) -> String {
+    let truncated = take_chars(text, EXTRACT_MAX_CHARS);
+    let input_chars = char_count(truncated);
+    let threshold = 40.0f64.max(0.15 * input_chars as f64);
+    let mut prefix = String::new();
+    let mut kept_chars = 0usize;
     for line in py_lines(truncated) {
         let stripped = py_trim(line);
         if stripped.is_empty() || line_is_noise(line) {
             continue;
         }
-        kept.push(stripped);
-    }
-    let joined = kept.join("\n");
-    let threshold = 40.0f64.max(0.15 * char_count(truncated) as f64);
-    if (char_count(&joined) as f64) < threshold {
-        if char_count(truncated) > 1200 {
-            let mut out = String::with_capacity(1201);
-            out.push_str(take_chars(truncated, 600));
-            out.push('\n');
-            out.push_str(last_chars(truncated, 600));
-            out
-        } else {
-            truncated.to_owned()
+        if kept_chars > 0 {
+            if kept_chars < limit {
+                prefix.push('\n');
+            }
+            kept_chars += 1;
         }
-    } else {
-        joined
+        let line_chars = char_count(stripped);
+        let remaining = limit.saturating_sub(kept_chars);
+        if remaining >= line_chars {
+            prefix.push_str(stripped);
+        } else if remaining != 0 {
+            prefix.push_str(take_chars(stripped, remaining));
+        }
+        kept_chars += line_chars;
+        if kept_chars >= limit && kept_chars as f64 >= threshold {
+            return prefix;
+        }
     }
+    if kept_chars as f64 >= threshold {
+        return prefix;
+    }
+    if input_chars <= 1200 {
+        return take_chars(truncated, limit).to_owned();
+    }
+    let mut fallback = String::with_capacity(1201);
+    fallback.push_str(take_chars(truncated, 600));
+    fallback.push('\n');
+    fallback.push_str(last_chars(truncated, 600));
+    take_chars(&fallback, limit).to_owned()
 }
 
 // ---------------------------------------------------------------------------
@@ -1426,14 +1441,6 @@ fn quantise_row(values: &[f64]) -> (f32, Vec<i8>) {
     (scale, out)
 }
 
-fn push_u32(out: &mut Vec<u8>, value: u32) {
-    out.extend_from_slice(&value.to_le_bytes());
-}
-
-fn push_i16(out: &mut Vec<u8>, value: i16) {
-    out.extend_from_slice(&value.to_le_bytes());
-}
-
 /// One skill's quantised vector: mean of its description token rows
 /// (name with dashes spaced when the description is blank),
 /// L2-normalised, then quantised per row.
@@ -1484,64 +1491,7 @@ impl SkillEntry {
     /// silently skipped at ranking time.
     #[must_use]
     pub fn validate_entry_bytes(bytes: &[u8]) -> bool {
-        let Some(dim_raw) = bytes.get(0..4) else {
-            return false;
-        };
-        let Some(count_raw) = bytes.get(4..8) else {
-            return false;
-        };
-        let dim = usize_of_u32(u32::from_le_bytes(dim_raw.try_into().unwrap_or_default()));
-        let term_count = usize_of_u32(u32::from_le_bytes(count_raw.try_into().unwrap_or_default()));
-        if dim == 0 || dim > MAX_DIM || term_count > bytes.len().saturating_sub(8) / 11 {
-            return false;
-        }
-        let mut pos = 8usize;
-        let mut previous: Option<&[u8]> = None;
-        for _ in 0..term_count {
-            let Some(len_end) = pos.checked_add(4) else {
-                return false;
-            };
-            let Some(len_raw) = bytes.get(pos..len_end) else {
-                return false;
-            };
-            let len = usize_of_u32(u32::from_le_bytes(len_raw.try_into().unwrap_or_default()));
-            pos = len_end;
-            if len == 0 {
-                return false;
-            }
-            let Some(term_end) = pos.checked_add(len) else {
-                return false;
-            };
-            let Some(raw) = bytes.get(pos..term_end) else {
-                return false;
-            };
-            pos = term_end;
-            if previous.is_some_and(|prev| prev >= raw) {
-                return false;
-            }
-            previous = Some(raw);
-            if std::str::from_utf8(raw).is_err() {
-                return false;
-            }
-            pos = match pos.checked_add(6) {
-                Some(next) if next <= bytes.len() => next,
-                _ => return false,
-            };
-        }
-        let Some(scale_end) = pos.checked_add(4) else {
-            return false;
-        };
-        let Some(scale_raw) = bytes.get(pos..scale_end) else {
-            return false;
-        };
-        let scale = f32::from_bits(u32::from_le_bytes(scale_raw.try_into().unwrap_or_default()));
-        if !scale.is_finite() {
-            return false;
-        }
-        match pos.checked_add(4).and_then(|p| p.checked_add(dim)) {
-            Some(end) => end == bytes.len(),
-            None => false,
-        }
+        walk_validated_entry(bytes, |_| true)
     }
 
     /// Validates and wraps serialised entry bytes (e.g. read back
@@ -1569,6 +1519,228 @@ impl SkillEntry {
     pub fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
+}
+
+/// Zero-allocation structural validation of v2 entry bytes that also
+/// visits each sorted term once. The checks are exactly those of
+/// `parse_entry`/`validate_entry_bytes`: bounds, non-empty strictly
+/// ascending UTF-8 terms, finite scale and exact end.
+pub(crate) fn walk_validated_entry<'a>(
+    bytes: &'a [u8],
+    mut visit: impl FnMut(&'a [u8]) -> bool,
+) -> bool {
+    let Some(dim_raw) = bytes.get(0..4) else {
+        return false;
+    };
+    let Some(count_raw) = bytes.get(4..8) else {
+        return false;
+    };
+    let dim = usize_of_u32(u32::from_le_bytes(dim_raw.try_into().unwrap_or_default()));
+    let term_count = usize_of_u32(u32::from_le_bytes(count_raw.try_into().unwrap_or_default()));
+    if dim == 0 || dim > MAX_DIM || term_count > bytes.len().saturating_sub(8) / 11 {
+        return false;
+    }
+    let mut pos = 8usize;
+    let mut previous: Option<&[u8]> = None;
+    for _ in 0..term_count {
+        let Some(len_end) = pos.checked_add(4) else {
+            return false;
+        };
+        let Some(len_raw) = bytes.get(pos..len_end) else {
+            return false;
+        };
+        let len = usize_of_u32(u32::from_le_bytes(len_raw.try_into().unwrap_or_default()));
+        pos = len_end;
+        if len == 0 {
+            return false;
+        }
+        let Some(term_end) = pos.checked_add(len) else {
+            return false;
+        };
+        let Some(raw) = bytes.get(pos..term_end) else {
+            return false;
+        };
+        pos = term_end;
+        if previous.is_some_and(|prev| prev >= raw) {
+            return false;
+        }
+        previous = Some(raw);
+        if !raw.is_ascii() && std::str::from_utf8(raw).is_err() {
+            return false;
+        }
+        pos = match pos.checked_add(6) {
+            Some(next) if next <= bytes.len() => next,
+            _ => return false,
+        };
+        if !visit(raw) {
+            return false;
+        }
+    }
+    let Some(scale_end) = pos.checked_add(4) else {
+        return false;
+    };
+    let Some(scale_raw) = bytes.get(pos..scale_end) else {
+        return false;
+    };
+    let scale = f32::from_bits(u32::from_le_bytes(scale_raw.try_into().unwrap_or_default()));
+    if !scale.is_finite() {
+        return false;
+    }
+    match pos.checked_add(4).and_then(|p| p.checked_add(dim)) {
+        Some(end) => end == bytes.len(),
+        None => false,
+    }
+}
+
+/// Borrowed view of the shared sorted term dictionary in a compact
+/// index. Term offsets point just past each term's 4-byte length
+/// prefix inside the index file bytes, so lookups borrow without
+/// copying or re-allocating.
+#[derive(Clone, Copy, Debug)]
+pub struct CompactDictionary<'a> {
+    bytes: &'a [u8],
+    term_offsets: &'a [u32],
+    sorted_ids: &'a [u32],
+    id_width: usize,
+}
+
+impl<'a> CompactDictionary<'a> {
+    #[must_use]
+    pub fn new(
+        bytes: &'a [u8],
+        term_offsets: &'a [u32],
+        sorted_ids: &'a [u32],
+        id_width: usize,
+    ) -> CompactDictionary<'a> {
+        CompactDictionary {
+            bytes,
+            term_offsets,
+            sorted_ids,
+            id_width,
+        }
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.term_offsets.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.term_offsets.is_empty()
+    }
+
+    /// Width in bytes of a term ID stored in entry rows (2 or 4).
+    #[must_use]
+    pub fn id_width(&self) -> usize {
+        self.id_width
+    }
+
+    /// Byte length of the term for `id`, read from its 4-byte length
+    /// prefix without slicing the term bytes.
+    #[must_use]
+    pub fn term_len(&self, id: usize) -> Option<usize> {
+        let start = usize::try_from(*self.term_offsets.get(id)?).ok()?;
+        let len_end = start.checked_sub(4)?;
+        let len_raw = self.bytes.get(len_end..start)?;
+        Some(usize_of_u32(u32::from_le_bytes([
+            len_raw[0], len_raw[1], len_raw[2], len_raw[3],
+        ])))
+    }
+
+    /// The term bytes for `id`, borrowed from the index buffer.
+    #[must_use]
+    pub fn term(&self, id: usize) -> Option<&'a [u8]> {
+        let start = usize::try_from(*self.term_offsets.get(id)?).ok()?;
+        let len = self.term_len(id)?;
+        self.bytes.get(start..start.checked_add(len)?)
+    }
+
+    /// Binary-searches the stored byte-sorted permutation for `term`,
+    /// returning its stable dictionary ID.
+    #[must_use]
+    pub fn lookup(&self, term: &[u8]) -> Option<u32> {
+        let mut lo = 0usize;
+        let mut hi = self.sorted_ids.len();
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let id = *self.sorted_ids.get(mid)?;
+            let word = self.term(usize::try_from(id).ok()?)?;
+            match word.cmp(term) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => return Some(id),
+            }
+        }
+        None
+    }
+}
+
+/// Reads one fixed-width term ID from a compact row at `at`.
+fn compact_id_at(bytes: &[u8], at: usize, width: usize) -> Option<usize> {
+    match width {
+        2 => {
+            let raw = bytes.get(at..at.checked_add(2)?)?;
+            Some(usize::from(u16::from_le_bytes([raw[0], raw[1]])))
+        }
+        4 => {
+            let raw = bytes.get(at..at.checked_add(4)?)?;
+            Some(usize_of_u32(u32::from_le_bytes([
+                raw[0], raw[1], raw[2], raw[3],
+            ])))
+        }
+        _ => None,
+    }
+}
+
+/// Structural validation of one compact entry row: dimension, exact
+/// length, strictly ascending in-range term IDs, and finite scale.
+/// Returns the canonical v2 payload byte length this row expands to
+/// (`12 + dim + sum(10 + dictionary term length)`), checked for
+/// arithmetic overflow; `None` when invalid. Callers enforce the
+/// expanded length against the v2 per-payload cap before any
+/// allocation.
+#[must_use]
+pub fn validate_compact_entry_bytes(
+    bytes: &[u8],
+    dictionary: CompactDictionary<'_>,
+) -> Option<usize> {
+    let id_width = dictionary.id_width();
+    if !matches!(id_width, 2 | 4) || bytes.len() < 8 {
+        return None;
+    }
+    let dim = usize_of_u32(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
+    let term_count = usize_of_u32(u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]));
+    if dim == 0 || dim > MAX_DIM {
+        return None;
+    }
+    let stride = id_width.checked_add(6)?;
+    let terms_len = term_count.checked_mul(stride)?;
+    let terms_end = 8usize.checked_add(terms_len)?;
+    let scale_end = terms_end.checked_add(4)?;
+    let expected = scale_end.checked_add(dim)?;
+    if expected != bytes.len() {
+        return None;
+    }
+    let mut decoded_len = 12usize.checked_add(dim)?;
+    let mut pos = 8usize;
+    let mut previous: Option<usize> = None;
+    for _ in 0..term_count {
+        let id = compact_id_at(bytes, pos, id_width)?;
+        if id >= dictionary.len() || previous.is_some_and(|prior| prior >= id) {
+            return None;
+        }
+        previous = Some(id);
+        let term_len = dictionary.term_len(id)?;
+        decoded_len = decoded_len.checked_add(10)?.checked_add(term_len)?;
+        pos += stride;
+    }
+    let mut scale_raw = [0u8; 4];
+    scale_raw.copy_from_slice(&bytes[terms_end..scale_end]);
+    if !f32::from_bits(u32::from_le_bytes(scale_raw)).is_finite() {
+        return None;
+    }
+    Some(decoded_len)
 }
 
 /// Per-skill weights: term → (name, desc, body) i16 weights.
@@ -1666,6 +1838,120 @@ fn compute_skill(
     (weights, vector)
 }
 
+/// Freshly built per-skill semantic terms/vector before serialising.
+/// Internal cold/incremental builds can encode compact rows directly
+/// from these lists without constructing and re-parsing canonical v2
+/// payload bytes.
+#[derive(Debug, Clone)]
+pub(crate) struct SkillParts {
+    pub(crate) dim: usize,
+    /// All term bytes packed into one buffer per skill, in term
+    /// (= canonical/byte) order. Keeping the bytes contiguous avoids
+    /// retaining one heap String per term until the writer runs.
+    term_bytes: Vec<u8>,
+    /// (offset into term_bytes, byte length, [name, desc, body] weights).
+    terms: Vec<(u32, u32, [i16; 3])>,
+    pub(crate) scale: f32,
+    pub(crate) vector: Vec<i8>,
+}
+
+impl SkillParts {
+    pub(crate) fn term_count(&self) -> usize {
+        self.terms.len()
+    }
+
+    pub(crate) fn iter_terms(&self) -> impl Iterator<Item = Option<(&[u8], [i16; 3])>> + '_ {
+        self.terms.iter().map(|&(offset, len, weights)| {
+            let start = usize::try_from(offset).ok()?;
+            let len = usize::try_from(len).ok()?;
+            let end = start.checked_add(len)?;
+            self.term_bytes.get(start..end).map(|raw| (raw, weights))
+        })
+    }
+
+    /// Canonical v2 payload length for these parts. The packed term
+    /// bytes cover every span contiguously, so this is O(1) instead of
+    /// re-walking every term after `build_skill_parts`.
+    pub(crate) fn canonical_len(&self) -> Option<usize> {
+        12usize
+            .checked_add(self.dim)?
+            .checked_add(self.terms.len().checked_mul(10)?)?
+            .checked_add(self.term_bytes.len())
+    }
+
+    /// Binary v2 payload bytes (used only for the rare v2 fallback).
+    pub(crate) fn to_v2_bytes(&self) -> Option<Vec<u8>> {
+        let len = self.canonical_len()?;
+        if len > crate::index::MAX_PAYLOAD {
+            return None;
+        }
+        let mut out = Vec::new();
+        out.try_reserve_exact(len).ok()?;
+        out.extend_from_slice(&u32::try_from(self.dim).ok()?.to_le_bytes());
+        out.extend_from_slice(&u32::try_from(self.term_count()).ok()?.to_le_bytes());
+        for term in self.iter_terms() {
+            let (raw, weights) = term?;
+            out.extend_from_slice(&u32::try_from(raw.len()).ok()?.to_le_bytes());
+            out.extend_from_slice(raw);
+            for weight in weights {
+                out.extend_from_slice(&weight.to_le_bytes());
+            }
+        }
+        out.extend_from_slice(&self.scale.to_le_bytes());
+        for &value in &self.vector {
+            out.push(value.to_le_bytes()[0]);
+        }
+        if out.len() != len {
+            return None;
+        }
+        Some(out)
+    }
+}
+
+/// Builds the per-skill semantic terms/vector/scale without serialising
+/// v2 payload bytes. Deterministic for equal inputs.
+pub(crate) fn build_skill_parts(
+    model: &Model<'_>,
+    name: &str,
+    description: &str,
+    body: &str,
+) -> Result<SkillParts> {
+    let skill = SkillInput {
+        name,
+        description,
+        body,
+    };
+    let mut idf_cache = std::collections::HashMap::new();
+    let (weights, (scale, vector)) = compute_skill(model, &skill, &mut idf_cache);
+    if model.dim == 0 || model.dim > MAX_DIM || vector.len() != model.dim || !scale.is_finite() {
+        return Err(SemanticError::new("skill entry out of range"));
+    }
+    let mut total_bytes = 0usize;
+    for term in weights.keys() {
+        total_bytes = total_bytes.saturating_add(term.len());
+    }
+    let mut term_bytes: Vec<u8> = Vec::with_capacity(total_bytes);
+    let mut terms: Vec<(u32, u32, [i16; 3])> = Vec::with_capacity(weights.len());
+    for (term, (wn, wd, wb)) in weights {
+        let raw = term.as_bytes();
+        let offset = u32::try_from(term_bytes.len())
+            .map_err(|_| SemanticError::new("skill entry out of range"))?;
+        let len =
+            u32::try_from(raw.len()).map_err(|_| SemanticError::new("skill entry out of range"))?;
+        term_bytes.extend_from_slice(raw);
+        terms.push((offset, len, [wn, wd, wb]));
+        // `term` (the heap String from compute_skill's weights map) is
+        // dropped here, inside the same worker thread that built it.
+    }
+    Ok(SkillParts {
+        dim: model.dim,
+        term_bytes,
+        terms,
+        scale,
+        vector,
+    })
+}
+
 /// Builds one skill's [`SkillEntry`] from its name, description and
 /// body alone. Deterministic: equal inputs give equal bytes.
 ///
@@ -1679,28 +1965,8 @@ pub fn build_skill(
     body: &str,
 ) -> Result<SkillEntry> {
     let bad = || SemanticError::new("skill entry out of range");
-    let skill = SkillInput {
-        name,
-        description,
-        body,
-    };
-    let mut idf_cache = std::collections::HashMap::new();
-    let (weights, (scale, row)) = compute_skill(model, &skill, &mut idf_cache);
-    let mut bytes: Vec<u8> = Vec::new();
-    push_u32(&mut bytes, u32::try_from(model.dim).map_err(|_| bad())?);
-    push_u32(&mut bytes, u32::try_from(weights.len()).map_err(|_| bad())?);
-    for (term, &(wn, wd, wb)) in &weights {
-        let len = u32::try_from(term.len()).map_err(|_| bad())?;
-        push_u32(&mut bytes, len);
-        bytes.extend_from_slice(term.as_bytes());
-        push_i16(&mut bytes, wn);
-        push_i16(&mut bytes, wd);
-        push_i16(&mut bytes, wb);
-    }
-    bytes.extend_from_slice(&scale.to_le_bytes());
-    for &value in &row {
-        bytes.push(value.to_le_bytes()[0]);
-    }
+    let parts = build_skill_parts(model, name, description, body)?;
+    let bytes = parts.to_v2_bytes().ok_or_else(bad)?;
     Ok(SkillEntry { bytes })
 }
 
@@ -1885,9 +2151,8 @@ pub fn rank_lazy_with_deadline(
     // extraction. The shape cue above is computed on the FULL
     // prompt, because the reference scans the whole prompt for
     // action verbs (only its first-word test reads 4,000 chars).
-    let capped = take_chars(prompt, EXTRACT_MAX_CHARS);
-    let extracted = extract_request(capped);
-    let text: &str = take_chars(&extracted, PROMPT_MAX_CHARS);
+    let extracted = extract_request_prefix(prompt, PROMPT_MAX_CHARS);
+    let text = extracted.as_str();
 
     // Distinct query terms in first-occurrence order (as the reference).
     let mut seen: HashSet<String> = HashSet::new();
@@ -1925,57 +2190,67 @@ pub fn rank_lazy_with_deadline(
             continue;
         };
         matched.clear();
-        let mut query_at = 0usize;
-        let mut pos = 8usize; // dim u32 + term_count u32
-        let term_count = entry
-            .get(4..8)
-            .map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]) as usize);
-        let mut ok = entry.len() >= 8;
-        for _ in 0..term_count {
-            let Some(len_raw) = entry.get(pos..pos.saturating_add(4)) else {
+        let Some((header, mut rest)) = entry.split_first_chunk::<8>() else {
+            continue;
+        };
+        let mut remaining =
+            u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
+        let mut ok = true;
+        let mut pending = sorted_query.as_slice();
+        while remaining > 0 && !pending.is_empty() {
+            let Some((len_raw, after_len)) = rest.split_first_chunk::<4>() else {
                 ok = false;
                 break;
             };
-            let term_len =
-                u32::from_le_bytes([len_raw[0], len_raw[1], len_raw[2], len_raw[3]]) as usize;
-            let Some(term_start) = pos.checked_add(4) else {
+            let term_len = u32::from_le_bytes(*len_raw) as usize;
+            let Some((term, after_term)) = after_len.split_at_checked(term_len) else {
                 ok = false;
                 break;
             };
-            let term_stop = match term_start.checked_add(term_len) {
-                Some(v) if v.checked_add(6).is_some() => v,
-                _ => {
+            let Some((weights, after_weights)) = after_term.split_first_chunk::<6>() else {
+                ok = false;
+                break;
+            };
+            rest = after_weights;
+            while let Some((&(qi, query_term), tail)) = pending.split_first() {
+                let order = match (query_term.first(), term.first()) {
+                    (Some(q), Some(t)) if q != t => q.cmp(t),
+                    _ => query_term.cmp(term),
+                };
+                match order {
+                    std::cmp::Ordering::Less => pending = tail,
+                    std::cmp::Ordering::Equal => {
+                        matched.push((
+                            qi,
+                            (
+                                i16::from_le_bytes([weights[0], weights[1]]),
+                                i16::from_le_bytes([weights[2], weights[3]]),
+                                i16::from_le_bytes([weights[4], weights[5]]),
+                            ),
+                        ));
+                        break;
+                    }
+                    std::cmp::Ordering::Greater => break,
+                }
+            }
+            remaining -= 1;
+        }
+        // Later terms cannot match, but truncation must still discard
+        // this document's BM25 matches, as it did in the full scan.
+        if ok {
+            for _ in 0..remaining {
+                let Some((len_raw, after_len)) = rest.split_first_chunk::<4>() else {
                     ok = false;
                     break;
-                }
-            };
-            let Some(term) = entry.get(term_start..term_stop) else {
-                ok = false;
-                break;
-            };
-            let w_at = term_stop;
-            let (Some(w0), Some(w1), Some(w2)) = (
-                entry.get(w_at..w_at + 2),
-                entry.get(w_at + 2..w_at + 4),
-                entry.get(w_at + 4..w_at + 6),
-            ) else {
-                ok = false;
-                break;
-            };
-            while query_at < sorted_query.len() && sorted_query[query_at].1 < term {
-                query_at += 1;
+                };
+                let term_len = u32::from_le_bytes(*len_raw) as usize;
+                let Some(after) = term_len.checked_add(6).and_then(|end| after_len.get(end..))
+                else {
+                    ok = false;
+                    break;
+                };
+                rest = after;
             }
-            if query_at < sorted_query.len() && sorted_query[query_at].1 == term {
-                matched.push((
-                    sorted_query[query_at].0,
-                    (
-                        i16::from_le_bytes([w0[0], w0[1]]),
-                        i16::from_le_bytes([w1[0], w1[1]]),
-                        i16::from_le_bytes([w2[0], w2[1]]),
-                    ),
-                ));
-            }
-            pos = term_stop + 6;
         }
         if !ok {
             continue;
@@ -1989,6 +2264,210 @@ pub fn rank_lazy_with_deadline(
     }
 
     // Prompt vector (shared form).
+    let prompt_vec = prompt_vector(model, text);
+    let has_prompt_vec = prompt_vec.iter().any(|&v| v != 0.0);
+
+    let mut cosines = vec![0.0f64; n];
+    if has_prompt_vec {
+        for (doc, slot) in cosines.iter_mut().enumerate() {
+            if deadline.is_some_and(|d| d.expired()) {
+                break;
+            }
+            let Some(entry) = entries.get(doc).copied() else {
+                continue;
+            };
+            let Some(dim_raw) = entry.get(..4) else {
+                continue;
+            };
+            let dim = u32::from_le_bytes([dim_raw[0], dim_raw[1], dim_raw[2], dim_raw[3]]) as usize;
+            if dim != model.dim || entry.len() < dim + 4 {
+                continue;
+            }
+            let row_start = entry.len() - dim;
+            let Some(scale_raw) = entry.get(row_start - 4..row_start) else {
+                continue;
+            };
+            let scale = f64::from(f32::from_le_bytes([
+                scale_raw[0],
+                scale_raw[1],
+                scale_raw[2],
+                scale_raw[3],
+            ]));
+            if !scale.is_finite() {
+                continue;
+            }
+            let mut dot = 0.0f64;
+            for (j, &byte) in entry[row_start..].iter().enumerate() {
+                let skill_value = f64::from(i8::from_le_bytes([byte])) * scale;
+                dot += prompt_vec[j] * skill_value;
+            }
+            *slot = dot;
+        }
+    }
+
+    let mut scored: Vec<ScoredSemantic> = Vec::with_capacity(n);
+    for doc in 0..n {
+        let combo = (bm_name[doc] + bm_desc[doc]) + bm_body[doc];
+        let score = combo + VEC_ALPHA * cosines[doc];
+        let fire = bm_desc[doc] + FIRE_COS * cosines[doc] - FIRE_SHAPE_PENALTY * shape;
+        scored.push(ScoredSemantic {
+            skill_id: doc,
+            score,
+            bm25_combo: combo,
+            bm25_desc: bm_desc[doc],
+            cosine: cosines[doc],
+            fire,
+        });
+    }
+    scored.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| {
+                names[a.skill_id]
+                    .as_bytes()
+                    .cmp(names[b.skill_id].as_bytes())
+            })
+    });
+    Ok(scored)
+}
+
+/// Ranks every skill for `prompt` over compact rows plus the shared
+/// sorted dictionary, with the exact accumulation order, arithmetic,
+/// fire formula and tie order of [`rank_lazy_with_deadline`].
+///
+/// # Errors
+/// Returns an error when `names` does not match the skill count, or
+/// when the dictionary has an invalid ID width.
+#[allow(clippy::too_many_lines)]
+pub fn rank_compact_with_deadline(
+    model: &Model<'_>,
+    dictionary: CompactDictionary<'_>,
+    entries: &[&[u8]],
+    names: &[&str],
+    prompt: &str,
+    deadline: Option<crate::Deadline>,
+) -> Result<Vec<ScoredSemantic>> {
+    if names.len() != entries.len() {
+        return Err(SemanticError::new("names length != skill count"));
+    }
+    let n = entries.len();
+    let shape = shape_cue(prompt);
+    if n == 0 {
+        return Ok(Vec::new());
+    }
+    let stride = match dictionary.id_width() {
+        2 => 8usize,
+        4 => 10usize,
+        _ => return Err(SemanticError::new("bad compact term id width")),
+    };
+    let extracted = extract_request_prefix(prompt, PROMPT_MAX_CHARS);
+    let text = extracted.as_str();
+
+    // Distinct query terms in first-occurrence order (as the reference).
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut distinct: Vec<String> = Vec::new();
+    for token in word_tokens(text) {
+        if seen.insert(token.clone()) {
+            distinct.push(token);
+            if distinct.len() >= MAX_QUERY_TERMS {
+                break;
+            }
+        }
+    }
+    // Query terms present in the shared dictionary, sorted by term ID
+    // (which is byte order) for a two-pointer merge with each row's
+    // strictly ascending IDs. The original query index is retained so
+    // additions happen in exact query order after the merge.
+    let mut sorted_query: Vec<(usize, u32)> = distinct
+        .iter()
+        .enumerate()
+        .filter_map(|(i, term)| dictionary.lookup(term.as_bytes()).map(|id| (i, id)))
+        .collect();
+    sorted_query.sort_by_key(|&(_, id)| id);
+
+    let mut bm_name = vec![0.0f64; n];
+    let mut bm_desc = vec![0.0f64; n];
+    let mut bm_body = vec![0.0f64; n];
+
+    let mut matched: Vec<(usize, (i16, i16, i16))> = Vec::new();
+    for doc in 0..n {
+        if deadline.is_some_and(|d| d.expired()) {
+            break;
+        }
+        let Some(row) = entries.get(doc).copied() else {
+            continue;
+        };
+        matched.clear();
+        let mut query_at = 0usize;
+        let mut ok = row.len() >= 8;
+        let term_count = if ok {
+            usize_of_u32(u32::from_le_bytes([row[4], row[5], row[6], row[7]]))
+        } else {
+            0
+        };
+        let mut pos = 8usize;
+        if ok
+            && term_count
+                .checked_mul(stride)
+                .and_then(|len| len.checked_add(8))
+                .is_none_or(|end| end > row.len())
+        {
+            ok = false;
+        }
+        if ok {
+            for _ in 0..term_count {
+                let Some(id) = compact_id_at(row, pos, dictionary.id_width()) else {
+                    ok = false;
+                    break;
+                };
+                let Ok(id32) = u32::try_from(id) else {
+                    ok = false;
+                    break;
+                };
+                let Some(w_at) = pos.checked_add(dictionary.id_width()) else {
+                    ok = false;
+                    break;
+                };
+                let Some(w0) = row.get(w_at..w_at + 2) else {
+                    ok = false;
+                    break;
+                };
+                let Some(w1) = row.get(w_at + 2..w_at + 4) else {
+                    ok = false;
+                    break;
+                };
+                let Some(w2) = row.get(w_at + 4..w_at + 6) else {
+                    ok = false;
+                    break;
+                };
+                while query_at < sorted_query.len() && sorted_query[query_at].1 < id32 {
+                    query_at += 1;
+                }
+                if query_at < sorted_query.len() && sorted_query[query_at].1 == id32 {
+                    matched.push((
+                        sorted_query[query_at].0,
+                        (
+                            i16::from_le_bytes([w0[0], w0[1]]),
+                            i16::from_le_bytes([w1[0], w1[1]]),
+                            i16::from_le_bytes([w2[0], w2[1]]),
+                        ),
+                    ));
+                }
+                pos += stride;
+            }
+        }
+        if !ok {
+            continue;
+        }
+        matched.sort_by_key(|(qi, _)| *qi);
+        for &(_, (wn, wd, wb)) in &matched {
+            bm_name[doc] += f64::from(wn) / WEIGHT_SCALE;
+            bm_desc[doc] += f64::from(wd) / WEIGHT_SCALE;
+            bm_body[doc] += f64::from(wb) / WEIGHT_SCALE;
+        }
+    }
+
     let prompt_vec = prompt_vector(model, text);
     let has_prompt_vec = prompt_vec.iter().any(|&v| v != 0.0);
 
@@ -2240,6 +2719,39 @@ mod tests {
         // Almost nothing survives classification: first+last 600 chars.
         assert_eq!(out.chars().count(), 1201);
         assert!(out.starts_with("x = f(y)"));
+    }
+
+    #[test]
+    fn extract_prefix_respects_character_limit_and_fallback() {
+        let prose = "Crée un document avec ces données et garde le titre.\n".repeat(100);
+        assert_eq!(
+            extract_request_prefix(&prose, PROMPT_MAX_CHARS),
+            take_chars(&prose, PROMPT_MAX_CHARS)
+        );
+
+        // That same prose already fills the prefix, but it accounts for too
+        // little of the whole input once the pasted noise is included.
+        let paste = prose + &"x = f(y)\n".repeat(8000);
+        let fallback = format!("{}\n{}", take_chars(&paste, 600), last_chars(&paste, 600));
+        assert_eq!(extract_request_prefix(&paste, PROMPT_MAX_CHARS), fallback);
+    }
+
+    #[test]
+    fn lazy_rank_rejects_truncated_terms_after_the_query_is_exhausted() {
+        let model = model();
+        let skill = build_skill(model, "alpha", "alpha", "zeta zzextra").unwrap();
+        let payload = skill.as_bytes();
+        let valid = rank_lazy_with_deadline(model, &[payload], &["alpha"], "alpha", None).unwrap();
+        assert!(valid[0].bm25_combo > 0.0);
+
+        // Keep the matching alpha term and the later zeta term, but
+        // truncate the weights of the last term. Discard all BM25 matches.
+        let term_end = payload.len() - 4 - model.dim;
+        let truncated = &payload[..term_end - 1];
+        let invalid =
+            rank_lazy_with_deadline(model, &[truncated], &["alpha"], "alpha", None).unwrap();
+        assert_eq!(invalid[0].bm25_combo.to_bits(), 0);
+        assert_eq!(invalid[0].bm25_desc.to_bits(), 0);
     }
 
     /// Deterministic PRNG for fuzz-style section/blob mutation tests.

@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from skillsmgr.loader import scan_dir
 from skillsmgr import doctor, loader, scopes
 from skillsmgr.errors import SkillNotFound
 
@@ -64,6 +65,20 @@ class ScanDegradationTests(unittest.TestCase):
         events = []
         self.assertEqual(loader.scan_dir(self.root, collector=events), [])
         self.assertEqual(events, [])
+
+    def test_a_root_spelled_with_dot_dot_finds_the_same_skills(self):
+        for folder in ('flat', 'group/nested'):
+            skill = self.root / folder
+            skill.mkdir(parents=True)
+            (skill / 'SKILL.md').write_text(
+                f'---\nname: {skill.name}\ndescription: Use it.\n---\n', encoding='utf-8')
+        dotted = Path(f'{self.root}/../{self.root.name}')
+        for stop_at_skill in (False, True):
+            with self.subTest(stop_at_skill=stop_at_skill):
+                plain = scan_dir(self.root, recursive=True, stop_at_skill=stop_at_skill)
+                found = scan_dir(dotted, recursive=True, stop_at_skill=stop_at_skill)
+                self.assertEqual([row['name'] for row in found], [row['name'] for row in plain])
+                self.assertEqual(len(found), 2)
 
     def test_regular_file_root_is_degraded(self):
         root = self.root / 'not-a-directory'

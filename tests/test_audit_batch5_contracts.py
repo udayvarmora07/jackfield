@@ -104,13 +104,13 @@ class ContentSecurityPolicyTests(BatchFiveCase):
                 _, _, headers = self._request(server.port, method, path)
                 self.assertIn("form-action 'none'", headers.get("content-security-policy", ""))
 
-    def test_script_src_allows_eval_for_the_in_dom_template_but_never_inline(self):
-        # The vendored Vue build compiles the in-DOM template with ``Function``.
+    def test_script_src_allows_neither_eval_nor_inline(self):
+        # The page is compiled ahead of time; tests/test_compiled_ui.py covers the fallback.
         server = self._live_server()
         _, _, headers = self._request(server.port, "GET", "/")
         csp = headers["content-security-policy"]
         script_src = next(part.strip() for part in csp.split(";") if part.strip().startswith("script-src"))
-        self.assertIn("'unsafe-eval'", script_src)
+        self.assertNotIn("'unsafe-eval'", script_src)
         self.assertNotIn("'unsafe-inline'", script_src)
 
 

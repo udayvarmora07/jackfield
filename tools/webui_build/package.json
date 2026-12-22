@@ -1,0 +1,12 @@
+{
+  "name": "sneck-webui-build",
+  "private": true,
+  "description": "Developer-only: compiles the web UI templates ahead of time. Never a runtime or packaging dependency.",
+  "license": "MIT",
+  "devDependencies": {
+    "@babel/parser": "7.29.21",
+    "@vue/compiler-dom": "3.5.13",
+    "esbuild": "0.28.2",
+    "vue": "3.5.13"
+  }
+}

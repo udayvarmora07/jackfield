@@ -12,6 +12,9 @@ const { tableKey, columnScopes, oneColumnCopy, tableWritable, tableSource, copyF
 // Words the text-match heuristic counts that tell a reader nothing about why two skills look alike.
 const FILLER_WORDS = new Set(["an", "and", "for", "from", "in", "of", "on", "or", "that", "the", "this", "to", "use", "when", "with"]);
 const meaningful = (word) => !FILLER_WORDS.has(word);
+/* GET /api/doctor?scope=all&hygiene=1 medians at 200/500/1,000/2,000 synthetic skills were
+ * 189/444/882/1,801 ms (3 reads each, isolated temp data); at 200 it stays under ~300 ms. */
+const READER_HINTS_AUTO_MAX_SKILLS = 200;
 
 function attentionTitle(item) {
   if (item.type === "split") return item.name + " has two versions, evenly split";
@@ -27,9 +30,11 @@ Jack.feature({
   watch: {
     attentionReadKey() { if (this.route.page === "inbox") this.ensureBodies(this.attentionReads); },
     attentionHintKey() { this.loadAttentionHints(); },
+    readerHintsAutoKey() { if (this.readerHintsAutoKey) this.checkReaderSimilar(); },
   },
   data() {
-    return { attentionSkipped: [], attentionFixed: [], attentionChoice: null, attentionCompare: "", attentionError: "", attentionHints: null, attentionHintsError: false };
+    return { attentionSkipped: [], attentionFixed: [], attentionChoice: null, attentionCompare: "", attentionError: "",
+      attentionHints: null, attentionHintsError: false, attentionHintsKey: "", attentionHintsLoadingKey: "", attentionHintsGen: 0 };
   },
   computed: {
     attentionItems() {
@@ -40,14 +45,41 @@ Jack.feature({
       return this.attentionItems.filter((item) => !skipped.has(item.id));
     },
     /* Things worth a look rather than fixing, found on this computer with no AI: pairs of skills whose
-     * names and descriptions read alike, and Claude Code's skill list running past its estimated budget. */
+     * names and descriptions read alike, and Claude Code's skill list running past its estimated budget.
+     * Only the explicit Needs attention page loads this on arrival; a reader asks for it on request. */
     attentionHintKey() {
+      return this.route.page === "inbox" && this.checkedAt ? String(this.checkedAt) : "";
+    },
+    /* The data version whose hygiene hints the current screen can show. */
+    attentionHintsWantedKey() {
       const wanted = this.route.page === "inbox" || (this.route.page === "skill" && !this.route.screen);
       return wanted && this.checkedAt ? String(this.checkedAt) : "";
     },
+    readerHintKey() {
+      return this.route.page === "skill" && !this.route.screen && this.checkedAt ? String(this.checkedAt) : "";
+    },
+    readerHintsLarge() {
+      return (this.shelfSkills?.length || 0) > READER_HINTS_AUTO_MAX_SKILLS;
+    },
+    /* Small libraries check on arrival; large ones leave the same check to the button. */
+    readerHintsAutoKey() {
+      return this.readerHintKey && !this.readerHintsLarge ? this.readerHintKey : "";
+    },
+    /* Hints belong to one library read; a refresh or another screen never shows a stale report. */
+    readerHintReport() {
+      const key = this.readerHintKey;
+      return key && this.attentionHintsKey === key ? this.attentionHints : null;
+    },
+    readerHintsLoading() {
+      return !!this.readerHintKey && this.attentionHintsLoadingKey === this.readerHintKey;
+    },
+    readerHintsError() {
+      const key = this.readerHintKey;
+      return !!key && this.attentionHintsKey === key && this.attentionHintsError;
+    },
     /* Other skills whose text reads like the one on the page, from the same report. */
     readerSimilar() {
-      const report = this.attentionHints;
+      const report = this.readerHintReport;
       if (!report) return null;
       const name = this.route.name, found = new Map();
       for (const finding of report.findings || []) {
@@ -203,20 +235,35 @@ Jack.feature({
     },
   },
   methods: {
-    async loadAttentionHints() {
-      const key = this.attentionHintKey;
+    async loadAttentionHints(key = this.attentionHintKey) {
       if (!key) return;
+      const gen = ++this.attentionHintsGen;
+      this.attentionHintsLoadingKey = key;
+      if (this.attentionHintsKey === key) this.attentionHintsError = false;
       try {
         const envelope = await api("/api/doctor?scope=all&hygiene=1");
-        if (key !== this.attentionHintKey) return;
+        if (gen !== this.attentionHintsGen || key !== this.attentionHintsWantedKey) return;
         this.attentionHints = envelope.hygiene || null;
         this.attentionHintsError = !this.attentionHints;
+        this.attentionHintsKey = key;
       } catch (error) {
         /* The hints are extras: without them the list shows only what needs fixing. */
-        if (key !== this.attentionHintKey) return;
+        if (gen !== this.attentionHintsGen || key !== this.attentionHintsWantedKey) return;
         this.attentionHints = null;
         this.attentionHintsError = true;
+        this.attentionHintsKey = key;
+      } finally {
+        if (gen === this.attentionHintsGen && this.attentionHintsLoadingKey === key) this.attentionHintsLoadingKey = "";
       }
+    },
+    /* The reader's Similar skills card calls this when the user asks; the explicit Needs
+     * attention page still loads on arrival. A report already read for this library version
+     * is reused, and a request in flight is shared rather than sent twice. */
+    checkReaderSimilar() {
+      const key = this.readerHintKey;
+      if (!key || this.attentionHintsLoadingKey === key) return;
+      if (this.attentionHintsKey === key && this.attentionHints && !this.attentionHintsError) return;
+      return this.loadAttentionHints(key);
     },
     /* The free evidence for one "worth a look" item, and the AI step that goes with it. */
     attentionLookDetail(item) {

@@ -26,6 +26,7 @@ class HelperCompatibilityTests(unittest.TestCase):
     def test_a_key_is_documented_if_any_agent_documents_it(self):
         self.assertTrue(key_support.documents_anywhere("disable-model-invocation"))
         self.assertTrue(key_support.documents_anywhere("metadata"))
+        self.assertTrue(key_support.documents_anywhere("disable-slash-command"))
         self.assertFalse(key_support.documents_anywhere("not-a-documented-key"))
 
     def test_cli_public_handler_exports_remain_available(self):

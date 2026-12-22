@@ -81,6 +81,16 @@ class PagingTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual([], rows)
 
+    def test_a_huge_offset_or_limit_is_handled_like_any_large_number(self):
+        huge = "9" * 5000  # beyond CPython's 4,300-digit int() limit
+        status, _, rows = self.get(f"/api/skills?offset={huge}")
+        self.assertEqual((200, []), (status, rows))
+        status, headers, rows = self.get(f"/api/skills?limit={huge}")
+        self.assertEqual(200, status)
+        self.assertEqual(int(headers["X-Total-Count"]), len(rows))
+        status, _, rows = self.get("/api/skills?limit=" + "0" * 5000 + "3")
+        self.assertEqual((200, 3), (status, len(rows)))
+
     def test_paging_works_on_every_scope(self):
         for query in ("", "&scope=global", "&scope=all"):
             with self.subTest(scope=query or "(default)"):

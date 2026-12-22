@@ -7,14 +7,15 @@ import difflib
 from pathlib import Path
 
 from . import __version__
-from . import cli_lifecycle as lifecycle
-from . import cli_picker as picker_cli
 from .ai_limits import DEFAULT_MAX_CASES, DEFAULT_MAX_PAIRS, DEFAULT_VOTES, MAX_REPEATS, MAX_SEED, MAX_TRIALS
-from .limits import HISTORY_DEFAULT_LIMIT
+from .lazy import LazyCallables
+from .limits import DEFAULT_PORT, HISTORY_DEFAULT_LIMIT
+from .picker_agents import AGENTS as _PICKER_AGENTS
 from .tokens import WINDOWS
-from .web_security import DEFAULT_PORT
 
 _WINDOW_HELP = "context window: " + ", ".join(f"{name} ({size:,})" for name, size in WINDOWS.items())
+lifecycle = LazyCallables(".cli_lifecycle")
+picker_cli = LazyCallables(".cli_picker")
 
 
 def add_scope_arg(parser) -> None:
@@ -161,17 +162,17 @@ def _register_picker_commands(sub):
     picker = sub.add_parser("picker", help="install and check the local skill picker hook")
     picker_sub = picker.add_subparsers(dest="picker_action", required=True)
     p = _lifecycle_action(picker_sub.add_parser("preview", help="show the hook change and plan token"), picker_cli.picker_command)
-    p.add_argument("--agent", required=True, choices=picker_cli.picker.AGENTS)
+    p.add_argument("--agent", required=True, choices=_PICKER_AGENTS)
     p = _lifecycle_action(picker_sub.add_parser("install", help="install a matching hook preview"), picker_cli.picker_command)
-    p.add_argument("--agent", required=True, choices=picker_cli.picker.AGENTS)
+    p.add_argument("--agent", required=True, choices=_PICKER_AGENTS)
     p.add_argument("--plan", required=True, metavar="TOKEN")
     p = _lifecycle_action(picker_sub.add_parser("remove", help="remove Sneck's picker hook entry"), picker_cli.picker_command)
-    p.add_argument("--agent", required=True, choices=picker_cli.picker.AGENTS)
+    p.add_argument("--agent", required=True, choices=_PICKER_AGENTS)
     p = _lifecycle_action(picker_sub.add_parser("status", help="report picker install and health without writing"), picker_cli.picker_command)
-    p.add_argument("--agent", choices=picker_cli.picker.AGENTS)
+    p.add_argument("--agent", choices=_PICKER_AGENTS)
     p = _lifecycle_action(picker_sub.add_parser("test", help="try the picker with one prompt"), picker_cli.picker_command)
     p.add_argument("prompt", nargs="?")
-    p.add_argument("--agent", required=True, choices=picker_cli.picker.AGENTS)
+    p.add_argument("--agent", required=True, choices=_PICKER_AGENTS)
 
 
 class _SuggestingParser(argparse.ArgumentParser):

@@ -237,7 +237,7 @@ class PerformanceHTTPTests(unittest.TestCase):
         self.assertEqual(data, b"")
         status, _, page = self.request("/")
         self.assertEqual(status, 200)
-        self.assertIn(b"model.js", page)
+        self.assertIn(b'src="compiled/app.js"', page)
         assets = Path(__file__).resolve().parents[1] / "skillsmgr" / "webui"
         self.assertEqual(self.request("/model.js")[2], (assets / "model.js").read_bytes())
         self.assertEqual(self.request("/domain.js")[2], (assets / "domain.js").read_bytes())

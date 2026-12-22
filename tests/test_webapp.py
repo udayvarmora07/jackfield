@@ -70,6 +70,135 @@ class BrowserOpenerTests(unittest.TestCase):
         self.assertIn("browser opener failed", stderr.getvalue())
 
 
+class SlimListShapeTests(unittest.TestCase):
+    """``slim=1`` drops only unread list fields; the default shape is untouched."""
+
+    @staticmethod
+    def _rows():
+        native = {
+            "consumer": "claude-code", "effective_state": "unknown",
+            "partial": True, "reason": "Managed settings are not observed.",
+            "observed_setting": "not disabled by the files read",
+            "sources": [{"source": "user", "status": "ok", "declared": "off"}],
+        }
+        agent = {
+            "name": "demo", "scope": "claude-code", "scope_label": "Claude Code",
+            "description": "Demo.", "body": "# Demo\n", "disabled": 0,
+            "path": "/home/u/.claude/skills/demo",
+            "physical_path": "/home/u/.claude/skills/demo",
+            "physical_root": "/home/u/.claude/skills",
+            "provenance": {"path": "/home/u/.claude/skills/demo",
+                           "scope": "claude-code", "consumer": "claude-code"},
+            "registry_provenance": {"id": "acme/demo"},
+            "metadata_hash": "m" * 64, "content_hash": "c" * 64,
+            "observed_at": "2026-01-01T00:00:00Z",
+            "root_availability": "writable", "discovery_recursive": False,
+            "tokens": 12, "tokens_method": "heuristic", "tokens_pct": 0.01,
+            "effective_state": "unresolved", "encoding_error": False,
+            "document_conflict": False, "missing_required": [],
+            "native_state": native,
+        }
+        global_row = {
+            "name": "demo", "scope": "global",
+            "added_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+            "observed_at": "2026-01-01T00:00:00Z",
+            "provenance": {"path": "/data/skills/demo", "scope": "global",
+                           "consumer": "skills-manager"},
+            "metadata_hash": "m" * 64, "tokens_method": "heuristic", "tokens_pct": 0.0,
+        }
+        return [agent, global_row]
+
+    def test_slim_drops_only_the_named_unread_fields(self):
+        import copy
+
+        from skillsmgr import webapp
+
+        original = self._rows()
+        rows = copy.deepcopy(original)
+        page, total = webapp._list_page(rows, {"body": ["0"], "slim": ["1"]})
+        self.assertEqual(total, 2)
+        agent, global_row = page
+        for key in webapp._SLIM_OMITTED:
+            self.assertNotIn(key, agent, key)
+            self.assertNotIn(key, global_row, key)
+        self.assertEqual(set(agent), set(original[0]) - set(webapp._SLIM_OMITTED)
+                         - {"body"})
+        self.assertEqual(set(agent["native_state"]),
+                         {"consumer", "reason", "observed_setting", "sources"})
+        for key in ("consumer", "reason", "observed_setting", "sources"):
+            self.assertEqual(agent["native_state"][key],
+                             original[0]["native_state"][key], key)
+        # Fields list consumers do read survive untouched, registry
+        # provenance included (it is not the dropped ``provenance``).
+        self.assertEqual(agent["registry_provenance"], {"id": "acme/demo"})
+        self.assertEqual(agent["physical_path"], "/home/u/.claude/skills/demo")
+        self.assertEqual(agent["path"], "/home/u/.claude/skills/demo")
+        self.assertEqual(agent["content_hash"], "c" * 64)
+
+    def test_default_and_slim_zero_keep_every_field(self):
+        import copy
+
+        from skillsmgr import webapp
+
+        for qs in ({}, {"slim": ["0"]}, {"body": ["1"], "slim": ["0"]}):
+            with self.subTest(qs=qs):
+                original = self._rows()
+                page, _total = webapp._list_page(copy.deepcopy(original), qs)
+                self.assertEqual(page, original)
+
+    def test_slim_applies_after_paging_without_changing_the_total(self):
+        import copy
+
+        from skillsmgr import webapp
+
+        page, total = webapp._list_page(
+            copy.deepcopy(self._rows()),
+            {"slim": ["1"], "limit": ["1"], "offset": ["1"]})
+        self.assertEqual(total, 2)
+        self.assertEqual(len(page), 1)
+        self.assertEqual(page[0]["scope"], "global")
+        self.assertNotIn("provenance", page[0])
+        self.assertNotIn("added_at", page[0])
+
+    def test_slim_without_body_zero_keeps_the_document(self):
+        import copy
+
+        from skillsmgr import webapp
+
+        page, _total = webapp._list_page(copy.deepcopy(self._rows()), {"slim": ["1"]})
+        self.assertEqual(page[0]["body"], "# Demo\n")
+        self.assertNotIn("provenance", page[0])
+
+    def test_slim_replaces_rather_than_mutates_a_shared_native_state(self):
+        from skillsmgr import webapp
+
+        rows = self._rows()
+        shared = rows[0]["native_state"]
+        rows.append({**rows[0], "name": "dup", "native_state": shared})
+        page, _total = webapp._list_page(rows, {"slim": ["1"]})
+        self.assertEqual(shared["effective_state"], "unknown")
+        self.assertTrue(shared["partial"])
+        self.assertIsNot(page[0]["native_state"], shared)
+        self.assertIsNot(page[2]["native_state"], shared)
+        self.assertEqual(page[0]["native_state"], page[2]["native_state"])
+
+    def test_invalid_slim_values_are_a_clean_400_before_any_row_is_touched(self):
+        import copy
+
+        from skillsmgr import webapp
+        from skillsmgr.errors import StoreError
+
+        for qs in ({"slim": ["2"]}, {"slim": [""]}, {"slim": ["yes"]},
+                   {"slim": ["1", "0"]}):
+            with self.subTest(qs=qs):
+                original = self._rows()
+                rows = copy.deepcopy(original)
+                with self.assertRaises(StoreError) as caught:
+                    webapp._list_page(rows, qs)
+                self.assertIn("slim", str(caught.exception))
+                self.assertEqual(rows, original)
+
+
 class WebAppTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -144,6 +273,38 @@ class WebAppTestCase(unittest.TestCase):
         payload = json.loads(body)
         self.assertIn("hygiene", payload)
         self.assertEqual(payload["hygiene"]["summary"]["physical_instances"], 1)
+
+    def test_grouped_unavailable_signals_are_opt_in_and_web_only(self):
+        status, body = self._get("/api/doctor?scope=global&hygiene=1")
+        self.assertEqual(status, 200)
+        default = json.loads(body)["hygiene"]
+        self.assertIn("unavailable_signals", default)
+        self.assertNotIn("unavailable_signal_groups", default)
+        self.assertTrue(all("signal" in row and "explanation" in row
+                            for row in default["unavailable_signals"]))
+
+        status, body = self._get("/api/doctor?scope=global&hygiene=1&signals_grouped=1")
+        self.assertEqual(status, 200)
+        compact = json.loads(body)["hygiene"]
+        self.assertNotIn("unavailable_signals", compact)
+        self.assertIn("unavailable_signal_groups", compact)
+        self.assertTrue(all(set(group) == {"signal", "explanation", "count"}
+                            for group in compact["unavailable_signal_groups"]))
+        self.assertEqual(sum(group["count"] for group in compact["unavailable_signal_groups"]),
+                         len(default["unavailable_signals"]))
+        keys = [(row["signal"], row["explanation"]) for row in default["unavailable_signals"]]
+        grouped_keys = []
+        for group in compact["unavailable_signal_groups"]:
+            grouped_keys.extend([(group["signal"], group["explanation"])] * group["count"])
+        self.assertEqual(grouped_keys, keys)
+        for field in ("version", "summary", "findings", "category_counts", "lockfiles"):
+            self.assertEqual(compact[field], default[field], field)
+
+        status, body = self._get("/api/doctor?scope=global&hygiene=1&signals_grouped=0")
+        self.assertEqual(status, 200)
+        off = json.loads(body)["hygiene"]
+        self.assertIn("unavailable_signals", off)
+        self.assertNotIn("unavailable_signal_groups", off)
 
     def test_safe_local_update_rest_review_apply_and_snapshots(self):
         boundary = "skillsmgr-update-test"

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F6F6F3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+  <title>Sneck</title>
+  <meta name="description" content="Inspect detected AI tools, their skill copies and differences. Local only.">
+  <!-- The first two inventory reads start with the page, not after every script has run. -->
+  <link rel="preload" as="fetch" crossorigin href="/api/scopes">
+  <link rel="preload" as="fetch" crossorigin href="/api/skills?scope=all&amp;body=0&amp;slim=1">
+  <script src="preferences.js"></script>
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="system.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="tools.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="sneck-awake" viewBox="0 0 256 256"><defs><clipPath id="sneck-awake-clip"><rect width="256" height="256" rx="56"/></clipPath></defs>
+<g clip-path="url(#sneck-awake-clip)"><rect width="256" height="256" fill="#7BA7C9"/><g transform="translate(30 256) scale(1.16667)"><path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" d="M24 -100A17 17 0 1 0 58 -100A17 17 0 1 0 24 -100ZM112 -100A17 17 0 1 0 146 -100A17 17 0 1 0 112 -100Z"/><path fill="#191917" fill-rule="evenodd" d="M0 0V-150H44V-133C56.85 -147.28 72.45 -154 89.88 -154C133.63 -154 168 -118.06 168 -69.63V0H109V-60A24 24 0 0 0 61 -60V0ZM24 -100A17 17 0 1 0 58 -100A17 17 0 1 0 24 -100ZM112 -100A17 17 0 1 0 146 -100A17 17 0 1 0 112 -100Z"/></g></g></symbol>
+<symbol id="sneck-asleep" viewBox="0 0 256 256"><defs><clipPath id="sneck-asleep-clip"><rect width="256" height="256" rx="56"/></clipPath></defs>
+<g clip-path="url(#sneck-asleep-clip)"><rect width="256" height="256" fill="#C9C9C6"/><g transform="translate(30 256) scale(1.16667)"><path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" d="M26.5 -106.11Q41 -90.08 55.5 -106.11A6.12 6.12 0 0 1 64.58 -97.89Q41 -71.84 17.42 -97.89A6.12 6.12 0 0 1 26.5 -106.11ZM114.5 -106.11Q129 -90.08 143.5 -106.11A6.12 6.12 0 0 1 152.58 -97.89Q129 -71.84 105.42 -97.89A6.12 6.12 0 0 1 114.5 -106.11Z"/><path fill="#191917" fill-rule="evenodd" d="M0 0V-150H44V-133C56.85 -147.28 72.45 -154 89.88 -154C133.63 -154 168 -118.06 168 -69.63V0H109V-60A24 24 0 0 0 61 -60V0ZM26.5 -106.11Q41 -90.08 55.5 -106.11A6.12 6.12 0 0 1 64.58 -97.89Q41 -71.84 17.42 -97.89A6.12 6.12 0 0 1 26.5 -106.11ZM114.5 -106.11Q129 -90.08 143.5 -106.11A6.12 6.12 0 0 1 152.58 -97.89Q129 -71.84 105.42 -97.89A6.12 6.12 0 0 1 114.5 -106.11Z"/></g></g></symbol>
+<symbol id="sneck-asleep-small" viewBox="0 0 256 256"><defs><clipPath id="sneck-asleep-small-clip"><rect width="256" height="256" rx="48"/></clipPath></defs>
+<g clip-path="url(#sneck-asleep-small-clip)"><rect width="256" height="256" fill="#C9C9C6"/><g transform="translate(16 256) scale(1.33333)"><path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" d="M25.34 -108.74Q42 -90.55 58.66 -108.74A7.02 7.02 0 0 1 69.02 -99.26Q42 -69.77 14.98 -99.26A7.02 7.02 0 0 1 25.34 -108.74ZM109.34 -108.74Q126 -90.55 142.66 -108.74A7.02 7.02 0 0 1 153.02 -99.26Q126 -69.77 98.98 -99.26A7.02 7.02 0 0 1 109.34 -108.74Z"/><path fill="#191917" fill-rule="evenodd" d="M0 0V-150H44V-133C56.85 -147.28 72.45 -154 89.88 -154C133.63 -154 168 -118.06 168 -69.63V0H108V-48A24 24 0 0 0 60 -48V0ZM25.34 -108.74Q42 -90.55 58.66 -108.74A7.02 7.02 0 0 1 69.02 -99.26Q42 -69.77 14.98 -99.26A7.02 7.02 0 0 1 25.34 -108.74ZM109.34 -108.74Q126 -90.55 142.66 -108.74A7.02 7.02 0 0 1 153.02 -99.26Q126 -69.77 98.98 -99.26A7.02 7.02 0 0 1 109.34 -108.74Z"/></g></g></symbol>
+</svg>
+<div id="app" class="sm-root" v-cloak></div>
+<script src="compiled/app.js"></script>
+</body>
+</html>

@@ -21,5 +21,8 @@ prune tools/qa
 # The multi-agent tooling is for work in the repository only.
 prune tools/factory
 
+# Compiles the web page; the result ships, the compiler does not.
+prune tools/webui_build
+
 # Runs installed agents; for work in the repository only.
 exclude tools/native_discovery.py

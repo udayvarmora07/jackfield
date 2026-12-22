@@ -7,6 +7,7 @@ import os
 import stat
 import sys
 from pathlib import Path
+from typing import Any
 
 from . import agents, file_reads, loader, paths
 from .errors import SkillNotFound
@@ -289,7 +290,7 @@ def _claude_settings(config_dir: Path, project_root: Path | None,
         status, data = _load_claude_json(path, follow_symlinks=follow_symlinks)
         if status == "missing":
             continue
-        if status != "ok":
+        if status != "ok" or data is None:
             ok = False
             _plugin_degraded(degraded, redacted_path(str(path), home_prefix),
                              "Claude Code settings could not be read as JSON")
@@ -328,7 +329,7 @@ def _installed_plugin_paths(plugins_root: Path, degraded: list[dict],
     if status == "missing":
         return {}, True
     instance = redacted_path(str(path), home_prefix)
-    if status != "ok":
+    if status != "ok" or data is None:
         _plugin_degraded(degraded, instance, "installed_plugins.json could not be read as JSON")
         return {}, False
     plugins = data.get("plugins")
@@ -534,11 +535,11 @@ def _manifest_default_enabled(manifest: dict | None, degraded: list[dict],
 
 def _skills_dir_plugin_roots(config_dir: Path, project_root: Path | None,
                              degraded: list[dict], home_prefix: str,
-                             summary: dict) -> list[tuple[Path, dict]]:
+                             summary: dict) -> list[tuple[Path, dict | None]]:
     roots = [config_dir / "skills"]
     if project_root is not None:
         roots.append(Path(str(project_root)).expanduser() / ".claude" / "skills")
-    found: list[tuple[Path, dict]] = []
+    found: list[tuple[Path, dict | None]] = []
     seen_bases: set[str] = set()
     seen_folders: set[str] = set()
     seen_names: set[str] = set()
@@ -760,7 +761,7 @@ def claude_plugin_skill_records(home, project_root, degraded: list[dict]) -> tup
     synced skills under ``~/.claude/skills/synced`` are namespaced as
     ``anthropic-skills:<name>``.
     """
-    summary = {"state": "observed", "enabled_plugins": 0, "disabled_plugins": 0,
+    summary: dict[str, Any] = {"state": "observed", "enabled_plugins": 0, "disabled_plugins": 0,
                "synced_plugins": {"state": "observed", "enabled_plugins": 0,
                                   "disabled_plugins": 0},
                "synced_skills": {"state": "observed"},

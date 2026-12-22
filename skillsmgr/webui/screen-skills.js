@@ -6,6 +6,171 @@ const WORKING_CELL = Object.freeze({ status: "working", label: "Working…", act
 const SORTS = Object.freeze([{ id: "name", label: "A to Z" }, { id: "size", label: "Largest first" }, { id: "places", label: "In most places" }]);
 
 window.Jackfield.register((app) => {
+  /* A reminder while a search for a problem skill is open. It reads the search
+   * only after it is mounted, and the pages mount it after their own first
+   * requests finished, so it never delays them. A failed read says nothing. */
+  app.component("jf-problem-notice", {
+    data() { return { session: null, alive: true }; },
+    computed: {
+      line() {
+        const s = this.session;
+        if (!s || typeof s.off_count !== "number") return "";
+        const count = s.off_count;
+        return count + " " + (count === 1 ? "skill is" : "skills are") + " off in " + s.project + ".";
+      },
+    },
+    async mounted() {
+      try {
+        const payload = await window.SkillManagerDomain.api("/api/problem-skill?view=notice", { fresh: true });
+        if (this.alive && payload && payload.session) this.session = payload.session;
+      } catch (_) { /* the notice is optional */ }
+    },
+    beforeUnmount() { this.alive = false; },
+    template: `<p v-if="session" class="ps-notice pk-notice" role="status"><ic name="info" cls="i-s"></ic> A search for a problem skill is open. {{ line }} <a href="#/advanced/problem-skill">Open the search</a></p>`,
+  });
+  /* A banner while skills are paused in a project. Like the problem notice it
+   * reads only after it is mounted, so it never delays the page it sits on, and a
+   * failed read says nothing. The words come from the settings files as they are
+   * now: a project that is no longer paused simply stops being listed. */
+  function joinList(names) {
+    if (names.length < 2) return names.join("");
+    return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+  }
+  app.component("jf-pause-banner", {
+    props: {
+      project: { type: String, default: "" },
+      locale: { type: String, default: "system" },
+      link: Boolean,
+    },
+    emits: ["resumed"],
+    data() { return { items: [], alive: true, working: "", failure: "", done: "", busy: false }; },
+    computed: {
+      shown() { return this.project ? this.items.filter((item) => item.project === this.project) : this.items; },
+    },
+    methods: {
+      async load() {
+        try {
+          const payload = await window.SkillManagerDomain.api("/api/pause", { fresh: true });
+          if (!this.alive || !payload) return;
+          this.busy = payload.busy === true;
+          if (Array.isArray(payload.paused) && !this.busy) this.items = payload.paused;
+        } catch (_) { /* the banner is optional */ }
+      },
+      when(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "an unknown time";
+        const today = date.toDateString() === new Date().toDateString();
+        try {
+          return window.SkillManagerDomain.formatDate(date, this.locale,
+            today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" });
+        } catch (_) { return String(value); }
+      },
+      line(item) {
+        const since = "Paused since " + this.when(item.since) + ".";
+        if (!item.can_resume) return since + " " + (item.reason || "");
+        const live = (item.agents || []).filter((agent) => agent.state === "applied" || agent.state === "changed-since");
+        const note = item.note ? " " + item.note : "";
+        if (!live.length || live.some((agent) => typeof agent.off !== "number")) {
+          return since + " How many skills are off in " + item.name + " is Unknown." + note;
+        }
+        const first = live[0].off;
+        const lead = first + " " + (first === 1 ? "skill is" : "skills are") + " off in " + item.name + " for ";
+        if (live.every((agent) => agent.off === first)) return since + " " + lead + joinList(live.map((agent) => agent.name)) + "." + note;
+        const parts = live.map((agent, index) => (index ? agent.off + " for " : lead) + agent.name);
+        const last = parts.pop();
+        return since + " " + parts.join(", ") + " and " + last + "." + note;
+      },
+      async resume(item) {
+        if (this.working) return;
+        this.working = item.change_id; this.failure = ""; this.done = "";
+        try {
+          const result = await window.SkillManagerDomain.post("/api/pause/resume",
+            { project: item.project, change_id: item.change_id });
+          this.done = result && result.message ? result.message : "";
+          await this.load();
+          if (this.alive) this.$emit("resumed", { project: item.project, message: this.done });
+        } catch (error) {
+          this.failure = (error && error.message) || "Sneck could not resume your skills.";
+          await this.load();
+          this.$nextTick(() => { const el = this.$refs.failure; if (el && el.focus) el.focus({ preventScroll: true }); });
+        } finally { this.working = ""; }
+      },
+    },
+    mounted() { return this.load(); },
+    beforeUnmount() { this.alive = false; },
+    template: `<div class="pa-wrap">
+      <div v-for="item in shown" :key="item.change_id" class="ps-notice pk-notice pa-banner" role="status">
+        <ic name="info" cls="i-s"></ic>
+        <p class="pa-line">{{ line(item) }}</p>
+        <a v-if="link && !item.can_resume" class="pa-link" href="#/advanced/project-skills">Open Project skills</a>
+        <button v-if="item.can_resume" type="button" class="sm-btn pa-resume" :disabled="!!working" :aria-label="shown.length > 1 ? 'Resume skills in ' + item.name : null" @click="resume(item)">{{ working === item.change_id ? "Resuming…" : "Resume" }}</button>
+      </div>
+      <p v-if="busy" class="ps-notice pa-busy" role="status">Sneck is changing the settings. <button type="button" class="sm-btn pa-refresh" @click="load">Check again</button></p>
+      <p v-if="failure" ref="failure" tabindex="-1" class="state-note err pa-failure">{{ failure }}</p>
+      <p v-if="done && !shown.length" class="ps-notice pa-done" role="status">{{ done }}</p>
+    </div>`,
+  });
+  /* One table row: its own component so a filter keystroke that leaves this
+   * row and its cells unchanged skips its template and squares entirely. The
+   * rows are keyed by position because every cell is controlled by props; a
+   * changed top-50 reuses the row frames and updates text instead of mounting
+   * 200 fresh square DOM nodes. */
+  app.component("jf-skill-row", {
+    props: {
+      row: { type: Object, required: true },
+      ri: { type: Number, required: true },
+      columns: { type: Array, required: true },
+      focusCol: { type: Number, default: -1 },
+      narrow: Boolean,
+      selectedName: { default: null },
+      selectedAgent: { default: null },
+      isChecked: Boolean,
+      isChanged: Boolean,
+      working: { type: Array, default: () => [] },
+      campFocus: { type: String, default: "" },
+      campHover: { type: String, default: "" },
+    },
+    emits: ["choose", "choose-row", "grid-key", "name-click", "focus-cell", "toggle-check"],
+    methods: {
+      cell(row, agent) {
+        return this.working.includes(row.name + ":" + agent.id) ? WORKING_CELL :
+          row.cells[agent.id] || { status: "unknown", label: "Unknown" };
+      },
+      selectedCell(row, agent) { return this.selectedName === row.name && this.selectedAgent === agent.id; },
+      camp(row, agent) {
+        return this.selectedName === row.name && this.cell(row, agent).status === "version-" + (this.campFocus || this.campHover);
+      },
+      statusText(row, agent) {
+        const current = this.cell(row, agent);
+        return current.label || window.SkillsV2Model?.squareLabels?.[current.status] || current.status || "Unknown";
+      },
+    },
+    template: `<tr :aria-rowindex="ri + (narrow ? 1 : 2)" :aria-selected="isChecked" :class="{ 'is-changed': isChanged }"
+      @click="$emit('choose-row', row, $event)">
+      <th scope="row" class="jf-grid-skill">
+        <label class="jf-grid-checkbox"><input type="checkbox" tabindex="-1" :value="row.name" :checked="isChecked" @change="$emit('toggle-check', row.name)" :aria-label="'Select ' + row.name"></label>
+        <button type="button" :tabindex="focusCol === 0 ? 0 : -1" :data-grid-row="ri" data-grid-col="0"
+          :aria-keyshortcuts="'Shift+Space'" @focus="$emit('focus-cell', ri, 0)" @keydown="$emit('grid-key', $event, row, null, ri, 0)"
+          @click="$emit('name-click', row, $event.currentTarget)">{{ row.name }}</button>
+        <span v-if="isChanged" class="sm-tag jf-grid-tag">Changed</span>
+        <span class="jf-grid-description">{{ row.description }}</span><span class="jf-grid-verdict" :class="{ 'has-attention': row.attention }">{{ row.verdict }}</span>
+      </th>
+      <td v-for="(agent, ai) in columns" :key="agent.id" class="jf-grid-phone-current">
+        <button type="button" class="jf-square sm-square"
+          :class="['jf-square--' + (cell(row, agent).status || 'unknown'), { 'is-selected': selectedCell(row, agent), 'is-camp': camp(row, agent) }]"
+          :aria-label="row.name + ' in ' + agent.name + ': ' + cell(row, agent).label"
+          :aria-expanded="selectedCell(row, agent) ? 'true' : 'false'"
+          :aria-controls="selectedCell(row, agent) ? 'jf-copy-panel' : null"
+          :aria-busy="cell(row, agent).status === 'working' ? 'true' : undefined"
+          :tabindex="focusCol === ai + 1 ? 0 : -1" :data-grid-row="ri" :data-grid-col="ai + 1"
+          :data-grid-key="row.name + ':' + agent.id"
+          @focus="$emit('focus-cell', ri, ai + 1)" @keydown="$emit('grid-key', $event, row, agent, ri, ai + 1)"
+          @click="$emit('choose', row, agent, $event.currentTarget)">
+          <span class="jf-status" :class="'jf-status--' + (cell(row, agent).status || 'unknown')"><span class="jf-status-mark" aria-hidden="true"></span>{{ statusText(row, agent) }}</span>
+        </button>
+      </td>
+    </tr>`,
+  });
   app.component("jf-skills-screen", {
     props: {
       rows: { type: Array, default: () => [] },
@@ -31,6 +196,7 @@ window.Jackfield.register((app) => {
       sheetViewport: Boolean,
       aiAvailable: Boolean,
       lookedIn: { type: Array, default: () => [] },
+      locale: { type: String, default: "system" },
     },
     emits: ["select", "open-skill", "close-panel", "manage-agents", "first-launch-done",
       "refresh", "view-change", "tracking-action", "batch", "ask-ai"],
@@ -45,13 +211,21 @@ window.Jackfield.register((app) => {
       scanPlaces() { return ["Claude Code", "Codex", "OpenCode", "Grok Build", "Gemini CLI", "Antigravity", "Command Code", "Shared folder"]; },
       sorts: () => SORTS,
       sortLabel() { return SORTS.find((option) => option.id === this.sort)?.label; },
+      /* Sorting is done once per rows/sort change; filtering keeps that order. */
+      sortedOrder() {
+        const rows = this.rows, sort = this.sort;
+        return rows.map((_, index) => index).sort((a, b) => this.compareRows(rows[a], rows[b], sort));
+      },
       filtered() {
-        const { wordsOf, matches } = window.Jackfield.palette, words = wordsOf(this.query);
-        const result = this.rows.filter((row) => {
-          if (this.onlyAttention && !row.attention) return false;
-          return matches([row.name, row.description, row.category, row.presentIn].join(" "), words);
+        /* The model already sorts skills by name. With no query, no attention
+         * filter and the default sort the filtered view is that same order,
+         * so skip rebuilding an index of every row and its search haystack
+         * before the first paint. Any other state goes through the one filter
+         * the search and the other sorts use. */
+        if (!this.query && !this.onlyAttention && this.sort === "name" && this.rows.sortedByName) return this.rows;
+        return window.Jackfield.palette.filterRows(this.rows, this.query, {
+          onlyAttention: this.onlyAttention, order: this.sortedOrder,
         });
-        return result.sort((a, b) => this.compareRows(a, b));
       },
       sharedReaderText() {
         if (!Array.isArray(this.sharedReaders)) return "Reader information is unavailable. It has no switch of its own.";
@@ -85,6 +259,11 @@ window.Jackfield.register((app) => {
       topNotices() { return this.trackingNotices.filter((notice) => notice.key !== "found"); },
       foundNotices() { return this.trackingNotices.filter((notice) => notice.key === "found"); },
       showingName() { return this.showing ? this.showing.split("/").filter(Boolean).at(-1) : "None"; },
+      skillsSubtitle() {
+        if (!this.agents.length && this.agentsFound) return "No agents are tracked";
+        const skills = this.narrow ? String(this.rows.length) : this.plural(this.rows.length, "skill");
+        return skills + " in " + this.plural(this.agents.length, "place");
+      },
     },
     watch: {
       query() { this.resetGrid(); this.viewChange(); },
@@ -108,9 +287,11 @@ window.Jackfield.register((app) => {
         if (!next && previous?.state === "stop-tracking") this.focusCell();
       },
       filtered(rows) {
-        const shown = new Set(rows.map((row) => row.name));
-        this.checked = this.checked.filter((name) => shown.has(name));
-        if (this.selected && !shown.has(this.selected.name)) this.$emit("close-panel");
+        if (this.checked.length) {
+          const shown = new Set(rows.map((row) => row.name));
+          this.checked = this.checked.filter((name) => shown.has(name));
+        }
+        if (this.selected && !rows.some((row) => row.name === this.selected.name)) this.$emit("close-panel");
       },
       selected(next, previous) {
         this.campHover = ""; this.campFocus = "";
@@ -144,11 +325,16 @@ window.Jackfield.register((app) => {
       plural(n, one, many) { return window.SkillsV2Model.plural(n, one, many); },
       markOf(notice) { return window.SkillsV2Model.agentMark(notice.id, notice.name); },
       setViewport(media) { this.narrow = media.matches; },
-      compareRows(a, b) {
+      compareRows(a, b, sort = this.sort) {
         const alphabetical = a.name.localeCompare(b.name);
-        if (this.sort === "size") return b.tokens - a.tokens || alphabetical;
-        if (this.sort === "places") return b.places - a.places || alphabetical;
+        if (sort === "size") return b.tokens - a.tokens || alphabetical;
+        if (sort === "places") return b.places - a.places || alphabetical;
         return alphabetical;
+      },
+      focusAt(ri, ci) { this.focusRow = ri; this.focusCol = ci; },
+      nameClick(row, opener) {
+        if (this.narrow && this.currentAgent) this.choose(row, this.currentAgent, opener);
+        else this.$emit("open-skill", row.name);
       },
       viewChange() {
         const sel = this.route?.selected;
@@ -315,7 +501,7 @@ window.Jackfield.register((app) => {
     template: `<section class="jf-skills-screen" aria-labelledby="h1">
       <div :inert="sheet">
         <div class="jf-skills-title-row">
-          <div><h1 id="h1" ref="heading" tabindex="-1">Skills</h1><span v-if="loaded" class="jf-skills-subtitle">{{ !agents.length && agentsFound ? 'No agents are tracked' : rows.length + (narrow ? '' : ' skills') + ' in ' + agents.length + ' places' }}</span></div>
+          <div><h1 id="h1" ref="heading" tabindex="-1">Skills</h1><span v-if="loaded" class="jf-skills-subtitle">{{ skillsSubtitle }}</span></div>
           <a class="sm-btn sm-btn--page" href="#/new"><ic name="plus" cls="i-s"></ic>New skill</a>
         </div>
         <div class="jf-skills-notices">
@@ -336,6 +522,8 @@ window.Jackfield.register((app) => {
         <div v-if="error" class="jf-skills-notice" role="alert">{{ error }}
           <button type="button" class="sm-btn" :disabled="loading" @click="$emit('refresh')">Try again</button>
         </div>
+        <jf-problem-notice v-if="loaded"></jf-problem-notice>
+        <jf-pause-banner v-if="loaded" :locale="locale" link></jf-pause-banner>
         <jf-attention-banner v-if="loaded && !firstLaunch && agents.length" :count="attentionCount" :detail="attentionDetail" :pressed="onlyAttention" @toggle="onlyAttention = !onlyAttention"></jf-attention-banner>
         <div class="jf-skills-notices">
           <div v-for="notice in foundNotices" :key="notice.key" class="jf-skills-notice jf-skills-notice--found" role="region" :aria-label="notice.title">
@@ -386,6 +574,7 @@ window.Jackfield.register((app) => {
                 <option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.name }}</option>
               </select>
             </label>
+            <a v-if="showing && narrow" class="jf-skills-project-link" href="#/advanced/project-skills">Choose skills for {{ showingName }}</a>
             <a href="#/settings/tracking">Manage agents</a>
             <button type="button" class="sm-btn" :aria-expanded="phoneTools" aria-controls="jf-hero-table-tools" @click="phoneTools = !phoneTools">{{ query || onlyAttention ? 'Filters on' : 'Filter and sort' }}</button>
           </div>
@@ -419,6 +608,7 @@ window.Jackfield.register((app) => {
                 <a href="#/settings/tracking">Manage project folders</a>
               </div>
             </details>
+            <a v-if="showing && !narrow" class="jf-skills-project-link" href="#/advanced/project-skills">Choose skills for {{ showingName }}</a>
             <span class="jf-grid-count" aria-live="polite">Showing {{ visibleRows.length }} of {{ rows.length }}</span>
             <button type="button" class="sm-btn" :disabled="loading" @click="$emit('refresh')">{{ loading ? 'Refreshing…' : 'Refresh files' }}</button>
             <button v-if="narrow && attentionCount" type="button" class="sm-btn" :aria-pressed="onlyAttention" @click="onlyAttention = !onlyAttention">Show only these</button>
@@ -472,27 +662,13 @@ window.Jackfield.register((app) => {
                 </div>
               </th>
             </tr></thead>
-            <tbody><tr v-for="(row, ri) in visibleRows" :key="row.name" :aria-rowindex="ri + (narrow ? 1 : 2)"
-              :aria-selected="checked.includes(row.name)" :class="{ 'is-changed': changedRows.includes(row.name) }"
-              @click="chooseRow(row, $event)">
-              <th scope="row" class="jf-grid-skill">
-                <label class="jf-grid-checkbox"><input type="checkbox" tabindex="-1" v-model="checked" :value="row.name" :aria-label="'Select ' + row.name"></label>
-                <button type="button" :tabindex="focusRow === ri && focusCol === 0 ? 0 : -1" :data-grid-row="ri" data-grid-col="0"
-                  :aria-keyshortcuts="'Shift+Space'" @focus="focusRow = ri; focusCol = 0" @keydown="keyGrid($event, row, null, ri, 0)"
-                  @click="narrow && currentAgent ? choose(row, currentAgent, $event.currentTarget) : $emit('open-skill', row.name)">{{ row.name }}</button>
-                <span v-if="changedRows.includes(row.name)" class="sm-tag jf-grid-tag">Changed</span>
-                <span class="jf-grid-description">{{ row.description }}</span><span class="jf-grid-verdict" :class="{ 'has-attention': row.attention }">{{ row.verdict }}</span>
-              </th>
-              <td v-for="(agent, ai) in columns" :key="agent.id" class="jf-grid-phone-current">
-                <jf-square :status="cell(row, agent).status" :label="cell(row, agent).label"
-                  :class="{ 'is-camp': selected?.name === row.name && cell(row, agent).status === 'version-' + (campFocus || campHover) }"
-                  :accessible-label="row.name + ' in ' + agent.name + ': ' + cell(row, agent).label" :selected="selectedCell(row, agent)"
-                  :tabindex="focusRow === ri && focusCol === ai + 1 ? 0 : -1" :data-grid-row="ri" :data-grid-col="ai + 1"
-                  :data-grid-key="row.name + ':' + agent.id"
-                  @focus="focusRow = ri; focusCol = ai + 1" @keydown="keyGrid($event, row, agent, ri, ai + 1)"
-                  @select="choose(row, agent, $event.currentTarget)"></jf-square>
-              </td>
-            </tr></tbody>
+            <tbody><jf-skill-row v-for="(row, ri) in visibleRows" :key="ri" :row="row" :ri="ri" :columns="columns"
+              :focus-col="focusRow === ri ? focusCol : -1" :narrow="narrow"
+              :selected-name="selected ? selected.name : null" :selected-agent="selected ? selected.agent : null"
+              :is-checked="checked.includes(row.name)" :is-changed="changedRows.includes(row.name)" :working="working"
+              :camp-focus="campFocus" :camp-hover="campHover"
+              @choose="choose" @choose-row="chooseRow" @grid-key="keyGrid" @name-click="nameClick"
+              @focus-cell="focusAt" @toggle-check="toggleRow"></jf-skill-row></tbody>
           </table>
           <button v-if="visibleRows.length < filtered.length" type="button" class="jf-skills-more sm-btn" @click="limit += 50">Show 50 more</button>
         </div>

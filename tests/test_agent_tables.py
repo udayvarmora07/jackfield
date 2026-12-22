@@ -24,7 +24,7 @@ class AgentTableTests(unittest.TestCase):
 
     def test_documented_frontmatter_keys(self):
         self.assert_covered(key_support.DOCUMENTED_KEYS,
-                            {"commandcode", "copilot", "cursor", "devin"})
+                            {"commandcode", "copilot", "devin"})
 
     def test_transcript_usage_readers(self):
         self.assert_covered(usage._AGENTS, {"amp", "antigravity", "cline", "copilot", "cursor",

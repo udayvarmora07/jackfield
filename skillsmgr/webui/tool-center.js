@@ -20,6 +20,19 @@
     ['incomplete_transactions', 'Unfinished transactions'],
   ];
   const reportedCount = (value) => Number.isInteger(value) && value >= 0 ? value : null;
+  /* Findings are replaced wholesale on every data refresh. One lowercase text
+   * per finding is cached on that array, so typing in Quality search does not
+   * re-stringify thousands of findings on every keystroke (palette.js uses the
+   * same WeakMap-on-rows pattern). */
+  const FINDING_HAYSTACKS = new WeakMap();
+  const findingHaystacks = (findings) => {
+    let texts = FINDING_HAYSTACKS.get(findings);
+    if (!texts) {
+      texts = findings.map((finding) => JSON.stringify(finding).toLowerCase());
+      FINDING_HAYSTACKS.set(findings, texts);
+    }
+    return texts;
+  };
   const projectPicker=(action)=>`
         <form class="tp-project card tp-panel" @submit.prevent="${action}">
           <label class="tp-field" for="tp-proj">Project path
@@ -207,7 +220,7 @@
       doctorReport:null,doctorDetailsOpen:false,
       documentBaseline:null,baselineRaw:null,baselineError:'',baselineMessage:'',baselineSaving:false,discoveryName:'',
       systemDark:matchMedia('(prefers-color-scheme: dark)').matches,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches, prefs:Prefs.choices,preferenceLabels:PREFERENCE_LABELS,
-      profileFilter:'',profileExtra:'',chosen:'',sourceName:'',checkName:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('historyName',''),externalScan:SCAN_MODES.includes(stored('externalScan','off'))?stored('externalScan','off'):'off',historyScope:stored('historyScope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
+      profileFilter:'',profileExtra:'',chosen:'',copiedPath:'',sourceName:'',checkName:'',findingsShown:50,copyFilter:'',sourceReview:null,sourceTarget:null,sourceSuccess:null,snapshots:null,historyName:stored('historyName',''),externalScan:SCAN_MODES.includes(stored('externalScan','off'))?stored('externalScan','off'):'off',historyScope:stored('historyScope','global'),history:null,textSnapshots:null,textSnapshotTarget:null,
     };
        },
     computed:{
@@ -310,6 +323,26 @@
         return (folder?folder+'/ · ':'')+plural(this.files.length,'file');},
       changeRows(){return (this.sourceReview?.comparison?.changed_files||[]).map(changeRow);},
       changeSaid(){const said=this.changeRows.slice(0,6).map(row=>row.said);if(this.changeRows.length>6)said.push(plural(this.changeRows.length-6,'more file')+' below');return said.length?said.join(', ')+'.':'';},
+      localEdits(){return this.sourceReview?.local_edits||null;},
+      localEditNewText(){const s=(this.localEdits && this.localEdits.sentence) || "";return String(s).replace(/ This update [^.]*\.?/, "").trim();},
+      localEditSnapshotPath(){const where=(this.localEdits && this.localEdits.snapshot && this.localEdits.snapshot.where) || "";return window.SkillsV2Model && window.SkillsV2Model.homePath ? window.SkillsV2Model.homePath(where) : where;},
+      localEditTitle(){const edits=this.localEdits;if(!edits)return 'Your edits';
+        const total=typeof edits.files_total==='number'?edits.files_total:(edits.files||[]).length;
+        const replaced=typeof edits.replaced_total==='number'?edits.replaced_total:(edits.replaced||[]).length;
+        const removed=typeof edits.removed_total==='number'?edits.removed_total:(Array.isArray(edits.removed)?edits.removed.length:null);
+        if(!replaced||!total)return 'Your edits';
+        const verb=removed===null?'will be replaced or removed':removed===0?'will be replaced':removed===replaced?'will be removed':'will be replaced or removed';
+        if(replaced===total)return total===1?'Your edit to 1 file '+verb:'Your edits to all '+total+' files '+verb;
+        return replaced===1?'Your edit to 1 of '+total+' files '+verb:'Your edits to '+replaced+' of '+total+' files '+verb;},
+      localEditFiles(){return this.localEdits?.files||[];},
+      localEditReplaced(){return this.localEdits?.replaced||[];},
+      sourceStateText(){const review=this.sourceReview||{};
+        if(!review.activation_preserved)return 'Sneck couldn’t confirm whether the skill stays on.';
+        return review.resulting_disabled?'The skill stays off.':'The skill stays on.';},
+      replaceSourceText(){const edits=this.localEdits;
+        if(edits&&edits.state==='edited'&&edits.replaced_total>0)return 'Replace my edits and update';
+        const t=this.sourceTarget||this.selected||{};
+        return 'Replace the '+this.scopeLabel(t.scope)+' copy';},
       sourceRisks(){return this.sourceReview?.risk?(this.sourceReview.risk.findings||[]):null;},
       snapshotRows(){const s=this.snapshots;return !s?null:Array.isArray(s)?s:s.snapshots||[];},
       templateLines(){return String(this.templatePreview?.body||'').replace(/\r?\n$/,'').split(/\r?\n/);},
@@ -334,15 +367,19 @@
        * A name filter narrows it; at most 200 options render, and the copy
        * already chosen always stays listed so the selection never vanishes. */
       copyChoices(){const q=this.copyFilter.trim().toLowerCase();const out=[];this.records.forEach((r,i)=>{const keep=String(i)===this.validateTarget||String(i)===this.chosen;if(keep||!q||String(r.name).toLowerCase().includes(q)||this.scopeLabel(r.scope).toLowerCase().includes(q))out.push({i,r});});return out.slice(0,200);},
-      findings(){return ((this.quality && this.quality.findings)||[]).filter(f => (this.severity==='all'||f.severity===this.severity) && JSON.stringify(f).toLowerCase().includes(this.search.toLowerCase()));
-      },
+      findings(){const all=(this.quality && this.quality.findings)||[],q=this.search.toLowerCase(),texts=findingHaystacks(all);
+      return all.filter((f,i)=>(this.severity==='all'||f.severity===this.severity)&&texts[i].includes(q));},
       unavailableSignals(){
         const groups=new Map();
-        const signals=[...(this.quality?.unavailable_signals||[]), ...(this.quality?.lockfiles?.unavailable_signals||[])];
+        /* A compact report carries grouped top-level rows; older/full responses
+         * still carry the per-row list. Lockfiles rows are few and stay as-is. */
+        const grouped=this.quality?.unavailable_signal_groups;
+        const signals=[...(Array.isArray(grouped)?grouped:(this.quality?.unavailable_signals||[])), ...(this.quality?.lockfiles?.unavailable_signals||[])];
         for(const signal of signals){
           const key=signal.signal+'\0'+signal.explanation;
+          const count=Number.isInteger(signal.count)&&signal.count>0?signal.count:1;
           if(!groups.has(key))groups.set(key,{...signal,count:0});
-          groups.get(key).count++;
+          groups.get(key).count+=count;
         }
         return [...groups.values()];
       },
@@ -613,7 +650,7 @@
       changeProject(value){this.project=value;this.sequence++;this.loading={};this.error='';this.quality=null;this.qualityEnvelope=null;this.workspace=null;this.report=null;this.baselineMessage='';},
       clearProject(){this.changeProject('');return this.page==='quality'?this.loadQuality():this.loadWorkspace();},
       async loadProjectRoots(){const catalog=await this.read('/api/workspaces','projectCatalog');if(catalog)this.projectRoots=catalog.managed_roots||[];},
-      async loadQuality(){this.quality=null;this.qualityEnvelope=null;this.baselineMessage='';const envelope=await this.read('/api/doctor?scope=all&hygiene=1'+this.projectQuery(),'qualityEnvelope');if(envelope){this.quality=envelope.hygiene||null;if(!this.quality)this.error='The server returned no hygiene report.';this.loadDocumentBaseline();}},
+      async loadQuality(){this.quality=null;this.qualityEnvelope=null;this.baselineMessage='';const envelope=await this.read('/api/doctor?scope=all&hygiene=1&signals_grouped=1'+this.projectQuery(),'qualityEnvelope');if(envelope){this.quality=envelope.hygiene||null;if(!this.quality)this.error='The server returned no hygiene report.';this.loadDocumentBaseline();}},
       loadDocumentBaseline(){try{const raw=localStorage.getItem(BASELINE_KEY);this.baselineRaw=raw;this.documentBaseline=BASELINES.read(raw);this.baselineError='';}catch(e){this.documentBaseline=null;this.baselineError='The saved browser baseline is unavailable. '+(e.message||'Browser storage could not be read.');}},
       baselineStorageCurrent(expected){let raw;try{raw=localStorage.getItem(BASELINE_KEY)}catch(e){this.baselineError='Browser storage could not be read; the saved baseline was kept.';return false;}
         if(raw!==expected){this.loadDocumentBaseline();this.baselineError='The browser baseline changed in another tab. Reload the saved baseline before saving again.';return false;}return true;},
@@ -714,11 +751,30 @@
       if(!t||!s.snapshot_id)return;
       await this.task(async()=>{const r=await post('/api/source-updates/reviews/from-snapshot',{name:t.name,scope:t.scope,target_path:t.physical_path||t.path,snapshot_id:s.snapshot_id,external_scan:this.scanOption()});
       await this.keepPreparedReview(r,t)})},
+      localEditWord(change){return {edited:'Edited',added:'Added',deleted:'Deleted'}[change]||'Changed';},
+      localEditCutOff(edits){
+        const listed=(list)=>Array.isArray(list)?list.length:0;
+        return (typeof edits.replaced_total==='number'&&edits.replaced_total>listed(edits.replaced))||
+          (typeof edits.removed_total==='number'&&edits.removed_total>listed(edits.removed));},
+      localEditFate(path,change){const edits=this.localEdits;if(!edits)return '';
+        const replaced=Array.isArray(edits.replaced)?edits.replaced:[];
+        const removed=Array.isArray(edits.removed)?edits.removed:null;
+        if(replaced.includes(path)){
+          if(edits.state==='unknown'){
+            if(!removed||this.localEditCutOff(edits))return 'will be replaced or removed';
+            return removed.includes(path)?'will be removed':'will be replaced';}
+          return removed&&removed.includes(path)?'will be removed':'will be replaced';}
+        if(change==='deleted')return 'stays deleted';
+        if((edits.kept||[]).includes(path))return 'kept';
+        return 'not sure';},
+      async copySnapshotPath(){const where=this.localEdits&&this.localEdits.snapshot&&this.localEdits.snapshot.where;if(!where)return;try{await navigator.clipboard.writeText(where);this.copiedPath=where}catch(_){this.copiedPath='failed'}},
       async cancelSource(){if(!this.sourceReview)return;
       await this.task(async()=>{await discardReview(this.sourceReview.review_id);
       this.sourceReview=null;
       this.sourceTarget=null;
       this.trust=false})},
+      async restorePrevious(){const id=this.sourceSuccess&&this.sourceSuccess.snapshot_id;if(!id||this.busy)return;
+      await this.snapshotReview({snapshot_id:id});},
       async applySource(){const t=this.sourceTarget;
       if(!t||!this.sourceReview||this.sourceReview.review_state!=='pending'||!this.sourceReview.validation||this.sourceReview.validation.valid!==true||!((this.sourceReview.comparison||{}).changed_files||[]).length||!this.trust)return;
       await this.task(async()=>{this.sourceSuccess=await post('/api/source-updates/reviews/'+enc(this.sourceReview.review_id)+'/commit',{name:t.name,scope:t.scope,target_path:t.path,approve:true});
@@ -897,7 +953,7 @@
               <label class="tp-drop">
                 <input type="file" class="sr-only" webkitdirectory directory multiple :disabled="busy" aria-label="Choose local skill folder" @change="resetFolder(Array.from($event.target.files))">
                 <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-                <b>{{ files.length ? files.length+' files selected' : 'Choose a skill folder' }}</b>
+                <b>{{ files.length ? plural(files.length,'file')+' selected' : 'Choose a skill folder' }}</b>
                 <small>Imported into your library (global store). Existing skills are never overwritten here.</small>
               </label>
               <div class="tp-acts"><button type="button" class="sm-btn" :disabled="busy||!files.length" @click="reviewFolder">Review selected folder</button></div>
@@ -957,7 +1013,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               <p v-if="!folderReviewed" class="tp-fine">Choose a folder above and review it. You’ll see its files and skill documents before anything is added.</p>
               <section v-else class="tp-review" aria-labelledby="tp-fold-h">
                 <h3 id="tp-fold-h">Review folder import</h3>
-                <p class="tp-fine">{{folderDocuments.filter(d=>d.previewed).length}} skill documents previewed of {{files.length}} files. At most 20 documents up to 512 KiB each are shown; companion file contents are not. Server validation runs during import.</p>
+                <p class="tp-fine">{{plural(folderDocuments.filter(d=>d.previewed).length,'skill document')}} previewed of {{plural(files.length,'file')}}. At most 20 documents up to 512 KiB each are shown; companion file contents are not. Server validation runs during import.</p>
                 <details class="tp-more"><summary>Selected files (first {{Math.min(200,files.length)}} of {{files.length}})</summary><p v-for="file in files.slice(0,200)" :key="file.webkitRelativePath||file.name" class="tp-mono tp-fine">{{file.webkitRelativePath||file.name}}</p></details>
                 <details v-for="doc in folderDocuments" :key="doc.path" class="tp-more"><summary class="tp-mono">{{doc.path}}</summary><pre>{{doc.body}}</pre></details>
                 <div v-if="folderConflicts.length" class="v2-tool-error"><p>These names already exist in your library. Update the existing copy instead.</p><p class="tp-acts"><button type="button" v-for="r in folderConflicts" class="sm-btn" :key="r.name" @click="$emit('inspect',r)">Open {{r.name}}</button></p></div>
@@ -1260,7 +1316,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
               <p class="tp-fine">Compared {{fmtN(documentComparison.compared_count)}} currently observed {{documentComparison.compared_count===1?'document':'documents'}}. <template v-if="!documentComparison.changed_count">No text changes among these matching observations.</template></p>
               <p class="tp-fine" v-if="documentBaseline">Last saved {{when(documentBaseline.captured_at)}}.</p>
               <ul v-if="documentComparison.changed.length" class="tp-rows"><li v-for="item in documentComparison.changed" :key="item.id" class="v2-tool-row"><span class="tp-row-main"><strong class="tp-mono">{{item.name}}</strong><small>{{scopeLabel(item.scope)}} · instance {{item.id.slice(0,12)}}</small></span><span class="pill warn">Document changed</span></li></ul>
-              <p v-if="documentComparison.changed_count>documentComparison.changed.length" class="tp-fine">Only the first {{documentComparison.changed.length}} changed documents are shown.</p>
+              <p v-if="documentComparison.changed_count>documentComparison.changed.length" class="tp-fine">Only the first {{documentComparison.changed.length}} of {{documentComparison.changed_count}} changed documents are shown.</p>
               <p v-if="documentComparison.unobserved_count" class="tp-fine">{{fmtN(documentComparison.unobserved_count)}} saved entries were not observed in this scan. Their current state is unknown.</p>
             </template>
             <p v-if="documentScan&&documentScan.partial" class="tp-fine">Sneck could not finish all checks. The saved baseline cannot be updated.</p>
@@ -1462,6 +1518,36 @@ ${scanPanel('(review.inspection||{}).external_scan')}
             <section v-if="sourceReview" class="tp-review" aria-label="Review candidate">
               <div><h3>{{changeRows.length ? plural(changeRows.length,'file') + (changeRows.length===1 ? ' changes.' : ' change.') : 'No file changes.'}}</h3>
                 <p class="tp-fine">{{changeRows.length ? changeSaid : 'There is nothing to apply.'}} This review expires {{when(sourceReview.review_expires_at)}}.</p></div>
+              <div v-if="localEdits && localEdits.state==='edited'" class="sm-banner jf-update-edits" role="note" aria-label="Local edits">
+                <div>
+                  <strong class="sm-banner__title"><ic name="warn"></ic>{{localEditTitle}}</strong>
+                  <p v-if="localEditNewText" class="sm-banner__detail">{{localEditNewText}}</p>
+                  <ul v-if="localEditFiles.length" class="jf-update-edit-list">
+                    <li v-for="file in localEditFiles" :key="file.path">
+                      <span class="jf-update-edit-word">{{localEditWord(file.change)}}</span>
+                      <code class="tp-mono tp-path">{{file.path}}</code>
+                      <span class="jf-update-edit-fate">{{localEditFate(file.path, file.change) || 'not sure'}}</span>
+                    </li>
+                  </ul>
+                  <ul v-else-if="localEditReplaced.length" class="jf-update-edit-list">
+                    <li v-for="path in localEditReplaced" :key="path">
+                      <span class="jf-update-edit-word">Changed</span>
+                      <code class="tp-mono tp-path">{{path}}</code>
+                      <span class="jf-update-edit-fate">{{localEditFate(path) || 'not sure'}}</span>
+                    </li>
+                  </ul>
+                  <p v-if="localEdits.files_total > localEditFiles.length" class="tp-count">{{localEdits.files_total - localEditFiles.length}} more files</p>
+                  <p v-if="localEdits.snapshot && localEdits.snapshot.will_be_saved && localEdits.snapshot.where" class="tp-fine jf-update-snapshot">The old copy is kept in a new folder inside <code class="tp-mono tp-path jf-update-snapshot-path" :title="localEditSnapshotPath">{{localEditSnapshotPath}}</code> <button type="button" class="sm-btn jf-update-copy-path" @click="copySnapshotPath">Copy path</button> <span role="status">{{copiedPath==='failed'?'Couldn’t copy. Select the path instead.':copiedPath===localEdits.snapshot.where?'Copied':''}}</span></p>
+                </div>
+              </div>
+              <div v-else-if="localEdits && localEdits.state==='unknown'" class="tp-issue" role="note" aria-label="Local edits unknown">
+                <p>{{localEdits.sentence}}</p>
+                <ul v-if="localEditReplaced.length" class="tp-rows">
+                  <li v-for="path in localEditReplaced" :key="path"><code class="tp-mono tp-path">{{path}}</code> <span class="tp-count">· {{ localEditFate(path) || 'will be replaced or removed' }}</span></li>
+                </ul>
+                <p v-if="localEdits.replaced_total > localEditReplaced.length" class="tp-count">{{localEdits.replaced_total - localEditReplaced.length}} more files</p>
+                <p v-if="localEdits.snapshot && localEdits.snapshot.will_be_saved && localEdits.snapshot.where" class="tp-fine jf-update-snapshot">A copy of your current files is kept in a new folder inside <code class="tp-mono tp-path jf-update-snapshot-path" :title="localEditSnapshotPath">{{localEditSnapshotPath}}</code> <button type="button" class="sm-btn jf-update-copy-path" @click="copySnapshotPath">Copy path</button> <span role="status">{{copiedPath==='failed'?'Couldn’t copy. Select the path instead.':copiedPath===localEdits.snapshot.where?'Copied':''}}</span></p>
+              </div>
               <table v-if="changeRows.length" class="tp-table tp-rowcards tp-boxed" role="table" aria-label="Files that change">
                 <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">File</th><th role="columnheader" scope="col">Change</th></tr></thead>
                 <tbody role="rowgroup"><tr v-for="row in changeRows" :key="row.path" role="row"><td role="cell"><span class="tp-mono">{{row.path}}</span></td><td role="cell"><span :class="['pill', row.tone]">{{row.label}}</span> {{row.note}}</td></tr></tbody>
@@ -1470,7 +1556,7 @@ ${scanPanel('(review.inspection||{}).external_scan')}
                 <details v-if="(change.diff||[]).length" class="tp-more" :open="i<1"><summary><span class="tp-mono">{{change.path}}</span><span v-if="change.diff_truncated" class="tp-count"> · diff truncated</span></summary><pre class="tp-diff"><span v-for="(line,n) in change.diff" :key="n" :class="diffTone(line,n)">{{line}}</span></pre></details>
               </template>
               <p class="tp-checks-row"><span :class="['pill', sourceReview.validation && sourceReview.validation.valid ? 'ok':'bad']">{{sourceReview.validation && sourceReview.validation.valid ? 'Valid' : 'Blocked'}}</span> {{sourceReview.validation && sourceReview.validation.valid ? 'Still a valid skill.' : 'This change can’t be applied.'}}</p>
-              <p class="tp-checks-row"><span :class="['pill', !sourceRisks ? 'off' : sourceRisks.length ? 'warn' : 'ok']">{{!sourceRisks ? 'Risk not checked' : sourceRisks.length ? plural(sourceRisks.length,'risk finding') : 'Nothing risky found'}}</span> {{(sourceReview.risk||{}).policy||'Risk findings are evidence, not a safety verdict.'}}</p>
+              <p class="tp-checks-row"><span :class="['pill', !sourceRisks ? 'off' : sourceRisks.length ? 'warn' : 'ok']">{{!sourceRisks ? 'Risk not checked' : sourceRisks.length ? plural(sourceRisks.length,'risk finding') : 'Nothing risky found'}}</span> These checks can miss things, so read the changes yourself.</p>
               <p v-for="(f,i) in (sourceRisks||[]).slice(0,50)" :key="i" class="tp-issue warn"><b v-if="f.kind">{{human(f.severity||'')}} · {{human(f.kind)}}</b> {{f.why||f.message||f}} <span v-if="f.evidence" class="tp-mono">{{f.evidence}}</span></p>
               <p v-for="(issue,i) in ((sourceReview.validation||{}).errors||[])" :key="'e'+i" class="tp-issue bad">{{issue.message||issue}}</p>
               <p v-for="(issue,i) in ((sourceReview.validation||{}).warnings||[])" :key="'w'+i" class="tp-issue warn">Warning: {{issue.message||issue}}</p>
@@ -1490,11 +1576,11 @@ ${scanPanel('sourceReview.external_scan')}
           <li v-if="sourceReview">
             <h2 class="tp-step-h">Apply</h2>
             <label class="tp-check tp-trust"><input type="checkbox" v-model="trust"> I approve this exact reviewed change</label>
-            <div class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" :disabled="busy||!trust||sourceReview.review_state!=='pending'||!sourceReview.validation||sourceReview.validation.valid!==true||!((sourceReview.comparison||{}).changed_files||[]).length" @click="applySource">Replace the {{scopeLabel((sourceTarget||selected||{}).scope)}} copy</button><button type="button" class="sm-btn" :disabled="busy" @click="cancelSource">Cancel review</button></div>
-            <p class="tp-fine">A full copy of the folder as it is now is kept first, so you can roll back. On or off after applying: {{sourceReview.activation_preserved ? (sourceReview.resulting_disabled ? 'off' : 'on') : 'not confirmed'}}.</p>
+            <div class="tp-acts"><button type="button" class="sm-btn sm-btn--accent" :disabled="busy||!trust||sourceReview.review_state!=='pending'||!sourceReview.validation||sourceReview.validation.valid!==true||!((sourceReview.comparison||{}).changed_files||[]).length" @click="applySource">{{replaceSourceText}}</button><button type="button" class="sm-btn" :disabled="busy" @click="cancelSource">Cancel review</button></div>
+            <p class="tp-fine">A full copy of the folder as it is now is kept first, so you can roll back. {{sourceStateText}}</p>
           </li>
         </ol>
-        <section v-if="sourceSuccess" class="card tp-panel" aria-live="polite"><header class="tp-panel-h"><div><h2>Change applied</h2><p>A snapshot of the previous folder was kept.</p></div><span class="pill ok">Done</span></header><details class="tp-more"><summary>Details</summary><pre>{{pretty(sourceSuccess)}}</pre></details></section>
+        <section v-if="sourceSuccess" class="card tp-panel" aria-live="polite"><header class="tp-panel-h"><div><h2>Change applied</h2><p>Your previous copy is saved. <button v-if="sourceSuccess.snapshot_id" type="button" class="sm-btn" :disabled="busy" @click="restorePrevious">Restore it</button></p></div><span class="pill ok">Done</span></header><details class="tp-more"><summary>Details</summary><pre>{{pretty(sourceSuccess)}}</pre></details></section>
       </template>
 
       <template v-else-if="page==='recovery-extra'">

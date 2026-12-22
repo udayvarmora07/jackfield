@@ -7,7 +7,7 @@ Thanks for considering a contribution. This project is intentionally small and d
 - Bug reports with reproduction steps (data-dir layout, command, expected vs actual).
 - Skill-scope support for new agents (new entry in `skillsmgr/scopes.py` + docs).
 - Validation rules aligned with the [Agent Skills spec](https://agentskills.io/specification).
-- Frontend polish in `skillsmgr/webui/` (no build step, no new runtime deps).
+- Frontend polish in `skillsmgr/webui/` (no new runtime deps; rebuild the compiled page as described below).
 - Tests: `tests/` uses stdlib `unittest` only (no third-party deps, no network); smoke scripts stay as the E2E layer.
 
 ## Locked constraints (non-negotiable without maintainer approval)
@@ -15,7 +15,9 @@ Thanks for considering a contribution. This project is intentionally small and d
 1. Filesystem stays the source of truth; SQLite is a rebuildable index only.
 2. SQLite schema / `SCHEMA_VERSION` unchanged.
 3. CLI stays stdlib-only.
-4. Web UI: stdlib backend, no build step, no new runtime deps, Vue vendored, binds `127.0.0.1`.
+4. Web UI: stdlib backend, no build step for users, no new runtime deps, Vue vendored, binds `127.0.0.1`.
+   After editing `skillsmgr/webui/`, run `npm ci --ignore-scripts --prefix tools/webui_build` once and
+   `node tools/webui_build/build.mjs`; CI fails when `webui/compiled/` is out of date.
 5. **No new CLI commands or Store methods without approval** — propose the change in an issue or draft PR and wait for maintainer approval before implementing it.
 
 ## Development setup

@@ -28,7 +28,11 @@ class ArchiveReviewTests(unittest.TestCase):
     def test_preview_and_checked_apply(self):
         before = list(self.target.skills_dir.iterdir())
         plan = self.target.import_(self.archive, preview=True)
-        self.assertEqual(plan['entries'], [{'name': 'demo', 'place': 'library', 'action': 'add'}])
+        entry = plan['entries'][0]
+        self.assertEqual({key: entry[key] for key in ('name', 'place', 'action')},
+                         {'name': 'demo', 'place': 'library', 'action': 'add'})
+        self.assertEqual(entry['check']['status'], 'checked')
+        self.assertIn('checks_summary', plan)
         self.assertEqual(before, list(self.target.skills_dir.iterdir()))
         result = self.target.import_(self.archive, plan_id=plan['plan_id'])
         self.assertEqual(result['imported'], ['demo'])
@@ -83,6 +87,8 @@ class ArchiveReviewTests(unittest.TestCase):
                     return json.load(response)
             plan = put("preview=1")
             self.assertEqual(plan["entries"][0]["action"], "add")
+            self.assertEqual(plan["entries"][0]["check"]["status"], "checked")
+            self.assertEqual(plan["checks_summary"]["checked"], 1)
             self.assertFalse((self.target.skills_dir / "demo").exists())
             self.assertEqual(put("plan_id=" + plan["plan_id"])["imported"], ["demo"])
             with self.assertRaises(urllib.error.HTTPError):

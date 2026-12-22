@@ -73,10 +73,11 @@ class GeminiDisableUnionTests(GeminiNativeStateCase):
         self.assertEqual(self.source(result, 'user').get('declared'), None)
         self.assertEqual(result['observed_setting'], 'disabled')
 
-    def test_exact_name_matching_only(self):
-        self.user({'skills': {'disabled': ['Deploy', 'deploy-*', 'deploy']}})
+    def test_names_match_whole_and_ignore_case(self):
+        # gemini-cli skillManager.ts lower-cases both sides; it has no patterns.
+        self.user({'skills': {'disabled': ['Other', 'deploy-*', 'DEPLOY']}})
         self.assertEqual(self.observe('deploy')['observed_setting'], 'disabled')
-        self.user({'skills': {'disabled': ['Deploy', 'deploy-*']}})
+        self.user({'skills': {'disabled': ['Other', 'deploy-*']}})
         result = self.observe('deploy')
         self.assertEqual(result['observed_setting'], 'not disabled by the files read')
         self.assertNotIn('declared', self.source(result, 'user'))

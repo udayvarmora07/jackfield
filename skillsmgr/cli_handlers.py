@@ -2,18 +2,12 @@
 
 from __future__ import annotations
 
-import json
 import os
-import shlex
-import subprocess  # nosec B404 - reviewed editor and allowlisted installer calls use list argv.
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from . import path_safety
 from . import colors
-from . import doctor, effective, evals, install, inventory, paths, scopes, source_update
-from .documents import document_path
-from . import templates as templates_mod
 #: CLI-3: skill fields are untrusted, so every printed one is sanitized.
 from .cli_output import (
     print_json as _print_json,
@@ -23,21 +17,48 @@ from .cli_output import (
     truncate as _truncate,
 )
 from .errors import StoreError
-from .store import Store
-from .skill_create import SKILL_FIELDS
-from .names import require_skill_name
-from .validator import validate_skill
-from .external_scan import scan_options
-from .snapshots import list_snapshots
-from .tokens import estimate, format_tokens, window_name
-from . import cli_render
-from .cli_ai import cmd_ai
+from .lazy import lazy_callable, lazy_exports
 from .limits import HISTORY_MAX_LIMIT
+from .tokens import estimate, format_tokens, window_name
+
+if TYPE_CHECKING:  # annotations only; at run time ``Store`` resolves lazily below
+    from .store import Store
 
 EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_USAGE = 2
 EXIT_INTERRUPT = 130
+
+#: Heavy modules stay importable as ``cli_handlers.<name>`` through PEP 562.
+_LAZY_MODULES = {
+    "cli_ai": ".cli_ai",
+    "cli_render": ".cli_render",
+    "doctor": ".doctor",
+    "effective": ".effective",
+    "evals": ".evals",
+    "install": ".install",
+    "inventory": ".inventory",
+    "json": "json",
+    "paths": ".paths",
+    "path_safety": ".path_safety",
+    "scopes": ".scopes",
+    "shlex": "shlex",
+    "source_update": ".source_update",
+    "subprocess": "subprocess",
+    "templates_mod": ".templates",
+}
+_LAZY_ATTRIBUTES = {
+    "SKILL_FIELDS": (".skill_create", "SKILL_FIELDS"),
+    "Store": (".store", "Store"),
+    "document_path": (".documents", "document_path"),
+    "list_snapshots": (".snapshots", "list_snapshots"),
+    "require_skill_name": (".names", "require_skill_name"),
+    "scan_options": (".external_scan", "scan_options"),
+    "validate_skill": (".validator", "validate_skill"),
+}
+__getattr__ = lazy_exports(globals(), __package__, _LAZY_MODULES, _LAZY_ATTRIBUTES)
+
+cmd_ai = lazy_callable(".cli_ai", "cmd_ai")
 
 
 #: CLI-2: a metadata key is emitted bare.
@@ -69,6 +90,8 @@ def read_body(args) -> str | None:
 
 
 def skill_md_path(store: Store, name: str) -> Path:
+    from .documents import document_path
+
     record = store.get(name)
     if record["path"] is None:
         raise StoreError(f"skill '{name}' has no directory on disk")
@@ -83,6 +106,8 @@ def scope_from_args(args) -> str:
 
 
 def validate_cli_names(args) -> None:
+    from .names import require_skill_name
+
     command = getattr(args, "command", "")
     names: list[str] = []
     if command in {
@@ -137,6 +162,8 @@ def validate_cli_combinations(args) -> None:
         if getattr(args, "name", None) and getattr(args, "text", None) is not None:
             raise StoreError("tokens NAME cannot be combined with --text")
     elif command == "doctor":
+        from . import doctor
+
         doctor.reject_hygiene_with_explain(
             getattr(args, "hygiene", False), getattr(args, "explain", None), flag_prefix="--"
         )
@@ -161,6 +188,8 @@ def _reject_registry_excludes(args, excludes) -> None:
 
 
 def _validate_install_combinations(args) -> None:
+    from . import install
+
     operation = install.registry_operation(vars(args))
     fetch = operation == "fetch"
     if operation:
@@ -203,6 +232,9 @@ def _ensure_index_for(store: Store, args) -> None:
 
 
 def make_store(args) -> Store:
+    from . import paths
+    from .store import Store
+
     if args.data_dir:
         os.environ[paths.DATA_ENV] = str(Path(args.data_dir).expanduser())
     if args.color == "always":
@@ -225,7 +257,12 @@ def cmd_init(args, store: Store) -> int:
 
 def cmd_list(args, store: Store) -> int:
     scope = scope_from_args(args)
-    rows = store.list() if scope == "global" else scopes.rows_for_scope(scope)
+    if scope == "global":
+        rows = store.list()
+    else:
+        from . import scopes
+
+        rows = scopes.rows_for_scope(scope)
     show_scope = scope == "all"
     if args.disabled:
         rows = [row for row in rows if row["disabled"]]
@@ -257,6 +294,8 @@ def cmd_list(args, store: Store) -> int:
 def _empty_global_hint(args, scope: str) -> None:
     if scope != "global" or args.disabled or args.category:
         return
+    from . import scopes
+
     try:
         populated = [s for s in scopes.list_scopes() if s["id"] != "global" and s["count"]]
     except (OSError, StoreError, ValueError):
@@ -268,6 +307,8 @@ def _empty_global_hint(args, scope: str) -> None:
 
 
 def _skill_fields(args) -> dict:
+    from .skill_create import SKILL_FIELDS
+
     fields = {field: getattr(args, field) for field in SKILL_FIELDS if field != "body"}
     return {**fields, "metadata_extra": parse_metadata(args.metadata), "body": read_body(args)}
 
@@ -305,11 +346,18 @@ def cmd_view(args, store: Store) -> int:
             except UnicodeDecodeError as exc:
                 raise StoreError(f"cannot read skill '{args.name}' as UTF-8; re-save SKILL.md as UTF-8") from exc
         else:
+            from . import scopes
+
             text = scopes.get_raw(scope, args.name)
         print(text, end="")
         return EXIT_OK
 
-    record = store.get(args.name) if global_scope else scopes.get_skill(scope, args.name)
+    if global_scope:
+        record = store.get(args.name)
+    else:
+        from . import scopes
+
+        record = scopes.get_skill(scope, args.name)
     if args.json:
         _print_json(record)
         return EXIT_OK
@@ -345,6 +393,9 @@ def cmd_edit(args, store: Store) -> int:
 
 
 def cmd_open(args, store: Store) -> int:
+    import shlex
+    import subprocess  # nosec B404 - reviewed editor calls use list argv.
+
     md_path = skill_md_path(store, args.name)
     editor = os.environ.get("EDITOR") or os.environ.get("VISUAL")
     if not editor:
@@ -389,11 +440,15 @@ def cmd_enable(args, store: Store) -> int:
 
 
 def cmd_validate(args, store: Store) -> int:
+    from .validator import validate_skill
+
     targets: list[tuple[str, Path | None]] = []
     if args.path:
         root = Path(args.path).expanduser()
         targets.append((root.name, root))
     elif args.all:
+        from . import path_safety, paths
+
         for name in sorted(p.name for p in paths.skills_dir().iterdir() if p.is_dir()):
             try:
                 root = path_safety.safe_skill_path(paths.skills_dir(), name)
@@ -453,6 +508,8 @@ def cmd_validate(args, store: Store) -> int:
 
 
 def _load_eval_runs(path_text: str) -> dict:
+    import json
+
     path = Path(path_text).expanduser()
     if not path.is_file():
         raise StoreError(f"eval runs file not found: {path}")
@@ -477,6 +534,8 @@ def _eval_runs_document(document) -> dict:
 
 
 def _eval_workspace(name: str, root: Path, store: Store, args) -> Path:
+    from . import evals
+
     override = getattr(args, "workspace", None)
     if override:
         workspace = Path(override).expanduser()
@@ -488,6 +547,8 @@ def _eval_workspace(name: str, root: Path, store: Store, args) -> Path:
 
 
 def _eval_report(name: str, root: Path, store: Store, args, runs_document) -> dict:
+    from . import evals
+
     workspace = _eval_workspace(name, root, store, args)
     if runs_document is None:
         report = evals.eval_report(root, workspace, name)
@@ -538,6 +599,8 @@ def search_output_row(match: dict, scope: str) -> dict:
 
 
 def cmd_search(args, store: Store) -> int:
+    from . import scopes
+
     if args.limit is not None and args.limit < 1:
         raise StoreError("--limit must be a positive integer")
     scope = scope_from_args(args)
@@ -605,6 +668,8 @@ def cmd_backup(args, store: Store) -> int:
 def _restore_trash(args, store: Store) -> int:
     scope = scope_from_args(args)
     if scope != "global":
+        from . import scopes
+
         result = scopes.restore_trashed(scope, args.name)
         if args.json:
             _print_json(result)
@@ -625,6 +690,8 @@ def _restore_trash(args, store: Store) -> int:
 def cmd_restore(args, store: Store) -> int:
     snapshot = args.snapshot
     if snapshot:
+        from . import scopes
+
         scope = scope_from_args(args)
         result = scopes.restore_snapshot(scope, args.name, snapshot)
         if args.json:
@@ -650,6 +717,8 @@ def _doctor_hygiene_project_root(hygiene: bool, scope: str) -> Path | None:
 
 
 def cmd_doctor(args, store: Store) -> int:
+    from . import doctor
+
     scope = scope_from_args(args)
     doctor.require_scope(scope)
     explain_consumer = args.explain
@@ -687,6 +756,8 @@ def cmd_doctor(args, store: Store) -> int:
         if any(item.get("section") == "scopes/duplicates" for item in report.get("degraded", [])):
             print("  scope and duplicate summary unavailable; inspect diagnostics", file=sys.stderr)
     if hygiene:
+        from . import cli_render
+
         cli_render.render_hygiene_text(report["hygiene"])
         return EXIT_OK
     return EXIT_OK if report.get("ok") else EXIT_ERROR
@@ -718,6 +789,8 @@ def _print_doctor_document_issues(report: dict) -> None:
             print(f"  scope scan unavailable: {_home_display(issue['reason'])}")
 
 def _cmd_doctor_explain(args, consumer: str) -> int:
+    from . import cli_render, effective
+
     project = args.project or None
     if project is None and consumer.strip().lower() in effective.CONSUMERS:
         project = "."
@@ -743,7 +816,11 @@ def _cmd_doctor_explain(args, consumer: str) -> int:
 def cmd_stats(args, store: Store) -> int:
     scope = args.scope
     if scope not in ("global", ""):
+        from . import scopes
+
         if scope == "all":
+            from . import inventory
+
             summary = scopes.list_scopes()
             if args.json:
                 _print_json({"scopes": summary, "all_total": inventory.total_skills(summary)})
@@ -807,6 +884,8 @@ def cmd_trash_purge(args, store: Store) -> int:
 
 
 def cmd_templates_list(args, store: Store) -> int:
+    from . import templates as templates_mod
+
     names = templates_mod.list_templates(store.templates_dir)
     if getattr(args, "json", False):
         _print_json(names)
@@ -820,6 +899,8 @@ def cmd_templates_list(args, store: Store) -> int:
 
 
 def cmd_templates_new(args, store: Store) -> int:
+    from . import templates as templates_mod
+
     try:
         path = templates_mod.create_template(store.templates_dir, args.name, args.body)
     except ValueError as exc:
@@ -839,6 +920,8 @@ def cmd_history(args, store: Store) -> int:
     rows = store.history(name=args.name, limit=args.limit)
     snapshots = []
     if args.name:
+        from .snapshots import list_snapshots
+
         snapshots = list_snapshots(store.data_dir, "global", args.name)
     if args.json:
         _print_json({"history": rows, "snapshots": snapshots} if args.name else rows)
@@ -878,6 +961,8 @@ def cmd_db_resync(args, store: Store) -> int:
 
 
 def cmd_sync(args, store: Store) -> int:
+    from . import scopes
+
     result = scopes.sync_skill(args.name, args.from_scope, args.to_scopes, force=args.force)
     if args.json:
         _print_json(result)
@@ -904,6 +989,8 @@ def _scope_label(row: dict) -> str:
 
 
 def cmd_scopes(args, store: Store) -> int:
+    from . import scopes
+
     summary = scopes.list_scopes()
     if args.json:
         _print_json(_scope_json_rows(summary, args.no_tokens))
@@ -950,6 +1037,8 @@ def cmd_tokens(args, store: Store) -> int:
         print(f"tokens: {est['tokens']} ({est['method']})  window {window} {est['window_tokens']}  {est['pct_window']}%")
         return EXIT_OK
     if args.name:
+        from . import inventory
+
         rec, est = inventory.skill_tokens(args.name, scope, window)
         est["name"] = args.name
         est["scope"] = rec.get("scope", scope)
@@ -960,6 +1049,8 @@ def cmd_tokens(args, store: Store) -> int:
         body_tokens = estimate(rec.get("body") or "", window=window)["tokens"]
         print(f"  chars: {est['chars']}  lines: {est['lines']}  frontmatter ~{max(0, est['tokens'] - body_tokens)} tok  body ~{body_tokens} tok")
         return EXIT_OK
+    from . import inventory
+
     agg = inventory.scope_tokens(scope, window)
     wtok, pct = agg["window_tokens"], agg["pct_window"]
     if args.json:
@@ -976,6 +1067,8 @@ def cmd_tokens(args, store: Store) -> int:
 
 def _install_preview_output(args, source, runner, scope, agents, skills_filter,
                             copied, list_flag) -> int:
+    from . import cli_render, install
+
     plan = install.registry_bridge_plan(
         source,
         runner=runner,
@@ -995,6 +1088,8 @@ def _install_preview_output(args, source, runner, scope, agents, skills_filter,
 
 
 def _registry_operation(args, store: Store, operation: str) -> int:
+    from . import cli_render, install
+
     allow_stale = bool(getattr(args, "allow_stale", False))
     if operation == "fetch":
         result = install.registry_fetch(
@@ -1046,6 +1141,8 @@ def _registry_operation(args, store: Store, operation: str) -> int:
 
 
 def cmd_install(args, store: Store) -> int:
+    from . import install
+
     operation = install.registry_operation(vars(args))
     if operation:
         return _registry_operation(args, store, operation)
@@ -1092,12 +1189,16 @@ def cmd_gui(args, store: Store) -> int:
 
 
 def _external_scan_flag(args) -> dict | None:
+    from .external_scan import scan_options
+
     if getattr(args, "external_scan_llm", False):
         return scan_options("llm")
     return scan_options(bool(getattr(args, "external_scan", False)))
 
 
 def cmd_update(args, store: Store) -> int:
+    from . import cli_render, source_update
+
     scope = scope_from_args(args)
     operation = getattr(args, "update_command", None)
     if operation == "preview":

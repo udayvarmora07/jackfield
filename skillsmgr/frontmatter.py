@@ -12,11 +12,19 @@ import re
 __all__ = ["FrontmatterError", "parse_frontmatter", "dump_frontmatter", "split_document"]
 
 _DOC_MARKER = re.compile(r"^---(?:\s+#.*)?$")
-_BLOCK_SCALAR_KEY = re.compile(r"^[^#]*:[ \t]+[|>][0-9+-]*[ \t]*(?:#.*)?$")
 _INLINE_COMMENT_RE = re.compile(r"(?:^|[ \t])#")
 _KEY_SEPARATOR_RE = re.compile(r":(?:[ \t]|$)")
 _PLAIN_COLON_BREAK_RE = re.compile(r":(?:[ \t]|$)")
 _PLAIN_FORBIDDEN_FIRST = frozenset(",[]{}#&*!|>'\"%@`")
+
+
+def _inline_comment_hash(s: str) -> int | None:
+    """Index of the first comment ``#`` outside quotes, else ``None``."""
+    match = _INLINE_COMMENT_RE.search(s)
+    if match is None:
+        return None
+    # The match is either '^#' or '<space/tab>#', so '#' is its last character.
+    return match.end() - 1
 
 MAX_DOCUMENT_CHARS = 512 * 1024
 MAX_KEYS = 200
@@ -40,55 +48,23 @@ _FALSE_WORDS = {"false", "no", "off"}
 _NULL_WORDS = {"null", "~"}
 
 
-def _indent_of(line: str) -> int:
-    return len(line) - len(line.lstrip(" "))
-
-
-def _block_scalar_content_indent(header: str, parent_indent: int) -> int:
-    """``-1``: unknown until the first non-blank content line."""
-    info = header[1:].strip()
-    if info and info[0] in "123456789":
-        return parent_indent + int(info[0])
-    return -1
-
-
 def _find_closing_marker(lines: list[str]) -> int | None:
-    """A ``---`` line inside a ``|``/``>`` value is content, not the closing marker."""
-    i = 1
-    n = len(lines)
-    while i < n:
+    """Find the first unindented marker; block scalar contents are indented."""
+    for i in range(1, len(lines)):
         raw = lines[i]
-        indent = _indent_of(raw)
-        if _DOC_MARKER.match(raw.strip()):
-            if indent == 0:
-                return i
-            i += 1
+        if raw.startswith(" "):
             continue
-        if _BLOCK_SCALAR_KEY.match(raw.rstrip()):
-            content_indent = _block_scalar_content_indent(
-                raw.strip().split(":", 1)[1].lstrip(), indent
-            )
-            i += 1
-            while i < n:
-                body = lines[i]
-                if body.strip() == "":
-                    i += 1
-                    continue
-                body_indent = _indent_of(body)
-                if body_indent <= indent:
-                    break
-                if content_indent < 0:
-                    content_indent = body_indent
-                if body_indent < content_indent:
-                    break
-                i += 1
-            continue
-        i += 1
+        stripped = raw.strip()
+        if stripped.startswith("---") and _DOC_MARKER.match(stripped):
+            return i
     return None
 
 
 def _normalize_crlf(text: str) -> str:
     """Only an all-CRLF document is normalized; a lone or mixed CR is content."""
+    if "\r" not in text or "\n" not in text:
+        # Neither line ending can be a CRLF line, so nothing to normalize.
+        return text
     lines = text.split("\n")
     body = lines[:-1] if lines and lines[-1] == "" else lines
     if body and all(line.endswith("\r") for line in body):
@@ -109,19 +85,17 @@ def parse_frontmatter(text: str) -> tuple[dict, str]:
         raise FrontmatterError(
             f"frontmatter document is too large (max {MAX_DOCUMENT_CHARS} characters)"
         )
-    lines = text.split("\n")
-    if not lines or not _DOC_MARKER.match(lines[0].strip()):
+    first_nl = text.find("\n")
+    first_line = text if first_nl < 0 else text[:first_nl]
+    if not _DOC_MARKER.match(first_line.strip()):
         return {}, text
+    lines = text.split("\n")
     end = _find_closing_marker(lines)
     if end is None:
         raise FrontmatterError(
             "frontmatter block is missing its closing '---' marker"
         )
     yaml_lines = lines[1:end]
-    if sum(len(line) + 1 for line in yaml_lines) > MAX_DOCUMENT_CHARS:
-        raise FrontmatterError(
-            f"frontmatter block is too large (max {MAX_DOCUMENT_CHARS} characters)"
-        )
     body = "\n".join(lines[end + 1 :])
     data = _Parser(yaml_lines).parse_document()
     return data, body
@@ -180,7 +154,7 @@ class _Parser:
     @staticmethod
     def _plain_start_ok(content: str) -> bool:
         """First line is a YAML 1.2 plain scalar rather than a node indicator."""
-        if not content or _PLAIN_COLON_BREAK_RE.search(content):
+        if not content or (":" in content and _PLAIN_COLON_BREAK_RE.search(content)):
             return False
         first = content[0]
         if first in _PLAIN_FORBIDDEN_FIRST:
@@ -191,11 +165,17 @@ class _Parser:
 
     @staticmethod
     def _is_blank_value(rest: str) -> bool:
-        return rest == "" or _Parser._strip_inline_comment(rest).strip() == ""
+        if not rest:
+            return True
+        if not rest[0].isspace() and rest[0] != "#":
+            return False
+        return _Parser._strip_inline_comment(rest).strip() == ""
 
     def _skip_noise(self, idx: int) -> int:
         while idx < self.n:
             line = self.lines[idx]
+            if line and not line[0].isspace() and line[0] != "#":
+                break
             if self._is_blank(line) or self._is_comment(line):
                 idx += 1
             else:
@@ -223,14 +203,18 @@ class _Parser:
             if idx >= self.n:
                 break
             line = self.lines[idx]
-            ind = self._indent(line)
+            if line and not line[0].isspace():
+                ind = 0
+                stripped = line.rstrip()
+            else:
+                ind = self._indent(line)
+                stripped = line.strip()
             if ind < indent:
                 break
             if ind > indent:
                 raise FrontmatterError(
                     f"line {idx + 1}: unexpected indentation: {line!r}"
                 )
-            stripped = line.strip()
             if self._is_list_marker(stripped):
                 raise FrontmatterError(
                     f"line {idx + 1}: expected mapping key, found list item: {line!r}"
@@ -265,14 +249,18 @@ class _Parser:
             if idx >= self.n:
                 break
             line = self.lines[idx]
-            ind = self._indent(line)
+            if line and not line[0].isspace() and not line[-1].isspace():
+                ind = 0
+                stripped = line
+            else:
+                ind = self._indent(line)
+                stripped = line.strip()
             if ind < indent:
                 break
             if ind > indent:
                 raise FrontmatterError(
                     f"line {idx + 1}: unexpected indentation: {line!r}"
                 )
-            stripped = line.strip()
             if self._is_list_marker(stripped):
                 raise FrontmatterError(
                     f"line {idx + 1}: expected mapping key, found list item: {line!r}"
@@ -387,8 +375,11 @@ class _Parser:
         visible = visible_raw.strip()
         if visible == "":
             return None, idx
+        if idx == self.n or (self.lines[idx] and self.lines[idx][0] not in " \t"):
+            return self._coerce(visible), idx
         if visible_raw != rest or not self._plain_start_ok(visible):
-            return self._parse_inline(rest), idx
+            # A comment or a node indicator prevents plain-scalar folding.
+            return self._coerce(visible), idx
         folded, next_idx = self._collect_plain_continuation(
             idx, parent_indent, [visible]
         )
@@ -399,9 +390,14 @@ class _Parser:
     ) -> tuple[object, int]:
         line = self.lines[idx]
         visible_raw = self._strip_plain_comment(line)
-        content = visible_raw.strip()
+        if visible_raw and not visible_raw[0].isspace() and not visible_raw[-1].isspace():
+            content = visible_raw
+        else:
+            content = visible_raw.strip()
         next_idx = idx + 1
         if visible_raw != line:
+            return self._coerce(content), next_idx
+        if next_idx < self.n and self.lines[next_idx] and self.lines[next_idx][0] not in " \t":
             return self._coerce(content), next_idx
         folded, next_idx = self._collect_plain_continuation(
             next_idx, parent_indent, [content]
@@ -558,13 +554,14 @@ class _Parser:
             )
 
     def _coerce(self, s: str) -> object:
-        low = s.lower()
-        if low in _TRUE_WORDS:
-            return True
-        if low in _FALSE_WORDS:
-            return False
-        if low in _NULL_WORDS:
-            return None
+        if len(s) <= 5:
+            low = s.lower()
+            if low in _TRUE_WORDS:
+                return True
+            if low in _FALSE_WORDS:
+                return False
+            if low in _NULL_WORDS:
+                return None
         return self._check_scalar(s)
 
     def _find_flow_end(self, s: str, i: int) -> int:
@@ -646,6 +643,20 @@ class _Parser:
         return parts
 
     def _parse_flow_list(self, s: str) -> list:
+        if (
+            len(s) >= 2 and s.endswith("]")
+            and not any(char in s[1:-1] for char in "'\"[]{}\n\r")
+        ):
+            out = []
+            for part in s[1:-1].split(","):
+                p = part.strip()
+                if p:
+                    self._check_item()
+                    if "#" not in p and p[0] not in "'\"[{":
+                        out.append(self._coerce(p))
+                    else:
+                        out.append(self._parse_inline(p))
+            return out
         end = self._find_flow_end(s, 1)
         trailing = s[end + 1 :].strip()
         if trailing:
@@ -761,6 +772,16 @@ class _Parser:
 
     def _split_key(self, s: str) -> tuple[str | None, str, bool]:
         """Split ``key: rest`` at the first top-level colon followed by whitespace or end of line."""
+        colon = s.find(":")
+        if colon != -1:
+            prefix = s[:colon]
+            if "'" not in prefix and '"' not in prefix:
+                if colon + 1 >= len(s) or s[colon + 1] in " \t":
+                    if prefix and not prefix[0].isspace() and not prefix[-1].isspace():
+                        key = prefix
+                    else:
+                        key = self._clean_key(prefix)
+                    return key, s[colon + 1:].lstrip(), True
         quote = None
         i = 0
         n = len(s)
@@ -784,7 +805,7 @@ class _Parser:
                     quote = c
                 elif c == ":":
                     if i + 1 >= n or s[i + 1] in " \t":
-                        return self._clean_key(s[:i]), s[i + 1 :].lstrip(), True
+                        return self._clean_key(s[:i]), s[i + 1:].lstrip(), True
             i += 1
         return None, "", False
 
@@ -806,13 +827,18 @@ class _Parser:
     @staticmethod
     def _strip_plain_comment(s: str) -> str:
         """Comments in a plain scalar start at # at column zero or after white space."""
-        for index, char in enumerate(s):
-            if char == "#" and (index == 0 or s[index - 1] in " \t"):
-                return s[:index]
-        return s
+        if "#" not in s:
+            return s
+        index = _inline_comment_hash(s)
+        return s if index is None else s[:index]
 
     @staticmethod
     def _strip_inline_comment(s: str) -> str:
+        if "#" not in s:
+            return s
+        if "'" not in s and '"' not in s:
+            index = _inline_comment_hash(s)
+            return s if index is None else s[:index]
         out = []
         quote = None
         i = 0
@@ -879,12 +905,16 @@ def _is_hex(s: str) -> bool:
 
 def _reject_surrogates(value: str) -> None:
     """Lone surrogates cannot be encoded as UTF-8."""
-    for char in value:
-        if 0xD800 <= ord(char) <= 0xDFFF:
-            raise FrontmatterError(
-                f"frontmatter contains an unpaired surrogate (U+{ord(char):04X}), "
-                "which cannot be written as UTF-8"
-            )
+    if value.isascii():
+        return
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        char = value[exc.start]
+        raise FrontmatterError(
+            f"frontmatter contains an unpaired surrogate (U+{ord(char):04X}), "
+            "which cannot be written as UTF-8"
+        ) from None
 
 
 def _decode_escape(digits: str) -> str:

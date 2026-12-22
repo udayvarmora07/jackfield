@@ -72,7 +72,8 @@ it. Not worth a new failure mode.
 
 **[NOTE]** **Trimming fields.** `portable_frontmatter` is 17% of the bytes and
 unused by both UIs, but removing or renaming fields is an API change reserved
-for the maintainer. Untouched.
+for the maintainer. The default shape remains unchanged. The web UI now
+opts into smaller rows with `slim=1`; see @docs/08-web-ui.md.
 
 **[NOTE]** **Caching the response.** The filesystem is the source of truth and
 a stale list is a correctness bug; request-level coalescing already exists.

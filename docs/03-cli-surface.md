@@ -558,7 +558,9 @@ An empty filesystem tree with no index is a healthy first run; Doctor creates
 nothing. A missing index with surviving skills/trash, or an existing unusable
 index even with no skills, still reports repair guidance. In text output,
 `scopes`, Doctor and hygiene abbreviate paths under the current home as `~/…`;
-JSON retains absolute paths.
+JSON generally retains absolute paths. The OpenCode `configured_skills`
+observation redacts home paths and omits catalog URL userinfo, queries and
+fragments in both formats.
 
 `--explain CONSUMER` switches to the read-only effective-resolution diagnostic
 (issue #12): it derives, at read time, which instance of a skill that consumer
@@ -586,7 +588,28 @@ guess. An unknown consumer returns
 `unknown-consumer` and exit 1; a missing `--project` directory returns
 `missing-project` and exit 1. Diagnostics that legitimately resolve nothing
 (`no-merge`, `undocumented-precedence`, `no-instances`) exit 0. `--skill NAME`
-narrows the report to one name. See `effective.py` in @docs/02-modules.md.
+narrows the report to one name and adds `checks`: one entry per finding with
+`id` (`winner`, `settings`, `name`, `header`, `paths`, `description`, `listing`), `state`
+(`ok`, `fail`, `warn`, `info`, `unknown`), short `word`, sentence `text`,
+`fix` or null, and `evidence` (`path`, `line`, `source_url`) or null. Checks
+reuse the existing resolution, validator, `key_support.py` and the hygiene
+listing sections (Claude Code, Codex and Antigravity); paths follow the same
+redaction rules. `settings` reads the same structured native settings
+observations as Project skills for Claude Code, Gemini CLI, OpenCode, Codex and
+Command Code: a setting that turns the skill off is `fail` (`Turned off in
+settings`) and names the level and public settings file; Claude Code
+`user-invocable-only` is `warn` (`Only when you call it`); unreadable or invalid
+settings, disagreeing Gemini CLI on/off layers, and a folder name that differs
+from the frontmatter name where settings differ by name are `unknown`. Codex
+matches both name and document-path rules per copy; copies with different path
+answers make the check `unknown`. Nothing off is `ok` (`No block seen`) and
+lists the settings files read, without claiming anything about managed,
+command-line or per-agent rules; with no project only user settings are checked
+and the text says so. Gemini CLI skips a skill without a name or description
+(`fail`, source `skillLoader.ts`); a copy skipped only for a missing description
+is `info` or `unknown` for Claude Code and OpenCode instead of “header can’t be
+read”. Text output prints short check lines after the existing
+summary. See `effective.py`, `setting_checks.py` and `skill_checks.py` in @docs/02-modules.md.
 
 `--hygiene` adds the deterministic, read-only Skill Hygiene Report under the
 `hygiene` JSON key, or after the ordinary Doctor sections in terminal output.
@@ -595,9 +618,15 @@ deduplicated observed instances from the configured scope roots. The report
 covers malformed/unreadable documents, validator references and description
 guidance, exact duplicate and same-name drift groups, bounded heuristic
 near-duplicate candidates, context hotspots, and source-lock evidence. It also
-lists degraded and unavailable signals. The report's `lockfiles` section reads
+lists degraded and unavailable signals. The `unavailable_signals` JSON array
+keeps one row per instance (for example, one `source-lock` row per skill with
+no sidecar); the web Quality page can ask for a smaller, grouped shape with
+`signals_grouped=1`; that option does not change the CLI's rows. Hygiene JSON
+also includes `antigravity_listing`, a partial estimate for direct skills
+observed in Antigravity's two personal roots. It does not resolve manifests
+or compute the agent's actual shared budget use. The report's `lockfiles` section reads
 the `skills` CLI's global `.skill-lock.json` (version 3) and, when a project
-root context exists, its project `skills-lock.json` (version 1), then reports
+root context exists, its project `skills-lock.json` (versions 1 and 2), then reports
 declared/present/disabled state, `computedHash` and `skillFolderHash` comparison
 status, and undeclared installed skills. v2 Quality can provide a contained
 project context for the same report, which then shows presence-only APM
@@ -843,6 +872,8 @@ Create a private, expiring review for one exact observed local skill instance.
 name has multiple observed physical instances. The preview never mutates the
 target or caller source. JSON includes target/source identity, current and
 candidate hashes, bounded added/removed/changed/line-ending-only evidence,
+local-edit evidence (`local_edits`: state, changed files, replaced and kept
+paths, a plain sentence, and the snapshot location and restore hint),
 validation errors/warnings, advisory risk findings, activation preservation,
 snapshot policy, and the 32-character review id. Invalid or no-change previews
 are non-committable; valid no-change exits 0, while blocked/unreadable input

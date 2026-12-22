@@ -1,10 +1,106 @@
 # Task Checklist — Sneck
 
+- [/] Launch features (2026-12-21), approved by the owner; see
+  @docs/69-launch-research-and-roadmap-2026-12-21.md and the progress log.
+  - [x] README commands work with the published 1.0.2
+  - [x] One-command install (Linux run; macOS and Windows not run yet)
+  - [x] Check before import
+  - [x] Warning before an update replaces local edits
+  - [x] Speed: History off the table's path, cheaper scans
+  - [x] Project skill sets (engine, screen, undo)
+  - [x] Fuller "Why isn't this skill used?" page, including agent settings
+  - [x] Owner approved the launch screens (2026-12-22)
+  - [x] Faster first view and a compiled page (2026-12-22), stack stays
+        Python + Vue; numbers in the progress log
+  - [x] Find the problem skill, screen approved by the owner (2026-12-22)
+  - [x] Pause all skills, screen approved by the owner (2026-12-22)
+  - [x] Move rules into skills, screen approved by the owner (2026-12-22)
+  - [x] Skills come back when another program changed the settings file
+  - [ ] Release name still undecided; nothing is committed or published
+  - [ ] Before release: remove the README's "from the next release" marks
+
 - [/] Automatic skill selection (2026-12-17): see the research in
   @docs/67-automatic-skill-selection-research-2026-12-17.md and the design in
   @docs/68-skill-picker-design-2026-12-18.md. The integrated Rust hook, CLI
   and Linux wheels passed local verification. Live-project benchmarks and
   runtime wheel checks on other platforms remain open before release.
+  The index checksum now processes full words directly, reducing measured
+  warm-hook latency while preserving the index format and suggestion output.
+  Single-buffer serialization also reduces rebuild time after a skill edit.
+  Cold explicit builds can prepare skill entries on up to four workers.
+  The current local pass reduces tokenization, prompt guards, and long-request
+  extraction work, and avoids assembling mirror groups for indexes with no
+  mirrors. Paired performance and fresh blind-label evaluation are recorded
+  in the progress log. The strict Ranker B operating point remains the
+  release baseline.
+  Prioritize 50–200 candidates in local latency measurements and keep 5,000
+  as an edge stress case. The public evidence does not establish a typical
+  installed library size. The index now uses the compact format 4 (shared
+  term dictionary); picks are unchanged and warm prompts are 15–44% faster
+  at 74–5,000 skills (progress log, 2026-12-20). Threaded folder checks
+  from 256 skills and an early exit add 5–8% at 50–200 skills and 11–14%
+  at 1,000–5,000.
+  The local scoring path uses checked slices to reduce term-scan work while
+  retaining malformed-entry handling and exact scores. Final-tree local gates
+  passed; live agent runs and macOS/Windows runtime wheels still need approval.
+  Offline launch preflight runs its checks in parallel and rejects stale task
+  labels and dirty fixtures. The launch runner excludes incomplete follow-ups.
+- [x] Skill reader checks for similar skills on request above 200 skills
+  (2026-12-20): opening a reader at 5,000 skills no longer starts a 5.5 s,
+  3.3 MB doctor call; smaller libraries still check on arrival. Count
+  wording uses the singular for one. See the progress log.
+- [x] Scope summaries and global search stop re-reading every skill
+  (2026-12-20): at 5,000 skills `/api/scopes` 2.0→1.3 s, `/api/stats`
+  2.4→1.5 s and global search 0.98→0.26 s, with output pinned by
+  characterization tests; bad paging is rejected before any scan.
+- [x] CLI commands start 2.5–5× faster (2026-12-20): handlers import their
+  modules on use, so `--help` takes 38 ms instead of 200 ms and `list` 79 ms
+  instead of 174 ms at 50 skills, with unchanged output. The web server's
+  start-up imports are still eager.
+- [x] The web UI skills table loads about 3× faster when warm (2026-12-20):
+  at 2,000 realistic skills 746→259 ms warm and 905→504 ms cold, with the
+  same JSON. The document cache no longer switches itself off after the
+  first request. Files are still read and hashed on every request.
+- [x] Typing in the Skills filter no longer stutters (2026-12-20): about
+  3.5 ms per keystroke at 200–2,000 skills instead of 10–14 ms, with the same
+  rows in the same order.
+- [x] Gates, review fixes and four improvements (2026-12-20, second pass):
+  CI's Ruff (78 errors), mypy ratchet (32) and bandit (6) failures in the
+  unpushed and uncommitted work are fixed. A hostile review confirmed six
+  defects; the containment memo no longer spans a whole request (a symlink
+  swapped mid-request could leave the root), and the filter, lazy proxies,
+  search reuse, huge paging numbers and Rust `..` folder names are fixed.
+  Static assets revalidate with ETags (reload 1.4 MB→30 KB); the Quality page
+  gets grouped signals (−1.1 MB at 5,000 skills, search 11× faster); `db
+  rebuild` 1.31→0.96 s at 5,000; Grok Build and Antigravity keys are no
+  longer flagged, and doctor estimates Antigravity's 20,000-token budget.
+  See the progress log.
+- [x] Lighter Skills page, read memory and config diagnostics (2026-12-20,
+  third pass): the Skills table no longer downloads the eight Advanced/AI
+  scripts (decoded JS −33%); a synthetic concurrent read benchmark uses a
+  third less peak memory when callers release serialized results; the AI
+  opener initializes on demand; doctor explains Codex `[skills.bundled]`
+  and OpenCode `skills` config entries read-only.
+- [x] Reduce work before painting the Skills table (2026-12-20): the UI
+  opts into compact list rows and builds cell details for visible rows.
+  Warm default list requests at 5,000 synthetic skills fell from 655 to
+  484 ms in a paired run, with unchanged payloads after normalizing
+  timestamps. Deferred page retries restore keyboard focus, and the
+  narrow AI panel can be dismissed while its script loads or fails.
+- [x] Review and bound the caches and agent diagnostics (2026-12-20):
+  the document cache has a retained-byte budget and batches size checks
+  to limit cold overhead (about 6% at 5,000 skills); static revalidation
+  honours encoding preferences and uses a validator for each variant.
+  Doctor distinguishes observed Codex config from an active setting and
+  estimates Antigravity's direct user skills with name precedence.
+- [x] Remove redundant frontmatter checks on the first Skills read
+  (2026-12-20): measured about 1% less cold CPU at 5,000 skills, with
+  identical responses apart from timestamps and no clear warm change.
+- [x] Align Doctor's CLI documentation with the existing project lockfile
+  v1 and v2 support (2026-12-21).
+- [ ] Maintainer decision: let unchanged file stamps skip the read and hash
+  in the web UI (about 20–25% more off the warm wait), at the cost of
+  missing a same-size edit within the clock's resolution.
 - [x] Make the shell completion generator independent of local project skill folders (2026-12-18).
   The checked-in scripts stayed unchanged; the generator now checks cleanly in a project with skills.
 - [x] Browser e2e waits for observed conditions instead of fixed sleeps (2026-12-18):

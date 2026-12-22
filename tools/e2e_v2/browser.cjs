@@ -27,6 +27,8 @@ const styleProperties = [
   'justify-content', 'grid-template-columns', 'content', 'mask-image',
 ];
 const DESKTOP = {width: 1280, height: 900}, PHONE = {width: 390, height: 844};
+const skillsListRequest = url => url.pathname === '/api/skills'
+  && url.searchParams.get('scope') === 'all' && url.searchParams.get('body') === '0';
 // 44 CSS pixels. Firefox can report an exact 44px box as 43.9999986, so the
 // check allows float error, which is far below one layout unit (1/64px).
 const TOUCH_TARGET = 44 - 0.01;
@@ -40,7 +42,7 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const AXE_ROUTES = [
   'skills', 'skill/same-everywhere', 'skills/sole-copy/why', 'skills/sole-copy/edit', 'new',
   'attention', 'trash', 'recovery', 'advanced', 'advanced/doctor', 'advanced/instances',
-  'advanced/install', 'advanced/source-update', 'tools', 'tools/quality', 'tools/profiles',
+  'advanced/install', 'advanced/project-skills', 'advanced/source-update', 'tools', 'tools/quality', 'tools/profiles',
   'tools/templates', 'tools/workspaces', 'tools/settings', 'settings', 'settings/tracking',
   'unknown-fixture',
 ];
@@ -246,6 +248,8 @@ async function takeStyleSnapshot(page, label) {
         });
         quiet = requests.pending.size ? 0 : quiet + 1;
       }
+      // A deferred (lazy) screen renders its content after its script arrives.
+      await target.waitForFunction(() => !document.querySelector('[data-lazy-pending]'), null, {timeout: 15000});
       if (route.startsWith('skill/')) await target.locator('.jf-reader-heading').waitFor();
       if (snapshotDir) await takeStyleSnapshot(target, route);
     } finally { requests.stop(); }
@@ -2244,7 +2248,7 @@ async function takeStyleSnapshot(page, label) {
     assert(await heading.evaluate(el => el === document.activeElement));
   });
   await test('Skills panel actions fit at phone and desktop widths for tied copies', async () => {
-    const endpoint = /[/]api[/]skills[?]scope=all(?:&body=0)?$/;
+    const endpoint = skillsListRequest;
     const inventory = await (await page.request.get(base + '/api/skills?scope=all')).json();
     await page.route(endpoint, route => route.fulfill({json:inventory.filter(record => record.name === 'split-even')}));
     try {
@@ -2789,7 +2793,7 @@ async function takeStyleSnapshot(page, label) {
     const pending = new Promise(resolve => { release = resolve; });
     let requestSeen;
     const seen = new Promise(resolve => { requestSeen = resolve; });
-    const endpoint = '**/api/skills?scope=all&body=0';
+    const endpoint = skillsListRequest;
     const delay = async route => { requestSeen(); await pending; await route.continue(); };
     await page.route(endpoint, delay);
     try {
@@ -2797,7 +2801,7 @@ async function takeStyleSnapshot(page, label) {
       await seen;
       await page.locator('.tabs a[href="#/skills"]').click();
       await page.waitForURL(url => url.hash === '#/skills');
-      const refreshed = page.waitForResponse(response => response.url().includes('/api/skills?scope=all&body=0'));
+      const refreshed = page.waitForResponse(response => skillsListRequest(new URL(response.url())));
       release();
       await refreshed;
       await page.getByRole('button', {name, exact:true}).first().waitFor();
@@ -2905,15 +2909,17 @@ async function takeStyleSnapshot(page, label) {
       await go('skill/same-everywhere');
       await page.getByRole('link', {name:/Why isn.t it running/}).click();
       await page.getByRole('heading', {name:/Why isn.t same-everywhere running/}).waitFor();
-      await page.getByRole('heading', {name:/Claude Code.s own settings turn this skill off/}).waitFor();
+      await page.getByRole('heading', {name:'2 places need a fix', exact:true}).waitFor();
+      const problems = page.locator('.jf-why-problems');
+      await problems.getByText('Claude Code').first().waitFor();
+      await problems.getByText('OpenCode').first().waitFor();
       const checks = page.getByRole('region', {name:'Checks in each place'});
-      const loaded = checks.getByRole('row').filter({hasText:'Actually loaded'});
-      // Claude Code and OpenCode failed a step, so "loaded" is not asked there; the others stay unknown.
-      assert.equal(await loaded.getByRole('cell', {name:'Unknown', exact:true}).count(), 2);
-      assert.equal(await loaded.getByRole('cell', {name:'Not checked yet', exact:true}).count(), 2);
+      const detail = name => checks.locator('details').filter({has: page.locator('.jf-agent-name', {hasText: name})});
+      await detail('Claude Code').locator('summary').click();
+      assert.match(await detail('Claude Code').innerText(), /not checked after an earlier step/);
+      await detail('Shared folder').locator('summary').click();
+      assert.match(await detail('Shared folder').innerText(), /Actually loaded[\s\S]*Unknown/);
       assert(await checks.evaluate(element => element.scrollWidth <= element.clientWidth));
-      assert.deepEqual(await loaded.locator('.jf-why-place').allInnerTexts(),
-        ['Claude Code','Codex','OpenCode','Shared folder']);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       fs.writeFileSync(settings, '{}');
       await page.getByRole('button', {name:'Check again', exact:true}).click();
@@ -2938,12 +2944,130 @@ async function takeStyleSnapshot(page, label) {
       assert.equal(await noFailure.getByRole('link', {name:'Open skill page'}).getAttribute('href'), '#/skills/share-three');
       fs.renameSync(enabled, disabled);
       await noFailure.getByRole('button', {name:'Check again'}).click();
-      await card.getByRole('heading', {name:'The file is switched off in Shared folder'}).waitFor();
+      await card.getByRole('heading', {name:'The file is switched off in the shared folder'}).waitFor();
       await card.getByRole('link', {name:'Open skill page'}).click();
       await page.locator('.jf-reader-heading').waitFor();
     } finally {
       if (fs.existsSync(disabled)) fs.renameSync(disabled, enabled);
     }
+  });
+  await test('Why page answers per place and shows name, paths and listing evidence', async () => {
+    const dir = path.join(home, '.claude', 'skills', 'why-checks-fixture');
+    try {
+      fs.mkdirSync(dir, {recursive:true});
+      fs.writeFileSync(path.join(dir, 'SKILL.md'),
+        '---\nname: bad<name\ndescription: Does a fixture task. Use when testing the why page.\npaths: src/**\n---\nBody.\n');
+      await go('skills/why-checks-fixture/why');
+      await page.getByRole('heading', {name:'The name may be refused in Claude Code'}).waitFor();
+      assert.equal(await page.locator('.jf-why-problems').count(), 0, 'one problem is the top card, not a list');
+      await page.locator('.jf-why-next').getByText(/name may be refused/i).first().waitFor();
+      await page.locator('.jf-why-next').getByRole('link', {name:'Open editor'}).waitFor();
+      const checks = page.getByRole('region', {name:'Checks in each place'});
+      const detail = checks.locator('details').filter({has: page.locator('.jf-agent-name', {hasText:'Claude Code'})});
+      assert.equal(await detail.evaluate(el => el.open), true, 'the one remaining place opens at once');
+      await detail.locator('.jf-why-check').filter({hasText:'Name may be refused'}).waitFor();
+      const paths = detail.locator('.jf-why-check').filter({hasText:'File rule'});
+      await paths.getByText('Only some files').waitFor();
+      const evidence = await paths.locator('.jf-why-evidence code').innerText();
+      assert.doesNotMatch(evidence, /redacted/i);
+      assert.match(evidence, /why-checks-fixture\/SKILL\.md:4$/);
+      await page.locator('.jf-why-next').getByRole('link', {name:'Open editor'}).click();
+      await page.locator('.jf-editor').waitFor();
+    } finally {
+      fs.rmSync(dir, {recursive:true, force:true});
+    }
+  });
+  await test('Why page loads the listing budget after the rest is on screen', async () => {
+    const seen = [];
+    const handler = async (route) => {
+      const url = route.request().url();
+      if (!url.includes('/api/doctor?')) return route.continue();
+      seen.push(new URL(url).searchParams.get('listing'));
+      if (url.includes('listing=1')) await new Promise(resolve => setTimeout(resolve, 600));
+      await route.continue();
+    };
+    await page.route('**/api/doctor**', handler);
+    try {
+      await page.goto(base + '/?fixture-step=' + (++navigation) + '#/skills/same-everywhere/why');
+      await page.getByRole('heading', {name:/Why isn.t same-everywhere running/}).waitFor();
+      const checks = page.getByRole('region', {name:'Checks in each place'});
+      const detail = checks.locator('details').filter({has: page.locator('.jf-agent-name', {hasText:'Claude Code'})});
+      await detail.locator('summary').click();
+      await detail.getByText('Checking…').first().waitFor();
+      await page.getByText('Checked just now.').waitFor({timeout:15000});
+      assert(seen.includes('0') && seen.includes('1'), `listing steps: ${seen}`);
+    } finally {
+      await page.unroute('**/api/doctor**', handler);
+    }
+  });
+  await test('Why page shows Unknown with a reason when one discovery request fails', async () => {
+    const handler = async (route) => {
+      if (route.request().url().includes('explain=codex') && route.request().url().includes('listing=0')) {
+        await route.fulfill({status:500, contentType:'application/json', body:'{"error":"fixture failure"}'});
+        return;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/doctor**', handler);
+    try {
+      await go('skills/same-everywhere/why');
+      await page.getByText('Some discovery checks couldn’t be completed.').waitFor();
+      await page.getByText('Some discovery checks couldn’t be completed for this place.').waitFor();
+    } finally {
+      await page.unroute('**/api/doctor**', handler);
+    }
+  });
+  await test('Project settings why row blocks and clears after Project skills undo', async () => {
+    await psWithProject('why-project-settings', project => {
+      psSkill(path.join(project, '.claude/skills'), 'keep-me', 'Keeps a fixture skill.');
+      psSkill(path.join(project, '.claude/skills'), 'why-project-target', 'Target skill for the settings check.');
+    }, async project => {
+      const settingsFile = path.join(project, '.claude/settings.local.json');
+      await psOpenReady('.ps-skills');
+      await psSetAgents(['Claude Code']);
+      await psKeepOnly(['keep-me']);
+      await page.getByRole('button', {name:'Preview changes', exact:true}).click();
+      await page.locator('.ps-groups').waitFor();
+      await page.getByRole('button', {name:'Apply to Claude Code', exact:true}).click();
+      await page.locator('#ps-applied-title').waitFor();
+      assert.ok(fs.existsSync(settingsFile), 'Project skills did not write the Claude Code project settings');
+      assert.equal(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).skillOverrides['why-project-target'], 'off');
+      await go('skills/why-project-target/why');
+      await page.getByRole('heading', {name:/Why isn.t why-project-target running/}).waitFor();
+      const checks = page.getByRole('region', {name:'Checks in each place'});
+      const projectDetail = checks.locator('details').filter({has: page.locator('.jf-agent-name', {hasText:'This project'})});
+      await projectDetail.locator('.jf-agent-name', {hasText:'This project'}).waitFor();
+      if (!(await projectDetail.evaluate(el => el.open))) await projectDetail.locator('summary').click();
+      const settingsRow = projectDetail.locator('.jf-why-check').filter({hasText:'Settings allow it'});
+      await settingsRow.getByText('Turned off in settings', {exact:true}).waitFor();
+      assert.match(await settingsRow.innerText(), /turn this skill off in \.claude\/settings\.local\.json/);
+      assert.match(await settingsRow.innerText(), /Open Project skills to keep it, or change skillOverrides in \.claude\/settings\.local\.json/);
+      const next = page.locator('.jf-why-next');
+      const nextLink = next.getByRole('link', {name:'Open Project skills'});
+      await nextLink.waitFor();
+      assert.equal(await nextLink.getAttribute('href'), '#/advanced/project-skills');
+      assert.doesNotMatch(await next.innerText(), /This page never changes agent settings files/);
+      await go('advanced/project-skills');
+      await page.locator('.jf-project-skills').waitFor();
+      await page.waitForFunction(() => {
+        const root = document.querySelector('.jf-project-skills');
+        return root && !root.querySelector('.ps-skeleton') && !root.querySelector('.ps-loading-note');
+      });
+      const undo = page.locator('.ps-last').getByRole('button', {name:'Undo', exact:true});
+      await undo.waitFor();
+      await undo.click();
+      await page.locator('.ps-notice').filter({hasText:/Sneck restored Claude Code\./}).waitFor();
+      assert.ok(!fs.existsSync(settingsFile), 'Undo did not remove the project settings file');
+      await go('skills/why-project-target/why');
+      await page.getByRole('heading', {name:/Why isn.t why-project-target running/}).waitFor();
+      const checksAfter = page.getByRole('region', {name:'Checks in each place'});
+      const projectAfter = checksAfter.locator('details').filter({has: page.locator('.jf-agent-name', {hasText:'This project'})});
+      await projectAfter.locator('.jf-agent-name', {hasText:'This project'}).waitFor();
+      if (!(await projectAfter.evaluate(el => el.open))) await projectAfter.locator('summary').click();
+      const settingsAfter = projectAfter.locator('.jf-why-check').filter({hasText:'Settings allow it'});
+      await settingsAfter.getByText('No block seen', {exact:true}).waitFor();
+      assert.equal(await settingsAfter.count(), 1, 'the settings check row must appear once');
+    });
   });
   await test('Porting notes and risk findings run with AI off', async () => {
     await go('skill/sole-copy');
@@ -3945,7 +4069,7 @@ async function takeStyleSnapshot(page, label) {
     assert.equal(await page.locator('.jf-grid tbody tr').count(),1);
   });
   await test('Skills bounds rows and filters a large inventory', async () => {
-    const list = /[/]api[/]skills[?]scope=all(?:&body=0)?$/;
+    const list = skillsListRequest;
     const records = await (await page.request.get(base+'/api/skills?scope=all')).json();
     const row = records.find(record => record.scope === 'codex' && record.name === 'same-everywhere');
     const many = Array.from({length:10000}, (_, i) => ({
@@ -4009,7 +4133,7 @@ async function takeStyleSnapshot(page, label) {
     assert(await table.getByRole('button',{name:'sole-copy',exact:true}).isVisible());
   });
   await test('Skills displays duplicated copies and uninspected links', async () => {
-    const list = '**/api/skills?scope=all&body=0';
+    const list = skillsListRequest;
     const records = await (await page.request.get(base+'/api/skills?scope=all&body=0')).json();
     const copy = records.find(record => record.scope === 'codex' && record.name === 'same-everywhere');
     const record = (name, suffix) => ({...copy, name, path:undefined, physical_path:`/fixture/${name}/${suffix}`});
@@ -4164,7 +4288,7 @@ async function takeStyleSnapshot(page, label) {
   await test('Empty and one-record Skills tables render without stale rows',async()=>{
     const response=await page.request.get(base+'/api/skills?scope=all'),records=await response.json();
     const selected=records.find(r=>r.name==='same-everywhere' && r.scope==='codex');assert(selected);
-    const inventory = /[/]api[/]skills[?]scope=all(?:&body=0)?$/;
+    const inventory = skillsListRequest;
     const name = 'long-' + 'skill-name-'.repeat(5) + 'fixture';
     let fixture = [];
     await page.route(inventory, route => route.fulfill({json:fixture}));
@@ -5025,7 +5149,9 @@ async function takeStyleSnapshot(page, label) {
         await page.getByRole('button', {name:'Fetch for review', exact:true}).click();
         const review = page.getByRole('region', {name:'Review before installing'});
         await review.getByText('switch-fixture-review', {exact:true}).waitFor({state:'attached'});
-        assert.equal(await review.getByRole('heading', {name:/^Explain with AI/}).count(), expected, `install review, AI ${on}`);
+        const installBrief = review.getByRole('heading', {name:/^Explain with AI/});
+        if (on) await installBrief.waitFor();
+        assert.equal(await installBrief.count(), expected, `install review, AI ${on}`);
 
         await go('advanced/source-update');
         // One copy of this skill exists, so choosing the skill chooses its copy.
@@ -5036,7 +5162,9 @@ async function takeStyleSnapshot(page, label) {
         await page.getByRole('button', {name:'Review candidate', exact:true}).click();
         const update = page.getByRole('region', {name:'Review candidate'});
         await update.getByRole('heading', {name:/files? changes?\.$/}).first().waitFor();
-        assert.equal(await update.getByRole('heading', {name:/^Explain with AI/}).count(), expected, `update briefing, AI ${on}`);
+        const updateBrief = update.getByRole('heading', {name:/^Explain with AI/});
+        if (on) await updateBrief.waitFor();
+        assert.equal(await updateBrief.count(), expected, `update briefing, AI ${on}`);
         assert.equal(await update.locator('summary', {hasText:'Test old vs new with AI'}).count(), expected, `update comparison, AI ${on}`);
       }
     } finally {
@@ -5078,6 +5206,22 @@ async function takeStyleSnapshot(page, label) {
       await skill.locator('option', {hasText:name}).first().waitFor({state:'attached'});
       await skill.selectOption(name);
       await page.getByLabel('Candidate folder', {exact:true}).setInputFiles(candidate);
+      // Local edits need a recorded install, so add those documented fields to the
+      // real review. Playwright's route.fetch() would drop the uploaded file bytes.
+      await page.evaluate(() => {
+        const real = window.fetch;
+        window.fetch = async (...args) => {
+          const response = await real(...args);
+          if (!new URL(response.url).pathname.startsWith('/api/source-updates/reviews')) return response;
+          window.fetch = real;
+          const local_edits = {state:'edited', files_total:2,
+            files:[{path:'references/a-long-style-guide-name.md', change:'edited'}, {path:'extra/my-team-notes.md', change:'added'}],
+            replaced:['references/a-long-style-guide-name.md'], replaced_total:1, removed:[], removed_total:0,
+            kept:['extra/my-team-notes.md'], sentence:'You edited 2 files after installing.',
+            snapshot:{will_be_saved:true, where:'/home/fixture/.local/share/sneck/source-update-snapshots/global/readable-review/'}};
+          return new Response(JSON.stringify({...await response.json(), local_edits}), {status:response.status, headers:response.headers});
+        };
+      });
       await page.getByRole('button', {name:'Review candidate', exact:true}).click();
       const update = page.getByRole('region', {name:'Review candidate'});
       // The first changed file is open on arrival.
@@ -5088,7 +5232,20 @@ async function takeStyleSnapshot(page, label) {
       const shown = await diff.innerText();
       assert(!shown.trim().startsWith('['), shown);
       assert(shown.includes('-Old step.\n') || shown.includes('-Old step.'), shown);
+      const warning = update.getByRole('note', {name:'Local edits', exact:true});
+      await warning.getByText('Your edit to 1 of 2 files will be replaced', {exact:true}).waitFor();
+      for (const width of [320, 390]) {
+        await page.setViewportSize({width, height:900});
+        const spill = await warning.evaluate(box => {
+          const edge = box.getBoundingClientRect().right;
+          return [...box.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > edge + 1).map(e => e.className || e.tagName);
+        });
+        assert.deepEqual(spill, [], `warning content passes its box at ${width}px`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `page overflow at ${width}px`);
+        assert(await warning.getByRole('button', {name:'Copy path', exact:true}).isVisible());
+      }
     } finally {
+      await page.setViewportSize(DESKTOP);
       await page.unroute(match, intercept);
       await page.request.delete(base + '/api/skills/' + name + '?scope=global&purge=1', {headers:{Origin:base}});
       fs.rmSync(upload, {recursive:true, force:true});
@@ -5192,7 +5349,9 @@ async function takeStyleSnapshot(page, label) {
         await compare.click();
         const view = page.getByRole('region', {name:'Document comparison'});
         for (const scope of places) await view.getByText('Only in ' + scope + '.').waitFor();
-        assert.equal(await view.getByText('Explain changes with AI').count(), on ? 1 : 0, `AI ${on}`);
+        const explain = view.getByText('Explain changes with AI');
+        if (on) await explain.waitFor();
+        assert.equal(await explain.count(), on ? 1 : 0, `AI ${on}`);
         await boxes.nth(1).uncheck();
         await view.waitFor({state:'detached'});
       }
@@ -6322,7 +6481,7 @@ async function takeStyleSnapshot(page, label) {
     }
   });
   await test('Phase 2 1000 skills paginate and filter in the browser', async () => {
-    const list = /[/]api[/]skills[?]scope=all(?:&body=0)?$/;
+    const list = skillsListRequest;
     const records = await (await page.request.get(base+'/api/skills?scope=all')).json();
     const copy = records.find(record => record.scope === 'codex' && record.name === 'same-everywhere');
     assert(copy);
@@ -7027,6 +7186,786 @@ async function takeStyleSnapshot(page, label) {
       await theme('light', Boolean(snapshotDir));
     }
     assert.deepEqual(found, [], 'axe-core violations:\n' + found.join('\n'));
+  });
+  await test('Deferred Advanced and AI scripts load only when their screen opens, and a failed load can retry', async () => {
+    const deferred = ['screen-advanced.js', 'ai-request.js', 'ai-review-tools.js', 'ai-diagnostic.js',
+      'ai-center.js', 'ai-panel.js', 'library-tools.js', 'tool-center.js'];
+    const fresh = await browser.newContext({viewport: DESKTOP});
+    try {
+      await fresh.addInitScript(() => { try { localStorage.setItem('jackfield-first-table', 'yes'); } catch (e) {} });
+      const view = await fresh.newPage();
+      view.setDefaultTimeout(10000);
+      const requested = [];
+      view.on('request', request => {
+        const name = new URL(request.url()).pathname.slice(1).replace(/^compiled\//, '');
+        if (deferred.includes(name)) requested.push(name);
+      });
+      await view.goto(base + '/#/skills');
+      await view.locator('.jf-grid tbody tr').first().waitFor();
+      assert.deepEqual(requested, [], 'a Skills table visit must not load Advanced or AI scripts');
+      await view.locator('.top .tabs a[href="#/advanced"]').click();
+      await view.locator('.jf-advanced').waitFor();
+      await view.waitForFunction(() => document.activeElement?.id === 'h1');
+      assert(requested.includes('screen-advanced.js'));
+      assert(!requested.includes('tool-center.js'), 'the Advanced directory does not load the tool shell');
+      await view.evaluate(() => { location.hash = '#/advanced/quality'; });
+      await view.getByRole('heading', {level: 1, name: 'Quality', exact: true}).waitFor();
+      assert(requested.includes('tool-center.js'));
+      await view.evaluate(() => { location.hash = '#/advanced/ai-settings'; });
+      await view.getByRole('heading', {level: 1, name: 'Connection', exact: true}).waitFor();
+      assert(requested.includes('ai-center.js') && requested.includes('ai-request.js') && requested.includes('ai-review-tools.js'));
+      assert(!requested.includes('ai-panel.js') && !requested.includes('ai-diagnostic.js'));
+      // A parent re-render (theme toggle) must not remount the lazy component and lose its state.
+      await view.evaluate(() => { location.hash = '#/advanced/ai-concise'; });
+      const provider = view.locator('#ai-prov');
+      await provider.waitFor();
+      await provider.selectOption({index: 1});
+      const chosen = await provider.inputValue();
+      await view.locator('.themebtn:visible').first().click();
+      assert.equal(await provider.inputValue(), chosen);
+      await view.evaluate(() => { location.hash = '#/advanced/ai-settings'; });
+      await view.getByRole('heading', {level: 1, name: 'Connection', exact: true}).waitFor();
+      await view.goBack();
+      await view.getByRole('heading', {level: 1, name: 'Shorten a skill', exact: true}).waitFor();
+      await view.goForward();
+      await view.getByRole('heading', {level: 1, name: 'Connection', exact: true}).waitFor();
+      await view.close();
+    } finally { await fresh.close(); }
+
+    const retryContext = await browser.newContext({viewport: DESKTOP});
+    try {
+      await retryContext.addInitScript(() => { try { localStorage.setItem('jackfield-first-table', 'yes'); } catch (e) {} });
+      const view = await retryContext.newPage();
+      view.setDefaultTimeout(10000);
+      await view.route('**/tool-center.js', route => route.abort('failed'));
+      await view.goto(base + '/#/skills');
+      await view.locator('.jf-grid tbody tr').first().waitFor();
+      await view.evaluate(() => { location.hash = '#/trash'; });
+      const history = view.locator('details.jf-trash-more');
+      await history.locator('summary').click();
+      await history.getByRole('alert').waitFor();
+      assert.equal(await view.locator('main #h1').count(), 1, 'embedded tool has no route heading');
+
+      await view.evaluate(() => { location.hash = '#/advanced/quality'; });
+      const card = view.locator('main [role="alert"]');
+      await card.waitFor();
+      assert.match(await card.innerText(), /could not load this part of the page/i);
+      // A whole page that fails to load uses the "Couldn't read your skills" frame:
+      // a page heading (focused, like any route heading) and the ink Try again button.
+      const failedHeading = view.getByRole('heading', {level: 1, name: "Couldn't open this page", exact: true});
+      await failedHeading.waitFor();
+      await view.waitForFunction(() => document.activeElement && document.activeElement.id === 'h1');
+      await view.unroute('**/tool-center.js');
+      await view.locator('main').getByRole('button', {name: 'Try again', exact: true}).press('Enter');
+      const quality = await view.getByRole('heading', {level: 1, name: 'Quality', exact: true}).elementHandle();
+      await view.waitForFunction(heading => document.activeElement === heading, quality);
+      assert.equal(await view.locator('main .state-note.err[role="alert"]').count(), 0);
+      await view.close();
+    } finally { await retryContext.close(); }
+  });
+  await test('The narrow AI dock stays keyboard-dismissible when a deferred script fails', async () => {
+    const narrow = await browser.newContext({viewport: PHONE});
+    try {
+      await narrow.addInitScript(() => localStorage.setItem('jackfield-first-table', 'yes'));
+      await narrow.route('**/api/tracking', async route => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.settings.tool_groups = {...data.settings.tool_groups, 'ai-assist':true};
+        await route.fulfill({response, json:data});
+      });
+      await narrow.route('**/ai-panel.js', route => route.abort('failed'));
+      const view = await narrow.newPage();
+      view.setDefaultTimeout(10000);
+      await view.goto(base + '/#/advanced/workspaces');
+      const opener = view.getByRole('button', {name:'Check for contradictions', exact:true});
+      await opener.press('Enter');
+      const dock = view.getByRole('dialog', {name:'AI assist', exact:true});
+      await dock.getByRole('alert').waitFor();
+      const close = await dock.getByRole('button', {name:'Close panel'}).elementHandle();
+      await view.waitForFunction(button => document.activeElement === button, close);
+      await view.keyboard.press('Shift+Tab');
+      const retry = await dock.getByRole('button', {name:'Try again'}).elementHandle();
+      await view.waitForFunction(button => document.activeElement === button, retry);
+      await view.keyboard.press('Escape');
+      await dock.waitFor({state:'detached'});
+      await view.waitForFunction(button => document.activeElement === button, await opener.elementHandle());
+    } finally { await narrow.close(); }
+  });
+  async function psReadTracking() {
+    const response = await page.request.get(base + '/api/tracking');
+    assert.equal(response.status(), 200, await response.text());
+    return response.json();
+  }
+  async function psPutTracking(settings) {
+    const response = await page.request.put(base + '/api/tracking', {headers:{Origin:base}, data:settings});
+    assert.equal(response.status(), 200, await response.text());
+    return response.json();
+  }
+  function psSkill(folder, name, description) {
+    const dir = path.join(folder, name);
+    fs.mkdirSync(dir, {recursive:true});
+    fs.writeFileSync(path.join(dir, 'SKILL.md'),
+      `---\nname: ${name}\ndescription: ${description}\n---\n# ${name}\n\nFixture body.\n`);
+  }
+  async function psWithProject(name, setup, body) {
+    const previous = (await psReadTracking()).settings;
+    const project = path.join(home, name);
+    fs.rmSync(project, {recursive:true, force:true});
+    fs.mkdirSync(project, {recursive:true});
+    setup(project);
+    let added = false;
+    try {
+      const current = await psReadTracking();
+      await psPutTracking({...current.settings, projects:{
+        folders:[...new Set([...current.settings.projects.folders, project])], showing:project,
+      }});
+      added = true;
+      await body(project);
+    } finally {
+      fs.rmSync(project, {recursive:true, force:true});
+      if (added) {
+        const latest = await psReadTracking();
+        await psPutTracking({...previous, projects:{...previous.projects}, revision:latest.revision});
+      }
+    }
+  }
+  async function psOpenReady(selector = '.ps-bar') {
+    await go('advanced/project-skills');
+    await page.locator('.jf-project-skills').waitFor();
+    await page.waitForFunction(() => {
+      const root = document.querySelector('.jf-project-skills');
+      return root && !root.querySelector('.ps-skeleton') && !root.querySelector('.ps-loading-note');
+    });
+    await page.locator(selector).waitFor();
+  }
+  async function psSetAgents(wanted) {
+    for (const row of await page.locator('.ps-agent').all()) {
+      const name = (await row.locator('strong').innerText()).trim();
+      const box = row.locator('input[type=checkbox]');
+      if (await box.isDisabled()) continue;
+      if ((await box.isChecked()) !== wanted.includes(name)) await box.click();
+    }
+  }
+  async function psKeepOnly(names) {
+    await page.getByRole('button', {name:'Keep none', exact:true}).click();
+    for (const name of names) await page.getByRole('checkbox', {name:'Keep ' + name, exact:true}).check();
+  }
+  const psAgentRow = name => page.locator('.ps-agent').filter({has: page.locator('strong', {hasText:new RegExp('^' + name + '$')})});
+  const psAgentBox = name => psAgentRow(name).locator('input[type=checkbox]');
+  await test('Project skills chooses, previews, applies and undoes', async () => {
+    await psWithProject('ps-project', project => {
+      for (const name of ['alpha', 'beta', 'gamma']) psSkill(path.join(project, '.claude/skills'), name, `${name} does a thing.`);
+      psSkill(path.join(project, '.gemini/skills'), 'alpha', 'alpha does a thing.');
+      psSkill(path.join(project, '.gemini/skills'), 'beta', 'beta does a thing.');
+      const bad = path.join(project, '.claude/skills', 'Bad Name');
+      fs.mkdirSync(bad, {recursive:true});
+      fs.writeFileSync(path.join(bad, 'SKILL.md'), '---\nname: Bad Name\ndescription: Bad name.\n---\nBody.\n');
+    }, async project => {
+      const claudeFile = path.join(project, '.claude/settings.local.json');
+      const geminiFile = path.join(project, '.gemini/settings.json');
+      await psOpenReady('.ps-skills');
+      assert.equal(await page.locator('#h1').innerText(), 'Choose skills for a project');
+      assert.match(await page.locator('.lede').innerText(), /Pick the skills this project needs\. Sneck turns the others off in this project only\./);
+      assert.equal(await page.locator('#ps-project').inputValue(), '~/ps-project');
+      assert.match(await page.locator('#ps-project option:checked').innerText(), /ps-project — ~\/ps-project/);
+      assert.match(await psAgentRow('Claude Code').innerText(), /Sneck changes this for you/);
+      assert.match(await page.locator('.ps-plugin-note').innerText(), /Skills that come from Claude Code plugins are not affected\./);
+      assert.match(await psAgentRow('Codex').innerText(), /You start it with one command/);
+      assert.match(await page.locator('.ps-unsupported').innerText(), /Grok Build/);
+      assert.match(await page.locator('.ps-unsupported').innerText(), /can’t be set per project/);
+      await psSetAgents(['Claude Code', 'Gemini CLI']);
+      assert.ok(await psAgentBox('Claude Code').isChecked());
+      assert.ok(await psAgentBox('Gemini CLI').isChecked());
+      const previewButton = page.getByRole('button', {name:'Preview changes', exact:true});
+      const totalSkills = Number((await page.locator('.ps-count').innerText()).match(/of (\d+) kept/)[1]);
+      assert.ok(totalSkills > 3, 'the project list includes the user-level skills Claude Code finds here');
+      await page.getByRole('button', {name:'Keep all', exact:true}).click();
+      assert.ok(!(await previewButton.isDisabled()), 'keeping every skill still allows preview when a kept skill is off now');
+      assert.equal(await page.locator('#ps-preview-reason').count(), 0);
+      assert.equal(await page.locator('.ps-bar-count').innerText(), 'Every skill kept');
+      await psKeepOnly(['alpha']);
+      assert.equal(await page.locator('.ps-count').innerText(), `1 of ${totalSkills} kept`);
+      // Only skills that a chosen agent reads can go off here.
+      const willBeOff = await page.locator('.ps-skill').evaluateAll(rows => rows.filter(row =>
+        !row.querySelector('input').checked && row.querySelector('[aria-label="Claude Code"], [aria-label="Gemini CLI"]')).length);
+      assert.ok(willBeOff >= 2 && willBeOff < totalSkills, `${willBeOff} of ${totalSkills}`);
+      assert.match(await page.locator('.ps-bar').innerText(), new RegExp(`^${willBeOff} skills will be off here`));
+      const nc = page.locator('.ps-nc');
+      await nc.waitFor();
+      assert.match(await nc.innerText(), /Bad Name/);
+      assert.match(await nc.innerText(), /only change names made of lowercase letters, digits and single hyphens/i);
+      assert.match(await page.locator('.ps-skill').first().locator('.ps-skill-agent').first().getAttribute('aria-label'), /Claude Code|Grok Build|OpenCode|Gemini CLI/);
+      assert.ok(!fs.existsSync(claudeFile) && !fs.existsSync(geminiFile));
+      await previewButton.click();
+      await page.locator('.ps-groups').waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'ps-preview-title');
+      const previewText = await page.locator('.ps-groups').innerText();
+      assert.match(previewText, /Sneck will change[\s\S]*Claude Code[\s\S]*Gemini CLI/);
+      const planned = await (await page.request.get(base + '/api/project-skills?project=' + encodeURIComponent('~/ps-project'))).json();
+      const expectedClaude = Object.fromEntries(planned.skills.filter(skill => skill.agents.includes('claude-code') && skill.name !== 'alpha')
+        .map(skill => [skill.name, 'off']));
+      const expectedGemini = planned.skills.filter(skill => skill.agents.includes('gemini') && skill.name !== 'alpha')
+        .map(skill => skill.name).sort();
+      assert.match(previewText, new RegExp(`Turns off ${Object.keys(expectedClaude).length}`));
+      assert.match(previewText, new RegExp(`Turns off ${expectedGemini.length}`));
+      assert.match(previewText, /About .* fewer tokens in the skill list \(estimate\)/);
+      const details = page.locator('.ps-more').first();
+      await details.locator('summary').click();
+      await details.getByText(/Turns off \(/).first().waitFor();
+      assert.match(await details.innerText(), /beta/);
+      assert.match(await details.innerText(), /gamma/);
+      assert.equal(await page.locator('.ps-diff').first().isVisible(), true);
+      const applyButton = page.getByRole('button', {name:'Apply to Claude Code and Gemini CLI', exact:true});
+      await applyButton.waitFor();
+      await applyButton.click();
+      await page.locator('#ps-applied-title').waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'ps-applied-title');
+      const appliedText = await page.locator('.jf-project-skills').innerText();
+      assert.match(appliedText, /Changed/);
+      assert.doesNotMatch(appliedText, /Still needs you|Not changed/, 'empty groups are left out');
+      assert.match(appliedText, /Start a new session in each agent to see the change\./);
+      assert.ok(fs.existsSync(claudeFile), 'Claude Code settings file was not written');
+      assert.ok(fs.existsSync(geminiFile), 'Gemini CLI settings file was not written');
+      const claudeBytes = fs.readFileSync(claudeFile, 'utf8');
+      assert.match(claudeBytes, /"beta": "off"/);
+      assert.deepEqual(JSON.parse(claudeBytes), {skillOverrides:expectedClaude});
+      assert.deepEqual(JSON.parse(fs.readFileSync(geminiFile, 'utf8')), {skills:{disabled:expectedGemini}});
+      await page.getByRole('button', {name:'Undo', exact:true}).click();
+      await page.locator('.ps-bar').waitFor();
+      assert.ok(!fs.existsSync(claudeFile), 'Claude Code settings file was not restored');
+      assert.ok(!fs.existsSync(geminiFile), 'Gemini CLI settings file was not restored');
+      await page.locator('.ps-notice').filter({hasText:/Sneck restored Claude Code and Gemini CLI\./}).waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('ps-notice')), true);
+    });
+  });
+  await test('Project skills handles blocked settings, manual steps and a stale plan', async () => {
+    await psWithProject('ps-blocked', project => {
+      for (const name of ['one', 'two']) {
+        psSkill(path.join(project, '.claude/skills'), name, `${name} does a thing.`);
+        psSkill(path.join(project, '.gemini/skills'), name, `${name} does a thing.`);
+        psSkill(path.join(project, '.agents/skills'), name, `${name} does a thing.`);
+        psSkill(path.join(project, '.commandcode/skills'), name, `${name} does a thing.`);
+      }
+      fs.writeFileSync(path.join(project, '.claude/settings.local.json'),
+        '{\n  // keep this comment\n  "skillOverrides": {}\n}\n');
+    }, async project => {
+      await psOpenReady('.ps-skills');
+      assert.match(await psAgentRow('Claude Code').innerText(), /plain JSON/);
+      assert.match(await psAgentRow('Claude Code').innerText(), /Unknown/);
+      assert.match(await psAgentRow('Command Code').innerText(), /You paste one setting/);
+      await psSetAgents(['Claude Code']);
+      await psKeepOnly(['one']);
+      await page.getByRole('button', {name:'Preview changes', exact:true}).click();
+      await page.locator('.ps-groups').waitFor();
+      const blockedText = await page.locator('.ps-groups').innerText();
+      assert.match(blockedText, /Needs you[\s\S]*Claude Code[\s\S]*plain JSON/);
+      assert.match(await page.locator('.ps-code').first().innerText(), /"skillOverrides"/);
+      assert.ok(await page.locator('.ps-copy').first().isVisible());
+      assert.equal(await page.getByRole('button', {name:/^Apply to/}).count(), 0);
+      assert.match(await page.locator('.ps-foot').innerText(), /Sneck can’t make these changes by itself\./);
+      await page.getByRole('button', {name:'Back to choosing', exact:true}).click();
+      await page.locator('.ps-bar').waitFor();
+      assert.match(await page.evaluate(() => document.activeElement?.textContent || ''), /Preview changes/);
+      await psSetAgents(['Gemini CLI']);
+      await page.getByRole('button', {name:'Preview changes', exact:true}).click();
+      await page.locator('.ps-groups').waitFor();
+      await page.getByRole('button', {name:'Apply to Gemini CLI', exact:true}).waitFor();
+      const geminiFile = path.join(project, '.gemini/settings.json');
+      fs.writeFileSync(geminiFile, JSON.stringify({skills:{disabled:[]}}, null, 2) + '\n');
+      await page.getByRole('button', {name:'Apply to Gemini CLI', exact:true}).click();
+      await page.locator('.ps-notice').filter({hasText:'Something changed since the preview. Here is a new one.'}).waitFor();
+      await page.getByRole('button', {name:'Apply to Gemini CLI', exact:true}).waitFor();
+      await page.getByRole('button', {name:'Back to choosing', exact:true}).click();
+      await page.locator('.ps-bar').waitFor();
+      assert.ok(await page.getByRole('checkbox', {name:'Keep one', exact:true}).isChecked());
+      assert.ok(!(await page.getByRole('checkbox', {name:'Keep two', exact:true}).isChecked()));
+      assert.ok(await psAgentBox('Gemini CLI').isChecked());
+      assert.ok(!(await psAgentBox('Claude Code').isChecked()));
+      await psSetAgents(['Codex', 'Command Code']);
+      await page.getByRole('button', {name:'Preview changes', exact:true}).click();
+      await page.locator('.ps-groups').waitFor();
+      const manualText = await page.locator('.ps-groups').innerText();
+      assert.match(manualText, /Needs you[\s\S]*Codex[\s\S]*Command Code/);
+      assert.match(await page.locator('.ps-code').first().innerText(), /codex/);
+      assert.match(await page.locator('.ps-code').last().innerText(), /disabledSkills/);
+      assert.equal(await page.locator('.ps-copy').count(), 2);
+      assert.equal(await page.getByRole('button', {name:/^Apply to/}).count(), 0);
+      assert.match(await page.locator('.ps-foot').innerText(), /Sneck can’t make these changes by itself\./);
+      assert.match(await page.locator('.ps-session-note').innerText(), /After applying, start a new session/);
+    });
+  });
+  await test('Project skills works from the keyboard and at phone width', async () => {
+    await psWithProject('ps-keys', project => {
+      for (const name of ['alpha', 'beta', 'gamma']) psSkill(path.join(project, '.claude/skills'), name, `${name} does a thing.`);
+    }, async project => {
+      const claudeFile = path.join(project, '.claude/settings.local.json');
+      await psOpenReady('.ps-skills');
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'h1', 'route heading receives focus');
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'ps-project');
+      await page.keyboard.press('Tab');
+      assert.match(await page.evaluate(() => document.activeElement?.textContent || ''), /Add a project folder/);
+      const tabUntil = async (predicate, label, max = 140) => {
+        for (let i = 0; i < max; i++) {
+          await page.keyboard.press('Tab');
+          if (await page.evaluate(predicate)) return;
+        }
+        throw Error('Tab did not reach ' + label);
+      };
+      await tabUntil(() => document.activeElement?.id === 'ps-skill-search', 'skill search');
+      await page.keyboard.type('alpha');
+      await page.locator('.ps-skill').first().waitFor();
+      assert.equal(await page.locator('.ps-skill').count(), 1);
+      await page.keyboard.press('Tab');
+      assert.match(await page.evaluate(() => document.activeElement?.textContent || ''), /Keep all/);
+      await page.keyboard.press('Tab');
+      assert.match(await page.evaluate(() => document.activeElement?.textContent || ''), /Keep none/);
+      await page.keyboard.press('Enter');
+      assert.match(await page.locator('.ps-count').innerText(), /^0 of \d+ kept$/);
+      await tabUntil(() => document.activeElement?.getAttribute('aria-label') === 'Keep alpha', 'alpha checkbox');
+      await page.keyboard.press('Space');
+      assert.ok(await page.getByRole('checkbox', {name:'Keep alpha', exact:true}).isChecked());
+      assert.match(await page.locator('.ps-count').innerText(), /^1 of \d+ kept$/);
+      await tabUntil(() => (document.activeElement?.textContent || '').includes('Preview changes'), 'Preview changes');
+      await page.keyboard.press('Enter');
+      await page.locator('.ps-groups').waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'ps-preview-title');
+      await tabUntil(() => document.activeElement?.tagName === 'SUMMARY' && (document.activeElement?.textContent || '').includes('Names and the exact file change'), 'file change expander');
+      await page.keyboard.press('Enter');
+      await page.locator('.ps-more[open]').waitFor();
+      await tabUntil(() => (document.activeElement?.textContent || '').trim().startsWith('Apply to'), 'apply button');
+      await page.keyboard.press('Enter');
+      await page.locator('#ps-applied-title').waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'ps-applied-title');
+      assert.ok(fs.existsSync(claudeFile));
+      await tabUntil(() => (document.activeElement?.textContent || '').trim() === 'Undo', 'Undo button');
+      await page.keyboard.press('Enter');
+      await page.locator('.ps-bar').waitFor();
+      assert.ok(!fs.existsSync(claudeFile), 'Undo removes the created settings file');
+      assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('ps-notice')), true);
+      assert.match(await page.locator('.ps-notice').filter({hasText:/restored/}).innerText(), /Claude Code/);
+
+      await page.setViewportSize(PHONE);
+      await psOpenReady('.ps-skills');
+      const measure = async () => page.evaluate(() => {
+        const root = document.querySelector('.jf-project-skills');
+        const nodes = [...root.querySelectorAll('button, select, input[type=search], label.ps-skill-label, label.ps-agent-main, summary, a, .ps-linkbtn')]
+          .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+        const small = nodes.map(el => {
+          const box = el.getBoundingClientRect();
+          return {tag:el.tagName, cls:String(el.className || ''), text:(el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 40), h:box.height, w:box.width};
+        }).filter(row => row.h < 43.99);
+        return {small, scrollWidth:document.documentElement.scrollWidth, innerWidth:window.innerWidth,
+          rootRight:root.getBoundingClientRect().right};
+      });
+      const phone = await measure();
+      assert.deepEqual(phone.small, [], 'phone touch targets must be 44px tall');
+      assert.ok(phone.scrollWidth <= phone.innerWidth + 1, `phone overflows sideways: ${JSON.stringify(phone)}`);
+      assert.ok(phone.rootRight <= phone.innerWidth + 1);
+      const bar = page.locator('.ps-bar');
+      assert.equal(await bar.evaluate(el => getComputedStyle(el).position), 'sticky');
+      await page.locator('.ps-skill-label').last().locator('input').focus();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const overlap = await page.evaluate(() => {
+        const bar = document.querySelector('.ps-bar').getBoundingClientRect();
+        const active = document.activeElement.getBoundingClientRect();
+        return {barTop:bar.top, activeBottom:active.bottom};
+      });
+      assert.ok(overlap.activeBottom <= overlap.barTop + 1, `focused control stays above the sticky bar: ${JSON.stringify(overlap)}`);
+      await page.setViewportSize({width:320, height:600});
+      await psOpenReady('.ps-skills');
+      const narrow = await measure();
+      assert.deepEqual(narrow.small, [], '320px touch targets must be 44px tall');
+      assert.ok(narrow.scrollWidth <= narrow.innerWidth + 1, `320px overflows sideways: ${JSON.stringify(narrow)}`);
+      await page.setViewportSize({width:320, height:240});
+      assert.equal(await page.locator('.ps-bar').evaluate(el => getComputedStyle(el).position), 'static');
+      await page.setViewportSize({width:320, height:600});
+      await psKeepOnly(['alpha']);
+      await page.getByRole('button', {name:'Preview changes', exact:true}).click();
+      await page.locator('.ps-groups').waitFor();
+      const previewNarrow = await measure();
+      assert.deepEqual(previewNarrow.small, [], '320px preview touch targets must be 44px tall');
+      assert.ok(previewNarrow.scrollWidth <= previewNarrow.innerWidth + 1);
+      await page.setViewportSize(DESKTOP);
+    });
+  });
+  await test('Find the problem skill finds the skill, survives a reload and puts everything back', async () => {
+    await psWithProject('pk-project', project => {
+      for (const name of ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']) psSkill(path.join(project, '.claude/skills'), name, `${name} does a thing.`);
+    }, async project => {
+      const claudeFile = path.join(project, '.claude/settings.local.json');
+      const culprit = 'delta';
+      const problemGone = () => {
+        if (!fs.existsSync(claudeFile)) return false;
+        return JSON.parse(fs.readFileSync(claudeFile, 'utf8')).skillOverrides?.[culprit] === 'off';
+      };
+      const stopSearch = async () => {
+        const state = await (await page.request.get(base + '/api/problem-skill')).json();
+        if (state.session) {
+          const response = await page.request.post(base + '/api/problem-skill', {headers:{Origin:base}, data:{action:'finish', session_id:state.session.id, rev:state.session.rev, keep_off:false}});
+          assert.equal(response.status(), 200, await response.text());
+        }
+      };
+      const stepTitle = () => page.locator('.jf-problem-skill .pk-step-title').innerText();
+      const measure = async () => page.evaluate(() => {
+        const root = document.querySelector('.jf-problem-skill');
+        const small = [...root.querySelectorAll('button, select, summary, a')]
+          .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
+          .map(el => ({text:(el.innerText || '').trim().slice(0, 40), h:el.getBoundingClientRect().height}))
+          .filter(row => row.h < 43.99);
+        return {small, scrollWidth:document.documentElement.scrollWidth, innerWidth:window.innerWidth,
+          rootRight:root.getBoundingClientRect().right};
+      });
+      try {
+        assert.ok(!fs.existsSync(claudeFile));
+        await go('advanced/problem-skill');
+        await page.locator('.jf-problem-skill').waitFor();
+        const start = page.getByRole('button', {name:'Start the search', exact:true});
+        await page.waitForFunction(() => {
+          const button = [...document.querySelectorAll('.jf-problem-skill button')].find(el => el.textContent.trim() === 'Start the search');
+          return button && !button.disabled && document.querySelector('#pk-project')?.value.endsWith('/pk-project');
+        });
+        await start.click();
+        await page.locator('#pk-step').waitFor();
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'pk-step', 'focus moves to the step heading');
+        assert.match(await stepTitle(), /^Step 1 · at most \d+ more$/);
+        assert.match(await page.locator('.pk-off-line').innerText(), /^\d+ skills are off in .*pk-project for Claude Code\.$/);
+        assert.ok(fs.existsSync(claudeFile), 'the first step turns every skill off');
+
+        const answer = async () => page.getByRole('button', {name: problemGone() ? 'Yes, it’s gone' : 'No, still there', exact:true}).click();
+        await answer();
+        await page.waitForFunction(() => /^Step 2 /.test(document.querySelector('.pk-step-title')?.textContent || ''));
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'pk-step');
+        const before = await stepTitle();
+        await page.reload();
+        await page.locator('.pk-step-title').waitFor();
+        assert.equal(await stepTitle(), before, 'a reload returns to the same step');
+        assert.ok(fs.existsSync(claudeFile));
+
+        await page.setViewportSize(PHONE);
+        let sized = await measure();
+        assert.deepEqual(sized.small, [], 'phone touch targets must be 44px tall');
+        assert.ok(sized.scrollWidth <= sized.innerWidth + 1, `phone overflows sideways: ${JSON.stringify(sized)}`);
+        await page.setViewportSize({width:320, height:600});
+        sized = await measure();
+        assert.deepEqual(sized.small, [], '320px touch targets must be 44px tall');
+        assert.ok(sized.scrollWidth <= sized.innerWidth + 1, `320px overflows sideways: ${JSON.stringify(sized)}`);
+        assert.ok(sized.rootRight <= sized.innerWidth + 1);
+        await page.setViewportSize(DESKTOP);
+
+        await go('skills');
+        await page.locator('.pk-notice').waitFor();
+        assert.match(await page.locator('.pk-notice').innerText(), /A search for a problem skill is open\. \d+ skills? (is|are) off in .*pk-project\./);
+        assert.equal(await page.locator('.pk-notice a').getAttribute('href'), '#/advanced/problem-skill');
+        await go('advanced/project-skills');
+        await page.locator('.pk-notice').waitFor();
+        assert.equal(await page.getByRole('link', {name:'Something is making my agent worse', exact:true}).getAttribute('href'), '#/advanced/problem-skill');
+        await go('advanced/problem-skill');
+        await page.locator('.pk-step-title').waitFor();
+
+        for (let i = 0; i < 8 && !(await page.locator('#pk-result').count()); i++) {
+          const title = await stepTitle();
+          await answer();
+          await page.waitForFunction(old => document.querySelector('.pk-step-title')?.textContent !== old, title);
+        }
+        await page.locator('#pk-result').waitFor();
+        assert.equal(await page.locator('#pk-result').innerText(), `The problem went away when ${culprit} was off`);
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'pk-result');
+        assert.equal(await page.getByRole('link', {name:`Open ${culprit}`}).getAttribute('href'), `#/skills/${culprit}`);
+        assert.ok(problemGone());
+        await page.getByRole('button', {name:'Put everything back', exact:true}).click();
+        await page.locator('.pk-outcome').waitFor();
+        assert.match(await page.locator('.pk-outcome').innerText(), /Everything is back as it was\./);
+        assert.ok(!fs.existsSync(claudeFile), 'putting everything back removes the settings file the search created');
+        assert.equal((await (await page.request.get(base + '/api/problem-skill')).json()).session, null);
+        await go('skills');
+        await page.locator('.jf-skills-screen').waitFor();
+        assert.equal(await page.locator('.pk-notice').count(), 0, 'no notice once the search is over');
+      } finally {
+        await page.setViewportSize(DESKTOP);
+        await stopSearch();
+      }
+    });
+  });
+  await test('Another program editing the settings file mid-search or mid-pause still lets the skills come back on', async () => {
+    await psWithProject('rc-project', project => {
+      for (const name of ['alpha', 'bravo', 'charlie', 'delta']) psSkill(path.join(project, '.claude/skills'), name, `${name} does a thing.`);
+    }, async project => {
+      const file = path.join(project, '.claude/settings.local.json');
+      const permission = 'Bash(ls:*)';
+      const editLikeClaudeCode = () => {
+        const document = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+        document.permissions = {allow:[permission]};
+        fs.writeFileSync(file, JSON.stringify(document, null, 2) + '\n');
+      };
+      const offNow = () => Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')).skillOverrides || {}).filter(([name, value]) => value === 'off' && ['alpha', 'bravo', 'charlie', 'delta'].includes(name)).map(([name]) => name);
+      const measure = async selector => page.evaluate(sel => {
+        const small = [...document.querySelectorAll(sel)].filter(el => el.getClientRects().length)
+          .map(el => ({text:(el.innerText || '').trim().slice(0, 40), h:el.getBoundingClientRect().height}))
+          .filter(row => row.h < 43.99);
+        return {small, scrollWidth:document.documentElement.scrollWidth, innerWidth:window.innerWidth};
+      }, selector);
+      const cleanUp = async () => {
+        const search = (await (await page.request.get(base + '/api/problem-skill')).json()).session;
+        if (search) await page.request.post(base + '/api/problem-skill', {headers:{Origin:base}, data:{action:'finish', session_id:search.id, rev:search.rev, keep_off:false}});
+        const paused = (await (await page.request.get(base + '/api/pause')).json()).paused || [];
+        for (const item of paused) await page.request.post(base + '/api/pause/resume', {headers:{Origin:base}, data:{project:item.project, change_id:item.change_id}});
+      };
+      try {
+        await go('advanced/problem-skill');
+        await page.waitForFunction(() => {
+          const button = [...document.querySelectorAll('.jf-problem-skill button')].find(el => el.textContent.trim() === 'Start the search');
+          return button && !button.disabled && document.querySelector('#pk-project')?.value.endsWith('/rc-project');
+        });
+        await page.getByRole('button', {name:'Start the search', exact:true}).click();
+        await page.locator('#pk-step').waitFor();
+        assert.deepEqual(offNow().sort(), ['alpha', 'bravo', 'charlie', 'delta']);
+        editLikeClaudeCode();
+        await page.reload();
+        await page.locator('.pk-interrupted').waitFor();
+        assert.match(await page.locator('.pk-interrupted').innerText(), /Something else changed this project’s settings file during the search\. Sneck keeps that change\./);
+        await page.setViewportSize({width:320, height:600});
+        const narrow = await measure('.jf-problem-skill button, .jf-problem-skill a');
+        assert.deepEqual(narrow.small, [], '320px touch targets must be 44px tall');
+        assert.ok(narrow.scrollWidth <= narrow.innerWidth + 1, 'no sideways scrolling at 320px');
+        await page.setViewportSize(DESKTOP);
+        await page.getByRole('button', {name:'Put everything back', exact:true}).click();
+        await page.locator('.pk-outcome').waitFor();
+        assert.match(await page.locator('.pk-outcome').innerText(), /The skills are back on\. Something else changed the settings file, so Sneck kept that change\./);
+        assert.deepEqual(offNow(), [], 'the skills are on again');
+        assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).permissions, {allow:[permission]}, 'the other edit stays');
+
+        await go('advanced/project-skills');
+        await psSetAgents(['Claude Code']);
+        await page.getByRole('button', {name:'Pause all skills', exact:true}).click();
+        await page.locator('.ps-pause-line').waitFor();
+        await page.getByRole('button', {name:'Pause all skills', exact:true}).click();
+        await page.getByRole('heading', {name:'Skills paused', exact:true}).waitFor();
+        assert.deepEqual(offNow().sort(), ['alpha', 'bravo', 'charlie', 'delta']);
+        const document = JSON.parse(fs.readFileSync(file, 'utf8'));
+        document.permissions.allow.push('Read(./docs/**)');
+        fs.writeFileSync(file, JSON.stringify(document, null, 2) + '\n');
+        await page.reload();
+        await page.locator('.pa-banner').waitFor();
+        assert.match(await page.locator('.pa-banner .pa-line').innerText(), /\d+ skills are off in rc-project for Claude Code\. /, 'the banner stays while the skills are off');
+        await page.getByRole('button', {name:'Resume', exact:true}).click();
+        await page.locator('.pa-banner').waitFor({state:'detached'});
+        assert.deepEqual(offNow(), [], 'resume turns the skills back on');
+        assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).permissions.allow, [permission, 'Read(./docs/**)'], 'both permissions stay');
+        assert.deepEqual((await (await page.request.get(base + '/api/pause')).json()).paused, []);
+      } finally {
+        await page.setViewportSize(DESKTOP);
+        await cleanUp();
+      }
+    });
+  });
+  await test('Move rules into skills drafts one section into the New skill form', async () => {
+    const steps = Array.from({length:9}, (_, i) => `${i + 1}. Run step ${i + 1} of the release and read what it prints.`).join('\n');
+    const rules = `# Rules\n\nNever commit secrets.\nDo not force push.\n\n## Release steps\n${steps}\n\n## Code style\n- Always use tabs.\n`;
+    await psWithProject('rs-project', project => {
+      fs.writeFileSync(path.join(project, 'AGENTS.md'), rules);
+    }, async project => {
+      const measure = async () => page.evaluate(() => {
+        const root = document.querySelector('main');
+        const small = [...root.querySelectorAll('button, select, summary, a')]
+          .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
+          .map(el => ({text:(el.innerText || '').trim().slice(0, 40), h:el.getBoundingClientRect().height}))
+          .filter(row => row.h < 43.99);
+        return {small, scrollWidth:document.documentElement.scrollWidth, innerWidth:window.innerWidth};
+      });
+      const axe = async label => {
+        if (!await page.evaluate(() => typeof window.axe === 'object')) await page.evaluate(AXE_SOURCE);
+        const violations = await page.evaluate(async tags => {
+          const report = await window.axe.run(document, {runOnly:{type:'tag', values:tags}, resultTypes:['violations']});
+          return report.violations.map(v => v.id + ' ' + v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(' | '));
+        }, AXE_TAGS);
+        assert.deepEqual(violations, [], label + ': ' + violations.join('; '));
+      };
+      try {
+        await go('advanced/rules-to-skills');
+        await page.locator('.jf-rules-to-skills').waitFor();
+        await page.waitForFunction(() => [...document.querySelectorAll('#rs-scope option')].some(o => o.value.endsWith('/rs-project') && !o.disabled));
+        const value = await page.locator('#rs-scope option').evaluateAll(options => options.map(o => o.value).find(v => v.endsWith('/rs-project')));
+        await page.locator('#rs-scope').selectOption(value);
+        await page.locator('.rs-file-title').waitFor();
+        assert.match(await page.locator('.rs-file-title').innerText(), /\/rs-project\/AGENTS\.md$/);
+        assert.deepEqual(await page.locator('.rs-title').allInnerTexts(), ['Rules', 'Release steps', 'Code style']);
+        const release = page.locator('.rs-section').filter({has: page.locator('.rs-title', {hasText:'Release steps'})});
+        assert.equal(await release.locator('.rs-answer').innerText(), 'Could be a skill');
+        assert.equal(await page.locator('.rs-section').filter({has: page.locator('.rs-title', {hasText:'Rules'})}).locator('.rs-answer').first().innerText(), 'Keep as a rule');
+        assert.equal(await page.locator('.rs-warn').count(), 1, 'the warning is on the page once');
+        await release.locator('summary').click();
+        assert.match(await release.locator('.rs-evidence-list').innerText(), /Line 7\s+1\. Run step 1/);
+        await page.locator('#rs-filter').selectOption('skill');
+        assert.deepEqual(await page.locator('.rs-title').allInnerTexts(), ['Release steps']);
+        await page.locator('#rs-filter').selectOption('all');
+
+        await page.setViewportSize({width:320, height:600});
+        const narrow = await measure();
+        assert.deepEqual(narrow.small, [], '320px touch targets must be 44px tall');
+        assert.ok(narrow.scrollWidth <= narrow.innerWidth + 1, `320px overflows sideways: ${JSON.stringify(narrow)}`);
+        await axe('rules page at 320px');
+        await page.setViewportSize(DESKTOP);
+        await axe('rules page at desktop width');
+
+        await page.getByRole('button', {name:'Draft a skill from Release steps', exact:true}).click();
+        await page.waitForFunction(() => location.hash === '#/new');
+        assert.equal(new URL(page.url()).hash, '#/new', 'the address carries no section text');
+        assert.ok(!decodeURIComponent(page.url()).includes('Run step'));
+        await page.waitForFunction(() => document.querySelector('#nf-name')?.value === 'release-steps');
+        assert.match(await page.locator('#nf-desc').inputValue(), /^Use when \.\.\. \(Finish this sentence before you save/);
+        const body = await page.locator('#nf-body').inputValue();
+        assert.ok(body.startsWith('## Release steps\n1. Run step 1'), body.slice(0, 60));
+        assert.ok(body.includes('9. Run step 9'));
+        assert.ok(!body.includes('Never commit secrets') && !body.includes('Always use tabs'), 'only the asked section arrives');
+        const library = JSON.stringify(await (await page.request.get(base + '/api/skills?scope=all&body=0')).json());
+        assert.ok(!library.includes('"release-steps"'), 'nothing is saved until the person saves');
+        await page.setViewportSize({width:320, height:600});
+        const form = await measure();
+        assert.ok(form.scrollWidth <= form.innerWidth + 1, `New skill overflows sideways at 320px: ${JSON.stringify(form)}`);
+        await page.setViewportSize(DESKTOP);
+
+        await page.evaluate(() => { location.hash = '#/advanced/rules-to-skills'; });
+        await page.getByRole('button', {name:'Discard draft', exact:true}).click();
+        await page.locator('.rs-after').waitFor();
+        assert.match(await page.locator('.rs-after').innerText(), /Lines 6-16 of .*\/rs-project\/AGENTS\.md can go once the skill works\./);
+        assert.equal(await page.locator('.rs-pointer').innerText(), 'Release steps: use the release-steps skill.');
+        if (engine === 'chromium') {
+          await context.grantPermissions(['clipboard-read', 'clipboard-write'], {origin:base});
+          await page.getByRole('button', {name:'Copy this line', exact:true}).click();
+          await page.getByRole('button', {name:'Copied', exact:true}).waitFor();
+          assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'Release steps: use the release-steps skill.');
+        }
+        assert.equal(fs.readFileSync(path.join(project, 'AGENTS.md'), 'utf8'), rules, 'Sneck never edits the instruction file');
+      } finally {
+        await page.setViewportSize(DESKTOP);
+      }
+    });
+  });
+  await test('Pause all skills pauses, shows the banner after a reload and resumes byte for byte', async () => {
+    await psWithProject('pa-project', project => {
+      for (const name of ['alpha', 'bravo', 'charlie']) psSkill(path.join(project, '.claude/skills'), name, `${name} does a thing.`);
+      const file = path.join(project, '.claude/settings.local.json');
+      fs.writeFileSync(file, JSON.stringify({theme:'dark', keep:[1, 2]}, null, 2) + '\n');
+      fs.chmodSync(file, 0o640);
+    }, async project => {
+      const claudeFile = path.join(project, '.claude/settings.local.json');
+      const before = {bytes:fs.readFileSync(claudeFile), mode:fs.statSync(claudeFile).mode & 0o777};
+      const resumeAll = async () => {
+        const state = await (await page.request.get(base + '/api/pause')).json();
+        for (const item of state.paused) {
+          const response = await page.request.post(base + '/api/pause/resume', {headers:{Origin:base}, data:{project:item.project, change_id:item.change_id}});
+          assert.equal(response.status(), 200, await response.text());
+        }
+      };
+      const measure = async () => page.evaluate(() => {
+        const small = [...document.querySelectorAll('.pa-banner button, .pa-banner a, .ps-pause-btn')]
+          .filter(el => el.getClientRects().length)
+          .map(el => ({text:(el.innerText || '').trim().slice(0, 40), h:el.getBoundingClientRect().height}))
+          .filter(row => row.h < 43.99);
+        const banner = document.querySelector('.pa-banner')?.getBoundingClientRect();
+        return {small, scrollWidth:document.documentElement.scrollWidth, innerWidth:window.innerWidth,
+          bannerRight:banner ? banner.right : 0};
+      });
+      try {
+        await psOpenReady('.ps-pause');
+        await psSetAgents(['Claude Code']);
+        assert.equal(await page.locator('.pa-banner').count(), 0, 'nothing is paused yet');
+        await page.getByRole('button', {name:'Pause all skills', exact:true}).click();
+        await page.locator('.ps-pause-line').waitFor();
+        const planned = (await page.locator('.ps-pause-line').innerText())
+          .match(/^Turns off (\d+) skills in pa-project for Claude Code until you resume\. Plugin skills are not affected\.$/);
+        assert.ok(planned && Number(planned[1]) >= 3, 'the sentence counts at least the three project skills');
+        const count = planned[1];
+        assert.deepEqual(fs.readFileSync(claudeFile), before.bytes, 'the preview writes nothing');
+        await page.getByRole('button', {name:'Pause all skills', exact:true}).click();
+        await page.getByRole('heading', {name:'Skills paused', exact:true}).waitFor();
+        await page.locator('.pa-banner').waitFor();
+        const line = new RegExp(`^Paused since .+\\. ${count} skills are off in pa-project for Claude Code\\.$`);
+        assert.match(await page.locator('.pa-banner .pa-line').innerText(), line);
+        const written = JSON.parse(fs.readFileSync(claudeFile, 'utf8'));
+        assert.deepEqual(['alpha', 'bravo', 'charlie'].map(name => written.skillOverrides?.[name]), ['off', 'off', 'off']);
+        assert.equal(written.theme, 'dark', 'other settings stay');
+
+        await page.reload();
+        await page.locator('.pa-banner').waitFor();
+        assert.match(await page.locator('.pa-banner .pa-line').innerText(), line, 'the banner comes back after a reload');
+        await page.getByRole('button', {name:'Pause all skills', exact:true}).click();
+        await page.locator('.ps-pause-line').waitFor();
+        assert.equal(await page.locator('.ps-pause-line').innerText(), 'Skills are already paused in pa-project. Resume them first.');
+        assert.equal(await page.getByRole('button', {name:'Pause all skills', exact:true}).count(), 0, 'nothing to apply while paused');
+        await page.getByRole('button', {name:'Back to choosing', exact:true}).click();
+
+        await go('skills');
+        await page.locator('.pa-banner').waitFor();
+        assert.match(await page.locator('.pa-banner .pa-line').innerText(), line);
+
+        for (const size of [PHONE, {width:320, height:600}]) {
+          await page.setViewportSize(size);
+          const sized = await measure();
+          assert.deepEqual(sized.small, [], `${size.width}px touch targets must be 44px tall`);
+          assert.ok(sized.scrollWidth <= sized.innerWidth + 1, `${size.width}px overflows sideways: ${JSON.stringify(sized)}`);
+          assert.ok(sized.bannerRight <= sized.innerWidth + 1);
+        }
+        await go('advanced/project-skills');
+        await page.locator('.pa-banner').waitFor();
+        const phone = await measure();
+        assert.deepEqual(phone.small, [], '320px touch targets on Project skills must be 44px tall');
+        assert.ok(phone.scrollWidth <= phone.innerWidth + 1, `320px overflows sideways on Project skills: ${JSON.stringify(phone)}`);
+        await page.setViewportSize(DESKTOP);
+
+        await page.getByRole('button', {name:'Resume', exact:true}).click();
+        await page.locator('.pa-banner').waitFor({state:'detached'});
+        const back = page.locator('.ps-notice').filter({hasText:'Skills are back on in pa-project for Claude Code.'});
+        await back.first().waitFor();
+        await page.waitForFunction(() => !document.querySelector('.jf-project-skills .ps-skeleton'));
+        assert.equal(await back.count(), 1, 'the answer is said once');
+        assert.deepEqual(fs.readFileSync(claudeFile), before.bytes, 'resume puts the settings back byte for byte');
+        assert.equal(fs.statSync(claudeFile).mode & 0o777, before.mode);
+        assert.deepEqual((await (await page.request.get(base + '/api/pause')).json()).paused, []);
+        await go('skills');
+        await page.locator('.jf-skills-screen').waitFor();
+        assert.equal(await page.locator('.pa-banner').count(), 0, 'no banner once resumed');
+      } finally {
+        await page.setViewportSize(DESKTOP);
+        await resumeAll();
+      }
+    });
+  });
+  await test('Project skills entry points and the tool group switch', async () => {
+    await psWithProject('ps-entry', project => {
+      psSkill(path.join(project, '.claude/skills'), 'alpha', 'alpha does a thing.');
+    }, async () => {
+      await go('skills');
+      const show = page.getByRole('button', {name:'Show my skills'});
+      if (await show.isVisible()) await show.click();
+      await page.getByRole('grid', {name:'Skills table'}).waitFor();
+      const link = page.getByRole('link', {name:'Choose skills for ps-entry', exact:true});
+      await link.waitFor();
+      await link.click();
+      await page.waitForURL(url => url.hash === '#/advanced/project-skills');
+      await page.locator('.ps-skills').waitFor();
+      await go('advanced');
+      await page.locator('.jf-advanced').waitFor();
+      const firstGroup = page.locator('.jf-advanced-group').first();
+      assert.match(await firstGroup.locator('h2').innerText(), /Add skills/);
+      const firstTool = firstGroup.locator('.jf-advanced-tool').first();
+      assert.match(await firstTool.innerText(), /Project skills/);
+      assert.equal(await firstTool.getAttribute('href'), '#/advanced/project-skills');
+      await page.keyboard.press('Control+k');
+      await page.locator('#command-q').fill('Choose skills for a project');
+      await page.locator('#command-list').getByRole('option', {name:/Choose skills for a project/}).click();
+      await page.waitForURL(url => url.hash === '#/advanced/project-skills');
+      await page.locator('.ps-skills').waitFor();
+      const current = await psReadTracking();
+      await psPutTracking({...current.settings, revision:current.revision, tool_groups:{...current.settings.tool_groups, 'add-skills':false}});
+      await go('advanced/project-skills');
+      await page.getByRole('heading', {name:'Add skills is switched off', exact:true}).waitFor();
+      await page.getByRole('button', {name:'Turn it on', exact:true}).click();
+      await page.locator('.ps-skills').waitFor();
+      const after = await psReadTracking();
+      assert.equal(after.settings.tool_groups['add-skills'], true);
+    });
   });
   await test('No uncaught page errors',async()=>assert.deepEqual(exceptions,[]));
   if (reportCSS && !failed) { await context.close(); reportCSS(); }

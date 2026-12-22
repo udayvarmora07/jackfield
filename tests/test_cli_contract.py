@@ -445,6 +445,21 @@ class DoctorScopeCliTests(unittest.TestCase):
         self.assertEqual(code, cli.EXIT_OK)
         self.assertNotIn("hygiene", json.loads(out))
 
+    def test_hygiene_cli_json_keeps_per_row_unavailable_signals(self):
+        self.assertEqual(
+            self.invoke(["create", "cli-hygiene-demo", "-d", "Use this skill when checking hygiene"])[0],
+            cli.EXIT_OK,
+        )
+        code, out, err = self.invoke(["doctor", "--scope", "global", "--hygiene", "--json"])
+        self.assertEqual((code, err), (cli.EXIT_OK, ""))
+        hygiene = json.loads(out)["hygiene"]
+        self.assertIn("unavailable_signals", hygiene)
+        self.assertNotIn("unavailable_signal_groups", hygiene)
+        self.assertTrue(any(row["signal"] == "source-lock" for row in hygiene["unavailable_signals"]))
+        self.assertEqual(hygiene["unavailable_signals"], sorted(
+            hygiene["unavailable_signals"],
+            key=lambda row: (str(row.get("signal", "")), str(row.get("name", "")))))
+
     def test_hygiene_and_explain_are_a_clean_error(self):
         code, out, err = self.invoke(["doctor", "--hygiene", "--explain", "codex"])
         self.assertEqual(code, cli.EXIT_ERROR)

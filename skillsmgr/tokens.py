@@ -10,6 +10,22 @@ legacy), Gemini 1M / 2M.
 
 from __future__ import annotations
 
+import hashlib
+import threading
+from collections import OrderedDict
+
+#: Bounded process-local token counts keyed by document content hash. Entries
+#: hold only a hash and an int/method pair, so the bound costs little memory.
+MAX_TOKEN_CACHE = 8192
+_token_cache: "OrderedDict[tuple[str, bool], tuple[int, str]]" = OrderedDict()
+_token_cache_lock = threading.Lock()
+
+
+def clear_token_cache() -> None:
+    """Drop cached counts; tests use this between fixtures."""
+    with _token_cache_lock:
+        _token_cache.clear()
+
 WINDOWS: dict[str, int] = {
     "claude": 1_000_000,
     "claude-haiku": 200_000,
@@ -47,23 +63,38 @@ def window_name(window: str | None) -> str:
     return name
 
 
-def count_tokens(text: str) -> tuple[int, str]:
+def count_tokens(text: str, *, content_hash: str | None = None) -> tuple[int, str]:
     if not text:
         return 0, "heuristic"
+    if content_hash is None:
+        content_hash = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+    key = (content_hash, _ENC is not None)
+    with _token_cache_lock:
+        cached = _token_cache.get(key)
+        if cached is not None:
+            _token_cache.move_to_end(key)
+            return cached
     exact = _exact_tokens(text)
     if exact is not None:
-        return exact, "tiktoken"
-    chars = len(text)
-    words = len(text.split())
-    h1 = chars / 4.0
-    h2 = words * 1.3
-    # Weighted blend reduces error on code-heavy bodies.
-    heuristic = int(round((h1 * 0.7) + (h2 * 0.3)))
-    return max(1, heuristic), "heuristic"
+        result = (exact, "tiktoken")
+    else:
+        chars = len(text)
+        words = len(text.split())
+        h1 = chars / 4.0
+        h2 = words * 1.3
+        # Weighted blend reduces error on code-heavy bodies.
+        heuristic = int(round((h1 * 0.7) + (h2 * 0.3)))
+        result = (max(1, heuristic), "heuristic")
+    with _token_cache_lock:
+        _token_cache[key] = result
+        _token_cache.move_to_end(key)
+        while len(_token_cache) > MAX_TOKEN_CACHE:
+            _token_cache.popitem(last=False)
+    return result
 
 
-def estimate(text: str, window: str = DEFAULT_WINDOW) -> dict:
-    tokens, method = count_tokens(text)
+def estimate(text: str, window: str = DEFAULT_WINDOW, *, content_hash: str | None = None) -> dict:
+    tokens, method = count_tokens(text, content_hash=content_hash)
     chars = len(text)
     lines = text.count("\n") + (1 if text and not text.endswith("\n") else 0) if text else 0
     win = WINDOWS.get(window, WINDOWS[DEFAULT_WINDOW])

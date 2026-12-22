@@ -553,15 +553,222 @@ class BodyLazyLoadTests(unittest.TestCase):
         const report={findings:[pair('mine','far',0.3),pair('close','mine',0.5,['and','for','review','the','diff']),
           pair('mine','close',0.4),pair('other','pair',0.9),{category:'oversized',instances:[{name:'mine'}]}],
           degraded:[{section:'near-duplicate'}]};
-        const of=(name,hints)=>C.readerSimilar.call({attentionHints:hints,route:{name}});
+        const of=(name,hints)=>{
+          const h={attentionHints:hints,attentionHintsKey:'7',route:{page:'skill',name,screen:''},checkedAt:7};
+          for(const key of ['readerHintKey','readerHintReport','readerSimilar'])
+            Object.defineProperty(h,key,{get:()=>C[key].call(h),configurable:true});
+          return h.readerSimilar;
+        };
         return {mine:of('mine',report),none:of('mine',{findings:[]}),unread:of('mine',null),
-          keys:['inbox','skill','skills'].map(page=>C.attentionHintKey.call({route:{page},checkedAt:7}))};""")
+          keys:['inbox','skill','skills'].map(page=>C.attentionHintKey.call({route:{page},checkedAt:7})),
+          wanted:['inbox','skill','skills'].map(page=>C.attentionHintsWantedKey.call({route:{page},checkedAt:7})),
+          reader:['inbox','skill','skills'].map(page=>C.readerHintKey.call({route:{page,screen:''},checkedAt:7}))};""")
         self.assertEqual(["close", "far"], [row["name"] for row in out["mine"]["rows"]])
         self.assertEqual("50% text match; descriptions share review, diff", out["mine"]["rows"][0]["why"])
         self.assertTrue(out["mine"]["partial"])
         self.assertEqual({"rows": [], "partial": False}, out["none"])
         self.assertIsNone(out["unread"])
-        self.assertEqual(["7", "7", ""], out["keys"])
+        self.assertEqual(["7", "", ""], out["keys"])
+        self.assertEqual(["7", "7", ""], out["wanted"])
+        self.assertEqual(["", "7", ""], out["reader"])
+
+    def test_reader_hints_wait_for_request_and_reuse_one_data_version(self):
+        out = self._app_with_stub("return ctx.next(url);", r"""
+        const C=ctx.options.computed,M=ctx.options.methods,pending=[];
+        ctx.next=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
+        const make=(over={})=>{
+          const h=Object.assign(ctx.options.data(),{route:{page:'skill',name:'mine',screen:''},checkedAt:7},over);
+          for(const key of ['attentionHintKey','attentionHintsWantedKey','readerHintKey','readerHintReport','readerHintsLoading','readerHintsError','readerSimilar'])
+            Object.defineProperty(h,key,{get:()=>C[key].call(h),configurable:true});
+          for(const key of ['loadAttentionHints','checkReaderSimilar']) h[key]=M[key].bind(h);
+          return h;
+        };
+        const pair=(a,b,similarity)=>({category:'near-duplicate',instances:[{name:a},{name:b}],evidence:{similarity,shared_description_tokens:['review']}});
+        const h=make();
+        const idle={similar:h.readerSimilar,loading:h.readerHintsLoading,error:h.readerHintsError,calls:calls.slice()};
+        const started=h.checkReaderSimilar(); const pStart=pending[pending.length-1];
+        h.checkReaderSimilar();
+        const checking={similar:h.readerSimilar,loading:h.readerHintsLoading,error:h.readerHintsError,calls:calls.slice()};
+        pStart.resolve({hygiene:{findings:[pair('mine','other',0.6)],degraded:[]}});
+        await started;
+        const loaded={rows:h.readerSimilar.rows.map(row=>row.name),loading:h.readerHintsLoading,error:h.readerHintsError,key:h.attentionHintsKey,calls:calls.slice()};
+        h.checkReaderSimilar();
+        const cachedCalls=calls.slice();
+        h.route={page:'skill',name:'other',screen:''};
+        h.checkReaderSimilar();
+        const switched={rows:h.readerSimilar.rows.map(row=>row.name),calls:calls.length};
+        const inbox=make({route:{page:'inbox'},checkedAt:9});
+        const inboxLoad=inbox.loadAttentionHints(); const pInbox=pending[pending.length-1];
+        pInbox.resolve({hygiene:{findings:[],degraded:[]}});
+        await inboxLoad;
+        inbox.route={page:'skill',name:'mine',screen:''};
+        const reused={similar:!!inbox.readerSimilar,rows:inbox.readerSimilar.rows.length,calls:calls.length,loading:inbox.readerHintsLoading};
+        return {idle,checking,loaded,cachedCalls,switched,reused};""")
+        self.assertEqual(out["idle"], {"similar": None, "loading": False, "error": False, "calls": []})
+        self.assertEqual(out["checking"], {"similar": None, "loading": True, "error": False,
+                                           "calls": ["/api/doctor?scope=all&hygiene=1"]})
+        self.assertEqual(out["loaded"]["rows"], ["other"])
+        self.assertFalse(out["loaded"]["loading"])
+        self.assertFalse(out["loaded"]["error"])
+        self.assertEqual(out["loaded"]["key"], "7")
+        self.assertEqual(len(out["loaded"]["calls"]), 1)
+        self.assertEqual(out["cachedCalls"], ["/api/doctor?scope=all&hygiene=1"])
+        self.assertEqual(out["switched"], {"rows": ["mine"], "calls": 1})
+        self.assertEqual(out["reused"], {"similar": True, "rows": 0, "calls": 2, "loading": False})
+
+    def test_reader_hints_discard_late_and_closed_requests(self):
+        out = self._app_with_stub("return ctx.next(url);", r"""
+        const C=ctx.options.computed,M=ctx.options.methods,pending=[];
+        ctx.next=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
+        const take=()=>pending[pending.length-1];
+        const make=(over={})=>{
+          const h=Object.assign(ctx.options.data(),{route:{page:'skill',name:'mine',screen:''},checkedAt:7},over);
+          for(const key of ['attentionHintKey','attentionHintsWantedKey','readerHintKey','readerHintReport','readerHintsLoading','readerHintsError','readerSimilar'])
+            Object.defineProperty(h,key,{get:()=>C[key].call(h),configurable:true});
+          for(const key of ['loadAttentionHints','checkReaderSimilar']) h[key]=M[key].bind(h);
+          return h;
+        };
+        const pair=(a,b,similarity)=>({category:'near-duplicate',instances:[{name:a},{name:b}],evidence:{similarity,shared_description_tokens:[]}});
+        const h=make();
+        const old=h.checkReaderSimilar(); const pOld=take();
+        h.checkedAt=8;
+        const duringRefresh={loading:h.readerHintsLoading,similar:h.readerSimilar};
+        pOld.resolve({hygiene:{findings:[pair('mine','old',0.9)]}});
+        await old;
+        const afterOld={key:h.attentionHintsKey,similar:h.readerSimilar,loading:h.readerHintsLoading,error:h.readerHintsError};
+        const fresh=h.checkReaderSimilar(); const pFresh=take();
+        pFresh.resolve({hygiene:{findings:[pair('mine','new',0.2)]}});
+        await fresh;
+        const freshAfter={rows:h.readerSimilar.rows.map(row=>row.name),key:h.attentionHintsKey,loading:h.readerHintsLoading};
+        const g=make();
+        const slow=g.loadAttentionHints('7'); const pSlow=take();
+        g.checkedAt=8;
+        const fast=g.checkReaderSimilar(); const pFast=take();
+        pFast.resolve({hygiene:{findings:[pair('mine','winner',0.7)]}});
+        await fast;
+        pSlow.reject(new Error('stale failure'));
+        await slow;
+        const ordered={rows:g.readerSimilar.rows.map(row=>row.name),key:g.attentionHintsKey,error:g.readerHintsError,loading:g.readerHintsLoading};
+        const c=make();
+        const closed=c.checkReaderSimilar(); const pClosed=take();
+        c.route={page:'skills'};
+        pClosed.resolve({hygiene:{findings:[pair('mine','gone',0.5)]}});
+        await closed;
+        const afterClose={key:c.attentionHintsKey,loading:c.readerHintsLoading,error:c.readerHintsError};
+        c.route={page:'skill',name:'mine',screen:''};
+        const reopened={similar:c.readerSimilar,loading:c.readerHintsLoading,error:c.readerHintsError};
+        const d=make();
+        const first=d.loadAttentionHints('7'); const pFirst=take();
+        const second=d.loadAttentionHints('7'); const pSecond=take();
+        pSecond.resolve({hygiene:{findings:[pair('mine','second',0.8)]}});
+        await second;
+        pFirst.resolve({hygiene:{findings:[pair('mine','first',0.1)]}});
+        await first;
+        const sameVersion={rows:d.readerSimilar.rows.map(row=>row.name),key:d.attentionHintsKey,loading:d.readerHintsLoading};
+        return {duringRefresh,afterOld,freshAfter,ordered,afterClose,reopened,sameVersion};""")
+        self.assertEqual(out["duringRefresh"], {"loading": False, "similar": None})
+        self.assertEqual(out["afterOld"], {"key": "", "similar": None, "loading": False, "error": False})
+        self.assertEqual(out["freshAfter"], {"rows": ["new"], "key": "8", "loading": False})
+        self.assertEqual(out["ordered"], {"rows": ["winner"], "key": "8", "error": False, "loading": False})
+        self.assertEqual(out["afterClose"], {"key": "", "loading": False, "error": False})
+        self.assertEqual(out["reopened"], {"similar": None, "loading": False, "error": False})
+        self.assertEqual(out["sameVersion"], {"rows": ["second"], "key": "7", "loading": False})
+
+    def test_reader_hints_surface_failure_and_retry(self):
+        out = self._app_with_stub("return ctx.next(url);", r"""
+        const C=ctx.options.computed,M=ctx.options.methods,pending=[];
+        ctx.next=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
+        const take=()=>pending[pending.length-1];
+        const h=Object.assign(ctx.options.data(),{route:{page:'skill',name:'mine',screen:''},checkedAt:7});
+        for(const key of ['attentionHintsWantedKey','readerHintKey','readerHintReport','readerHintsLoading','readerHintsError','readerSimilar'])
+          Object.defineProperty(h,key,{get:()=>C[key].call(h),configurable:true});
+        for(const key of ['loadAttentionHints','checkReaderSimilar']) h[key]=M[key].bind(h);
+        const first=h.checkReaderSimilar(); const pFirst=take();
+        pFirst.reject(new Error('doctor unavailable'));
+        await first;
+        const failed={similar:h.readerSimilar,error:h.readerHintsError,loading:h.readerHintsLoading,key:h.attentionHintsKey,calls:calls.slice()};
+        const retry=h.checkReaderSimilar(); const pRetry=take();
+        const retrying={error:h.readerHintsError,loading:h.readerHintsLoading};
+        pRetry.resolve({});
+        await retry;
+        const emptyEnvelope={similar:h.readerSimilar,error:h.readerHintsError,loading:h.readerHintsLoading,key:h.attentionHintsKey};
+        const third=h.checkReaderSimilar(); const pThird=take();
+        pThird.resolve({hygiene:{findings:[],degraded:[]}});
+        await third;
+        const loaded={rows:h.readerSimilar.rows.length,error:h.readerHintsError,loading:h.readerHintsLoading,calls:calls.length};
+        h.checkReaderSimilar();
+        return {failed,retrying,emptyEnvelope,loaded,afterCache:calls.length};""")
+        self.assertEqual(out["failed"], {"similar": None, "error": True, "loading": False, "key": "7",
+                                         "calls": ["/api/doctor?scope=all&hygiene=1"]})
+        self.assertEqual(out["retrying"], {"error": False, "loading": True})
+        self.assertEqual(out["emptyEnvelope"], {"similar": None, "error": True, "loading": False, "key": "7"})
+        self.assertEqual(out["loaded"], {"rows": 0, "error": False, "loading": False, "calls": 3})
+        self.assertEqual(out["afterCache"], 3)
+
+    def test_small_library_reader_hints_load_on_arrival_without_flashing_or_duplicates(self):
+        out = self._app_with_stub("return ctx.next(url);", r"""
+        const C=ctx.options.computed,M=ctx.options.methods,W=ctx.options.watch,pending=[];
+        ctx.next=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
+        const take=()=>pending[pending.length-1];
+        const keys=['attentionHintsWantedKey','readerHintKey','readerHintsLarge','readerHintsAutoKey','readerHintReport','readerHintsLoading','readerHintsError','readerSimilar'];
+        const make=(over={})=>{
+          const h=Object.assign(ctx.options.data(),{route:{page:'skill',name:'mine',screen:''},checkedAt:7,shelfSkills:Array(50)},over);
+          for(const key of keys) Object.defineProperty(h,key,{get:()=>C[key].call(h),configurable:true});
+          for(const key of ['loadAttentionHints','checkReaderSimilar']) h[key]=M[key].bind(h);
+          return h;
+        };
+        const pair=(a,b,similarity)=>({category:'near-duplicate',instances:[{name:a},{name:b}],evidence:{similarity,shared_description_tokens:[]}});
+        const h=make();
+        const autoKey={small:h.readerHintsAutoKey,atLimit:make({shelfSkills:Array(200)}).readerHintsAutoKey,
+          large:make({shelfSkills:Array(201)}).readerHintsAutoKey,offPage:make({route:{page:'skills'}}).readerHintsAutoKey};
+        const before={loading:h.readerHintsLoading,similar:h.readerSimilar,calls:calls.slice()};
+        W.readerHintsAutoKey.call(h);
+        const firstFrame={loading:h.readerHintsLoading,similar:h.readerSimilar,error:h.readerHintsError,calls:calls.slice()};
+        const pStart=take();
+        M.checkReaderSimilar.call(h);
+        W.readerHintsAutoKey.call(h);
+        const duplicateCalls=calls.slice();
+        h.route={page:'skill',name:'other',screen:''};
+        const switchedKey=h.readerHintsAutoKey;
+        M.checkReaderSimilar.call(h);
+        const switchCalls=calls.slice();
+        pStart.resolve({hygiene:{findings:[pair('mine','other',0.7)],degraded:[]}});
+        await new Promise(resolve=>setImmediate(resolve));
+        const loaded={loading:h.readerHintsLoading,error:h.readerHintsError,rows:h.readerSimilar.rows.map(row=>row.name),calls:calls.length};
+        return {autoKey,before,firstFrame,duplicateCalls,switchedKey,switchCalls,loaded};""")
+        self.assertEqual(out["autoKey"], {"small": "7", "atLimit": "7", "large": "", "offPage": ""})
+        self.assertEqual(out["before"], {"loading": False, "similar": None, "calls": []})
+        self.assertEqual(out["firstFrame"], {"loading": True, "similar": None, "error": False,
+                                             "calls": ["/api/doctor?scope=all&hygiene=1"]})
+        self.assertEqual(len(out["duplicateCalls"]), 1)
+        self.assertEqual(out["switchedKey"], "7")
+        self.assertEqual(len(out["switchCalls"]), 1)
+        self.assertEqual(out["loaded"], {"loading": False, "error": False, "rows": ["mine"], "calls": 1})
+
+    def test_large_library_reader_hints_wait_for_the_button(self):
+        out = self._app_with_stub("return ctx.next(url);", r"""
+        const C=ctx.options.computed,M=ctx.options.methods,W=ctx.options.watch,pending=[];
+        ctx.next=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
+        const take=()=>pending[pending.length-1];
+        const keys=['attentionHintsWantedKey','readerHintKey','readerHintsLarge','readerHintsAutoKey','readerHintReport','readerHintsLoading','readerHintsError','readerSimilar'];
+        const h=Object.assign(ctx.options.data(),{route:{page:'skill',name:'mine',screen:''},checkedAt:7,shelfSkills:Array(201)});
+        for(const key of keys) Object.defineProperty(h,key,{get:()=>C[key].call(h),configurable:true});
+        for(const key of ['loadAttentionHints','checkReaderSimilar']) h[key]=M[key].bind(h);
+        const autoKey=h.readerHintsAutoKey;
+        W.readerHintsAutoKey.call(h);
+        const idle={similar:h.readerSimilar,loading:h.readerHintsLoading,error:h.readerHintsError,large:h.readerHintsLarge,calls:calls.slice()};
+        const started=h.checkReaderSimilar(); const p=take();
+        const checking={loading:h.readerHintsLoading,large:h.readerHintsLarge,calls:calls.slice()};
+        p.resolve({hygiene:{findings:[],degraded:[]}});
+        await started;
+        const loaded={similar:!!h.readerSimilar,rows:h.readerSimilar.rows.length,error:h.readerHintsError,loading:h.readerHintsLoading,calls:calls.length};
+        h.checkReaderSimilar();
+        return {autoKey,idle,checking,loaded,afterCache:calls.length};""")
+        self.assertEqual(out["autoKey"], "")
+        self.assertEqual(out["idle"], {"similar": None, "loading": False, "error": False, "large": True, "calls": []})
+        self.assertEqual(out["checking"], {"loading": True, "large": True, "calls": ["/api/doctor?scope=all&hygiene=1"]})
+        self.assertEqual(out["loaded"], {"similar": True, "rows": 0, "error": False, "loading": False, "calls": 1})
+        self.assertEqual(out["afterCache"], 1)
 
     def test_a_copy_without_a_body_is_not_an_empty_document(self):
         out = _node(HELPERS + """
@@ -927,7 +1134,7 @@ class BodyLazyLoadTests(unittest.TestCase):
           return {calls,success,error:context.loadError};
         """)
         self.assertTrue(out['success'], out['error'])
-        self.assertIn('/api/skills?scope=all&body=0', out['calls'])
+        self.assertIn('/api/skills?scope=all&body=0&slim=1', out['calls'])
 
     def test_archive_receipt_keeps_server_details_and_blocks_file_changes_during_upload(self):
         out = self._app_with_stub("""
@@ -1095,12 +1302,83 @@ class ServedTests(unittest.TestCase):
         finally:
             shutil.rmtree(folder.parent, ignore_errors=True)
 
+    def test_slim_list_projection_drops_only_unread_fields(self):
+        import os
+
+        folder = Path(os.environ["HOME"]) / ".claude" / "skills" / "slim-instance"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "SKILL.md").write_text(
+            "---\nname: slim-instance\ndescription: Prove the slim projection.\n"
+            "version: 1.0.0\nlicense: MIT\n---\n\n# Body\n\nText.\n",
+            encoding="utf-8")
+        # The full default body-less agent row, pinned: slim must remove
+        # exactly the unread subset and nothing else (added_at/updated_at
+        # only occur on global rows and are pinned in test_webapp.py).
+        default_keys = {
+            "addressable", "category", "chars", "consumer", "content_hash",
+            "decode_error", "description", "disabled", "discovery_recursive",
+            "document_conflict", "document_missing", "effective_state",
+            "encoding_error", "instance_state", "instance_states", "license",
+            "malformed", "metadata_hash", "missing_required", "name",
+            "native_state", "observed_at", "path", "physical_path",
+            "physical_root", "provenance", "root_availability", "scope",
+            "scope_label", "status", "tags", "tokens", "tokens_method",
+            "tokens_pct", "version",
+        }
+        slim_omitted = {
+            "provenance", "physical_root", "metadata_hash", "observed_at",
+            "root_availability", "discovery_recursive", "tokens_method",
+            "tokens_pct", "effective_state", "encoding_error",
+            "document_conflict", "missing_required",
+        }
+        try:
+            status, _, raw = self._get("/api/skills?scope=all&body=0")
+            self.assertEqual(status, 200)
+            default = next(r for r in json.loads(raw) if r.get("name") == "slim-instance")
+            self.assertEqual(set(default), default_keys)
+            self.assertEqual(set(default["native_state"]),
+                             {"consumer", "effective_state", "partial", "reason", "sources"})
+
+            status, _, raw_slim = self._get("/api/skills?scope=all&body=0&slim=1")
+            self.assertEqual(status, 200)
+            slim = next(r for r in json.loads(raw_slim) if r.get("name") == "slim-instance")
+            self.assertEqual(set(slim), default_keys - slim_omitted)
+            self.assertEqual(set(slim["native_state"]), {"consumer", "reason", "sources"})
+            for key, value in slim.items():
+                if key == "native_state":
+                    for sub, subvalue in value.items():
+                        self.assertEqual(subvalue, default["native_state"][sub], sub)
+                else:
+                    self.assertEqual(value, default[key], key)
+            self.assertLess(len(raw_slim), len(raw))
+
+            status, _, raw_full = self._get("/api/skills?scope=all&body=1&slim=1")
+            self.assertEqual(status, 200)
+            full = next(r for r in json.loads(raw_full) if r.get("name") == "slim-instance")
+            self.assertIn("body", full)
+            self.assertNotIn("provenance", full)
+            self.assertNotIn("effective_state", full["native_state"])
+
+            # A slim answer must not shrink the next default answer.
+            status, _, raw_again = self._get("/api/skills?scope=all&body=0")
+            again = next(r for r in json.loads(raw_again) if r.get("name") == "slim-instance")
+            self.assertEqual(set(again), default_keys)
+
+            for path in ("/api/skills?scope=all&slim=2",
+                         "/api/skills?scope=all&slim=",
+                         "/api/skills?scope=all&slim=1&slim=0"):
+                status, _, raw_bad = self._get(path)
+                self.assertEqual(status, 400, path)
+                self.assertIn("slim", json.loads(raw_bad)["error"])
+        finally:
+            shutil.rmtree(folder.parent, ignore_errors=True)
+
     def test_the_interface_and_its_assets_are_served(self):
         status, ctype, page = self._get("/")
         self.assertEqual(status, 200)
         self.assertIn("text/html", ctype)
         referenced = ["/" + ref for ref in re.findall(r'\s(?:src|href)="([^"#:]+\.\w+)"', page.decode("utf-8"))]
-        self.assertIn("/app.js", referenced)
+        self.assertIn("/compiled/app.js", referenced)
         kinds = {".js": "javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2",
                  ".ico": "image/x-icon", ".png": "image/png"}
         # /v2/... are asset links saved while the interface lived at /v2/.

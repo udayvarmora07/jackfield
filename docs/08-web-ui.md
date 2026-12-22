@@ -153,6 +153,33 @@ clean 400 before Doctor scanning. Relevant project paths that resolve outside
 the selected folder are refused before hygiene reads. These are read-time
 checks, not an atomic snapshot against unrelated filesystem writers.
 
+**[SPEC]** `&signals_grouped=1` is an opt-in web-only shape for the hygiene
+report: the top-level per-instance `unavailable_signals` rows are replaced by
+`unavailable_signal_groups` (`{signal, explanation, count}`), grouped by the
+same signal+explanation key and in the same first-seen order that Quality used
+to group them client-side. Large libraries can report thousands of
+`source-lock` rows that all carry the same explanation; grouping keeps the
+displayed rows and counts identical while shrinking the response by about
+1 MB at 5,000 skills. The `unavailable_signals` list inside the report's
+`lockfiles` section stays as it is (it drives the APM link), and every other
+hygiene field is unchanged.
+Without the parameter the web response keeps the original per-row list. The
+CLI's `doctor --json` output always keeps the per-row list; the web reshaping
+never touches the shared report or the CLI serializer.
+
+**[SPEC]** `&slim=1` is an opt-in web-only shape for `GET /api/skills`: each
+row drops only fields no web-UI list consumer reads — `provenance`,
+`physical_root`, `metadata_hash`, `observed_at`, `root_availability`,
+`discovery_recursive`, `tokens_method`, `tokens_pct`, `effective_state`,
+`encoding_error`, `document_conflict`, `missing_required`, `added_at` and
+`updated_at`, plus `effective_state`/`partial` inside `native_state`
+(`reason`, `sources` and `observed_setting` stay: the reader's native
+settings panel and the model read them). The startup refresh in `state.js`
+requests `?scope=all&body=0&slim=1`; at 2,000 rows that is about a third
+fewer bytes. Absent or `slim=0` keeps the documented public shape from the
+client integration contract below byte for byte, and blank, invalid or
+repeated flags are a clean 400 before scanning, like `body=`.
+
 Changing the path clears old reports and invalidates in-flight reads. Clearing
 it restores the original no-project report. Human visual and spoken
 screen-reader sign-offs remain separate.
@@ -332,7 +359,7 @@ Regression coverage: `tests/test_performance_backend.py`,
 browser runner.
 
 ```text
-Browser (Vue 3, no build step)
+Browser (Vue 3, compiled ahead of time)
    │  JSON REST + static files
    ▼
 webapp.py (http.server ThreadingHTTPServer, 127.0.0.1)
@@ -343,7 +370,14 @@ store.py ──> filesystem (source of truth) + SQLite index
 
 - **Backend**: `skillsmgr/webapp.py`. Stdlib only. Serves the static frontend from `skillsmgr/webui/` and a REST API under `/api/`. Request security, JSON serialization/body parsing, and multipart folder-upload staging live in private `web_security.py`, `web_serialization.py`, and `web_upload.py` modules; `webapp.py` keeps the route and compatibility interfaces. Safe local source updates delegate to the filesystem-owned `source_update.py` review/snapshot service; scope-aware endpoints delegate to the `scopes` layer (`skillsmgr/scopes.py`), which reads/writes agent skill dirs directly (no DB).
 - **Frontend**: `skillsmgr/webui/` contains the pages, styles and scripts. The interface loads the vendored Vue and Markdown parser from local static files. `domain.js` owns transport, formatting, frontmatter and Markdown rendering. `app.js` mounts the composed Vue features. Plain script loading keeps the UI offline and requires no build step.
-- **No build step**: Vue global production build, plain CSS, plain JS. No npm, no bundler, no CDN at runtime.
+- **Compiled page**: users install nothing extra and no CDN is contacted. The
+  sources are plain HTML, CSS and JS; `tools/webui_build/build.mjs` (developer
+  only, npm packages locked by hash) writes `webui/compiled/`, which holds the
+  same scripts with every Vue template already compiled. After editing anything
+  in `webui/`, run `npm ci --ignore-scripts --prefix tools/webui_build` once and
+  then `node tools/webui_build/build.mjs`. `tests/test_compiled_ui.py` and CI fail
+  when the folder is out of date. `compiled_ui.py` serves the sources whenever
+  the manifest does not match them, so an edit shows up on reload before a rebuild.
 
 ### Architecture choice after the 2026-09-20 desktop comparison
 
@@ -568,8 +602,35 @@ Responses, including archive downloads, include `Content-Security-Policy` with `
 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
 `Referrer-Policy: no-referrer`, and `Cross-Origin-Resource-Policy: same-origin`.
 
-**CSP details and one recorded trade-off (SEC-4, SEC-5).** The full policy is
-`default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'
+**[SPEC] Caching and compression (2026-12-20).** HTML and every API response
+keep `Cache-Control: no-store`. Static assets (scripts, styles, vendored Vue,
+fonts, icons) send `Cache-Control: no-cache` with a strong SHA-256 `ETag`
+for the selected representation. A matching validator answers `304` with
+no body or `Content-Length`. Text assets of 1 KB or more can use gzip
+(level 6), negotiated with `Accept-Encoding` and `Vary: Accept-Encoding`.
+Images and fonts are served without gzip. The 128-entry cache keeps body
+and validator pairs keyed by path, file identity, change time, modification
+time and size. The static reader accepts regular assets up to 8 MiB.
+Edits that preserve every observed stat value can still
+require a restart. JSON is never compressed (docs/52, "Rejected": on
+loopback it costs more CPU than it saves). List pages use compact separators.
+The listen backlog is 64. A connection is reused only after a complete static-file
+answer to a GET or HEAD that announced no body, and is let go after 10 idle
+seconds. Every other answer sends `Connection: close`, because an upload, a
+refusal or a download can stop part-way and leave bytes that would be taken for
+the next request. Tests: `tests/test_web_static_cache.py`,
+`tests/test_web_connection_reuse.py`.
+
+**[SPEC] First view (2026-12-22).** `index.html` preloads the two reads the
+first refresh makes, so they overlap with loading the scripts; each answer is
+used once and a later refresh asks again. `webapp.run()` opens the browser as
+soon as the socket accepts connections and reads the inventory once in the
+background; a page request that arrives during that read joins it, and a later
+one still reads every file. The AI modules are imported by the routes that use
+them. Tests: `tests/test_first_view_speed.py`.
+
+**CSP details (SEC-4, SEC-5).** The full policy is
+`default-src 'self'; script-src 'self'; style-src 'self'
 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none';
 frame-ancestors 'none'; form-action 'none'`.
 
@@ -577,18 +638,14 @@ frame-ancestors 'none'; form-action 'none'`.
   fall back to `default-src`; without it a future injected `<form
   action="https://…">` could submit. There is no `<form>` in the UI, so this is
   free defence-in-depth (`SEC-5`).
-- `script-src 'unsafe-eval'` is a **known, deliberate trade-off**, not an
-  oversight (`SEC-4`). The vendored file is the *runtime + compiler* build, and
-  `app.js` passes no `template:`/`render:` option, so Vue compiles the in-DOM
-  markup of `index.html` with `Function(code)()` at start-up. Removing the
-  directive is therefore impossible without a build step, which locked rule 3
-  below forbids. Its cost is real but bounded: `'unsafe-inline'` is absent from
-  `script-src`, so an injected `<script>` or `onerror=` is still blocked, and no
-  HTML-injection sink exists today. What it does remove is CSP as the safety net
-  for the *next* injection bug. The Markdown renderer processes untrusted
-  `SKILL.md` bodies and must keep raw HTML inert (locked rule 4). The decision is pinned by
-  `tests/test_audit_batch5_contracts.py`, which fails if the directive is dropped
-  without also documenting the replacement.
+- `script-src` allows neither `'unsafe-eval'` nor `'unsafe-inline'` (`SEC-4`,
+  closed 2026-12-22). The compiled page carries ready render functions and the
+  runtime-only Vue build. `'unsafe-eval'` is sent only with the uncompiled
+  `index.html`, which a developer sees after editing a source, because that Vue
+  build compiles templates with `Function(code)()`. The Markdown renderer still
+  processes untrusted `SKILL.md` bodies and must keep raw HTML inert (locked
+  rule 4). Pinned by `tests/test_audit_batch5_contracts.py` and
+  `tests/test_compiled_ui.py`.
 
 Skill path parameters are URL-decoded by segment and then validated by the
 canonical skill-name/root-containment guards before any Store or scope path is
@@ -603,7 +660,7 @@ new persistence or authority.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/api/skills[?scope=SCOPE][&q=TERM][&limit=N][&offset=N][&body=FLAG]` | — | list of skills (scope-aware; default global), including root availability, consumer, discovery recursion, `addressable`, observed instance state, and unresolved effective-state metadata. `body=0` (the list view) omits bodies and the parsed `portable_frontmatter` / `frontmatter_extensions` maps, which no list reads (the detail route still returns them; 2026-11-20); absent or `body=1` preserves existing fields. Invalid, blank or repeated body flags are 400s before scanning. Search remains body-aware. **Opt-in paging:** `limit`/`offset` bound the page and every response carries `X-Total-Count` (the unpaged total). An unpaged request still returns every row, because the web UI depends on it. List pages are serialized with compact separators (`,` `:`); the parsed value is unchanged. Paging parameters this API does not implement (`page`, `per_page`, `cursor`, `before`, `after`, `start`, `skip`, `first`) are a `400` naming `limit`/`offset`, not silently ignored; `limit` is capped at 500 (docs/24 §D3-9) |
+| GET | `/api/skills[?scope=SCOPE][&q=TERM][&limit=N][&offset=N][&body=FLAG][&slim=FLAG]` | — | list of skills (scope-aware; default global), including root availability, consumer, discovery recursion, `addressable`, observed instance state, and unresolved effective-state metadata. `body=0` (the list view) omits bodies and the parsed `portable_frontmatter` / `frontmatter_extensions` maps, which no list reads (the detail route still returns them; 2026-11-20); absent or `body=1` preserves existing fields. Invalid, blank or repeated body flags are 400s before scanning. `slim=1` (opt-in, web-only; see the SPEC note above) additionally drops list fields no web-UI list consumer reads; absent or `slim=0` preserves every field, and invalid, blank or repeated slim flags are likewise 400s before scanning. Search remains body-aware. **Opt-in paging:** `limit`/`offset` bound the page and every response carries `X-Total-Count` (the unpaged total). An unpaged request still returns every row, because the web UI depends on it. List pages are serialized with compact separators (`,` `:`); the parsed value is unchanged. Paging parameters this API does not implement (`page`, `per_page`, `cursor`, `before`, `after`, `start`, `skip`, `first`) are a `400` naming `limit`/`offset`, not silently ignored; `limit` is capped at 500 (docs/24 §D3-9) |
 | GET | `/api/skills/<name>[?scope=SCOPE]` | — | full record incl. body + path. A row whose directory is gone answers `404 skill_not_found` rather than `200` with the stored body — `list()` already omits it and `doctor()` still reports it as a stale row, so serving it here was the one route returning content the filesystem does not have (docs/24 §D3-6) |
 | GET | `/api/skills/<name>?scope=SCOPE&view=reader&target_path=PATH` | — | Skill page view for one selected folder. Returns physical `path`, `filename`, `content_hash`, exact UTF-8 `raw`, parsed `body`, main-document `lines`, bounded `files` with relative paths and nullable line counts, `files_incomplete`, and nullable `claude_listing` for personal Claude Code skills. |
 | GET | `/api/skills/<name>?scope=SCOPE&view=create-place` | — | `{path, occupied}` for a failed creation. `path` identifies the scope root and `occupied` reports whether the exact flat entry exists. The check reads no document and creates no files. The create call rechecks the destination. |
@@ -626,7 +683,10 @@ new persistence or authority.
 | GET | `/api/source-updates/snapshots?name=NAME&scope=SCOPE[&target_path=PATH]` | — | newest five exact-target recovery snapshots. A snapshot taken when an AI proposal was applied carries `provenance` (`feature`, `model`, `provider`, `local`, `request` summary, `section`, and `accepted_hunks`/`total_hunks` after a partial selection); restoring it undoes that change |
 
 Update review responses include target/source identity, hashes, bounded
-added/removed/changed/line-ending-only/binary diff evidence, validation,
+added/removed/changed/line-ending-only/binary diff evidence, local-edit
+evidence (`local_edits` with `state`, up to 50 changed `files` and
+`files_total`, `replaced`/`replaced_total`, `kept`, a plain `sentence`, and
+`snapshot` with `will_be_saved`, `where` and `how_to_restore`), validation,
 advisory risk policy/findings, activation preservation, expiry, and snapshot
 policy. A review is private and expires after 24 hours. Applying requires the
 exact reviewed name/scope/path and explicit `approve: true`; a second apply
@@ -660,7 +720,7 @@ stated beside the setting and in every result.
 | GET | `/api/stats` | Store.stats plus scope/token enrichment: `scopes`, `all_total`, `all_tokens`, `all_avg_tokens`, `window`, `window_tokens`, `all_pct_window`, `largest`, `has_tiktoken`, and `about` (`version`, and `data_dir` with the home folder shown as `~`; the Help page reads it). When an enrichment step fails, the documented keys are still filled with safe fallbacks and the step is named in a `degraded` array (e.g. `"largest"`, `"scopes"`) |
 | GET | `/api/doctor[?scope=all]` | Store.doctor (global), including filesystem/index drift and transaction-artifact diagnostics; `?scope=all` adds `scopes` + `duplicates` (`scopes.find_duplicates()`), and on an enrichment failure both are returned as `[]` with an entry appended to `degraded` (`[{"section", "reason"}]`), so a client can tell "no duplicates" from "the scan crashed" |
 | GET | `/api/doctor?scope=SCOPE&hygiene=1` | Adds the bounded, deterministic, read-only Skill Hygiene Report under `hygiene`; uses only configured observed scope records, preserves ordinary Doctor output, rejects unknown scopes and `explain`, and returns degraded/unavailable evidence without a new endpoint or mutation. The report includes an advisory `ignored-frontmatter` finding for a documented behavioural key (`disable-model-invocation`, `allowed-tools`, …) that the reading consumer does not document; scopes without a documented key list (`global`, `commandcode`, `cursor`, project scopes) add a `frontmatter-key-support` unavailable signal instead. The report's `lockfiles` section reads the `skills` CLI's global `.skill-lock.json` and (when a project root is supplied) `skills-lock.json`, comparing declared copies read-only; without the optional contained `project` query, that lock is reported unavailable. The report's `claude_listing` section estimates the Claude Code skill listing from `sources`: personal `claude-code` scope skills, enabled Claude Code plugin skills (installed marketplace plugins filtered by `enabledPlugins` in user, project, local and documented managed settings, plus skills-dir plugins from the existing `.claude-plugin/plugin.json` discovery), synced plugins under `~/.claude/plugins/synced` and synced skills under `~/.claude/skills/synced` named `anthropic-skills:<name>`, and the project's `.claude/skills` roots from the supplied directory up to its `.git` repository root. Unreadable project roots add `claude-listing` degraded evidence; command-line `--settings`, `--add-dir` and non-file managed sources are disclosed as unobserved in `partial_reasons`. Synced plugins and skills honour `enabledPlugins` `<name>@synced`, `syncClaudeAiPlugins` and `syncClaudeAiSkills`; stale synced plugin folders without `.in_use` are ignored when markers exist. Plugin roots are de-duplicated by resolved path and shadowed project skills-dir copies are skipped. Plugin skills are namespaced as `<plugin>:<skill>`; disabled skills, unreadable documents, `disable-model-invocation: true`, `skillOverrides` `off` and `user-invocable-only` entries are excluded, marketplace-installed plugin skills ignore `skillOverrides`, and a later source with a duplicate listed name is counted under `excluded.duplicate_name`. Names with control or format characters Claude Code refuses are excluded under `excluded.refused_name` with degraded evidence. Entries honour `skillOverrides` (`name-only` counted as its name), the per-entry cap is `skillListingMaxDescChars` (default 1,536) over `description` plus `when_to_use`, and the character budget is `SLASH_COMMAND_TOOL_CHAR_BUDGET` or `skillListingBudgetFraction` times the token window with the character figure marked as an estimate. Bundled skills are not counted and `sources.bundled` says the real listing is larger; confidence is `partial`. `status` is `over_budget_estimate`, `incomplete` for every under-budget observed total because bundled skills are unseen, or `unknown` when a settings or plugin evidence file could not be read, and `name_only_candidates` are ordered by description size only because Claude Code's invocation-count order is not observable. Without the optional contained `project` query, project `.claude/skills` instances are reported unavailable. An `agent-parse-risk` warning names instances whose frontmatter a stricter agent parser drops (empty block, unquoted `: `, byte-order mark before `---`). With `scope=codex` or `scope=all`, the read-only `codex_config` section and a `codex-config-dead-entry` warning list Codex `[[skills.config]]` path entries that name a folder, a missing file or a non-`SKILL.md` file and so never apply; Quality lists each with the `SKILL.md` path to use. The read-only `codex_listing` section estimates Codex's listing from project config-layer `<project>/.codex/skills` when its config exists, `$CODEX_HOME/skills`, `~/.agents/skills`, `$CODEX_HOME/skills/.system`, enabled plugin skill roots under `$CODEX_HOME/plugins/cache`, and repository `.agents/skills` from the repository root down to the supplied folder, in that order, counting a shared resolved `SKILL.md` once and keeping same names in different folders; `sources` reports each root. It measures tokens against 2% of the context window, or a positive user `skills.max_context_tokens` capped at 10,000 from the bounded `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). Its `description_listing` block reports names-only as the default since Codex 0.176.0 (version dependent because Doctor does not run Codex or read its installed version) and counts descriptions when `[features] omit_skill_descriptions = false` is observed; `descriptions_listed` mirrors the mode, and an invalid or unreadable feature setting leaves the mode and status unknown. Invalid/unreadable settings give `status: unknown` with null `budget.budget_tokens` and `tokens_to_free`; CLI/profile/managed/project overrides and bundled contents remain unobserved. A `codex-listing-budget` info finding appears only when a known budget is exceeded; skills marked explicit-only in `agents/openai.yaml` are excluded, listed under `explicit_only`, and named by a `codex-explicit-only-skill` info finding (openai/codex#23454), while a `file:` or absolute home-path link target is a `machine-local` broken reference; an `opencode-output-truncation` warning names enabled skills in OpenCode-read scopes whose `SKILL.md` exceeds 2,000 lines or 50 KiB. A `plugin-member-skill` info finding names a skill inside a Claude Code skills-dir plugin folder (`.claude-plugin/plugin.json`), which `sync` would copy without its plugin; with `scope=claude-code` or `scope=all` the read-only `skills_dir_plugins` section lists those `~/.claude/skills` plugin folders. An `opencode-autoinvoke-conflict` warning names a skill whose `disable-model-invocation` and `metadata.opencode/autoinvoke` disagree (OpenCode follows the latter). Quality shows both findings through its generic finding layout. With `scope=all`, the read-only `agents_bridge` section and an `agents-bridge-gap` info finding name enabled `~/.agents/skills` skills that Claude Code cannot see, with the existing `sync` copy as the remedy (other scopes report it unavailable). |
-| GET | `/api/doctor?explain=CONSUMER[&project=DIR][&skill=NAME]` | adds the read-only effective-resolution report (issue #12, `effective.explain`) under `explain`; derived at read time, writes nothing, and reports `unknown-consumer`/`missing-project` as explicit results. **The report is confined to the manager's data directory** plus any extra root the operator passed at server construction; a request cannot widen that boundary (SEC-2/SEC-3): every path outside it is replaced by `<redacted>` with `paths_redacted: true`, and a `project` outside it returns resolution `project-outside-managed-roots` **without being walked** (no nested-root search, no instance read). Consumers include `commandcode`, `codex`, `claude-code`, `gemini`, the corrected `opencode`, `cline`, `kiro`, `amp`, `roo`, `zed`, plus `cursor`, `copilot` and `devin` with `undocumented-precedence`; a documented `home`-relative root is redacted exactly like an absolute `path` root. The CLI passes no boundary and stays fully transparent |
+| GET | `/api/doctor?explain=CONSUMER[&project=DIR][&skill=NAME][&listing=0\|1]` | adds the read-only effective-resolution report (issue #12, `effective.explain`) under `explain`; derived at read time, writes nothing, and reports `unknown-consumer`/`missing-project` as explicit results. **The report is confined to the manager's data directory** plus any extra root the operator passed at server construction; a request cannot widen that boundary (SEC-2/SEC-3): every path outside it is replaced by `<redacted>` with `paths_redacted: true`, and a `project` outside it returns resolution `project-outside-managed-roots` **without being walked** (no nested-root search, no instance read). One exception applies to this route: when `project` is an exact entry of `<data>/tracking.json` whose `project_status` is `ok` (or another spelling that resolves to the same tracked folder), that project's real path is added to the allowed roots for that one explain call, with the tracking document read on each request; ancestors, subfolders, untracked folders, the home folder, agent user-settings folders, Sneck's data folder and a missing or damaged tracking document stay refused as before, and links leaving the project stay unread. A local program running as the same user can therefore ask this route about tracked projects. Consumers include `commandcode`, `codex`, `claude-code`, `gemini`, the corrected `opencode`, `cline`, `kiro`, `amp`, `roo`, `zed`, plus `cursor`, `copilot` and `devin` with `undocumented-precedence`; a documented `home`-relative root is redacted exactly like an absolute `path` root. With `skill=NAME` the report also carries `checks` — `[{"id": "winner\|settings\|name\|header\|paths\|description\|listing", "state": "ok\|fail\|warn\|info\|unknown", "word", "text", "fix", "evidence": {"path", "line", "source_url", "place"}\|null}]` — derived from the existing resolution, validator, `key_support.py`, `setting_checks.py` (structured native settings for Claude Code, Gemini CLI, OpenCode, Codex and Command Code) and the hygiene listing sections; evidence paths redact exactly like the rest of the report. `settings` says what the observed settings declare (off, Claude Code `user-invocable-only`, nothing seen, or Unknown with the reason), names the settings level and public file, and applies the honest limits for each agent (Gemini CLI untrusted-folder project settings, OpenCode agent rules, unread Claude Code managed settings, and user settings only when no project is given); agents whose per-skill settings Sneck cannot read have no `settings` check. `listing=0` omits the slower listing-budget check so the page can load it as a second step; `listing=1` or absent includes it, and an invalid value is a clean 400. When the project is outside the managed roots, every check is `unknown` with the reason that the project was not read. The CLI passes no boundary and stays fully transparent |
 | GET | `/api/tokens?window=&name=&scope=&text=` | token/context estimate: with `text=` it estimates that text, with `name=` it estimates one skill's document (scope-qualified when `scope=` is a scope id, otherwise the first match across scopes), and with neither it aggregates over `scope` (default `all`). Aggregate responses add `window`, `window_tokens` and `pct_window`; `window` selects the context window (claude, claude-haiku, gpt-5.6, gpt-5, gpt-4o, gemini, gemini-2m) |
 | GET | `/api/history?name=&limit=` | Store.history (name optional) |
 | GET | `/api/history?name=NAME&scope=SCOPE&snapshots=1` | retained snapshot IDs for a skill |
@@ -682,6 +742,17 @@ stated beside the setting and in every result.
 | GET | `/api/tracking` | agent tracking (web only): saved `<data>/tracking.json` or defaults plus a live report — `file` (`ok`/`default`/`broken` + reason, broken copies), `settings`, `revision`, `tracked`, per agent (name, known/custom, tracked, found, folder status, skill count, skills only here: count + first 50 names, folders read, also reads), `shared` (Shared folder shown + read by), per project folder (status, skill folders found, count), `showing`, `tool_groups`, `newly_found`, `summary`. Never writes |
 | PUT | `/api/tracking` | replace the whole tracking document; body carries the `revision` it read, stale → 409 `conflict` ("These settings changed in another window."). Every rule is re-checked (custom agent: 1–40 character name unique in any case, an existing readable folder inside home that is no other agent's; project folders inside home or the start-up folder; at least one tracked agent; known ids only). A broken file is copied aside as `<data>/tracking.broken-<stamp>.json` first. Undo = PUT the previous document. Written atomically, mode 0600. Returns the GET payload |
 | POST | `/api/tracking/check-folder` | body `{path, purpose: agent\|project, ignore_id?}` → `{ok, display, problems[{code, message}], preview}`; read-only: checks inside home (links resolving outside count as outside), exists, a folder, readable, already tracked by X / already listed, and counts skill folders without opening any file |
+| GET | `/api/project-skills[?project=P]` | project skill sets: without `project`, only `projects` rows (`path`, `name`, `showing`, `status`, `reason`); with a listed project path, `writable`, `write_reason`, tracked `agents` (mode, found, selected, file, shared_file, status, reason, `visible`, `off`, `off_elsewhere`, notes), `skills` (name, description, finding agents, `on`, sources), `not_controllable` (one row per skill and reason, naming only the agents it applies to), and `last_change` (newest change group with per-agent state, `complete`, `can_undo`). Unlisted projects are `400 project_not_listed`. Read-only |
+| POST | `/api/project-skills/preview` | body `{project, keep[], agents[]}` → `{project, keep, plan_id, changes, agents[{id, name, mode, status, reason, file, creates_file, creates_folder, turn_off, turn_on, stay_on, still_off, diff, diff_note, command, snippet, saving, notes}], missing}`; computes native plans without writing; `manual`/`launch` agents return `snippet`/`command`; unsupported or unsafe settings are `blocked` with a plain recipe |
+| POST | `/api/project-skills/apply` | body `{project, keep[], agents[], plan_id}` → `{status: applied\|no-change, change_id, agents[{id, name, state}]}`. Recomputes under the native lock; any difference is `409 stale_plan` and writes nothing. A half-way failure restores written agents first and answers `409 apply_failed` with `change_id` only if something remains changed. Only project settings files listed in tracking are touched |
+| POST | `/api/project-skills/undo` | body `{project, change_id}` → `{status: undone\|partly-undone\|nothing-to-undo, agents[{id, name, state, reason}]}`; restores applied group records, leaves `changed-since` files alone and is harmless when repeated |
+| GET | `/api/problem-skill` (`?view=notice` for counts only; `?project=&agent=` for the start check `{start: {count, limit, over_limit, message, uncontrolled}}`) | the open "Find the problem skill" search: `{session: null \| {id, project, agent{id, name}, step, phase, result, off[], suspects, total, questions_left_at_most, culprit, started_at, pending, interrupted, interrupted_reason, hint}}`. `step` is the number of recorded answers. `project` is the home-redacted listed path. `interrupted` is worked out from the files on every read: someone else changed the settings, or the project can no longer be reached. A damaged session file answers `{session: null, damaged}` with how to discard it. Read-only |
+| POST | `/api/problem-skill` | body `{action, ...}` under one mutation lock: `start {project, agent}` (a tracked, writable project; only agents Sneck writes for: Claude Code, Gemini CLI, OpenCode; Codex and Command Code answer `400 agent_unsupported` "Sneck can’t do this for Codex yet."), `answer {session_id, step, answer: gone\|still\|unsure}`, `back {session_id, step}`, `resume {session_id, step}` (finishes a step a crash left `pending`), `finish {session_id, keep_off?}` and `discard {session_id?}` (only for a damaged file or a project that can no longer be reached; changes no settings). A `step` or id that does not match is `409 step_mismatch` or `409 session_mismatch` with the current `session`, and writes nothing. `keep_off: true` is valid only on a found skill whose change is still intact and leaves that ordinary Project skills change in place (`status: kept`); otherwise finish undoes the open change, checks that it is closed and only then deletes the session (`status: restored`), or, when someone else changed the settings, writes nothing, deletes the session and names what may still be off (`status: left-as-is`). Every step is one preview and one apply of `/api/project-skills`, after the previous change was undone; a step whose preview is not `will-change`, or that needs a skill that is gone, fails with `409 step_blocked` or `409 skill_missing` before anything is written |
+| GET | `/api/rules-to-skills` | the instruction files Sneck already reads for the contradiction check, each with its sections and a plain answer per section. Without `project` it lists your own (user-level) files; `?project=PATH` lists one project's own files and takes only a folder in the Project skills list (same check as `/api/project-skills`: not listed answers `project_not_listed`, a missing or unreadable folder `project_unavailable`). A file is `{label, layer, state, message, bytes, lines, tokens, token_method, hash, imports, sections[]}`; `state` is `ok`, `empty`, `too-large` (over 256 KiB), `not-text`, `unreadable`, `outside-project` (a link that leaves the project), `too-many-sections` (over 150) or `too-many-in-total` (over 400 listed). A section has `index, heading, level, kind, start, end, lines, tokens, answer (keep\|skill\|decide), answer_label, reason, evidence[{line, text}], name, pointer`, never its text. With `file` (a listed label), `section` (1 to 150) and `hash` (the file's listed SHA-256) together it returns that one section's `text`, a `draft {name, description, body}` and an `after {sentence, pointer, start, end}`; a file that changed answers 409 `file_changed`, an unlisted label 404 `file_not_listed`, a section over 64 KiB `section_too_large`. Unknown or repeated parameters are 400. Paths are home-shortened; nothing is written. |
+| GET | `/api/pause` | `{paused: [{project, name, change_id, since, agents[{id, name, state: applied\|changed-since\|not-applied, off: number\|null}], can_resume, reason}]}` for every listed project whose newest pause change group still has a row applied. Read from the change records and the settings files as they are now, never from a flag, so a pause undone by hand or through Project skills is simply not listed. `off` is the number of skills the project turns off for that agent, or `null` (Unknown) when Sneck can’t read it. `can_resume` is false, with a `reason`, when a settings file changed after Sneck wrote it. A group whose every row changed since is not listed. Read-only; `Cache-Control: no-store` |
+| POST | `/api/pause/preview` | body `{project, agents[]}` → the ordinary Project skills preview with nothing kept, restricted to the agents Sneck writes for (Claude Code, Gemini CLI, OpenCode), plus `pause: {ready, code, message, count, agents[{id, name}], not_paused[{id, name, reason}]}`. `message` is "Turns off N skills in PROJECT for AGENTS until you resume. Plugin skills are not affected." when `ready`, otherwise the plain reason for `code`: `no_agent`, `search_open`, `already_paused`, `change_open`, `nothing_on` or `cannot_pause`. `count` is the number of distinct skills. Chosen agents that need a manual step are named under `not_paused`. Writes nothing |
+| POST | `/api/pause/apply` | body `{project, agents[], plan_id}` → `{status: paused, change_id, agents[{id, name, state}], message}`. One ordinary change group through `project_plans.apply_project_skills`, its record tagged `group.kind: "pause"`. Under the problem-skill session lock and the settings lock it refuses with `409` and writes nothing when a problem-skill search file exists (`search_open`), the project is already paused (`already_paused`), another change is open (`change_open`), nothing is on (`nothing_on`), no chosen agent can be written (`no_agent`) or the plan is stale (`stale_plan`) |
+| POST | `/api/pause/resume` | body `{project, change_id}` → `{status: resumed, agents[{id, name}], message}`. The ordinary undo of that pause group. `409 not_paused` for a group that is not a live pause, `409 changed_since` (writes nothing, names the agents) when a settings file changed after Sneck wrote it, `409 resume_unconfirmed` when the files are not byte for byte what they were afterwards |
 | POST | `/api/install` | Legacy body `{source, runner?, scope?, agents[], skills[], copy?, list_only?, run?}` builds/runs `skills add`; `{preview: true, trust_confirmed?, registry_hash?, description?}` returns the offline bridge plan with no request/execution. Registry body uses one of `{browse: true, page?, per_page?, view?, allow_stale?}`, `{search: QUERY, limit?, owner?, allow_stale?}`, `{curated: true, allow_stale?}`, `{fetch: true, source: ID, registry_hash?, allow_stale?, external_scan?}` for a read-only review, or `{fetch: true, review_id: ID, trust_confirmed: true}` for a no-network commit. Browse/search/curated return bounded catalog data. Fetch is global-store-only, writes a private expiring review artifact after full validation/risk evidence, and only the separate reviewed commit writes credential-free `.skillsmgr-provenance.json` and calls `Store.add`. Cache state is returned under `_registry`; stale fallback is opt-in. |
 
 When forced Sync replaces a copy whose supporting files differ, the previous
@@ -967,6 +1038,131 @@ through a humanizer (`outside-managed-roots` -> "Outside managed roots"), dates
 use the regional-format preference, and raw JSON lives only behind a disclosure.
 Styles are in `webui/tools.css` and use only declared tokens.
 
+**[SPEC] Project skills (2026-12-21).** `#/advanced/project-skills`
+(`screen-project-skills.js`, loaded lazily with the page shell) chooses the
+skills a project keeps. It lists every tracked project folder, keeping an
+unusable one listed with its reason, the tracked agents with their change mode
+or blocked reason, and the skills an agent finds here with the ones on now
+ticked. A search filters all skills while the list renders in 100-row chunks;
+Keep all, Keep none and a saved profile update the selection. The sticky form
+bar counts the unticked skills that at least one chosen agent reads, says when
+there is nothing to change, and opens the preview through
+`POST /api/project-skills/preview`. The preview groups agents under "Sneck will
+change", "Needs you" and "Not changed", names still-off and missing skills,
+shows the token estimate when reported, puts launch commands and manual
+snippets in copyable code boxes, and expands to the exact names and file diff.
+A stale plan keeps the selection, reloads and shows a new preview. Applying
+writes only the agents marked "Sneck will change"; the result groups them under
+"Changed", "Still needs you" and "Not changed" with Undo, and an unconfirmed or
+failed apply re-reads the files and reports what it found. Entry points are the
+first Add skills tool on Advanced, the command palette ("Choose skills for a
+project") and the Skills table link "Choose skills for <project>" while a
+project is shown. The screen follows the tool group switch and keeps the
+project select usable while project skills load.
+
+**[SPEC] Find the problem skill (2026-12-22).** `#/advanced/problem-skill`
+(`screen-problem-skill.js`, loaded lazily like Project skills, listed first
+under Check my setup and in the command palette) is for "my agent got worse and
+I think a skill did it". One page walks three views. Choose one project and one
+agent (only agents Sneck writes for can start; Codex and Command Code show
+"Sneck can’t do this for Codex yet."). Each step reads "Step 3 · at most 5
+more", "12 skills are off in PROJECT for AGENT.", "Start a new session in AGENT,
+try the same request, then answer.", asks "Did the problem go away?" with Yes,
+No and Not sure, and offers "Go back one step", "Stop and put everything back"
+and a list of the skills that are off. Two Not sure answers in a row on one step
+add a hint to write down one exact request. The result says "The problem went
+away when X was off" with a link to the skill and "Keep it off in this project"
+or "Put everything back"; it never calls a skill bad or says the agent loaded
+anything. All choices are made on the server (`problem_skill.py`), so a reload
+returns to the same step and focus moves to the new heading after each step.
+While a search is open the Skills page and the Project skills page show "A search
+for a problem skill is open. N skills are off in PROJECT." with a link, mounted
+after the table's or project's own first requests; Project skills also links
+"Something is making my agent worse". Plugin skills are not affected and the
+result for "not the skills" says so.
+
+**[SPEC] Find the problem skill when the settings file changes (2026-12-22).**
+Whatever happens, the skills that were on when the search began can be turned
+back on from the page. If another program edits the project's settings file
+(Claude Code adds a permission), exact undo is still the first choice and
+restores the bytes when nothing else touched the file. Otherwise "Put everything
+back", "Carry on" and "Keep it off" use an ordinary change on the file as it is
+now, keep the other edit, verify it and say "The skills are back on. Something
+else changed the settings file, so Sneck kept that change." A file that cannot
+be read back is never called "back on": the page says Sneck saved the change but
+could not check it and leaves the search open. If nothing can be written (full
+disk, read-only folder, moved project, unreadable file) nothing is deleted and
+the page says which skills may be off, in which project, and what to do. A skill
+added during the search stays on ("1 skill was added since the search began. It
+stays on and is not part of the search."). Skills Sneck can't control (folder
+and name differ, no description) are counted and up to five named at the start
+and on the "not the skills" result, which then says the skills may still be the
+cause. An agent with more skills than its engine accepts (OpenCode 256, Gemini
+1,000) is refused before the start button. While a step is being written the page
+shows "Check again" instead of "N skills are off". The notice asks `GET
+/api/problem-skill?view=notice` and gets counts only. After a failed action,
+focus moves to the error, which is announced once. Tests:
+`tests/test_recovery.py`, `tests/test_problem_skill_screen.py` and the browser
+scenario "Another program editing the settings file".
+
+**[SPEC] Move rules into skills (2026-12-22).** `#/advanced/rules-to-skills`
+(`screen-rules-to-skills.js`, loaded lazily like the problem-skill page, in the
+Add skills group and the command palette as "Move rules into skills") is for
+`CLAUDE.md` and `AGENTS.md` files that have grown long. "Look at" chooses "My
+own rules" (the user-level files) or one tracked project (its own files). Each
+file shows its name with `~`, its lines and "about N tokens (an estimate)", and
+its sections in file order, indented by heading level. A section shows one of
+three answers, "Keep as a rule", "Could be a skill" or "You decide", one plain
+reason, its line range and tokens, and "Lines behind this answer" with up to
+three quoted lines. A "Show" filter narrows by answer; there is no action on
+all sections at once. The page says once that moving a rule that should apply
+every time weakens it. "Draft a skill" asks the server for that one section and
+puts the draft in memory (`newSkillHandoff` in the shell); the address is
+`#/new` and carries none of the text. The New skill form fills its name, a
+description that starts "Use when ..." and asks the person to finish it, and
+the section as the body, as the AI draft does, and nothing is saved until the
+person saves there. A changed file is refused with "Reload the list". Back on
+the page, "After you save the skill" says "Lines 40-92 of ~/project/CLAUDE.md
+can go once the skill works." with a "Copy this line" button for a one-line
+pointer; Sneck never edits an instruction file in this version. The server
+rules live in `rule_sections.py` and `rules_to_skills.py`.
+
+**[SPEC] Pause all skills (2026-12-22).** For "is it my skills or the agent?".
+It lives on Project skills (`screen-project-skills.js`); there is no new page.
+A secondary "Pause all skills" button for the chosen project and chosen agents
+opens the existing preview step with nothing kept and the sentence "Turns off N
+skills in PROJECT for AGENTS until you resume. Plugin skills are not affected."
+Chosen agents that need a manual step (Codex, Command Code, agents with no
+project setting) are named under "Not paused". Applying goes through
+`project_plans` as one ordinary change group whose record carries the optional
+`kind: "pause"`; older records have no kind and still read. While a project is
+paused, a banner (`jf-pause-banner`, in `screen-skills.js`) says "Paused since
+14:05. 12 skills are off in PROJECT for Claude Code." with Resume. It sits on the
+Skills page, the Project skills page (its own project only) and the problem-skill
+start form, and it mounts after the page's own first requests like the problem
+notice. The label is read from the change records and the settings files every
+time, never from a stored flag, so it goes away when the group is undone by any
+route. Resume is the existing undo of that group: it refuses and writes nothing
+when a settings file changed since ("Sneck won’t resume them blindly") and checks
+afterwards that every file is byte for byte what it was, including files the
+pause created. A pause with nothing on, a second pause, a pause during an open
+problem-skill search or with another change open answers in plain words and
+writes nothing; a problem-skill search does not start while the project is
+paused. After a crash between agents the agents already written form one
+ordinary undo and the banner names only them. A group with only some rows
+changed since keeps its banner without Resume; the Undo on Project skills still
+restores what it can. A pause may be started on top of an ordinary choice;
+Resume then undoes only the pause and the choice's own Undo still works. When a
+program edits the settings file under a pause, the banner stays while skills are
+still off ("Something else changed the settings file. Resume turns your skills
+back on and keeps that change.") and Resume keeps the edit; it ends when the
+skills are on some other way, or when a newer Sneck change for that agent
+(a choice, a search or a recovery) is in effect, and returns if that change is
+undone. If Sneck can't tell which skills it turned off it says so, writes
+nothing and links to Project skills. Tests: `tests/test_pause_all.py`,
+`tests/test_recovery.py`, `tests/test_pause_all_screen.py` and two browser
+scenarios.
+
 **[SPEC] Section shortcuts.** Quality offers jumps to available findings,
 document comparison, Claude Code listing evidence and diagnostics. Trash & backups
 offers jumps to both trash lists, backup download, backup loading and history.
@@ -1040,7 +1236,15 @@ derives the UI model.
 shared AI preview and confirmation component. `ai-panel.js` hosts one AI
 tool beside the Skill page, in the reader's side column (a bottom sheet with a
 scrim at tablet width and below); `ai-center.js` hides its own page heading
-there. Scripts use vendored Vue without a build step.
+there. `webui/lazy.js` keeps those Advanced/AI scripts out of the Skills table
+first paint: it registers a small stable shell for each deferred component and
+loads the same-origin file (in dependency order, once) the first time Vue
+renders it; the real component renders inside that shell, so a parent
+re-render never remounts it. A failed download shows the standard error
+notice with a retry button; a script that loads without registering its
+component offers a page reload. The AI panel stays keyboard-dismissible
+while its script loads or has failed. Scripts use vendored Vue without a
+build step.
 The contained `GET /api/templates/<name>` read supports stored-template previews.
 
 Q14 defers extracting the remaining in-document screens into
@@ -1060,7 +1264,22 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   folders. A partial result lists each confirmed write, keeps those files and
   requires checking uncertain destinations before another attempt.
 - “Why isn’t it running?” shows what the app observed on disk and in settings.
-  Agent runtime loading stays Unknown. While AI assist is tracked, the reader
+  Its project settings row uses the explain `settings` check (what the native
+  settings declare, or Unknown with the reason) instead of a separate guess;
+  the route reads a tracked project folder only while `<data>/tracking.json` lists it.
+  A local program running as the same user can ask that route about tracked
+  projects.
+  The first failed step still decides the headline; conditions and hints never
+  outrank a failure. One answer line per place comes first, then the grid with
+  evidence for the copy that wins, the name rule, the header, `paths` rules,
+  description quality and the listing budget (Claude Code, Codex and Antigravity
+  reuse the hygiene listing sections). Rows that say nothing for any place are
+  left out. Fixes Sneck can make link to the skill page, editor or Project
+  skills; agent settings stay the user’s to edit. The listing budget loads as a second step
+  after the rest is on screen (`listing=0`, then `listing=1`) and shows
+  “Checking…” while it runs. A project outside the managed roots shows Unknown
+  with the reason; the HTTP boundary is not widened. Agent runtime loading stays
+  Unknown. While AI assist is tracked, the reader
   shows Shorten with AI under Size and a Testing section (trigger test, Does it
   help?, Does it still earn its place?, Second opinion on risk, Test a prompt or
   trace, Check agent compatibility); the middle two are offered for library
@@ -1164,6 +1383,6 @@ README say: "Agent names and logos belong to their owners. Sneck is not made or 
 1. Backend uses the **Store public API only** — no direct sqlite3 access. Reading `SKILL.md`/`SKILL.md.disabled` files for the `raw` endpoint and token enrichment is allowed (filesystem is the source of truth); never hand-edit the DB. (Agent scopes go through the `scopes` layer, which is the same rule for those dirs.)
 2. `127.0.0.1` bind by default. Never expose publicly.
    Non-loopback bind hosts are rejected by the server.
-3. No build step, no new runtime dependencies (stdlib backend; Vue is vendored).
+3. No build step for users, no new runtime dependencies (stdlib backend; Vue is vendored).
 4. Frontend never renders raw HTML from skill bodies (XSS).
 5. CLI surface: `webui` (primary) + `gui` (alias) — both documented in @docs/03-cli-surface.md.

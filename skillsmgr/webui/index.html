@@ -7,6 +7,9 @@
   <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
   <title>Sneck</title>
   <meta name="description" content="Inspect detected AI tools, their skill copies and differences. Local only.">
+  <!-- The first two inventory reads start with the page, not after every script has run. -->
+  <link rel="preload" as="fetch" crossorigin href="/api/scopes">
+  <link rel="preload" as="fetch" crossorigin href="/api/skills?scope=all&amp;body=0&amp;slim=1">
   <script src="preferences.js"></script>
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -38,6 +41,17 @@
     <jf-advanced-screen v-else-if="route.page === 'tools' && route.tool === 'tools'"
       :groups-on="toolGroupsOn" :tracking-ready="!!tracking" :tracking-error="trackingError"
       @retry-tracking="loadTracking()" v-model:query="advancedQuery"></jf-advanced-screen>
+    <jf-project-skills-screen v-else-if="route.page === 'tools' && route.tool === 'project-skills'"
+      :groups-on="toolGroupsOn" :tracking-ready="!!tracking" :tracking-error="trackingError"
+      :catalog="catalog" :locale="formatLocale"
+      @tool-group="trackGroupByKey" @retry-tracking="loadTracking()"></jf-project-skills-screen>
+    <jf-problem-skill-screen v-else-if="route.page === 'tools' && route.tool === 'problem-skill'"
+      :groups-on="toolGroupsOn" :tracking-ready="!!tracking" :tracking-error="trackingError"
+      :locale="formatLocale" @tool-group="trackGroupByKey" @retry-tracking="loadTracking()"></jf-problem-skill-screen>
+    <jf-rules-to-skills-screen v-else-if="route.page === 'tools' && route.tool === 'rules-to-skills'"
+      :groups-on="toolGroupsOn" :tracking-ready="!!tracking" :tracking-error="trackingError"
+      :locale="formatLocale" @tool-group="trackGroupByKey" @retry-tracking="loadTracking()"
+      @draft-skill="startNewSkillDraft($event)"></jf-rules-to-skills-screen>
     <tool-center v-else-if="route.page === 'tools'" :groups-on="toolGroupsOn" :tracking-line="trackSettingsLine"
       :tracking-ready="!!tracking" :tracking-error="trackingError" @retry-tracking="loadTracking()" @tool-group="trackGroupByKey" @open-ai="(tool, target) => openAiPanel(tool, { target })"
       :theme="theme" :size="textSize" :locale="formatLocale" :page="route.tool" :records="records" :scopes="scopes" :target="toolTarget" :source-review-handoff="sourceReviewHandoff" :attention-count="tableProblems.length"
@@ -56,7 +70,7 @@
       :shared-readers="tracking?.shared?.read_by?.map(id => trackAgent(id)?.name || id)"
       :agents-found="!!tracking?.agents.some((agent) => agent.folder_status === 'ok')"
       :looked-in="tracking ? [...new Set([...tracking.agents.map((agent) => agent.folder), tracking.shared?.folder].filter(Boolean))] : []"
-      :ai-available="aiOn" @ask-ai="openAiPanel('ai-ask', { seed: $event })"
+      :ai-available="aiOn" :locale="formatLocale" @ask-ai="openAiPanel('ai-ask', { seed: $event })"
       :busy="busy" :projects="tracking?.projects || []" :showing="tracking?.showing || ''" :changed-rows="changedRows"
       :attention-count="tableProblemNames.size" :attention-detail="tableAttentionDetail" :sheet-viewport="tableNarrow"
       @select="tableSelect($event)"
@@ -294,7 +308,8 @@
     <jf-new-skill v-else-if="route.screen === 'new'" :key="route.template" ref="newSkill" :agents="createTargets" :scopes="scopes"
       :records="records" :template="route.template || ''" :friendly="friendly" :loading="loading" :inventory-error="loadError"
       :refresh-inventory="refresh" :ai-on="aiOn" :draft-open="aiPanel === 'ai-draft'" @created="newSkillCreated($event)" @ai="openCreate($event)"
-      @describe="openAiPanel('ai-draft')" @write="closeAiPanel()"></jf-new-skill>
+      @describe="openAiPanel('ai-draft')" @write="closeAiPanel()"
+      :handoff="newSkillHandoff" @handoff-taken="newSkillHandoff = null"></jf-new-skill>
     <!-- ========== SKILL (notebook) ========== -->
     <div v-else-if="route.page === 'skill'">
       <jf-not-found v-if="!skill && !edit" :route="route" :places="m.infos.length" :suggestion="missingSuggestion"></jf-not-found>
@@ -451,11 +466,15 @@
                   <p v-if="!readerSimilar.rows.length" class="jf-reader-hint">No text matches among your skills.</p>
                   <p v-if="readerSimilar.partial" class="jf-reader-hint">The check stopped early, so there may be more.</p>
                 </template>
-                <p v-else-if="attentionHintsError" class="jf-reader-hint">Couldn't check for similar skills.</p>
-                <p v-else class="jf-reader-hint">Checking…</p>
-                <div class="tp-acts" v-if="aiOnSkillPage">
-                  <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-overlap')">Ask AI to judge</button>
-                  <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find more with AI</button>
+                <p v-else-if="readerHintsLoading" class="jf-reader-hint">Checking…</p>
+                <p v-else-if="readerHintsError" class="jf-reader-hint">Couldn't check for similar skills.</p>
+                <p v-else class="jf-reader-hint">Not checked yet.<template v-if="readerHintsLarge"> Checking a large library takes a few seconds.</template></p>
+                <div class="tp-acts" v-if="aiOnSkillPage || (!readerSimilar && !readerHintsLoading)">
+                  <button v-if="!readerSimilar && !readerHintsLoading" type="button" class="btn btn-line btn-sm" @click="checkReaderSimilar()">{{ readerHintsError ? 'Try again' : 'Check for similar skills' }}</button>
+                  <template v-if="aiOnSkillPage">
+                    <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-overlap')">Ask AI to judge</button>
+                    <button type="button" class="btn btn-line btn-sm" @click="openAiPanel('ai-ask')">Find more with AI</button>
+                  </template>
                 </div>
               </section>
               <section v-if="refCopy" class="jf-reader-card" aria-labelledby="jf-checks-h">
@@ -906,15 +925,7 @@
 <script src="screen-why.js"></script>
 <script src="screen-attention.js"></script>
 <script src="screen-trash.js"></script>
-<script src="screen-advanced.js"></script>
 <script src="palette.js"></script>
-<script src="ai-request.js"></script>
-<script src="library-tools.js"></script>
-<script src="ai-center.js"></script>
-<script src="ai-panel.js"></script>
-<script src="ai-review-tools.js"></script>
-<script src="ai-diagnostic.js"></script>
-<script src="tool-center.js"></script>
 <script src="table.js"></script>
 <script src="tracking.js"></script>
 <script src="attention.js"></script>
@@ -923,6 +934,7 @@
 <script src="recovery.js"></script>
 <script src="dialog.js"></script>
 <script src="shell.js"></script>
+<script src="lazy.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

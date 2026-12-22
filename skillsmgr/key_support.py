@@ -55,6 +55,21 @@ DOCUMENTED_KEYS: dict[str, dict] = {
         "note": "implicit invocation is set in agents/openai.yaml -> "
         "policy.allow_implicit_invocation",
     },
+    "cursor": {
+        "label": "Grok Build (formerly Cursor)",
+        "source": "https://docs.grok.com/build/agents-window/skills",
+        "keys": (
+            "name",
+            "description",
+            "paths",
+            "disable-model-invocation",
+            "icon",
+            "color",
+            "metadata",
+            "globs",
+        ),
+        "note": "legacy globs is still accepted as a fallback for paths",
+    },
     "gemini": {
         "label": "Gemini CLI",
         "source": "https://geminicli.com/docs/cli/skills/",
@@ -62,8 +77,8 @@ DOCUMENTED_KEYS: dict[str, dict] = {
     },
     "antigravity": {
         "label": "Antigravity",
-        "source": "https://antigravity.google/docs/skills",
-        "keys": ("name", "description"),
+        "source": "https://antigravity.google/docs/skills/",
+        "keys": ("name", "description", "disable-slash-command"),
     },
     "opencode": {
         "label": "OpenCode",

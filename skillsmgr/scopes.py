@@ -18,6 +18,7 @@ from . import paths
 from .agents import formerly, home_skill_folders
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
+from .document_cache import document_reuse_worthwhile
 from .frontmatter import parse_frontmatter
 from .file_reads import read_regular_file, unique_keys
 from .documents import (
@@ -230,6 +231,8 @@ class Scope:
     recursive: bool = False
     supported: bool = True
     consumer: str | None = None
+    # Project folder that owns a project-local scope; ``None`` for user scopes.
+    project: Path | None = None
 
 
 def scan_agent_root(scope: Scope, **options) -> list[dict]:
@@ -331,7 +334,8 @@ def _project_scopes(project: Path, specs: list, view, known: list[Scope],
         cand = project / rel
         # os.path.isdir, unlike Path.is_dir before 3.14, does not raise for a locked parent.
         if os.path.isdir(cand) and (include_project_aliases or not _aliases_known_scope(cand, known)):
-            found.append(Scope(project_scope_id(label), label, cand, "project", True, recursive, True, consumer))
+            found.append(Scope(project_scope_id(label), label, cand, "project", True, recursive, True,
+                               consumer, project=project))
     return found
 
 
@@ -387,11 +391,45 @@ def require_scope(scope_id: str) -> Scope:
     return scope
 
 
+def _global_summary_token_overrides(records: list[dict], root: Path) -> dict[str, int]:
+    """Token totals already observed for global rows in the caller's snapshot.
+
+    ``Store.list()`` records carry provenance only after a live observation
+    succeeded; unindexed, unaddressable or failed rows still load from disk.
+
+    **SPEC** The reused totals describe the caller's snapshot, not the file at
+    the time of this call: an edit or a deleted ``SKILL.md`` after the snapshot
+    is not seen. That keeps the summary consistent with the rows the same
+    response sends. Pass only a snapshot taken in the same request.
+    """
+    overrides: dict[str, int] = {}
+    root_text = str(root)
+    for record in records:
+        name = record.get("name")
+        tokens = record.get("tokens")
+        provenance = record.get("provenance")
+        if (
+            not isinstance(name, str)
+            or not isinstance(tokens, int)
+            or isinstance(tokens, bool)
+            or not isinstance(provenance, dict)
+            or provenance.get("scope") != "global"
+            or provenance.get("path")
+            != (os.path.join(root_text, name) if name else root_text)
+            or record.get("addressable") is False
+        ):
+            continue
+        overrides[name] = tokens
+    return overrides
+
+
 def _summary_entries(s: Scope, exists: bool, by_scope: dict[str, list[dict]] | None) -> list[dict]:
     if by_scope is None:
         return scan_agent_root(s, link_roots=peer_link_roots(s)) if exists else []
     if s.id == "global":
-        return scan_agent_root(s) if exists else []
+        root = root_discovery.resolved_root(s)
+        overrides = _global_summary_token_overrides(by_scope.get("global", []), root)
+        return scan_agent_root(s, preloaded_tokens=overrides) if exists else []
     return by_scope.get(s.id, [])
 
 
@@ -401,7 +439,8 @@ def list_scopes(
     """Return scope descriptors with live counts and token totals.
 
     ``records``: a caller's merged snapshot, used instead of rescanning agent
-    roots. Global is always counted from its folder, since the index can lag.
+    roots. Global membership still comes from its folder, since the index can
+    lag, while token totals already observed in the snapshot are reused.
     """
     # A broken layout must fail here as on every other route (docs/24 §D3-4).
     library_store()._check_store_layout()
@@ -410,35 +449,35 @@ def list_scopes(
         by_scope = {}
         for record in records:
             by_scope.setdefault(str(record.get("scope", "")), []).append(record)
-        by_scope["global"] = []
     out: list[dict] = []
-    for s in root_discovery.unique_physical_scopes(known_scopes()):
-        exists = os.path.isdir(s.base)
-        availability = root_discovery.availability(s)
-        if not exists and not include_missing and s.id != "global":
-            continue
-        entries = _summary_entries(s, exists, by_scope)
-        agg = aggregate(entries)
-        out.append(
-            {
-                "id": s.id,
-                "label": s.label,
-                "formerly": formerly(s.id),
-                "path": str(s.base),
-                "physical_root": str(root_discovery.resolved_root(s)),
-                "kind": s.kind,
-                "writable": s.writable,
-                "availability": availability,
-                "recursive": s.recursive,
-                "supported": s.supported,
-                "consumer": s.consumer,
-                "exists": exists,
-                "count": len(entries),
-                "tokens": agg["total_tokens"],
-                "avg_tokens": agg["avg_tokens"],
-                "max_tokens": agg["max_tokens"],
-            }
-        )
+    with path_safety.containment_memo():
+        for s in root_discovery.unique_physical_scopes(known_scopes()):
+            exists = os.path.isdir(s.base)
+            availability = root_discovery.availability(s)
+            if not exists and not include_missing and s.id != "global":
+                continue
+            entries = _summary_entries(s, exists, by_scope)
+            agg = aggregate(entries)
+            out.append(
+                {
+                    "id": s.id,
+                    "label": s.label,
+                    "formerly": formerly(s.id),
+                    "path": str(s.base),
+                    "physical_root": str(root_discovery.resolved_root(s)),
+                    "kind": s.kind,
+                    "writable": s.writable,
+                    "availability": availability,
+                    "recursive": s.recursive,
+                    "supported": s.supported,
+                    "consumer": s.consumer,
+                    "exists": exists,
+                    "count": len(entries),
+                    "tokens": agg["total_tokens"],
+                    "avg_tokens": agg["avg_tokens"],
+                    "max_tokens": agg["max_tokens"],
+                }
+            )
     return out
 
 
@@ -510,13 +549,25 @@ def _annotate_scope_entries(entries: list[dict], scope: Scope, physical_root: st
 
 
 def _skill_document(entry: dict) -> Path | None:
-    return Path(entry["path"]) / ACTIVE_DOCUMENT if entry.get("path") else None
+    return Path(entry["path"], ACTIVE_DOCUMENT) if entry.get("path") else None
+
+
+def _native_documents(entries: list[dict], scope: Scope) -> list[tuple[str, Path | None]]:
+    if scope.consumer == "codex":
+        return [(entry["name"], _skill_document(entry)) for entry in entries]
+    # Only the Codex rule matcher reads the document path.
+    return [(entry["name"], None) for entry in entries]
+
+
+def _project_for_scope(scope: Scope) -> Path:
+    if scope.kind == "project" and scope.project is not None:
+        return scope.project
+    return working_directory()
 
 
 def _annotate_native_entries(entries: list[dict], scope: Scope) -> list[dict]:
-    documents = [(entry["name"], _skill_document(entry)) for entry in entries]
-    states = observe_native_entries(scope.consumer, documents,
-                                    home=paths.home_dir(), project=working_directory())
+    states = observe_native_entries(scope.consumer, _native_documents(entries, scope),
+                                    home=paths.home_dir(), project=_project_for_scope(scope))
     for entry, state in zip(entries, states):
         entry["native_state"] = state
     return entries
@@ -546,11 +597,13 @@ def stamp_row_tokens(store: Store, row: dict, label: str = "global scope") -> No
 
 
 def stamp_global_row(
-    r: dict, store: Store, physical_root: str, parents: dict[str, str] | None = None
+    r: dict, store: Store, physical_root: str, parents: dict[str, str] | None = None,
+    *, resolved_root: Path | None = None,
 ) -> None:
     r.update(GLOBAL_SCOPE_FIELDS)
     if not r.get("path"):
-        r["path"] = _global_row_path(r["name"], Path(physical_root))
+        root = resolved_root if resolved_root is not None else Path(physical_root)
+        r["path"] = _global_row_path(r["name"], root)
     r["physical_root"] = physical_root
     if r.get("path"):
         r["physical_path"] = physical_path_of(r["path"], parents)
@@ -562,23 +615,40 @@ def stamp_global_row(
     r["consumer"] = GLOBAL_CONSUMER
 
 
+def _instance_states(records: list[dict], annotate_states: bool) -> list[dict]:
+    if not annotate_states:
+        return records
+    return root_discovery.annotate_instance_states(records)
+
+
 def scan_global(
-    store: Store, *, include_husks: bool = False, collector: list[dict] | None = None
+    store: Store, *, include_husks: bool = False, collector: list[dict] | None = None,
+    annotate_states: bool = True,
 ) -> list[dict]:
     rows = (store.list() if collector is None else
             scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
-    physical_root = str(store.skills_dir.resolve())
+    resolved_root = store.skills_dir.resolve()
+    physical_root = str(resolved_root)
     parents: dict[str, str] = {}
     for r in rows:
-        stamp_global_row(r, store, physical_root, parents)
-    return root_discovery.annotate_instance_states(rows)
+        stamp_global_row(r, store, physical_root, parents, resolved_root=resolved_root)
+    return _instance_states(rows, annotate_states)
 
 
-def scan_scope(scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None) -> list[dict]:
+def scan_scope(
+    scope_id: str, *, include_husks: bool = False, collector: list[dict] | None = None,
+    annotate_states: bool = True,
+) -> list[dict]:
     if scope_id == "global":
-        return scan_global(library_store(), include_husks=include_husks, collector=collector)
+        return scan_global(
+            library_store(), include_husks=include_husks, collector=collector,
+            annotate_states=annotate_states,
+        )
     scope = require_scope(scope_id)
-    return scan_agent_scope(scope, include_husks=include_husks, collector=collector)
+    return scan_agent_scope(
+        scope, include_husks=include_husks, collector=collector,
+        annotate_states=annotate_states,
+    )
 
 
 def rows_for_scope(scope_id: str | None) -> list[dict]:
@@ -587,7 +657,9 @@ def rows_for_scope(scope_id: str | None) -> list[dict]:
     return scan_scope(scope_id)
 
 
-def scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> list[dict]:
+def scan_agent_scope(
+    scope: Scope, *, include_husks=False, collector=None, annotate_states: bool = True,
+) -> list[dict]:
     entries = scan_agent_root(
         scope,
         include_husks=include_husks,
@@ -596,7 +668,10 @@ def scan_agent_scope(scope: Scope, *, include_husks=False, collector=None) -> li
         **({"collector": collector} if collector is not None else {}),
     )
     _annotate_scope_entries(entries, scope, str(root_discovery.resolved_root(scope)))
-    return root_discovery.annotate_instance_states(sorted(entries, key=lambda r: (r["name"].lower(), r.get("path", ""))))
+    return _instance_states(
+        sorted(entries, key=lambda r: (r["name"].lower(), r.get("path", ""))),
+        annotate_states,
+    )
 
 
 def _merged_scope_ids(*, include_missing: bool = False) -> list[str]:
@@ -628,13 +703,14 @@ def _list_all_uncached(*, include_missing: bool = False) -> list[dict]:
     """
     merged: list[dict] = []
     seen: set[tuple[str, str, str]] = set()
-    for sid in _merged_scope_ids(include_missing=include_missing):
-        for rec in scan_scope(sid):
-            key = (sid, str(rec["name"]), str(rec.get("path") or ""))
-            if key in seen:
-                continue
-            seen.add(key)
-            merged.append(rec)
+    with path_safety.containment_memo():
+        for sid in _merged_scope_ids(include_missing=include_missing):
+            for rec in scan_scope(sid, annotate_states=False):
+                key = (sid, str(rec["name"]), str(rec.get("path") or ""))
+                if key in seen:
+                    continue
+                seen.add(key)
+                merged.append(rec)
     merged.sort(key=lambda r: (r["name"].lower(), r["scope"]))
     return root_discovery.annotate_instance_states(merged)
 
@@ -683,6 +759,17 @@ def find_duplicates(records: list[dict] | None = None) -> list[dict]:
     return dupes
 
 
+def _attach_frontmatter_fields(entry: dict, raw: str, scope_id: str) -> None:
+    try:
+        data, _ = parse_frontmatter(raw)
+        if isinstance(data.get("compatibility"), str):
+            entry["compatibility"] = data["compatibility"]
+        if isinstance(data.get("allowed-tools"), str):
+            entry["allowed_tools"] = data["allowed-tools"]
+    except Exception as exc:
+        _diagnose(f"scope detail enrichment failed for {scope_id!r}", exc)
+
+
 def get_skill(scope_id: str, name: str) -> dict:
     """Full record for one skill in one scope (includes body, path)."""
     if scope_id == "global":
@@ -695,11 +782,13 @@ def get_skill(scope_id: str, name: str) -> dict:
             )
         rec["scope"] = "global"
         rec["scope_label"] = GLOBAL_LABEL
-        tok = estimate(document_text(Path(rec["path"])))
+        raw = document_text(Path(rec["path"]))
+        tok = estimate(raw)
         rec.update(tokens=tok["tokens"], tokens_method=tok["method"], tokens_pct=tok["pct_window"],
                    chars=tok["chars"], lines=tok["lines"])
         rec["body_tokens"] = estimate(rec.get("body") or "")["tokens"]
         rec["frontmatter_tokens"] = max(0, tok["tokens"] - rec["body_tokens"])
+        _attach_frontmatter_fields(rec, raw, "global")
         return rec
     scope = require_scope(scope_id)
     skill_dir, link = _scope_read_dir(scope, name)
@@ -1527,28 +1616,71 @@ def restore_snapshot(scope_id: str, name: str, snapshot: str, *, expected: tuple
     return {"name": name, "snapshot": snapshot, "scope": scope_id}
 
 
-def _indexed_bodies(store: Store) -> dict[str, str]:
-    return {
-        row["name"]: row["body"]
-        for row in store._index_rows("SELECT name, body FROM skills")
-    }
+def _global_search_pool(store: Store, resolved_root: Path) -> tuple[list[dict], bool]:
+    """Active on-disk index rows with bodies attached, before live observation.
 
-
-def _global_search_records(store: Store | None = None) -> list[dict]:
-    """Return global list rows with their indexed bodies attached.
-
-    One query, not ``Store.get()`` per row, which re-read every document for
-    discarded fields. Bodies stay index-sourced so CLI and web search agree
-    with ``Store.search()``.
+    One query, like ``Store._search_uncached``: bodies and metadata stay
+    index-sourced so CLI and web search agree with ``Store.search()``, while
+    added/deleted documents follow the on-disk name set.
     """
-    store = store or library_store()
-    bodies = _indexed_bodies(store)
-    records: list[dict] = []
-    for row in store.list():
-        record = dict(row, **GLOBAL_SCOPE_FIELDS)
-        record["body"] = bodies.get(row["name"], "")
-        records.append(record)
-    return records
+    on_disk = store._skill_names_on_disk()
+    rows = store._index_rows(
+        "SELECT name, status, description, category, license, version, disabled, "
+        "added_at, updated_at, body FROM skills WHERE status = 'active' ORDER BY name"
+    )
+    records = [row for row in rows if row["name"] in on_disk]
+    # With the root, entries cached for this library do not count against
+    # the bound, as in Store.list() and loader.scan_dir.
+    return records, document_reuse_worthwhile(len(records), resolved_root)
+
+
+def _rank_search_pool(pool: list[dict], term: str) -> list[tuple[dict, int]]:
+    ranked = rank_results(pool, term) if term else [(record, 0) for record in pool]
+    ranked.sort(key=lambda pair: (-pair[1], pair[0]["name"].lower()))
+    return ranked
+
+
+def _observe_global_search(
+    record: dict, store: Store, resolved_root: Path, *, reuse: bool
+) -> None:
+    """Finish one matched global row like ``Store.list()`` plus search fields."""
+    record.pop("body", None)
+    store._observe_index_row(record, resolved_root, reuse=reuse)
+    record.update(GLOBAL_SCOPE_FIELDS)
+
+
+def _search_scope_ids() -> list[str]:
+    library_store()._check_store_layout()
+    return _merged_scope_ids()
+
+
+def _global_search_ranked(store: Store, term: str) -> list[tuple[dict, int]]:
+    resolved_root = store.skills_dir.expanduser().resolve()
+    pool, reuse = _global_search_pool(store, resolved_root)
+    ranked = _rank_search_pool(pool, term)
+    for record, _score in ranked:
+        _observe_global_search(record, store, resolved_root, reuse=reuse)
+    return ranked
+
+
+def _merged_search_ranked(store: Store, term: str) -> list[tuple[dict, int]]:
+    scope_ids = _search_scope_ids()
+    resolved_root = store.skills_dir.expanduser().resolve()
+    pool: list[dict] = []
+    global_ids: set[int] = set()
+    reuse = False
+    for sid in scope_ids:
+        if sid == "global":
+            global_pool, reuse = _global_search_pool(store, resolved_root)
+            global_ids.update(id(record) for record in global_pool)
+            pool.extend(global_pool)
+        else:
+            pool.extend(scan_scope(sid))
+    ranked = _rank_search_pool(pool, term)
+    for record, _score in ranked:
+        if id(record) in global_ids:
+            _observe_global_search(record, store, resolved_root, reuse=reuse)
+    return ranked
 
 
 def search_all(
@@ -1575,22 +1707,9 @@ def search_ranked(
     """``(row, score)`` pairs, best first; ``scope_id`` None or 'all' means all scopes."""
     if len(term) > MAX_SEARCH_LENGTH:
         raise StoreError("search query too long")
+    selected_store = store or library_store()
+    if scope_id == "global":
+        return _global_search_ranked(selected_store, term)
     if scope_id in (None, "all"):
-        pool: list[dict] = []
-        for descriptor in list_scopes():
-            if descriptor["id"] == "global":
-                pool.extend(_global_search_records(store))
-            else:
-                pool.extend(scan_scope(descriptor["id"]))
-    elif scope_id == "global":
-        pool = _global_search_records(store)
-    else:
-        pool = scan_scope(scope_id)
-
-    ranked = rank_results(pool, term) if term else [(r, 0) for r in pool]
-    ranked.sort(key=lambda p: (-p[1], p[0]["name"].lower()))
-    # Store.search omits body from global rows; keep that shape.
-    for record, _score in ranked:
-        if record.get("scope") == "global":
-            record.pop("body", None)
-    return ranked
+        return _merged_search_ranked(selected_store, term)
+    return _rank_search_pool(scan_scope(scope_id), term)

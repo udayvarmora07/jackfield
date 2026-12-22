@@ -16,6 +16,7 @@ window.Jackfield.register((app) => {
       preview() { return this.evidence.preview; },
     },
     methods: {
+      plural(n, one, many) { return window.SkillsV2Model.plural(n, one, many); },
       async retry() {
         if (this.retrying) return;
         this.retrying = true;
@@ -63,7 +64,7 @@ window.Jackfield.register((app) => {
             </template>
           </li>
         </ul>
-        <p v-if="preview.omitted" class="compare-status">Showing the first {{ preview.rows.length }} rows. {{ preview.omitted }} more rows omitted.</p>
+        <p v-if="preview.omitted" class="compare-status">Showing the first {{ plural(preview.rows.length, 'row') }}. {{ plural(preview.omitted, 'more row') }} omitted.</p>
         <ai-copy-brief v-if="aiAvailable" :rows="preview.rows" :from-label="fromLabel" :to-label="toLabel"></ai-copy-brief>
       </template>
     </section>`,

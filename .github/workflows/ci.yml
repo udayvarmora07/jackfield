@@ -314,20 +314,32 @@ jobs:
         run: |
           sh install.sh --method venv --from "$PWD" --prefix "$RUNNER_TEMP/scp-venv" --bin-dir "$RUNNER_TEMP/scp-bin"
           "$RUNNER_TEMP/scp-bin/skills-mgr" --version
+          "$RUNNER_TEMP/scp-bin/sneck" --version
+          test -L "$RUNNER_TEMP/scp-bin/skills-mgr"
+          test -L "$RUNNER_TEMP/scp-bin/sneck"
           sh install.sh --uninstall --method venv --prefix "$RUNNER_TEMP/scp-venv" --bin-dir "$RUNNER_TEMP/scp-bin"
           test ! -e "$RUNNER_TEMP/scp-venv"
           test ! -e "$RUNNER_TEMP/scp-bin/skills-mgr"
           test ! -L "$RUNNER_TEMP/scp-bin/skills-mgr"
+          test ! -e "$RUNNER_TEMP/scp-bin/sneck"
+          test ! -L "$RUNNER_TEMP/scp-bin/sneck"
       - name: One-command installer, real install and uninstall (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $venv = Join-Path $env:RUNNER_TEMP 'scp-venv'
+          $bin = Join-Path $env:LOCALAPPDATA 'skill-control-plane\bin'
           ./install.ps1 -Method venv -From "$PWD" -Prefix $venv
           & (Join-Path $venv 'Scripts\skills-mgr.exe') --version
           if ($LASTEXITCODE -ne 0) { throw "installed skills-mgr exited $LASTEXITCODE" }
+          & (Join-Path $bin 'skills-mgr.cmd') --version
+          if ($LASTEXITCODE -ne 0) { throw "bin skills-mgr.cmd exited $LASTEXITCODE" }
+          & (Join-Path $bin 'sneck.cmd') --version
+          if ($LASTEXITCODE -ne 0) { throw "bin sneck.cmd exited $LASTEXITCODE" }
           ./install.ps1 -Uninstall -Method venv -Prefix $venv
           if (Test-Path $venv) { throw 'uninstall left the virtual environment behind' }
+          if (Test-Path (Join-Path $bin 'skills-mgr.cmd')) { throw 'uninstall left skills-mgr.cmd behind' }
+          if (Test-Path (Join-Path $bin 'sneck.cmd')) { throw 'uninstall left sneck.cmd behind' }
       - name: One-command installer ownership under Windows PowerShell 5.1
         if: runner.os == 'Windows'
         shell: powershell
@@ -502,6 +514,10 @@ jobs:
           echo "$chrome"
           echo "CHROME_BIN=$chrome" >> "$GITHUB_ENV"
           node -e "console.log('playwright', require('playwright/package.json').version)"
+      - name: The compiled web page is up to date
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/webui_build
+          node tools/webui_build/build.mjs --check
       - name: UI end-to-end suite
         run: python3 tools/e2e_v2/run.py --output-dir "$RUNNER_TEMP/e2e-v2"
       - name: Upload e2e evidence (screenshots, results.json, server.log)

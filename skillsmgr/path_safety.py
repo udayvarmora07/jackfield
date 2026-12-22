@@ -6,6 +6,7 @@ import os
 import shutil
 import stat
 import tempfile
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -298,14 +299,36 @@ def contained_entry(root: Path, *parts: str | Path) -> Path:
     return contained_entry_under(Path(root).expanduser().resolve(), *parts)
 
 
-def contained_entry_under(
-    resolved_root: Path, *parts: str | Path, check_name: bool = True
-) -> Path:
-    """:func:`contained_entry` with the root already resolved.
+_containment_local = threading.local()
 
-    ``resolved_root`` **must** be resolved. Re-resolving it was about a third of
-    a merged-scope request's CPU (SEC-10).
+
+@contextmanager
+def containment_memo() -> Iterator[dict]:
+    """Memoize successful containment checks for one sweep.
+
+    **SPEC** The filesystem stays the source of truth: each sweep starts a
+    fresh memo, so every sweep re-observes links and paths. The memo only
+    avoids re-``lstat``ing the same components inside one pass (e.g. a scan
+    then a row stamp). Nested callers share the outer memo. Never open one for
+    a whole request: a link swapped between two steps would keep the first
+    step's verdict (tests/test_containment_memo_scope.py).
     """
+    current = getattr(_containment_local, "memo", None)
+    if current is not None:
+        yield current
+        return
+    fresh: dict[tuple[str, tuple[str, ...]], Path] = {}
+    _containment_local.memo = fresh
+    try:
+        yield fresh
+    finally:
+        _containment_local.memo = None
+
+
+def _contained_entry_slow(
+    resolved_root: Path, parts: tuple[str | Path, ...], check_name: bool
+) -> Path:
+    """The original conversion path for unusual components."""
     path_parts = tuple(Path(part) for part in parts)
     if not path_parts or any(part.is_absolute() for part in path_parts):
         raise ValueError("absolute paths are not valid below a managed root")
@@ -321,6 +344,60 @@ def contained_entry_under(
     if not target.is_relative_to(resolved_root):
         raise ValueError(f"path escapes managed root: {target}")
     return candidate
+
+
+def contained_entry_under(
+    resolved_root: Path, *parts: str | Path, check_name: bool = True
+) -> Path:
+    """:func:`contained_entry` with the root already resolved.
+
+    ``resolved_root`` **must** be resolved. Re-resolving it was about a third of
+    a merged-scope request's CPU (SEC-10). Plain components use string joins
+    and a per-sweep memo (:func:`containment_memo`) instead of building
+    intermediate ``Path`` objects; unusual components defer to the original
+    conversion.
+    """
+    if parts:
+        texts: list[str] = []
+        simple = True
+        for part in parts:
+            if type(part) is str:
+                text = part
+            elif isinstance(part, Path):
+                text = os.fspath(part)
+            else:
+                simple = False
+                break
+            if (
+                not text or text in (".", "..") or "/" in text or "\\" in text
+                or "\0" in text or ":" in text
+            ):
+                simple = False
+                break
+            texts.append(text)
+        if simple:
+            if check_name and len(texts) == 1:
+                validate_skill_name(texts[0])
+            key = (str(resolved_root), tuple(texts))
+            memo = getattr(_containment_local, "memo", None)
+            if memo is not None:
+                cached = memo.get(key)
+                if cached is not None:
+                    return cached
+            below = _lexical_below(key[0], tuple(texts))
+            if below is not None:
+                candidate = Path(below)
+                if memo is not None:
+                    memo[key] = candidate
+                return candidate
+            candidate = Path(os.path.join(key[0], *texts))
+            target = Path(os.path.realpath(candidate))
+            if not target.is_relative_to(resolved_root):
+                raise ValueError(f"path escapes managed root: {target}")
+            if memo is not None:
+                memo[key] = candidate
+            return candidate
+    return _contained_entry_slow(resolved_root, parts, check_name)
 
 
 def new_trash_path(directory: Path, name: str) -> Path:

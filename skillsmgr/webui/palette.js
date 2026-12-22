@@ -33,13 +33,53 @@
   const skillMatches = (skill, words, agents) =>
     matches(normalize([skill.name, skill.description, skill.category, agents].join(" ")), words);
 
+  /* A row's searchable text is normalized once and reused while the row's four
+   * searched fields are unchanged (compared on every use, as candidateNames
+   * does), so an in-place edit or a replaced row is never matched on old text. */
+  const ROW_HAYSTACKS = new WeakMap();
+  function haystackOf(row) {
+    const { name, description, category, presentIn } = row;
+    let cached = ROW_HAYSTACKS.get(row);
+    if (!cached || cached.name !== name || cached.description !== description ||
+        cached.category !== category || cached.presentIn !== presentIn) {
+      cached = { name, description, category, presentIn,
+        text: normalize([name, description, category, presentIn].join(" ")) };
+      ROW_HAYSTACKS.set(row, cached);
+    }
+    return cached.text;
+  }
+  function filterRows(rows, query, options = {}) {
+    const words = wordsOf(query), order = options.order || null;
+    const onlyAttention = options.onlyAttention === true;
+    const count = order ? order.length : rows.length;
+    const result = [];
+    for (let position = 0; position < count; position++) {
+      const row = rows[order ? order[position] : position];
+      if (row === null || typeof row !== "object") continue; // stale or out-of-range order index
+      if (onlyAttention && !row.attention) continue;
+      if (matches(haystackOf(row), words)) result.push(row);
+    }
+    return result;
+  }
+
+  const NAME_PARTS = new WeakMap();
+  function candidateNames(skill) {
+    if (skill === null || typeof skill !== "object") return [skill.name, ...skill.name.split("-")];
+    let cached = NAME_PARTS.get(skill);
+    if (!cached || cached.name !== skill.name) {
+      cached = { name: skill.name, parts: [skill.name, ...skill.name.split("-")] };
+      NAME_PARTS.set(skill, cached);
+    }
+    return cached.parts;
+  }
+
   function closeName(value, skills) {
     const query = normalize(value);
     if (!query || query.length > 100) return null;
     const limit = query.length < 5 ? 1 : query.length < 10 ? 2 : 3;
     let best = limit + 1, guess = null;
     for (const skill of skills) {
-      const candidates = query.includes("-") ? [skill.name] : [skill.name, ...skill.name.split("-")];
+      const candidates = query.includes("-") ? [skill.name] : candidateNames(skill);
       for (const candidate of candidates) {
         if (Math.abs(candidate.length - query.length) >= best) continue;
         const distance = editDistance(query, candidate, best - 1);
@@ -51,20 +91,38 @@
   }
 
   function editDistance(left, right, limit) {
-    let row = Array.from({length: right.length + 1}, (_, n) => n);
-    for (let i = 1; i <= left.length; i++) {
-      const next = [i];
+    const leftLength = left.length, rightLength = right.length;
+    if (Math.abs(leftLength - rightLength) > limit) return limit + 1;
+    if (limit === 0) return left === right ? 0 : 1;
+    let start = 0;
+    while (start < leftLength && start < rightLength && left.charCodeAt(start) === right.charCodeAt(start)) start++;
+    let leftEnd = leftLength, rightEnd = rightLength;
+    while (leftEnd > start && rightEnd > start &&
+      left.charCodeAt(leftEnd - 1) === right.charCodeAt(rightEnd - 1)) { leftEnd--; rightEnd--; }
+    const rows = leftEnd - start, columns = rightEnd - start;
+    if (rows === 0) return columns <= limit ? columns : limit + 1;
+    if (columns === 0) return rows <= limit ? rows : limit + 1;
+    if (rows === 1) {
+      for (let j = 0; j < columns; j++) if (left.charCodeAt(start) === right.charCodeAt(start + j)) return columns - 1;
+      return columns <= limit ? columns : limit + 1;
+    }
+    const row = Array.from({length: columns + 1}, (_, n) => n);
+    for (let i = 1; i <= rows; i++) {
+      let diagonal = row[0];
+      row[0] = i;
       let min = i;
-      for (let n = 1; n <= right.length; n++) {
-        const value = Math.min(row[n] + 1, next[n - 1] + 1,
-          row[n - 1] + (left[i - 1] === right[n - 1] ? 0 : 1));
-        next[n] = value;
-        min = Math.min(min, value);
+      const leftCode = left.charCodeAt(start + i - 1);
+      for (let n = 1; n <= columns; n++) {
+        const above = row[n];
+        const cost = leftCode === right.charCodeAt(start + n - 1) ? 0 : 1;
+        const value = Math.min(above + 1, row[n - 1] + 1, diagonal + cost);
+        row[n] = value;
+        diagonal = above;
+        if (value < min) min = value;
       }
       if (min > limit) return limit + 1;
-      row = next;
     }
-    return row[right.length];
+    return row[columns] <= limit ? row[columns] : limit + 1;
   }
 
   function skillMatch(skill, words, agentName) {
@@ -105,5 +163,5 @@
     return groups.filter((group) => group.items.length);
   }
 
-  jack.palette = { places, search, closeName, wordsOf, matches: (text, words) => matches(normalize(text), words) };
+  jack.palette = { places, search, closeName, wordsOf, filterRows, matches: (text, words) => matches(normalize(text), words) };
 })();

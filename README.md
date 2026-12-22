@@ -31,7 +31,7 @@ Agent names and logos belong to their owners. Sneck is not made or endorsed by t
 
 </div>
 
-> **Names at a glance.** Sneck was called Jackfield until December 2026, and Skills Manager before that. GitHub repository: `udayvarmora07/jackfield` (old `skills-manager` links redirect). The command is `sneck`; `jackfield` and `skills-mgr` still work as aliases. The `skill-control-plane` distribution is available on PyPI (1.0.2); that release installs only the `skills-mgr` command, so use `skills-mgr` in the commands below until the next release ships with `sneck`. The Python import package remains `skillsmgr`. An existing library in `~/.local/share/jackfield` or `~/.local/share/skills-manager` keeps working where it is, and the older `JACKFIELD_*` and `SKILLS_MANAGER_*` variables are still read.
+> **Names at a glance.** Sneck was called Jackfield until December 2026, and Skills Manager before that. The command is `sneck`; `jackfield` and `skills-mgr` still work as aliases. The `skill-control-plane` distribution is available on PyPI; release 1.0.2 installs only `skills-mgr`. The one-command installer creates a `sneck` alias for it; `pipx install` and `pip install` of 1.0.2 give you only `skills-mgr` (check with `skills-mgr --version`). The next release ships all three commands and also keeps an existing library in `~/.local/share/jackfield` working and reads the older `JACKFIELD_*` variables. The Python import package remains `skillsmgr`; `~/.local/share/skills-manager` and `SKILLS_MANAGER_*` keep working.
 
 ---
 
@@ -80,16 +80,14 @@ Sneck inventories copies in supported skill folders. It shows where they differ 
 | **Review before you update** | Updating from a folder or the [skills.sh](https://skills.sh) registry shows a diff, validation and advisory risk findings, then waits for your approval. |
 | **Explain agent behaviour** | `doctor --explain` identifies likely copies from documented discovery rules and flags ambiguous cases. |
 | **Budget context** | `tokens` shows how much of a model's context window your skills take. |
-| **Local web UI** | A full interface on `127.0.0.1`, vendored Vue, no build step, works offline. |
-| **Optional AI checks** | Bring your own key to test whether a skill gets picked, tighten descriptions and get review briefings. Off by default. |
+| **Local web UI** | A full interface on `127.0.0.1`, vendored Vue, nothing to build, works offline. |
+| **Optional AI checks** | Bring your own key to test whether a skill gets picked, tighten descriptions and get review briefings. Off by default. (from the next release) |
 | **Zero dependencies** | Python standard library only. |
 
 ## Install
 
-PyPI installs the latest published version. Run `sneck --version` and
-choose the matching GitHub tag for version-specific documentation. This guide
-also covers features in development on `main`.
-[Release history](https://github.com/udayvarmora07/jackfield/releases)
+PyPI publishes the latest release (1.0.2). This guide also marks features that
+arrive in the next release. [Release history](https://github.com/udayvarmora07/jackfield/releases)
 
 ### One command
 
@@ -105,7 +103,25 @@ Windows (PowerShell):
 powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/udayvarmora07/jackfield/main/install.ps1 | iex"
 ```
 
-The installer uses `uv tool install` if you have [uv](https://docs.astral.sh/uv/), otherwise `pipx install`, otherwise a private virtual environment with a `skills-mgr` link in `~/.local/bin` (Windows: `%LOCALAPPDATA%\skill-control-plane\venv`). With uv you do not need Python already installed. The other install methods require **Python ≥ 3.11**. If `skills-mgr` isn’t on PATH, the installer prints the line to add to your shell configuration. It never touches your skills.
+The installer reuses an existing Sneck installation, otherwise `uv`, `pipx` or
+a private virtual environment under `~/.local/share/skill-control-plane`
+(Windows: `%LOCALAPPDATA%\skill-control-plane`). It creates a `sneck` alias
+beside `skills-mgr` when the installed release does not ship `sneck` yet, and
+never edits your PATH, shell start-up files or skills. If the private method
+finds no Python 3.11 or newer with `venv` and `pip`, it downloads a private
+Python 3.13 (about 20-32 MB, SHA-256 checked) into the same folder.
+
+Then open the app:
+
+```bash
+sneck webui
+```
+
+Check the installed version with `sneck --version`.
+
+If your shell answers "command not found", `~/.local/bin` is not on your PATH.
+Use the full command the installer printed as its next step, or add the
+`export PATH=...` line it printed to your shell's start-up file.
 
 Prefer to read it first? Download [`install.sh`](https://github.com/udayvarmora07/jackfield/blob/main/install.sh) or [`install.ps1`](https://github.com/udayvarmora07/jackfield/blob/main/install.ps1), look at it, then run it.
 
@@ -115,7 +131,7 @@ Prefer to read it first? Download [`install.sh`](https://github.com/udayvarmora0
 | `--version 1.0.2` / `-Version 1.0.2` | Install that release instead of the latest. |
 | `--source` / `-Source` | Install the current `main` branch from GitHub instead of PyPI. |
 | `--from SPEC` / `-From SPEC` | Install from a local checkout, a URL or a wheel. |
-| `--method uv\|pipx\|venv` / `-Method …` | Pick the method instead of the first one available. |
+| `--method uv\|pipx\|venv` / `-Method …` | Pick the method instead of reusing an existing install or the first one available. |
 | `--dry-run` / `-DryRun` | Print the commands, change nothing. |
 | `--uninstall` / `-Uninstall` | Remove what the installer put there. Your skills and the manager's data stay. |
 
@@ -137,11 +153,10 @@ pipx install skill-control-plane   # isolated app environment
 pip install skill-control-plane
 ```
 
-Check it works:
-
-```bash
-sneck --version
-```
+The published 1.0.2 release installs only the `skills-mgr` command; check it
+with `skills-mgr --version`. The one-command installer above also creates a
+`sneck` alias for that release. The next release adds `sneck` and `jackfield`
+to the package itself.
 
 <details>
 <summary><b>Run from source instead</b></summary>
@@ -201,7 +216,7 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 
 ## Core ideas in 60 seconds
 
-1. **The filesystem is the truth.** A skill is a folder holding `SKILL.md`. The manager's library lives at `~/.local/share/sneck/skills/` by default. A SQLite file next to it is only a search index, and `sneck db rebuild` regenerates it at any time.
+1. **The filesystem is the truth.** A skill is a folder holding `SKILL.md`. The manager's library lives under `~/.local/share/skills-manager/skills/` in 1.0.2 and `~/.local/share/sneck/skills/` from the next release. A SQLite file next to it is only a search index, and `sneck db rebuild` regenerates it at any time.
 2. **Scopes are places.** `global` is the manager's own library. Every other scope is an agent's own skill folder, and the tool reads and writes it directly. See [Agent scopes](#agent-scopes).
 3. **Disabled means renamed.** Disabling turns `SKILL.md` into `SKILL.md.disabled` in place, so agents stop loading the skill and nothing is lost.
 4. **Nothing disappears.** `remove` moves a skill to trash, and `restore` brings it back. `--purge` is the only permanent delete.
@@ -218,8 +233,8 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 | `cursor` | `~/.cursor/skills` | Grok Build (formerly Cursor) |
 | `opencode` | `~/.config/opencode/skills` | OpenCode |
 | `gemini` | `~/.gemini/skills` | Gemini CLI, and the Antigravity terminal |
-| `antigravity` | `~/.gemini/config/skills` | Antigravity |
-| `commandcode` | `~/.commandcode/skills` | Command Code |
+| `antigravity` | `~/.gemini/config/skills` | Antigravity (from the next release) |
+| `commandcode` | `~/.commandcode/skills` | Command Code (from the next release) |
 | `agents` | `~/.agents/skills` | Codex, Command Code, OpenCode and other tools that read the shared folder |
 | `all` | every scope above, merged | read-only combined view |
 
@@ -237,12 +252,16 @@ sneck webui --port 9000     # another port
 
 | Page | What you do there |
 |---|---|
-| **Skills** | Browse skills and observed agent copies, then read, edit and review changes. |
-| **Needs attention** | Work through differences and unreadable copies with an explained next step. |
-| **Trash & backups** | Review trash, snapshots, history, backups and imports. |
-| **Advanced** | Find tools for installation, profiles, templates, quality, workspaces, AI assist and settings. |
+| **Overview** | See counts, scopes and a short guide to the first scan. |
+| **Library** | Browse skills and observed agent copies, then read, edit, validate, sync or remove them. |
+| **Profiles** | Review and apply reusable skill profiles. |
+| **Workspaces** | Inspect consumers and projects and their adapter observations. |
+| **Install** | Install via a runner or from the skills.sh registry, with a review step. |
+| **Recovery** | Review trash, source snapshots, history, backups and imports. |
+| **Quality** | Review validity, provenance and size evidence without collapsing it into a score. |
+| **Settings** | Theme, text size and local preferences. |
 
-On a phone, the bottom tab bar opens the same four places.
+The next release groups these into four places: Skills, Needs attention, Trash & backups and Advanced. On a phone they sit in a bottom tab bar.
 
 Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> for the command palette and <kbd>?</kbd> for shortcuts.
 
@@ -325,9 +344,12 @@ sneck restore deploy-staging --snapshot <ID>
 <summary><b>Back up and move to another machine</b></summary>
 
 ```bash
-sneck export --full --dest skills-backup.tar.gz   # skills + trash + templates
+sneck export --full --dest skills-backup.tar.gz   # skills, trash, templates and catalog metadata
 sneck import skills-backup.tar.gz --full          # on the other machine
 ```
+
+A full export holds skills, trash, templates and catalog metadata. It does not
+hold archived skills (`archive/`), edit snapshots or agent folders.
 
 Archives are checked before anything is written: size limits, path traversal, links and a versioned manifest.
 
@@ -386,7 +408,8 @@ Scores are written as files under the data directory. They are advisory and neve
 
 ## AI assist (optional, bring your own key)
 
-AI features are **off until you choose a provider** in the web UI (**Tools → AI assist → Settings**). Supported providers: Anthropic, OpenAI-compatible endpoints (OpenAI, OpenRouter, Gemini's compatibility endpoint) and local models through Ollama or LM Studio.
+AI features arrive in the next release. They are **off until you choose a provider**
+in the web UI (**Tools → AI assist → Settings**). Supported providers: Anthropic, OpenAI-compatible endpoints (OpenAI, OpenRouter, Gemini's compatibility endpoint) and local models through Ollama or LM Studio.
 
 - **Trigger test:** does the agent pick the right skill for a given prompt?
 - **Improve a description:** proposals verified on held-out prompts, applied only through a normal edit.
@@ -397,7 +420,7 @@ Guard rails: environment-variable keys take precedence, and a stored key is neve
 From the CLI or CI (estimate by default; `--run` sends):
 
 ```bash
-sneck ai trigger-test --scope claude-code --saved --json
+sneck ai trigger-test --scope claude-code --saved --json   # from the next release
 ```
 
 Details: [AI CLI/CI contract](https://github.com/udayvarmora07/jackfield/blob/main/docs/42-ai-cli-ci-2026-11-09.md) and [AI features research](https://github.com/udayvarmora07/jackfield/blob/main/docs/39-ai-features-research-and-catalogue-2026-11-09.md).
@@ -410,7 +433,7 @@ It will **not**:
 
 - send telemetry, analytics, crash reports or update checks;
 - run in the background or install a daemon;
-- write an agent's native settings files without a reviewed preview: `native-profile apply` writes the selected project's native skill settings and `picker install` adds one prompt hook to the user settings file, both only after a read-only preview and a matching plan token; outside those reviewed commands, native settings files (Claude Code settings, OpenCode permissions, Codex `config.toml` and similar) are read for display only;
+- write an agent's native settings files without a reviewed preview: from the next release, `native-profile apply` writes the selected project's native skill settings and `picker install` adds one prompt hook to the user settings file, both only after a read-only preview and a matching plan token; outside those reviewed commands, native settings files (Claude Code settings, OpenCode permissions, Codex `config.toml` and similar) are read for display only;
 - pick a winner where an agent's loading order is undocumented;
 - delete a skill outright unless you ask it to purge (removal goes to trash);
 - listen on anything but loopback.
@@ -419,11 +442,11 @@ Network traffic happens **only** in these cases:
 
 | When | Where it goes | What is sent |
 |---|---|---|
-| You browse, search or fetch from the registry | `https://skills.sh` only; other hosts and redirects are refused | The query or skill id, plus `SNECK_REGISTRY_TOKEN` / `VERCEL_OIDC_TOKEN` if you set one |
+| You browse, search or fetch from the registry | `https://skills.sh` only; other hosts and redirects are refused | The query or skill id, plus `SKILLS_MANAGER_REGISTRY_TOKEN` / `VERCEL_OIDC_TOKEN` if you set one (the next release also reads `SNECK_REGISTRY_TOKEN`) |
 | You run a package install (`install SOURCE` without `--dry-run`/`--preview`) | Whatever `npx`/`pnpm`/`yarn`/`bunx skills add` contacts | Decided by that tool, not by this one |
-| You turn on AI assist and run a check | The provider and endpoint you configured | The prompts, skill names and descriptions (and, for some checks, skill bodies) that the check shows you in estimate mode |
-| You opt into the SkillSpector scan (`--external-scan`) | `api.osv.dev`, from SkillSpector | Declared dependency names |
-| You opt into its LLM mode (`--external-scan-llm`) | The LLM provider you configured | Skill file contents, using your own key from the environment |
+| You turn on AI assist and run a check (from the next release) | The provider and endpoint you configured | The prompts, skill names and descriptions (and, for some checks, skill bodies) that the check shows you in estimate mode |
+| You opt into the SkillSpector scan (`--external-scan`) (from the next release) | `api.osv.dev`, from SkillSpector | Declared dependency names |
+| You opt into its LLM mode (`--external-scan-llm`) (from the next release) | The LLM provider you configured | Skill file contents, using your own key from the environment |
 | `tiktoken` is installed (optional) | tiktoken's download host, once, then cached | A request for the `cl100k_base` encoding file |
 
 `webui` also opens your default browser on the local URL. Pass `--no-browser` to skip that.
@@ -445,7 +468,7 @@ Network traffic happens **only** in these cases:
    SQLite index (rebuildable cache, never authoritative)
 ```
 
-- **Data directory:** `$SNECK_DATA` → `$XDG_DATA_HOME` → `~/.local/share`, then `/sneck` (an existing `/jackfield` or pre-rename `/skills-manager` is used in place and never moved; `$JACKFIELD_DATA` and `$SKILLS_MANAGER_DATA` are still read, in that order). It holds `skills/`, `trash/`, `backups/`, `templates/`, `snapshots/` and the index. Unsafe roots (shared or world-writable) are refused. `--data-dir PATH` overrides the location for one command.
+- **Data directory:** in the published 1.0.2 release the manager library lives under `~/.local/share/skills-manager` (`$SKILLS_MANAGER_DATA` overrides the base; `$XDG_DATA_HOME` is honoured). From the next release the base follows `$SNECK_DATA` → `$XDG_DATA_HOME` → `~/.local/share`, then `/sneck` (an existing `/jackfield` or pre-rename `/skills-manager` is used in place and never moved; `$JACKFIELD_DATA` and `$SKILLS_MANAGER_DATA` are still read, in that order). It holds `skills/`, `trash/`, `backups/`, `templates/`, `snapshots/` and the index. Unsafe roots (shared or world-writable) are refused. `--data-dir PATH` overrides the location for one command.
 - **Locking:** a CLI process and a web UI process on the same data directory exclude each other through advisory file locks.
 - **Safety:** every skill name is validated before it becomes a path, and every path is checked to stay inside its root. Uploads and archives are size-bounded. Skill text is escaped everywhere it is displayed.
 
@@ -456,12 +479,12 @@ Deeper reading: [architecture](https://github.com/udayvarmora07/jackfield/blob/m
 <details>
 <summary><b>"unsafe data root: … is writable by another user"</b></summary>
 
-The data root (the base folder: `$SNECK_DATA`, or `~/.local/share`
-by default) must not be writable by other users. Run the exact command the
-message prints, for example:
+The data root (the base folder: `$SKILLS_MANAGER_DATA`, `$XDG_DATA_HOME`, or
+`~/.local/share` in 1.0.2) must not be writable by other users. Run the exact
+command the message prints, for example:
 
 ```bash
-chmod 700 ~/.local/share
+chmod 700 ~/.local/share/skills-manager
 ```
 
 </details>
@@ -544,7 +567,7 @@ The project holds a few deliberate constraints, and changes to them need maintai
 1. The filesystem stays the source of truth.
 2. The SQLite schema stays unchanged.
 3. The CLI stays stdlib-only.
-4. The web UI keeps a stdlib backend, no build step, no new runtime dependencies and a loopback bind.
+4. The web UI keeps a stdlib backend, no build step for users, no new runtime dependencies and a loopback bind.
 5. No new CLI commands or Store methods without approval. Propose them in an [issue](https://github.com/udayvarmora07/jackfield/issues) or a draft PR first.
 
 ## Security

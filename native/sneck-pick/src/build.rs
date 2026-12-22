@@ -14,9 +14,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::Deadline;
 use crate::frontmatter;
 use crate::index::{
-    FileStamp, Hash64, IndexFile, KIND_DISABLED, KIND_ENABLED, KIND_MIRROR, KIND_SKIPPED,
-    MAX_ENTRIES, MAX_PAYLOAD, NewEntry, build_file, build_file_and_index, stamp_from, stamp_of,
-    valid_skill_name,
+    EntrySource, FileStamp, Hash64, IncrementalEntry, IndexFile, KIND_DISABLED, KIND_ENABLED,
+    KIND_MIRROR, KIND_SKIPPED, MAX_ENTRIES, MAX_PAYLOAD, build_file_and_index_incremental,
+    build_file_and_index_incremental_with_save_deadline, stamp_from, stamp_of, valid_skill_name,
 };
 use crate::roots;
 use crate::settings;
@@ -60,6 +60,105 @@ fn meta_stamp(path: &Path) -> (Option<FileStamp>, bool) {
     }
 }
 
+/// Minimum sorted folder entries before the freshness stat scan is
+/// fanned out across worker threads. Small libraries stay sequential so
+/// the thread spawn cost is never paid for a handful of stats.
+const STAT_PARALLEL_MIN_FOLDERS: usize = 256;
+/// Maximum worker threads for the parallel freshness stat scan
+/// (`available_parallelism` caps this further).
+const STAT_MAX_WORKERS: usize = 4;
+
+/// Facts the freshness scan collects for one directory entry before the
+/// sequential claim/deadline pass decides whether it becomes a skill.
+struct FolderFacts {
+    is_dir: bool,
+    doc_path: PathBuf,
+    doc_stamp: Option<FileStamp>,
+    doc_is_file: bool,
+    disabled_stamp: Option<FileStamp>,
+    aux_stamp: FileStamp,
+}
+
+fn stat_folder(dir_path: &Path, known_is_dir: Option<bool>, agent: &str) -> FolderFacts {
+    let is_dir = known_is_dir.unwrap_or_else(|| dir_path.is_dir());
+    if !is_dir {
+        return FolderFacts {
+            is_dir: false,
+            doc_path: PathBuf::new(),
+            doc_stamp: None,
+            doc_is_file: false,
+            disabled_stamp: None,
+            aux_stamp: FileStamp::ZERO,
+        };
+    }
+    let doc_path = dir_path.join("SKILL.md");
+    let (doc_stamp, doc_is_file) = meta_stamp(&doc_path);
+    // The disabled file only matters when SKILL.md is absent (renaming
+    // SKILL.md to SKILL.md.disabled surfaces then); statting it for
+    // every enabled skill would double the per-prompt stat count for no
+    // decision difference.
+    let disabled_stamp = if doc_stamp.is_none() {
+        stamp_of(&dir_path.join("SKILL.md.disabled"))
+    } else {
+        None
+    };
+    let aux_stamp = if agent == "codex" && (doc_stamp.is_some() || disabled_stamp.is_some()) {
+        settings::openai_stamp(dir_path).unwrap_or(FileStamp::ZERO)
+    } else {
+        FileStamp::ZERO
+    };
+    FolderFacts {
+        is_dir: true,
+        doc_path,
+        doc_stamp,
+        doc_is_file,
+        disabled_stamp,
+        aux_stamp,
+    }
+}
+
+/// Prefetches folder facts on up to `workers` scoped threads. Each worker
+/// checks the deadline before each folder and leaves the remaining slots
+/// empty on expiry; returning `None` means spawning failed and the caller
+/// must use the sequential pass.
+fn stat_folders_parallel(
+    collected: &[(usize, String, PathBuf, Option<bool>)],
+    agent: &str,
+    deadline: Option<Deadline>,
+    workers: usize,
+) -> Option<Vec<Option<FolderFacts>>> {
+    if collected.len() < 2 || workers < 2 {
+        return None;
+    }
+    let chunk_size = collected.len().div_ceil(workers).max(1);
+    let mut facts: Vec<Option<FolderFacts>> = Vec::with_capacity(collected.len());
+    facts.resize_with(collected.len(), || None);
+    let spawned = std::thread::scope(|scope| {
+        for (chunk_index, (items, slots)) in collected
+            .chunks(chunk_size)
+            .zip(facts.chunks_mut(chunk_size))
+            .enumerate()
+        {
+            let result = std::thread::Builder::new()
+                .name(format!("sneck-pick-stat-{chunk_index}"))
+                .spawn_scoped(scope, move || {
+                    for (item, slot) in items.iter().zip(slots.iter_mut()) {
+                        if deadline.is_some_and(|d| d.expired()) {
+                            break;
+                        }
+                        let (_, _, dir_path, known_is_dir) = item;
+                        *slot = Some(stat_folder(dir_path, *known_is_dir, agent));
+                    }
+                });
+            if result.is_err() {
+                return false;
+            }
+        }
+        true
+    });
+    spawned.then_some(facts)
+}
+
 /// Enumerates skill folders from `folders` (roots in order). A folder
 /// name is claimed only once the folder yields a document
 /// (`SKILL.md` or `SKILL.md.disabled`), so an empty folder or a plain
@@ -78,6 +177,19 @@ pub fn enumerate(
     folders: &[PathBuf],
     agent: &str,
     deadline: Option<Deadline>,
+) -> Option<(Vec<EnumeratedSkill>, bool, bool)> {
+    enumerate_with_workers(folders, agent, deadline, None)
+}
+
+/// Shared implementation of [`enumerate`]. `forced_workers` is only used
+/// by unit tests to compare the prefetch and sequential paths on small
+/// trees; production passes `None` and respects
+/// [`STAT_PARALLEL_MIN_FOLDERS`] / [`STAT_MAX_WORKERS`].
+fn enumerate_with_workers(
+    folders: &[PathBuf],
+    agent: &str,
+    deadline: Option<Deadline>,
+    forced_workers: Option<usize>,
 ) -> Option<(Vec<EnumeratedSkill>, bool, bool)> {
     if deadline.is_some_and(|d| d.expired()) {
         return None;
@@ -114,36 +226,65 @@ pub fn enumerate(
         }
     }
     collected.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let workers = match forced_workers {
+        Some(n) => n,
+        None if collected.len() >= STAT_PARALLEL_MIN_FOLDERS => {
+            std::thread::available_parallelism()
+                .map_or(1, std::num::NonZeroUsize::get)
+                .min(STAT_MAX_WORKERS)
+        }
+        None => 1,
+    };
+    let prefetched = if workers >= 2 {
+        stat_folders_parallel(&collected, agent, deadline, workers)
+    } else {
+        None
+    };
+    Some(finish_enumerate(collected, prefetched, agent, deadline))
+}
+
+/// The sequential claim, deadline and over-limit pass over collected
+/// folders, consuming prefetched facts when present or stat-ing each
+/// folder on the calling thread otherwise.
+fn finish_enumerate(
+    collected: Vec<(usize, String, PathBuf, Option<bool>)>,
+    mut prefetched: Option<Vec<Option<FolderFacts>>>,
+    agent: &str,
+    deadline: Option<Deadline>,
+) -> (Vec<EnumeratedSkill>, bool, bool) {
     // Claims are root-qualified: the same folder name in two roots
     // (e.g. `.agents/skills/x` and `.codex/skills/x`) is two folders
     // and both survive enumeration (item 4); the duplicate-identity
     // rule in the builder decides what that means for suggestions.
-    let mut claimed: HashSet<(usize, String)> = HashSet::new();
+    let mut claimed = HashSet::new();
     let mut complete = true;
     let mut over_limit = false;
     let mut out: Vec<EnumeratedSkill> = Vec::with_capacity(collected.len());
-    for (root_index, name, dir_path, known_is_dir) in collected {
+    for (pos, (root_index, name, dir_path, known_is_dir)) in collected.into_iter().enumerate() {
         if deadline.is_some_and(|d| d.expired()) {
             complete = false;
             break;
         }
-        // file_type from readdir avoids a stat per folder on most
-        // filesystems; symlinks/unknown fall back to is_dir().
-        let is_dir = known_is_dir.unwrap_or_else(|| dir_path.is_dir());
-        if !is_dir {
+        let facts = if let Some(slots) = prefetched.as_mut() {
+            // A missing prefetched slot means the worker stopped at the
+            // deadline: behave exactly like a deadline hit in this loop.
+            match slots[pos].take() {
+                Some(facts) => facts,
+                None => {
+                    complete = false;
+                    break;
+                }
+            }
+        } else {
+            stat_folder(&dir_path, known_is_dir, agent)
+        };
+        if !facts.is_dir {
             continue;
         }
-        let doc_path = dir_path.join("SKILL.md");
-        let (doc_stamp, doc_is_file) = meta_stamp(&doc_path);
-        // The disabled file only matters when SKILL.md is absent
-        // (renaming SKILL.md to SKILL.md.disabled surfaces then);
-        // statting it for every enabled skill would double the
-        // per-prompt stat count for no decision difference.
-        let disabled_stamp = if doc_stamp.is_none() {
-            stamp_of(&dir_path.join("SKILL.md.disabled"))
-        } else {
-            None
-        };
+        let doc_path = facts.doc_path;
+        let doc_stamp = facts.doc_stamp;
+        let doc_is_file = facts.doc_is_file;
+        let disabled_stamp = facts.disabled_stamp;
         // Claim the (root, folder name) only now that the folder
         // yielded a document (or a disabled document); earlier
         // roots' empty folders and plain files never claim.
@@ -153,11 +294,7 @@ pub fn enumerate(
         if !claimed.insert((root_index, name.clone())) {
             continue;
         }
-        let aux_stamp = if agent == "codex" {
-            settings::openai_stamp(&dir_path).unwrap_or(FileStamp::ZERO)
-        } else {
-            FileStamp::ZERO
-        };
+        let aux_stamp = facts.aux_stamp;
         let is_over = claimed.len() > SKILL_LIMIT;
         out.push(EnumeratedSkill {
             root_index,
@@ -177,7 +314,7 @@ pub fn enumerate(
             break;
         }
     }
-    Some((out, complete, over_limit))
+    (out, complete, over_limit)
 }
 
 /// One enabled entry verified against the live filesystem this
@@ -203,6 +340,32 @@ pub struct BuildOutcome {
     pub verified: Vec<VerifiedSkill>,
 }
 
+#[derive(Clone)]
+enum OwnedPayload {
+    V2(Vec<u8>),
+    Parts {
+        parts: Box<crate::semantic::SkillParts>,
+        canonical_len: usize,
+    },
+    ReusedCompact {
+        prev_index: usize,
+        canonical_len: usize,
+        compact_len: usize,
+        row_term_count: usize,
+    },
+}
+
+impl OwnedPayload {
+    fn canonical_len(&self) -> usize {
+        match self {
+            OwnedPayload::V2(bytes) => bytes.len(),
+            OwnedPayload::Parts { canonical_len, .. } => *canonical_len,
+            OwnedPayload::ReusedCompact { canonical_len, .. } => *canonical_len,
+        }
+    }
+}
+
+#[derive(Clone)]
 struct OwnedEntry {
     name: String,
     dir_name: String,
@@ -210,7 +373,7 @@ struct OwnedEntry {
     stamp: FileStamp,
     aux_stamp: FileStamp,
     content_hash: u64,
-    payload: Vec<u8>,
+    payload: OwnedPayload,
     enum_index: usize,
     root_index: usize,
 }
@@ -299,7 +462,7 @@ fn kind2_entry(
         stamp,
         aux_stamp: enumerated.aux_stamp,
         content_hash,
-        payload: Vec::new(),
+        payload: OwnedPayload::V2(Vec::new()),
         enum_index,
         root_index: enumerated.root_index,
     }
@@ -381,21 +544,125 @@ fn build_enabled_entry(
     if !valid_skill_name(&identity) {
         return Some(skipped(identity));
     }
-    let entry = crate::semantic::build_skill(model, &identity, description, &parsed.body);
+    let entry = crate::semantic::build_skill_parts(model, &identity, description, &parsed.body);
     match entry {
-        Ok(entry) if entry.len() <= MAX_PAYLOAD => Some(OwnedEntry {
-            name: identity,
-            dir_name: enumerated.dir_name.clone(),
-            kind: KIND_ENABLED,
-            stamp,
-            aux_stamp: enumerated.aux_stamp,
-            content_hash: streamed.hash,
-            payload: entry.as_bytes().to_vec(),
-            enum_index,
-            root_index: enumerated.root_index,
-        }),
+        Ok(parts) => {
+            let Some(canonical_len) = parts.canonical_len() else {
+                return Some(skipped(identity));
+            };
+            if canonical_len > MAX_PAYLOAD {
+                return Some(skipped(identity));
+            }
+            Some(OwnedEntry {
+                name: identity,
+                dir_name: enumerated.dir_name.clone(),
+                kind: KIND_ENABLED,
+                stamp,
+                aux_stamp: enumerated.aux_stamp,
+                content_hash: streamed.hash,
+                payload: OwnedPayload::Parts {
+                    parts: Box::new(parts),
+                    canonical_len,
+                },
+                enum_index,
+                root_index: enumerated.root_index,
+            })
+        }
         _ => Some(skipped(identity)),
     }
+}
+
+fn build_dirty_enabled_entry(
+    item: &EnumeratedSkill,
+    agent: &str,
+    model: &crate::semantic::Model<'_>,
+    enum_index: usize,
+    present_stamp: FileStamp,
+    prefetched: Option<StreamedRead>,
+    deadline: Option<Deadline>,
+) -> (Option<OwnedEntry>, u64) {
+    let skipped = || kind2_entry(item.dir_name.clone(), item, present_stamp, 0, enum_index);
+    if item.doc_is_file && symlink_escapes(&item.dir_path, &item.doc_path) {
+        return (Some(skipped()), 0);
+    }
+    let (streamed, bytes_read) = if let Some(streamed) = prefetched {
+        (streamed, 0)
+    } else {
+        if !item.doc_is_file {
+            return (Some(skipped()), 0);
+        }
+        match read_streaming(&item.doc_path, deadline, MAX_SKILL_BYTES) {
+            Ok(streamed) => {
+                let len = streamed.total_len;
+                (streamed, len)
+            }
+            // An unreadable entry must not keep the whole index incomplete.
+            Err(StreamFail::Permanent) => return (Some(skipped()), 0),
+            Err(StreamFail::Deadline) => return (None, 0),
+        }
+    };
+    let Some(owned) = build_enabled_entry(item, agent, model, &streamed, enum_index) else {
+        return (None, bytes_read);
+    };
+    if stamp_of(&item.doc_path) != Some(present_stamp) {
+        return (None, bytes_read);
+    }
+    (Some(owned), bytes_read)
+}
+
+/// Precompute independent entries only for a cold build without a deadline.
+/// Each worker writes a disjoint slice; the caller still assembles the index
+/// in enumeration order. If a worker cannot start, use the sequential path.
+fn parallel_cold_entries(
+    enumerated: &[EnumeratedSkill],
+    agent: &str,
+    model: &crate::semantic::Model<'_>,
+) -> Option<Vec<Option<OwnedEntry>>> {
+    const MIN_ENABLED: usize = 8;
+    const MAX_WORKERS: usize = 4;
+    let workers = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(MAX_WORKERS);
+    let enabled = enumerated
+        .iter()
+        .filter(|item| item.doc_stamp.is_some())
+        .take(MIN_ENABLED)
+        .count();
+    if workers < 2 || enabled < MIN_ENABLED {
+        return None;
+    }
+    let chunk_size = enumerated.len().div_ceil(workers);
+    let mut entries = Vec::with_capacity(enumerated.len());
+    entries.resize_with(enumerated.len(), || None);
+    let spawned = std::thread::scope(|scope| {
+        for (chunk, (skills, slots)) in enumerated
+            .chunks(chunk_size)
+            .zip(entries.chunks_mut(chunk_size))
+            .enumerate()
+        {
+            let result = std::thread::Builder::new().spawn_scoped(scope, move || {
+                for (offset, (item, slot)) in skills.iter().zip(slots).enumerate() {
+                    if let Some(stamp) = item.doc_stamp {
+                        *slot = build_dirty_enabled_entry(
+                            item,
+                            agent,
+                            model,
+                            chunk * chunk_size + offset,
+                            stamp,
+                            None,
+                            None,
+                        )
+                        .0;
+                    }
+                }
+            });
+            if result.is_err() {
+                return false;
+            }
+        }
+        true
+    });
+    spawned.then_some(entries)
 }
 
 /// True when `doc` is a symlink whose real target leaves `skill_dir`
@@ -434,6 +701,18 @@ pub fn save_reserve_for(bytes: usize, throughput_bps: f64) -> std::time::Duratio
         + std::time::Duration::from_millis(SAVE_MARGIN_MS)
 }
 
+/// Assumed writer encoding throughput (bytes/second) when reserving
+/// time for the writer before the save deadline. No fixed margin is
+/// added: the save reserve already carries [`SAVE_MARGIN_MS`], and a
+/// writer that overruns this sub-deadline banks its encoded prefix.
+const WRITER_THROUGHPUT_DEFAULT_BPS: f64 = 96.0 * 1024.0 * 1024.0;
+
+#[must_use]
+#[allow(clippy::cast_precision_loss)]
+fn writer_reserve_for(bytes: usize) -> std::time::Duration {
+    std::time::Duration::from_secs_f64(bytes as f64 / WRITER_THROUGHPUT_DEFAULT_BPS)
+}
+
 /// Throughput estimate from storage bytes read so far this prompt:
 /// this pass's streamed reads plus the previous index bytes read
 /// while loading it, over elapsed pass time plus the nominal load
@@ -451,19 +730,208 @@ fn measured_throughput(read_bytes: u64, elapsed: std::time::Duration) -> f64 {
         .clamp(SAVE_THROUGHPUT_MIN_BPS, SAVE_THROUGHPUT_MAX_BPS)
 }
 
-/// Approximate serialized size of the assembled entries (header +
-/// trailer + per-entry overhead + payloads), for the save reserve.
-fn estimated_bytes(assembled: &[OwnedEntry]) -> usize {
-    // Per-entry serialized overhead: 2 + 2 + 1 + 48 + 48 + 8 + 4.
-    let mut total: usize = crate::index::HEADER_LEN + 8;
-    for entry in assembled {
-        total = total
-            .saturating_add(entry.name.len())
-            .saturating_add(entry.dir_name.len())
-            .saturating_add(113)
-            .saturating_add(entry.payload.len());
+/// Throughput estimate for the current pass, including the nominal
+/// load time of the previous index as a prior.
+#[allow(clippy::cast_precision_loss)]
+fn pass_throughput(read_bytes: u64, elapsed: std::time::Duration, prior_bytes: u64) -> f64 {
+    measured_throughput(
+        read_bytes,
+        elapsed
+            + std::time::Duration::from_secs_f64(prior_bytes as f64 / SAVE_THROUGHPUT_DEFAULT_BPS),
+    )
+}
+
+/// Incremental save-size upper-bound tracker for the save reserve.
+/// Counts metadata, exact reused row bytes, upper-bound new-term
+/// record bytes deduplicated from freshly built payload term lists,
+/// previous dictionary-record bytes copied by an incremental save,
+/// and the full old+new permutation, using wide IDs unless a <=65,536
+/// distinct-term bound is proven.
+struct SaveEstimate<'a> {
+    previous: Option<&'a IndexFile>,
+    meta_bytes: usize,
+    reused_row_bytes: usize,
+    reused_row_term_count: usize,
+    v2_fixed_row_bytes: usize,
+    v2_term_occurrences: usize,
+    v2_terms: std::collections::HashSet<Box<[u8]>>,
+    v2_term_record_bytes: usize,
+}
+
+impl<'a> SaveEstimate<'a> {
+    fn new(previous: Option<&'a IndexFile>) -> SaveEstimate<'a> {
+        SaveEstimate {
+            previous,
+            meta_bytes: 0,
+            reused_row_bytes: 0,
+            reused_row_term_count: 0,
+            v2_fixed_row_bytes: 0,
+            v2_term_occurrences: 0,
+            v2_terms: std::collections::HashSet::new(),
+            v2_term_record_bytes: 0,
+        }
     }
-    total
+
+    fn add_term(&mut self, raw: &[u8]) {
+        if self.v2_terms.contains(raw) {
+            return;
+        }
+        if self.v2_terms.insert(raw.to_vec().into_boxed_slice()) {
+            self.v2_term_record_bytes = self
+                .v2_term_record_bytes
+                .saturating_add(4)
+                .saturating_add(raw.len());
+        }
+    }
+
+    fn add_v2_payload(&mut self, payload: &[u8]) {
+        let Some(header) = payload.get(..8) else {
+            self.v2_term_record_bytes = self.v2_term_record_bytes.saturating_add(payload.len());
+            return;
+        };
+        let count = usize::try_from(u32::from_le_bytes([
+            header[4], header[5], header[6], header[7],
+        ]))
+        .unwrap_or(usize::MAX);
+        let mut pos = 8usize;
+        for _ in 0..count {
+            let Some(len_start) = pos.checked_add(4) else {
+                self.v2_term_record_bytes = self.v2_term_record_bytes.saturating_add(payload.len());
+                return;
+            };
+            let Some(len_raw) = payload.get(pos..len_start) else {
+                self.v2_term_record_bytes = self.v2_term_record_bytes.saturating_add(payload.len());
+                return;
+            };
+            let len = usize::try_from(u32::from_le_bytes([
+                len_raw[0], len_raw[1], len_raw[2], len_raw[3],
+            ]))
+            .unwrap_or(usize::MAX);
+            let Some(end) = len_start.checked_add(len) else {
+                self.v2_term_record_bytes = self.v2_term_record_bytes.saturating_add(payload.len());
+                return;
+            };
+            let Some(term) = payload.get(len_start..end) else {
+                self.v2_term_record_bytes = self.v2_term_record_bytes.saturating_add(payload.len());
+                return;
+            };
+            self.add_term(term);
+            let Some(next) = end.checked_add(6) else {
+                self.v2_term_record_bytes = self.v2_term_record_bytes.saturating_add(payload.len());
+                return;
+            };
+            pos = next;
+        }
+    }
+
+    fn add(&mut self, entry: &OwnedEntry) -> bool {
+        self.meta_bytes = self
+            .meta_bytes
+            .saturating_add(113)
+            .saturating_add(entry.name.len())
+            .saturating_add(entry.dir_name.len());
+        match &entry.payload {
+            OwnedPayload::V2(payload) if entry.kind == KIND_ENABLED => {
+                if let Some(header) = payload.get(..8) {
+                    let dim = usize::try_from(u32::from_le_bytes([
+                        header[0], header[1], header[2], header[3],
+                    ]))
+                    .unwrap_or(usize::MAX);
+                    let count = usize::try_from(u32::from_le_bytes([
+                        header[4], header[5], header[6], header[7],
+                    ]))
+                    .unwrap_or(usize::MAX);
+                    self.v2_fixed_row_bytes = self
+                        .v2_fixed_row_bytes
+                        .saturating_add(12)
+                        .saturating_add(dim)
+                        .saturating_add(count.saturating_mul(6));
+                    self.v2_term_occurrences = self.v2_term_occurrences.saturating_add(count);
+                } else {
+                    self.v2_term_record_bytes =
+                        self.v2_term_record_bytes.saturating_add(payload.len());
+                }
+                self.add_v2_payload(payload);
+            }
+            OwnedPayload::V2(_) => {}
+            OwnedPayload::Parts { parts, .. } if entry.kind == KIND_ENABLED => {
+                self.v2_fixed_row_bytes = self
+                    .v2_fixed_row_bytes
+                    .saturating_add(12)
+                    .saturating_add(parts.dim)
+                    .saturating_add(parts.term_count().saturating_mul(6));
+                self.v2_term_occurrences =
+                    self.v2_term_occurrences.saturating_add(parts.term_count());
+                for term in parts.iter_terms() {
+                    let Some((term, _)) = term else {
+                        return false;
+                    };
+                    self.add_term(term);
+                }
+            }
+            OwnedPayload::Parts { .. } => {}
+            OwnedPayload::ReusedCompact {
+                compact_len,
+                row_term_count,
+                ..
+            } => {
+                self.reused_row_bytes = self.reused_row_bytes.saturating_add(*compact_len);
+                self.reused_row_term_count =
+                    self.reused_row_term_count.saturating_add(*row_term_count);
+            }
+        }
+        true
+    }
+
+    fn finish(&self) -> usize {
+        let base_compact = self.previous.filter(|p| p.is_compact());
+        let base_terms = base_compact.map_or(0, IndexFile::dictionary_term_count);
+        let base_width = base_compact.map_or(0, IndexFile::term_id_width);
+        let base_dict_bytes = base_compact.map_or(0, IndexFile::dictionary_records_len);
+        let new_terms = self.v2_terms.len();
+        let distinct_upper = base_terms.saturating_add(new_terms);
+        // Wide IDs unless <=65,536 distinct terms is proven: an
+        // existing wide dictionary stays wide; a narrow dictionary
+        // stays narrow only when old + new distinct terms fit.
+        let width = if base_width == crate::index::TERM_ID_WIDTH_WIDE || distinct_upper > 65_536 {
+            crate::index::TERM_ID_WIDTH_WIDE
+        } else {
+            crate::index::TERM_ID_WIDTH_NARROW
+        };
+        // A width switch re-encodes reused rows widened.
+        let reused_wide_adjust = if width > base_width {
+            self.reused_row_term_count
+                .saturating_mul(width.saturating_sub(base_width))
+        } else {
+            0
+        };
+        let rows = self
+            .reused_row_bytes
+            .saturating_add(reused_wide_adjust)
+            .saturating_add(self.v2_fixed_row_bytes)
+            .saturating_add(self.v2_term_occurrences.saturating_mul(width));
+        let perm_bytes = distinct_upper.saturating_mul(width);
+        let dict_bytes = base_dict_bytes.saturating_add(self.v2_term_record_bytes);
+        crate::index::HEADER_LEN
+            .saturating_add(8)
+            .saturating_add(crate::index::DICT_PREFIX_LEN)
+            .saturating_add(self.meta_bytes)
+            .saturating_add(rows)
+            .saturating_add(dict_bytes)
+            .saturating_add(perm_bytes)
+            .min(crate::index::MAX_INDEX_BYTES)
+    }
+}
+
+#[cfg(test)]
+fn estimated_bytes(assembled: &[OwnedEntry], previous: Option<&IndexFile>) -> usize {
+    let mut estimate = SaveEstimate::new(previous);
+    for entry in assembled {
+        if !estimate.add(entry) {
+            return usize::MAX;
+        }
+    }
+    estimate.finish()
 }
 
 /// Exact serialized size (header + trailer + per-entry fields +
@@ -475,7 +943,7 @@ fn exact_total_bytes(assembled: &[OwnedEntry]) -> Option<usize> {
             .checked_add(entry.name.len())?
             .checked_add(entry.dir_name.len())?
             .checked_add(113)?
-            .checked_add(entry.payload.len())?;
+            .checked_add(entry.payload.canonical_len())?;
     }
     Some(total)
 }
@@ -671,6 +1139,7 @@ fn build_partial_enumerated_with_cap(
     max_bytes: usize,
 ) -> Result<BuildOutcome, BuildFail> {
     let model = crate::semantic::Model::embedded().ok_or(BuildFail::Failed)?;
+    let full_rebuild = soft_deadline.is_none() && save_deadline.is_none();
     // Previous entries by folder name: a name may appear once per
     // root, so keep every candidate and match by stamp below.
     let mut prev_by_dir: std::collections::HashMap<&str, Vec<(usize, &crate::index::EntryMeta)>> =
@@ -687,6 +1156,7 @@ fn build_partial_enumerated_with_cap(
     let mut used_prev: std::collections::HashSet<usize> = std::collections::HashSet::new();
 
     let mut assembled: Vec<OwnedEntry> = Vec::new();
+    let mut reserve_estimate = SaveEstimate::new(previous);
     let mut incomplete = !scan_complete;
     // Save-reserve bookkeeping (item 2): bytes streamed this pass
     // and the pass start, for the throughput estimate.
@@ -697,6 +1167,12 @@ fn build_partial_enumerated_with_cap(
     let prior_bytes: u64 = previous.map_or(0, |p| p.as_bytes().len() as u64);
     let mut read_bytes: u64 = prior_bytes;
     let mut dirty_count: usize = 0;
+    let mut cold_entries =
+        if soft_deadline.is_none() && save_deadline.is_none() && previous.is_none() {
+            parallel_cold_entries(enumerated, agent, model)
+        } else {
+            None
+        };
 
     for (enum_index, item) in enumerated.iter().enumerate() {
         let (present_kind, present_stamp) = if let Some(stamp) = item.doc_stamp {
@@ -712,11 +1188,15 @@ fn build_partial_enumerated_with_cap(
         let prev_match = prev_by_dir
             .get(item.dir_name.as_str())
             .and_then(|candidates| {
-                find_unused(candidates, &used_prev, |e| {
-                    e.stamp == present_stamp
-                        && e.aux_stamp == item.aux_stamp
-                        && e.kind == present_kind
-                })
+                find_unused(
+                    candidates,
+                    |i| used_prev.contains(&i),
+                    |e| {
+                        e.stamp == present_stamp
+                            && e.aux_stamp == item.aux_stamp
+                            && e.kind == present_kind
+                    },
+                )
             });
         if let Some((prev_idx, _)) = prev_match {
             used_prev.insert(prev_idx);
@@ -748,19 +1228,40 @@ fn build_partial_enumerated_with_cap(
             }
             if clean_reuse
                 && let Some(prev) = previous
-                && let Some(payload) = prev.payload(prev_idx)
+                && let Some(payload) =
+                    if prev.is_compact() && !full_rebuild && prev_entry.kind == KIND_ENABLED {
+                        prev.decoded_payload_len(prev_idx)
+                            .and_then(|canonical_len| {
+                                prev.stored_payload_len(prev_idx).and_then(|compact_len| {
+                                    prev.stored_row_term_count(prev_idx).map(|row_term_count| {
+                                        OwnedPayload::ReusedCompact {
+                                            prev_index: prev_idx,
+                                            canonical_len,
+                                            compact_len,
+                                            row_term_count,
+                                        }
+                                    })
+                                })
+                            })
+                    } else {
+                        prev.payload_owned(prev_idx).map(OwnedPayload::V2)
+                    }
             {
-                assembled.push(OwnedEntry {
+                let owned = OwnedEntry {
                     name: prev_entry.name.clone(),
                     dir_name: item.dir_name.clone(),
                     kind: prev_entry.kind,
                     stamp: prev_entry.stamp,
                     aux_stamp: prev_entry.aux_stamp,
                     content_hash: prev_entry.content_hash,
-                    payload: payload.to_vec(),
+                    payload,
                     enum_index,
                     root_index: item.root_index,
-                });
+                };
+                if save_deadline.is_some() && !reserve_estimate.add(&owned) {
+                    return Err(BuildFail::Failed);
+                }
+                assembled.push(owned);
                 continue;
             }
         }
@@ -771,17 +1272,21 @@ fn build_partial_enumerated_with_cap(
             continue;
         }
         if present_kind == KIND_DISABLED {
-            assembled.push(OwnedEntry {
+            let owned = OwnedEntry {
                 name: item.dir_name.clone(),
                 dir_name: item.dir_name.clone(),
                 kind: KIND_DISABLED,
                 stamp: present_stamp,
                 aux_stamp: item.aux_stamp,
                 content_hash: 0,
-                payload: Vec::new(),
+                payload: OwnedPayload::V2(Vec::new()),
                 enum_index,
                 root_index: item.root_index,
-            });
+            };
+            if save_deadline.is_some() && !reserve_estimate.add(&owned) {
+                return Err(BuildFail::Failed);
+            }
+            assembled.push(owned);
             continue;
         }
         // Save-time reserve (item 2): before building another
@@ -795,83 +1300,41 @@ fn build_partial_enumerated_with_cap(
         dirty_count += 1;
         if dirty_count % 16 == 1
             && let Some(save_deadline) = save_deadline
-            && save_reserve_for(
-                estimated_bytes(&assembled),
-                measured_throughput(
-                    read_bytes,
-                    pass_start.elapsed()
-                        + std::time::Duration::from_secs_f64(
-                            #[allow(clippy::cast_precision_loss)]
-                            {
-                                prior_bytes as f64 / SAVE_THROUGHPUT_DEFAULT_BPS
-                            },
-                        ),
-                ),
-            ) >= save_deadline.remaining()
         {
-            incomplete = true;
-            break;
+            let estimate_bytes = reserve_estimate.finish();
+            let reserve = save_reserve_for(
+                estimate_bytes,
+                pass_throughput(read_bytes, pass_start.elapsed(), prior_bytes),
+            )
+            .saturating_add(writer_reserve_for(estimate_bytes));
+            if reserve >= save_deadline.remaining() {
+                incomplete = true;
+                break;
+            }
         }
-        // Enabled: obtain streamed bytes/hash. A symlinked document
-        // whose real target leaves the skill folder is never read:
-        // it is stored as a skipped entry instead.
-        if item.doc_is_file && symlink_escapes(&item.dir_path, &item.doc_path) {
-            assembled.push(kind2_entry(
-                item.dir_name.clone(),
-                item,
-                present_stamp,
-                0,
-                enum_index,
-            ));
-            continue;
-        }
-        let streamed = if let Some(s) = prefetched {
-            s
+        let (owned, bytes_read) = if let Some(entries) = cold_entries.as_mut() {
+            (entries[enum_index].take(), 0)
         } else {
-            if !item.doc_is_file {
-                assembled.push(kind2_entry(
-                    item.dir_name.clone(),
-                    item,
-                    present_stamp,
-                    0,
-                    enum_index,
-                ));
-                continue;
-            }
-            match read_streaming(&item.doc_path, soft_deadline, MAX_SKILL_BYTES) {
-                Ok(s) => {
-                    read_bytes += s.total_len;
-                    s
-                }
-                // Permanent read error (unreadable, vanished, not a
-                // regular file): store a skipped entry so this one
-                // file cannot keep the whole index incomplete.
-                Err(StreamFail::Permanent) => {
-                    assembled.push(kind2_entry(
-                        item.dir_name.clone(),
-                        item,
-                        present_stamp,
-                        0,
-                        enum_index,
-                    ));
-                    continue;
-                }
-                Err(StreamFail::Deadline) => {
-                    incomplete = true;
-                    continue;
-                }
-            }
+            build_dirty_enabled_entry(
+                item,
+                agent,
+                model,
+                enum_index,
+                present_stamp,
+                prefetched,
+                soft_deadline,
+            )
         };
-        let Some(owned) = build_enabled_entry(item, agent, model, &streamed, enum_index) else {
-            incomplete = true;
-            continue;
-        };
-        // Re-stat: discard if the file changed under us.
-        if stamp_of(&item.doc_path) != Some(present_stamp) {
-            incomplete = true;
-            continue;
+        read_bytes += bytes_read;
+        match owned {
+            Some(entry) => {
+                if save_deadline.is_some() && !reserve_estimate.add(&entry) {
+                    return Err(BuildFail::Failed);
+                }
+                assembled.push(entry);
+            }
+            None => incomplete = true,
         }
-        assembled.push(owned);
     }
 
     // Completeness counts folders processed this pass, not entries
@@ -896,7 +1359,7 @@ fn build_partial_enumerated_with_cap(
     for entry in &mut assembled {
         if entry.kind == KIND_ENABLED && !valid_skill_name(&entry.name) {
             entry.kind = KIND_SKIPPED;
-            entry.payload = Vec::new();
+            entry.payload = OwnedPayload::V2(Vec::new());
         }
     }
     // Group enabled entries by identity. A group that is one skill
@@ -937,7 +1400,7 @@ fn build_partial_enumerated_with_cap(
             mirror_members.insert(pos, identity.clone());
             if !(equivalent && rank == 0) {
                 assembled[pos].kind = KIND_MIRROR;
-                assembled[pos].payload = Vec::new();
+                assembled[pos].payload = OwnedPayload::V2(Vec::new());
             }
         }
     }
@@ -981,16 +1444,20 @@ fn build_partial_enumerated_with_cap(
     assembled.sort_by(|a, b| a.name.as_bytes().cmp(b.name.as_bytes()));
 
     let complete = !incomplete && assembled.len() == present_count;
-    let new_entries: Vec<NewEntry<'_>> = assembled
+    let new_entries: Vec<IncrementalEntry<'_>> = assembled
         .iter()
-        .map(|e| NewEntry {
+        .map(|e| IncrementalEntry {
             name: &e.name,
             dir_name: &e.dir_name,
             kind: e.kind,
             stamp: e.stamp,
             aux_stamp: e.aux_stamp,
             content_hash: e.content_hash,
-            payload: &e.payload,
+            payload: match &e.payload {
+                OwnedPayload::V2(payload) => EntrySource::V2(payload),
+                OwnedPayload::Parts { parts, .. } => EntrySource::Parts(parts.as_ref()),
+                OwnedPayload::ReusedCompact { prev_index, .. } => EntrySource::Reused(*prev_index),
+            },
         })
         .collect();
     // Exact byte-cap determination before writing anything: the
@@ -1003,21 +1470,77 @@ fn build_partial_enumerated_with_cap(
     // No clone/reparse: the writer serializes validated structs, so
     // the index is constructed directly from them and shares the
     // one buffer with the save path.
-    let (bytes, index) = build_file_and_index(&new_entries, complete).ok_or(BuildFail::Failed)?;
-    let verified: Vec<VerifiedSkill> = assembled
-        .iter()
-        .enumerate()
-        .filter(|(_, e)| e.kind == KIND_ENABLED)
-        .map(|(entry_index, e)| {
-            let item = &enumerated[e.enum_index];
-            VerifiedSkill {
-                entry_index,
-                name: e.name.clone(),
-                doc_path: item.doc_path.clone(),
-                dir_path: item.dir_path.clone(),
+    let writer_deadline = save_deadline.map(|save_deadline| {
+        let estimate_bytes = reserve_estimate.finish();
+        let write_reserve = save_reserve_for(
+            estimate_bytes,
+            pass_throughput(read_bytes, pass_start.elapsed(), prior_bytes),
+        );
+        crate::Deadline::after(save_deadline.remaining().saturating_sub(write_reserve))
+    });
+    let built = if save_deadline.is_none() {
+        build_file_and_index_incremental(
+            &new_entries,
+            complete,
+            previous,
+            full_rebuild,
+            writer_deadline,
+        )
+    } else {
+        build_file_and_index_incremental_with_save_deadline(
+            &new_entries,
+            complete,
+            previous,
+            full_rebuild,
+            writer_deadline,
+            save_deadline,
+        )
+    };
+    let (bytes, index) = built.ok_or(BuildFail::Failed)?;
+    let produced_matches = index.entries().len() == assembled.len()
+        && index
+            .entries()
+            .iter()
+            .zip(&assembled)
+            .all(|(produced, entry)| {
+                produced.name == entry.name
+                    && produced.dir_name == entry.dir_name
+                    && produced.kind == entry.kind
+                    && produced.stamp == entry.stamp
+                    && produced.aux_stamp == entry.aux_stamp
+                    && produced.content_hash == entry.content_hash
+            });
+    let complete = complete && produced_matches && index.complete();
+    let mut verified: Vec<VerifiedSkill> = Vec::new();
+    let mut assembled_at = 0usize;
+    let mut produced_at = 0usize;
+    while assembled_at < assembled.len() && produced_at < index.entries().len() {
+        let entry = &assembled[assembled_at];
+        let produced = &index.entries()[produced_at];
+        match entry.name.as_bytes().cmp(produced.name.as_bytes()) {
+            std::cmp::Ordering::Less => assembled_at += 1,
+            std::cmp::Ordering::Greater => produced_at += 1,
+            std::cmp::Ordering::Equal => {
+                if entry.kind == KIND_ENABLED
+                    && produced.kind == KIND_ENABLED
+                    && entry.dir_name == produced.dir_name
+                    && entry.stamp == produced.stamp
+                    && entry.aux_stamp == produced.aux_stamp
+                    && entry.content_hash == produced.content_hash
+                {
+                    let item = &enumerated[entry.enum_index];
+                    verified.push(VerifiedSkill {
+                        entry_index: produced_at,
+                        name: produced.name.clone(),
+                        doc_path: item.doc_path.clone(),
+                        dir_path: item.dir_path.clone(),
+                    });
+                }
+                assembled_at += 1;
+                produced_at += 1;
             }
-        })
-        .collect();
+        }
+    }
     Ok(BuildOutcome {
         index,
         bytes,
@@ -1089,12 +1612,12 @@ pub fn verify_current(
 /// previous entry.
 fn find_unused<'a>(
     candidates: &[(usize, &'a crate::index::EntryMeta)],
-    used: &std::collections::HashSet<usize>,
+    is_used: impl Fn(usize) -> bool,
     pred: impl Fn(&crate::index::EntryMeta) -> bool,
 ) -> Option<(usize, &'a crate::index::EntryMeta)> {
     candidates
         .iter()
-        .find(|(i, e)| !used.contains(i) && pred(e))
+        .find(|(i, e)| !is_used(*i) && pred(e))
         .map(|(i, e)| (*i, *e))
 }
 
@@ -1111,6 +1634,15 @@ pub fn verify_current_within(
     verify_inner(index, enumerated, true, deadline)
 }
 
+fn has_mirror_entries(index: &IndexFile) -> bool {
+    // Enabled entries have unique names. A second entry for the same
+    // identity must have the explicit mirror kind.
+    index
+        .entries()
+        .iter()
+        .any(|entry| entry.kind == KIND_MIRROR)
+}
+
 fn verify_inner(
     index: &IndexFile,
     enumerated: &[EnumeratedSkill],
@@ -1120,7 +1652,7 @@ fn verify_inner(
     // Folder names may repeat across roots (item 4): keep every
     // candidate per name and match by kind/stamp/aux below.
     let mut by_dir: std::collections::HashMap<&str, Vec<(usize, &crate::index::EntryMeta)>> =
-        std::collections::HashMap::new();
+        std::collections::HashMap::with_capacity(index.entry_count());
     for (i, e) in index.entries().iter().enumerate() {
         by_dir.entry(e.dir_name.as_str()).or_default().push((i, e));
     }
@@ -1134,9 +1666,14 @@ fn verify_inner(
     if present_count != index.entry_count() {
         return None;
     }
-    let mut verified: Vec<VerifiedSkill> = Vec::new();
-    let mut matched_item: Vec<Option<usize>> = vec![None; index.entry_count()];
-    let mut used_entries: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    let mut verified: Vec<VerifiedSkill> = Vec::with_capacity(present_count);
+    let recheck_mirrors = hash_racy && has_mirror_entries(index);
+    let mut matched_item = if recheck_mirrors {
+        vec![None; index.entry_count()]
+    } else {
+        Vec::new()
+    };
+    let mut used_entries = vec![false; index.entry_count()];
     for (item_pos, item) in enumerated.iter().enumerate() {
         let (present_kind, present_stamp) = if let Some(stamp) = item.doc_stamp {
             (KIND_ENABLED, stamp)
@@ -1146,17 +1683,21 @@ fn verify_inner(
             continue;
         };
         let (entry_index, entry) = by_dir.get(item.dir_name.as_str()).and_then(|candidates| {
-            find_unused(candidates, &used_entries, |e| {
-                let kind_ok = e.kind == present_kind
-                    || ((e.kind == KIND_SKIPPED || e.kind == KIND_MIRROR)
-                        && (present_kind == KIND_ENABLED || present_kind == KIND_DISABLED));
-                kind_ok
-                    && e.stamp == present_stamp
-                    && e.aux_stamp == item.aux_stamp
-                    && (e.kind != KIND_ENABLED || valid_skill_name(&e.name))
-            })
+            find_unused(
+                candidates,
+                |i| used_entries.get(i).copied().unwrap_or(false),
+                |e| {
+                    let kind_ok = e.kind == present_kind
+                        || ((e.kind == KIND_SKIPPED || e.kind == KIND_MIRROR)
+                            && (present_kind == KIND_ENABLED || present_kind == KIND_DISABLED));
+                    kind_ok
+                        && e.stamp == present_stamp
+                        && e.aux_stamp == item.aux_stamp
+                        && (e.kind != KIND_ENABLED || valid_skill_name(&e.name))
+                },
+            )
         })?;
-        used_entries.insert(entry_index);
+        used_entries[entry_index] = true;
         if let Some(slot) = matched_item.get_mut(entry_index) {
             *slot = Some(item_pos);
         }
@@ -1188,7 +1729,7 @@ fn verify_inner(
     // or unproven equivalence fails verification, forcing a rebuild
     // that re-decides the name. Only duplicate-identity groups pay
     // this cost; ordinary catalogues never walk resource trees.
-    if hash_racy {
+    if recheck_mirrors {
         let mut groups: std::collections::HashMap<String, Vec<usize>> =
             std::collections::HashMap::new();
         for (ei, e) in index.entries().iter().enumerate() {
@@ -1250,12 +1791,15 @@ pub struct MirrorGroup {
 /// are omitted (they cannot be suggested anyway).
 #[must_use]
 pub fn mirror_groups(index: &IndexFile, enumerated: &[EnumeratedSkill]) -> Vec<MirrorGroup> {
+    if !has_mirror_entries(index) {
+        return Vec::new();
+    }
     let mut by_dir: std::collections::HashMap<&str, Vec<(usize, &crate::index::EntryMeta)>> =
-        std::collections::HashMap::new();
+        std::collections::HashMap::with_capacity(index.entry_count());
     for (i, e) in index.entries().iter().enumerate() {
         by_dir.entry(e.dir_name.as_str()).or_default().push((i, e));
     }
-    let mut used: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    let mut used: Vec<bool> = vec![false; index.entry_count()];
     let mut matched_item: Vec<Option<usize>> = vec![None; index.entry_count()];
     for (item_pos, item) in enumerated.iter().enumerate() {
         let (present_kind, present_stamp) = if let Some(stamp) = item.doc_stamp {
@@ -1268,16 +1812,20 @@ pub fn mirror_groups(index: &IndexFile, enumerated: &[EnumeratedSkill]) -> Vec<M
         let Some(candidates) = by_dir.get(item.dir_name.as_str()) else {
             continue;
         };
-        if let Some((entry_index, _entry)) = find_unused(candidates, &used, |e| {
-            let kind_ok = e.kind == present_kind
-                || ((e.kind == KIND_SKIPPED || e.kind == KIND_MIRROR)
-                    && (present_kind == KIND_ENABLED || present_kind == KIND_DISABLED));
-            kind_ok
-                && e.stamp == present_stamp
-                && e.aux_stamp == item.aux_stamp
-                && (e.kind != KIND_ENABLED || valid_skill_name(&e.name))
-        }) {
-            used.insert(entry_index);
+        if let Some((entry_index, _entry)) = find_unused(
+            candidates,
+            |i| used.get(i).copied().unwrap_or(false),
+            |e| {
+                let kind_ok = e.kind == present_kind
+                    || ((e.kind == KIND_SKIPPED || e.kind == KIND_MIRROR)
+                        && (present_kind == KIND_ENABLED || present_kind == KIND_DISABLED));
+                kind_ok
+                    && e.stamp == present_stamp
+                    && e.aux_stamp == item.aux_stamp
+                    && (e.kind != KIND_ENABLED || valid_skill_name(&e.name))
+            },
+        ) {
+            used[entry_index] = true;
             matched_item[entry_index] = Some(item_pos);
         }
     }
@@ -1430,26 +1978,11 @@ pub fn save_index(
 /// Re-serializes a loaded index with the COMPLETE flag set (same
 /// entries, same order). Used to repair an incomplete file whose
 /// every present skill verifies: one rewrite makes it rankable
-/// instead of staying silent forever.
+/// instead of staying silent forever. Patches the flag and checksum
+/// in place on the stored bytes, avoiding payload decode/re-encode.
 #[must_use]
 pub fn complete_bytes(index: &IndexFile) -> Option<Vec<u8>> {
-    let entries: Vec<NewEntry<'_>> = index
-        .entries()
-        .iter()
-        .enumerate()
-        .map(|(i, e)| {
-            Some(NewEntry {
-                name: &e.name,
-                dir_name: &e.dir_name,
-                kind: e.kind,
-                stamp: e.stamp,
-                aux_stamp: e.aux_stamp,
-                content_hash: e.content_hash,
-                payload: index.payload(i)?,
-            })
-        })
-        .collect::<Option<Vec<_>>>()?;
-    build_file(&entries, true)
+    index.completed_bytes()
 }
 
 /// Loads the saved index for one agent, refusing a symlinked picker
@@ -1662,6 +2195,7 @@ pub fn self_check_index(picker_dir: &Path, agent: &str) -> (bool, IndexInfo) {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Duration;
 
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -1699,6 +2233,241 @@ mod tests {
 
     fn enumerated(folders: &[PathBuf], agent: &str) -> Vec<EnumeratedSkill> {
         enumerate(folders, agent, None).expect("enumerate").0
+    }
+
+    type EnumView = (
+        usize,
+        String,
+        PathBuf,
+        PathBuf,
+        Option<FileStamp>,
+        bool,
+        Option<FileStamp>,
+        FileStamp,
+    );
+
+    fn enum_view(skills: &[EnumeratedSkill]) -> Vec<EnumView> {
+        skills
+            .iter()
+            .map(|s| {
+                (
+                    s.root_index,
+                    s.dir_name.clone(),
+                    s.dir_path.clone(),
+                    s.doc_path.clone(),
+                    s.doc_stamp,
+                    s.doc_is_file,
+                    s.disabled_stamp,
+                    s.aux_stamp,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn parallel_prefetch_matches_sequential_on_mixed_tree() {
+        let base = temp_dir("parity");
+        let root1 = base.join("root1");
+        let root2 = base.join("root2");
+        std::fs::create_dir_all(&root1).expect("root1");
+        std::fs::create_dir_all(&root2).expect("root2");
+        write_skill(&root1, "enabled", &good("alpha", "Alpha", "body"));
+        let disabled = root1.join("disabled-only");
+        std::fs::create_dir_all(&disabled).expect("disabled dir");
+        std::fs::write(
+            disabled.join("SKILL.md.disabled"),
+            good("disabled-one", "Disabled", "body"),
+        )
+        .expect("disabled doc");
+        std::fs::create_dir_all(root1.join("empty")).expect("empty dir");
+        std::fs::write(root1.join("plain-file"), b"not a directory").expect("plain file");
+        let aux = root1.join("with-aux");
+        std::fs::create_dir_all(aux.join("agents")).expect("aux agents");
+        std::fs::write(
+            aux.join("SKILL.md"),
+            good("with-aux", "Codex metadata", "body"),
+        )
+        .expect("aux skill");
+        std::fs::write(aux.join("agents").join("openai.yaml"), "interface: x\n")
+            .expect("aux metadata");
+        // Same folder name in two roots: both are root-qualified candidates.
+        write_skill(&root2, "enabled", &good("beta", "Beta", "body"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            let target = root1.join("real-target");
+            std::fs::create_dir_all(&target).expect("target dir");
+            std::fs::write(
+                target.join("SKILL.md"),
+                good("linked-target", "Linked", "body"),
+            )
+            .expect("target doc");
+            std::os::unix::fs::symlink("real-target", root1.join("linked-target"))
+                .expect("dir symlink");
+            std::os::unix::fs::symlink("plain-file", root1.join("file-link"))
+                .expect("file symlink");
+            std::os::unix::fs::symlink("missing-target", root1.join("broken-link"))
+                .expect("broken symlink");
+            let non_utf8 = root1.join(std::ffi::OsString::from_vec(vec![b'b', 0xFF, b'n']));
+            std::fs::create_dir_all(&non_utf8).expect("non-utf8 dir");
+            std::fs::write(non_utf8.join("SKILL.md"), good("bad-name", "Bad", "body"))
+                .expect("non-utf8 doc");
+        }
+        let folders = [root1, root2];
+        for agent in ["claude-code", "codex"] {
+            let sequential = enumerate_with_workers(&folders, agent, None, Some(1))
+                .expect("sequential enumerate");
+            let auto = enumerate(&folders, agent, None).expect("auto enumerate");
+            assert_eq!(enum_view(&sequential.0), enum_view(&auto.0));
+            assert_eq!((sequential.1, sequential.2), (auto.1, auto.2));
+            for workers in [2usize, 4, 8] {
+                let parallel = enumerate_with_workers(&folders, agent, None, Some(workers))
+                    .expect("parallel enumerate");
+                assert_eq!(
+                    enum_view(&sequential.0),
+                    enum_view(&parallel.0),
+                    "agent={agent} workers={workers}"
+                );
+                assert_eq!(
+                    (sequential.1, sequential.2),
+                    (parallel.1, parallel.2),
+                    "agent={agent} workers={workers}"
+                );
+            }
+            assert!(sequential.1, "tree scan is complete");
+            assert!(!sequential.2, "tree is below SKILL_LIMIT");
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn parallel_prefetch_rejects_expired_deadline_and_stops_workers() {
+        let base = temp_dir("parity-deadline");
+        let folder = base.join("skills");
+        for i in 0..4 {
+            write_skill(
+                &folder,
+                &format!("s{i}"),
+                &good(&format!("s{i}"), "Skill", "body"),
+            );
+        }
+        let past = Deadline::after(std::time::Duration::ZERO);
+        assert!(past.expired());
+        assert!(
+            enumerate_with_workers(
+                std::slice::from_ref(&folder),
+                "claude-code",
+                Some(past),
+                Some(1)
+            )
+            .is_none()
+        );
+        assert!(
+            enumerate_with_workers(
+                std::slice::from_ref(&folder),
+                "claude-code",
+                Some(past),
+                Some(4)
+            )
+            .is_none()
+        );
+        let collected = vec![
+            (0usize, "s0".to_owned(), folder.join("s0"), Some(true)),
+            (0usize, "s1".to_owned(), folder.join("s1"), Some(true)),
+        ];
+        let slots =
+            stat_folders_parallel(&collected, "claude-code", Some(past), 2).expect("worker spawn");
+        assert_eq!(slots.len(), 2);
+        assert!(slots.iter().all(Option::is_none));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn missing_prefetched_slot_matches_a_deadline_hit() {
+        let base = temp_dir("parity-missing-slot");
+        let folder = base.join("skills");
+        for i in 0..3 {
+            write_skill(
+                &folder,
+                &format!("s{i}"),
+                &good(&format!("s{i}"), "Skill", "body"),
+            );
+        }
+        let names = ["s0", "s1", "s2"];
+        let collected: Vec<(usize, String, PathBuf, Option<bool>)> = names
+            .iter()
+            .map(|name| (0usize, (*name).to_owned(), folder.join(name), Some(true)))
+            .collect();
+        let first = stat_folder(&collected[0].2, collected[0].3, "claude-code");
+        let third = stat_folder(&collected[2].2, collected[2].3, "claude-code");
+        let slots = Some(vec![Some(first), None, Some(third)]);
+        let (out, complete, over_limit) = finish_enumerate(collected, slots, "claude-code", None);
+        assert_eq!(out.len(), 1, "folder after the missing slot is not claimed");
+        assert_eq!(out[0].dir_name, "s0");
+        assert!(!complete, "missing prefetched slot means incomplete scan");
+        assert!(!over_limit);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn parallel_prefetch_matches_sequential_over_skill_limit() {
+        let base = temp_dir("parity-overlimit");
+        let folder = base.join("skills");
+        std::fs::create_dir_all(&folder).expect("skills root");
+        for i in 0..=SKILL_LIMIT {
+            let dir = folder.join(format!("s{i:05}"));
+            std::fs::create_dir_all(&dir).expect("skill dir");
+            std::fs::write(dir.join("SKILL.md"), b"x").expect("skill doc");
+        }
+        let sequential =
+            enumerate_with_workers(std::slice::from_ref(&folder), "claude-code", None, Some(1))
+                .expect("sequential");
+        let parallel =
+            enumerate_with_workers(std::slice::from_ref(&folder), "claude-code", None, Some(4))
+                .expect("parallel");
+        assert_eq!(sequential.0.len(), SKILL_LIMIT + 1);
+        assert_eq!(enum_view(&sequential.0), enum_view(&parallel.0));
+        assert_eq!(
+            (sequential.1, sequential.2),
+            (false, true),
+            "5,001st candidate stops with over_limit"
+        );
+        assert_eq!((parallel.1, parallel.2), (sequential.1, sequential.2));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cold_build_and_deadline_build_produce_same_entries() {
+        let base = temp_dir("parallel-cold");
+        let folders = [base.join("primary"), base.join("mirror")];
+        for i in 0..12 {
+            let name = format!("skill-{i:02}");
+            write_skill(
+                &folders[0],
+                &name,
+                &good(&name, "Handle test documents", "Body"),
+            );
+        }
+        write_skill(&folders[0], "malformed", "---\nname: malformed\n");
+        let disabled = write_skill(&folders[0], "off", &good("off", "Disabled", "Body"));
+        std::fs::rename(&disabled, disabled.with_file_name("SKILL.md.disabled")).unwrap();
+        let mirror = good("pdf-tools", "Handle PDF documents", "Fill and merge a PDF");
+        for folder in &folders {
+            write_skill(folder, "pdf-tools", &mirror);
+        }
+        let catalogue = enumerated(&folders, "codex");
+        let deadline = Deadline::after(std::time::Duration::from_secs(30));
+        let sequential =
+            build_partial_enumerated(&catalogue, "codex", true, Some(deadline), None, None)
+                .unwrap();
+        let cold = build_partial_enumerated(&catalogue, "codex", true, None, None, None).unwrap();
+        assert!(sequential.complete && cold.complete);
+        assert_eq!(sequential.bytes.len(), cold.bytes.len());
+        // The build timestamp and its dependent checksum may differ.
+        let end = cold.bytes.len() - 8;
+        assert_eq!(sequential.bytes[..32], cold.bytes[..32]);
+        assert_eq!(sequential.bytes[40..end], cold.bytes[40..end]);
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -2796,6 +3565,454 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    #[test]
+    fn save_reserve_estimate_tracks_compact_size_without_inflation() {
+        let model = crate::semantic::Model::embedded().expect("model");
+        let mut assembled = Vec::new();
+        for i in 0..20 {
+            let name = format!("skill-{i:02}");
+            let payload = crate::semantic::build_skill(
+                model,
+                &name,
+                "shared workflow document review report",
+                "shared body tokens plan analyze verify",
+            )
+            .expect("entry")
+            .as_bytes()
+            .to_vec();
+            assembled.push(OwnedEntry {
+                name: name.clone(),
+                dir_name: name,
+                kind: KIND_ENABLED,
+                stamp: FileStamp::ZERO,
+                aux_stamp: FileStamp::ZERO,
+                content_hash: 0,
+                payload: OwnedPayload::V2(payload),
+                enum_index: i,
+                root_index: 0,
+            });
+        }
+        let estimated = estimated_bytes(&assembled, None);
+        let entries: Vec<crate::index::NewEntry<'_>> = assembled
+            .iter()
+            .map(|entry| {
+                let OwnedPayload::V2(payload) = &entry.payload else {
+                    panic!("v2 payload");
+                };
+                crate::index::NewEntry {
+                    name: &entry.name,
+                    dir_name: &entry.dir_name,
+                    kind: entry.kind,
+                    stamp: entry.stamp,
+                    aux_stamp: entry.aux_stamp,
+                    content_hash: entry.content_hash,
+                    payload,
+                }
+            })
+            .collect();
+        let actual = crate::index::build_file(&entries, true)
+            .expect("compact build")
+            .len();
+        assert!(estimated >= actual, "est={estimated} actual={actual}");
+        assert!(
+            estimated <= actual + actual / 4 + 4096,
+            "inflated est={estimated} actual={actual}"
+        );
+    }
+
+    fn test_v2_payload(mut terms: Vec<(Vec<u8>, (i16, i16, i16))>) -> Vec<u8> {
+        terms.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut out = Vec::new();
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&u32::try_from(terms.len()).expect("count").to_le_bytes());
+        for (term, (wn, wd, wb)) in terms {
+            out.extend_from_slice(&u32::try_from(term.len()).expect("len").to_le_bytes());
+            out.extend_from_slice(&term);
+            for weight in [wn, wd, wb] {
+                out.extend_from_slice(&weight.to_le_bytes());
+            }
+        }
+        out.extend_from_slice(&1.0f32.to_le_bytes());
+        out.push(0);
+        assert!(crate::semantic::SkillEntry::validate_entry_bytes(&out));
+        out
+    }
+
+    fn test_owned_v2(index: usize, name: &str, payload: Vec<u8>) -> OwnedEntry {
+        OwnedEntry {
+            name: name.to_owned(),
+            dir_name: name.to_owned(),
+            kind: KIND_ENABLED,
+            stamp: FileStamp::ZERO,
+            aux_stamp: FileStamp::ZERO,
+            content_hash: 0,
+            payload: OwnedPayload::V2(payload),
+            enum_index: index,
+            root_index: 0,
+        }
+    }
+
+    #[test]
+    fn save_reserve_estimate_is_upper_bound_for_all_sources() {
+        // (a) Reused rows from a large-dictionary base: previous
+        // dictionary records + permutation must be included.
+        let mut names = Vec::new();
+        let mut payloads: Vec<Vec<u8>> = Vec::new();
+        for i in 0..100 {
+            names.push(format!("skill-{i:03}"));
+            let terms = (0..20)
+                .map(|j| {
+                    (
+                        format!("dictionary{i:03}term{j:02}payload").into_bytes(),
+                        (1, 2, 3),
+                    )
+                })
+                .collect();
+            payloads.push(test_v2_payload(terms));
+        }
+        let new_entries: Vec<crate::index::NewEntry<'_>> = names
+            .iter()
+            .zip(&payloads)
+            .map(|(name, payload)| crate::index::NewEntry {
+                name,
+                dir_name: name,
+                kind: KIND_ENABLED,
+                stamp: FileStamp::ZERO,
+                aux_stamp: FileStamp::ZERO,
+                content_hash: 0,
+                payload,
+            })
+            .collect();
+        let (_, base) = crate::index::build_file_and_index(&new_entries, true).expect("base");
+        assert!(base.dictionary_records_len() > 10_000);
+        let reused: Vec<OwnedEntry> = base
+            .entries()
+            .iter()
+            .enumerate()
+            .map(|(i, entry)| OwnedEntry {
+                name: entry.name.clone(),
+                dir_name: entry.dir_name.clone(),
+                kind: entry.kind,
+                stamp: entry.stamp,
+                aux_stamp: entry.aux_stamp,
+                content_hash: entry.content_hash,
+                payload: OwnedPayload::ReusedCompact {
+                    prev_index: i,
+                    canonical_len: base.decoded_payload_len(i).expect("decoded"),
+                    compact_len: base.stored_payload_len(i).expect("stored"),
+                    row_term_count: base.stored_row_term_count(i).expect("terms"),
+                },
+                enum_index: i,
+                root_index: 0,
+            })
+            .collect();
+        let estimated_reused = estimated_bytes(&reused, Some(&base));
+        let inc_entries: Vec<crate::index::IncrementalEntry<'_>> = base
+            .entries()
+            .iter()
+            .enumerate()
+            .map(|(i, entry)| crate::index::IncrementalEntry {
+                name: &entry.name,
+                dir_name: &entry.dir_name,
+                kind: entry.kind,
+                stamp: entry.stamp,
+                aux_stamp: entry.aux_stamp,
+                content_hash: entry.content_hash,
+                payload: crate::index::EntrySource::Reused(i),
+            })
+            .collect();
+        let (actual_reused, _) = crate::index::build_file_and_index_incremental(
+            &inc_entries,
+            true,
+            Some(&base),
+            false,
+            None,
+        )
+        .expect("incremental reused");
+        assert!(
+            estimated_reused >= actual_reused.len(),
+            "reused est={estimated_reused} actual={}",
+            actual_reused.len()
+        );
+
+        // (b) Fresh catalogue with >65,536 unique terms: wide IDs and
+        // union term bytes are exact/upper, not narrow defaults.
+        let chunk = 33_000usize;
+        let huge_payloads: Vec<Vec<u8>> = [0usize, chunk]
+            .iter()
+            .map(|&start| {
+                let terms = (start..start + chunk)
+                    .map(|i| (format!("{i:05}").into_bytes(), (1, 2, 3)))
+                    .collect();
+                test_v2_payload(terms)
+            })
+            .collect();
+        let huge_owned = vec![
+            test_owned_v2(0, "a", huge_payloads[0].clone()),
+            test_owned_v2(1, "b", huge_payloads[1].clone()),
+        ];
+        let estimated_huge = estimated_bytes(&huge_owned, None);
+        let huge_entries: Vec<crate::index::NewEntry<'_>> = ["a", "b"]
+            .iter()
+            .enumerate()
+            .map(|(i, name)| crate::index::NewEntry {
+                name,
+                dir_name: name,
+                kind: KIND_ENABLED,
+                stamp: FileStamp::ZERO,
+                aux_stamp: FileStamp::ZERO,
+                content_hash: 0,
+                payload: &huge_payloads[i],
+            })
+            .collect();
+        let (huge_actual_bytes, huge_index) =
+            crate::index::build_file_and_index(&huge_entries, true).expect("huge compact");
+        assert_eq!(huge_index.term_id_width(), crate::index::TERM_ID_WIDTH_WIDE);
+        assert_eq!(huge_index.dictionary_term_count(), 66_000);
+        assert!(
+            estimated_huge >= huge_actual_bytes.len(),
+            "huge est={estimated_huge} actual={}",
+            huge_actual_bytes.len()
+        );
+
+        // (c) Incremental save with a large dead dictionary: the old
+        // dictionary records and full permutation are copied.
+        let new_term_payload = test_v2_payload(vec![
+            (b"dictionary000term00payload".to_vec(), (1, 2, 3)),
+            (b"zzznewterm".to_vec(), (7, 8, 9)),
+        ]);
+        let mut edited_owned = vec![test_owned_v2(0, "skill-000", new_term_payload.clone())];
+        edited_owned.extend(reused.iter().skip(1).cloned());
+        let estimated_dead = estimated_bytes(&edited_owned, Some(&base));
+        let edited_entries: Vec<crate::index::IncrementalEntry<'_>> = base
+            .entries()
+            .iter()
+            .enumerate()
+            .map(|(i, entry)| {
+                if i == 0 {
+                    crate::index::IncrementalEntry {
+                        name: &entry.name,
+                        dir_name: &entry.dir_name,
+                        kind: entry.kind,
+                        stamp: entry.stamp,
+                        aux_stamp: entry.aux_stamp,
+                        content_hash: entry.content_hash,
+                        payload: crate::index::EntrySource::V2(&new_term_payload),
+                    }
+                } else {
+                    crate::index::IncrementalEntry {
+                        name: &entry.name,
+                        dir_name: &entry.dir_name,
+                        kind: entry.kind,
+                        stamp: entry.stamp,
+                        aux_stamp: entry.aux_stamp,
+                        content_hash: entry.content_hash,
+                        payload: crate::index::EntrySource::Reused(i),
+                    }
+                }
+            })
+            .collect();
+        let (dead_actual, dead_index) = crate::index::build_file_and_index_incremental(
+            &edited_entries,
+            true,
+            Some(&base),
+            false,
+            None,
+        )
+        .expect("dead dictionary incremental");
+        assert!(
+            dead_index.dictionary_records_len() >= base.dictionary_records_len(),
+            "old dictionary records retained"
+        );
+        assert!(
+            estimated_dead >= dead_actual.len(),
+            "dead dict est={estimated_dead} actual={}",
+            dead_actual.len()
+        );
+    }
+
+    #[test]
+    fn cold_parts_writer_matches_v2_payloads_and_ranking() {
+        let base = temp_dir("parts-cold");
+        let folder = base.join("skills");
+        let skills = [
+            (
+                "alpha-calendar",
+                "Schedule calendar meetings and resolve conflicts",
+                "calendar meeting schedule focus review",
+            ),
+            (
+                "beta-image",
+                "Resize and crop images and pictures",
+                "image dimensions width height resize",
+            ),
+            (
+                "gamma-csv",
+                "Clean CSV spreadsheets and rows of data",
+                "columns rows data cleaning spreadsheet",
+            ),
+        ];
+        for (name, desc, body) in skills {
+            write_skill(&folder, name, &good(name, desc, body));
+        }
+        let (index, _) =
+            build_index(std::slice::from_ref(&folder), "codex", None).expect("cold build");
+        let model = crate::semantic::Model::embedded().expect("model");
+        let mut reference_payloads = Vec::new();
+        let mut names = Vec::new();
+        for (name, desc, body) in skills {
+            let expected = crate::semantic::build_skill(model, name, desc, body)
+                .expect("entry")
+                .as_bytes()
+                .to_vec();
+            let entry = index.entry_by_name(name).expect("built entry");
+            let idx = index.entry_index_of(entry).expect("entry index");
+            assert_eq!(index.payload(idx), Some(expected.as_slice()));
+            reference_payloads.push(expected);
+            names.push(name);
+        }
+        let prompts = [
+            "schedule calendar meeting",
+            "resize image width height",
+            "clean csv spreadsheet rows",
+            "unrelated nonsense",
+        ];
+        for prompt in prompts {
+            let reference = crate::semantic::rank_lazy_with_deadline(
+                model,
+                &reference_payloads
+                    .iter()
+                    .map(Vec::as_slice)
+                    .collect::<Vec<_>>(),
+                &names,
+                prompt,
+                None,
+            )
+            .expect("v2 rank");
+            let got = crate::rank::rank_entries(&index, &index.enabled_entries(), prompt, 10, None);
+            assert_eq!(reference.len(), got.len(), "prompt={prompt}");
+            for (a, b) in reference.iter().zip(&got) {
+                assert_eq!(names[a.skill_id], b.entry.name, "prompt={prompt}");
+                assert_eq!(a.score.to_bits(), b.score.to_bits(), "prompt={prompt}");
+                assert_eq!(a.fire.to_bits(), b.fire.to_bits(), "prompt={prompt}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn incremental_single_edit_ranking_matches_fresh_full_build() {
+        let base = temp_dir("incremental-rank");
+        let folder = base.join("skills");
+        let skills = [
+            (
+                "alpha-calendar",
+                "Schedule calendar meetings and resolve conflicts",
+                "calendar meeting schedule focus review",
+            ),
+            (
+                "beta-image",
+                "Resize and crop images and pictures",
+                "image dimensions width height resize",
+            ),
+            (
+                "gamma-csv",
+                "Clean CSV spreadsheets and rows of data",
+                "columns rows data cleaning spreadsheet",
+            ),
+            (
+                "delta-pdf",
+                "Make PDF files from documents and render pages",
+                "pdf pages rendering documents",
+            ),
+        ];
+        for (name, desc, body) in skills {
+            write_skill(&folder, name, &good(name, desc, body));
+        }
+        let folders = [folder.clone()];
+        let cold = build_partial(&folders, "codex", None, None, None, None).expect("cold build");
+        assert!(cold.complete);
+        assert!(cold.index.is_compact());
+        let old_index = cold.index;
+
+        // Edit exactly one skill: new terms must append, clean rows copy.
+        write_skill(
+            &folder,
+            "delta-pdf",
+            &good(
+                "delta-pdf",
+                "Updated PDF merging extraction and OCR document workflow",
+                "uniquedeltatoken pdf merge extract pages",
+            ),
+        );
+        let deadline = Deadline::after(std::time::Duration::from_secs(30));
+        let incremental = build_partial(
+            &folders,
+            "codex",
+            Some(deadline),
+            Some(deadline),
+            Some(deadline),
+            Some(&old_index),
+        )
+        .expect("incremental build");
+        assert!(incremental.complete);
+        assert!(incremental.index.is_compact());
+        let old_alpha = old_index
+            .entry_by_name("alpha-calendar")
+            .expect("old alpha");
+        let old_alpha_index = old_index.entry_index_of(old_alpha).expect("old idx");
+        let new_alpha = incremental
+            .index
+            .entry_by_name("alpha-calendar")
+            .expect("new alpha");
+        let new_alpha_index = incremental
+            .index
+            .entry_index_of(new_alpha)
+            .expect("new idx");
+        assert_eq!(
+            incremental.index.compact_payload(new_alpha_index),
+            old_index.compact_payload(old_alpha_index),
+            "clean row must be copied byte-for-byte"
+        );
+
+        let fresh = build_partial(&folders, "codex", None, None, None, None).expect("fresh build");
+        assert!(fresh.complete);
+        assert!(fresh.index.is_compact());
+        let prompts = [
+            "render pdf document pages",
+            "resize image width height",
+            "clean csv spreadsheet rows",
+            "schedule calendar meeting",
+            "uniquedeltatoken extraction workflow",
+            "nonsense unrelated request",
+        ];
+        let left_enabled = incremental.index.enabled_entries();
+        let right_enabled = fresh.index.enabled_entries();
+        assert_eq!(left_enabled.len(), right_enabled.len());
+        for prompt in prompts {
+            let left =
+                crate::rank::rank_entries(&incremental.index, &left_enabled, prompt, 10, None);
+            let right = crate::rank::rank_entries(&fresh.index, &right_enabled, prompt, 10, None);
+            assert_eq!(left.len(), right.len(), "prompt={prompt:?}");
+            for (a, b) in left.iter().zip(&right) {
+                assert_eq!(a.entry.name, b.entry.name, "prompt={prompt:?}");
+                assert_eq!(
+                    a.score.to_bits(),
+                    b.score.to_bits(),
+                    "prompt={prompt:?} name={}",
+                    a.entry.name
+                );
+                assert_eq!(
+                    a.fire.to_bits(),
+                    b.fire.to_bits(),
+                    "prompt={prompt:?} name={}",
+                    a.entry.name
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[cfg(unix)]
     #[test]
     fn fifo_document_is_skipped_without_hanging() {
@@ -2812,6 +4029,373 @@ mod tests {
         let (index, _) =
             build_index(std::slice::from_ref(&folder), "claude-code", None).expect("build");
         assert_eq!(enabled_names(&index), vec!["real-one"]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    fn numbered_body() -> String {
+        (0..200)
+            .map(|i| format!("term{i:03}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    fn write_numbered(folder: &Path, prefix: &str, count: usize, body: &str) {
+        for i in 0..count {
+            let name = format!("{prefix}{i:02}");
+            let desc = format!("Handle {name} documents");
+            write_skill(folder, &name, &good(&name, &desc, body));
+        }
+    }
+
+    #[test]
+    fn cold_writer_expiry_banks_durable_prefix_and_resumes() {
+        let _ = crate::semantic::Model::embedded();
+        let base = temp_dir("cold-writer-expiry");
+        let folder = base.join("skills");
+        let body = numbered_body();
+        write_numbered(&folder, "skill-", 64, &body);
+        let enumerated = enumerated(std::slice::from_ref(&folder), "codex");
+        let save_deadline = Deadline::after(Duration::from_secs(5));
+        let guard = crate::index::expire_writer_after_entries(1);
+        let outcome =
+            build_partial_enumerated(&enumerated, "codex", true, None, Some(save_deadline), None)
+                .expect("cold partial");
+        drop(guard);
+        assert!(!outcome.complete, "writer expiry must stay incomplete");
+        assert_eq!(
+            outcome.index.entry_count(),
+            1,
+            "expired writer banks the minimal progress prefix"
+        );
+        assert_eq!(enabled_names(&outcome.index), vec!["skill-00"]);
+        assert_eq!(outcome.verified.len(), 1);
+        assert_eq!(outcome.verified[0].name, "skill-00");
+        let picker = base.join("picker");
+        let durable_save = Deadline::after(Duration::from_secs(5));
+        assert!(save_index(
+            &picker,
+            "codex",
+            &outcome.bytes,
+            Some(durable_save)
+        ));
+        let loaded = load_saved(&picker, "codex").expect("durable cold prefix");
+        assert_eq!(loaded.entry_count(), 1);
+        assert!(!loaded.complete());
+
+        let next_soft = Deadline::after(Duration::from_secs(5));
+        let next_save = Deadline::after(Duration::from_secs(5));
+        let resumed = build_partial_enumerated(
+            &enumerated,
+            "codex",
+            true,
+            Some(next_soft),
+            Some(next_save),
+            Some(&loaded),
+        )
+        .expect("resume cold");
+        assert!(resumed.complete);
+        assert_eq!(resumed.index.entry_count(), 64);
+        assert_eq!(enabled_names(&resumed.index).len(), 64);
+        assert!(save_index(
+            &picker,
+            "codex",
+            &resumed.bytes,
+            Some(next_save)
+        ));
+        let reloaded = load_saved(&picker, "codex").expect("complete cold resume");
+        assert!(reloaded.complete());
+        assert_eq!(reloaded.entry_count(), 64);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn incremental_writer_expiry_banks_durable_prefix_and_resumes() {
+        let _ = crate::semantic::Model::embedded();
+        let base = temp_dir("inc-writer-expiry");
+        let folder = base.join("skills");
+        let body = numbered_body();
+        write_numbered(&folder, "base-", 8, &body);
+        let enumerated_base = enumerated(std::slice::from_ref(&folder), "codex");
+        let base_outcome =
+            build_partial_enumerated(&enumerated_base, "codex", true, None, None, None)
+                .expect("base build");
+        assert!(base_outcome.complete);
+        let picker = base.join("picker");
+        assert!(save_index(&picker, "codex", &base_outcome.bytes, None));
+        let base_index = load_saved(&picker, "codex").expect("base load");
+        let base_len = base_index.entry_count();
+        assert_eq!(base_len, 8);
+
+        // Injected writer expiry after the first changed entry.
+        write_numbered(&folder, "m-large-", 10, &body);
+        let enumerated = enumerated(std::slice::from_ref(&folder), "codex");
+        let save_deadline = Deadline::after(Duration::from_secs(5));
+        let guard = crate::index::expire_writer_after_entries(base_len + 1);
+        let outcome = build_partial_enumerated(
+            &enumerated,
+            "codex",
+            true,
+            None,
+            Some(save_deadline),
+            Some(&base_index),
+        )
+        .expect("incremental partial");
+        drop(guard);
+        assert!(!outcome.complete);
+        assert_eq!(
+            outcome.index.entry_count(),
+            base_len + 1,
+            "expired writer banks through the first changed entry"
+        );
+        assert!(outcome.index.entry_by_name("m-large-00").is_some());
+        assert!(outcome.index.entry_by_name("m-large-01").is_none());
+        let produced_enabled = outcome.index.enabled_entries().len();
+        assert_eq!(outcome.verified.len(), produced_enabled);
+        let durable_save = Deadline::after(Duration::from_secs(5));
+        assert!(save_index(
+            &picker,
+            "codex",
+            &outcome.bytes,
+            Some(durable_save)
+        ));
+        let loaded = load_saved(&picker, "codex").expect("durable incremental prefix");
+        assert_eq!(loaded.entry_count(), base_len + 1);
+        assert!(!loaded.complete());
+
+        let next_soft = Deadline::after(Duration::from_secs(5));
+        let next_save = Deadline::after(Duration::from_secs(5));
+        let resumed = build_partial_enumerated(
+            &enumerated,
+            "codex",
+            true,
+            Some(next_soft),
+            Some(next_save),
+            Some(&loaded),
+        )
+        .expect("resume incremental");
+        assert!(resumed.complete);
+        assert_eq!(resumed.index.entry_count(), 18);
+        assert!(resumed.index.entry_by_name("m-large-09").is_some());
+        assert!(save_index(
+            &picker,
+            "codex",
+            &resumed.bytes,
+            Some(next_save)
+        ));
+        let reloaded = load_saved(&picker, "codex").expect("complete resume");
+        assert!(reloaded.complete());
+        assert_eq!(reloaded.entry_count(), 18);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn tight_deadlines_converge_with_forward_progress_each_prompt() {
+        let _ = crate::semantic::Model::embedded();
+        let base = temp_dir("tight-converge");
+        let folder = base.join("skills");
+        let body = numbered_body();
+        write_numbered(&folder, "skill-", 64, &body);
+        let enumerated = enumerated(std::slice::from_ref(&folder), "codex");
+        let picker = base.join("picker");
+        let mut previous: Option<IndexFile> = None;
+        let mut previous_count = 0usize;
+        let mut prompts = 0usize;
+        loop {
+            prompts += 1;
+            assert!(prompts <= 96, "should converge within one prompt per skill");
+            let soft = Deadline::after(Duration::from_millis(20));
+            let save = Deadline::after(Duration::from_millis(500));
+            let outcome = build_partial_enumerated(
+                &enumerated,
+                "codex",
+                true,
+                Some(soft),
+                Some(save),
+                previous.as_ref(),
+            )
+            .expect("prompt build");
+            assert!(save_index(&picker, "codex", &outcome.bytes, Some(save)));
+            let loaded = load_saved(&picker, "codex").expect("prompt load");
+            assert_eq!(loaded.entry_count(), outcome.index.entry_count());
+            assert!(
+                loaded.entry_count() > previous_count,
+                "prompt {prompts}: {} did not advance past {previous_count}",
+                loaded.entry_count()
+            );
+            previous_count = loaded.entry_count();
+            let done = outcome.complete;
+            previous = Some(loaded);
+            if done {
+                break;
+            }
+        }
+        assert_eq!(previous_count, 64);
+        let final_index = previous.expect("final index");
+        assert!(final_index.complete());
+        assert_eq!(enabled_names(&final_index).len(), 64);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn writer_dropped_entry_is_unverified_incomplete_and_rebuilt() {
+        let _ = crate::semantic::Model::embedded();
+        let base = temp_dir("dropped-rebuilt");
+        let folder = base.join("skills");
+        let body = numbered_body();
+        write_numbered(&folder, "skill-", 32, &body);
+        let enumerated = enumerated(std::slice::from_ref(&folder), "codex");
+        let save_deadline = Deadline::after(Duration::from_secs(5));
+        let guard = crate::index::expire_writer_after_entries(1);
+        let first =
+            build_partial_enumerated(&enumerated, "codex", true, None, Some(save_deadline), None)
+                .expect("partial");
+        drop(guard);
+        assert!(!first.complete);
+        assert_eq!(first.index.entry_count(), 1);
+        let dropped = "skill-01";
+        assert!(first.index.entry_by_name(dropped).is_none());
+        assert!(
+            first.verified.iter().all(|v| v.name != dropped),
+            "dropped entry must not be reported as verified"
+        );
+        let picker = base.join("picker");
+        let durable_save = Deadline::after(Duration::from_secs(5));
+        assert!(save_index(
+            &picker,
+            "codex",
+            &first.bytes,
+            Some(durable_save)
+        ));
+        let loaded = load_saved(&picker, "codex").expect("partial saved");
+        assert!(loaded.entry_by_name(dropped).is_none());
+
+        let next_soft = Deadline::after(Duration::from_secs(5));
+        let next_save = Deadline::after(Duration::from_secs(5));
+        let second = build_partial_enumerated(
+            &enumerated,
+            "codex",
+            true,
+            Some(next_soft),
+            Some(next_save),
+            Some(&loaded),
+        )
+        .expect("rebuild");
+        assert!(second.complete);
+        assert!(second.index.entry_by_name(dropped).is_some());
+        assert!(
+            second.verified.iter().any(|v| v.name == dropped),
+            "dropped entry is rebuilt and verified on the next prompt"
+        );
+        assert!(save_index(&picker, "codex", &second.bytes, Some(next_save)));
+        let reloaded = load_saved(&picker, "codex").expect("rebuilt saved");
+        assert!(reloaded.complete());
+        assert_eq!(reloaded.entry_count(), 32);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn injected_mid_encode_expiry_finishes_prefix_and_next_prompt_rebuilds() {
+        let _ = crate::semantic::Model::embedded();
+        let base = temp_dir("mid-encode-expiry");
+        let folder = base.join("skills");
+        let body = numbered_body();
+        write_numbered(&folder, "skill-", 6, &body);
+        let mut catalogue = enumerated(std::slice::from_ref(&folder), "codex");
+        let picker = base.join("picker");
+        let loaded;
+        {
+            // Cold writer: serialize_parts_full drops after two rows.
+            let _guard = crate::index::expire_writer_after_entries(2);
+            let soft = Deadline::after(Duration::from_secs(5));
+            let save = Deadline::after(Duration::from_secs(5));
+            let outcome =
+                build_partial_enumerated(&catalogue, "codex", true, Some(soft), Some(save), None)
+                    .expect("cold mid-encode partial");
+            assert!(!outcome.complete);
+            assert!(!outcome.index.complete());
+            assert_eq!(outcome.index.entry_count(), 2);
+            assert_eq!(enabled_names(&outcome.index), vec!["skill-00", "skill-01"]);
+            assert_eq!(outcome.verified.len(), 2);
+            let save_deadline = Deadline::after(Duration::from_secs(5));
+            assert!(save_index(
+                &picker,
+                "codex",
+                &outcome.bytes,
+                Some(save_deadline)
+            ));
+            loaded = load_saved(&picker, "codex").expect("prefix saved");
+            assert_eq!(loaded.entry_count(), 2);
+            assert!(!loaded.complete());
+        }
+        let soft = Deadline::after(Duration::from_secs(5));
+        let save = Deadline::after(Duration::from_secs(5));
+        let complete = build_partial_enumerated(
+            &catalogue,
+            "codex",
+            true,
+            Some(soft),
+            Some(save),
+            Some(&loaded),
+        )
+        .expect("cold resume");
+        assert!(complete.complete);
+        assert_eq!(complete.index.entry_count(), 6);
+
+        // Incremental writer: try_incremental_attempt drops after two rows.
+        write_skill(
+            &folder,
+            "skill-06",
+            &good("skill-06", "Handle skill-06 documents", &body),
+        );
+        write_skill(
+            &folder,
+            "skill-07",
+            &good("skill-07", "Handle skill-07 documents", &body),
+        );
+        catalogue = enumerated(std::slice::from_ref(&folder), "codex");
+        let loaded_inc;
+        {
+            let _guard = crate::index::expire_writer_after_entries(2);
+            let soft = Deadline::after(Duration::from_secs(5));
+            let save = Deadline::after(Duration::from_secs(5));
+            let outcome = build_partial_enumerated(
+                &catalogue,
+                "codex",
+                true,
+                Some(soft),
+                Some(save),
+                Some(&complete.index),
+            )
+            .expect("incremental mid-encode partial");
+            assert!(!outcome.complete);
+            assert!(!outcome.index.complete());
+            assert_eq!(outcome.index.entry_count(), 2);
+            assert!(outcome.index.entry_by_name("skill-06").is_none());
+            let save_deadline = Deadline::after(Duration::from_secs(5));
+            assert!(save_index(
+                &picker,
+                "codex",
+                &outcome.bytes,
+                Some(save_deadline)
+            ));
+            loaded_inc = load_saved(&picker, "codex").expect("prefix saved");
+            assert_eq!(loaded_inc.entry_count(), 2);
+            assert!(!loaded_inc.complete());
+        }
+        let soft = Deadline::after(Duration::from_secs(5));
+        let save = Deadline::after(Duration::from_secs(5));
+        let resumed = build_partial_enumerated(
+            &catalogue,
+            "codex",
+            true,
+            Some(soft),
+            Some(save),
+            Some(&loaded_inc),
+        )
+        .expect("incremental resume");
+        assert!(resumed.complete);
+        assert_eq!(resumed.index.entry_count(), 8);
+        assert!(resumed.index.entry_by_name("skill-06").is_some());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -162,18 +162,44 @@ Jack.feature({
     tableAttentionDetail() { return attentionSentence(this.tableProblems); },
     tableRows() {
       const columns = this.tableColumns, statusByRow = this.tableStatuses, problems = this.tableProblemNames;
-      return this.shelfSkills.map((row) => {
+      const app = this;
+      const result = this.shelfSkills.map((row) => {
         const statuses = statusByRow.get(row);
-        return {
-          name: row.name, description: row.description, category: row.category, tokens: row.tokens, places: row.tools.length,
-          presentIn: row.tools.map((copy) => this.agentOf(copy.scope).name).join(" "),
-          verdict: Model.rowVerdict(row, columns, null, statuses), attention: problems.has(row.name),
-          cells: Object.fromEntries(columns.map((agent, index) => {
-            const status = statuses[index];
-            return [agent.id, { status, label: TABLE_WORDS[status], actionable: ["on", "off", "missing"].includes(status) }];
-          })),
+        const out = {
+          name: row.name, description: row.description, category: row.category, tokens: row.tokens,
+          places: row.tools.length, attention: problems.has(row.name),
         };
+        /* Only 50 rows are painted at a time. The rest of the library needs
+         * the fields above for counting, sorting and filtering; the cell
+         * objects and the two display strings are made on first read and then
+         * cached as plain values. The first frame therefore allocates them
+         * for the visible rows, and every later reader sees the same values. */
+        const lazy = (key, make) => Object.defineProperty(out, key, {
+          configurable: true, enumerable: true,
+          get() {
+            const value = make();
+            Object.defineProperty(out, key, { value, writable: true, configurable: true, enumerable: true });
+            return value;
+          },
+        });
+        lazy("presentIn", () => row.tools.map((copy) => app.agentOf(copy.scope).name).join(" "));
+        lazy("verdict", () => Model.rowVerdict(row, columns, null, statuses));
+        lazy("cells", () => Object.fromEntries(columns.map((agent, index) => {
+          const status = statuses[index];
+          return [agent.id, { status, label: TABLE_WORDS[status], actionable: ["on", "off", "missing"].includes(status) }];
+        })));
+        return out;
       });
+      /* The model already put these rows in name order. A checked, non-enumerable
+       * flag lets the table skip re-sorting them on the first paint without
+       * changing the array's contents or its behaviour for callers that pass
+       * their own (unsorted) rows. The check is linear, not a sort. */
+      let sorted = true;
+      for (let i = 1; i < result.length && sorted; i++) {
+        if (result[i - 1].name.localeCompare(result[i].name) > 0) sorted = false;
+      }
+      Object.defineProperty(result, "sortedByName", { value: sorted, enumerable: false, configurable: true });
+      return result;
     },
     tableSelected() {
       const value = this.route.selected || "";

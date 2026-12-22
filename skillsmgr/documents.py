@@ -50,13 +50,14 @@ def skill_lock(skill_dir: Path):
     return mutation_lock(Path(skill_dir) / ACTIVE_DOCUMENT)
 
 
-def read_skill_text(path: Path) -> tuple[str, str | None]:
+def read_skill_text(path: Path | str) -> tuple[str, str | None]:
     """``(text, decode_error)``; invalid UTF-8 stays readable with U+FFFD (issue #13).
 
     Write paths must use :func:`read_skill_text_strict`, so replacement
     characters are never written back.
     """
-    raw = path.read_bytes()
+    with open(path, "rb") as handle:
+        raw = handle.read()
     try:
         return raw.decode("utf-8"), None
     except UnicodeDecodeError as exc:
@@ -88,16 +89,19 @@ def edit_receipt(expected: tuple[str, str] | None, snapshot: str | None, text: s
     return {"snapshot": snapshot, "content_hash": sha256(text.encode("utf-8")).hexdigest()}
 
 
-def document_link_escapes(candidate: Path, skill_dir: Path) -> bool:
+def document_link_escapes(
+    candidate: Path | str, skill_dir: Path | str, *, mode: int | None = None
+) -> bool:
     """True when *candidate* is a symlink whose real target leaves *skill_dir*.
 
     One ``lstat``; the real paths are resolved only when it actually is a link.
     Anything that cannot be proven contained counts as escaping.
     """
-    try:
-        mode = candidate.lstat().st_mode
-    except OSError:
-        return True
+    if mode is None:
+        try:
+            mode = os.lstat(candidate).st_mode
+        except OSError:
+            return True
     if not stat.S_ISLNK(mode):
         return False
     try:

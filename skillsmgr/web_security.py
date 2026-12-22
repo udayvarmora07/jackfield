@@ -10,8 +10,7 @@ from typing import Mapping
 from urllib.parse import urlparse
 
 from .errors import RequestError
-
-DEFAULT_PORT = 8765
+from .limits import DEFAULT_PORT as DEFAULT_PORT  # re-exported for webapp and desktop_launcher
 
 
 def url_host(host: str) -> str:

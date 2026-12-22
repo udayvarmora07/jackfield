@@ -684,7 +684,7 @@ class PickerBinaryTests(unittest.TestCase):
         self.assertEqual(suggested_name(self.hook("make a pdf", session="info1")), "pdf-tools")
         info = self.index_info()
         self.assertTrue(info["exists"])
-        self.assertEqual(info["formatVersion"], 2)
+        self.assertEqual(info["formatVersion"], 4)
         self.assertEqual(info["skills"], 2)
         self.assertEqual(info["builtSkills"], 2)
         self.assertEqual(info["totalSkills"], 2)
@@ -1027,7 +1027,7 @@ class PickerBinaryTests(unittest.TestCase):
         )
         index_path = self.data / "picker" / "index" / "claude-code.bin"
         raw = bytearray(index_path.read_bytes())
-        self.assertEqual(bytes(raw[:8]), b"SNCKIDX2")
+        self.assertEqual(bytes(raw[:8]), b"SNCKIDX4")
         self.assertEqual(int.from_bytes(raw[16:20], "little") & 1, 1)
 
         def hash64(data: bytes) -> int:
@@ -1100,7 +1100,7 @@ class PickerBinaryTests(unittest.TestCase):
         )
         index_path = self.data / "picker" / "index" / "claude-code.bin"
         raw = bytearray(index_path.read_bytes())
-        self.assertEqual(bytes(raw[:8]), b"SNCKIDX2")
+        self.assertEqual(bytes(raw[:8]), b"SNCKIDX4")
 
         def hash64(data: bytes) -> int:
             mask = (1 << 64) - 1
@@ -1115,8 +1115,18 @@ class PickerBinaryTests(unittest.TestCase):
             h ^= h >> 31
             return h
 
-        # Walk entries to the first enabled payload and NaN its scale.
+        # Skip the v4 shared dictionary (count, ID width, term records,
+        # byte-sorted ID permutation), then walk entries to the first
+        # enabled row and NaN its scale. A compact row ends with the
+        # f32 scale followed by `dim` vector bytes, as v2 payloads do.
         pos = 64
+        dict_count = int.from_bytes(raw[pos : pos + 4], "little")
+        id_width = int.from_bytes(raw[pos + 4 : pos + 8], "little")
+        self.assertIn(id_width, (2, 4))
+        pos += 8
+        for _ in range(dict_count):
+            pos += 4 + int.from_bytes(raw[pos : pos + 4], "little")
+        pos += dict_count * id_width
         entry_count = int.from_bytes(raw[40:44], "little")
         patched = False
         for _ in range(entry_count):

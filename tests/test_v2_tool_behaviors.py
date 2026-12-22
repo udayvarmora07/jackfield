@@ -89,6 +89,143 @@ class ToolBehaviorTests(unittest.TestCase):
             'Shown while Codex and Claude Code read it. It has no switch of its own.',
         ])
 
+    def test_skills_subtitle_pluralises_skills_and_places(self):
+        out = run_node(r"""
+          vm.runInContext(fs.readFileSync(V2+'/screen-skills.js','utf8'),ctx);
+          const comp=ctx.components['jf-skills-screen'];
+          const subtitle=comp.computed.skillsSubtitle, plural=comp.methods.plural;
+          const of=(rows,agents,agentsFound=false,narrow=false)=>
+            subtitle.call({rows:Array(rows),agents:Array(agents),agentsFound,narrow,plural});
+          return {
+            zero:of(0,0), one:of(1,1), many:of(5015,4), zeroPlaces:of(2,0),
+            oneSkillManyPlaces:of(1,3), narrowMany:of(5015,1,false,true),
+            narrowOne:of(1,1,false,true), noAgents:of(0,0,true,false),
+          };
+        """)
+        self.assertEqual(out, {
+            'zero': '0 skills in 0 places',
+            'one': '1 skill in 1 place',
+            'many': '5015 skills in 4 places',
+            'zeroPlaces': '2 skills in 0 places',
+            'oneSkillManyPlaces': '1 skill in 3 places',
+            'narrowMany': '5015 in 1 place',
+            'narrowOne': '1 in 1 place',
+            'noAgents': 'No agents are tracked',
+        })
+
+    def test_skills_filter_sees_in_place_edits_and_skips_stale_order_indices(self):
+        out = run_node(r"""
+          vm.runInContext(fs.readFileSync(V2+'/router.js','utf8'),ctx);
+          vm.runInContext(fs.readFileSync(V2+'/palette.js','utf8'),ctx);
+          const P=ctx.window.Jackfield.palette;
+          const rows=[{name:'alpha',description:'oldterm',category:'',presentIn:''},
+                      {name:'beta',description:'other',category:'',presentIn:''}];
+          const names=(q,opts)=>P.filterRows(rows,q,opts).map(r=>r.name);
+          const before=names('oldterm');
+          rows[0].description='newterm';
+          const edited={newterm:names('newterm'),oldterm:names('oldterm')};
+          rows[1]={name:'gamma',description:'replaced',category:'',presentIn:'Codex'};
+          const replaced={replaced:names('replaced'),other:names('other'),agent:names('codex')};
+          const stale=names('',{order:[1,99,-1,0]});
+          return {before,edited,replaced,stale};
+        """)
+        self.assertEqual(out, {
+            "before": ["alpha"],
+            "edited": {"newterm": ["alpha"], "oldterm": []},
+            "replaced": {"replaced": ["gamma"], "other": [], "agent": ["gamma"]},
+            "stale": ["gamma", "alpha"],
+        })
+
+    def test_skills_filter_keeps_exact_order_and_invalidates_haystacks_on_refresh(self):
+        out = run_node(r"""
+          vm.runInContext(fs.readFileSync(V2+'/router.js','utf8'),ctx);
+          vm.runInContext(fs.readFileSync(V2+'/palette.js','utf8'),ctx);
+          vm.runInContext(fs.readFileSync(V2+'/screen-skills.js','utf8'),ctx);
+          const P=ctx.window.Jackfield.palette, comp=ctx.components['jf-skills-screen'];
+          const row=(name,description='',category='',presentIn='',tokens=10,places=1,attention=false)=>
+            ({name,description,category,presentIn,tokens,places,attention});
+          const rows=[
+            row('zeta-skill','Deploy services with a checklist','operations','Claude Code Codex',120,2),
+            row('café-résumé','Évaluation naïve with ÜBER text','writing','Claude Code',80,1,true),
+            row('東京-ワークフロー','Localized 東京 workflow; handles résumé','data','Codex',80,3),
+            row('disabled-skill','Disabled row still filterable','uncategorized','',40,1,true),
+            row('invalid-skill','Malformed document [a-z]+ wildcard * and ? and .* test','security','OpenCode',40,1,true),
+            row('plain-star','Literal star * only here','','Claude Code',200,4),
+            row('null-fields',null,null,null,0,0),
+            row('empty-desc','','plain','',30,1,true),
+            row('Über-Skill','Upper case MIXED with Über','other','Shared folder',30,1),
+            row('alpha-beta-gamma','hyphen split names','other','',30,1),
+          ];
+          const reference=(rows,query,onlyAttention,sort)=>{
+            const words=P.wordsOf(query);
+            const result=rows.filter((row)=>{
+              if(onlyAttention && !row.attention) return false;
+              return P.matches([row.name,row.description,row.category,row.presentIn].join(' '),words);
+            });
+            return result.sort((a,b)=>comp.methods.compareRows.call({sort},a,b));
+          };
+          const precomputed=(rows,query,onlyAttention,sort)=>{
+            const context={rows,query,onlyAttention,sort};
+            context.compareRows=(a,b,sortArg)=>comp.methods.compareRows.call(context,a,b,sortArg);
+            context.sortedOrder=comp.computed.sortedOrder.call(context);
+            return comp.computed.filtered.call(context);
+          };
+          const queries=['','   ','deploy','deploy checklist','café','CAFÉ','évaluation','naïve','über','ÜBER',
+            '東京','ワークフロー','disabled','invalid','malformed','*','?','[a-z]+','.*','a*','star *',
+            'alpha-beta','alpha beta','null','empty','%','_','\\','(',')','.','no-such-match'];
+          const mismatches=[], counts={};
+          for(const query of queries) for(const onlyAttention of [false,true]) for(const sort of ['name','size','places']){
+            const expected=reference(rows,query,onlyAttention,sort).map(r=>r.name);
+            const actual=precomputed(rows,query,onlyAttention,sort).map(r=>r.name);
+            if(JSON.stringify(expected)!==JSON.stringify(actual)) mismatches.push({query,onlyAttention,sort,expected,actual});
+            counts[query+'|'+onlyAttention+'|'+sort]=actual.length;
+          }
+          const names=(query,onlyAttention=false,sort='name')=>precomputed(rows,query,onlyAttention,sort).map(r=>r.name);
+          const stale=[row('refresh-skill','alpha first description'),row('stay-skill','unchanged')];
+          const firstAlpha=namesFrom(stale,'alpha'); function namesFrom(list,q,only=false,sort='name'){
+            return precomputed(list,q,only,sort).map(r=>r.name);
+          }
+          const refreshed=[row('refresh-skill','omega changed description'),stale[1]];
+          const shared=stale.slice(); shared[0].description='gamma changed description';
+          return {
+            mismatches,
+            counts,
+            all:names(''),
+            onlyAttention:names('',true),
+            café:names('CAFÉ'),
+            tokyo:names('東京'),
+            star:names('*'),
+            question:names('?'),
+            brackets:names('[a-z]+'),
+            dotStar:names('.*'),
+            nullFields:names('null'),
+            refresh:{
+              firstAlpha,
+              refreshedAlpha:namesFrom(refreshed,'alpha'),
+              refreshedOmega:namesFrom(refreshed,'omega'),
+              sharedGamma:namesFrom(shared,'gamma'),
+              sharedAlpha:namesFrom(shared,'alpha'),
+            },
+          };
+        """)
+        self.assertEqual(out["mismatches"], [])
+        self.assertEqual(len(out["all"]), 10)
+        self.assertEqual(sorted(out["onlyAttention"]), ["café-résumé", "disabled-skill", "empty-desc", "invalid-skill"])
+        self.assertEqual(out["café"], ["café-résumé"])
+        self.assertEqual(out["tokyo"], ["東京-ワークフロー"])
+        self.assertEqual(out["star"], ["invalid-skill", "plain-star"])
+        self.assertEqual(out["question"], ["invalid-skill"])
+        self.assertEqual(out["brackets"], ["invalid-skill"])
+        self.assertEqual(out["dotStar"], ["invalid-skill"])
+        self.assertEqual(out["nullFields"], ["null-fields"])
+        self.assertEqual(out["refresh"], {
+            "firstAlpha": ["refresh-skill"],
+            "refreshedAlpha": [],
+            "refreshedOmega": ["refresh-skill"],
+            "sharedGamma": ["refresh-skill"],
+            "sharedAlpha": [],
+        })
+
     def test_advanced_tools_name_each_project_folder(self):
         # A project can have several skill folders. Advanced lists each one on
         # its own, so the names must stay distinct (Location filter, Sync).
@@ -401,7 +538,7 @@ class ToolBehaviorTests(unittest.TestCase):
           return {urls:calls.map(c=>c.url),report,cleared};
         """)
         self.assertIn('&project=%2Fallowed%2Fproject%20%26%20one', out['urls'][0])
-        self.assertEqual(out['urls'][1], '/api/doctor?scope=all&hygiene=1')
+        self.assertEqual(out['urls'][1], '/api/doctor?scope=all&hygiene=1&signals_grouped=1')
         self.assertEqual(out['report'], {'findings': []})
         self.assertIsNone(out['cleared'])
 
@@ -667,3 +804,61 @@ class ClaudeListingCardTests(unittest.TestCase):
         self.assertEqual(out, ["Turned off on disk", "Off in settings", "Could not be read",
                                "Name only", "User-invocable only", "Model invocation disabled",
                                "Something new"])
+
+    def test_quality_findings_search_reuses_one_haystack_per_data_refresh(self):
+        out = run_node(r"""
+          const rows=[
+            {id:'a',severity:'warning',title:'Alpha Needle',evidence:{detail:'First'}},
+            {id:'b',severity:'info',title:'Beta',evidence:{detail:'second NEEDLE'}},
+            {id:'c',severity:'warning',title:'Gamma',evidence:{detail:'no match'}}];
+          vm.runInContext('globalThis.__calls=0;globalThis.__realStringify=JSON.stringify;'
+            +'JSON.stringify=(...a)=>{globalThis.__calls++;return globalThis.__realStringify(...a)};',ctx);
+          const h=mount(ctx.components['tool-center'],{quality:{findings:rows},search:'needle',severity:'all'});
+          let result;
+          try{
+            const first=h.findings.map(f=>f.id);
+            h.search='BETA';const second=h.findings.map(f=>f.id);
+            h.search='';const third=h.findings.map(f=>f.id);
+            h.severity='warning';h.search='needle';const fourth=h.findings.map(f=>f.id);
+            h.quality={findings:[{id:'d',severity:'info',title:'New Needle'}]};
+            h.severity='all';const fifth=h.findings.map(f=>f.id);
+            result={first,second,third,fourth,fifth,calls:ctx.__calls};
+          } finally {vm.runInContext('JSON.stringify=globalThis.__realStringify;',ctx);}
+          return result;
+        """)
+        self.assertEqual(out['first'], ['a', 'b'])
+        self.assertEqual(out['second'], ['b'])
+        self.assertEqual(out['third'], ['a', 'b', 'c'])
+        self.assertEqual(out['fourth'], ['a'])
+        self.assertEqual(out['fifth'], ['d'])
+        self.assertEqual(out['calls'], 4)  # three rows + one new row after refresh
+
+    def test_unavailable_signals_read_grouped_rows_and_still_count_legacy_rows(self):
+        out = run_node(r"""
+          const compact=mount(ctx.components['tool-center'],{quality:{
+            unavailable_signal_groups:[{signal:'source-lock',explanation:'no sidecar',count:5000},
+                                       {signal:'remote-freshness',explanation:'not scanned',count:2}],
+            lockfiles:{unavailable_signals:[{signal:'remote-freshness',explanation:'not scanned',path:'/x'},
+                                            {signal:'apm-lock',explanation:'present; no parser',path:'/p/apm.lock.yaml'}]}}});
+          const legacy=mount(ctx.components['tool-center'],{quality:{
+            unavailable_signals:[{signal:'source-lock',explanation:'no sidecar',name:'a'},
+                                 {signal:'source-lock',explanation:'no sidecar',name:'b'},
+                                 {signal:'claude-listing-scope',explanation:'none',name:'c'}],
+            lockfiles:{unavailable_signals:[]}}});
+          const empty=mount(ctx.components['tool-center'],{quality:{}});
+          const none=mount(ctx.components['tool-center'],{});
+          return {compact:compact.unavailableSignals,apm:compact.hasApmSignals,
+                  legacy:legacy.unavailableSignals,empty:empty.unavailableSignals,none:none.unavailableSignals};
+        """)
+        self.assertEqual(out['compact'], [
+            {'signal': 'source-lock', 'explanation': 'no sidecar', 'count': 5000},
+            {'signal': 'remote-freshness', 'explanation': 'not scanned', 'count': 3},
+            {'signal': 'apm-lock', 'explanation': 'present; no parser', 'count': 1, 'path': '/p/apm.lock.yaml'},
+        ])
+        self.assertTrue(out['apm'])
+        self.assertEqual(out['legacy'], [
+            {'signal': 'source-lock', 'explanation': 'no sidecar', 'name': 'a', 'count': 2},
+            {'signal': 'claude-listing-scope', 'explanation': 'none', 'name': 'c', 'count': 1},
+        ])
+        self.assertEqual(out['empty'], [])
+        self.assertEqual(out['none'], [])

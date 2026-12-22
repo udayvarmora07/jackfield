@@ -173,6 +173,17 @@ limit, and an explicit index build refuses it. A previous index does not
 permit suggestions from a subset. The serialized index also has a 128 MiB
 size limit; unusually large skill files can reach it below 5,000 folders.
 
+**[NOTE]** Use 50–200 candidates as a product-focused benchmark range and
+5,000 as an edge stress case. Neither is an observed user percentile.
+[Codex telemetry](https://arxiv.org/html/2606.26959v1) measures whether a
+user invokes any skill; [skills.sh install totals](https://vercel.com/blog/state-of-agent-skills)
+measure install events, including installs from bundles. Neither gives a
+per-user count of currently installed or enabled personal skills.
+[Claude Code](https://code.claude.com/docs/en/skills) and
+[Codex](https://developers.openai.com/codex/skills) also cap how much skill
+metadata the model can see at once. Those context budgets are distinct from
+the number of skill folders on disk.
+
 **[SPEC]** The hook has a one-second deadline. It accepts at most 4 MiB of hook
 input and keeps the full accepted prompt for the ranker's action-verb check.
 Request extraction gets at most the first 1,000,000 characters, as in the
@@ -181,6 +192,45 @@ agent settings. If an existing hook cannot finish rebuilding within its
 deadline, `status` points to a fresh `preview` and `install` for the same
 agent. This rebuild can run beyond the hook deadline and leaves unchanged
 agent settings alone.
+
+**[NOTE]** A build with no valid index and no hook deadline can prepare
+independent skill entries on up to four workers. It assembles and validates
+the same index in enumeration order. Hooks and work resumed from a partial
+index keep the sequential path.
+**[NOTE]** Hook and explain share the same prompt checks. They normalize the
+prompt once for the no-skills and approval rules, and look up explicit
+mentions in the sorted index without collecting a second name list. The
+tokenizer reuses slices of folded text and folds ASCII directly. When the
+index has no mirror entries, the picker can skip assembling mirror groups:
+enabled names are unique and the other entry kinds cannot be mirror copies.
+Live stamp, duplicate, and policy checks still govern suggestions. The
+existing model-version rule triggers a one-time cache rebuild for the changed
+tokenizer source; the index format stays the same.
+**[NOTE]** Ranking only builds the request prefix it will consume. It may stop
+classifying later lines once the prefix is full and the retained text has
+already met the threshold for avoiding the noisy-paste fallback. The action
+cue still sees the full accepted prompt.
+**[NOTE]** BM25 scoring reads term records with a checked slice cursor.
+After the final query term is passed, the remaining records still get their
+length checks. A truncated record still discards that skill's BM25 matches.
+Score accumulation and the strict operating point are unchanged.
+**[NOTE]** The index is format 4 (`native/sneck-pick/FORMAT.md`). Each term
+is stored once in a shared dictionary; each skill's row holds fixed-width
+term IDs. A partial save copies unchanged rows byte for byte and appends
+only new terms, and a full build compacts the dictionary. The reader
+still accepts format 2, and the writer falls back to it if the compact form
+of a catalogue would exceed the file cap. An index written by an earlier
+release is rebuilt once after upgrade, because its model version covers the
+scoring and build sources.
+Ranking from a compact row gives bit-identical scores to the format 2
+payload; the golden tests check this. The all-or-nothing load, the whole-file
+checksum and the freshness rules are unchanged.
+**[NOTE]** With 256 or more skill folders, the per-folder `stat` calls run
+on up to four threads before the usual in-order pass, which still decides
+claims, the deadline and the 5,000 limit; below that they stay sequential.
+Every folder is still checked on every prompt. After its output and every
+file write are done, the hook exits without freeing memory it no longer
+needs.
 
 **[NOTE]** The fourth review measured median prompt times of 4.3 ms at 74
 skills and 18.5 ms at 1,000, with realistic skill bodies on the reference

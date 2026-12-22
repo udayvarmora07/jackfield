@@ -6,59 +6,20 @@ Exit codes: 0 on success, 1 on operational errors, 2 on usage errors, 130 on int
 from __future__ import annotations
 
 import contextlib
-import os
+from typing import TYPE_CHECKING
 
-import difflib
-
-from . import colors, paths
-from .cli_handlers import (
-    COMMANDS,
-    cmd_ai,
-    cmd_init,
-    cmd_list,
-    cmd_create,
-    cmd_add,
-    cmd_view,
-    cmd_edit,
-    cmd_open,
-    cmd_remove,
-    cmd_disable,
-    cmd_enable,
-    cmd_validate,
-    cmd_search,
-    cmd_import,
-    cmd_export,
-    cmd_backup,
-    cmd_restore,
-    cmd_doctor,
-    cmd_stats,
-    cmd_trash_list,
-    cmd_trash_purge,
-    cmd_templates_list,
-    cmd_templates_new,
-    cmd_history,
-    cmd_db_rebuild,
-    cmd_db_resync,
-    cmd_sync,
-    cmd_scopes,
-    cmd_tokens,
-    cmd_install,
-    cmd_update,
-    cmd_gui,
-    EXIT_ERROR,
-    EXIT_INTERRUPT,
-    EXIT_OK,
-    EXIT_USAGE,
-    make_store,
-    validate_cli_combinations,
-    validate_cli_names,
-)
-from .cli_output import err as _err
 from .cli_parser import build_parser as _build_parser
-from .errors import SkillNotFound, StoreError
-from .names import NAME_RE
-from .context import bound_store
-from .cli_ai import validate_args as _validate_ai_args
+from .lazy import lazy_callable, lazy_exports
+
+if TYPE_CHECKING:  # static view of the names ``__getattr__`` below resolves lazily
+    from .cli_handlers import (
+        COMMANDS, EXIT_ERROR, EXIT_INTERRUPT, EXIT_OK, EXIT_USAGE, cmd_add, cmd_ai,
+        cmd_backup, cmd_create, cmd_db_rebuild, cmd_db_resync, cmd_disable, cmd_doctor,
+        cmd_edit, cmd_enable, cmd_export, cmd_gui, cmd_history, cmd_import, cmd_init,
+        cmd_install, cmd_list, cmd_open, cmd_remove, cmd_restore, cmd_scopes, cmd_search,
+        cmd_stats, cmd_sync, cmd_templates_list, cmd_templates_new, cmd_tokens,
+        cmd_trash_list, cmd_trash_purge, cmd_update, cmd_validate, cmd_view,
+    )
 
 __all__ = [
     "EXIT_OK",
@@ -102,9 +63,40 @@ __all__ = [
     "cmd_gui",
 ]
 
+_HANDLER_EXPORTS = tuple(
+    name for name in __all__ if name not in {"build_parser", "main"}
+) + ("make_store", "validate_cli_combinations", "validate_cli_names")
+_LAZY_MODULES = {"colors": ".colors", "paths": ".paths"}
+_LAZY_ATTRIBUTES = {name: (".cli_handlers", name) for name in _HANDLER_EXPORTS}
+_LAZY_ATTRIBUTES.update({
+    "NAME_RE": (".names", "NAME_RE"),
+    "SkillNotFound": (".errors", "SkillNotFound"),
+    "StoreError": (".errors", "StoreError"),
+    "_err": (".cli_output", "err"),
+    "bound_store": (".context", "bound_store"),
+})
+__getattr__ = lazy_exports(globals(), __package__, _LAZY_MODULES, _LAZY_ATTRIBUTES)
+
+
+class _LazyCommands:
+    """Command table resolving handlers from ``cli_handlers`` only when called."""
+
+    def __init__(self) -> None:
+        self._handlers: dict = {}
+
+    def __getitem__(self, name: str):
+        handler = self._handlers.get(name)
+        if handler is None:
+            handler = lazy_callable(".cli_handlers", name)
+            self._handlers[name] = handler
+        return handler
+
 
 def build_parser():
-    return _build_parser(COMMANDS)
+    commands = globals().get("COMMANDS")
+    if commands is None:
+        commands = _LazyCommands()
+    return _build_parser(commands)
 
 
 def _did_you_mean(args, store) -> str:
@@ -113,6 +105,10 @@ def _did_you_mean(args, store) -> str:
     Only canonical names are printed, so a hostile directory name never reaches
     the terminal.
     """
+    import difflib
+
+    from .names import NAME_RE
+
     name = getattr(args, "name", None)
     if not isinstance(name, str) or getattr(args, "scope", None) not in (None, "global"):
         return ""
@@ -126,6 +122,9 @@ def _did_you_mean(args, store) -> str:
 
 
 def _call_with_hint(args, store) -> int:
+    from .cli_handlers import EXIT_OK
+    from .errors import SkillNotFound
+
     try:
         return args.func(args, store) or EXIT_OK
     except SkillNotFound as exc:
@@ -136,6 +135,9 @@ def _call_with_hint(args, store) -> int:
 
 
 def _run(args) -> int:
+    from .cli_handlers import make_store, validate_cli_combinations, validate_cli_names
+    from .context import bound_store
+
     validate_cli_names(args)
     validate_cli_combinations(args)
     store = make_store(args)
@@ -147,6 +149,10 @@ def _run(args) -> int:
 @contextlib.contextmanager
 def _scoped_process_state():
     """``--data-dir`` and ``--color`` change process state; restore it for later in-process commands."""
+    import os
+
+    from . import colors, paths
+
     saved = os.environ.get(paths.DATA_ENV)
     saved_color = colors.COLORS.enabled
     try:
@@ -161,6 +167,10 @@ def _scoped_process_state():
 
 def _run_scoped(args) -> int:
     """Run one command; errors print inside the scope so ``--color`` still applies to them."""
+    from .cli_handlers import EXIT_ERROR, EXIT_INTERRUPT
+    from .cli_output import err as _err
+    from .errors import StoreError
+
     with _scoped_process_state():
         try:
             return _run(args)
@@ -175,12 +185,20 @@ def _run_scoped(args) -> int:
             return EXIT_ERROR
 
 
+def _validate_ai_args(parser, args):
+    if getattr(args, "fail_on_regression", False) or getattr(args, "ai_command", None) == "conflicts":
+        from .cli_ai import validate_args
+
+        validate_args(parser, args)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     _validate_ai_args(parser, args)
     if not getattr(args, "func", None):
         parser.print_help()
+        from .cli_handlers import EXIT_USAGE
+
         return EXIT_USAGE
     return _run_scoped(args)
-

@@ -6,6 +6,7 @@
   const Model = window.SkillsV2Model;
   const { markRaw } = Vue;
   const registrations = [];
+  let installedApp = null;
   const targetOf = (copy) => ({ name: copy.name, scope: copy.scope, physical_path: copy.path });
   const keyOf = (name, scope) => JSON.stringify([name, scope]);
   const recordPath = (row) => row.physical_path || row.path;
@@ -192,13 +193,15 @@
   }
 
   window.Jackfield = {
-    register: (register) => registrations.push(register),
-    install: (app) => registrations.forEach((register) => register(app)),
+    // Scripts loaded after start-up register on the running app; before
+    // install the callbacks wait for it.
+    register: (register) => { if (installedApp) register(installedApp); else registrations.push(register); },
+    install: (app) => { installedApp = app; registrations.forEach((register) => register(app)); },
     feature: (feature) => { features.push(feature); },
     compose,
     // Vue makes this contribution reactive as part of the one root data object.
     createState: () => ({
-      refreshGen: 0, m: null, loading: true, loadError: "", history: [], historyError: "", checkedAt: 0,
+      refreshGen: 0, m: null, loading: true, loadError: "", history: [], historyError: "", historyLoading: true, checkedAt: 0,
       records: [], scopes: [], busy: false, toasts: [], live: "", toastSeq: 0, screenVisit: 0,
       tableWorking: [], tableWorkingLine: "", tableError: null, diskChanges: [], changedRows: [], highlightsTimer: null,
     }),
@@ -207,18 +210,32 @@
         /* Overlapping refreshes (Refresh files, tab focus, Undo, tool changes)
          * must not let an older, slower response overwrite a newer one. */
         const gen = ++this.refreshGen;
-        this.loading = true; this.loadError = "";
+        this.loading = true; this.loadError = ""; this.historyLoading = true;
+        /* History loads on its own: the table never waits for it, and an older
+         * answer can never replace a newer one. Observe only applies History
+         * after its early-return check passes, as it did before. */
+        let allowHistory = !observe;
+        let historyOutcome = null;
+        const commitHistory = () => {
+          if (gen !== this.refreshGen || !allowHistory || !historyOutcome) return;
+          const rows = historyOutcome.rows;
+          this.history = Array.isArray(rows) ? rows : rows?.history || [];
+          this.historyError = historyOutcome.error;
+          this.historyLoading = false;
+        };
         try {
-          const [scopes, records, history] = await Promise.all([
-            api("/api/scopes", { fresh }), api("/api/skills?scope=all&body=0", { fresh }),
-            api("/api/history?limit=8").then(rows => ({rows, error: ""}),
-              e => ({rows: [], error: this.friendly(e.message)})),
+          api("/api/history?limit=8").then(
+            (rows) => ({ rows, error: "" }),
+            (e) => ({ rows: [], error: this.friendly(e.message) }),
+          ).then((outcome) => { historyOutcome = outcome; commitHistory(); });
+          const [scopes, records] = await Promise.all([
+            api("/api/scopes", { fresh }), api("/api/skills?scope=all&body=0&slim=1", { fresh }),
           ]);
           if (gen !== this.refreshGen) return;
           const changed = this.m && this.route.page === "skills" && (observe || showChanges)
             ? inventoryChanges(this.records, records) : [];
-          if (observe && changed.length) { this.diskChanges = changed; return; }
-          if (observe && this.diskChanges.length) return;
+          if (observe && changed.length) { this.diskChanges = changed; this.historyLoading = false; return; }
+          if (observe && this.diskChanges.length) { this.historyLoading = false; return; }
           if (!observe) this.diskChanges = [];
           if (showChanges && changed.length) {
             clearTimeout(this.highlightsTimer);
@@ -235,8 +252,8 @@
           /* A reload produces fresh copies, so nothing is carried over from the
            * previous list: a body is re-read only where a view needs one. */
           this.bodies = {}; this.bodyInflight = {}; this.bodyErrors = {};
-          this.history = Array.isArray(history.rows) ? history.rows : history.rows?.history || [];
-          this.historyError = history.error;
+          allowHistory = true;
+          commitHistory();
           this.loadTrash();
           if (this.route.page === "recovery") this.loadAgentTrash();
           this.loadCatalog();
@@ -250,6 +267,7 @@
             this.loadError = this.friendly(e.message || "The skills could not be read.");
             // Advanced reads its tool switches independently of the Skills inventory.
             if (!this.tracking) this.loadTracking({ fresh });
+            if (!allowHistory) this.historyLoading = false;
           }
         } finally { if (gen === this.refreshGen) this.loading = false; }
       },

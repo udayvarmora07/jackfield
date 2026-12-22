@@ -17,6 +17,7 @@ from .report_text import MAX_STRING, bounded_text
 from .tree_hash import SHA256_LOWER
 from .tokens import DEFAULT_WINDOW, estimate, window_name
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, RESOLVED_IDENTITIES, make_finding, record_fs_path, record_identity, record_path, record_scopes, public_instance, record_sort_key
+from .hygiene_antigravity import antigravity_listing_section
 from .hygiene_claude import agents_bridge_section, claude_listing_section, note_listing_scope
 from .hygiene_locks import lockfile_path_findings, lockfile_section, source_lock_findings
 from .hygiene_codex import codex_config_section, codex_listing_section
@@ -54,6 +55,7 @@ _CATEGORY_ORDER = (
     "codex-project-skill-config",
     "claude-listing-budget",
     "codex-listing-budget",
+    "antigravity-listing-budget",
     "codex-explicit-only-skill",
     "agents-bridge-gap",
     "same-name-identical",
@@ -257,7 +259,7 @@ def _prepare_records(records: list[dict], max_instances: int) -> tuple[list[dict
             "truncated": True,
             "omitted": len(omitted),
         })
-    # Measured after truncation: a scan above the reuse cache's 4,096 entries
+    # Measured after truncation: a scan above the reuse cache's entry limit
     # evicts everything before reuse (5,000 documents through a 1,000 bound
     # re-derived 5,001).
     reuse = document_cache.document_reuse_worthwhile(len(prepared))
@@ -459,8 +461,9 @@ def _features(record: dict) -> dict[str, set[str]]:
 
 
 def _jaccard(left: set[str], right: set[str]) -> float:
-    union = left | right
-    return len(left & right) / len(union) if union else 0.0
+    shared = len(left & right)
+    union = len(left) + len(right) - shared
+    return shared / union if union else 0.0
 
 
 def _candidate_pairs(features: list[dict], max_pairs: int) -> tuple[list[tuple[int, int]], bool]:
@@ -500,6 +503,16 @@ def near_duplicate_candidates(
     pairs, candidate_truncated = _candidate_pairs(features, max_pairs)
     results: list[dict] = []
     for left_index, right_index in pairs:
+        # The scores decide almost every pair, so they come before the records.
+        left_features, right_features = features[left_index], features[right_index]
+        name_score = _jaccard(left_features["name"], right_features["name"])
+        description_score = _jaccard(left_features["description"], right_features["description"])
+        if name_score < 0.50 and description_score < 0.80:
+            continue
+        heading_score = _jaccard(left_features["heading"], right_features["heading"])
+        similarity = 0.50 * name_score + 0.35 * description_score + 0.15 * heading_score
+        if similarity < 0.78:
+            continue
         left = ordered[left_index]
         right = ordered[right_index]
         if str(left.get("name", "")) == str(right.get("name", "")):
@@ -521,16 +534,9 @@ def near_duplicate_candidates(
             continue
         if left_body == right_body:
             continue
-        left_features, right_features = features[left_index], features[right_index]
         shared_names = left_features["name"] & right_features["name"]
         shared_descriptions = left_features["description"] & right_features["description"]
         if not shared_names and len(shared_descriptions) < 2:
-            continue
-        name_score = _jaccard(left_features["name"], right_features["name"])
-        description_score = _jaccard(left_features["description"], right_features["description"])
-        heading_score = _jaccard(left_features["heading"], right_features["heading"])
-        similarity = 0.50 * name_score + 0.35 * description_score + 0.15 * heading_score
-        if similarity < 0.78 or (name_score < 0.50 and description_score < 0.80):
             continue
         results.append({
             "records": [left, right],
@@ -634,10 +640,11 @@ def _description_findings(records: list[dict]) -> list[dict]:
 _KEY_SCOPE_CONSUMERS = {
     "claude-code": ("claude-code",),
     "codex": ("codex",),
+    "cursor": ("cursor",),
     "gemini": ("gemini",),
     "antigravity": ("antigravity",),
     "opencode": ("opencode",),
-    "agents": ("codex", "gemini", "antigravity", "opencode", "amp", "roo", "zed"),
+    "agents": ("codex", "gemini", "antigravity", "cursor", "opencode", "amp", "roo", "zed"),
 }
 _KEY_SCOPE_LIMIT = 20
 
@@ -995,6 +1002,10 @@ def _hygiene_report(
         prepared, home=home, window=window, scope=scope, project_root=project_root
     )
     findings.extend(codex_listing_findings)
+    antigravity_listing, antigravity_findings = antigravity_listing_section(
+        prepared, home=home, scope=scope
+    )
+    findings.extend(antigravity_findings)
     findings.extend(opencode_size_findings(prepared))
     findings.extend(autoinvoke_conflict_findings(prepared))
     findings.extend(plugin_member_findings(prepared, home))
@@ -1022,6 +1033,7 @@ def _hygiene_report(
         "agents_bridge": agents_bridge,
         "codex_config": codex_config,
         "codex_listing": codex_listing,
+        "antigravity_listing": antigravity_listing,
         "skills_dir_plugins": skills_dir_plugins,
         "codex_project_config": codex_project,
         "claude_grouped_folders": grouped_personal,

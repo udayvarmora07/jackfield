@@ -143,11 +143,26 @@
     const rank = (id) => (order.has(id) ? order.get(id) : 99);
     const byName = new Map();
     const seen = new Map();
+    /* The square view addresses copies by scope + path, not by the physical
+     * path used to collapse duplicates above. Both views are built from the
+     * *same* copyOf() result in this one pass: the second pass used to call
+     * copyOf() again for every record, which repeated the observation work
+     * and the scope-name formatting for the whole library. */
+    const squares = new Map();
     for (const r of Array.isArray(records) ? records : []) {
       const name = String(r.name || "");
       if (!name) continue;
       const key = name + "\u0000" + String(r.physical_path || r.path || r.scope);
       const copy = copyOf(r);
+      let byScope = squares.get(name);
+      if (!byScope) { byScope = new Map(); squares.set(name, byScope); }
+      const squareKey = `${copy.scope}\u0000${copy.path || copy.scope}`;
+      const prior = byScope.get(squareKey);
+      /* The square view gets its own object: buildSkills names distinct texts
+       * by adding `version` to its copies, and the square copies never had
+       * that field. A shallow copy keeps the two views independent while
+       * sharing the observed record and its strings. */
+      if (!prior || (prior.readOnly && !copy.readOnly)) byScope.set(squareKey, { ...copy });
       const previous = seen.get(key) || [];
       const sameScope = previous.find((item) => item.copy.scope === copy.scope);
       if (sameScope) {
@@ -197,7 +212,7 @@
       });
     }
     skills.sort((a, b) => a.name.localeCompare(b.name));
-    return skills;
+    return { skills, squares };
   }
 
   /* The approved boards' column order: the best-known agents, then other and custom
@@ -230,12 +245,15 @@
   const scopeIds = (agent) => typeof agent === "string" ? [agent] : (agent.scopes || [agent.id]);
   const squareCopies = (row, agent) => (row.squareCopies || row.copies || []).filter((c) => scopeIds(agent).includes(c.scope));
 
-  /* One vote per physical document, in displayed column order. */
-  function squareCamps(row, agents) {
+  /* One vote per physical document, in displayed column order. `byColumn`
+   * holds the already-filtered copies for each column in that same order, so
+   * a whole table's rows can be checked without re-filtering the row's copies
+   * once for the evidence and again for every square. */
+  function campsOf(byColumn) {
     const copies = [];
     const seen = new Set();
-    for (const agent of agents || row.squareAgents || []) {
-      for (const copy of squareCopies(row, agent)) {
+    for (const columnCopies of byColumn) {
+      for (const copy of columnCopies) {
         if (copy.state === "broken" || copy.state === "link" || !copy.hash) continue;
         const path = copy.path || (copy.record && (copy.record.physical_path || copy.record.path)) || copy.scope;
         if (!seen.has(path)) { seen.add(path); copies.push(copy); }
@@ -247,6 +265,11 @@
       groups.get(copy.hash).push(copy);
     }
     return [...groups.values()].sort((a, b) => b.length - a.length);
+  }
+
+  function squareCamps(row, agents) {
+    const columns = agents || row.squareAgents || [];
+    return campsOf(columns.map((agent) => squareCopies(row, agent)));
   }
 
   /* The setting values that switch a skill off; the table and the Why screen read the same set. */
@@ -267,18 +290,22 @@
     return "on";
   }
 
-  function squareEvidence(row, agents) {
-    const columns = agents || row.squareAgents || [];
-    const unknown = columns.some((column) => squareCopies(row, column).some(
+  function evidenceOf(byColumn) {
+    const unknown = byColumn.some((copies) => copies.some(
       (copy) => copy.state !== "broken" && copy.state !== "link" && !copy.hash));
-    const camps = unknown ? [] : squareCamps(row, columns);
+    const camps = unknown ? [] : campsOf(byColumn);
     return { unknown, camps, total: camps.reduce((n, group) => n + group.length, 0) };
   }
 
-  function squareStatusFromEvidence(row, agent, busy, evidence) {
+  function squareEvidence(row, agents) {
+    const columns = agents || row.squareAgents || [];
+    return evidenceOf(columns.map((agent) => squareCopies(row, agent)));
+  }
+
+  function squareStatusFromEvidence(row, agent, busy, evidence, copies) {
     const id = typeof agent === "string" ? agent : agent.id;
     if (busy && busy.has(`${row.name}:${id}`)) return "working";
-    const copies = squareCopies(row, agent);
+    if (!copies) copies = squareCopies(row, agent);
     if (!copies.length) return "missing";
     if (copies.some((c) => c.state === "broken" || c.state === "link")) return "unreadable";
     const hashes = new Set(copies.map((c) => c.hash));
@@ -302,8 +329,9 @@
 
   function squareStatuses(row, agents, busy) {
     const columns = agents || row.squareAgents || [];
-    const evidence = squareEvidence(row, columns);
-    return columns.map((agent) => squareStatusFromEvidence(row, agent, busy, evidence));
+    const byColumn = columns.map((agent) => squareCopies(row, agent));
+    const evidence = evidenceOf(byColumn);
+    return columns.map((agent, index) => squareStatusFromEvidence(row, agent, busy, evidence, byColumn[index]));
   }
 
   function rowVerdict(row, agents, busy, statuses) {
@@ -344,21 +372,34 @@
 
   /* ---------- Per-agent summary ---------- */
   function agentInfo(agent, skills, suggested) {
-    const mine = skills.filter((s) => s.status !== STATUS.note && s.copies.some((c) => c.scope === agent.id));
-    const copyIn = (s) => s.copies.find((c) => c.scope === agent.id);
-    const on = mine.filter((s) => copyIn(s).state === "on");
-    const tokens = on.reduce((n, s) => n + (copyIn(s).tokens || 0), 0);
-    const differing = mine.filter((s) => s.differing.some((c) => c.scope === agent.id));
-    const broken = mine.filter((s) => copyIn(s).state === "broken" && s.status === STATUS.bad);
+    /* One walk of the library per agent. The previous version filtered the
+     * skills five times and re-found the agent's copy on every filter, so a
+     * library of thousands of skills paid roughly five scans and five copy
+     * lookups per row for facts that come from the same copy. The arrays are
+     * filled in the same order as those filters produced them. */
+    const mine = [], on = [], differing = [], broken = [], links = [];
+    let tokens = 0;
+    for (const s of skills) {
+      if (s.status === STATUS.note) continue;
+      let copy = null;
+      for (const c of s.copies) if (c.scope === agent.id) { copy = c; break; }
+      if (!copy) continue;
+      mine.push(s);
+      if (copy.state === "on") { on.push(s); tokens += copy.tokens || 0; }
+      if (s.differing.some((c) => c.scope === agent.id)) differing.push(s);
+      if (copy.state === "broken" && s.status === STATUS.bad) broken.push(s);
+      if (copy.state === "link") links.push(s);
+    }
     const pct = agent.limit ? Math.round((tokens / agent.limit) * 1000) / 10 : 0;
-    const links = mine.filter((s) => copyIn(s).state === "link");
     const key = broken.length ? "bad" : differing.length ? "warn" : "ok";
     return { id: agent.id, agent, mine, on, tokens, differing, broken, links, pct, key, over: pct > suggested };
   }
 
   /* ---------- Problems (the Inbox) ---------- */
   function problems(skills, agents, infos, suggested) {
-    const name = (id) => (agents.find((a) => a.id === id) || { name: id }).name;
+    const names = new Map();
+    for (const a of agents) if (!names.has(a.id)) names.set(a.id, a.name);
+    const name = (id) => names.has(id) ? names.get(id) : id;
     const out = [];
     for (const s of skills) {
       if (s.status === STATUS.note) {
@@ -421,18 +462,8 @@
   function build(records, scopes, opts) {
     const suggested = (opts && opts.suggested) || 100;
     const agents = buildAgents(scopes);
-    const skills = buildSkills(records, agents);
+    const { skills, squares } = buildSkills(records, agents);
     const columns = tableAgents(agents);
-    const squares = new Map();
-    for (const record of Array.isArray(records) ? records : []) {
-      const name = String(record.name || "");
-      if (!name) continue;
-      if (!squares.has(name)) squares.set(name, new Map());
-      const copy = copyOf(record);
-      const key = `${copy.scope}\u0000${copy.path || copy.scope}`;
-      const prior = squares.get(name).get(key);
-      if (!prior || (prior.readOnly && !copy.readOnly)) squares.get(name).set(key, copy);
-    }
     for (const row of skills) {
       row.squareAgents = columns;
       row.squareCopies = [...squares.get(row.name).values()];
@@ -617,6 +648,8 @@
 
   const toolGroups = [
     { key: "add", trackingId: "add-skills", trackingName: "Add skills", trackingText: "Install, Skill copies, Profiles, Templates and Update from folder.", label: "Add and organize", items: [
+      { id: "project-skills", name: "Project skills", text: "Choose which skills a project uses. Sneck turns the others off there.", commandLabel: "Choose skills for a project" },
+      { id: "rules-to-skills", name: "Move rules into skills", text: "See which parts of a long CLAUDE.md or AGENTS.md could be skills, and draft one.", commandLabel: "Move rules into skills" },
       { id: "install", name: "Install", text: "Bring skills in from the skills.sh registry, a package command or a local folder.", commandLabel: "Install" },
       { id: "instances", name: "Skill copies", text: "Select exact copies to manage files, tags and profiles." },
       { id: "profiles", name: "Profiles", text: "Save named sets of skills and switch them on together.", commandLabel: "Profiles" },
@@ -624,6 +657,7 @@
       { id: "source-update", name: "Update from folder", text: "Replace one exact copy with a newer folder, after a full review." },
     ] },
     { key: "inspect", trackingId: "check-setup", trackingName: "Check my setup", trackingText: "Quality, Where agents look and Doctor.", label: "Inspect and maintain", items: [
+      { id: "problem-skill", name: "Find the problem skill", text: "If your agent got worse, turn skills off in one project, step by step, to find which one is behind it.", commandLabel: "Find the problem skill" },
       { id: "quality", name: "Quality", text: "Find broken documents, weak descriptions and copies that drifted apart.", commandLabel: "Quality and validation" },
       { id: "workspaces", name: "Where agents look", text: "See where each agent looks for skills and which folders exist.", commandLabel: "Where agents look" },
       { id: "doctor", name: "Doctor", text: "Check the library index and skill folders for problems." },
@@ -666,14 +700,17 @@
   const listed = (id, text, keywords = "") => Object.freeze({ ...toolById.get(id), text, keywords });
   const advancedGroups = Object.freeze([
     advancedGroup("add", "Add skills", "Bring in skills from outside, or start from a pattern.", [
-      ["", [listed("install", "From the skills.sh registry, a package command or a folder."),
+      ["", [listed("project-skills", "Choose which skills this project needs. Sneck turns the others off here."),
+        listed("rules-to-skills", "Long instruction files? See which parts could be skills, and draft one.", "CLAUDE.md AGENTS.md instructions rules long"),
+        listed("install", "From the skills.sh registry, a package command or a folder."),
         listed("templates", "Starting layouts for new skills. Add your own."),
         listed("profiles", "Named sets of skills you can turn on together."),
         toolById.get("source-update"),
         listed("instances", "Every copy on disk. Select several and act on them at once.")]],
     ]),
     advancedGroup("inspect", "Check my setup", "Find out what’s wrong and why.", [
-      ["", toolsById("quality", "workspaces", "doctor")],
+      ["", [listed("problem-skill", "Your agent got worse? Turn skills off in one project, step by step, to find the one behind it."),
+        ...toolsById("quality", "workspaces", "doctor")]],
     ]),
     advancedGroup("ai", "AI assist", "Uses your own AI service. You see what’s sent first, every time.", [
       ["", toolsById("ai-settings")],

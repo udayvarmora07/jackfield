@@ -337,7 +337,7 @@ adding new public entities or SQLite state. Discovery research is recorded in
 1. Filesystem stays the source of truth.
 2. SQLite schema/`SCHEMA_VERSION` unchanged.
 3. CLI stdlib-only.
-4. Web UI: stdlib backend, vendored Vue, no build step, loopback bind by default.
+4. Web UI: stdlib backend, vendored Vue, no build step for users, loopback bind by default.
 5. No new CLI commands or Store methods without approval (see AGENTS.md judgment boundaries).
 
 ## Scoped mutation continuation (2026-11-06)

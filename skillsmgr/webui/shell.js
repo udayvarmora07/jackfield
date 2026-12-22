@@ -13,11 +13,14 @@ const { plural, join, words, renderDoc, toolItems } = Model;
 
 Jack.feature({
   data() {
-    return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null, aiPanel: "", aiPanelKey: "", aiPanelOpener: null, aiSeed: "",
+    return { route: Router.current(), routeAction: "", catalog: {tags:{}, profiles:{}}, catalogError: "", catalogGen: 0, toolTarget: null, sourceReviewHandoff: null, newSkillHandoff: null, aiPanel: "", aiPanelKey: "", aiPanelOpener: null, aiSeed: "",
       commandQuery: "", commandActive: 0, advancedQuery: "", theme: Prefs.get("theme"), textSize: Prefs.get("textSize"), formatLocale: Prefs.get("locale") };
   },
   watch: {
-    route() { this.aiPanel = ""; this.aiPanelOpener = null; this.aiSeed = ""; },
+    route() {
+      this.aiPanel = ""; this.aiPanelOpener = null; this.aiSeed = "";
+      if (this.route.screen !== "new") this.newSkillHandoff = null;
+    },
     aiOn(on) { if (!on) { this.aiPanel = ""; this.aiPanelOpener = null; this.aiSeed = ""; } },
   },
   computed: {
@@ -82,6 +85,13 @@ Jack.feature({
       this.$nextTick(() => { if (opener?.isConnected && !opener.closest("[inert]")) opener.focus(); });
     },
     openConciseReview(handoff) { if(!handoff||!handoff.target||!handoff.reviewId)return;this.toolTarget=markRaw(handoff.target);this.sourceReviewHandoff={...handoff,target:this.toolTarget};Router.go(Router.toolHref("source-update")); },
+    /* A drafted skill from Rules to skills fills the New skill form. It travels in memory only, never in the address. */
+    startNewSkillDraft(draft) {
+      const text = (value, limit) => (typeof value === "string" ? value.slice(0, limit) : "");
+      if (!draft || typeof draft.name !== "string" || !draft.name) return;
+      this.newSkillHandoff = markRaw({ name: text(draft.name, 64), description: text(draft.description, 1024), body: text(draft.body, 70000) });
+      Router.go("#/new");
+    },
     sourceReviewConsumed(reviewId) { if(this.sourceReviewHandoff&&this.sourceReviewHandoff.reviewId===reviewId)this.sourceReviewHandoff=null; },
     openRecord(record) {
       this.toolTarget = markRaw(record);
@@ -130,7 +140,27 @@ Jack.feature({
     },
 
     skipToContent() { const h = document.getElementById("h1") || this.$refs.main; if (h) h.focus(); },
-    focusH1() { this.$nextTick(() => { const h = document.getElementById("h1"); if (h) h.focus({ preventScroll: true }); }); },
+    focusH1() {
+      const href = this.route && this.route.href;
+      this.$nextTick(() => {
+        const focus = () => {
+          if (href !== undefined && this.route?.href !== href) return true;
+          const h = document.getElementById("h1");
+          if (!h) return false;
+          h.focus({ preventScroll: true });
+          return true;
+        };
+        if (focus() || typeof MutationObserver !== "function") return;
+        // A deferred screen renders its heading after its script arrives.
+        const observer = new MutationObserver(() => {
+          if (focus()) observer.disconnect();
+        });
+        const root = document.getElementById("main") || document.body;
+        if (!root) return;
+        observer.observe(root, { childList: true, subtree: true });
+        setTimeout(() => observer.disconnect(), 5000);
+      });
+    },
 
     friendly(msg) {
       let s = String(msg || "Something went wrong.");

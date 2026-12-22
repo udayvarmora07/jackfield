@@ -13,7 +13,7 @@
 
 ## Toolchain
 
-- CLI: `python3 -m skillsmgr` (stdlib only). Parser/handlers are split behind the stable `skillsmgr.cli` adapter (`cli_parser.py`, `cli_handlers.py`). Web UI: `python3 -m skillsmgr webui` (alias `gui`) — stdlib backend, Vue 3 frontend (vendored, no build step); `domain.js` loads before `app.js`.
+- CLI: `python3 -m skillsmgr` (stdlib only). Parser/handlers are split behind the stable `skillsmgr.cli` adapter (`cli_parser.py`, `cli_handlers.py`). Web UI: `python3 -m skillsmgr webui` (alias `gui`) — stdlib backend, Vue 3 frontend (vendored; after editing `skillsmgr/webui/` run `node tools/webui_build/build.mjs`); `domain.js` loads before `app.js`.
 - Test suite: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests` (stdlib-only regression/contract tests). CI runs discovery on Ubuntu, macOS and Windows, and a separate job runs `tools/e2e_v2` in headless Chrome (`@docs/08-web-ui.md`). `tests/test_00_portable_environment.py` normalises the temp root and newlines during discovery.
 - For faster local feedback, `python3 tools/parallel_tests.py [--python PY ...]` runs concurrent shards and checks their collected test IDs against discovery under each selected interpreter. CI and release checks use ordinary discovery. The manual CI input `benchmark_windows_shards` adds a timed two-shard run after Windows discovery and installer checks. Smoke tests `python3 smoke_store.py` (Store API) and `python3 smoke_web.py` (web REST API) remain executable end-to-end checks.
 - Docs format: HADS (see `@docs/README.md`). Markers: `[SPEC]` authoritative, `[NOTE]` context, `[?]` uncertainty.
@@ -141,7 +141,7 @@ reverting the other's.
 1. Filesystem stays the source of truth.
 2. SQLite schema/`SCHEMA_VERSION` unchanged.
 3. CLI stdlib-only.
-4. Web UI: stdlib backend, no build step, no new runtime dependencies; Vue vendored in-repo; binds 127.0.0.1 by default.
+4. Web UI: stdlib backend, no build step for users (the page is compiled ahead of time by the developer-only `tools/webui_build`), no new runtime dependencies; Vue vendored in-repo; binds 127.0.0.1 by default.
 5. No new CLI commands or Store methods without approval.
 
 ## Context strategy (short version)

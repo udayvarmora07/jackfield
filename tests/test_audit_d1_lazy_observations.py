@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from skillsmgr import scopes
+from skillsmgr import loader, scopes
 from skillsmgr.store import Store
 from skillsmgr.webapp import WebAppServer
 
@@ -95,14 +95,15 @@ class TheListRouteReadsEachDocumentOnce(LazyObservationTestCase):
         server = self.serve(store)
 
         reads = []
-        real_read_bytes = Path.read_bytes
+        real_read_text = loader.read_skill_text
 
-        def counting_read_bytes(path):
-            if path.name == "SKILL.md":
-                reads.append(path.parent.name)
-            return real_read_bytes(path)
+        def counting_read_text(path):
+            candidate = Path(path)
+            if candidate.name == "SKILL.md":
+                reads.append(candidate.parent.name)
+            return real_read_text(path)
 
-        with mock.patch.object(Path, "read_bytes", counting_read_bytes):
+        with mock.patch.object(loader, "read_skill_text", counting_read_text):
             rows = self.get_rows(server, "/api/skills?scope=global")
 
         self.assertEqual(6, len(rows))

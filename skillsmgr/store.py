@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 import tarfile
 import tempfile
 import threading
@@ -52,7 +53,10 @@ from .snapshots import (
 )
 from .catalog import catalog_path, load_catalog
 from .observations import GLOBAL_CONSUMER, stamp_provenance
-from .loader import document_reuse_worthwhile, husk_record, load_skill, name_is_addressable, scan_dir
+from .loader import (
+    document_reuse_worthwhile, husk_record, load_skill, load_skill_index,
+    name_is_addressable, scan_dir,
+)
 from .search import rank_results
 from .skill_create import edited_skill_text, new_skill_document, new_skill_fields
 
@@ -291,11 +295,22 @@ def _live_index_totals(conn, live: list[str]) -> tuple[int, dict]:
 
 
 def _skills_tree_size(skills_dir: Path) -> int:
-    if not skills_dir.is_dir():
+    try:
+        info = skills_dir.stat()
+    except OSError:
         return 0
-    return sum(
-        path.stat().st_size for path in skills_dir.rglob("*") if path.is_file()
-    )
+    if not stat.S_ISDIR(info.st_mode):
+        return 0
+    total = 0
+    for current, _dirs, files in os.walk(skills_dir, followlinks=False):
+        for name in files:
+            try:
+                info = os.stat(os.path.join(current, name))
+            except OSError:
+                continue
+            if stat.S_ISREG(info.st_mode):
+                total += info.st_size
+    return total
 
 
 def _without_transaction_artifacts(entries: list[dict]) -> list[dict]:
@@ -447,6 +462,68 @@ def _sweep_abandoned_artifacts(
         removed.add(path)
         cleared.append(str(path.relative_to(data_dir)))
     return cleared, failed
+
+
+def _resync_scan(skills_dir: Path) -> dict[str, dict]:
+    """One flat walk: husks and transaction artifacts handled in the same pass."""
+    return {
+        entry["name"]: entry
+        for entry in _without_transaction_artifacts(
+            scan_dir(skills_dir, include_husks=True, loader=load_skill_index)
+        )
+    }
+
+
+def _resync_reconcile(conn: sqlite3.Connection, scanned: dict[str, dict],
+                      trash_dir: Path) -> dict:
+    """Bring the index in line with the scan in one transaction."""
+    # One SELECT instead of a lookup per scanned skill; these are exactly the
+    # values ``_upsert_row`` compared against.
+    rows = {
+        row["name"]: row
+        for row in conn.execute(
+            f"SELECT name, status, {_INDEXED_LIST} FROM skills"  # nosec B608 - constant column names.
+        )
+    }
+    added, updated = 0, 0
+    for name, entry in scanned.items():
+        if entry.get("document_missing"):
+            continue
+        row = rows.get(name)
+        if row is None:
+            _insert_row(conn, name, entry)
+            added += 1
+        elif _row_outdated(entry, row):
+            _update_row(conn, name, entry)
+            updated += 1
+    # Active rows without a usable document, plus trashed rows whose trash
+    # copy vanished, are deleted in one batch. A trashed row left by a lost
+    # restore/purge race has no copy to reactivate it, so doctor() would
+    # report drift forever.
+    to_remove = [
+        name for name, row in rows.items()
+        if row["status"] == "active"
+        and (name not in scanned or scanned[name].get("document_missing"))
+    ]
+    # A trashed row with a live, usable document was reactivated above, so the
+    # trash-copy rule must not delete it (it no longer appears in the old
+    # code's post-update trashed-row pass either).
+    to_remove.extend(
+        name for name, row in rows.items()
+        if row["status"] == "trashed"
+        and not (name in scanned and not scanned[name].get("document_missing"))
+        and not _has_trash_copy(trash_dir, name)
+    )
+    if to_remove:
+        conn.executemany(
+            "DELETE FROM skills WHERE name = ?", ((name,) for name in to_remove)
+        )
+    conn.execute(
+        "INSERT OR REPLACE INTO meta (key, value) VALUES ('last_resync', ?)",
+        (now_iso(),),
+    )
+    conn.commit()
+    return {"added": added, "updated": updated, "removed": len(to_remove)}
 
 
 def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> dict:
@@ -916,10 +993,18 @@ class Store:
         return husks
 
     def _skill_names_on_disk(self) -> set[str]:
+        names: set[str] = set()
         try:
-            return {path.name for path in self.skills_dir.iterdir() if path.is_dir()}
+            with os.scandir(self.skills_dir) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir():
+                            names.add(entry.name)
+                    except OSError:
+                        continue
         except OSError:
             return set()
+        return names
 
     def init_db(self) -> None:
         self._init_db()
@@ -940,35 +1025,12 @@ class Store:
                 + ", ".join(cleared[:5])
                 + ("…" if len(cleared) > 5 else "")
             )
-        scanned = {e["name"]: e for e in self._scan_dir(self.skills_dir)}
+        scanned = _resync_scan(self.skills_dir)
         conn = self._connect()
         try:
-            added, updated, removed = 0, 0, 0
-            for name, entry in scanned.items():
-                if entry.get("document_missing"):
-                    continue
-                outcome = self._upsert_row(conn, name, entry)
-                added += outcome == "added"
-                updated += outcome == "updated"
-            for row in conn.execute("SELECT name FROM skills WHERE status = 'active'"):
-                if row["name"] not in scanned or scanned[row["name"]].get("document_missing"):
-                    conn.execute("DELETE FROM skills WHERE name = ?", (row["name"],))
-                    removed += 1
-            # A 'trashed' row left by a lost restore/purge race has no copy to
-            # reactivate it, so doctor() would report drift forever.
-            for row in conn.execute("SELECT name FROM skills WHERE status = 'trashed'"):
-                if _has_trash_copy(self.trash_dir, row["name"]):
-                    continue
-                conn.execute("DELETE FROM skills WHERE name = ?", (row["name"],))
-                removed += 1
-            conn.execute(
-                "INSERT OR REPLACE INTO meta (key, value) VALUES ('last_resync', ?)",
-                (now_iso(),),
-            )
-            conn.commit()
+            return _resync_reconcile(conn, scanned, self.trash_dir)
         finally:
             conn.close()
-        return {"added": added, "updated": updated, "removed": removed}
 
     def list(self) -> list[dict]:
         return coalesced_read(
@@ -991,7 +1053,7 @@ class Store:
         # A scan larger than the reuse bound evicts every entry before the next
         # pass: measured at 4,300 global skills, 0% warm reuse and +10.8% over
         # no reuse (docs/24 §D1).
-        reuse = document_reuse_worthwhile(len(result))
+        reuse = document_reuse_worthwhile(len(result), resolved_root)
         for record in result:
             self._observe_index_row(record, resolved_root, reuse=reuse)
         return result
@@ -1654,8 +1716,10 @@ class Store:
                     _archive.verify_full_skill_hashes(planned)
                 review = archive_plan.import_review(self.skills_dir, archive, force, full, planned, full_entries, skipped, archive_hash)
                 if preview:
+                    from . import import_check
+
                     review.pop("_evidence")
-                    return review
+                    return import_check.with_checks(review, planned)
                 if plan_id != review["plan_id"]:
                     raise StoreError("The archive preview is stale. Review it again before loading.")
                 self._init_db()

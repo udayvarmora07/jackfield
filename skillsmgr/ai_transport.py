@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextvars
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -46,7 +47,29 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
                       "redirects are refused so the key cannot leak", "ai-provider", 502)
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect)
+class _LazyOpener:
+    """The redirect-refusing opener, built on the first request.
+
+    ``build_opener`` creates a TLS context and loads the system CA store (about
+    15 ms), which every ``sneck webui`` start and AI-free command used to pay
+    at import time.
+    """
+
+    def __init__(self) -> None:
+        self._opener: urllib.request.OpenerDirector | None = None
+        self._lock = threading.Lock()
+
+    def open(self, request, timeout=None):
+        opener = self._opener
+        if opener is None:
+            with self._lock:
+                if self._opener is None:
+                    self._opener = urllib.request.build_opener(_NoRedirect)
+                opener = self._opener
+        return opener.open(request, timeout=timeout)
+
+
+_OPENER = _LazyOpener()
 
 
 class Transient(Exception):

@@ -62,6 +62,16 @@ fn write_stderr_line(message: &str) {
     let _ = handle.flush();
 }
 
+/// Ends the process without running destructors of data still owned by
+/// the subcommand frames. Every output and durable write has already
+/// been flushed, synced and closed, and the hook only has pure-memory
+/// structures left (`IndexFile`, path strings, vectors); skipping their
+/// deallocation saves the exit teardown on large catalogues. Nothing in
+/// this crate has a `Drop` with side effects outside tests.
+fn exit_now(code: i32) -> ! {
+    std::process::exit(code)
+}
+
 fn real_main() -> i32 {
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let mode_is_hook = args.get(1).is_some_and(|a| a == "hook");
@@ -463,64 +473,60 @@ fn hook(args: &[std::ffi::OsString]) -> i32 {
     // Every path out of the hook exits 0. `real_main` also catches panics
     // and the watchdog enforces the one-second budget.
     if std::env::var_os("SNECK_PICK_OFF").is_some_and(|v| v == "1") {
-        return 0;
+        exit_now(0);
     }
     let deadline = Deadline::after(HOOK_BUDGET);
     let flags = parse_flags(args);
     let Some(data) = flags.data else {
         debug_log("hook: missing --data");
-        return 0;
+        exit_now(0);
     };
     if picker_is_off(&data) {
-        return 0;
+        exit_now(0);
     }
     let agent = flags.agent.unwrap_or_else(|| "claude-code".to_owned());
     if !session::valid_agent(&agent) {
         debug_log("hook: unknown agent");
-        return 0;
+        exit_now(0);
     }
     let Some(input) = read_hook_stdin(MAX_INPUT_BYTES) else {
         debug_log("hook: stdin unreadable or over the 4 MiB limit");
-        return 0;
+        exit_now(0);
     };
     let Some(fields) = parse_hook_fields(&input) else {
         debug_log("hook: invalid hook JSON");
-        return 0;
+        exit_now(0);
     };
     let Some(prompt) = fields.prompt else {
         debug_log("hook: no prompt field");
-        return 0;
+        exit_now(0);
     };
-    if prompt_is_silent(&prompt)
-        || asks_for_no_skills(&prompt)
-        || prompt_is_approval(&prompt)
-        || prompt_is_host_message(&prompt)
-    {
+    if prompt_silence_reason(&prompt).is_some() {
         debug_log("hook: silent prompt kind");
-        return 0;
+        exit_now(0);
     }
     let picker_dir = data.join("picker");
     if is_symlink_path(&picker_dir) {
         debug_log("hook: picker directory is a symlink");
-        return 0;
+        exit_now(0);
     }
     let Some(loaded) = load_or_build(&picker_dir, &agent, Some(deadline), false) else {
         debug_log("hook: index unavailable");
-        return 0;
+        exit_now(0);
     };
     if loaded.state & LOAD_OVER_LIMIT != 0 {
         debug_log("hook: catalogue over the 5000-skill limit");
-        return 0;
+        exit_now(0);
     }
     if loaded.state & LOAD_TOO_LARGE != 0 {
         debug_log("hook: index would exceed the byte cap");
-        return 0;
+        exit_now(0);
     }
     let mirror_groups = loaded.mirror_groups;
     let rankable = loaded.state & LOAD_RANKABLE != 0;
     let (Some(index), verified) = (loaded.index, loaded.verified) else {
         debug_log("hook: index unavailable");
-        return 0;
+        exit_now(0);
     };
     // Agent policy is read fresh on every prompt and never cached in
     // the index; blocked reasons go to debug output only.
@@ -530,7 +536,7 @@ fn hook(args: &[std::ffi::OsString]) -> i32 {
     }
     if prompt_names_installed_skill(&prompt, &index) {
         debug_log("hook: prompt already names an installed skill");
-        return 0;
+        exit_now(0);
     }
     let sessions_dir = picker_dir.join("sessions");
     let session_id = fields.session_id.as_deref().unwrap_or("");
@@ -542,7 +548,7 @@ fn hook(args: &[std::ffi::OsString]) -> i32 {
     // through to the second.
     if !rankable {
         debug_log("hook: index incomplete (building)");
-        return 0;
+        exit_now(0);
     }
     let mut allowed: Vec<usize> = verified
         .iter()
@@ -562,21 +568,21 @@ fn hook(args: &[std::ffi::OsString]) -> i32 {
     let ranked = rank_entries(&index, &allowed, &prompt, 1, Some(deadline));
     let Some(top) = ranked.first() else {
         debug_log("hook: no usable candidate");
-        return 0;
+        exit_now(0);
     };
     if !sneck_pick::rank::fires(top.fire) {
         debug_log("hook: top skill below fire threshold");
-        return 0;
+        exit_now(0);
     }
     // Last line of defence: nothing but a rule-valid skill name may
     // ever reach the output (load/verify already reject these).
     if !sneck_pick::index::valid_skill_name(&top.entry.name) {
         debug_log("hook: top skill name is not rule-valid");
-        return 0;
+        exit_now(0);
     }
     if session::already_suggested(&sessions_dir, &agent, session_id, agent_id, &top.entry.name) {
         debug_log("hook: top skill already suggested recently");
-        return 0;
+        exit_now(0);
     }
     // Recording is best effort: a full or read-only disk must not stop
     // the suggestion (and must not print anything).
@@ -586,57 +592,43 @@ fn hook(args: &[std::ffi::OsString]) -> i32 {
         top.entry.name
     );
     write_hook_output(&sentence);
-    0
+    exit_now(0)
 }
 
-/// Empty prompts, and prompts starting (after leading whitespace) with
-/// `/`, `$` or `!`, stay silent: commands, skill mentions and shell
-/// input are the user's explicit choice, not ranking material.
-fn prompt_is_silent(prompt: &str) -> bool {
+/// The shared hook and explain guard, in precedence order. Normalize only
+/// once for the no-skills and whole-prompt approval checks.
+fn prompt_silence_reason(prompt: &str) -> Option<&'static str> {
     match prompt.trim_start().chars().next() {
-        None => true,
-        Some(first) => matches!(first, '/' | '$' | '!'),
+        None => return Some("empty"),
+        Some('/' | '$' | '!') => return Some("slash"),
+        _ => {}
     }
+    let normalized = normalize_for_phrases(prompt);
+    if asks_for_no_skills(&normalized) {
+        return Some("no_skills_request");
+    }
+    if prompt_is_approval(&normalized) {
+        return Some("approval");
+    }
+    prompt_is_host_message(prompt).then_some("host_message")
 }
 
 /// True when the prompt mentions an installed skill as `/name` or
 /// `$name` anywhere (the user, or another hook, already chose it).
 fn prompt_names_installed_skill(prompt: &str, index: &IndexFile) -> bool {
-    if !prompt.contains('/') && !prompt.contains('$') {
-        return false;
-    }
-    let names: std::collections::HashSet<&str> = index
-        .entries()
-        .iter()
-        .filter(|e| e.kind == sneck_pick::index::KIND_ENABLED)
-        .map(|e| e.name.as_str())
-        .collect();
-    if names.is_empty() {
-        return false;
-    }
-    let chars: Vec<char> = prompt.chars().collect();
-    let mut i = 0usize;
-    while i < chars.len() {
-        if chars[i] == '/' || chars[i] == '$' {
-            let start = i + 1;
-            let mut end = start;
-            while end < chars.len()
-                && (chars[end].is_ascii_alphanumeric() || matches!(chars[end], '.' | '_' | '-'))
-            {
-                end += 1;
-            }
-            if end > start {
-                let token: String = chars[start..end].iter().collect();
-                if names.contains(token.as_str()) {
-                    return true;
-                }
-            }
-            i = end.max(i + 1);
-        } else {
-            i += 1;
-        }
-    }
-    false
+    prompt.match_indices(['/', '$']).any(|(offset, _)| {
+        let tail = &prompt[offset + 1..];
+        // The accepted token bytes are ASCII, so this slice ends on a
+        // character boundary even when the surrounding prompt is Unicode.
+        let len = tail
+            .bytes()
+            .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+            .count();
+        len != 0
+            && index
+                .entry_by_name(&tail[..len])
+                .is_some_and(|entry| entry.kind == sneck_pick::index::KIND_ENABLED)
+    })
 }
 
 /// Phrases that ask for no skills at all. Small and literal by design,
@@ -709,12 +701,11 @@ fn contains_phrase(haystack: &str, phrase: &str) -> bool {
     false
 }
 
-/// True when the prompt asks for no skills (see [`NO_SKILL_PHRASES`]).
-fn asks_for_no_skills(prompt: &str) -> bool {
-    let normalized = normalize_for_phrases(prompt);
+/// True when the normalized prompt asks for no skills.
+fn asks_for_no_skills(normalized: &str) -> bool {
     NO_SKILL_PHRASES
         .iter()
-        .any(|phrase| contains_phrase(&normalized, phrase))
+        .any(|phrase| contains_phrase(normalized, phrase))
 }
 
 /// Whole-prompt approvals and acknowledgements, matched on the whole
@@ -753,17 +744,20 @@ const APPROVAL_PHRASES: [&str; 26] = [
     "fine",
 ];
 
-fn prompt_is_approval(prompt: &str) -> bool {
-    // Reuse the shared normalization, then reduce to bare words:
-    // punctuation becomes a separator and is trimmed from word edges.
-    let normalized = normalize_for_phrases(prompt);
-    let words: Vec<&str> = normalized
+fn prompt_is_approval(normalized: &str) -> bool {
+    // The longest approval has three words. A fourth rules it out
+    // without collecting or joining the rest of the prompt.
+    let mut words = normalized
         .split_whitespace()
         .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
-        .filter(|w| !w.is_empty())
-        .collect();
-    let joined = words.join(" ");
-    APPROVAL_PHRASES.contains(&joined.as_str())
+        .filter(|w| !w.is_empty());
+    let first_words = [words.next(), words.next(), words.next()];
+    if words.next().is_some() {
+        return false;
+    }
+    APPROVAL_PHRASES
+        .iter()
+        .any(|phrase| phrase.split(' ').eq(first_words.into_iter().flatten()))
 }
 
 /// Host messages that arrive dressed as prompts. Sources: the installed
@@ -878,18 +872,17 @@ fn explain_outcome(
         .map(|s| (s.entry.name.clone(), s.score))
         .collect();
     // Silence precedence mirrors the hook (see CONTRACT.md).
-    let first = prompt.trim_start().chars().next();
-    outcome.silent_reason = match first {
-        None => Some("empty"),
-        Some('/' | '$' | '!') => Some("slash"),
-        _ if asks_for_no_skills(prompt) => Some("no_skills_request"),
-        _ if prompt_is_approval(prompt) => Some("approval"),
-        _ if prompt_is_host_message(prompt) => Some("host_message"),
-        _ if prompt_names_installed_skill(prompt, index) => Some("named_skill"),
-        _ if state & LOAD_RANKABLE == 0 => Some("building"),
-        _ if index.enabled_entries().is_empty() => Some("no_skills"),
-        _ => None,
-    };
+    outcome.silent_reason = prompt_silence_reason(prompt).or_else(|| {
+        if prompt_names_installed_skill(prompt, index) {
+            Some("named_skill")
+        } else if state & LOAD_RANKABLE == 0 {
+            Some("building")
+        } else if index.enabled_entries().is_empty() {
+            Some("no_skills")
+        } else {
+            None
+        }
+    });
     if outcome.silent_reason.is_some() {
         return outcome;
     }
@@ -910,12 +903,12 @@ fn explain(args: &[std::ffi::OsString]) -> i32 {
     let flags = parse_flags(args);
     let Some(data) = flags.data else {
         write_stderr_line(USAGE);
-        return 2;
+        exit_now(2);
     };
     let agent = flags.agent.unwrap_or_else(|| "claude-code".to_owned());
     if !session::valid_agent(&agent) {
         write_stderr_line(&format!("sneck-pick explain: unknown agent {agent:?}"));
-        return 2;
+        exit_now(2);
     }
     // The fixed explain contract (CONTRACT.md): always exactly one JSON
     // object. Unreadable or non-UTF-8 stdin is treated as an empty
@@ -986,7 +979,7 @@ fn explain(args: &[std::ffi::OsString]) -> i32 {
     }
     out.extend_from_slice(b"]}\n");
     write_stdout(&out);
-    0
+    exit_now(0)
 }
 
 /// `build` builds the index up front with no deadline (called by
@@ -996,38 +989,38 @@ fn build_cmd(args: &[std::ffi::OsString]) -> i32 {
     let flags = parse_flags(args);
     let Some(data) = flags.data else {
         write_stderr_line(USAGE);
-        return 2;
+        exit_now(2);
     };
     let agent = flags.agent.unwrap_or_else(|| "claude-code".to_owned());
     if !session::valid_agent(&agent) {
         write_stderr_line(&format!("sneck-pick build: unknown agent {agent:?}"));
-        return 2;
+        exit_now(2);
     }
     let picker_dir = data.join("picker");
     if is_symlink_path(&picker_dir) {
         write_stderr_line("sneck-pick build: picker directory is a symlink");
-        return 1;
+        exit_now(1);
     }
     if let Some(loaded) = load_or_build(&picker_dir, &agent, None, true) {
         if loaded.state & LOAD_OVER_LIMIT != 0 {
             write_stderr_line(
                 "sneck-pick build: too many skills: catalogue exceeds the 5000-skill limit; index unchanged",
             );
-            return 1;
+            exit_now(1);
         }
         if loaded.state & LOAD_TOO_LARGE != 0 {
             write_stderr_line(
                 "sneck-pick build: index would exceed the 128 MiB byte cap; not saved",
             );
-            return 1;
+            exit_now(1);
         }
         if loaded.state & LOAD_DURABLE == 0 {
             write_stderr_line("sneck-pick build: index could not be saved");
-            return 1;
+            exit_now(1);
         }
         let Some(index) = loaded.index else {
             write_stderr_line("sneck-pick build: index could not be built");
-            return 1;
+            exit_now(1);
         };
         let rankable = loaded.state & LOAD_RANKABLE != 0;
         let total = index.enabled_entries().len();
@@ -1036,10 +1029,10 @@ fn build_cmd(args: &[std::ffi::OsString]) -> i32 {
             "{{\"builtSkills\":{built},\"totalSkills\":{total},\"complete\":{rankable}}}\n"
         );
         write_stdout(line.as_bytes());
-        0
+        exit_now(0)
     } else {
         write_stderr_line("sneck-pick build: index could not be built");
-        1
+        exit_now(1)
     }
 }
 
@@ -1056,12 +1049,12 @@ fn self_check(args: &[std::ffi::OsString]) -> i32 {
     let flags = parse_flags(args);
     let Some(data) = flags.data else {
         write_stderr_line(USAGE);
-        return 2;
+        exit_now(2);
     };
     let agent = flags.agent.unwrap_or_else(|| "claude-code".to_owned());
     if !session::valid_agent(&agent) {
         write_stderr_line(&format!("sneck-pick --self-check: unknown agent {agent:?}"));
-        return 2;
+        exit_now(2);
     }
     let (ok, info) = build::self_check_index(&data.join("picker"), &agent);
     let line = format!(
@@ -1074,7 +1067,7 @@ fn self_check(args: &[std::ffi::OsString]) -> i32 {
         json_opt(info.total_skills),
     );
     write_stdout(line.as_bytes());
-    i32::from(!ok)
+    exit_now(i32::from(!ok))
 }
 
 fn index_info(args: &[std::ffi::OsString]) -> i32 {
@@ -1087,12 +1080,12 @@ fn index_info(args: &[std::ffi::OsString]) -> i32 {
     let flags = parse_flags(args);
     let Some(data) = flags.data else {
         write_stderr_line(USAGE);
-        return 2;
+        exit_now(2);
     };
     let agent = flags.agent.unwrap_or_else(|| "claude-code".to_owned());
     if !session::valid_agent(&agent) {
         write_stderr_line(&format!("sneck-pick index-info: unknown agent {agent:?}"));
-        return 2;
+        exit_now(2);
     }
     let info = build::index_info(&data.join("picker"), &agent);
     let problem = match info.problem {
@@ -1112,7 +1105,7 @@ fn index_info(args: &[std::ffi::OsString]) -> i32 {
         info.skill_limit,
     );
     write_stdout(line.as_bytes());
-    0
+    exit_now(0)
 }
 
 #[cfg(test)]
@@ -1121,14 +1114,24 @@ mod tests {
 
     #[test]
     fn silent_prompt_kinds() {
-        assert!(prompt_is_silent(""));
-        assert!(prompt_is_silent("   \t\n "));
-        assert!(prompt_is_silent("/pdf-tools make a pdf"));
-        assert!(prompt_is_silent("  /command"));
-        assert!(prompt_is_silent("$pdf-tools do it"));
-        assert!(prompt_is_silent("!ls -la"));
-        assert!(!prompt_is_silent("make a pdf"));
-        assert!(!prompt_is_silent("héllo"));
+        for (prompt, expected) in [
+            ("", Some("empty")),
+            ("   \t\n ", Some("empty")),
+            ("/pdf-tools make a pdf", Some("slash")),
+            ("  /command", Some("slash")),
+            ("$pdf-tools do it", Some("slash")),
+            ("!ls -la", Some("slash")),
+            ("make a pdf", None),
+            ("héllo", None),
+            (
+                "<task-notification> do not use skills",
+                Some("no_skills_request"),
+            ),
+            ("okay ! go ahead", Some("approval")),
+            ("okay ! go ahead now", None),
+        ] {
+            assert_eq!(prompt_silence_reason(prompt), expected, "{prompt:?}");
+        }
     }
 
     #[test]
@@ -1142,7 +1145,11 @@ mod tests {
             "never use skills",
             "don’t use skills",
         ] {
-            assert!(asks_for_no_skills(prompt), "prompt={prompt:?}");
+            assert_eq!(
+                prompt_silence_reason(prompt),
+                Some("no_skills_request"),
+                "{prompt:?}"
+            );
         }
         for prompt in [
             "no skills please",
@@ -1158,23 +1165,26 @@ mod tests {
             "make a pdf with skills",
             "skills are great",
         ] {
-            assert!(!asks_for_no_skills(prompt), "prompt={prompt:?}");
+            assert_ne!(
+                prompt_silence_reason(prompt),
+                Some("no_skills_request"),
+                "{prompt:?}"
+            );
         }
     }
 
     #[test]
     fn whole_prompt_approvals_only() {
-        for prompt in [
-            "yes",
-            "Yes.",
-            "ok go ahead",
-            "  thanks  ",
-            "Continue!",
-            "go ahead",
-            "lgtm",
-            "sounds good",
-        ] {
-            assert!(prompt_is_approval(prompt), "prompt={prompt:?}");
+        for prompt in
+            APPROVAL_PHRASES
+                .into_iter()
+                .chain(["Yes.", "  thanks  ", "Continue!", "LGTM"])
+        {
+            assert_eq!(
+                prompt_silence_reason(prompt),
+                Some("approval"),
+                "{prompt:?}"
+            );
         }
         for prompt in [
             "yes, and make a pdf",
@@ -1186,7 +1196,11 @@ mod tests {
             "great, now documents please",
             "",
         ] {
-            assert!(!prompt_is_approval(prompt), "prompt={prompt:?}");
+            assert_ne!(
+                prompt_silence_reason(prompt),
+                Some("approval"),
+                "{prompt:?}"
+            );
         }
     }
 
@@ -1246,6 +1260,7 @@ mod tests {
             "try ($pdf-tools), thanks",
             &index
         ));
+        assert!(prompt_names_installed_skill("已选 /pdf-tools。", &index));
         assert!(!prompt_names_installed_skill("make a pdf", &index));
         assert!(!prompt_names_installed_skill(
             "the $unknown-thing here",

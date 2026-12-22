@@ -49,11 +49,26 @@ def parse_scope_trash_name(scope_id: str, entry_name: str) -> re.Match | None:
     return _SCOPE_TRASH_TAIL_RE.match(entry_name[len(prefix):])
 
 
+_ISO_CACHE: tuple[tuple[int, int, int, int, int, int], str] | None = None
+
+
+def _iso_now() -> str:
+    global _ISO_CACHE
+    now = datetime.now(timezone.utc)
+    key = (now.year, now.month, now.day, now.hour, now.minute, now.second)
+    cached = _ISO_CACHE
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    value = now.strftime(ISO_FORMAT)
+    _ISO_CACHE = (key, value)
+    return value
+
+
 def iso(moment: datetime | float | None = None) -> str:
     """UTC ``YYYY-MM-DDTHH:MM:SSZ`` for a datetime, a POSIX timestamp, or now."""
     if moment is None:
-        moment = datetime.now(timezone.utc)
-    elif not isinstance(moment, datetime):
+        return _iso_now()
+    if not isinstance(moment, datetime):
         moment = datetime.fromtimestamp(moment, timezone.utc)
     return moment.strftime(ISO_FORMAT)
 

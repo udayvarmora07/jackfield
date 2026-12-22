@@ -44,6 +44,13 @@
 | Amp | `name`, `description`, `mcpServers` (list stated as incomplete) | not stated |
 | Roo Code | `name`, `description` | not stated |
 | Zed | `name`, `description`, `disable-model-invocation` | "planned but not yet supported" for other spec fields |
+| Grok Build (formerly Cursor) | `name`, `description`, `paths`, `disable-model-invocation`, `icon`, `color`, `metadata`; legacy `globs` is still accepted as a fallback for `paths` | not stated |
+| Antigravity | `name` (optional, defaults to the folder name), `description`, `disable-slash-command` | not stated |
+
+**[SPEC]** The Grok Build and Antigravity rows were read on 2026-12-20 from
+[docs.grok.com/build/agents-window/skills](https://docs.grok.com/build/agents-window/skills)
+and [antigravity.google/docs/skills](https://antigravity.google/docs/skills/).
+`disable-slash-command` hides `/name` but keeps automatic use.
 
 ## Consequences for this repository
 

@@ -39,9 +39,10 @@ window.Jackfield.register((app) => {
     mounted() {
       this.$nextTick(() => this.$refs.heading?.focus());
       if (!this.embedded) return;
-      const center = this.$refs.center;
+      const shell = this.$refs.center;
+      const center = shell && shell.lazyInner ? shell.lazyInner() : shell;
       this.$watch(() => !!ANSWERED[this.tool]?.(center), (value) => { this.answered = value; }, { immediate: true });
-      this.$watch(() => center.busy, (busy) => { if (!busy) this.readUsage(); }, { immediate: true });
+      this.$watch(() => center && center.busy, (busy) => { if (!busy) this.readUsage(); }, { immediate: true });
     },
     methods: {
       async readUsage() {

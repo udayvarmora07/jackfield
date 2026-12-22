@@ -405,10 +405,11 @@ class Overlay:
 
 
 
-def _has_document(directory: Path) -> bool:
+def _has_document(directory: Path | str) -> bool:
+    base = os.fspath(directory)
     for name in DOCUMENT_NAMES:
         try:
-            if (directory / name).is_file():
+            if os.path.isfile(os.path.join(base, name)):
                 return True
         except OSError:
             continue
@@ -428,17 +429,18 @@ def count_skill_folders(root: Path, *, recursive: bool) -> tuple[str, list[str] 
     if not os.access(root, os.R_OK | os.X_OK):
         return "unreadable", None
     names: list[str] = []
-    try:
-        children = sorted(root.iterdir())
-    except OSError:
-        return "unreadable", None
     if not recursive:
-        for child in children:
-            try:
-                if child.is_dir() and _has_document(child):
-                    names.append(child.name)
-            except OSError:
-                continue
+        try:
+            with os.scandir(root) as entries:
+                for dirent in entries:
+                    try:
+                        if dirent.is_dir() and _has_document(dirent.path):
+                            names.append(dirent.name)
+                    except OSError:
+                        continue
+        except OSError:
+            return "unreadable", None
+        names.sort(key=os.path.normcase)
         return "ok", names
     visited = 0
     for current, dirs, _files in os.walk(root, followlinks=False):

@@ -16,7 +16,11 @@ Entry point for `python3 -m skillsmgr`; delegates to `cli.main()`.
 
 ## `cli.py`, `cli_parser.py`, `cli_handlers.py`
 
-The stable `cli.py` adapter exposes `main()`, `build_parser()`, the public `COMMANDS` table, command handler names, and exit constants. `cli_parser.py` owns argparse construction (`prog="sneck"`): 34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names (see @docs/03-cli-surface.md). `cli_handlers.py` owns command behavior and validates names/data before filesystem work (it also rejects a `--metadata` key containing a control character with a clean exit 1, and both edit paths fail closed on an unparseable document); `cli_output.py` owns JSON/errors/table rendering plus `sanitize_text()`/`truncate()`/`render_table()`, which strip C0/C1/DEL, Unicode line separators, format characters, and lone surrogates from untrusted display fields (`--json` and `view --raw` are deliberately exempt). Exit codes: 0 ok / 1 error / 2 usage / 130 interrupt. Public parser/handler adapters preserve existing imports and contract tests.
+The stable `cli.py` adapter exposes `main()`, `build_parser()`, the public `COMMANDS` table, command handler names, and exit constants. `cli_parser.py` owns argparse construction (`prog="sneck"`): 34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names (see @docs/03-cli-surface.md). `cli_handlers.py` owns command behavior and validates names/data before filesystem work (it also rejects a `--metadata` key containing a control character with a clean exit 1, and both edit paths fail closed on an unparseable document); `cli_output.py` owns JSON/errors/table rendering plus `sanitize_text()`/`truncate()`/`render_table()`, which strip C0/C1/DEL, Unicode line separators, format characters, and lone surrogates from untrusted display fields (`--json` and `view --raw` are deliberately exempt). Exit codes: 0 ok / 1 error / 2 usage / 130 interrupt. Public parser/handler adapters preserve existing imports and contract tests; `cli.py`, `cli_parser.py` and `cli_handlers.py` use `lazy.py` helpers and PEP 562 `__getattr__` so `--help`, `--version` and read-only commands import doctor, hygiene, AI, installer and picker implementations only when a handler needs them.
+
+## `lazy.py`, `picker_agents.py`
+
+`lazy.py` holds the small CLI lazy-loading helpers (`lazy_callable`, `LazyCallables`, `lazy_exports`). `picker_agents.py` holds the picker `AGENTS = ("claude-code", "codex")` choices shared by the CLI parser without importing `picker.py`.
 
 ## Usage and reviewed project changes
 
@@ -29,6 +33,81 @@ records its digest, and restores a verified archive to an unoccupied address.
 `project_lock_commands.py` verifies Vercel lockfiles and binds v2 writes
 and undo to reviewed bytes. `native_profiles.py` handles native settings
 previews, guarded apply and undo, and read-only agent handoffs.
+`project_sets.py` validates tracked projects, observes project skill sets and
+builds the listing; `project_plans.py` builds previews (with saving estimates
+and Codex/Command Code handoffs), applies reviewed plans and undo groups, and
+reads bounded change records through `native_profiles`.
+`problem_skill.py` is the "Find the problem skill" search. `replay` is a pure
+function: a session keeps the ordered names that were on for one agent in one
+project and the ordered answers, and the phase, the names to turn off, the
+suspects and the most questions left are derived by replaying them, so going
+back is dropping the last answer. The rest keeps one private session file
+(`<data>/problem-skill.json`, mode 0600, bounded, strictly validated, no skill
+text, not SQLite) and moves it through `project_plans` only: each step undoes
+the previous change, then previews and applies the next one under a mutation
+lock. It never writes agent settings itself and adds no CLI command or Store
+method. Every state change saves a new `rev` token; answer, back, resume, finish
+and keep-off must carry the current one (a stale one is 409 `step_mismatch` with
+the current state), and no decision reads the clock. Its own change is found by
+a group id it saves before the write (`next_id`) and the agent, so a change to
+another agent never interrupts it. When the settings file changed under the
+search, `finish`, "Carry on" and keep-off go through `skill_recovery` instead of
+refusing. `GET ?view=notice` returns counts only; `GET ?project=&agent=` returns
+the start check (how many skills, those Sneck can't control, the engine's name
+limit). Bodies over 64 KiB are 413.
+`skill_recovery.py` is the other way back when an exact undo is refused. It
+never writes settings itself: it asks `project_plans` for an ordinary preview and
+apply (group kind `recover`) on the file as it is now with `keep` = the skills on
+at the start plus everything on now, then reads the file again (`status`
+`recovered`, `partly` or `unchecked`; an unreadable file is never called "back
+on"). "On at the start" comes from the change record's saved preimage, read in a
+temporary folder. It says the true cause of a failed write (full disk, read-only
+folder, moved project) and, when nothing can be done, which skills may still be
+off, where, and what to do (`RecoveryError.extra.may_be_off`); nothing is deleted
+then. `pause_status` and `superseded` decide whether a pause whose file changed
+is still on: a changed row is over once a newer Sneck change for the same
+project and agent is still in effect (linked by pre/post file hashes, then by the
+record order already used), and returns if that change is undone. An outside
+edit alone never ends a pause.
+`rule_sections.py` is the pure core of "Move rules into skills": it cuts one
+instruction file's text into sections at Markdown headings outside code fences
+(ATX and setext, front matter and HTML comments skipped, text before the first
+heading is a section, every line in exactly one section), counts lines and
+tokens with `tokens.count_tokens`, answers "Keep as a rule", "Could be a skill"
+or "You decide" with one reason and up to three quoted lines from fixed word and
+shape signals (no AI, no network), and builds the New skill draft (name,
+"Use when ..." description, body) and the one-line pointer. It reads no file.
+`rules_to_skills.py` is the thin file side: it takes the file list, the byte
+bound and the rule for links that leave the project from `conflicts`
+(`instruction_files`, `outside_project`, `MAX_FILE_BYTES`), reads each file once
+through `file_reads`, labels paths with `~`, checks a project with
+`project_sets.resolve_listed` (tracked projects only) and binds a section to the
+SHA-256 of the bytes it listed. It writes nothing. `markdown_blocks` gained
+`lines_with_fences`, the same fence rule that also says where a block opens.
+
+`pause_all.py` is "Pause all skills". It previews, applies and resumes through
+`project_plans` only (keep nothing; the group record carries `kind: "pause"`)
+and never writes agent settings. `get_state` reads which projects are paused
+from the change records and the settings files as they are now. `preview` and
+`apply` refuse, writing nothing, while a problem-skill search file exists, the
+project is paused or nothing is on; `apply` runs those
+checks inside the settings lock through the `guard` argument of
+`project_plans.apply_project_skills`. `resume` is the group's ordinary undo,
+exact when nothing else touched the file and verified byte for byte afterwards;
+a row whose file changed is turned back on through `skill_recovery`, keeping the
+other edit, and names must come from the change record or the files (else
+`resume_unknown`, nothing written). A pause may sit on top of an open choice:
+Resume undoes only the pause group. `get_state` takes the lock without waiting
+and answers `busy` instead of a half-done pause.
+`project_plans.live_pause` and `group_of` give it the group state, and
+`problem_skill.has_session` lets it see an open search; a search does not start
+in a paused project. `native_profiles._group_fields` accepts the optional
+`kind` (a short lowercase word) and drops nothing else. No CLI command, Store
+method, SQLite change or runtime dependency.
+`skill_checks.py` builds the per-agent checks behind "Why isn't this skill
+used?" and `doctor --explain --skill`; it holds the table of documented agent
+rules with their sources. `import_check.py` runs the validator and the local
+risk scan over an archive's skills for the import preview.
 See @docs/54-usage-lifecycle-lock-native-profiles-2026-11-20.md.
 
 ## Picker
@@ -109,7 +188,9 @@ tool workflows. `preferences.js` provides preference storage and defaults.
 using the request confirmation in `ai-request.js`. `ai-panel.js` shows one of
 them beside the Skill page.
 `domain.js` provides transport, formatting and escaped Markdown. Vue and
-markdown-it are vendored in `static/vendor/` and need no build step.
+markdown-it are vendored in `static/vendor/`. `webui/compiled/` is written by
+`tools/webui_build/build.mjs`; `compiled_ui.py` decides whether it or the sources
+are served (@docs/08-web-ui.md).
 
 Paper's token, component and layout styles load before `styles.css` and
 `tools.css`. Stored-template reads and PATCH field handling live in
@@ -159,7 +240,7 @@ Scope list rows additionally expose derived `physical_root` and
 `physical_path` observations for the logical-library UI; aliases to one
 resolved document can be grouped once without becoming a new source of truth.
 
-Scope model + operations for per-agent skill dirs. `Scope` dataclass (id, label, base, kind, writable, recursive, supported, consumer). `known_scopes()` (global + claude-code, codex, cursor, opencode, gemini, antigravity, commandcode, agents + project-local). `list_scopes()` exposes root availability and discovery metadata; `list_all()` deduplicates resolved physical roots for aggregate views while keeping *distinct* instances apart, so two same-name skills inside one recursive scope are both listed and both carry the `duplicated`/`divergent` states; direct ids remain addressable. Scope records expose observed instance states (`active`, `disabled`, `invalid`, `duplicated`, `divergent`, `unmanaged`, and `unaddressable` for a name that fails `NAME_RE`, which is paired with `addressable: false` on the row); precedence-based `shadowed`/effective resolution remains approval-gated. `find_duplicates()` (same-name cross-scope groups with scopes/descriptions-differ/records; read-only over `list_all()`), `get_skill()`, `get_raw()`, `create_skill()`, `edit_skill()`, `remove_skill()` (trash at `<scope-base>/../trash`), `toggle_skill()`, `sync_skill()` (skips duplicate physical target roots), and `search_all()`. `search_all()` builds global ranking records through `Store.list()` and attaches each row's body with a **single** `SELECT name, body` over the existing `Store._index_rows` read seam; callers such as CLI may pass their requested Store, while omitted stores retain the injectable adapter behavior. **[SPEC]** The body *source* is deliberately still the index, exactly as `Store.search()` has always used it, so the CLI and the web route keep agreeing on what a body match means. The previous per-row `Store.get()` was **waste, not authority**: `Store.get()` returns `body` from the index and spends its document read filling `Store._OBSERVED_KEYS`, which this caller discarded entirely — so it re-read and re-hashed every document in the library to derive metadata nobody looked at. The reuse cache could not help, because proving the bytes unchanged *is* the file read. One `_index_rows` call rather than a new public `Store` method, which is locked-constraint 5; `scopes` already reaches a private `Store` method (`_check_store_layout`), so this crosses an existing line rather than drawing a new one. A query past the matcher's bounds raises `search.SearchLimitError`, a `StoreError` (and `ValueError`), so library and scope search fail the same way. Agent-scope writes go straight to the agent dir (no DB). Global scope delegates to the injected `Store`; that injection is a `ContextVar` (per-thread, rebound per request by the web server), so two in-process servers on different data dirs cannot cross over. `known_scopes()` and `scan_scope("global")` share one identity for the global root: the injected Store's own tree when one is injected, otherwise the environment-derived data dir.
+Scope model + operations for per-agent skill dirs. `Scope` dataclass (id, label, base, kind, writable, recursive, supported, consumer, project). `known_scopes()` (global + claude-code, codex, cursor, opencode, gemini, antigravity, commandcode, agents + project-local). `list_scopes()` exposes root availability and discovery metadata; when given merged records it still walks the global folder for membership (unindexed, malformed and husk truth) but reuses observed token totals from records whose provenance matches that path; `list_all()` deduplicates resolved physical roots for aggregate views while keeping *distinct* instances apart, so two same-name skills inside one recursive scope are both listed and both carry the `duplicated`/`divergent` states; direct ids remain addressable. Scope records expose observed instance states (`active`, `disabled`, `invalid`, `duplicated`, `divergent`, `unmanaged`, and `unaddressable` for a name that fails `NAME_RE`, which is paired with `addressable: false` on the row); precedence-based `shadowed`/effective resolution remains approval-gated. `find_duplicates()` (same-name cross-scope groups with scopes/descriptions-differ/records; read-only over `list_all()`), `get_skill()`, `get_raw()`, `create_skill()`, `edit_skill()`, `remove_skill()` (trash at `<scope-base>/../trash`), `toggle_skill()`, `sync_skill()` (skips duplicate physical target roots), and `search_all()`. `search_all()` ranks global rows from a **single** `SELECT` over the existing `Store._index_rows` read seam (`status = 'active'`, filtered by on-disk names like `Store._search_uncached`), then attaches the same `Store.list()` observation shape only to matched rows; callers such as CLI may pass their requested Store, while omitted stores retain the injectable adapter behavior. **[SPEC]** The body *source* is deliberately still the index, exactly as `Store.search()` has always used it, so the CLI and the web route keep agreeing on what a body match means. The previous per-row `Store.get()` was **waste, not authority**: `Store.get()` returns `body` from the index and spends its document read filling `Store._OBSERVED_KEYS`, which this caller discarded entirely — so it re-read and re-hashed every document in the library to derive metadata nobody looked at. The reuse cache could not help, because proving the bytes unchanged *is* the file read. No new public `Store` method was added (locked-constraint 5); `scopes` already reaches private `Store` read seams (`_index_rows`, `_observe_index_row`, `_skill_names_on_disk`, `_check_store_layout`). A query past the matcher's bounds raises `search.SearchLimitError`, a `StoreError` (and `ValueError`), so library and scope search fail the same way. Agent-scope writes go straight to the agent dir (no DB). Global scope delegates to the injected `Store`; that injection is a `ContextVar` (per-thread, rebound per request by the web server), so two in-process servers on different data dirs cannot cross over. `known_scopes()` and `scan_scope("global")` share one identity for the global root: the injected Store's own tree when one is injected, otherwise the environment-derived data dir.
 
 ## `documents.py`, `clock.py`, `read_flights.py`, `file_reads.py`
 
@@ -168,7 +249,9 @@ UTF-8 reads, conflict detection and the locked enable/disable rename. Its
 callers own the surrounding Store/index or agent-scope transaction.
 `clock.py` owns UTC record and filename timestamp formats. `read_flights.py`
 shares only simultaneous reads, publishes errors/interrupts to waiters and
-keeps nested results independent; completed reads are never cached.
+keeps nested results independent; each waiter gets one pre-made independent
+copy (`document_cache.copy_value`, with `deepcopy` fallback for non-JSON
+objects) and completed reads are never cached.
 `file_reads.py` acquires a regular-file descriptor and reads no more than the
 caller's byte limit plus one detection byte. Native settings, evals and
 lockfiles retain their separate parsers, limits, error shapes and link policies.
@@ -236,18 +319,29 @@ Three measured facts shape the design:
   is flat and reported as flat; GC churn from retention is the largest residual,
   about 6 points of cold cost.
 - **A bounded LRU cannot beat a sequential scan larger than itself.**
-  `document_reuse_worthwhile(document_count)` measures up front and returns
-  `False` above `MAX_DOCUMENT_CACHE = 4096`, and `scan_dir` then passes
-  `reuse=False` — the caller keeps exactly its pre-reuse behaviour with none of
+  `document_reuse_worthwhile(document_count, root=None)` measures up front and
+  returns `False` above `MAX_DOCUMENT_CACHE = 8192` (raised from 4,096 on
+  2026-12-20 to fit more records from large libraries and their agent
+  copies). Above the bound `scan_dir` passes `reuse=False` — the caller
+  keeps exactly its pre-reuse behaviour with none of
   its cost. Measured at 5,000 documents through a 1,000-entry bound, the second
   pass re-derived 5,001 documents: 0% reuse, strictly worse than no cache.
-  The bound counts what is already retained, because a merged view walks the
-  scopes in turn. A combined set above the bound still loses: 8 scopes x 700
-  documents, warm, took 821.4 ms with reuse off, 892.0 ms judging each scope
-  alone and 872.3 ms counting occupancy. `[?]` One decision made by
-  `scopes.list_all()` for the whole sweep would be needed to remove that loss.
-  The largest library measured on a real machine was about 1,965 documents.
-  Each entry holds about 3.5 KiB, so the full table is about 14 MiB.
+  Retained entries count toward the bound, but entries under the scanned *root*
+  are the ones this scan re-observes, so they do not: counting them again
+  disabled reuse after a merged 2,372-document request had filled the cache
+  (2,372 retained + 2,000 scanned > 4,096 although all 2,000 lookups were
+  already hits). Omitting *root* keeps the older all-retained count. Combined
+  sets above the bound still lose: 8 scopes x 700 documents, warm, took 821.4
+  ms with reuse off, 892.0 ms judging each scope alone and 872.3 ms counting
+  occupancy. The largest library measured on a real machine was about 1,965
+  documents. Each entry in the measured fixture held about 3.5 KiB, for
+  about 28 MiB at 8,192 such entries. An additional 64 MiB budget charges
+  the Python keys and values retained by the cache. Large records can be
+  served as usual even if they do not fit in that budget.
+- **Token counts reuse the content hash.** `tokens.count_tokens()` keeps a
+  bounded process-local count cache keyed by the document content SHA-256
+  (`load_skill` hashes the bytes once and passes it to the document cache key,
+  token count and observations); changed bytes miss and are recounted.
 - **A hit re-stamps `observed_at` on the copy that leaves the cache.** A hit is
   still a real observation — the bytes were re-read and hashed to prove they are
   the same bytes — so `observed_at` must say when *this read* happened. The stored
@@ -609,6 +703,11 @@ reads a tar through a position-capped decompressed view (`_BoundedReader`,
 `MAX_ARCHIVE_DECOMPRESSED_BYTES`) and validation walks members one header at a
 time, so no cap waits for a full `getmembers()` listing (R1). `paths.py` remains a
 compatibility adapter for the existing containment function names.
+`path_safety.contained_entry_under()` uses string joins for plain components and
+a re-entrant thread-local `containment_memo()` opened for read-only HTTP requests
+and library sweeps; each request starts with an empty memo, so every request
+still observes current links and paths while repeated checks in one read share
+results.
 
 ## `effective.py`
 
@@ -1102,7 +1201,7 @@ Name rule: `NAME_RE = ^[a-z0-9]+(-[a-z0-9]+)*$` (rejects `--`, leading/trailing 
 
 ## `limits.py`
 
-`HISTORY_DEFAULT_LIMIT` (50) and `HISTORY_MAX_LIMIT` (200): the paging bounds `Store.history`, the CLI `history --limit` option (rejects above the maximum) and `GET /api/history` (clamps) share.
+`HISTORY_DEFAULT_LIMIT` (50) and `HISTORY_MAX_LIMIT` (200): the paging bounds `Store.history`, the CLI `history --limit` option (rejects above the maximum) and `GET /api/history` (clamps) share. `DEFAULT_PORT` (8765) is the web UI default shared by `web_security.py`, `webapp.py` and the CLI parser without importing web policy modules.
 
 ## `tree_hash.py`
 

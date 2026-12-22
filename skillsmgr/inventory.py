@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import scopes
+from . import path_safety, scopes
 from .tokens import aggregate, estimate
 
 
@@ -11,8 +11,10 @@ def total_skills(summary: list[dict]) -> int:
 
 
 def stats_summary(window: str) -> dict:
-    records = scopes.list_all()
-    summary = scopes.list_scopes(records=records)
+    # One request-level memo covers the merge scan and the summary rescan.
+    with path_safety.containment_memo():
+        records = scopes.list_all()
+        summary = scopes.list_scopes(records=records)
     all_total = total_skills(summary)
     all_tokens = sum(s.get("tokens", 0) for s in summary)
     totals = aggregate(records, window)

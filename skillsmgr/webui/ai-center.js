@@ -265,6 +265,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
       /* The page's one-line purpose, from the shared tool catalog, so a page
        * reached with AI off still says what it is for. */
       toolItem(id) { return window.SkillsV2Model.toolItem(id); },
+      plural(n, one, many) { return window.SkillsV2Model.plural(n, one, many); },
       pct,
       fmt(n) { return n == null ? "–" : window.SkillManagerDomain.formatNumber(Number(n), window.JackfieldPrefs.get("locale")); },
       /* The caps read as "300,000 tokens". Only whole numbers, grouped the way
@@ -655,7 +656,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
         ++this.savedRequest;
         const prompts = this.result.prompts.map((p) => ({ text: p.text, expected: p.expected }));
         const r = await this.guard(() => savePromptSet(this.result.scope, prompts));
-        if (r && r.scope === this.scope) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; this.savedNote = "Saved. " + r.prompts.length + " regression prompts for this agent; re-run them after edits or a model change."; }
+        if (r && r.scope === this.scope) { this.savedPrompts = r.prompts; this.savedCount = r.prompts.length; this.savedNote = "Saved. " + this.plural(r.prompts.length, "regression prompt") + " for this agent; re-run after edits or a model change."; }
       },
       triggerBody(estimate) {
         const body = { scope: this.scope, repeats: Number(this.repeats), estimate };
@@ -762,7 +763,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
               <div class="tp-set-row"><label for="ai-nm"><b>Near-miss prompts</b><small>Requests that look related but should not load any chosen skill.</small></label><select id="ai-nm" class="field" v-model.number="nearMisses"><option v-for="n in [0,1,2,3,4,5,6,7,8,9,10]" :key="n" :value="n">{{ n }}</option></select></div>
             </div>
           </template>
-          <p v-else-if="mode==='saved'" class="tp-fine">Re-runs the {{ savedCount }} saved prompts and compares each skill with the last saved-test run, so a description edit or a model change that breaks triggering shows up.</p>
+          <p v-else-if="mode==='saved'" class="tp-fine">Re-runs {{ plural(savedCount, 'saved prompt') }} and compares each skill with the last saved-test run, so a description edit or a model change that breaks triggering shows up.</p>
           <template v-else>
             <label for="ai-prompts" class="tp-fine">One request per line. End a line with <code>=&gt; skill-name</code> for the skill it should load, or <code>=&gt; none</code>.</label>
             <textarea id="ai-prompts" class="field ai-text" v-model="promptText" rows="8" placeholder="fill in this tax form PDF => pdf-forms"></textarea>
@@ -781,13 +782,13 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           <p v-if="savedNote" class="tp-fine" role="status">{{ savedNote }}</p>
           <div class="tp-acts"><button class="btn btn-line" :disabled="busy || !scope || (mode==='generate' ? !chosen.length : mode==='saved' ? !savedCount : !parsedPrompts.length)" @click="preview('trigger')">Check what will be sent</button></div>
           <ai-confirm v-if="previewCurrent('trigger')" :estimate="estimate" :busy="busy" send="Send and run test" @send="send('trigger')" @cancel="cancel('trigger')">
-            <p class="tp-fine">At most about {{ fmt(estimate.run.estimated_input_tokens) }} tokens to {{ estimate.run.model }}<span v-if="estimate.over_cap.length">; {{ estimate.over_cap.length }} descriptions are longer than the agent's cap and are cut, as the agent would.</span></p>
+            <p class="tp-fine">At most about {{ fmt(estimate.run.estimated_input_tokens) }} tokens to {{ estimate.run.model }}<span v-if="estimate.over_cap.length">; {{ plural(estimate.over_cap.length, 'description') }} {{ estimate.over_cap.length === 1 ? 'is longer than the agent’s cap and is cut' : 'are longer than the agent’s cap and are cut' }}, as the agent would.</span></p>
           </ai-confirm>
         </section>
 
         <section v-if="result" class="card tp-panel" aria-labelledby="ai-res-h" aria-live="polite">
           <p class="tp-fine ai-routing-note">{{routingNotice}}</p>
-          <header class="tp-panel-h"><div><h2 id="ai-res-h">Result</h2><p>{{ result.listed }} skills listed · {{ result.prompts.length }} prompts × {{ result.repeats }} · {{ result.run.model }}</p></div>
+          <header class="tp-panel-h"><div><h2 id="ai-res-h">Result</h2><p>{{ plural(result.listed, 'skill') }} listed · {{ plural(result.prompts.length, 'prompt') }} × {{ result.repeats }} · {{ result.run.model }}</p></div>
             <span :class="['pill', troubled.length ? 'warn' : 'ok']">{{ troubled.length ? troubled.length + ' need review' : 'All selected in simulation' }}</span></header>
           <div class="ai-stats"><div><b class="num">{{ pct(result.recall) }}</b><small>of prompts picked the right skill</small></div>
             <div v-if="result.false_trigger_rate!=null"><b class="num">{{ pct(result.false_trigger_rate) }}</b><small>of near-misses selected a skill in simulation</small></div>
@@ -799,7 +800,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           </div>
           <ul class="tp-rows">
             <li v-for="s in result.skills" :key="s.name" class="v2-tool-row">
-              <span class="tp-row-main"><strong class="tp-mono">{{ s.name }}</strong><small>Won {{ pct(s.hit_rate) }} of its {{ s.prompts }} prompts<span v-if="s.lost_to.length">; lost to {{ s.lost_to.map(l => skillLabel(l.name) + ' ×' + l.count).join(', ') }}</span></small></span>
+              <span class="tp-row-main"><strong class="tp-mono">{{ s.name }}</strong><small>Won {{ pct(s.hit_rate) }} of its {{ plural(s.prompts, 'prompt') }}<span v-if="s.lost_to.length">; lost to {{ s.lost_to.map(l => skillLabel(l.name) + ' ×' + l.count).join(', ') }}</span></small></span>
               <span class="ai-row-acts"><span :class="['pill', verdictTone(s.verdict)]">{{ verdictLabel(s.verdict) }}</span><button v-if="s.verdict!=='fires'" class="btn btn-line btn-sm" @click="handoff(s.name)">Improve</button></span>
             </li>
           </ul>
@@ -915,7 +916,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           <ul v-if="explained.findings.length" class="tp-rows"><li v-for="(f, i) in explained.findings" :key="i" class="v2-tool-row"><span class="tp-row-main">
             <strong>{{ f.severity }} · {{ f.kind }}: {{ f.why }}</strong><small class="tp-mono">{{ f.evidence }}</small>
             <small v-if="opinionFor(i)"><span :class="['pill', opinionLabel(opinionFor(i).opinion)[0]]">{{ opinionLabel(opinionFor(i).opinion)[1] }}</span> {{ opinionFor(i).why }}<template v-if="opinionFor(i).quote"> · quotes <span class="tp-mono">{{ opinionFor(i).file }}</span>: “{{ opinionFor(i).quote }}”</template></small></span></li></ul>
-          <p v-if="explained.findings_total > explained.findings_shown" class="tp-fine">Showing the first {{ explained.findings_shown }} of {{ explained.findings_total }} findings.</p>
+          <p v-if="explained.findings_total > explained.findings_shown" class="tp-fine">Showing the first {{ explained.findings_shown }} of {{ plural(explained.findings_total, 'finding') }}.</p>
           <p v-if="explained.files_unread !== 0" class="tp-fine">{{ explained.files_unread === null ? 'Only the instructions were scanned: the folder’s files could not be listed.' : explained.files_unread + ' file(s) were not read by this scan.' }}</p>
           <template v-if="!explained.clean && !explained.opinions">
             <p v-if="!configured" class="tp-fine">For an optional second opinion, <a href="#/settings">connect a model</a>.</p>
@@ -975,7 +976,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           </ai-confirm>
         </section>
         <section v-if="asked && previewCurrent('ask')" class="card tp-panel" aria-labelledby="ai-ans-h" aria-live="polite">
-          <header class="tp-panel-h"><div><h2 id="ai-ans-h">Answer</h2><p>Searched {{ asked.searched }} skills, sent {{ asked.sent }} · {{ asked.run.model }}</p></div></header>
+          <header class="tp-panel-h"><div><h2 id="ai-ans-h">Answer</h2><p>Searched {{ plural(asked.searched, 'skill') }}, sent {{ asked.sent }} · {{ asked.run.model }}</p></div></header>
           <p>{{ asked.answer }}</p>
           <p v-if="!asked.matches.length" class="tp-empty">No match suggested from the shortlist. <a class="tp-link" href="#/advanced/install">Browse the registry</a></p>
           <ul class="tp-rows"><li v-for="m in asked.matches" :key="m.name" class="v2-tool-row">
@@ -1074,7 +1075,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           </ai-confirm>
         </section>
         <section v-if="ablateResult" class="card tp-panel" aria-labelledby="ai-abr-h" aria-live="polite">
-          <header class="tp-panel-h"><div><h2 id="ai-abr-h">{{ ablateResult.name }} · {{ ablateResult.section ? ablateResult.section.heading : 'whole skill' }}</h2><p>{{ ablateResult.cases_count }} cases × {{ ablateResult.trials }} · {{ ablateResult.run.model }}<template v-if="ablateResult.status==='partial'"> · some answers missing</template></p></div>
+          <header class="tp-panel-h"><div><h2 id="ai-abr-h">{{ ablateResult.name }} · {{ ablateResult.section ? ablateResult.section.heading : 'whole skill' }}</h2><p>{{ plural(ablateResult.cases_count, 'case') }} × {{ ablateResult.trials }} · {{ ablateResult.run.model }}<template v-if="ablateResult.status==='partial'"> · some answers missing</template></p></div>
             <span :class="['pill', ablateDecision(ablateResult.decision)[0]]">{{ ablateDecision(ablateResult.decision)[1] }}</span></header>
           <p class="tp-fine">{{ ablateResult.reason }}.</p>
           <p v-if="ablateResult.previous" :class="ablateResult.previous.same_model && ablateResult.previous.same_revision ? 'tp-fine' : 'tp-issue warn'">Last time: {{ ablateDecision(ablateResult.previous.decision)[1] }} with {{ ablateResult.previous.model }}<template v-if="!ablateResult.previous.same_model"> (a different model; skill effects often differ between models)</template><template v-if="!ablateResult.previous.same_revision"> on an earlier version of the skill</template>.</p>
@@ -1114,7 +1115,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           <p v-for="(line,i) in (conflictsReport.inputs_limited || [])" :key="'lim'+i" class="tp-issue warn">{{ line }}</p>
           <details v-if="(conflictsReport.density || []).length" class="listing-cuts"><summary>Directives per always-loaded file<template v-if="conflictsReport.density.some(d => d.dense)"> · {{ conflictsReport.density.filter(d => d.dense).length }} over {{ conflictsReport.dense_threshold }}</template></summary>
             <p class="tp-fine">Every directive in these files is read in every session. Research finds compliance falls as directives accumulate, with early ones favoured past about {{ conflictsReport.dense_threshold }}. Agents also followed "if…, do…" and "never…" wording less often than plain rules, though the effect differs by model.</p>
-            <ul><li v-for="d in conflictsReport.density" :key="d.source"><span class="tp-mono">{{ d.source }}</span>: {{ d.directives }}{{ d.capped ? '+' : '' }} directive lines, {{ d.with_reason || 0 }} with a reason, {{ d.conditional || 0 }} conditional ("if…"), {{ d.prohibitive || 0 }} prohibitive ("never…")<span v-if="d.dense" class="pill warn">dense</span></li></ul></details>
+            <ul><li v-for="d in conflictsReport.density" :key="d.source"><span class="tp-mono">{{ d.source }}</span>: {{ d.directives }}{{ d.capped ? '+' : '' }} directive line{{ d.directives === 1 && !d.capped ? '' : 's' }}, {{ d.with_reason || 0 }} with a reason, {{ d.conditional || 0 }} conditional ("if…"), {{ d.prohibitive || 0 }} prohibitive ("never…")<span v-if="d.dense" class="pill warn">dense</span></li></ul></details>
           <template v-if="(conflictsReport.stale_references || []).length">
             <h3>{{ conflictsReport.stale_references.length }} stale reference{{ conflictsReport.stale_references.length === 1 ? '' : 's' }} in project instructions</h3>
             <p class="tp-fine">Checked against the project without a model. An agent that follows a stale path or command wastes tool calls and gets no error.</p>
@@ -1235,7 +1236,7 @@ const ROUTING_NOTICE = "Model simulation only. This does not run the consumer's 
           </ai-confirm>
         </section>
         <section v-if="improve" class="card tp-panel" aria-labelledby="ai-cands-h" aria-live="polite">
-          <header class="tp-panel-h"><div><h2 id="ai-cands-h">Proposals for {{ improve.name }}</h2><p>{{ improve.prompt_count }} test prompts, half held back from the model when it wrote these.</p></div>
+          <header class="tp-panel-h"><div><h2 id="ai-cands-h">Proposals for {{ improve.name }}</h2><p>{{ plural(improve.prompt_count, 'test prompt') }}, half held back from the model when it wrote these.</p></div>
             <span :class="['pill', improve.verdict==='improved' ? 'ok' : 'warn']">{{ improve.verdict==='improved' ? 'Better description found' : 'Nothing beat the current one' }}</span></header>
           <div class="ai-cand"><h3>Current</h3><p>{{ improve.current }}</p>
             <p class="tp-fine">Picked for {{ pct(improve.baseline.overall.recall) }} of its prompts ({{ pct(improve.baseline.holdout.recall) }} held-out); stayed out of {{ pct(improve.baseline.overall.near_miss_avoided) }} of the others.</p></div>

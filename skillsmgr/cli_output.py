@@ -28,6 +28,8 @@ def sanitize_text(text: str) -> str:
     """Skill fields are attacker-influenced (CLI-3): ``ESC`` could spoof output."""
     if not isinstance(text, str):
         text = str(text)
+    if type(text) is str and text.isprintable():
+        return text  # printable excludes every class replaced below
     out = []
     for char in text:
         code = ord(char)
@@ -51,10 +53,10 @@ def truncate(text: str, limit: int) -> str:
 
 
 def home_display(text: str) -> str:
+    text = str(text)
     home = str(home_dir()).rstrip("/\\")
-    if home:
-        text = re.sub(r"(?<![\w/\\])" + re.escape(home) + r"(?=$|[/\\\s'\"`,;)])",
-                      "~", str(text))
+    if home and home in text:
+        text = re.sub(r"(?<![\w/\\])" + re.escape(home) + r"(?=$|[/\\\s'\"`,;)])", "~", text)
     return sanitize_text(text)
 
 
