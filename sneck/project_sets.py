@@ -11,7 +11,7 @@ import stat
 from pathlib import Path
 
 from . import effective, native_profiles, native_state, paths, tracking
-from .agents import AGENTS, config_root
+from .agents import AGENTS, config_root, gemini_system_files
 from .errors import StoreError
 from .native_profiles import NativeProfileError, inspect_native
 from .names import validate_skill_name
@@ -262,14 +262,8 @@ def agent_settings_candidates(agent: str, home: Path, project: Path) -> list[Pat
         return [home / '.claude/settings.json', project / '.claude/settings.json',
                 project / '.claude/settings.local.json']
     if agent == 'gemini':
-        paths_out = [home / '.gemini/settings.json', project / '.gemini/settings.json',
-                     Path('/etc/gemini-cli/system-defaults.json'),
-                     Path('/etc/gemini-cli/settings.json')]
-        for env_name in ('GEMINI_CLI_SYSTEM_DEFAULTS_PATH', 'GEMINI_CLI_SYSTEM_SETTINGS_PATH'):
-            value = os.environ.get(env_name)
-            if value:
-                paths_out.append(Path(value))
-        return paths_out
+        return [home / '.gemini/settings.json', project / '.gemini/settings.json',
+                *gemini_system_files().values()]
     if agent == 'opencode':
         return [home / '.config/opencode/opencode.json', project / 'opencode.json',
                 home / '.config/opencode/opencode.jsonc', project / 'opencode.jsonc',

@@ -75,7 +75,7 @@ class SettingsCase(unittest.TestCase):
         for key in ENV_KEYS:
             os.environ.pop(key, None)
         os.environ["HOME"] = os.environ["USERPROFILE"] = str(self.home)
-        # Off Linux Sneck reads the shared Gemini CLI files only when these name them.
+        # Keep the machine-wide Gemini CLI files of this computer out of the tests.
         for name in GEMINI_SYSTEM_FILES:
             os.environ[name] = str(self.root / name)
         os.environ["SNECK_DATA"] = str(self.data)
