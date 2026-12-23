@@ -12,9 +12,9 @@ const { tableKey, columnScopes, oneColumnCopy, tableWritable, tableSource, copyF
 // Words the text-match heuristic counts that tell a reader nothing about why two skills look alike.
 const FILLER_WORDS = new Set(["an", "and", "for", "from", "in", "of", "on", "or", "that", "the", "this", "to", "use", "when", "with"]);
 const meaningful = (word) => !FILLER_WORDS.has(word);
-/* GET /api/doctor?scope=all&hygiene=1 medians at 200/500/1,000/2,000 synthetic skills were
- * 189/444/882/1,801 ms (3 reads each, isolated temp data); at 200 it stays under ~300 ms. */
-const READER_HINTS_AUTO_MAX_SKILLS = 200;
+/* Medians of the request below at 200/500/1,000/2,000 synthetic skills were 73/186/352/735 ms (2 rounds of
+ * 5 warm reads, 2026-12-23); the first read at 1,000 took about 0.9 s. */
+const READER_HINTS_AUTO_MAX_SKILLS = 1000;
 
 function attentionTitle(item) {
   if (item.type === "split") return item.name + " has two versions, evenly split";
@@ -241,7 +241,7 @@ Jack.feature({
       this.attentionHintsLoadingKey = key;
       if (this.attentionHintsKey === key) this.attentionHintsError = false;
       try {
-        const envelope = await api("/api/doctor?scope=all&hygiene=1");
+        const envelope = await api("/api/doctor?scope=all&hygiene=1&hints=1");
         if (gen !== this.attentionHintsGen || key !== this.attentionHintsWantedKey) return;
         this.attentionHints = envelope.hygiene || null;
         this.attentionHintsError = !this.attentionHints;

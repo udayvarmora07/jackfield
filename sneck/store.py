@@ -18,6 +18,7 @@ import threading
 import time
 import zipfile
 import zlib
+from collections.abc import Collection
 from contextlib import ExitStack, closing, contextmanager, nullcontext
 from functools import partial, wraps
 from pathlib import Path
@@ -1041,7 +1042,13 @@ class Store:
         )
 
     def _list_uncached(self) -> builtins.list[dict]:
-        on_disk = self._skill_names_on_disk()
+        return self._observed_rows(self._skill_names_on_disk())
+
+    def _list_named(self, names: Collection[str]) -> builtins.list[dict]:
+        """The rows of :meth:`list` called one of *names*; no other document is read."""
+        return self._observed_rows(self._skill_names_on_disk().intersection(names))
+
+    def _observed_rows(self, on_disk: Collection[str]) -> builtins.list[dict]:
         rows = self._index_rows(
             "SELECT name, status, description, category, license, version, "
             "disabled, added_at, updated_at FROM skills "

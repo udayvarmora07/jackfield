@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 
+from .content_memo import ContentMemo
 from .hygiene_base import MAX_GROUP_INSTANCES, public_instance
 
 
@@ -40,7 +41,14 @@ def _has_deep_reference(body: str) -> bool:
     return False
 
 
-def _hint_names(body: str) -> list[str]:
+_HINTS = ContentMemo(8192)
+
+
+def _hint_names(body: str) -> tuple[str, ...]:
+    return _HINTS.get(body, lambda: tuple(_scan_hints(body)))
+
+
+def _scan_hints(body: str) -> list[str]:
     hints = []
     if not _EXAMPLE_RE.search(body):
         hints.append("missing-example")

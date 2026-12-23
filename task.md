@@ -1,5 +1,14 @@
 # Task Checklist — Sneck
 
+- [/] Faster large libraries (2026-12-23); numbers in the progress log
+  - [x] Needs attention, health report, switching a skill, counts and tokens
+  - [x] Shared skills Claude Code cannot see are listed again
+  - [x] Similar-skill check runs by itself up to 1,000 skills
+  - [ ] Owner decision: may a scan skip reading files whose size and time did
+        not change? It would be faster still, but could miss a change that
+        keeps both
+  - [ ] macOS and Windows runs (need a push)
+
 - [/] Launch features (2026-12-21), approved by the owner; see
   @docs/69-launch-research-and-roadmap-2026-12-21.md and the progress log.
   - [x] README commands work with the published 1.0.2

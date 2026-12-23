@@ -121,6 +121,34 @@ def _did_you_mean(args, store) -> str:
     return f"; did you mean {', '.join(repr(c) for c in close)}?" if close else ""
 
 
+#: Commands that act on one library skill, so an agent's copy explains a miss.
+_LIBRARY_SKILL_COMMANDS = frozenset({"view", "edit", "open", "remove", "rm", "disable", "enable"})
+
+
+def _found_elsewhere(args) -> str:
+    """Name the agent folders that hold a skill the library does not, or return ``""``."""
+    from . import scopes
+    from .errors import StoreError
+
+    if (getattr(args, "command", None) not in _LIBRARY_SKILL_COMMANDS
+            or getattr(args, "scope", None) not in (None, "global")):
+        return ""
+    try:
+        holders = [scope for scope in scopes.scopes_holding(args.name) if scope != "global"]
+    except (OSError, StoreError, ValueError):
+        return ""
+    if not holders:
+        return ""
+    where = f" in the library; it is in {', '.join(holders)}"
+    if args.command == "view":
+        return f"{where} (add --scope {holders[0]})"
+    return f"{where} (manage agent copies with `sneck webui`)"
+
+
+def _miss_hint(args, store) -> str:
+    return _found_elsewhere(args) or _did_you_mean(args, store)
+
+
 def _call_with_hint(args, store) -> int:
     from .cli_handlers import EXIT_OK
     from .errors import SkillNotFound
@@ -128,7 +156,7 @@ def _call_with_hint(args, store) -> int:
     try:
         return args.func(args, store) or EXIT_OK
     except SkillNotFound as exc:
-        hint = _did_you_mean(args, store)
+        hint = _miss_hint(args, store)
         if not hint:
             raise
         raise SkillNotFound(f"{exc}{hint}") from exc

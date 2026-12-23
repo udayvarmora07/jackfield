@@ -1,6 +1,6 @@
 # Web UI — Sneck
 
-**Version 0.12.1**
+**Version 0.12.2**
 
 **AI manifest**: The GUI of Sneck is a **local web UI** (browser frontend + Python stdlib backend). It replaces the former GTK4 GUI. This doc is the single source of truth for the web UI: how it runs, what endpoints exist, and how the frontend is structured. Do not re-read source to answer questions this doc already answers.
 
@@ -163,6 +163,14 @@ displayed rows and counts identical while shrinking the response by about
 1 MB at 5,000 skills. The `unavailable_signals` list inside the report's
 `lockfiles` section stays as it is (it drives the APM link), and every other
 hygiene field is unchanged.
+
+**[SPEC]** `GET /api/doctor?scope=SCOPE&hygiene=1&hints=1` (2026-12-23) returns
+only `{hygiene: {version, scope, view: "hints", findings, claude_listing,
+degraded}}`, where `findings` holds the similar-skill findings. Each part equals
+the same part of the full report. It runs no health check and validates no
+document. Without `hygiene=1`, or with `project`, it is a clean 400. Needs
+attention and the skill page use it. The skill page asks on arrival for up to
+1,000 skills (200 before) and leaves larger libraries to its button.
 Without the parameter the web response keeps the original per-row list. The
 CLI's `doctor --json` output always keeps the per-row list; the web reshaping
 never touches the shared report or the CLI serializer.

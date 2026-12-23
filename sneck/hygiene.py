@@ -10,9 +10,11 @@ import hashlib
 import re
 import unicodedata
 from collections import defaultdict
+from itertools import combinations, product
 from pathlib import Path
 
 from . import authoring, discovery_diagnostics, document_cache, key_support, loader, project_config, validator
+from .content_memo import ContentMemo
 from .report_text import MAX_STRING, bounded_text
 from .tree_hash import SHA256_LOWER
 from .tokens import DEFAULT_WINDOW, estimate, window_name
@@ -33,6 +35,8 @@ MAX_FINDINGS = 2_000
 MAX_FEATURE_POSTING = 64
 MAX_HEADING_CHARS = 16_384
 MAX_SHARED_FEATURES = 20
+MIN_SIMILARITY = 0.78
+_NAME_WEIGHT, _DESCRIPTION_WEIGHT, _HEADING_WEIGHT = 0.50, 0.35, 0.15
 
 
 _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
@@ -232,8 +236,8 @@ def _validate_record(record: dict, degraded: list[dict]) -> list[dict]:
     if path is None or record.get("addressable") is False or record.get("document_missing") or record.get("link_escape"):
         return []
     try:
-        result = validator.validate_skill(str(record.get("name", path.name)), path)
-        return [_issue_dict(issue) for issue in result.issues]
+        issues = validator.validate_skill_issues(str(record.get("name", path.name)), path)
+        return [_issue_dict(issue) for issue in issues]
     except Exception as exc:
         degraded.append({
             "instance": bounded_text(record_identity(record)),
@@ -243,7 +247,12 @@ def _validate_record(record: dict, degraded: list[dict]) -> list[dict]:
         return []
 
 
-def _prepare_records(records: list[dict], max_instances: int) -> tuple[list[dict], list[dict]]:
+def _no_validation(record: dict, degraded: list[dict]) -> list[dict]:
+    return []
+
+
+def _prepare_records(records: list[dict], max_instances: int,
+                     check=_validate_record) -> tuple[list[dict], list[dict]]:
     if not isinstance(records, list):
         raise HygieneError("records must be a list")
     if isinstance(max_instances, bool) or not isinstance(max_instances, int) or max_instances < 1:
@@ -265,7 +274,7 @@ def _prepare_records(records: list[dict], max_instances: int) -> tuple[list[dict
     reuse = document_cache.document_reuse_worthwhile(len(prepared))
     for record in prepared:
         _read_observation(record, degraded, reuse=reuse)
-        record["_issues"] = _validate_record(record, degraded)
+        record["_issues"] = check(record, degraded)
         body = record.get("body")
         if not isinstance(body, str):
             record["body"] = ""
@@ -445,14 +454,21 @@ def _normalized_tokens(text: str) -> set[str]:
     return set(token for token in _TOKEN_RE.findall(normalized) if len(token) >= 2)
 
 
-def _features(record: dict) -> dict[str, set[str]]:
-    name = unicodedata.normalize("NFKC", str(record.get("name", ""))).casefold()
+_HEADINGS = ContentMemo(8192)
+#: Scores of recent libraries; an unchanged library is not compared again.
+_PAIR_SCORES = ContentMemo(4)
+
+
+def _heading_text(record: dict) -> str:
+    body = str(record.get("body", ""))[:MAX_HEADING_CHARS]
+    return _HEADINGS.get(body, lambda: " ".join(_HEADING_RE.findall(body)))
+
+
+def _features(raw_name: str, description: str, headings: str) -> dict[str, set[str]]:
+    name = unicodedata.normalize("NFKC", raw_name).casefold()
     name = name.replace("_", " ").replace(".", " ").replace("-", " ")
     joined = "".join(name.split())
     trigrams = {joined[index:index + 3] for index in range(max(0, len(joined) - 2))}
-    description = str(record.get("description", ""))[:validator.MAX_DESCRIPTION]
-    body = str(record.get("body", ""))[:MAX_HEADING_CHARS]
-    headings = " ".join(_HEADING_RE.findall(body))
     return {
         "name": _normalized_tokens(name) | {f"#{item}" for item in trigrams},
         "description": _normalized_tokens(description),
@@ -466,93 +482,133 @@ def _jaccard(left: set[str], right: set[str]) -> float:
     return shared / union if union else 0.0
 
 
-def _candidate_pairs(features: list[dict], max_pairs: int) -> tuple[list[tuple[int, int]], bool]:
-    indexes: dict[str, defaultdict] = {"name": defaultdict(list), "description": defaultdict(list)}
-    for index, feature in enumerate(features):
-        for key in indexes:
-            for value in sorted(feature[key]):
-                indexes[key][value].append(index)
-    candidates: set[tuple[int, int]] = set()
-    truncated = False
-    for key in ("name", "description"):
-        for value in sorted(indexes[key]):
-            posting = indexes[key][value]
-            if len(posting) > MAX_FEATURE_POSTING:
+def _text_groups(ordered: list[dict]) -> dict[tuple[str, str, str], list[int]]:
+    """Copies of one skill read alike, so each distinct text is compared once."""
+    groups: dict[tuple[str, str, str], list[int]] = defaultdict(list)
+    for index, record in enumerate(ordered):
+        description = str(record.get("description", ""))[:validator.MAX_DESCRIPTION]
+        groups[(str(record.get("name", "")), description, _heading_text(record))].append(index)
+    return groups
+
+
+def _scored_pairs(texts: list[tuple[str, str, str]], sizes: list[int], max_pairs: int) -> tuple:
+    """``(pairs scored, truncated, ((left, right, score), ...))`` for distinct texts."""
+    groups = [(text[0], size, _features(*text)) for text, size in zip(texts, sizes)]
+    pairs, truncated = _candidate_pairs(groups, max_pairs)
+    scored = ((left, right, _score_pair(groups[left][2], groups[right][2])) for left, right in pairs)
+    return len(pairs), truncated, tuple(item for item in scored if item[2] is not None)
+
+
+def _size_ratio(left: set[str], right: set[str]) -> float:
+    """The highest Jaccard score two sets of these sizes can reach."""
+    small, large = len(left), len(right)
+    if small > large:
+        small, large = large, small
+    return small / large if large else 0.0
+
+
+def _could_match(left: tuple, right: tuple) -> bool:
+    """False only for pairs that can never be reported, so they use no pair budget."""
+    if left[0] == right[0]:
+        return False
+    best = (
+        _NAME_WEIGHT * _size_ratio(left[2]["name"], right[2]["name"])
+        + _DESCRIPTION_WEIGHT * _size_ratio(left[2]["description"], right[2]["description"])
+        + _HEADING_WEIGHT
+    )
+    return best >= MIN_SIMILARITY - 1e-9
+
+
+def _postings(groups: list[tuple], key: str) -> list[list[int]]:
+    """Groups sharing each feature, without features too common to tell skills apart."""
+    postings: dict[str, list[int]] = defaultdict(list)
+    for index, group in enumerate(groups):
+        for value in group[2][key]:
+            postings[value].append(index)
+    return [posting for _value, posting in sorted(postings.items())
+            if sum(groups[index][1] for index in posting) <= MAX_FEATURE_POSTING]
+
+
+def _candidate_pairs(groups: list[tuple], max_pairs: int) -> tuple[list[tuple[int, int]], bool]:
+    seen: set[tuple[int, int]] = set()
+    candidates: list[tuple[int, int]] = []
+    for posting in _postings(groups, "name") + _postings(groups, "description"):
+        for pair in combinations(posting, 2):
+            if pair in seen:
                 continue
-            for left_offset, left in enumerate(posting):
-                for right in posting[left_offset + 1:]:
-                    pair = (left, right)
-                    if pair in candidates:
-                        continue
-                    if len(candidates) >= max_pairs:
-                        truncated = True
-                        return sorted(candidates), truncated
-                    candidates.add(pair)
-    return sorted(candidates), truncated
+            seen.add(pair)
+            if not _could_match(groups[pair[0]], groups[pair[1]]):
+                continue
+            if len(candidates) >= max_pairs:
+                return sorted(candidates), True
+            candidates.append(pair)
+    return sorted(candidates), False
+
+
+def _comparable(left: dict, right: dict) -> bool:
+    """Whether two readable copies really hold different instructions."""
+    if left.get("content_hash") and left.get("content_hash") == right.get("content_hash"):
+        return False
+    if any(record.get(key) for record in (left, right)
+           for key in ("decode_error", "document_missing", "_filesystem_unavailable")):
+        return False
+    left_body, right_body = (
+        record.get("_instruction_body") or normalize_instruction_body(str(record.get("body", "")))
+        for record in (left, right)
+    )
+    return bool(left_body and right_body and left_body != right_body)
+
+
+def _score_pair(left: dict, right: dict) -> dict | None:
+    name_score = _jaccard(left["name"], right["name"])
+    description_score = _jaccard(left["description"], right["description"])
+    if name_score < 0.50 and description_score < 0.80:
+        return None
+    heading_score = _jaccard(left["heading"], right["heading"])
+    similarity = (_NAME_WEIGHT * name_score + _DESCRIPTION_WEIGHT * description_score
+                  + _HEADING_WEIGHT * heading_score)
+    if similarity < MIN_SIMILARITY:
+        return None
+    shared_names = left["name"] & right["name"]
+    shared_descriptions = left["description"] & right["description"]
+    if not shared_names and len(shared_descriptions) < 2:
+        return None
+    return {
+        "similarity": round(similarity, 4),
+        "name_similarity": round(name_score, 4),
+        "description_similarity": round(description_score, 4),
+        "heading_similarity": round(heading_score, 4),
+        "shared_name_features": sorted(shared_names)[:MAX_SHARED_FEATURES],
+        "shared_description_tokens": sorted(shared_descriptions)[:MAX_SHARED_FEATURES],
+        "reason": "shared normalized name features or description tokens exceed the documented heuristic threshold",
+    }
 
 
 def near_duplicate_candidates(
     records: list[dict], *, max_pairs: int = MAX_PAIRS, max_results: int = MAX_NEAR_RESULTS
 ) -> dict:
+    """``candidate_pairs_scored`` counts pairs of distinct texts, not of copies."""
     if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or max_pairs < 1:
         raise HygieneError("max_pairs must be a positive integer")
     if isinstance(max_results, bool) or not isinstance(max_results, int) or max_results < 1:
         raise HygieneError("max_results must be a positive integer")
     ordered = sorted((dict(record) for record in records if isinstance(record, dict)), key=record_sort_key)
-    features = [_features(record) for record in ordered]
-    pairs, candidate_truncated = _candidate_pairs(features, max_pairs)
+    groups = _text_groups(ordered)
+    texts, members = list(groups), list(groups.values())
+    sizes = [len(indexes) for indexes in members]
+    pairs_scored, candidate_truncated, scored = _PAIR_SCORES.get(
+        repr((texts, sizes)), lambda: _scored_pairs(texts, sizes, max_pairs), max_pairs)
     results: list[dict] = []
-    for left_index, right_index in pairs:
-        # The scores decide almost every pair, so they come before the records.
-        left_features, right_features = features[left_index], features[right_index]
-        name_score = _jaccard(left_features["name"], right_features["name"])
-        description_score = _jaccard(left_features["description"], right_features["description"])
-        if name_score < 0.50 and description_score < 0.80:
-            continue
-        heading_score = _jaccard(left_features["heading"], right_features["heading"])
-        similarity = 0.50 * name_score + 0.35 * description_score + 0.15 * heading_score
-        if similarity < 0.78:
-            continue
-        left = ordered[left_index]
-        right = ordered[right_index]
-        if str(left.get("name", "")) == str(right.get("name", "")):
-            continue
-        if left.get("content_hash") and left.get("content_hash") == right.get("content_hash"):
-            continue
-        left_body = left.get("_instruction_body") or normalize_instruction_body(str(left.get("body", "")))
-        right_body = right.get("_instruction_body") or normalize_instruction_body(str(right.get("body", "")))
-        if (
-            not left_body
-            or not right_body
-            or left.get("decode_error")
-            or right.get("decode_error")
-            or left.get("document_missing")
-            or right.get("document_missing")
-            or left.get("_filesystem_unavailable")
-            or right.get("_filesystem_unavailable")
-        ):
-            continue
-        if left_body == right_body:
-            continue
-        shared_names = left_features["name"] & right_features["name"]
-        shared_descriptions = left_features["description"] & right_features["description"]
-        if not shared_names and len(shared_descriptions) < 2:
-            continue
-        results.append({
-            "records": [left, right],
-            "similarity": round(similarity, 4),
-            "name_similarity": round(name_score, 4),
-            "description_similarity": round(description_score, 4),
-            "heading_similarity": round(heading_score, 4),
-            "shared_name_features": sorted(shared_names)[:MAX_SHARED_FEATURES],
-            "shared_description_tokens": sorted(shared_descriptions)[:MAX_SHARED_FEATURES],
-            "reason": "shared normalized name features or description tokens exceed the documented heuristic threshold",
-        })
+    for left_group, right_group, score in scored:
+        for indexes in product(members[left_group], members[right_group]):
+            left, right = (ordered[index] for index in sorted(indexes))
+            if _comparable(left, right):
+                results.append({"records": [left, right], **score})
     results.sort(key=lambda item: (-item["similarity"], record_identity(item["records"][0]), record_identity(item["records"][1])))
     result_truncated = len(results) > max_results
     return {
         "candidates": results[:max_results],
-        "candidate_pairs_scored": len(pairs),
+        "candidate_pairs_scored": pairs_scored,
         "candidate_pairs_truncated": candidate_truncated,
         "results_truncated": result_truncated,
         "degraded": ([{"section": "near-duplicate", "reason": "candidate pair cap reached", "truncated": True}] if candidate_truncated else [])
@@ -911,6 +967,48 @@ def _grouped_personal_section(scope, home, unavailable):
     return section, [finding]
 
 
+def _near_duplicate_findings(prepared: list[dict], degraded: list[dict]) -> list[dict]:
+    near = near_duplicate_candidates(prepared)
+    degraded.extend(near["degraded"])
+    return [
+        make_finding(
+            "near-duplicate", "info", "heuristic",
+            f"{item['records'][0].get('name', '')} and {item['records'][1].get('name', '')} may overlap",
+            "Differently named readable instances passed the bounded local text-feature heuristic; this is not a confirmed duplicate.",
+            item["records"], {key: value for key, value in item.items() if key != "records"},
+            "Inspect both exact instances; similarity is advisory and no cleanup action is proposed.",
+        )
+        for item in near["candidates"]
+    ]
+
+
+def hygiene_hints(records: list[dict], *, scope: str, max_instances: int = 10_000,
+                  window: str = DEFAULT_WINDOW) -> dict:
+    """The part of the report the attention page and the skill reader show.
+
+    Similar skills and Claude Code's listing estimate, equal to what
+    :func:`hygiene_report` returns for the same records. No document is validated.
+    """
+    token = RESOLVED_IDENTITIES.set({})
+    try:
+        prepared, degraded = _prepare_records(records, max_instances, _no_validation)
+        findings = _near_duplicate_findings(prepared, degraded)
+        listing, _findings = claude_listing_section(
+            prepared, home=None, project_root=None, window=window_name(window),
+            degraded=degraded, scope=scope,
+        )
+    finally:
+        RESOLVED_IDENTITIES.reset(token)
+    return {
+        "version": 1,
+        "scope": bounded_text(scope, 128),
+        "view": "hints",
+        "findings": sorted(findings, key=_finding_sort_key)[:MAX_FINDINGS],
+        "claude_listing": listing,
+        "degraded": degraded,
+    }
+
+
 def hygiene_report(
     records: list[dict],
     *,
@@ -950,25 +1048,7 @@ def _hygiene_report(
     findings.extend(authoring.authoring_hint_findings(prepared))
     findings.extend(_parse_risk_findings(prepared))
     findings.extend(_duplicate_findings(prepared))
-    near = near_duplicate_candidates(prepared)
-    for item in near["candidates"]:
-        pair = item["records"]
-        findings.append(make_finding(
-            "near-duplicate", "info", "heuristic",
-            f"{pair[0].get('name', '')} and {pair[1].get('name', '')} may overlap",
-            "Differently named readable instances passed the bounded local text-feature heuristic; this is not a confirmed duplicate.",
-            pair, {
-                "similarity": item["similarity"],
-                "name_similarity": item["name_similarity"],
-                "description_similarity": item["description_similarity"],
-                "heading_similarity": item["heading_similarity"],
-                "shared_name_features": item["shared_name_features"],
-                "shared_description_tokens": item["shared_description_tokens"],
-                "reason": item["reason"],
-            },
-            "Inspect both exact instances; similarity is advisory and no cleanup action is proposed.",
-        ))
-    degraded.extend(near.get("degraded", []))
+    findings.extend(_near_duplicate_findings(prepared, degraded))
     findings.extend(_reference_findings(prepared))
     findings.extend(_description_findings(prepared))
     _extend_key_support(findings, unavailable, prepared)
@@ -1064,4 +1144,5 @@ __all__ = [
     "normalize_instruction_body",
     "near_duplicate_candidates",
     "hygiene_report",
+    "hygiene_hints",
 ]

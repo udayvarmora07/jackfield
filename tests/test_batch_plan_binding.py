@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from sneck import context
-from sneck import batch, scopes, webapp
+from sneck import batch, loader, scopes, webapp
 from sneck.store import Store
 from sneck.webapp import WebAppServer
 from smoke_fixtures import start_server_thread
@@ -196,12 +196,41 @@ class BatchPlanBindingTests(BatchServerCase):
                "physical_path": str(outside), "read_only": True}
         target = self.target()
         # A real scan leaves the link out, so inject the row a racing scan could return.
-        records = scopes.list_all() + [row]
-        with mock.patch.object(scopes, "list_all", return_value=records), \
+        records = scopes.list_named({"demo"}) + [row]
+        with mock.patch.object(scopes, "list_named", return_value=records), \
                 mock.patch.object(batch, "reviewed_tree_hash", wraps=batch.reviewed_tree_hash) as hashed:
             with self.assertRaises(webapp.StoreError):
                 batch.preview({"operation": "sync", "targets": [target], "to_scopes": ["agents"]})
         self.assertNotIn(outside.resolve(), [Path(call.args[0]).resolve() for call in hashed.call_args_list])
+
+    def test_a_plan_reads_only_the_skills_it_names(self):
+        for name in ("demo", "bystander"):
+            _private(self.agents / name)
+            (self.agents / name / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {name} copy\n---\n")
+        self.store.create("elsewhere", "Another library skill", body="# e\n")
+        with mock.patch.object(loader, "load_skill", wraps=loader.load_skill) as loaded, \
+                mock.patch.object(Store, "_observe_index_row", autospec=True,
+                                  side_effect=Store._observe_index_row) as observed:
+            plan = batch.preview({"operation": "disable", "targets": [{"name": "demo", "scope": "agents"}]})
+        self.assertEqual({"demo"}, {Path(call.args[0]).name for call in loaded.call_args_list})
+        self.assertEqual({"demo"}, {call.args[1]["name"] for call in observed.call_args_list})
+        # The other copy still counts, although it was not asked for.
+        self.assertEqual("duplicated", plan["targets"][0]["instance_state"])
+
+    def test_named_rows_match_the_full_list(self):
+        for name in ("demo", "bystander"):
+            _private(self.agents / name)
+            (self.agents / name / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {name} copy\n---\n")
+        (self.agents / "bystander/SKILL.md").rename(self.agents / "bystander/SKILL.md.disabled")
+
+        def rows(records):
+            return [{key: value for key, value in row.items() if key != "observed_at"} for row in records]
+
+        full = rows(scopes.list_all())
+        self.assertEqual(3, len(full))
+        for wanted in ({"demo"}, {"bystander"}, {"demo", "bystander"}, {"absent"}):
+            with self.subTest(wanted=wanted):
+                self.assertEqual([row for row in full if row["name"] in wanted], rows(scopes.list_named(wanted)))
 
     def test_malformed_skill_can_be_trashed(self):
         self.document().write_text("---\nname: [broken\n---\nbody\n")

@@ -10,10 +10,10 @@ from pathlib import Path
 from . import root_discovery, scopes
 from .diagnostics import diagnose as _diagnose
 from .errors import StoreError
-from .hygiene import hygiene_report
+from .hygiene import hygiene_hints, hygiene_report
 from .loader import DOCTOR_RESCAN_EVENT
 
-__all__ = ["doctor_report", "hygiene_evidence", "require_scope", "scope_doctor_report"]
+__all__ = ["doctor_report", "hygiene_evidence", "hygiene_hints_report", "require_scope", "scope_doctor_report"]
 
 _MAX_REASON = 512
 
@@ -120,10 +120,7 @@ def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) ->
             "reason": "complete hygiene analysis was unavailable",
             "detail": str(exc)[:_MAX_REASON],
         })
-    result["degraded"] = sorted(
-        [*result["degraded"], *degraded],
-        key=lambda item: (str(item.get("section", "")), str(item.get("scope", "")), str(item.get("reason", ""))),
-    )
+    result["degraded"] = _sorted_degraded([*result["degraded"], *degraded])
     fingerprints = result["document_fingerprints"]
     try:
         context = ["document-fingerprints-v1", str(Path(store.data_dir).expanduser().resolve()), scope,
@@ -136,6 +133,20 @@ def hygiene_evidence(store, scope: str, *, project_root=None, _snapshot=None) ->
         result["summary"]["partial"] = True
         fingerprints["status"] = "partial"
     return result
+
+
+def hygiene_hints_report(store, scope: str) -> dict:
+    """Only the hints the attention page and the skill reader use; no health check."""
+    require_scope(scope)
+    records, degraded = _hygiene_records(store, scope)
+    result = hygiene_hints(records, scope=scope)
+    result["degraded"] = _sorted_degraded([*result["degraded"], *degraded])
+    return {"hygiene": result}
+
+
+def _sorted_degraded(rows: list[dict]) -> list[dict]:
+    return sorted(rows, key=lambda item: (
+        str(item.get("section", "")), str(item.get("scope", "")), str(item.get("reason", ""))))
 
 
 def _hygiene_snapshot(store, scope, snapshot):

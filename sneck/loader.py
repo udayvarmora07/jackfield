@@ -6,6 +6,7 @@ import hashlib
 import os
 import stat
 import time
+from collections.abc import Collection
 from pathlib import Path
 
 from .atomic_io import EDIT_STAGE_PREFIX, IS_WINDOWS, WINDOWS_RETRY_DELAY
@@ -619,6 +620,38 @@ def _diagnostic_has_document(child: Path, collector) -> bool | None:
         _scan_degraded(collector, "skill candidate could not be inspected")
         return None
     return found
+
+
+def presence_loader(skill_dir: Path | str, *, include_husks: bool = False, reuse: bool = True) -> dict:
+    """A :func:`scan_dir` loader that names a skill without reading its document.
+
+    It keeps the same rows as :func:`load_skill`: a document that exists but
+    cannot be inspected still counts, and a dangling link does not.
+    """
+    folder = os.fspath(skill_dir)
+    if not include_husks and not any(_document_present(os.path.join(folder, name)) for name in DOCUMENT_NAMES):
+        raise SkillNotFound(f"skill '{os.path.basename(folder)}' has no document")
+    return {"name": os.path.basename(folder)}
+
+
+def named_loader(names: Collection[str]):
+    """A :func:`scan_dir` loader that loads only the skill folders called one of *names*."""
+    def load(skill_dir: Path | str, *, include_husks: bool = False, reuse: bool = True) -> dict:
+        folder_name = os.path.basename(os.fspath(skill_dir))
+        if folder_name not in names:
+            raise SkillNotFound(f"skill '{folder_name}' was not asked for")
+        return load_skill(skill_dir, include_husks=include_husks, reuse=reuse)
+    return load
+
+
+def _document_present(path: str) -> bool:
+    try:
+        os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
+    return True
 
 
 def _resolve_loader(loader):

@@ -1,6 +1,6 @@
 # CLI Surface — Sneck
 
-**Version 0.6.5**
+**Version 0.6.6**
 
 **AI manifest**: Authoritative inventory of every command, alias, flag, and exit code of the `sneck` CLI. Facts verified against the parser/handler modules (`cli_parser.py`, `cli_handlers.py`, `cli_output.py` behind the stable `cli.py` adapter) plus live invocations on 2026-09-22. Usage consent, archive lifecycle and reviewed project changes are CLI-only. See @docs/08-web-ui.md for the shared web surface. Do not add commands or flags without updating this doc and @docs/02-modules.md.
 
@@ -315,6 +315,12 @@ skill (`scope` unset or `global`) appends `; did you mean '<name>'?` with up to
 three close folder names that pass the skill-name rule. Exit codes are unchanged
 (2 and 1); agent-scope errors keep their exact text.
 
+**[SPEC] Skill held elsewhere (2026-12-23).** When the library does not have the
+skill but an agent folder does, `view`, `edit`, `open`, `remove`/`rm`, `disable`
+and `enable` name those folders instead of a similar name, for example
+`it is in agents, codex (add --scope agents)` for `view`. The other commands
+work on the library only, so they point to `sneck webui`. Exit code 1 as before.
+
 Before Store construction and command dispatch, skill-name arguments are checked
 against the canonical `NAME_RE` contract. Invalid names, path fragments, and
 encoded traversal-style values therefore fail with exit code 1 without creating
@@ -467,6 +473,8 @@ Validate skills by name, all (`--all`), or a directory (`--path`). Prints issues
 Target selectors are mutually exclusive; `--workspace` is valid only with
 `--evals` or `--evals-run`, and ignored combinations fail with a clean exit-1
 error rather than silently discarding an argument.
+`--all` covers the library. If it is empty, the error (exit 1) says so and
+suggests `--path DIR` for an agent's copy.
 
 `--evals` also reports the advisory eval harness status per target
 (`evals/evals.json` case count, malformed-content errors, missing input files,
@@ -807,8 +815,8 @@ A target that is damaged, busy or unsafe is left unchanged and listed under
 when no target was synced.
 
 ### `scopes [--json] [--no-tokens]`
-List known skill scopes and their counts (id, label, path, kind, exists, count, tokens). `--no-tokens` omits token totals from both text and JSON output; document
-scanning and estimation still occur. Scope ids: `global`, `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`, plus project-local scopes when present.
+List known skill scopes and their counts (id, label, path, kind, exists, count, tokens). `--no-tokens` omits token totals from both text and JSON output and counts
+skills without opening their documents. Scope ids: `global`, `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `antigravity`, `commandcode`, `agents`, plus project-local scopes when present.
 
 ### `tokens [NAME] [--scope SCOPE] [--text TEXT] [--window WINDOW] [--json]`
 Estimate token/context usage. `NAME` = a skill; omit to aggregate over `--scope` (default `all`). `--text` estimates raw text instead (`@path` reads a UTF-8 file; missing, unreadable or undecodable paths are errors). `--window` selects the context window (claude 1M, claude-haiku 200k, gpt-5.6 1.05M, gpt-5 400k, gpt-4o 128k, gemini 1M, gemini-2m 2M). Uses tiktoken when installed, else chars/4 heuristic.

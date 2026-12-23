@@ -116,12 +116,15 @@ def _with_sync_destinations(targets: list[dict], data: dict, records: list[dict]
             target["destinations"] = _sync_destinations(target["name"], data, records)
     return targets
 
+def _named_records(targets: list) -> list[dict]:
+    return scopes.list_named({_batch_target_inputs(item)[0] for item in targets})
+
 def _resolve_targets(data: dict) -> list[dict]:
     raw = data.get("targets")
     if not isinstance(raw, list) or not raw or len(raw) > 500:
         raise StoreError("targets must be a non-empty list of at most 500 items")
 
-    records = scopes.list_all()
+    records = _named_records(raw)
     seen: set[tuple[str, str, str]] = set()
     targets = [resolve_target(item, records, seen, include_tree=data.get("operation") in {"remove", "sync"}) for item in raw]
     return _with_sync_destinations(targets, data, records)

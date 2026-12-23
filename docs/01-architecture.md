@@ -1,6 +1,6 @@
 # Architecture — Sneck
 
-**Version 0.7.2**
+**Version 0.7.3**
 
 **AI manifest**: Current architecture and data-flow facts verified against source on September 23, 2026, repo map completed against `sneck/` on December 6, 2026 (repo-map refresh: split CLI/web policy modules, launcher executable trust checks, validated data-root selection, URL-aware validator references, registry network/cache/provenance boundary, bounded source-lock and backup/sync review/apply boundaries, offline HMAC manifest evidence, pinned first-party workflow actions, CODEOWNERS/dependabot governance, sensitive-file ignore rules). The filesystem is the source of truth; SQLite is a rebuildable index; the local web UI is a second front-end over the same Store/scopes layers the CLI uses.
 
@@ -39,6 +39,7 @@ sneck/
     snapshots.py     # versioned text snapshots and restore checks
     install.py       # ecosystem execution and reviewed registry installation
     risk.py          # advisory risk evidence
+    content_memo.py  # bounded memo for results computed from text alone
     hygiene.py       # skill hygiene report composition (read-only evidence)
     hygiene_base.py  # hygiene identity, finding ids and path redaction
     hygiene_claude.py # Claude Code listing budget and agents bridge

@@ -8,6 +8,7 @@ import os
 import shutil
 import stat
 import threading
+from collections.abc import Callable, Collection
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
@@ -38,7 +39,7 @@ from .documents import (
     skill_lock,
     toggle_document,
 )
-from .loader import load_skill, scan_dir
+from .loader import load_skill, named_loader, presence_loader, scan_dir
 from . import root_discovery
 from .atomic_io import BACKUP_MARKER, STAGE_MARKER, atomic_write_text, move_trash_tree
 from .context import active_scope_overlay, active_store
@@ -423,9 +424,10 @@ def _global_summary_token_overrides(records: list[dict], root: Path) -> dict[str
     return overrides
 
 
-def _summary_entries(s: Scope, exists: bool, by_scope: dict[str, list[dict]] | None) -> list[dict]:
+def _summary_entries(s: Scope, exists: bool, by_scope: dict[str, list[dict]] | None,
+                     loader=None) -> list[dict]:
     if by_scope is None:
-        return scan_agent_root(s, link_roots=peer_link_roots(s)) if exists else []
+        return scan_agent_root(s, link_roots=peer_link_roots(s), loader=loader) if exists else []
     if s.id == "global":
         root = root_discovery.resolved_root(s)
         overrides = _global_summary_token_overrides(by_scope.get("global", []), root)
@@ -433,10 +435,31 @@ def _summary_entries(s: Scope, exists: bool, by_scope: dict[str, list[dict]] | N
     return by_scope.get(s.id, [])
 
 
+def _records_by_scope(records: list[dict] | None) -> dict[str, list[dict]] | None:
+    if records is None:
+        return None
+    by_scope: dict[str, list[dict]] = {}
+    for record in records:
+        by_scope.setdefault(str(record.get("scope", "")), []).append(record)
+    return by_scope
+
+
+def _no_fields(_entries: list[dict]) -> dict:
+    return {}
+
+
+def _token_summary(entries: list[dict]) -> dict:
+    agg = aggregate(entries)
+    return {"tokens": agg["total_tokens"], "avg_tokens": agg["avg_tokens"], "max_tokens": agg["max_tokens"]}
+
+
 def list_scopes(
-    *, include_missing: bool = False, records: list[dict] | None = None
+    *, include_missing: bool = False, records: list[dict] | None = None,
+    counts_only: bool = False,
 ) -> list[dict]:
     """Return scope descriptors with live counts and token totals.
+
+    ``counts_only`` leaves the token fields out and reads no document.
 
     ``records``: a caller's merged snapshot, used instead of rescanning agent
     roots. Global membership still comes from its folder, since the index can
@@ -444,11 +467,8 @@ def list_scopes(
     """
     # A broken layout must fail here as on every other route (docs/24 §D3-4).
     library_store()._check_store_layout()
-    by_scope: dict[str, list[dict]] | None = None
-    if records is not None:
-        by_scope = {}
-        for record in records:
-            by_scope.setdefault(str(record.get("scope", "")), []).append(record)
+    by_scope = _records_by_scope(records)
+    loader, extra_fields = (presence_loader, _no_fields) if counts_only else (None, _token_summary)
     out: list[dict] = []
     with path_safety.containment_memo():
         for s in root_discovery.unique_physical_scopes(known_scopes()):
@@ -456,8 +476,7 @@ def list_scopes(
             availability = root_discovery.availability(s)
             if not exists and not include_missing and s.id != "global":
                 continue
-            entries = _summary_entries(s, exists, by_scope)
-            agg = aggregate(entries)
+            entries = _summary_entries(s, exists, by_scope, loader)
             out.append(
                 {
                     "id": s.id,
@@ -473,9 +492,7 @@ def list_scopes(
                     "consumer": s.consumer,
                     "exists": exists,
                     "count": len(entries),
-                    "tokens": agg["total_tokens"],
-                    "avg_tokens": agg["avg_tokens"],
-                    "max_tokens": agg["max_tokens"],
+                    **extra_fields(entries),
                 }
             )
     return out
@@ -627,12 +644,16 @@ def scan_global(
 ) -> list[dict]:
     rows = (store.list() if collector is None else
             scan_dir(store.skills_dir, include_husks=include_husks, collector=collector))
+    return _instance_states(_stamp_global_rows(store, rows), annotate_states)
+
+
+def _stamp_global_rows(store: Store, rows: list[dict]) -> list[dict]:
     resolved_root = store.skills_dir.resolve()
     physical_root = str(resolved_root)
     parents: dict[str, str] = {}
     for r in rows:
         stamp_global_row(r, store, physical_root, parents, resolved_root=resolved_root)
-    return _instance_states(rows, annotate_states)
+    return rows
 
 
 def scan_scope(
@@ -659,12 +680,14 @@ def rows_for_scope(scope_id: str | None) -> list[dict]:
 
 def scan_agent_scope(
     scope: Scope, *, include_husks=False, collector=None, annotate_states: bool = True,
+    loader=None,
 ) -> list[dict]:
     entries = scan_agent_root(
         scope,
         include_husks=include_husks,
         annotate_paths=True,
         link_roots=peer_link_roots(scope),
+        loader=loader,
         **({"collector": collector} if collector is not None else {}),
     )
     _annotate_scope_entries(entries, scope, str(root_discovery.resolved_root(scope)))
@@ -695,7 +718,24 @@ def list_all(*, include_missing: bool = False) -> list[dict]:
     )
 
 
+def list_named(names: Collection[str]) -> list[dict]:
+    """The rows of :func:`list_all` called one of *names*, without reading any other skill."""
+    return _merged_rows(_merged_scope_ids(), partial(_scan_named, names=names))
+
+
+def _scan_named(scope_id: str, *, names: Collection[str]) -> list[dict]:
+    if scope_id == "global":
+        store = library_store()
+        return _stamp_global_rows(store, store._list_named(names))
+    return scan_agent_scope(require_scope(scope_id), annotate_states=False, loader=named_loader(names))
+
+
 def _list_all_uncached(*, include_missing: bool = False) -> list[dict]:
+    return _merged_rows(_merged_scope_ids(include_missing=include_missing),
+                        lambda scope_id: scan_scope(scope_id, annotate_states=False))
+
+
+def _merged_rows(scope_ids: list[str], scan: Callable[[str], list[dict]]) -> list[dict]:
     """Merged list across global + every existing agent scope.
 
     SCOPE-11: dedupe keys include the path, because one recursive scope can hold
@@ -704,8 +744,8 @@ def _list_all_uncached(*, include_missing: bool = False) -> list[dict]:
     merged: list[dict] = []
     seen: set[tuple[str, str, str]] = set()
     with path_safety.containment_memo():
-        for sid in _merged_scope_ids(include_missing=include_missing):
-            for rec in scan_scope(sid, annotate_states=False):
+        for sid in scope_ids:
+            for rec in scan(sid):
                 key = (sid, str(rec["name"]), str(rec.get("path") or ""))
                 if key in seen:
                     continue
@@ -893,10 +933,29 @@ def find_skill(name: str, scope_id: str = "all") -> dict:
     """One skill's full record: from ``scope_id``, or the first scope holding it."""
     if scope_id not in ("all", ""):
         return get_skill(scope_id, name)
-    row = next((r for r in list_all() if r["name"] == name), None)
-    if row is None:
+    holders = scopes_holding(name)
+    if not holders:
         raise SkillNotFound(f"skill '{name}' not found")
-    return get_skill(row.get("scope", "global"), name)
+    return get_skill(holders[0], name)
+
+
+def scopes_holding(name: str) -> list[str]:
+    """Ids of the scopes with a skill called *name*, in the order :func:`list_all` sorts them.
+
+    Agent folders are only listed, so asking about one skill does not read every other one.
+    """
+    holders = []
+    with path_safety.containment_memo():
+        for scope in root_discovery.unique_physical_scopes(known_scopes()):
+            if scope.id == "global":
+                rows = scan_scope("global", annotate_states=False)
+            elif os.path.isdir(scope.base):
+                rows = scan_agent_root(scope, link_roots=peer_link_roots(scope), loader=presence_loader)
+            else:
+                continue
+            if any(row["name"] == name for row in rows):
+                holders.append(scope.id)
+    return sorted(holders)
 
 
 def record_text(record: dict) -> str:

@@ -1,6 +1,6 @@
 # Modules — Sneck
 
-**Version 0.11.5**
+**Version 0.11.6**
 
 **AI manifest**: Module-by-module inventory of `sneck/`. The 2026-11-09
 module boundaries are recorded in @docs/37-codebase-untangling-2026-11-09.md.
@@ -276,6 +276,12 @@ scan, and a grouping directory without a document is not reported as a skill.
 `batch.py` owns exact-target preview/execute, plan bindings, tree evidence and
 per-item application; HTTP handles request/response adaptation.
 
+**[SPEC] 2026-12-23.** A batch resolves its targets with
+`scopes.list_named(names)`: the rows of `list_all()` with those names, from
+every scope, without opening any other skill's document. Rows and plan IDs are
+the same as before. `hygiene_hints_report()` is the short form behind
+`hints=1` (@docs/08-web-ui.md).
+
 ## `insights.py`
 
 The documented advisory API remains available: consumer views, two/three-way
@@ -286,6 +292,12 @@ compatibility facade preserves strict legacy input rejection and `ValueError`
 contracts. It does not import the CLI or HTTP adapter.
 
 ## `loader.py` and `document_cache.py`
+
+**[SPEC] 2026-12-23.** `scan_dir(loader=...)` has two narrow loaders.
+`presence_loader` names a skill without opening its document; it serves counts
+(`list_scopes(counts_only=True)`) and `scopes.scopes_holding(name)`.
+`named_loader(names)` opens only the named folders. Both list the same skills
+as the full loader.
 
 Shared SKILL.md loader + directory scanner (`load_skill`, `scan_dir`) used by both Store and scopes — keeps FS parsing consistent (frontmatter parse, token estimate, disabled detection, derived observations, and recursive discovery).
 
@@ -363,6 +375,21 @@ frontmatter partitions, content/metadata SHA-256 hashes, observed timestamp, and
 scope/consumer provenance.
 
 ## `hygiene.py`
+
+**[SPEC] 2026-12-23.** Findings are the same; the work is smaller.
+- `content_memo.ContentMemo` keeps results that depend on text alone: the
+  validator's text checks, heading words, authoring name hints and pair scores.
+  It is bounded, in memory only, keyed by SHA-256 and keeps no document text.
+  Documents are still read every time, and link targets are checked on disk
+  every time.
+- Copies with the same text are compared once. The 100,000-pair budget and
+  `candidate_pairs_scored` therefore count pairs of different texts.
+- `hygiene_hints()` returns only the similar-skill findings, the Claude Code
+  listing estimate and the degraded rows, equal to those parts of
+  `hygiene_report()`.
+- The `agents_bridge` section is `partial` only when the scan itself hit the
+  instance limit. It used to be `partial`, and to name nothing, when any other
+  check hit a limit.
 
 Read-only deterministic synthesis over observed scope records. `hygiene_report()`
 deduplicates resolved physical instances, reuses `validator.validate_skill()`,
@@ -1208,6 +1235,8 @@ Name rule: `NAME_RE = ^[a-z0-9]+(-[a-z0-9]+)*$` (rejects `--`, leading/trailing 
 `reviewed_tree_hash(path)` binds a reviewed change to a tree's exact names, modes and bytes, within entry, depth and size limits. The limits (`MAX_SOURCE_FILES`, `MAX_SOURCE_FILE_BYTES`, `MAX_SOURCE_TOTAL_BYTES`, `MAX_SOURCE_PATH_DEPTH`) are defined here and re-exported by `source_lock`; `SHA256_LOWER` is the lowercase 64-hex digest pattern the recorded hashes use.
 
 ## `validator.py`
+
+`validate_skill_issues(name, skill_dir)` returns the same issues as `validate_skill()` for the hygiene report and reuses the text checks for unchanged text. Link targets are always looked up on disk; the shorter lookup is used only for plain paths with no link on the way, and anything else takes the full resolve.
 
 Limits: `MAX_DESCRIPTION=1024`, `MAX_COMPATIBILITY=500`, `MAX_BODY_LINES=500`, `MAX_BODY_TOKENS=5000`. `Issue` dataclass (level, message, key). `validate_skill(name, skill_dir)` -> `ValidationResult` (`.valid`, `.errors`, `.warnings`, `.issues`). `description_score(text)` -> `{has_use_context, filler_hits, word_count}`. Validators cover: name format, frontmatter name vs directory name, description length + use-context/filler warnings, compatibility length, body line count + token warning, `scripts/`/`references/`/`assets/` layout mentions, and relative link targets normalized for URL fragments, queries, percent-encoding, and sentence punctuation. Three advisory warnings cover frontmatter an agent's parser would silently drop: an empty delimited block (`frontmatter` key), an unquoted `: ` inside a top-level plain scalar (that key), and a UTF-8 byte-order mark before `---` (`frontmatter` key; Codex skips such a skill, openai/codex#13918), all read from the raw text and never changing `valid`. A Markdown link to a `file:` URL or an absolute `/Users/<u>/`, `/home/<u>/` or `C:\Users\` path gets a `body` warning that it is a path on one machine only (google-gemini/gemini-cli#29548); hygiene reports it as `broken-reference` kind `machine-local`.
 

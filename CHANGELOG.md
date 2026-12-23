@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Changed
 
+- **Large libraries respond faster.** On a copy of a real library (1,337 skill documents in three agent
+  folders), the Needs attention check went from 2.4 s and 3.4 MB to 0.3 s and 32 KB, and switching a skill on or
+  off applies in about 60 ms instead of 250 ms. `sneck scopes --no-tokens` and `sneck tokens NAME` take less than
+  half the time.
+- The skill page checks for similar skills by itself in libraries of up to 1,000 skills (200 before).
+- When a skill is not in the library but an agent has it, `sneck view NAME` and the other library commands name
+  the agent folders. `sneck validate --all` on an empty library says that the library is empty.
+- Doctor and Needs attention again list the shared skills that Claude Code cannot see. On a large library an
+  unrelated limit marked that list incomplete and left it empty.
 - **The PyPI package is now `sneck`** (releases up to 1.0.2 are `skill-control-plane`). The installers remove
   an old `skill-control-plane` install before or while putting `sneck` in place, so the two never share commands.
   With pip or pipx by hand, run `pip uninstall skill-control-plane` (or `pipx uninstall skill-control-plane`)

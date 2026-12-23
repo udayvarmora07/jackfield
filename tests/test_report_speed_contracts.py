@@ -1,0 +1,270 @@
+"""Fast paths of the hygiene report and name lookups answer exactly like the slow ones."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from sneck import cli, context, doctor, hygiene, loader, scopes, validator, webapp
+from sneck.content_memo import ContentMemo
+from sneck.errors import StoreError
+from sneck.store import Store
+
+
+def _document(name: str, body: str, description: str = "Use when testing the fast paths") -> str:
+    return f"---\nname: {name}\ndescription: {description}\n---\n{body}\n"
+
+
+class _Home(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.home = self.root / "home"
+        self.home.mkdir(mode=0o700)
+        env = patch.dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
+                         SNECK_DATA=str(self.root / "data"))
+        env.start()
+        self.addCleanup(env.stop)
+        self.store = Store()
+        token = context.ACTIVE_STORE.set(self.store)
+        self.addCleanup(context.ACTIVE_STORE.reset, token)
+
+    def skill(self, folder: str, name: str, body: str = "# Steps\nCheck it.", **fields) -> Path:
+        path = self.home / folder / "skills" / name
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "SKILL.md").write_text(_document(name, body, **fields), encoding="utf-8")
+        return path
+
+    def run_cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["--no-color", *args])
+        return code, out.getvalue(), err.getvalue()
+
+
+class ReferenceCheckTests(_Home):
+    BODY = "\n".join((
+        "[a](references/here.md) [b](references/gone.md) [c](../outside.md) [d](references/here.md.)",
+        "[e](%2e%2e/outside.md) [f](/etc/hosts) [g](references/../references/here.md) [h](https://x.y/z)",
+        "[i](file:///tmp/x) [j](references/link-in.md) [k](references/link-out.md) [l](loop/x.md) [m](.)",
+        "[n](references/here.md/child) [o](a\x00b) [p](#top) [q](references/dangling.md) [r](references/link-out.md.)",
+        "Read references/here.md and scripts/none.py and assets/../../outside.md.",
+    ))
+
+    def build(self) -> Path:
+        path = self.skill(".claude", "refs", self.BODY)
+        (path / "references").mkdir()
+        (path / "references" / "here.md").write_text("x")
+        (path.parent / "outside.md").write_text("x")
+        try:
+            (path / "references" / "link-in.md").symlink_to("here.md")
+            (path / "references" / "link-out.md").symlink_to(path.parent / "outside.md")
+            (path / "references" / "dangling.md").symlink_to("nowhere.md")
+            (path / "loop").symlink_to("loop")
+        except OSError as exc:  # Windows without the symlink privilege
+            self.skipTest(str(exc))
+        return path
+
+    def test_the_quick_disk_check_agrees_with_a_full_resolve(self):
+        path = self.build()
+        quick = validator.validate_skill("refs", path).issues
+        with patch.object(validator, "_plain_candidate_state", return_value=None):
+            full = validator.validate_skill("refs", path).issues
+        self.assertEqual(quick, full)
+        text = "\n".join(issue.message for issue in quick)
+        self.assertIn("'references/gone.md' does not exist", text)
+        self.assertIn("'../outside.md' escapes", text)
+        self.assertIn("'references/link-out.md' escapes", text)
+        self.assertIn("'references/link-out.md.' does not exist", text)
+        self.assertNotIn("'references/here.md'", text)
+        self.assertNotIn("'references/link-in.md'", text)
+
+    def test_reused_text_checks_equal_a_fresh_validation(self):
+        path = self.build()
+        for _ in range(2):
+            self.assertEqual(validator.validate_skill_issues("refs", path),
+                             validator.validate_skill("refs", path).issues)
+
+    def test_a_deleted_reference_is_seen_although_the_text_did_not_change(self):
+        path = self.skill(".claude", "live", "[a](references/here.md)")
+        (path / "references").mkdir()
+        target = path / "references" / "here.md"
+        target.write_text("x")
+        self.assertFalse(any("here.md" in i.message for i in validator.validate_skill_issues("live", path)))
+        target.unlink()
+        self.assertTrue(any("does not exist" in i.message for i in validator.validate_skill_issues("live", path)))
+
+    def test_an_edit_is_never_answered_from_the_old_text(self):
+        path = self.skill(".claude", "edited", "text")
+        validator.validate_skill_issues("edited", path)
+        stat = (path / "SKILL.md").stat()
+        (path / "SKILL.md").write_text(_document("edited", "").replace("name: edited", "name: Edited"), encoding="utf-8")
+        os.utime(path / "SKILL.md", ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        self.assertEqual(validator.validate_skill_issues("edited", path),
+                         validator.validate_skill("edited", path).issues)
+
+    def test_missing_unreadable_and_malformed_documents_match(self):
+        empty = self.home / "empty"
+        empty.mkdir()
+        binary = self.skill(".claude", "binary")
+        (binary / "SKILL.md").write_bytes(b"\xff\xfe\x00")
+        broken = self.skill(".claude", "broken")
+        (broken / "SKILL.md").write_text("---\nname: [unclosed\n---\n[a](gone.md)\n")
+        for path in (empty, binary, broken):
+            with self.subTest(path=path.name):
+                self.assertEqual(validator.validate_skill_issues(path.name, path),
+                                 validator.validate_skill(path.name, path).issues)
+
+
+class ContentMemoTests(unittest.TestCase):
+    def test_it_is_bounded_and_keeps_the_most_recent(self):
+        memo, calls = ContentMemo(2), []
+        for text in ("a", "b", "a", "c", "a", "b"):
+            memo.get(text, lambda text=text: calls.append(text) or text)
+        self.assertEqual(calls, ["a", "b", "c", "b"])
+        self.assertEqual(len(memo), 2)
+
+    def test_extra_keys_and_lone_surrogates_are_separate(self):
+        memo = ContentMemo(8)
+        self.assertEqual([memo.get("\ud800", lambda: 1, "x"), memo.get("\ud800", lambda: 2, "y")], [1, 2])
+
+
+class SimilarSkillTests(unittest.TestCase):
+    @staticmethod
+    def row(name, scope, body="# Steps\nOne", description="Use when formatting markdown tables neatly"):
+        return {"name": name, "scope": scope, "path": f"/nowhere/{scope}/{name}",
+                "description": description, "body": body}
+
+    def test_copies_of_one_skill_do_not_use_the_pair_budget(self):
+        rows = [self.row("format-tables", scope) for scope in "abcdefgh"]
+        rows += [self.row("format-table", "a", body="# Steps\nTwo")]
+        result = hygiene.near_duplicate_candidates(rows, max_pairs=1)
+        self.assertFalse(result["candidate_pairs_truncated"])
+        self.assertEqual(result["candidate_pairs_scored"], 1)
+        self.assertEqual(len(result["candidates"]), 8)
+
+    def test_different_copies_of_one_name_are_not_similar_skills(self):
+        rows = [self.row("format-tables", "a"), self.row("format-tables", "b", body="# Other\nTwo")]
+        self.assertEqual(hygiene.near_duplicate_candidates(rows)["candidates"], [])
+
+    def test_a_repeated_library_returns_the_same_answer_without_sharing_it(self):
+        rows = [self.row("format-tables", "a"), self.row("format-table", "a", body="# Steps\nTwo")]
+        first = hygiene.near_duplicate_candidates(rows)
+        first["candidates"][0]["similarity"] = -1
+        self.assertGreater(hygiene.near_duplicate_candidates(rows)["candidates"][0]["similarity"], 0)
+
+    def test_the_pair_limit_is_part_of_the_reuse_key(self):
+        rows = [self.row(f"format-tables-{index}", "a", body=str(index)) for index in range(6)]
+        self.assertFalse(hygiene.near_duplicate_candidates(rows)["candidate_pairs_truncated"])
+        self.assertTrue(hygiene.near_duplicate_candidates(rows, max_pairs=2)["candidate_pairs_truncated"])
+
+
+class HintsTests(_Home):
+    def setUp(self):
+        super().setUp()
+        self.skill(".claude", "format-tables", "# Steps\nOne", description="Use when formatting markdown tables neatly")
+        self.skill(".claude", "format-table", "# Steps\nTwo", description="Use when formatting markdown tables neatly")
+        self.skill(".agents", "only-shared")
+
+    def test_hints_equal_the_same_parts_of_the_full_report(self):
+        full = doctor.doctor_report(self.store, "all", hygiene=True)["hygiene"]
+        hints = doctor.hygiene_hints_report(self.store, "all")["hygiene"]
+        near = [f for f in full["findings"] if f["category"] == "near-duplicate"]
+        self.assertTrue(near)
+        self.assertEqual(json.dumps(hints["findings"]), json.dumps(near))
+        self.assertEqual(hints["claude_listing"], full["claude_listing"])
+
+    def test_hints_validate_no_document(self):
+        with patch.object(validator, "validate_skill_issues") as validate:
+            doctor.hygiene_hints_report(self.store, "all")
+        validate.assert_not_called()
+
+    def test_hints_work_on_an_empty_library(self):
+        for folder in (".claude", ".agents"):
+            for document in (self.home / folder).rglob("SKILL.md"):
+                document.unlink()
+        self.assertEqual(doctor.hygiene_hints_report(self.store, "all")["hygiene"]["findings"], [])
+
+    def test_the_web_query_is_checked(self):
+        ask = lambda **qs: webapp._doctor_response(self.store, {k: [v] for k, v in qs.items()})  # noqa: E731
+        self.assertEqual(ask(scope="all", hygiene="1", hints="1")["hygiene"]["view"], "hints")
+        for bad in ({"hints": "1"}, {"hints": "1", "hygiene": "1", "project": "/tmp"},
+                    {"hints": "1", "hygiene": "1", "scope": "nope"}):
+            with self.subTest(bad=bad), self.assertRaises(StoreError):
+                ask(**bad)
+
+    def test_a_full_similar_skills_search_does_not_hide_what_claude_cannot_see(self):
+        with patch.object(hygiene, "MAX_NEAR_RESULTS", 1), \
+             patch.object(hygiene.near_duplicate_candidates, "__kwdefaults__", {"max_pairs": 1, "max_results": 1}):
+            for index in range(4):
+                self.skill(".claude", f"format-tables-{index}", str(index),
+                           description="Use when formatting markdown tables neatly")
+            report = doctor.doctor_report(self.store, "all", hygiene=True)["hygiene"]
+        self.assertTrue(any(row["section"] == "near-duplicate" for row in report["degraded"]))
+        self.assertEqual(report["agents_bridge"]["state"], "observed")
+        self.assertEqual([row["name"] for row in report["agents_bridge"]["missing"]], ["only-shared"])
+
+
+class PresenceTests(_Home):
+    def setUp(self):
+        super().setUp()
+        self.skill(".claude", "alpha")
+        self.skill(".agents", "alpha")
+        disabled = self.skill(".agents", "off")
+        (disabled / "SKILL.md").rename(disabled / "SKILL.md.disabled")
+        (self.home / ".agents" / "skills" / "no-document").mkdir()
+        (self.home / ".agents" / "skills" / ".system").mkdir()
+        self.skill(".codex", "beta")
+
+    def test_counts_match_a_full_scan(self):
+        full = {row["id"]: row["count"] for row in scopes.list_scopes()}
+        with patch.object(scopes, "scan_global", side_effect=AssertionError), \
+             patch.object(loader, "load_skill", side_effect=AssertionError("read a document")):
+            rows = scopes.list_scopes(counts_only=True)
+        self.assertEqual({row["id"]: row["count"] for row in rows}, full)
+        self.assertTrue(all("tokens" not in row for row in rows))
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "needs POSIX permissions")
+    def test_a_locked_skill_folder_still_counts(self):
+        locked = self.home / ".claude" / "skills" / "alpha"
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        self.test_counts_match_a_full_scan()
+
+    def test_find_skill_picks_the_scope_a_merged_list_would(self):
+        for name in ("alpha", "off", "beta"):
+            expected = next(row["scope"] for row in scopes.list_all() if row["name"] == name)
+            self.assertEqual(scopes.find_skill(name)["scope"], expected)
+        self.assertEqual(scopes.scopes_holding("no-document"), [])
+
+    def test_a_library_miss_names_the_agent_that_has_the_skill(self):
+        code, _out, err = self.run_cli("view", "alpha")
+        self.assertEqual(code, 1)
+        self.assertIn("it is in agents, claude-code (add --scope agents)", err)
+        self.assertEqual(self.run_cli("view", "alpha", "--scope", "agents")[0], 0)
+        code, _out, err = self.run_cli("disable", "alpha")
+        self.assertEqual(code, 1)
+        self.assertIn("sneck webui", err)
+
+    def test_other_misses_keep_their_message(self):
+        self.assertNotIn("it is in", self.run_cli("view", "missing")[2])
+        self.assertNotIn("it is in", self.run_cli("restore", "alpha")[2])
+
+    def test_validate_all_on_an_empty_library_does_not_suggest_itself(self):
+        self.store.init_db()
+        self.store.skills_dir.mkdir(parents=True, exist_ok=True)
+        code, _out, err = self.run_cli("validate", "--all")
+        self.assertEqual(code, 1)
+        self.assertIn("--path DIR", err)
+        self.assertNotIn("--all", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

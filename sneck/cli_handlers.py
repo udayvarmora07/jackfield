@@ -297,7 +297,7 @@ def _empty_global_hint(args, scope: str) -> None:
     from . import scopes
 
     try:
-        populated = [s for s in scopes.list_scopes() if s["id"] != "global" and s["count"]]
+        populated = [s for s in scopes.list_scopes(counts_only=True) if s["id"] != "global" and s["count"]]
     except (OSError, StoreError, ValueError):
         print("hint: agent folders could not be checked; use `sneck scopes` for details")
         return
@@ -439,6 +439,12 @@ def cmd_enable(args, store: Store) -> int:
     return EXIT_OK
 
 
+def _nothing_to_validate(whole_library: bool) -> StoreError:
+    if whole_library:
+        return StoreError("the library has no skills to validate; use --path DIR to check an agent's copy")
+    return StoreError("no skills to validate; pass NAMES, --all, or --path")
+
+
 def cmd_validate(args, store: Store) -> int:
     from .validator import validate_skill
 
@@ -460,7 +466,7 @@ def cmd_validate(args, store: Store) -> int:
             record = store.get(name)
             targets.append((name, Path(record["path"]) if record["path"] else None))
     if not targets:
-        raise StoreError("no skills to validate; pass NAMES, --all, or --path")
+        raise _nothing_to_validate(args.all)
     evals_run = getattr(args, "evals_run", None)
     want_evals = bool(getattr(args, "evals", False) or evals_run)
     if evals_run and len(targets) != 1:
@@ -991,9 +997,9 @@ def _scope_label(row: dict) -> str:
 def cmd_scopes(args, store: Store) -> int:
     from . import scopes
 
-    summary = scopes.list_scopes()
+    summary = scopes.list_scopes(counts_only=args.no_tokens)
     if args.json:
-        _print_json(_scope_json_rows(summary, args.no_tokens))
+        _print_json(summary)
         return EXIT_OK
     if not summary:
         print("no scopes found")
@@ -1007,13 +1013,6 @@ def cmd_scopes(args, store: Store) -> int:
         table = [[s["id"], _scope_label(s), str(s["count"]), _home_display(s["path"])] for s in summary]
     print(_render_table([header] + table))
     return EXIT_OK
-
-
-def _scope_json_rows(rows: list[dict], no_tokens: bool) -> list[dict]:
-    if not no_tokens:
-        return rows
-    return [{key: value for key, value in row.items()
-             if key not in {"tokens", "avg_tokens", "max_tokens"}} for row in rows]
 
 
 def _token_input_text(text: str) -> str:

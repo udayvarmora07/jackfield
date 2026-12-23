@@ -444,6 +444,16 @@ def _doctor_payload(store: Store, qs: dict, diagnostics_roots=None) -> dict:
     return report
 
 
+def _doctor_response(store: Store, qs: dict, diagnostics_roots=None) -> dict:
+    """``hints=1`` asks only for what the attention page and the skill reader show."""
+    if not _flag(qs, "hints"):
+        return _doctor_payload(store, qs, diagnostics_roots)
+    scope, hygiene_requested, _consumer = _validated_doctor_query(qs)
+    if not hygiene_requested or _text_param(qs, "project"):
+        raise StoreError("hints needs hygiene=1 and no project")
+    return doctor.hygiene_hints_report(store, scope)
+
+
 def _enrich_rows_with_tokens(store: Store, rows: list[dict], label: str) -> None:
     """Add physical-path fields and token estimates to global list rows."""
     physical_root = str(store.skills_dir.resolve())
@@ -1322,7 +1332,7 @@ class WebAppHandler(BaseHTTPRequestHandler):
         self._send_json({"name": name, "body": body})
 
     def _doctor_get(self, parts, qs):
-        self._send_json(_doctor_payload(self.store, qs, self.diagnostics_roots))
+        self._send_json(_doctor_response(self.store, qs, self.diagnostics_roots))
 
     def _export_get(self, parts, qs):
         self._serve_export(qs)

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import os
 import re
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 
 from . import frontmatter
+from .content_memo import ContentMemo
 from .documents import document_path, read_skill_text
 from .names import MAX_NAME, NAME_RE, validate_skill_name
 from .observations import PORTABLE_FRONTMATTER_KEYS
@@ -26,6 +29,7 @@ __all__ = [
     "description_score",
     "validate_text",
     "validate_skill",
+    "validate_skill_issues",
 ]
 
 MAX_DESCRIPTION = 1024
@@ -109,6 +113,24 @@ def validate_text(
     text: str, name: str | None = None, skill_dir: Path | None = None
 ) -> ValidationResult:
     """With *skill_dir*, relative body links are checked on disk."""
+    result = _text_result(text, name)
+    if skill_dir is not None and result.frontmatter_ok:
+        _check_references(result, _body_references(result.body), _resolved_root(skill_dir))
+    return result
+
+
+def _body_references(body: str) -> tuple[tuple, tuple]:
+    return _link_references(body), _layout_references(body)
+
+
+def _check_references(result: ValidationResult, references: tuple[tuple, tuple], root: Path | None) -> None:
+    links, mentions = references
+    _check_links(result, links, root)
+    _check_layout(result, mentions, root)
+
+
+def _text_result(text: str, name: str | None) -> ValidationResult:
+    """Every check that depends only on the text and the name."""
     result = ValidationResult()
 
     try:
@@ -122,110 +144,112 @@ def validate_text(
     _check_silent_frontmatter_failures(result, data, text)
 
     if name is not None:
-        if not isinstance(name, str) or not name:
-            result.add("error", "skill name is empty", "name")
-        else:
-            if len(name) > MAX_NAME:
-                result.add(
-                    "error",
-                    f"name must be at most {MAX_NAME} characters",
-                    "name",
-                )
-            if not NAME_RE.fullmatch(name):
-                result.add(
-                    "error",
-                    "name must match lowercase pattern "
-                    "'word1-word2' (letters, digits, hyphens)",
-                    "name",
-                )
-
-    _check_scalar(result, data, "name", required=True, max_len=MAX_NAME)
-    frontmatter_name = data.get("name")
-    if (
-        isinstance(frontmatter_name, str)
-        and frontmatter_name
-        and not NAME_RE.fullmatch(frontmatter_name)
-    ):
-        result.add(
-            "error",
-            "name must match lowercase pattern "
-            "'word1-word2' (letters, digits, hyphens)",
-            "name",
-        )
+        _check_given_name(result, name)
+    _check_frontmatter_name(result, data)
     _check_scalar(
         result, data, "description", required=True, max_len=MAX_DESCRIPTION
     )
     _check_portability(result, data)
+    _check_optional_fields(result, data)
+    _check_description_quality(result, data.get("description", ""))
+    _check_body(result, body)
+    return result
 
+
+_NAME_PATTERN_MESSAGE = (
+    "name must match lowercase pattern "
+    "'word1-word2' (letters, digits, hyphens)"
+)
+
+
+def _check_given_name(result: ValidationResult, name: object) -> None:
+    if not isinstance(name, str) or not name:
+        result.add("error", "skill name is empty", "name")
+        return
+    if len(name) > MAX_NAME:
+        result.add("error", f"name must be at most {MAX_NAME} characters", "name")
+    if not NAME_RE.fullmatch(name):
+        result.add("error", _NAME_PATTERN_MESSAGE, "name")
+
+
+def _check_frontmatter_name(result: ValidationResult, data: dict) -> None:
+    _check_scalar(result, data, "name", required=True, max_len=MAX_NAME)
+    name = data.get("name")
+    if isinstance(name, str) and name and not NAME_RE.fullmatch(name):
+        result.add("error", _NAME_PATTERN_MESSAGE, "name")
+
+
+def _check_optional_fields(result: ValidationResult, data: dict) -> None:
     if "license" in data and not isinstance(data["license"], str):
         result.add("error", "license must be a string", "license")
-
-    metadata = data.get("metadata", {})
-    if metadata is None:
-        metadata = {}
-    if not isinstance(metadata, dict):
-        result.add("error", "metadata must be a mapping of string to string", "metadata")
-    else:
-        for key, value in metadata.items():
-            if not isinstance(value, str):
-                result.add(
-                    "warning",
-                    f"metadata[{key!r}] should be a string, got {type(value).__name__}",
-                    "metadata",
-                )
-
+    _check_metadata(result, data.get("metadata"))
     allowed = data.get("allowed-tools")
     if allowed is not None and not isinstance(allowed, str):
         result.add("error", "allowed-tools must be a space-separated string", "allowed-tools")
 
-    description = data.get("description", "")
-    if isinstance(description, str) and len(description) < 20:
+
+def _check_metadata(result: ValidationResult, metadata: object) -> None:
+    if metadata is None:
+        return
+    if not isinstance(metadata, dict):
+        result.add("error", "metadata must be a mapping of string to string", "metadata")
+        return
+    for key, value in metadata.items():
+        if not isinstance(value, str):
+            result.add(
+                "warning",
+                f"metadata[{key!r}] should be a string, got {type(value).__name__}",
+                "metadata",
+            )
+
+
+def _check_description_quality(result: ValidationResult, description: object) -> None:
+    if not isinstance(description, str):
+        return
+    if len(description) < 20:
         result.add(
             "warning",
             "description is very short; expand it to a full sentence",
             "description",
         )
-    if isinstance(description, str) and description.strip():
-        score = description_score(description)
-        if not score["has_use_context"]:
-            result.add(
-                "warning",
-                "description has no use-context "
-                "('Use ... when ...'); agents may not trigger this skill",
-                "description",
-            )
-        for hit in score["filler_hits"]:
-            result.add(
-                "warning",
-                f"description contains vague filler {hit!r}; "
-                "name the concrete tool, format, or condition instead",
-                "description",
-            )
+    if not description.strip():
+        return
+    score = description_score(description)
+    if not score["has_use_context"]:
+        result.add(
+            "warning",
+            "description has no use-context "
+            "('Use ... when ...'); agents may not trigger this skill",
+            "description",
+        )
+    for hit in score["filler_hits"]:
+        result.add(
+            "warning",
+            f"description contains vague filler {hit!r}; "
+            "name the concrete tool, format, or condition instead",
+            "description",
+        )
 
+
+def _check_body(result: ValidationResult, body: str) -> None:
     if not body.strip():
         result.add("warning", "skill body is empty (no instructions)", "body")
-    elif len(body.splitlines()) > MAX_BODY_LINES:
+        return
+    if len(body.splitlines()) > MAX_BODY_LINES:
         result.add(
             "warning",
             f"body exceeds {MAX_BODY_LINES} lines; consider splitting the skill",
             "body",
         )
-    if body.strip():
-        body_tokens, _method = count_tokens(body)
-        if body_tokens > MAX_BODY_TOKENS:
-            result.add(
-                "warning",
-                f"body is ~{body_tokens} tokens (over {MAX_BODY_TOKENS}); "
-                "move reference material to references/ with "
-                "when-to-load guidance (progressive disclosure)",
-                "body",
-            )
-
-    if skill_dir is not None:
-        _check_links(result, body, skill_dir)
-        _check_layout(result, body, skill_dir)
-
-    return result
+    body_tokens, _method = count_tokens(body)
+    if body_tokens > MAX_BODY_TOKENS:
+        result.add(
+            "warning",
+            f"body is ~{body_tokens} tokens (over {MAX_BODY_TOKENS}); "
+            "move reference material to references/ with "
+            "when-to-load guidance (progressive disclosure)",
+            "body",
+        )
 
 
 #: ``version`` is portable for observation, but this advisory check reports it
@@ -335,50 +359,24 @@ def description_score(description: str) -> dict:
     }
 
 
-def _check_layout(result: ValidationResult, body: str, skill_dir: Path) -> None:
-    try:
-        root = skill_dir.resolve()
-    except (OSError, RuntimeError, ValueError):
+def _layout_references(body: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    return tuple(
+        (mention, _reference_candidates(mention))
+        for mention in sorted(set(_MENTION_RE.findall(body)))
+        if mention.split("/", 1)[0] in _LAYOUT_DIRS
+    )
+
+
+def _check_layout(result: ValidationResult, references: tuple, root: Path | None) -> None:
+    if root is None:
         return
-    for mention in sorted(set(_MENTION_RE.findall(body))):
-        if mention.split("/", 1)[0] not in _LAYOUT_DIRS:
-            continue
-        candidates = _reference_candidates(mention)
-        if not candidates:
-            continue
-        exists = False
-        suppress_missing = False
-        for candidate in candidates:
-            try:
-                target = (root / candidate).resolve()
-                inside = target.is_relative_to(root)
-            except (OSError, RuntimeError, ValueError):
-                if candidate == candidates[0]:
-                    result.add(
-                        "warning",
-                        f"layout mention {mention!r} cannot be resolved",
-                        "body",
-                    )
-                    suppress_missing = True
-                    break
-                continue
-            if not inside:
-                if candidate == candidates[0]:
-                    suppress_missing = True
-                    break  # _check_links already flags escapes
-                continue
-            try:
-                if target.exists():
-                    exists = True
-                    break
-            except OSError:
-                pass
-        if not exists and not suppress_missing:
-            result.add(
-                "warning",
-                f"body mentions {mention!r} but it does not exist",
-                "body",
-            )
+    for mention, candidates in references:
+        state = _reference_state(root, candidates)
+        if state == "unresolvable":
+            result.add("warning", f"layout mention {mention!r} cannot be resolved", "body")
+        elif state == "missing":
+            # An escape is already flagged by _check_links.
+            result.add("warning", f"body mentions {mention!r} but it does not exist", "body")
 
 
 def _check_scalar(
@@ -427,66 +425,99 @@ def _link_verdict(target: str) -> str | None:
     return None
 
 
-def _check_links(result: ValidationResult, body: str, skill_dir: Path) -> None:
-    seen: set[str] = set()
-    root: Path | None = None
+def _link_references(body: str) -> tuple[tuple[str, str | None, tuple[str, ...]], ...]:
+    """Each distinct link target once, with its verdict and filesystem candidates."""
+    references: dict[str, tuple] = {}
     for match in _LINK_RE.finditer(body):
         target = match.group(1).strip()
-        if target in seen:
+        if target in references:
             continue
-        seen.add(target)
         verdict = _link_verdict(target)
+        references[target] = (target, verdict, () if verdict else _reference_candidates(target))
+    return tuple(item for item in references.values() if item[1] != "skip" and (item[1] or item[2]))
+
+
+def _check_links(result: ValidationResult, references: tuple, root: Path | None) -> None:
+    for target, verdict, candidates in references:
         if verdict == "machine-local":
             result.add("warning", f"link target {target!r} is a path on one machine only", "body")
-        if verdict is not None:
-            continue
-        candidates = _reference_candidates(target)
-        if not candidates:
             continue
         if root is None:
-            try:
-                root = skill_dir.resolve()
-            except (OSError, RuntimeError, ValueError):
-                result.add("warning", "link targets cannot be resolved", "body")
-                return
-        exists = False
-        suppress_missing = False
-        for candidate in candidates:
-            try:
-                target_path = (root / candidate).resolve()
-                inside = target_path.is_relative_to(root)
-            except (OSError, RuntimeError, ValueError):
-                if candidate == candidates[0]:
-                    result.add(
-                        "warning",
-                        f"link target {target!r} cannot be resolved",
-                        "body",
-                    )
-                    suppress_missing = True
-                    break
-                continue
-            if not inside:
-                if candidate == candidates[0]:
-                    result.add(
-                        "warning",
-                        f"link target {target!r} escapes the skill directory",
-                        "body",
-                    )
-                    suppress_missing = True
-                    break
-                continue
-            try:
-                if target_path.exists():
-                    exists = True
-                    break
-            except OSError:
-                pass
-        if not exists and not suppress_missing:
-            result.add(
-                "warning",
-                f"link target {target!r} does not exist in the skill directory",
-                "body",
-            )
+            result.add("warning", "link targets cannot be resolved", "body")
+            return
+        state = _reference_state(root, candidates)
+        if state in _LINK_PROBLEMS:
+            result.add("warning", f"link target {target!r} {_LINK_PROBLEMS[state]}", "body")
+
+
+_LINK_PROBLEMS = {
+    "unresolvable": "cannot be resolved",
+    "outside": "escapes the skill directory",
+    "missing": "does not exist in the skill directory",
+}
+
+
+def _reference_state(root: Path, candidates: tuple[str, ...]) -> str:
+    """``exists``, ``missing``, ``outside``, ``unresolvable`` or ``skip`` for one reference.
+
+    Only the first candidate can condemn a reference; later ones are spellings
+    without sentence punctuation and can only rescue it.
+    """
+    if not candidates:
+        return "skip"
+    for index, candidate in enumerate(candidates):
+        state = _candidate_state(root, candidate)
+        if state == "exists" or (index == 0 and state != "missing"):
+            return state
+    return "missing"
+
+
+def _candidate_state(root: Path, candidate: str) -> str:
+    plain = _plain_candidate_state(str(root), candidate)
+    if plain is not None:
+        return plain
+    try:
+        target = (root / candidate).resolve()
+        inside = target.is_relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return "unresolvable"
+    if not inside:
+        return "outside"
+    try:
+        return "exists" if target.exists() else "missing"
+    except OSError:
+        return "missing"
+
+
+def _plain_candidate_state(root: str, candidate: str) -> str | None:
+    """The answer when no link, ``..`` or odd character is involved, else ``None``.
+
+    ``root`` is already resolved, so walking only the parts below it gives what a
+    full resolve would, without looking at every parent folder again.
+    """
+    if os.sep != "/" or candidate.startswith("/") or "\0" in candidate:
+        return None
+    parts = [part for part in candidate.split("/") if part not in ("", ".")]
+    if ".." in parts:
+        return None
+    current = root
+    try:
+        for part in parts:
+            current += "/" + part
+            if stat.S_ISLNK(os.lstat(current).st_mode):
+                return None
+    except (FileNotFoundError, NotADirectoryError):
+        return "missing"
+    except (OSError, ValueError):
+        return None
+    return "exists"
+
+
+def _resolved_root(skill_dir: Path) -> Path | None:
+    try:
+        return skill_dir.resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
 
 
 def _reference_candidates(reference: str) -> tuple[str, ...]:
@@ -523,14 +554,18 @@ def validate_skill(name: str, skill_dir: Path) -> ValidationResult:
         return result
 
     result = validate_text(text, name=name, skill_dir=skill_dir)
+    _check_directory_name(result, result.data.get("name"), skill_dir)
+    return result
 
-    fm_name = result.data.get("name")
+
+def _check_directory_name(result: ValidationResult, fm_name: object, skill_dir: Path,
+                          *, resolved: bool = False) -> None:
     # The physical basename avoids false mismatches under symlinked roots.
     try:
-        directory_name = skill_dir.resolve().name
+        directory_name = (skill_dir if resolved else skill_dir.resolve()).name
     except (OSError, RuntimeError, ValueError) as exc:
         result.add("error", f"cannot resolve skill directory: {exc}", "name")
-        return result
+        return
     if isinstance(fm_name, str) and fm_name and fm_name != directory_name:
         result.add(
             "error",
@@ -538,4 +573,35 @@ def validate_skill(name: str, skill_dir: Path) -> ValidationResult:
             f"{directory_name!r}",
             "name",
         )
-    return result
+
+
+#: Text checks for whole-library reports. Links are always checked on disk.
+_TEXT_CHECKS = ContentMemo(8192)
+
+
+def validate_skill_issues(name: str, skill_dir: Path) -> list[Issue]:
+    """The issues of :func:`validate_skill`, reusing text checks for unchanged content."""
+    skill_file = document_path(skill_dir)
+    if skill_file is None:
+        return validate_skill(name, skill_dir).issues
+    try:
+        text, decode_error = read_skill_text(skill_file)
+    except OSError as exc:
+        return [Issue("error", f"cannot read SKILL.md: {exc}")]
+    if decode_error is not None:
+        return [Issue("error", decode_error)]
+
+    def compute() -> tuple:
+        checked = _text_result(text, name)
+        issues = tuple((issue.level, issue.message, issue.key) for issue in checked.issues)
+        references = _body_references(checked.body) if checked.frontmatter_ok else ((), ())
+        return issues, references, checked.data.get("name")
+
+    issues, references, fm_name = _TEXT_CHECKS.get(text, compute, name)
+    result = ValidationResult(issues=[Issue(*issue) for issue in issues])
+    root = _resolved_root(skill_dir)
+    if any(references):
+        _check_references(result, references, root)
+    # An unresolvable folder is resolved again so its own error is reported.
+    _check_directory_name(result, fm_name, root or skill_dir, resolved=root is not None)
+    return result.issues

@@ -728,11 +728,16 @@ def _bridge_missing(prepared: list[dict]) -> list[dict]:
     return sorted(missing, key=record_sort_key)
 
 
+def _instance_scan_truncated(degraded: list[dict]) -> bool:
+    return any(item.get("truncated") and item.get("section") == "physical-instances" for item in degraded)
+
+
 def _bridge_unavailable_reason(scope: str, degraded: list[dict]) -> tuple[str, str] | None:
     if scope != "all":
         return "unavailable", "Comparing ~/.agents/skills with ~/.claude/skills needs --scope all."
-    if any(item.get("truncated") for item in degraded):
-        # A truncated scan must not name anything as missing.
+    if _instance_scan_truncated(degraded):
+        # A truncated scan must not name anything as missing. Other bounded
+        # sections, such as the similar-skills search, do not change this list.
         return "partial", "The physical-instance limit was reached, so the comparison is incomplete."
     return None
 

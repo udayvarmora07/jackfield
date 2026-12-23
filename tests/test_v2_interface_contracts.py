@@ -606,13 +606,13 @@ class BodyLazyLoadTests(unittest.TestCase):
         return {idle,checking,loaded,cachedCalls,switched,reused};""")
         self.assertEqual(out["idle"], {"similar": None, "loading": False, "error": False, "calls": []})
         self.assertEqual(out["checking"], {"similar": None, "loading": True, "error": False,
-                                           "calls": ["/api/doctor?scope=all&hygiene=1"]})
+                                           "calls": ["/api/doctor?scope=all&hygiene=1&hints=1"]})
         self.assertEqual(out["loaded"]["rows"], ["other"])
         self.assertFalse(out["loaded"]["loading"])
         self.assertFalse(out["loaded"]["error"])
         self.assertEqual(out["loaded"]["key"], "7")
         self.assertEqual(len(out["loaded"]["calls"]), 1)
-        self.assertEqual(out["cachedCalls"], ["/api/doctor?scope=all&hygiene=1"])
+        self.assertEqual(out["cachedCalls"], ["/api/doctor?scope=all&hygiene=1&hints=1"])
         self.assertEqual(out["switched"], {"rows": ["mine"], "calls": 1})
         self.assertEqual(out["reused"], {"similar": True, "rows": 0, "calls": 2, "loading": False})
 
@@ -699,7 +699,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         h.checkReaderSimilar();
         return {failed,retrying,emptyEnvelope,loaded,afterCache:calls.length};""")
         self.assertEqual(out["failed"], {"similar": None, "error": True, "loading": False, "key": "7",
-                                         "calls": ["/api/doctor?scope=all&hygiene=1"]})
+                                         "calls": ["/api/doctor?scope=all&hygiene=1&hints=1"]})
         self.assertEqual(out["retrying"], {"error": False, "loading": True})
         self.assertEqual(out["emptyEnvelope"], {"similar": None, "error": True, "loading": False, "key": "7"})
         self.assertEqual(out["loaded"], {"rows": 0, "error": False, "loading": False, "calls": 3})
@@ -719,8 +719,8 @@ class BodyLazyLoadTests(unittest.TestCase):
         };
         const pair=(a,b,similarity)=>({category:'near-duplicate',instances:[{name:a},{name:b}],evidence:{similarity,shared_description_tokens:[]}});
         const h=make();
-        const autoKey={small:h.readerHintsAutoKey,atLimit:make({shelfSkills:Array(200)}).readerHintsAutoKey,
-          large:make({shelfSkills:Array(201)}).readerHintsAutoKey,offPage:make({route:{page:'skills'}}).readerHintsAutoKey};
+        const autoKey={small:h.readerHintsAutoKey,atLimit:make({shelfSkills:Array(1000)}).readerHintsAutoKey,
+          large:make({shelfSkills:Array(1001)}).readerHintsAutoKey,offPage:make({route:{page:'skills'}}).readerHintsAutoKey};
         const before={loading:h.readerHintsLoading,similar:h.readerSimilar,calls:calls.slice()};
         W.readerHintsAutoKey.call(h);
         const firstFrame={loading:h.readerHintsLoading,similar:h.readerSimilar,error:h.readerHintsError,calls:calls.slice()};
@@ -739,7 +739,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         self.assertEqual(out["autoKey"], {"small": "7", "atLimit": "7", "large": "", "offPage": ""})
         self.assertEqual(out["before"], {"loading": False, "similar": None, "calls": []})
         self.assertEqual(out["firstFrame"], {"loading": True, "similar": None, "error": False,
-                                             "calls": ["/api/doctor?scope=all&hygiene=1"]})
+                                             "calls": ["/api/doctor?scope=all&hygiene=1&hints=1"]})
         self.assertEqual(len(out["duplicateCalls"]), 1)
         self.assertEqual(out["switchedKey"], "7")
         self.assertEqual(len(out["switchCalls"]), 1)
@@ -751,7 +751,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         ctx.next=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
         const take=()=>pending[pending.length-1];
         const keys=['attentionHintsWantedKey','readerHintKey','readerHintsLarge','readerHintsAutoKey','readerHintReport','readerHintsLoading','readerHintsError','readerSimilar'];
-        const h=Object.assign(ctx.options.data(),{route:{page:'skill',name:'mine',screen:''},checkedAt:7,shelfSkills:Array(201)});
+        const h=Object.assign(ctx.options.data(),{route:{page:'skill',name:'mine',screen:''},checkedAt:7,shelfSkills:Array(1001)});
         for(const key of keys) Object.defineProperty(h,key,{get:()=>C[key].call(h),configurable:true});
         for(const key of ['loadAttentionHints','checkReaderSimilar']) h[key]=M[key].bind(h);
         const autoKey=h.readerHintsAutoKey;
@@ -766,7 +766,7 @@ class BodyLazyLoadTests(unittest.TestCase):
         return {autoKey,idle,checking,loaded,afterCache:calls.length};""")
         self.assertEqual(out["autoKey"], "")
         self.assertEqual(out["idle"], {"similar": None, "loading": False, "error": False, "large": True, "calls": []})
-        self.assertEqual(out["checking"], {"loading": True, "large": True, "calls": ["/api/doctor?scope=all&hygiene=1"]})
+        self.assertEqual(out["checking"], {"loading": True, "large": True, "calls": ["/api/doctor?scope=all&hygiene=1&hints=1"]})
         self.assertEqual(out["loaded"], {"similar": True, "rows": 0, "error": False, "loading": False, "calls": 1})
         self.assertEqual(out["afterCache"], 1)
 
