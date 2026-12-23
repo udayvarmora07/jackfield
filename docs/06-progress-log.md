@@ -15,7 +15,8 @@ program had edited could not always be resumed. `agents.gemini_system_files`
 now follows Gemini CLI's own rule on each system, including a defaults file
 that moves with `GEMINI_CLI_SYSTEM_SETTINGS_PATH`. Three separate copies of the
 paths are gone. The first macOS run found this: five test failures, repeated
-here with the old code answering as macOS.
+here with the old code answering as macOS. With the fix, the suite and the
+one-command installer pass on an Intel Mac with Python 3.11 and 3.14.
 
 ## 2026-12-23: First run on GitHub's Windows machines
 
@@ -31,7 +32,7 @@ cleanup retry was loaded twice and waited about 40 seconds; it loads once. The
 second run passed on Windows with Python 3.11 and 3.14.
 
 **[?]** macOS on Apple chips is not run yet: GitHub had no free machine, so the
-first macOS run used an Intel one.
+macOS runs used Intel ones.
 
 ## 2026-12-23: Faster search and shortened descriptions
 

@@ -20,7 +20,7 @@
   - [x] Plain-word search needs one check per text; tables clean only the text
         they show
   - [x] Windows run on GitHub (test branch)
-  - [ ] macOS run on GitHub (Intel; the Gemini settings fix needs a rerun)
+  - [x] macOS run on GitHub, Intel, with the Gemini settings fix
   - [ ] macOS run on Apple chips, before the release
 
 - [/] Launch features (2026-12-21), approved by the owner; see
