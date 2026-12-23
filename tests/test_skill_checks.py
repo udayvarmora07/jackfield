@@ -417,7 +417,7 @@ class TestRound3ReviewRegressions(ChecksCase):
         self.assertEqual(name["state"], "fail")
         self.assertEqual(name["word"], "Skill skipped")
         self.assertEqual(name["evidence"]["place"], "~/.commandcode/skills/alias/SKILL.md")
-        self.assertTrue(name["evidence"]["path"].endswith("/.commandcode/skills/alias/SKILL.md"))
+        self.assertTrue(Path(name["evidence"]["path"]).as_posix().endswith("/.commandcode/skills/alias/SKILL.md"))
         self.assertEqual(checks["winner"]["evidence"]["place"], "~/.commandcode/skills/alias")
 
     def test_claude_partial_settings_cap_is_unknown_with_default_warning(self):

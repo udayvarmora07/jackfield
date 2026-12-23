@@ -84,7 +84,8 @@ class ReferenceCheckTests(_Home):
         self.assertIn("'references/gone.md' does not exist", text)
         self.assertIn("'../outside.md' escapes", text)
         self.assertIn("'references/link-out.md' escapes", text)
-        self.assertIn("'references/link-out.md.' does not exist", text)
+        if os.name == "posix":  # Windows drops a trailing dot, so there it names the link itself
+            self.assertIn("'references/link-out.md.' does not exist", text)
         self.assertNotIn("'references/here.md'", text)
         self.assertNotIn("'references/link-in.md'", text)
 

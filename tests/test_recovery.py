@@ -7,6 +7,7 @@ fixture is a synthetic skill in a temporary project and a temporary home.
 from __future__ import annotations
 
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
+from platform_needs import needs_project_writes
 import contextlib
 import errno
 import itertools
@@ -48,6 +49,7 @@ class RecoveryCase(ProblemCase):
         return project_plans.apply_project_skills(self.data, {**body, 'plan_id': plan['plan_id']})
 
 
+@needs_project_writes
 class FinishAfterAnotherEditTests(RecoveryCase):
     def test_finish_turns_the_skills_back_on_at_every_stopping_point(self):
         for stop in range(0, 5):
@@ -141,6 +143,7 @@ class FinishAfterAnotherEditTests(RecoveryCase):
             self.data, {'project': self.display, 'change_id': choice['change_id']})
         self.assertEqual(self.snapshot(), original)
 
+@needs_project_writes
 class CarryOnTests(RecoveryCase):
     def test_carry_on_applies_the_current_step_on_the_current_file(self):
         session = self.start()
@@ -167,6 +170,7 @@ class CarryOnTests(RecoveryCase):
         self.assertEqual(session['step'], 0)
 
 
+@needs_project_writes
 class AlreadyBackTests(RecoveryCase):
     def test_finish_says_back_as_it_was_when_the_settings_are_already_original(self):
         before = self.snapshot()
@@ -192,6 +196,7 @@ class AlreadyBackTests(RecoveryCase):
         self.assertEqual(self.snapshot(), before)
 
 
+@needs_project_writes
 class AddedSkillTests(RecoveryCase):
     def test_a_skill_added_mid_search_stays_on_and_is_counted(self):
         session = self.start()
@@ -218,6 +223,7 @@ class AddedSkillTests(RecoveryCase):
         self.assertIsNotNone(session)
 
 
+@needs_project_writes
 class RevTests(RecoveryCase):
     def test_a_stale_answer_after_back_and_a_different_answer_is_refused(self):
         session = self.start()
@@ -287,6 +293,7 @@ class RevTests(RecoveryCase):
         self.assertEqual(problem_skill.get_state(self.data)['session']['rev'], moved['rev'])
 
 
+@needs_project_writes
 class NoClockTests(RecoveryCase):
     def clocks(self):
         yield 'same second', lambda: '2026-01-01T00:00:00Z'
@@ -321,6 +328,7 @@ class NoClockTests(RecoveryCase):
             self.assertEqual(self.finish(session)['status'], 'recovered')
 
 
+@needs_project_writes
 class CauseTests(RecoveryCase):
     def test_a_read_only_folder_is_said_not_blamed_on_another_change(self):
         session = self.start()
@@ -377,6 +385,7 @@ class NotControllableTests(RecoveryCase):
         self.assertEqual(len(check['uncontrolled']['names']), 5)
         self.assertEqual(check['count'], len(self.names))
 
+    @needs_project_writes
     def test_they_stay_on_the_session_for_the_result(self):
         done = self.start()
         while done['phase'] != 'done':
@@ -407,6 +416,7 @@ class EngineLimitTests(RecoveryCase):
         self.assertIsNone(check['message'])
 
 
+@needs_project_writes
 class DamagedSalvageTests(RecoveryCase):
     def test_discarding_a_damaged_file_still_puts_back_what_it_points_to(self):
         before = self.snapshot()
@@ -460,6 +470,7 @@ class DamagedSalvageTests(RecoveryCase):
 
 
 class FinishCrashTests(RecoveryCase):
+    @needs_project_writes
     def test_a_crash_inside_a_recovering_finish_can_be_finished_again(self):
         session = self.start()
         self.edit_like_claude_code()
@@ -473,6 +484,7 @@ class FinishCrashTests(RecoveryCase):
         self.assertEqual(self.allow(), ALLOW)
         self.assertFalse(problem_skill.session_path(self.data).exists())
 
+    @needs_project_writes
     def test_an_undo_that_does_nothing_is_not_claimed_as_put_back(self):
         session = self.start()
         quiet = {'status': 'nothing-to-undo', 'agents': [
@@ -492,6 +504,7 @@ class FinishCrashTests(RecoveryCase):
             self.start()
         self.assertFalse(problem_skill.session_path(self.data).exists())
 
+    @needs_project_writes
     def test_a_start_that_fails_after_a_change_may_be_open_keeps_the_session(self):
         real = project_plans.apply_project_skills
 
@@ -506,6 +519,7 @@ class FinishCrashTests(RecoveryCase):
         self.assertIsNotNone(state)
         self.assertEqual(self.finish(state)['status'], 'restored')
 
+    @needs_project_writes
     def test_a_pending_step_cannot_be_kept_off(self):
         session = self.search(['charlie'])
         self.assertEqual(session['result'], 'found')
@@ -518,6 +532,7 @@ class FinishCrashTests(RecoveryCase):
             self.act_with(state, 'finish', keep_off=True)
         self.assertEqual(raised.exception.code, 'cannot_keep')
 
+@needs_project_writes
 class BusyTests(RecoveryCase):
     def test_a_read_while_a_step_is_being_written_reports_busy(self):
         self.start()
@@ -574,6 +589,7 @@ class WebTests(RecoveryCase):
     request = test_problem_skill.ProblemSkillWebTests.request
     post = test_problem_skill.ProblemSkillWebTests.post
 
+    @needs_project_writes
     def test_the_notice_view_and_the_start_check_over_http(self):
         session = self.post(action='start', project=self.display, agent='claude-code')[1]['session']
         status, payload, _text, headers = self.request('GET', '/api/problem-skill?view=notice')
@@ -590,6 +606,7 @@ class WebTests(RecoveryCase):
         status, payload, _text, _ = self.request('GET', '/api/problem-skill?agent=claude-code')
         self.assertEqual(status, 400)
 
+    @needs_project_writes
     def test_a_body_over_64_kib_is_refused_on_both_routes_and_writes_nothing(self):
         before = self.snapshot()
         big = b'{"action":"start","project":"' + b'a' * (65 * 1024) + b'"}'
@@ -602,6 +619,7 @@ class WebTests(RecoveryCase):
         ok = {'action': 'start', 'project': self.display, 'agent': 'claude-code'}
         self.assertEqual(self.request('POST', '/api/problem-skill', ok)[0], 200)
 
+    @needs_project_writes
     def test_a_full_disk_is_409_with_plain_words_not_internal_error(self):
         full = OSError(errno.ENOSPC, 'No space left on device', str(self.data))
         with mock.patch.object(problem_skill, '_save', side_effect=full):
@@ -623,6 +641,7 @@ class WebTests(RecoveryCase):
         self.assertNotIn('internal error', text)
 
 
+@needs_project_writes
 class SupersededPauseTests(PauseCase):
     def edit_like_claude_code(self, agent='claude-code'):
         target = self.project / ('.claude/settings.local.json' if agent == 'claude-code' else '.gemini/settings.json')
@@ -787,6 +806,7 @@ class SupersededPauseTests(PauseCase):
         self.assertIn('.claude/settings.local.json', done['message'])
 
 
+@needs_project_writes
 class UncheckedAndPartialTests(RecoveryCase):
     def unreadable_after_write(self):
         real = project_sets.build_context
@@ -882,6 +902,7 @@ class UncheckedAndPartialTests(RecoveryCase):
         self.assertEqual(outcome['not_off'], [])
 
 
+@needs_project_writes
 class SalvageTests(RecoveryCase):
     def damage(self):
         path = problem_skill.session_path(self.data)
@@ -968,6 +989,7 @@ class SalvageTests(RecoveryCase):
         self.assertIn('could not read the settings back', outcome['message'])
 
 
+@needs_project_writes
 class PauseBusyTests(PauseCase):
     def test_a_read_during_a_write_says_busy_instead_of_a_half_done_pause(self):
         self.pause()
@@ -990,6 +1012,7 @@ class PauseBusyTests(PauseCase):
         self.assertEqual(state, {'paused': [], 'busy': True})
 
 
+@needs_project_writes
 class PauseOnTopOfSearchTests(PauseCase):
     def test_a_pause_over_a_choice_resumes_exactly_even_with_two_agents(self):
         self.choose(['alpha', 'bravo'], ['claude-code', 'gemini'])

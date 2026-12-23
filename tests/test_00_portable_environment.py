@@ -48,7 +48,9 @@ from sneck import scopes as _scopes  # noqa: E402  (after the env reset)
 
 tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 
-if os.name == "nt":
+# Loaded twice (as ``tests.…`` too): a second wrapper would retry inside a retry.
+if os.name == "nt" and not hasattr(tempfile, "_sneck_suite_patched"):
+    tempfile._sneck_suite_patched = True
     _original_write_text = Path.write_text
 
     def _lf_write_text(self, data, encoding=None, errors=None, newline=None):

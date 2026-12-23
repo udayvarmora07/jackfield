@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
+from platform_needs import needs_project_writes
 import http.client
 import json
 import os
@@ -119,6 +120,7 @@ class ProjectSkillsWebTests(ProjectSkillsWebCase):
                 self.assertIn('error', payload)
                 self.assertNotIn(str(self.home), json.dumps(payload))
 
+    @needs_project_writes
     def test_preview_apply_undo_happy_path(self):
         status, preview, text, headers = self.preview()
         self.assertEqual(status, 200)
@@ -213,6 +215,7 @@ class ProjectSkillsWebTests(ProjectSkillsWebCase):
         self.assertEqual(payload['code'], 'stale_plan')
         self.assertFalse((self.project / '.claude/settings.local.json').exists())
 
+    @needs_project_writes
     def test_apply_failure_is_apply_failed_and_rolls_back(self):
         self.add_skill(self.project / '.gemini/skills', 'deploy')
         self.add_skill(self.project / '.gemini/skills', 'other')
@@ -235,6 +238,7 @@ class ProjectSkillsWebTests(ProjectSkillsWebCase):
         self.assertNotIn('change_id', payload)
         self.assertFalse((self.project / '.claude/settings.local.json').exists())
 
+    @needs_project_writes
     def test_apply_failure_with_unrestored_agent_includes_change_id(self):
         self.add_skill(self.project / '.gemini/skills', 'deploy')
         self.add_skill(self.project / '.gemini/skills', 'other')

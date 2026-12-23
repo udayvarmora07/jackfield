@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
+from platform_needs import needs_project_writes
 import json
 import os
 import subprocess
@@ -122,6 +123,7 @@ class ProjectListingTests(ProjectSetCase):
                 self.assertEqual(ctx.exception.code, 'project_not_listed')
                 self.assertEqual(ctx.exception.status, 400)
 
+    @needs_project_writes
     def test_get_project_skills_agents_skills_and_not_controllable(self):
         self.add_skill(self.project / '.claude/skills', 'deploy', description='D' * 400)
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -274,6 +276,7 @@ class ProjectListingTests(ProjectSetCase):
         self.assertFalse(detail['writable'])
         self.assertEqual(detail['agents'], [])
 
+    @needs_project_writes
     def test_five_thousand_skills_are_listed_and_ready_to_turn_off(self):
         base = self.project / '.claude/skills'
         base.mkdir(parents=True)
@@ -292,6 +295,7 @@ class ProjectListingTests(ProjectSetCase):
         self.assertEqual(len(claude_agent['turn_off']), 5000)
         self.assertTrue(preview['changes'])
 
+    @needs_project_writes
     def test_symlinked_project_uses_its_real_folder(self):
         link = self.home / 'linkapp'
         link.symlink_to(self.project, target_is_directory=True)
@@ -309,6 +313,7 @@ class ProjectListingTests(ProjectSetCase):
         self.assertTrue((self.project / '.claude/settings.local.json').is_file())
         self.assertFalse(link.is_symlink() and False)
 
+    @unittest.skipUnless(os.name == 'posix', 'needs folder permissions')
     def test_read_only_project_is_not_writable(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -323,7 +328,6 @@ class ProjectListingTests(ProjectSetCase):
         self.assertEqual(preview['agents'][0]['status'], 'blocked')
         self.assertFalse(preview['changes'])
 
-    @unittest.skipIf(os.name == 'nt', 'POSIX capability check simulation')
     def test_windows_like_platform_blocks_writes_with_reason_and_snippet(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -341,6 +345,7 @@ class ProjectListingTests(ProjectSetCase):
 
 
 class PreviewApplyTests(ProjectSetCase):
+    @needs_project_writes
     def test_preview_apply_and_undo_claude_code(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -390,6 +395,7 @@ class PreviewApplyTests(ProjectSetCase):
         twice = self.undo(applied['change_id'])
         self.assertEqual(twice['status'], 'nothing-to-undo')
 
+    @needs_project_writes
     def test_turn_on_removes_off_and_user_layer_is_still_off_or_overridden(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -420,6 +426,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(self.undo(applied['change_id'])['status'], 'undone')
         self.assertEqual(target.read_text(), original)
 
+    @needs_project_writes
     def test_claude_user_only_off_is_turned_on_with_note(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         user = self.home / '.claude/settings.json'
@@ -441,6 +448,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(self.undo(applied['change_id'])['status'], 'undone')
         self.assertFalse(target.exists())
 
+    @needs_project_writes
     def test_opencode_user_only_off_is_allowed_in_both_dialects(self):
         self.add_skill(self.project / '.opencode/skills', 'deploy')
         self.add_skill(self.project / '.opencode/skills', 'other')
@@ -469,6 +477,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(rules[-1], {'action': 'skill', 'resource': 'deploy', 'effect': 'allow'})
         self.assertTrue(any('turn deploy off' in note for note in agent['notes']))
 
+    @needs_project_writes
     def test_project_on_over_a_user_off_reads_as_on_and_the_plan_settles(self):
         for folder in ('.claude/skills', '.opencode/skills'):
             for name in ('deploy', 'other'):
@@ -489,6 +498,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual([row['status'] for row in again['agents']], ['no-change', 'no-change'])
         self.assertIs(again['changes'], False)
 
+    @needs_project_writes
     def test_gemini_user_only_off_stays_still_off(self):
         self.add_skill(self.project / '.gemini/skills', 'deploy')
         user = self.home / '.gemini/settings.json'
@@ -502,6 +512,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(agent['stay_on'], [])
         self.assertFalse((self.project / '.gemini/settings.json').exists())
 
+    @needs_project_writes
     def test_claude_lower_layer_off_sets_on_when_target_was_off(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         target = self.settings('.claude/settings.local.json')
@@ -515,6 +526,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.apply(['deploy'], ['claude-code'], preview['plan_id'])
         self.assertEqual(json.loads(target.read_text())['skillOverrides'], {'deploy': 'on'})
 
+    @needs_project_writes
     def test_gemini_user_disable_is_still_off_and_applies_project_removal(self):
         self.add_skill(self.project / '.gemini/skills', 'deploy')
         self.add_skill(self.project / '.gemini/skills', 'other')
@@ -533,6 +545,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(json.loads(target.read_text()), {'skills': {'disabled': []}})
         self.assertEqual(self.undo(applied['change_id'])['status'], 'undone')
 
+    @needs_project_writes
     def test_opencode_pattern_deny_and_v2_inputs(self):
         self.add_skill(self.project / '.opencode/skills', 'deploy')
         self.add_skill(self.project / '.opencode/skills', 'other')
@@ -594,6 +607,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(list((self.project / '.claude').glob('**/*')) if (self.project / '.claude').exists() else [], [])
         self.assertFalse((self.project / '.agents/settings.json').exists())
 
+    @needs_project_writes
     def test_codex_user_disabled_skill_is_turned_on_for_the_launch_and_mixed_apply(self):
         self.add_skill(self.project / '.agents/skills', 'deploy')
         self.add_skill(self.project / '.agents/skills', 'other')
@@ -626,7 +640,8 @@ class PreviewApplyTests(ProjectSetCase):
     def test_codex_command_length_limit_and_windows_quoting(self):
         self.add_skill(self.project / '.agents/skills', 'deploy')
         self.add_skill(self.project / '.agents/skills', 'other')
-        with mock.patch.object(project_plans, 'CODEX_COMMAND_LIMIT', 10):
+        with mock.patch.object(project_plans, 'CODEX_COMMAND_LIMIT', 10), \
+                mock.patch.object(project_plans, '_CODEX_WINDOWS_LIMIT', 10):
             preview = self.preview(['deploy'], ['codex'])
             agent = preview['agents'][0]
             self.assertEqual(agent['status'], 'blocked')
@@ -655,6 +670,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(applied['agents'][0]['state'], 'manual-step')
         self.assertFalse((self.project / '.commandcode/settings.local.json').exists())
 
+    @needs_project_writes
     def test_saving_estimate_only_for_documented_listing_agents(self):
         self.add_skill(self.project / '.claude/skills', 'deploy', description='Short one.')
         self.add_skill(self.project / '.claude/skills', 'other', description='Other description.')
@@ -671,6 +687,7 @@ class PreviewApplyTests(ProjectSetCase):
         for agent_id in ('gemini', 'commandcode'):
             self.assertIsNone(rows[agent_id]['saving'], agent_id)
 
+    @needs_project_writes
     def test_unreadable_user_settings_say_unknown_in_reason(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -684,6 +701,7 @@ class PreviewApplyTests(ProjectSetCase):
         preview = self.preview(['deploy'], ['claude-code'])
         self.assertIn('Unknown', preview['agents'][0]['reason'])
 
+    @needs_project_writes
     def test_blocked_settings_are_plain_and_apply_does_not_write(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -706,6 +724,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(applied['agents'][0]['state'], 'blocked')
         self.assertEqual(target.read_text(), original)
 
+    @needs_project_writes
     def test_missing_and_kept_names(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         preview = self.preview(['deploy', 'gone'], ['claude-code'])
@@ -721,6 +740,7 @@ class PreviewApplyTests(ProjectSetCase):
         self.assertEqual(applied['agents'], [
             {'id': 'claude-code', 'name': 'Claude Code', 'state': 'unchanged'}])
 
+    @needs_project_writes
     def test_nothing_kept_turns_off_all_visible(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -736,6 +756,7 @@ class PreviewApplyTests(ProjectSetCase):
 
 
 class AlreadyOffTurnOffTests(ProjectSetCase):
+    @needs_project_writes
     def test_turn_off_lists_only_skills_not_already_off_in_the_target(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'other')
@@ -757,6 +778,7 @@ class AlreadyOffTurnOffTests(ProjectSetCase):
         self.assertEqual(self.undo(applied['change_id'])['status'], 'undone')
         self.assertEqual(target.read_text(), original)
 
+    @needs_project_writes
     def test_no_change_plan_lists_no_turn_off_and_leaves_the_file_alone(self):
         self.add_skill(self.project / '.claude/skills', 'deploy')
         self.add_skill(self.project / '.claude/skills', 'gamma')
@@ -815,6 +837,7 @@ class AlreadyOffTurnOffTests(ProjectSetCase):
         self.assertEqual(applied['agents'][0]['state'], 'unchanged')
 
 
+@needs_project_writes
 class ApplySafetyTests(ProjectSetCase):
     def setUp(self):
         super().setUp()

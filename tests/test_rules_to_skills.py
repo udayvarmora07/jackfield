@@ -188,7 +188,7 @@ class FileStateTests(RulesFixture):
             states = [(item['state'], len(item['sections'])) for item in self.listing()['files']]
         self.assertEqual(states, [('ok', 10), ('ok', 10), ('too-many-in-total', 0)])
 
-    @unittest.skipIf(os.geteuid() == 0, 'root can read everything')
+    @unittest.skipIf(os.name != 'posix' or os.geteuid() == 0, 'needs a file this user cannot open')
     def test_a_file_that_cannot_be_opened_is_unreadable(self):
         path = self.put('.claude/CLAUDE.md', NOTES)
         path.chmod(0)

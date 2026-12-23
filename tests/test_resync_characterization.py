@@ -463,7 +463,7 @@ def build(base: Path) -> Store:
 
 def _normalize(value, base: Path):
     if isinstance(value, str):
-        return value.replace(str(base), "<BASE>")
+        return value.replace(str(base), "<BASE>").replace(os.sep, "/")
     if isinstance(value, list):
         return [_normalize(item, base) for item in value]
     if isinstance(value, dict):

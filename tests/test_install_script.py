@@ -1484,6 +1484,9 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
             env=self.env(extra_env),
             capture_output=True, text=True, timeout=120,
         )
+        # PowerShell colours an error and wraps it at the console width.
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", proc.stderr)
+        proc.stderr = re.sub(r"\s*\n\s*\|\s*", " ", plain)
         self.assertEqual(proc.returncode, expect, proc.stdout + proc.stderr)
         return proc
 

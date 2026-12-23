@@ -245,7 +245,7 @@ class TestOpenCodeConfiguredSkills(ConfigObservationCase):
         by_source = {source["source"]: source for source in observation["sources"]}
         self.assertEqual(by_source["user"]["skills"], [
             {"kind": "local", "path": "./team-skills"},
-            {"kind": "local", "path": "~/shared"},
+            {"kind": "local", "path": os.path.join("~", "shared")},
             {"kind": "http-catalog", "url": "https://example.com/catalog/", "observed": False},
         ])
         self.assertEqual(by_source["project-jsonc"]["skills"], [
@@ -258,7 +258,7 @@ class TestOpenCodeConfiguredSkills(ConfigObservationCase):
         # The tier itself stays unobservable: its folders were not read.
         self.assertIn("config", report["unobservable_tiers"])
         text = self.render(report)
-        self.assertIn("OpenCode configured skill path (user): ~/shared", text)
+        self.assertIn("OpenCode configured skill path (user): " + os.path.join("~", "shared"), text)
         self.assertIn("(not observed; never fetched)", text)
         self.assertNotIn("secret", json.dumps(observation))
 
@@ -354,7 +354,7 @@ class TestDefaultRenderedTextPin(ConfigObservationCase):
             f"effective resolution for consumer OpenCode (opencode) in {project}\n"
             "  policy: ordered  resolution: resolved\n"
             "  source: https://opencode.ai/docs/skills/\n"
-            f"  deploy: resolved -> project ({project}/.opencode/skills/deploy)\n"
+            f"  deploy: resolved -> project ({project / '.opencode/skills/deploy'})\n"
             "  note: documented order, lowest to highest: built-in < .claude/skills < "
             ".agents/skills < ~/.config/opencode/skills < project .opencode/skills < "
             "explicit skills config; a later source overrides an earlier one with "

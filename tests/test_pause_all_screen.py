@@ -551,6 +551,8 @@ class PauseContractTests(unittest.TestCase):
         self.assertIn("min-width: 0", block)
         self.assertIn(".ps-pause-btn, .pa-resume { min-height: var(--touch); }", block)
 
+    @unittest.skipUnless(shutil.which("node") and (ROOT / "tools/webui_build/node_modules").is_dir(),
+                         "needs the page build tools (CI checks this in its browser job)")
     def test_the_compiled_page_matches_the_sources(self):
         result = subprocess.run(["node", "tools/webui_build/build.mjs", "--check"], cwd=str(ROOT),
                                 encoding="utf-8", capture_output=True)

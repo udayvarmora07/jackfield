@@ -84,7 +84,8 @@ class FreshnessTests(unittest.TestCase):
                 self.assertIsNone(self.page.index())
 
     def test_rewritten_line_endings_are_the_same_source(self):
-        self._edit("table.js", lambda body: body.replace(b"\n", b"\r\n"))
+        # A Windows checkout already has CRLF here.
+        self._edit("table.js", lambda body: body.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
         self.assertIsNotNone(self.page.index())
 
     def test_an_unchanged_page_is_not_read_again(self):

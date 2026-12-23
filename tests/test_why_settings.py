@@ -6,6 +6,7 @@ Every fixture lives in an isolated temporary HOME and data folder.
 from __future__ import annotations
 
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
+from platform_needs import needs_project_writes
 import http.client
 import json
 import os
@@ -21,9 +22,10 @@ from sneck import effective, project_sets, tracking
 from sneck.store import Store
 from sneck.webapp import WebAppServer
 
+GEMINI_SYSTEM_FILES = ("GEMINI_CLI_SYSTEM_DEFAULTS_PATH", "GEMINI_CLI_SYSTEM_SETTINGS_PATH")
 ENV_KEYS = (
     "HOME",
-    "SNECK_DATA",
+    "USERPROFILE",
     "SNECK_DATA",
     "XDG_DATA_HOME",
     "XDG_CONFIG_HOME",
@@ -72,7 +74,10 @@ class SettingsCase(unittest.TestCase):
         self._saved = {key: os.environ.get(key) for key in ENV_KEYS}
         for key in ENV_KEYS:
             os.environ.pop(key, None)
-        os.environ["HOME"] = str(self.home)
+        os.environ["HOME"] = os.environ["USERPROFILE"] = str(self.home)
+        # Off Linux Sneck reads the shared Gemini CLI files only when these name them.
+        for name in GEMINI_SYSTEM_FILES:
+            os.environ[name] = str(self.root / name)
         os.environ["SNECK_DATA"] = str(self.data)
         self.addCleanup(self._restore_env)
         self.projects = [self.project]
@@ -142,6 +147,7 @@ class SettingsCase(unittest.TestCase):
 
 
 class SettingsCheckTests(SettingsCase):
+    @needs_project_writes
     def test_user_off_plus_project_on_and_user_off_only(self):
         cases = {
             "claude-code": (
@@ -179,6 +185,7 @@ class SettingsCheckTests(SettingsCase):
                     if folder.exists():
                         shutil.rmtree(folder)
 
+    @needs_project_writes
     def test_gemini_user_off_only_is_not_turned_on_by_project_writer(self):
         self.add_skill(self.project / ".gemini/skills", "deploy")
         self.write_json(self.home / ".gemini/settings.json",
@@ -550,6 +557,7 @@ class HttpSettingsCase(SettingsCase):
 
 
 class HttpWriterAndAccessTests(HttpSettingsCase):
+    @needs_project_writes
     def test_real_project_set_writers_agree_cli_and_http_and_undo(self):
         for agent in ("claude-code", "opencode", "gemini"):
             with self.subTest(agent=agent):

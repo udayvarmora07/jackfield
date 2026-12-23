@@ -7,6 +7,7 @@ skill, a real home folder or a real settings file.
 from __future__ import annotations
 
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
+from platform_needs import needs_project_writes
 import http.client
 import json
 import math
@@ -277,6 +278,17 @@ class ProblemCase(unittest.TestCase):
                         keep_off=keep_off)
 
 
+class UnsupportedSystemTests(ProblemCase):
+    def test_a_system_that_cannot_write_safely_is_told_so_and_nothing_changes(self):
+        before = self.snapshot()
+        with mock.patch('sneck.native_profiles.writes_supported', return_value=False):
+            with self.assertRaises(project_sets.ProjectSetError) as caught:
+                self.start()
+        self.assertIn('on this platform, such as Windows', caught.exception.message)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(problem_skill.session_path(self.data).exists())
+
+
 class EngineRoundTripTests(ProblemCase):
     def check_round_trip(self):
         before = self.snapshot()
@@ -304,18 +316,22 @@ class EngineRoundTripTests(ProblemCase):
         self.assertEqual(self.snapshot(), before)
         return answers
 
+    @needs_project_writes
     def test_claude_code_restores_bytes_at_every_stopping_point(self):
         self.agent = 'claude-code'
         self.check_round_trip()
 
+    @needs_project_writes
     def test_gemini_cli_restores_bytes_at_every_stopping_point(self):
         self.agent = 'gemini'
         self.check_round_trip()
 
+    @needs_project_writes
     def test_opencode_restores_bytes_at_every_stopping_point(self):
         self.agent = 'opencode'
         self.check_round_trip()
 
+    @needs_project_writes
     def test_existing_settings_with_other_keys_come_back_byte_for_byte(self):
         for agent, relative in (('claude-code', '.claude/settings.local.json'),
                                 ('gemini', '.gemini/settings.json'),
@@ -333,6 +349,7 @@ class EngineRoundTripTests(ProblemCase):
                 self.assertEqual(self.snapshot(), before)
                 target.unlink()
 
+    @needs_project_writes
     def test_skills_that_were_already_off_are_never_turned_on(self):
         target = self.project / '.claude/settings.local.json'
         target.write_text(json.dumps({'skillOverrides': {'bravo': 'off'}}, indent=2) + '\n')
@@ -348,6 +365,7 @@ class EngineRoundTripTests(ProblemCase):
         self.finish(session)
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_keeping_the_found_skill_off_leaves_one_ordinary_change(self):
         before = self.snapshot()
         session = self.search(['charlie'])
@@ -363,6 +381,7 @@ class EngineRoundTripTests(ProblemCase):
             self.data, {'project': self.display, 'change_id': change['id']})
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_keep_off_is_only_valid_on_found(self):
         session = self.start()
         with self.assertRaises(problem_skill.ProblemSkillError) as raised:
@@ -371,6 +390,7 @@ class EngineRoundTripTests(ProblemCase):
         self.assertEqual(self.open_changes(), 1)
         self.assertTrue(problem_skill.session_path(self.data).exists())
 
+    @needs_project_writes
     def test_not_skills_and_unclear_end_with_the_change_still_open_until_finish(self):
         session = self.start()
         session = self.answer(session, 'still')
@@ -386,6 +406,7 @@ class EngineRoundTripTests(ProblemCase):
         self.finish(session)
         self.assertEqual(self.open_changes(), 0)
 
+    @needs_project_writes
     def test_two_skills_that_only_fail_together_end_clearly(self):
         before = self.snapshot()
         session = self.start()
@@ -396,6 +417,7 @@ class EngineRoundTripTests(ProblemCase):
         self.finish(session)
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_go_back_one_step_returns_to_the_earlier_settings(self):
         session = self.start()
         start_bytes = self.snapshot()
@@ -414,6 +436,7 @@ class EngineRoundTripTests(ProblemCase):
         self.assertEqual(raised.exception.code, 'first_step')
         self.finish(first)
 
+    @needs_project_writes
     def test_back_from_a_result_reopens_the_last_question(self):
         session = self.search(['alpha'])
         self.assertEqual(session['phase'], 'done')
@@ -422,6 +445,7 @@ class EngineRoundTripTests(ProblemCase):
         self.assertEqual(self.loaded(), set(self.names) - set(back['off']))
         self.finish(back)
 
+    @needs_project_writes
     def test_not_sure_writes_nothing_but_is_counted(self):
         session = self.start()
         before = self.snapshot()
@@ -434,6 +458,7 @@ class EngineRoundTripTests(ProblemCase):
         self.assertEqual(self.open_changes(), 1)
         self.finish(session)
 
+    @needs_project_writes
     def test_a_double_answer_is_refused_and_changes_nothing(self):
         session = self.start()
         moved = self.answer(session, 'gone')
@@ -447,6 +472,7 @@ class EngineRoundTripTests(ProblemCase):
         self.assertEqual(problem_skill.get_state(self.data)['session']['step'], 1)
         self.finish(moved)
 
+    @needs_project_writes
     def test_a_wrong_session_id_is_refused(self):
         self.start()
         with self.assertRaises(problem_skill.ProblemSkillError) as raised:
@@ -466,6 +492,7 @@ class EngineRoundTripTests(ProblemCase):
                     problem_skill.act(self.data, body)
                 self.assertEqual((raised.exception.code, raised.exception.status), ('no_session', 409))
 
+    @needs_project_writes
     def test_only_one_search_at_a_time(self):
         session = self.start()
         with self.assertRaises(problem_skill.ProblemSkillError) as raised:
@@ -473,6 +500,7 @@ class EngineRoundTripTests(ProblemCase):
         self.assertEqual(raised.exception.code, 'session_open')
         self.finish(session)
 
+    @needs_project_writes
     def test_the_session_file_is_private_small_and_has_no_skill_text(self):
         session = self.start()
         path = problem_skill.session_path(self.data)
@@ -483,6 +511,7 @@ class EngineRoundTripTests(ProblemCase):
         self.assertLess(len(text), 4096)
         self.finish(session)
 
+    @needs_project_writes
     def test_reload_in_the_middle_returns_to_the_same_step(self):
         session = self.start()
         session = self.answer(session, 'gone')
@@ -505,6 +534,7 @@ class EngineEdgeTests(ProblemCase):
         self.assertEqual(self.snapshot(), before)
         self.assertFalse(problem_skill.session_path(self.data).exists())
 
+    @needs_project_writes
     def test_one_skill_is_one_question(self):
         for base in SKILL_DIRS:
             for name in self.names[1:]:
@@ -544,6 +574,7 @@ class EngineEdgeTests(ProblemCase):
             problem_skill.act(self.data, {'action': 'start', 'project': '~/other', 'agent': 'claude-code'})
         self.assertEqual(raised.exception.code, 'project_not_listed')
 
+    @needs_project_writes
     def test_a_blocked_step_fails_with_the_engines_reason_and_changes_nothing(self):
         target = self.project / '.claude/settings.local.json'
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -557,6 +588,7 @@ class EngineEdgeTests(ProblemCase):
         self.assertFalse(problem_skill.session_path(self.data).exists())
         self.assertNotIn(str(self.home), raised.exception.message)
 
+    @needs_project_writes
     def test_a_blocked_later_step_leaves_the_earlier_one_in_place(self):
         session = self.start()
         before = self.snapshot()
@@ -580,6 +612,7 @@ class EngineEdgeTests(ProblemCase):
         with self.assertRaises(problem_skill.ProblemSkillError):
             self.start()
 
+    @needs_project_writes
     def test_a_skill_deleted_mid_search_stops_that_step_cleanly(self):
         before = self.snapshot()
         session = self.start()
@@ -612,6 +645,7 @@ class EngineEdgeTests(ProblemCase):
         document = json.loads((self.project / '.claude/settings.local.json').read_text())
         return document.get('permissions', {}).get('allow')
 
+    @needs_project_writes
     def test_a_foreign_edit_stops_writing_and_finish_turns_the_skills_back_on(self):
         session = self.start()
         session = self.answer(session, 'gone')
@@ -637,6 +671,7 @@ class EngineEdgeTests(ProblemCase):
         self.assertEqual(self.permissions_kept(), ['Bash(ls:*)'])
         self.assertFalse(problem_skill.session_path(self.data).exists())
 
+    @needs_project_writes
     def test_an_interrupted_search_can_carry_on_and_keeps_the_other_edit(self):
         session = self.start()
         session = self.answer(session, 'gone')
@@ -655,6 +690,7 @@ class EngineEdgeTests(ProblemCase):
         self.assertEqual(self.loaded(), set(self.names))
         self.assertEqual(self.permissions_kept(), ['Bash(ls:*)'])
 
+    @needs_project_writes
     def test_a_found_skill_kept_off_after_a_foreign_edit_stays_the_only_one_off_and_undoable(self):
         session = self.search(['charlie'])
         self.edit_like_claude_code()
@@ -670,6 +706,7 @@ class EngineEdgeTests(ProblemCase):
 
 
 
+    @needs_project_writes
     def test_a_newer_change_in_project_skills_is_kept_and_the_skills_come_back(self):
         session = self.start()
         preview = project_plans.preview_project_skills(self.data, {
@@ -686,6 +723,7 @@ class EngineEdgeTests(ProblemCase):
         self.assertEqual(self.finish(state)['status'], 'recovered')
         self.assertEqual(self.loaded(), set(self.names))
 
+    @needs_project_writes
     def test_removing_the_project_from_tracking_blocks_writes_until_it_is_back(self):
         before = self.snapshot()
         session = self.start()
@@ -709,6 +747,7 @@ class EngineEdgeTests(ProblemCase):
         self.assertEqual(self.finish(state)['status'], 'restored')
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_a_search_whose_project_never_returns_can_be_discarded(self):
         session = self.start()
         with self.assertRaises(problem_skill.ProblemSkillError) as raised:
@@ -718,6 +757,7 @@ class EngineEdgeTests(ProblemCase):
         self.assertEqual(self.act(action='discard', session_id=session['id'])['status'], 'discarded')
         self.assertFalse(problem_skill.session_path(self.data).exists())
 
+    @needs_project_writes
     def test_a_deleted_project_folder_is_reported_not_crashed(self):
         session = self.start()
         for path in sorted(self.project.rglob('*'), reverse=True):
@@ -801,12 +841,14 @@ class DamagedFileTests(ProblemCase):
         self.act(action='discard')
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_a_good_valid_file_is_accepted(self):
         session = self.start()
         self.assertEqual(problem_skill.get_state(self.data)['session']['id'], session['id'])
         self.finish(session)
 
 
+@needs_project_writes
 class CrashTests(ProblemCase):
     """A process death between each save, undo and apply."""
 
@@ -1009,6 +1051,7 @@ class ProblemSkillWebTests(ProblemCase):
         self.assertEqual((status, payload), (200, {'session': None}))
         self.assertEqual(headers.get('Cache-Control'), 'no-store')
 
+    @needs_project_writes
     def test_a_whole_search_over_http_with_no_home_paths(self):
         before = self.snapshot()
         status, payload, text, _ = self.post(action='start', project=self.display, agent='claude-code')
@@ -1037,6 +1080,7 @@ class ProblemSkillWebTests(ProblemCase):
         self.assertEqual((status, payload['status']), (200, 'restored'))
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_a_step_that_does_not_match_is_409_and_changes_nothing(self):
         session = self.post(action='start', project=self.display, agent='claude-code')[1]['session']
         status, payload, _text, _ = self.post(action='answer', session_id=session['id'], rev='f' * 16, answer='gone')

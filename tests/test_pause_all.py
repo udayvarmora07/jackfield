@@ -7,6 +7,7 @@ skill, a real home folder or a real settings file.
 from __future__ import annotations
 
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
+from platform_needs import needs_project_writes
 import errno
 import http.client
 import json
@@ -59,6 +60,7 @@ class PauseCase(ProblemCase):
         return project_plans.apply_project_skills(self.data, {**body, 'plan_id': plan['plan_id']})
 
 
+@needs_project_writes
 class PauseRoundTripTests(PauseCase):
     def test_the_preview_says_what_will_happen_and_writes_nothing(self):
         before = self.snapshot()
@@ -196,6 +198,18 @@ class PauseRoundTripTests(PauseCase):
 
 
 class PauseRefusalTests(PauseCase):
+    def test_a_system_that_cannot_write_safely_is_told_so_and_nothing_changes(self):
+        before = self.snapshot()
+        with mock.patch('sneck.native_profiles.writes_supported', return_value=False):
+            plan = self.preview()
+            self.assertFalse(plan['pause']['ready'])
+            self.assertIn('on this platform, such as Windows', json.dumps(plan, ensure_ascii=False))
+            with self.assertRaises(project_sets.ProjectSetError):
+                pause_all.apply(self.data, self.body(plan_id=plan['plan_id']))
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.paused(), [])
+
+    @needs_project_writes
     def test_nothing_on_gives_an_answer_and_writes_nothing(self):
         target = self.project / SETTINGS['claude-code']
         target.write_text(json.dumps({'skillOverrides': {name: 'off' for name in self.names}},
@@ -213,6 +227,7 @@ class PauseRefusalTests(PauseCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.open_changes(), 0)
 
+    @needs_project_writes
     def test_a_project_with_no_skills_has_nothing_to_pause(self):
         for base in SETTINGS.values():
             self.assertFalse((self.project / base).exists())
@@ -227,6 +242,7 @@ class PauseRefusalTests(PauseCase):
             self.data, self.body(WRITE, plan_id=plan['plan_id'])), 'nothing_on')
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_pausing_twice_says_so_and_writes_nothing(self):
         first = self.pause()
         after = self.snapshot()
@@ -243,6 +259,7 @@ class PauseRefusalTests(PauseCase):
         self.assertEqual(self.open_changes(), 1)
         self.assertEqual(self.paused()[0]['change_id'], first['change_id'])
 
+    @needs_project_writes
     def test_an_open_problem_skill_search_blocks_a_pause(self):
         session = self.start()
         after = self.snapshot()
@@ -267,6 +284,7 @@ class PauseRefusalTests(PauseCase):
             self.data, self.body(plan_id='a' * 64)), 'search_open')
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_a_pause_sits_on_top_of_a_choice_and_leaves_its_undo_working(self):
         original = self.snapshot()
         choice = self.choose(['alpha', 'bravo'])
@@ -288,11 +306,13 @@ class PauseRefusalTests(PauseCase):
         self.assertEqual(undone['status'], 'undone')
         self.assertEqual(self.snapshot(), original)
 
+    @needs_project_writes
     def test_a_pause_on_top_of_a_choice_for_another_agent_is_allowed_too(self):
         self.choose(['alpha'], ['gemini'])
         self.assertTrue(self.preview(['claude-code'])['pause']['ready'])
         self.assertTrue(self.preview(['gemini'])['pause']['ready'])
 
+    @needs_project_writes
     def test_a_change_that_was_undone_does_not_block(self):
         body = {'project': self.display, 'keep': ['alpha'], 'agents': ['claude-code']}
         plan = project_plans.preview_project_skills(self.data, body)
@@ -310,6 +330,7 @@ class PauseRefusalTests(PauseCase):
             self.data, self.body(plan_id=plan['plan_id'])), 'stale_plan')
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_agents_sneck_cannot_write_for_are_named_as_not_paused(self):
         before = self.snapshot()
         plan = self.preview(['claude-code', 'codex', 'commandcode', 'cursor'])
@@ -391,6 +412,7 @@ class PauseRefusalTests(PauseCase):
         os.chmod(self.project, 0o700)
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_problem_skill_cannot_start_while_paused(self):
         result = self.pause()
         after = self.snapshot()
@@ -405,6 +427,7 @@ class PauseRefusalTests(PauseCase):
         self.resume(result['change_id'])
         self.assertEqual(self.start()['phase'], 'all-off')
 
+    @needs_project_writes
     def test_problem_skill_start_on_another_project_is_not_blocked(self):
         other = self.home / 'work/other'
         other.mkdir(parents=True)
@@ -424,6 +447,7 @@ class PauseStateTests(PauseCase):
     def test_nothing_is_paused_by_default(self):
         self.assertEqual(pause_all.get_state(self.data), {'paused': []})
 
+    @needs_project_writes
     def test_state_comes_from_the_settings_not_from_a_flag(self):
         result = self.pause(['claude-code', 'gemini'])
         entry, = self.paused()
@@ -443,12 +467,14 @@ class PauseStateTests(PauseCase):
             (self.project / SETTINGS[agent]).unlink()
         self.assertEqual(self.paused(), [])
 
+    @needs_project_writes
     def test_a_pause_that_was_resumed_is_gone_from_the_state(self):
         result = self.pause()
         self.resume(result['change_id'])
         self.assertEqual(self.paused(), [])
         self.assertEqual(pause_all.get_state(self.data), {'paused': []})
 
+    @needs_project_writes
     def test_state_of_two_projects(self):
         other = self.home / 'work/other'
         for name in ('zulu', 'yankee'):
@@ -472,6 +498,7 @@ class PauseStateTests(PauseCase):
     def permissions(self, agent='claude-code'):
         return json.loads((self.project / SETTINGS[agent]).read_text()).get('permissions')
 
+    @needs_project_writes
     def test_a_pause_whose_file_changed_keeps_its_banner_and_resume_keeps_the_edit(self):
         result = self.pause()
         self.edit_like_claude_code()
@@ -487,6 +514,7 @@ class PauseStateTests(PauseCase):
         self.assertEqual(self.permissions(), {'allow': ['Bash(ls:*)']})
         self.assertEqual(self.paused(), [])
 
+    @needs_project_writes
     def test_a_pause_edited_by_hand_still_off_keeps_its_banner(self):
         result = self.pause()
         target = self.project / SETTINGS['claude-code']
@@ -499,6 +527,7 @@ class PauseStateTests(PauseCase):
         self.resume(result['change_id'])
         self.assertEqual(self.loaded(), set(self.names))
 
+    @needs_project_writes
     def test_a_pause_clears_itself_when_the_skills_were_turned_on_another_way(self):
         self.pause()
         self.edit_like_claude_code()
@@ -508,6 +537,7 @@ class PauseStateTests(PauseCase):
         self.assertEqual(self.paused(), [])
         self.assertEqual(self.permissions(), {'allow': ['Bash(ls:*)']})
 
+    @needs_project_writes
     def test_a_pause_with_one_agent_changed_resumes_one_exactly_and_one_kept(self):
         before = self.snapshot()
         result = self.pause(['claude-code', 'gemini'])
@@ -528,12 +558,14 @@ class PauseStateTests(PauseCase):
         self.assertEqual(self.snapshot().get(SETTINGS['claude-code']),
                          before.get(SETTINGS['claude-code']))
 
+    @needs_project_writes
     def test_a_rewritten_settings_file_with_the_skills_on_ends_the_pause(self):
         result = self.pause()
         (self.project / SETTINGS['claude-code']).write_text('{"skillOverrides": {}}\n')
         self.assertEqual(self.paused(), [])
         self.refused(lambda: self.resume(result['change_id']), 'not_paused')
 
+    @needs_project_writes
     def test_names_that_cannot_be_known_are_said_and_nothing_is_written(self):
         result = self.pause()
         self.edit_like_claude_code()
@@ -546,6 +578,7 @@ class PauseStateTests(PauseCase):
         self.assertIn('Project skills', error.message)
         self.assertEqual(self.snapshot(), before)
 
+    @needs_project_writes
     def test_an_unreadable_file_says_the_names_cannot_be_known_and_writes_nothing(self):
         result = self.pause()
         target = self.project / SETTINGS['claude-code']
@@ -559,6 +592,7 @@ class PauseStateTests(PauseCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(len(self.paused()), 1)
 
+    @needs_project_writes
     def test_a_read_only_settings_folder_deletes_nothing_and_says_what_may_be_off(self):
         result = self.pause()
         self.edit_like_claude_code()
@@ -577,6 +611,7 @@ class PauseStateTests(PauseCase):
         self.assertEqual(len(self.paused()), 1)
         self.assertEqual(self.resume(result['change_id'])['message'], skill_recovery.RECOVERED)
 
+    @needs_project_writes
     def test_a_full_disk_is_said_in_plain_words(self):
         result = self.pause()
         self.edit_like_claude_code()
@@ -589,6 +624,7 @@ class PauseStateTests(PauseCase):
         self.assertNotIn(str(self.home), raised.exception.message)
         self.assertNotIn('Errno', raised.exception.message)
 
+    @needs_project_writes
     def test_an_unreadable_project_has_an_unknown_count(self):
         self.pause()
         with mock.patch.object(project_sets, 'build_context', side_effect=OSError('nope')):
@@ -597,6 +633,7 @@ class PauseStateTests(PauseCase):
         self.assertEqual([row['off'] for row in entry['agents']], [None])
 
 
+@needs_project_writes
 class PauseVerifyTests(PauseCase):
     def test_resume_checks_the_bytes_and_refuses_to_claim_success(self):
         result = self.pause()
@@ -621,6 +658,7 @@ class PauseVerifyTests(PauseCase):
         self.assertEqual(done['message'], skill_recovery.RECOVERED)
         self.assertEqual(self.loaded(), set(self.names))
 
+@needs_project_writes
 class PauseCrashTests(PauseCase):
     def crash_on_second_agent(self):
         calls = {'count': 0}
@@ -699,6 +737,7 @@ class PauseCrashTests(PauseCase):
         self.assertEqual(self.loaded(), set(self.names))
 
 
+@needs_project_writes
 class GroupRecordTests(PauseCase):
     def record_files(self):
         folder = self.data / 'native-backups'
@@ -795,6 +834,7 @@ class PauseWebTests(PauseCase):
         self.assertEqual((status, payload), (200, {'paused': []}))
         self.assertEqual(headers.get('Cache-Control'), 'no-store')
 
+    @needs_project_writes
     def test_pause_and_resume_over_http_with_no_home_paths(self):
         before = self.snapshot()
         status, plan, text, _ = self.request('POST', '/api/pause/preview', self.body(WRITE))
@@ -824,6 +864,7 @@ class PauseWebTests(PauseCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.request('GET', '/api/pause')[1], {'paused': []})
 
+    @needs_project_writes
     def test_the_project_skills_page_data_shows_the_kind(self):
         status, plan, _text, _ = self.request('POST', '/api/pause/preview', self.body())
         self.request('POST', '/api/pause/apply', self.body(plan_id=plan['plan_id']))
@@ -832,6 +873,7 @@ class PauseWebTests(PauseCase):
         self.assertEqual(status, 200)
         self.assertEqual(payload['last_change']['kind'], 'pause')
 
+    @needs_project_writes
     def test_refusals_are_409_with_a_code_and_a_message(self):
         self.pause()
         before = self.snapshot()
@@ -885,6 +927,7 @@ class PauseWebTests(PauseCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.open_changes(), 0)
 
+    @needs_project_writes
     def test_two_pauses_at_once_write_one_change(self):
         plan = self.preview()
         results = []

@@ -676,7 +676,7 @@ class UpdateLocalEditsTests(unittest.TestCase):
         edits = second["local_edits"]
         self.assertEqual(edits["state"], "edited")
         self.assertEqual(edits["files"], [{"path": "SKILL.md", "change": "edited"}])
-        self.assertIn("/source-update-snapshots/agents/demo/", edits["snapshot"]["where"])
+        self.assertIn("/source-update-snapshots/agents/demo/", edits["snapshot"]["where"].replace(os.sep, "/"))
         committed = commit_update_review(
             self.data, second["review_id"], name="demo", scope="agents", approve=True
         )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
+from platform_needs import needs_project_writes
 import contextlib
 import itertools
 import json
@@ -379,6 +380,7 @@ class ProjectSkillNamePlanTests(unittest.TestCase):
                 self.assertFalse(preview['changes'])
                 self.assertEqual(preview['agents'][0]['turn_off'], [])
 
+    @needs_project_writes
     def test_apply_and_undo_leave_uncontrollable_names_out_of_settings(self):
         for agent in WRITE_AGENTS:
             with self.subTest(agent=agent), project_case([agent]) as case:
@@ -405,6 +407,7 @@ class ProjectSkillNamePlanTests(unittest.TestCase):
                 self.assertNotIn('alpha', after)
                 self.assertNotIn('nodesc', after)
 
+    @needs_project_writes
     def test_gemini_disabled_names_ignore_case(self):
         with project_case(['gemini']) as case:
             for name in ('alpha', 'beta'):

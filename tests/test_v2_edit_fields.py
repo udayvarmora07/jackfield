@@ -3,6 +3,7 @@
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import sqlite3
+import tempfile
 import urllib.error
 import urllib.request
 from hashlib import sha256
@@ -138,8 +139,9 @@ class EditFieldsTests(ScopedHomeTestCase):
 
     def test_edited_copy_keeps_undo_receipt_if_staging_cleanup_fails(self):
         source = self.seed("codex")
-        with patch("shutil.rmtree", side_effect=PermissionError("fixture cleanup failure")):
+        with patch.object(tempfile.TemporaryDirectory, "cleanup", side_effect=PermissionError("fixture cleanup failure")) as cleanup:
             status, data = self.copy_edit("codex", source, {"global": self.store.skills_dir}, body="# Edited")
+        self.assertEqual(cleanup.call_count, 2)
         self.assertEqual(status, 200)
         self.assertEqual(data["synced"], ["global"])
         self.assertEqual(data["skipped"], [])
