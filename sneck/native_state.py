@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from .agents import AGENTS, config_root
+from .agents import AGENTS, config_root, gemini_system_files
 from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file, unique_keys
 from .hygiene_base import current_home_prefix, redacted_path
 from .paths import home_dir
@@ -33,21 +33,12 @@ MAX_LISTING_MAX_DESC_CHARS = 1_000_000
 LISTING_BUDGET_ENV = 'SLASH_COMMAND_TOOL_CHAR_BUDGET'
 _CLAUDE_LISTING_KEYS = ('skillListingMaxDescChars', 'skillListingBudgetFraction')
 _CLAUDE_REASON = 'Managed, CLI, and plugin settings are not observed.'
-#: Gemini CLI system settings files are documented for Linux only, so the other
-#: platforms are reported ``unavailable`` rather than guessed at.
-_GEMINI_SYSTEM_SOURCES = (
-    ('system-defaults', '/etc/gemini-cli/system-defaults.json',
-     'GEMINI_CLI_SYSTEM_DEFAULTS_PATH'),
-    ('system', '/etc/gemini-cli/settings.json',
-     'GEMINI_CLI_SYSTEM_SETTINGS_PATH'),
-)
 _GEMINI_REASON = (
     'Environment variables and CLI arguments rank above these settings files '
     'and are not observed. Gemini documents disabling by exact skill name; '
     'case sensitivity is not documented. Workspace settings may be ignored '
     'in untrusted workspaces.'
 )
-_GEMINI_NON_LINUX = 'Documented settings path is Linux-only; not observed here.'
 #: Codex ``[[skills.config]]`` entries (docs/34, "Codex").  Only the user file
 #: is read: CLI flags, profiles, managed requirements and project files are not.
 MAX_CODEX_ENTRIES = 1_000
@@ -274,22 +265,14 @@ def _match_rules(consumer: str | None, rules: str | dict | None, name: str) -> d
     return result
 
 
-def _gemini_system_entry(source: str, default: str, env_name: str) -> tuple:
-    configured = os.environ.get(env_name)
-    if configured:
-        return source, Path(configured), None
-    if sys.platform.startswith('linux'):
-        return source, Path(default), None
-    return source, None, _GEMINI_NON_LINUX
-
-
-def _gemini_files(home: Path, project: Path | None) -> list[tuple]:
+def _gemini_files(home: Path, project: Path | None) -> list[tuple[str, Path | None]]:
     """Lowest to highest precedence."""
+    shared = gemini_system_files()
     return [
-        _gemini_system_entry(*_GEMINI_SYSTEM_SOURCES[0]),
-        ('user', home / '.gemini/settings.json', None),
-        ('project', project / AGENTS['gemini'].settings if project else None, None),
-        _gemini_system_entry(*_GEMINI_SYSTEM_SOURCES[1]),
+        ('system-defaults', shared['system-defaults']),
+        ('user', home / '.gemini/settings.json'),
+        ('project', project / AGENTS['gemini'].settings if project else None),
+        ('system', shared['system']),
     ]
 
 
@@ -369,10 +352,7 @@ def _prepare_gemini_source(source: str, status: str, config: dict | None) -> dic
 
 def _prepare_gemini_batch(home: Path, project: Path | None) -> list[dict]:
     prepared = []
-    for source, path, unavailable in _gemini_files(home, project):
-        if unavailable is not None:
-            prepared.append({'source': source, 'status': 'unavailable', 'reason': unavailable})
-            continue
+    for source, path in _gemini_files(home, project):
         status, config = _load(path)
         prepared.append(_prepare_gemini_source(source, status, config))
     return prepared
@@ -389,8 +369,6 @@ def _gemini_evidence(name: str, entry: dict) -> dict:
                 evidence[key] = entry[key]
     elif entry.get('invalid_keys'):
         evidence['invalid_keys'] = list(entry['invalid_keys'])
-    elif entry.get('reason'):
-        evidence['reason'] = entry['reason']
     return evidence
 
 

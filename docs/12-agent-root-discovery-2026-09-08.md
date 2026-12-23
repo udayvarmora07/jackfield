@@ -239,12 +239,13 @@ instance states and effective-resolution fields retain their meanings.
   `?` match skill names; the last matching rule within each file is reported.
   Cross-file rule ordering is not inferred, so there is no aggregate setting.
 - Gemini CLI sources, lowest to highest priority, are the system defaults file
-  (`GEMINI_CLI_SYSTEM_DEFAULTS_PATH`, otherwise
-  `/etc/gemini-cli/system-defaults.json`), `~/.gemini/settings.json`,
+  (`GEMINI_CLI_SYSTEM_DEFAULTS_PATH`, otherwise `system-defaults.json` beside
+  the system overrides file), `~/.gemini/settings.json`,
   `<cwd>/.gemini/settings.json`, and the system overrides file
-  (`GEMINI_CLI_SYSTEM_SETTINGS_PATH`, otherwise `/etc/gemini-cli/settings.json`).
-  Those two documented system paths are Linux-only, and other platforms report
-  them `unavailable` instead of guessing a path. `skills.disabled` is a name
+  (`GEMINI_CLI_SYSTEM_SETTINGS_PATH`, otherwise `/etc/gemini-cli/settings.json`,
+  on macOS `/Library/Application Support/GeminiCli/settings.json`, on Windows
+  `C:\ProgramData\gemini-cli\settings.json`; checked 2026-12-23 in Gemini CLI's
+  `docs/reference/configuration.md` and `settings.ts`). `skills.disabled` is a name
   list merged with `UNION`, so a readable file that lists the exact name is
   enough for `observed_setting: "disabled"`; `skills.enabled: false` and
   `admin.skills.enabled: false` disable every skill, and each boolean resolves

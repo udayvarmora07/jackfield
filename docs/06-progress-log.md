@@ -6,6 +6,17 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-23: Gemini CLI settings on macOS and Windows
+
+**[SPEC]** Sneck knew the machine-wide Gemini CLI settings files on Linux only
+and called them unreadable elsewhere. So Gemini skills were always "Unknown" on
+macOS and Windows, and on macOS a paused Gemini project whose file another
+program had edited could not always be resumed. `agents.gemini_system_files`
+now follows Gemini CLI's own rule on each system, including a defaults file
+that moves with `GEMINI_CLI_SYSTEM_SETTINGS_PATH`. Three separate copies of the
+paths are gone. The first macOS run found this: five test failures, repeated
+here with the old code answering as macOS.
+
 ## 2026-12-23: First run on GitHub's Windows machines
 
 **[SPEC]** Sneck does not change project settings on Windows: Pause all
@@ -19,7 +30,8 @@ Linux paths, permissions, line endings or the page build tools. The Windows
 cleanup retry was loaded twice and waited about 40 seconds; it loads once. The
 second run passed on Windows with Python 3.11 and 3.14.
 
-**[?]** macOS is not run yet: GitHub had no free machine.
+**[?]** macOS on Apple chips is not run yet: GitHub had no free machine, so the
+first macOS run used an Intel one.
 
 ## 2026-12-23: Faster search and shortened descriptions
 

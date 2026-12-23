@@ -7,9 +7,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from sneck import context
+from sneck import agents, context, setting_checks
 from sneck import native_state, scopes
+from sneck import project_sets
 from sneck.native_state import observe_native_state, observe_native_states
+
+_REAL_SYSTEM_FOLDER = agents._gemini_system_folder
 
 _SYSTEM_ENV = {
     'GEMINI_CLI_SYSTEM_DEFAULTS_PATH': 'system-defaults.json',
@@ -50,6 +53,51 @@ class GeminiNativeStateCase(unittest.TestCase):
     @staticmethod
     def source(result: dict, name: str) -> dict:
         return next(entry for entry in result['sources'] if entry['source'] == name)
+
+
+class GeminiSystemFilesTests(GeminiNativeStateCase):
+    """The machine-wide files are found on every system, as Gemini CLI finds them."""
+
+    def setUp(self):
+        super().setUp()
+        for name in _SYSTEM_ENV:
+            del os.environ[name]
+        self.shared = self.base / 'shared'
+        folder = patch.object(agents, '_gemini_system_folder', return_value=str(self.shared))
+        folder.start()
+        self.addCleanup(folder.stop)
+
+    def test_the_folder_is_the_one_gemini_cli_uses_on_each_system(self):
+        for platform, folder in (
+            ('linux', '/etc/gemini-cli'),
+            ('darwin', '/Library/Application Support/GeminiCli'),
+            ('win32', 'C:\\ProgramData\\gemini-cli'),
+        ):
+            with self.subTest(platform), patch.object(agents.sys, 'platform', platform):
+                self.assertEqual(_REAL_SYSTEM_FOLDER(), folder)
+
+    def test_absent_files_are_missing_not_unreadable(self):
+        result = self.observe()
+        for source in ('system-defaults', 'system'):
+            self.assertEqual(self.source(result, source)['status'], 'missing')
+
+    def test_both_files_are_read_and_named_the_same_everywhere(self):
+        self.write(self.shared / 'settings.json', {'skills': {'disabled': ['deploy']}})
+        self.write(self.shared / 'system-defaults.json', {'skills': {'disabled': ['other']}})
+        self.assertEqual(self.source(self.observe('deploy'), 'system')['declared'], 'disabled')
+        self.assertEqual(self.source(self.observe('other'), 'system-defaults')['declared'], 'disabled')
+        shown = setting_checks._gemini_paths(self.home, self.project)
+        self.assertEqual(shown['system'][0], self.shared / 'settings.json')
+        self.assertEqual(shown['system-defaults'][0], self.shared / 'system-defaults.json')
+        watched = project_sets.agent_settings_candidates('gemini', self.home, self.project)
+        self.assertEqual(watched[2:], [self.shared / 'system-defaults.json', self.shared / 'settings.json'])
+
+    def test_a_moved_settings_file_moves_the_defaults_file_with_it(self):
+        moved = self.base / 'moved'
+        self.write(moved / 'system-defaults.json', {'skills': {'disabled': ['deploy']}})
+        with patch.dict(os.environ, {'GEMINI_CLI_SYSTEM_SETTINGS_PATH': str(moved / 'any.json')}):
+            self.assertEqual(self.source(self.observe(), 'system-defaults')['declared'], 'disabled')
+            self.assertEqual(self.source(self.observe(), 'system')['status'], 'missing')
 
 
 class GeminiDisableUnionTests(GeminiNativeStateCase):

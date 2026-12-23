@@ -11,6 +11,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   off applies in about 60 ms instead of 250 ms. `sneck scopes --no-tokens` and `sneck tokens NAME` take less than
   half the time. `sneck doctor` on a data folder with about 6,500 entries takes 0.1 s instead of 0.3 s.
 - Searching and listing the skills of all agents is 10 to 20 percent faster on a library of about 2,300 skills.
+- Sneck reads the machine-wide Gemini CLI settings on macOS and Windows too. It said "Unknown" for Gemini skills
+  there, and on macOS could not always resume or recover a paused Gemini project.
 - The skill page checks for similar skills by itself in libraries of up to 1,000 skills (200 before).
 - When a skill is not in the library but an agent has it, `sneck view NAME` and the other library commands name
   the agent folders. `sneck validate --all` on an empty library says that the library is empty.

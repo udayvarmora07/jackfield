@@ -1328,12 +1328,14 @@ effective loading. See @docs/12-agent-root-discovery-2026-09-08.md for file
 ordering and parser bounds.
 
 Gemini CLI sources, lowest to highest precedence, are the system defaults file
-(`GEMINI_CLI_SYSTEM_DEFAULTS_PATH`, otherwise `/etc/gemini-cli/system-defaults.json`),
+(`GEMINI_CLI_SYSTEM_DEFAULTS_PATH`, otherwise `system-defaults.json` beside the
+system overrides file),
 `~/.gemini/settings.json`, `<cwd>/.gemini/settings.json`, and the system
 overrides file (`GEMINI_CLI_SYSTEM_SETTINGS_PATH`, otherwise
-`/etc/gemini-cli/settings.json`). The documented system paths are Linux-only;
-on other platforms those two sources report `unavailable` with a reason rather
-than an invented path. `skills.disabled` is a name list with `mergeStrategy:
+`/etc/gemini-cli/settings.json` on Linux,
+`/Library/Application Support/GeminiCli/settings.json` on macOS and
+`C:\ProgramData\gemini-cli\settings.json` on Windows). `agents.gemini_system_files`
+is the one place that names them. `skills.disabled` is a name list with `mergeStrategy:
 UNION`, so any readable file that lists the exact name (case sensitivity is not
 documented, so matching is exact only) is enough for `observed_setting:
 "disabled"`; `skills.enabled: false` and `admin.skills.enabled: false` disable

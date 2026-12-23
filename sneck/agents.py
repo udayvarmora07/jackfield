@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import NamedTuple
 
@@ -113,3 +114,27 @@ def config_root(agent: str, home: Path, *, blank_is_unset: bool = False,
     if value is not None:
         return Path(value).expanduser()
     return home / default
+
+
+def _gemini_system_folder() -> str:
+    if sys.platform == "darwin":
+        return "/Library/Application Support/GeminiCli"
+    if sys.platform == "win32":
+        return "C:\\ProgramData\\gemini-cli"
+    return "/etc/gemini-cli"
+
+
+def gemini_system_files() -> dict[str, Path]:
+    """The machine-wide Gemini CLI settings files, by settings source.
+
+    The same rule as Gemini CLI (settings.ts, ``getSystemSettingsPath`` and
+    ``getSystemDefaultsPath``): a variable names a file, and the defaults file
+    otherwise sits beside the settings file, wherever that is.
+    """
+    settings = os.environ.get("GEMINI_CLI_SYSTEM_SETTINGS_PATH")
+    system = Path(settings) if settings else Path(_gemini_system_folder()) / "settings.json"
+    defaults = os.environ.get("GEMINI_CLI_SYSTEM_DEFAULTS_PATH")
+    return {
+        "system-defaults": Path(defaults) if defaults else system.parent / "system-defaults.json",
+        "system": system,
+    }

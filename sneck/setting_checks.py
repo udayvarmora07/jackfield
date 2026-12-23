@@ -9,11 +9,10 @@ declares; it never claims that an agent loaded or used a skill.
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
 from . import paths
-from .agents import config_root
+from .agents import config_root, gemini_system_files
 from .report_text import bounded_text
 
 SETTINGS_CONSUMERS = frozenset({"claude-code", "gemini", "opencode", "codex", "commandcode"})
@@ -108,16 +107,12 @@ def _claude_paths(home: Path, project: Path | None) -> dict[str, tuple]:
 
 
 def _gemini_paths(home: Path, project: Path | None) -> dict[str, tuple]:
-    defaults = os.environ.get("GEMINI_CLI_SYSTEM_DEFAULTS_PATH")
-    settings = os.environ.get("GEMINI_CLI_SYSTEM_SETTINGS_PATH")
-    linux = sys.platform.startswith("linux")
-    default_path = Path("/etc/gemini-cli/system-defaults.json") if linux else None
-    settings_path = Path("/etc/gemini-cli/settings.json") if linux else None
+    shared = gemini_system_files()
     return {
-        "system-defaults": (Path(defaults) if defaults else default_path, "system settings"),
+        "system-defaults": (shared["system-defaults"], "system settings"),
         "user": (home / ".gemini/settings.json", "your user settings"),
         "project": (project / ".gemini/settings.json" if project else None, "this project"),
-        "system": (Path(settings) if settings else settings_path, "system settings"),
+        "system": (shared["system"], "system settings"),
     }
 
 
