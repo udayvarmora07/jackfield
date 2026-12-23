@@ -15,14 +15,14 @@ one laptop in power-saving mode, so compare the ratios, not the exact times.
 
 | What | Before | After |
 |---|---|---|
-| Needs attention request, warm (median, 3 rounds) | 2,427 ms, 3,476 KB | 302 ms, 32 KB |
-| Full hygiene report, warm (median, 3 rounds) | 2,427 ms | 1,013 ms |
+| Needs attention request, warm (median, 3 rounds) | 2,396 ms, 3,476 KB | 220 ms, 32 KB |
+| Full hygiene report, warm (median, 3 rounds) | 2,396 ms | 903 ms |
 | Switch a skill: change applied (median, 9 switches) | 249 ms | 61 ms |
 | Switch a skill: table refreshed (median, 9 switches) | 398 ms | 215 ms |
 | `list` with an empty library (median, 7 runs) | 475 ms | 199 ms |
 | `scopes --no-tokens` (median, 7 runs) | 475 ms | 198 ms |
 | `tokens NAME` (median, 7 runs) | 555 ms | 234 ms |
-| `doctor --scope all --hygiene --json` (median, 7 runs) | 3,071 ms | 2,292 ms |
+| `doctor --scope all --hygiene --json` (median, 7 runs) | 3,112 ms | 2,257 ms |
 
 `view NAME` for a skill the library does not have got slower (146 to 198 ms),
 because it now looks in the agent folders. `scopes` with tokens, `stats`,
@@ -30,21 +30,23 @@ because it now looks in the agent folders. `scopes` with tokens, `stats`,
 
 What changed: text-only results are reused for unchanged text, copies of one
 skill are compared once, `hints=1` sends only what the page shows, counts no
-longer open documents, and a batch opens only the skills it names. Documents
+longer open documents, a batch opens only the skills it names, and a report
+resolves each parent folder once. Documents
 are still read from disk for every request; no file stamp is trusted.
 
 Two faults were fixed. The list of shared skills Claude Code cannot see was
 marked partial, and left empty, when an unrelated check hit its limit; on this
 library it hid three skills. The skill page's automatic similar-skill check
 stopped at 200 skills because the old request was slow; the new one takes
-352 ms at 1,000 synthetic skills (492 ms at 200 before), so the limit is 1,000.
+267 ms at 1,000 synthetic skills (492 ms at 200 before), so the limit is 1,000.
 
 Equality checks against the old code: report output on three libraries (only
 the bridge section differs), 3,458 validator cases, 2,192 near-duplicate
-results, and 720 batch plans plus their 23 refusals. Checks on Linux: 4,028
+results, 720 batch plans plus their 23 refusals, 16,063 path lookups, and
+reports on a library made of links, plugins and damaged files. Checks on Linux: 4,031
 unit tests on each of Python 3.11 to 3.14, 207 browser checks in headless
 Chrome, both smoke scripts, lint, types, complexity, docs, tokens and the
-compiled page. macOS and Windows were not run. Nothing is committed.
+compiled page. macOS and Windows were not run. Not pushed or merged into main.
 
 ## 2026-12-22: Installer folders are never group-writable
 

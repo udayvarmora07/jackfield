@@ -378,10 +378,13 @@ scope/consumer provenance.
 
 **[SPEC] 2026-12-23.** Findings are the same; the work is smaller.
 - `content_memo.ContentMemo` keeps results that depend on text alone: the
-  validator's text checks, heading words, authoring name hints and pair scores.
+  validator's text checks, heading words, normalized-instruction hashes,
+  authoring name hints and pair scores.
   It is bounded, in memory only, keyed by SHA-256 and keeps no document text.
   Documents are still read every time, and link targets are checked on disk
   every time.
+- Within one report a path is resolved through its already resolved parent;
+  links, missing entries and unusual spellings take the full lookup.
 - Copies with the same text are compared once. The 100,000-pair budget and
   `candidate_pairs_scored` therefore count pairs of different texts.
 - `hygiene_hints()` returns only the similar-skill findings, the Claude Code

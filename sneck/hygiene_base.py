@@ -7,6 +7,7 @@ import os
 import contextvars
 import hashlib
 import json
+import stat
 from pathlib import Path
 
 from . import paths
@@ -52,8 +53,36 @@ def memoized_identity(value) -> str:
         return _resolve_identity(value)
     key = str(value)
     if key not in memo:
-        memo[key] = _resolve_identity(value)
+        memo[key] = _observed_identity(value)
     return memo[key]
+
+
+_MAX_SHARED_PARENTS = 64
+
+
+def _observed_identity(value) -> str:
+    return _plain_identity(str(value)) or _resolve_identity(value)
+
+
+def _spelled_out(path: str) -> bool:
+    return (os.sep == "/" and path.count("/") <= _MAX_SHARED_PARENTS
+            and not path.startswith("//") and os.path.normpath(path) == path)
+
+
+def _plain_identity(path: str) -> str | None:
+    """*path* resolved through its memoized parent, or ``None`` when that is not certain.
+
+    Only a spelled-out POSIX path whose last part exists and is no link qualifies.
+    Each parent is one more nested call, so very deep paths take the full lookup.
+    """
+    head, _, tail = path.rpartition("/")
+    if not (head.startswith("/") and _spelled_out(path)):
+        return None
+    candidate = f"{memoized_identity(head).rstrip('/')}/{tail}"
+    try:
+        return None if stat.S_ISLNK(os.lstat(candidate).st_mode) else candidate
+    except (OSError, ValueError):
+        return None
 
 
 def record_path(record: dict):

@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from sneck import cli, context, doctor, hygiene, loader, scopes, validator, webapp
+from sneck import cli, context, doctor, hygiene, hygiene_base, loader, scopes, validator, webapp
 from sneck.content_memo import ContentMemo
 from sneck.errors import StoreError
 from sneck.store import Store
@@ -264,6 +264,54 @@ class PresenceTests(_Home):
         self.assertEqual(code, 1)
         self.assertIn("--path DIR", err)
         self.assertNotIn("--all", err)
+
+
+class SharedWorkTests(_Home):
+    def test_a_remembered_path_equals_the_full_lookup(self):
+        folder = self.skill(".agents", "real")
+        plain = str(folder)
+        paths = [plain, plain + "/", plain + "/../real", "/" + plain, str(folder / "absent"), "~", "relative", "/", ""]
+        try:
+            (folder.parent / "link").symlink_to(folder, target_is_directory=True)
+            (self.root / "other").symlink_to(folder.parent, target_is_directory=True)
+            (folder.parent / "loop").symlink_to(folder.parent / "loop")
+        except OSError:
+            self.skipTest("symlinks are not available")
+        paths += [str(folder.parent / "link"), str(self.root / "other/real"), str(self.root / "other/link"),
+                  str(folder.parent / "loop"), str(folder.parent / "loop/below")]
+        token = hygiene_base.RESOLVED_IDENTITIES.set({})
+        self.addCleanup(hygiene_base.RESOLVED_IDENTITIES.reset, token)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(hygiene_base._resolve_identity(path), hygiene_base.memoized_identity(path))
+
+    def test_a_very_deep_path_does_not_exhaust_the_stack(self):
+        token = hygiene_base.RESOLVED_IDENTITIES.set({})
+        self.addCleanup(hygiene_base.RESOLVED_IDENTITIES.reset, token)
+        for depth in (60, 70, 1500):
+            path = str(self.root) + "/a" * depth
+            with self.subTest(depth=depth):
+                self.assertEqual(hygiene_base._resolve_identity(path), hygiene_base.memoized_identity(path))
+
+    def test_instructions_are_normalized_once_and_again_after_an_edit(self):
+        body = "# Steps for the reuse test\n\nCheck it.\n"
+        self.skill(".agents", "first", body)
+        self.skill(".agents", "second", body + "  \n")
+
+        def duplicates():
+            report = doctor.hygiene_evidence(self.store, "agents")
+            return [sorted(row["name"] for row in item["instances"]) for item in report["findings"]
+                    if item["category"] == "exact-instruction-duplicate"]
+
+        self.assertEqual([["first", "second"]], duplicates())
+        with patch.object(hygiene, "normalize_instruction_body",
+                          wraps=hygiene.normalize_instruction_body) as normalize:
+            self.assertEqual([["first", "second"]], duplicates())
+            normalize.assert_not_called()
+            document = self.home / ".agents/skills/second/SKILL.md"
+            document.write_text(_document("second", "# Something else\n"), encoding="utf-8")
+            self.assertEqual([], duplicates())
+            self.assertEqual(1, normalize.call_count)
 
 
 if __name__ == "__main__":

@@ -99,6 +99,17 @@ def normalize_instruction_body(body: str) -> str:
     return "\n".join(lines) + ("\n" if lines else "")
 
 
+_INSTRUCTION_HASHES = ContentMemo(8192)
+
+
+def _instruction_hash(body: str) -> str:
+    """SHA-256 of the normalized instructions, or ``""`` when there are none."""
+    def compute() -> str:
+        normalized = normalize_instruction_body(body)
+        return hashlib.sha256(normalized.encode("utf-8")).hexdigest() if normalized else ""
+    return _INSTRUCTION_HASHES.get(body, compute)
+
+
 def _deduplicate_physical_instances(records: list[dict]) -> list[dict]:
     grouped: dict[str, list[dict]] = defaultdict(list)
     for original in records:
@@ -108,19 +119,22 @@ def _deduplicate_physical_instances(records: list[dict]) -> list[dict]:
     result = []
     for physical in sorted(grouped):
         aliases = sorted(grouped[physical], key=record_sort_key)
-        chosen = max(
-            aliases,
-            key=lambda item: (
-                int(bool(item.get("body"))),
-                int(bool(item.get("content_hash"))),
-                int(bool(item.get("metadata_hash"))),
-                int(bool(item.get("description"))),
-                tuple(reversed(record_sort_key(item))),
-            ),
-        )
+        chosen = _preferred_alias(aliases)
         chosen["_aliases"] = [_alias_observation(alias) for alias in aliases]
         result.append(chosen)
     return sorted(result, key=record_sort_key)
+
+
+def _preferred_alias(aliases: list[dict]) -> dict:
+    if len(aliases) == 1:
+        return aliases[0]
+    return max(aliases, key=lambda item: (
+        int(bool(item.get("body"))),
+        int(bool(item.get("content_hash"))),
+        int(bool(item.get("metadata_hash"))),
+        int(bool(item.get("description"))),
+        tuple(reversed(record_sort_key(item))),
+    ))
 
 
 def _alias_observation(alias: dict) -> dict:
@@ -278,7 +292,7 @@ def _prepare_records(records: list[dict], max_instances: int,
         body = record.get("body")
         if not isinstance(body, str):
             record["body"] = ""
-        record["_instruction_body"] = normalize_instruction_body(record["body"])
+        record["_instruction_hash"] = _instruction_hash(record["body"])
     return prepared, degraded
 
 
@@ -431,9 +445,9 @@ def _duplicate_findings(records: list[dict]) -> list[dict]:
             ))
     by_body: dict[str, list[dict]] = defaultdict(list)
     for record in records:
-        body = record.get("_instruction_body", "")
-        if body:
-            by_body[hashlib.sha256(body.encode("utf-8")).hexdigest()].append(record)
+        body_hash = record.get("_instruction_hash", "")
+        if body_hash:
+            by_body[body_hash].append(record)
     for body_hash in sorted(by_body):
         group = by_body[body_hash]
         names = {str(item.get("name", "")) for item in group}
@@ -553,7 +567,7 @@ def _comparable(left: dict, right: dict) -> bool:
            for key in ("decode_error", "document_missing", "_filesystem_unavailable")):
         return False
     left_body, right_body = (
-        record.get("_instruction_body") or normalize_instruction_body(str(record.get("body", "")))
+        record.get("_instruction_hash") or _instruction_hash(str(record.get("body", "")))
         for record in (left, right)
     )
     return bool(left_body and right_body and left_body != right_body)

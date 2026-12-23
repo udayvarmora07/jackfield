@@ -576,11 +576,11 @@ def _skills_dir_plugin_roots(config_dir: Path, project_root: Path | None,
             except OSError:
                 continue
             folder = Path(entry.path)
-            folder_key = _path_identity(folder)
-            if folder_key in seen_folders:
-                continue
             present, manifest = _plugin_manifest_data(folder)
             if not present:
+                continue
+            folder_key = _path_identity(folder)
+            if folder_key in seen_folders:
                 continue
             name = _plugin_name_from_manifest(manifest, folder.name)
             if name in seen_names:
