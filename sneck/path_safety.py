@@ -209,6 +209,25 @@ def _lexical_below(resolved_root: str, parts: tuple[str, ...]) -> str | None:
     return current
 
 
+def parts_below(target: Path, root: Path) -> tuple[str, ...] | None:
+    """``target.relative_to(root).parts``, or ``None`` when *target* is not below.
+
+    ``()`` means the root itself. Like ``pathlib`` this compares spellings only,
+    so both sides must already be resolved. ``pathlib`` rebuilds every parent of
+    the target per check: about a third of a scan with many linked skills. It
+    still answers wherever text could differ (Windows ignores case) or the root
+    is relative or a bare ``/``.
+    """
+    text, base = str(target), str(root)
+    if os.name != "posix" or not base.startswith("/") or base.endswith("/"):
+        return target.relative_to(root).parts if target.is_relative_to(root) else None
+    if text == base:
+        return ()
+    if not text.startswith(base + "/"):
+        return None
+    return tuple(text[len(base) + 1 :].split("/"))
+
+
 def contained_path(root: Path, *parts: str | Path) -> Path:
     return contained_path_under(Path(root).expanduser().resolve(), *parts)
 
@@ -228,7 +247,7 @@ def contained_path_under(resolved_root: Path, *parts: str | Path) -> Path:
     if below is not None:
         return Path(below)
     candidate = Path(os.path.realpath(Path(resolved_root).joinpath(*path_parts)))
-    if not candidate.is_relative_to(resolved_root):
+    if parts_below(candidate, resolved_root) is None:
         raise ValueError(f"path escapes managed root: {candidate}")
     return candidate
 
@@ -343,7 +362,7 @@ def _contained_entry_slow(
     if _lexical_below(str(resolved_root), tuple(str(part) for part in path_parts)) is not None:
         return candidate
     target = Path(os.path.realpath(candidate))
-    if not target.is_relative_to(resolved_root):
+    if parts_below(target, resolved_root) is None:
         raise ValueError(f"path escapes managed root: {target}")
     return candidate
 
@@ -394,7 +413,7 @@ def contained_entry_under(
                 return candidate
             candidate = Path(os.path.join(key[0], *texts))
             target = Path(os.path.realpath(candidate))
-            if not target.is_relative_to(resolved_root):
+            if parts_below(target, resolved_root) is None:
                 raise ValueError(f"path escapes managed root: {target}")
             if memo is not None:
                 memo[key] = candidate
@@ -418,13 +437,11 @@ def peer_target(target: Path, peer_roots: tuple[Path, ...]) -> tuple[Path, Path]
     resolved.
     """
     for peer_root in peer_roots:
-        if not target.is_relative_to(peer_root):
-            continue
-        relative = target.relative_to(peer_root)
-        if not relative.parts:
+        relative = parts_below(target, peer_root)
+        if not relative:
             continue
         try:
-            return peer_root, contained_entry_under(peer_root, *relative.parts)
+            return peer_root, contained_entry_under(peer_root, *relative)
         except ValueError:
             continue
     return None

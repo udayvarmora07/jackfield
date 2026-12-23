@@ -739,7 +739,8 @@ compatibility adapter for the existing containment function names.
 a re-entrant thread-local `containment_memo()` opened for read-only HTTP requests
 and library sweeps; each request starts with an empty memo, so every request
 still observes current links and paths while repeated checks in one read share
-results.
+results. `path_safety.parts_below()` answers "is this resolved path below that
+root" by comparing text, and leaves Windows, relative roots and `/` to `pathlib`.
 
 ## `effective.py`
 

@@ -9,7 +9,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 - **Large libraries respond faster.** On a copy of a real library (1,337 skill documents in three agent
   folders), the Needs attention check went from 2.4 s and 3.4 MB to 0.2 s and 32 KB, and switching a skill on or
   off applies in about 60 ms instead of 250 ms. `sneck scopes --no-tokens` and `sneck tokens NAME` take less than
-  half the time.
+  half the time. `sneck doctor` on a data folder with about 6,500 entries takes 0.1 s instead of 0.3 s.
 - The skill page checks for similar skills by itself in libraries of up to 1,000 skills (200 before).
 - When a skill is not in the library but an agent has it, `sneck view NAME` and the other library commands name
   the agent folders. `sneck validate --all` on an empty library says that the library is empty.

@@ -18,7 +18,7 @@ import threading
 import time
 import zipfile
 import zlib
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
 from contextlib import ExitStack, closing, contextmanager, nullcontext
 from functools import partial, wraps
 from pathlib import Path
@@ -529,7 +529,7 @@ def _resync_reconcile(conn: sqlite3.Connection, scanned: dict[str, dict],
 
 
 def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> dict:
-    paths = _artifact_inventory(data_dir)
+    paths = list(_live_entries(data_dir))
     trash_names = (
         {name for path in trash_dir.iterdir() if (name := trash_entry_name(path))}
         if trash_dir.is_dir()
@@ -537,14 +537,10 @@ def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> d
     )
     return {
         "transaction_artifacts": sorted(
-            str(path.relative_to(data_dir))
-            for path in paths
-            if is_transaction_artifact(path.name)
+            path for path in paths if is_transaction_artifact(os.path.basename(path))
         ),
         "temporary_files": sorted(
-            str(path.relative_to(data_dir))
-            for path in paths
-            if is_temporary_file(path.name)
+            path for path in paths if is_temporary_file(os.path.basename(path))
         ),
         "stale_snapshots": stale_snapshots(data_dir),
         "trash_names": trash_names,
@@ -555,8 +551,16 @@ def _doctor_artifacts(data_dir: Path, trash_dir: Path, templates_dir: Path) -> d
     }
 
 
-def _artifact_inventory(data_dir: Path) -> list[Path]:
-    return [path for path in data_dir.rglob("*") if not _under_trash_copy(path.relative_to(data_dir).parts)]
+def _live_entries(data_dir: Path) -> Iterator[str]:
+    """Every data-dir-relative path outside trashed copies; links are not followed."""
+    root = str(data_dir)
+    start = len(os.path.join(root, ""))
+    for folder, folders, files in os.walk(root):
+        below = folder[start:]
+        if _under_trash_copy((*below.split(os.sep), "")):
+            folders.clear()
+            continue
+        yield from map(partial(os.path.join, below), folders + files)
 
 
 def _doctor_health_integrity(integrity: str, scanned: dict, trash_count: int, db_path: Path) -> str:
