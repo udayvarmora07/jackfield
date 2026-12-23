@@ -6,6 +6,28 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-23: Full GitHub run and first release rehearsal
+
+**[SPEC]** The code of local `main` at `fac307c8`, with the faster search and the
+Gemini settings fix, passed the whole CI workflow on GitHub: Linux, Windows and
+Intel macOS with Python 3.11 and 3.14, and the browser suite (run 51380421332).
+The test branch `ci/sneck-platform-check` differs from `main` only in sending
+the macOS jobs to an Intel machine.
+
+The Release workflow ran by hand for the first time since the rename and the
+picker packages (run 51384200147). A manual run cannot sign or publish. The base
+package and the picker packages for Linux and Windows, each on x86_64 and
+arm64, built.
+
+The Intel macOS package failed, and a real release would have stopped there.
+The program compiled, but the step "Check the macOS binary deployment target"
+could not read its oldest supported version. That step looks only for `minos`;
+programs for macOS before 10.14 store the number as `version`. Not fixed yet.
+
+**[?]** The Apple-chip package has not been built on GitHub: no machine was
+free. The checks of the finished set need every package, so they have not run
+either. A release cannot publish until both Mac builds pass.
+
 ## 2026-12-23: Gemini CLI settings on macOS and Windows
 
 **[SPEC]** Sneck knew the machine-wide Gemini CLI settings files on Linux only
