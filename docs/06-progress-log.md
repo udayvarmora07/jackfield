@@ -44,8 +44,13 @@ Rust tests check that the open calls work and refuse links. Older picker tests
 would have failed on ARM too, but ran nowhere on GitHub; the Release workflow now
 runs them on each build machine. No release has carried the picker yet.
 
-**[?]** The Apple-chip package has not been built or checked on an Apple-chip
-Mac: no machine was free. A release cannot publish until it is.
+The same run passed on Intel and Apple-chip Macs. On Linux x86_64 one of 4,065
+tests failed: ShellCheck 0.9 on Ubuntu 24.04 warns about `-ef` in `install.sh`
+(SC3013), a rule that version 0.11 dropped. The test leaves out that one rule. The
+two container checks after it pass locally on x86_64.
+
+**[?]** The Apple-chip package was built on an Intel Mac for that run. A release
+builds it on an Apple-chip Mac, which has not happened yet.
 
 ## 2026-12-23: Gemini CLI settings on macOS and Windows
 
